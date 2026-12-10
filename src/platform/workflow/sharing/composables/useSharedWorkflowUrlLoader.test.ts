@@ -6,7 +6,7 @@ import type { App } from 'vue'
 import { computed, createApp, defineComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 
@@ -28,7 +28,7 @@ vi.mock(
 
 vi.mock(import('vue-router'))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -226,7 +226,7 @@ describe('useSharedWorkflowUrlLoader', () => {
       true,
       true,
       'Test Workflow',
-      { openSource: 'shared_url', shareId: 'share-id-1' }
+      { openSource: 'shared_url', shareId: 'share-id-1', initiator: 'user' }
     )
     expect(useTelemetry()?.trackShareLinkOpened).toHaveBeenCalledWith({
       share_id: 'share-id-1',
@@ -441,7 +441,7 @@ describe('useSharedWorkflowUrlLoader', () => {
       true,
       true,
       'Test Workflow',
-      { openSource: 'shared_url', shareId: 'share-id-1' }
+      { openSource: 'shared_url', shareId: 'share-id-1', initiator: 'user' }
     )
     expect(useToast().error).toHaveBeenCalledWith(expect.any(String), {
       description: 'Failed to import workflow assets'
@@ -572,7 +572,7 @@ describe('useSharedWorkflowUrlLoader', () => {
       true,
       true,
       'Open shared workflow',
-      { openSource: 'shared_url', shareId: 'share-id-1' }
+      { openSource: 'shared_url', shareId: 'share-id-1', initiator: 'user' }
     )
   })
 })

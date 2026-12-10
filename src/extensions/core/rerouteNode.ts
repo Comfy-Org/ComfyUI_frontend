@@ -5,10 +5,12 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { getWidgetConfig, mergeIfValid, setWidgetConfig } from './widgetInputs'
 import type { ComfyExtension } from '@/types/comfy'
 
@@ -58,7 +60,7 @@ export const rerouteNodeExtension: ComfyExtension = {
       ) {
         const { graph } = this
         if (!graph) return
-        if (app.configuringGraph) return
+        if (useApp().configuringGraph) return
 
         // Prevent multiple connections to different types when we have no input
         if (connected && type === LiteGraph.OUTPUT) {
@@ -191,7 +193,7 @@ export const rerouteNodeExtension: ComfyExtension = {
                 this.outputs[0].name = ''
               }
               this.setSize(this.computeSize())
-              app.canvas.setDirty(true, true)
+              useApp().canvas.setDirty(true, true)
             }
           },
           {
@@ -223,16 +225,19 @@ export const rerouteNodeExtension: ComfyExtension = {
       static setDefaultTextVisibility(visible: boolean) {
         RerouteNode.defaultVisibility = visible
         if (visible) {
-          localStorage['Comfy.RerouteNode.DefaultVisibility'] = 'true'
+          safeLocalStorage.setItem(
+            'Comfy.RerouteNode.DefaultVisibility',
+            'true'
+          )
         } else {
-          delete localStorage['Comfy.RerouteNode.DefaultVisibility']
+          safeLocalStorage.removeItem('Comfy.RerouteNode.DefaultVisibility')
         }
       }
     }
 
     // Load default visibility
     RerouteNode.setDefaultTextVisibility(
-      !!localStorage['Comfy.RerouteNode.DefaultVisibility']
+      !!safeLocalStorage.getItem('Comfy.RerouteNode.DefaultVisibility')
     )
 
     function findRootInput(start: RerouteNode, graph: LGraph) {
@@ -264,7 +269,7 @@ export const rerouteNodeExtension: ComfyExtension = {
     }
 
     LiteGraph.registerNodeType(
-      'Reroute',
+      FrontendOnlyNodeType.Reroute,
       Object.assign(RerouteNode, {
         title_mode: LiteGraph.NO_TITLE,
         title: 'Reroute',

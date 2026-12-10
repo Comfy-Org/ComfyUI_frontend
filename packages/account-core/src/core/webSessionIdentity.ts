@@ -20,8 +20,10 @@ import {
 } from './webSession'
 
 export interface RememberedLogin {
-  /** The Comfy user id of the login this browser remembers, or null. */
-  currentUserId: () => Promise<string | null>
+  /** The remembered Comfy user ID, null if absent, or undefined if unavailable. */
+  currentUserId: (
+    sessionUserId: string | null
+  ) => Promise<string | null | undefined>
   /** Null when the provider has no usable login; a throw is transient. */
   getProof: () => Promise<string | null>
   signOutLocally: () => Promise<void>
@@ -190,8 +192,8 @@ function leaveAccount(
   return {
     state: { phase: 'signed_out', outcome },
     effects: [
-      ...effects,
-      { type: 'account_changed', change: { reason: 'signed_out', outcome } }
+      { type: 'account_changed', change: { reason: 'signed_out', outcome } },
+      ...effects
     ]
   }
 }
@@ -202,7 +204,7 @@ function replaceSession(
   effects: readonly WebSessionIdentityEffect[] = []
 ): WebSessionIdentityTransition {
   const state: WebSessionIdentityState = { phase: 'signed_in', session }
-  if (session.user.id === held.user.id) return { state, effects: [] }
+  if (session.user.id === held.user.id) return { state, effects }
   return {
     state,
     effects: [
@@ -368,6 +370,12 @@ export function transitionWebSessionIdentity(
 ): WebSessionIdentityTransition {
   switch (state.phase) {
     case 'idle':
+      if (event.type === 'session_created') {
+        return {
+          state: { phase: 'signed_in', session: event.session },
+          effects: []
+        }
+      }
       return event.type === 'boot'
         ? { state: { phase: 'reading', failures: 0 }, effects: [read] }
         : { state, effects: [] }
@@ -406,6 +414,11 @@ export interface WebSessionIdentityOptions {
   readonly onAccountChanged?: (
     change: WebSessionAccountChange & { readonly epoch: number }
   ) => void
+  /** Reports a remembered-login sign-out that failed after an account change. */
+  readonly onLocalSignOutFailed?: (
+    error: unknown,
+    context: { readonly epoch: number }
+  ) => void
   readonly heartbeat?: WebSessionHeartbeatOptions
   readonly schedule?: ScheduleRetry
   readonly retryBaseMs?: number
@@ -419,7 +432,10 @@ export interface WebSessionIdentity {
   /** Starts the boot and the heartbeat; a no-op unless idle. */
   boot: () => void
   /** Only after an interactive sign-in; a token refresh must never call it. */
-  signedIn: (getProof: () => Promise<string>) => Promise<WebSessionResult>
+  signedIn: (
+    getProof: () => Promise<string>,
+    options?: { readonly expectedUserId?: string }
+  ) => Promise<WebSessionResult>
   signOut: () => Promise<WebSessionCommandResult>
   /**
    * Reads the session now, as a heartbeat would, and resolves once the answer
@@ -435,6 +451,7 @@ export interface WebSessionIdentity {
 
 const HEARTBEAT_KEY = '@comfyorg/account-core web-session heartbeat'
 const HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000
+const PROOF_TIMEOUT_MS = 15_000
 
 const zSharedResult = z.discriminatedUnion('status', [
   z.object({
@@ -528,15 +545,25 @@ function createAccountIdentity(
   let signOuts = 0
   let signIns = 0
   let liveSignIn = 0
+  let signInsInFlight = 0
+  let restoreWrite: Promise<WebSessionResult> | undefined
+  let observationVersion = 0
+  let nextLiveRead = 0
+  let lastConfirmedRead = 0
   let cancelRetry: (() => void) | undefined
+  let cancelProofRetry: (() => void) | undefined
   let cancelBeat: (() => void) | undefined
   let releaseLeadership: (() => void) | undefined
   let stopWatching: (() => void)[] = []
-  let restoring = { epoch, settled: Promise.resolve() }
+  let restoring = { epoch, settled: Promise.resolve(), inFlight: false }
 
   function dispatch(event: WebSessionIdentityEvent): void {
     const next = transitionWebSessionIdentity(state, event)
     const changed = next.state !== state
+    if (changed) {
+      cancelProofRetry?.()
+      cancelProofRetry = undefined
+    }
     state = next.state
     next.effects.forEach(run)
     if (changed) listeners.forEach((listener) => listener(state))
@@ -551,38 +578,63 @@ function createAccountIdentity(
     | { readonly type: 'read_answered' | 'restore_answered' }
     | { readonly type: 'session_observed'; readonly from: SessionObservedFrom }
 
+  function identifyRememberedUser(result: WebSessionResult) {
+    if (result.status === 'ok') {
+      return login.currentUserId(result.session.user.id).catch(() => undefined)
+    }
+    if (isNoLiveSession(result)) {
+      return login.currentUserId(null).catch(() => undefined)
+    }
+    return null
+  }
+
+  function publishHeartbeat(
+    answered: Answered,
+    result: WebSessionResult
+  ): void {
+    if (
+      answered.type === 'session_observed' &&
+      answered.from === 'this_tab' &&
+      (result.status === 'ok' || result.code === 'SESSION_REVOKED')
+    ) {
+      publish('heartbeat', result)
+    }
+  }
+
   async function answer(
     started: number,
     answered: Answered,
-    request: () => Promise<WebSessionResult>
+    request: () => Promise<WebSessionResult>,
+    live = true
   ): Promise<void> {
+    const version = observationVersion
+    const signInAtStart = signIns
+    const read = live ? ++nextLiveRead : undefined
     const result = await request()
-    const remembered = await login.currentUserId().then(
-      (value) => ({ value }),
-      () => undefined
-    )
-    if (started !== epoch) return
-    // A failed lookup matters only without a live session to adopt: with one,
-    // it can skip nothing but the different-user sign-out.
+    const remembered = await identifyRememberedUser(result)
+    if (started !== epoch || version !== observationVersion) return
+    if (read !== undefined) {
+      if (read < lastConfirmedRead) return
+      if (result.status === 'ok' || !result.retryable) lastConfirmedRead = read
+    }
+    if (answered.type === 'restore_answered' && signInAtStart !== signIns) {
+      return dispatch({ type: 'proof_errored' })
+    }
+    publishHeartbeat(answered, result)
     if (remembered === undefined && result.status !== 'ok') {
       return dispatch({ type: 'login_errored' })
     }
     dispatch({
       ...answered,
       result,
-      rememberedUserId: remembered?.value ?? null
+      rememberedUserId: remembered ?? null
     })
   }
 
   function beat(): Promise<void> {
-    const started = epoch
-    const observed = { type: 'session_observed', from: 'this_tab' } as const
-    return answer(started, observed, async () => {
-      const result = await readWebSession(options.session)
-      const shared = result.status === 'ok' || result.code === 'SESSION_REVOKED'
-      if (shared && started === epoch) publish('heartbeat', result)
-      return result
-    })
+    return answer(epoch, { type: 'session_observed', from: 'this_tab' }, () =>
+      readWebSession(options.session)
+    )
   }
 
   function invalidatePendingSignIns(): void {
@@ -595,11 +647,27 @@ function createAccountIdentity(
     if (!parsed.success) return
     const { from, result } = parsed.data
     if (from === 'sign_out') invalidatePendingSignIns()
+    if (
+      result.status === 'ok' &&
+      (state.phase === 'idle' ||
+        state.phase === 'reading' ||
+        state.phase === 'restoring')
+    )
+      return
     const observed = {
       type: 'session_observed',
       from: `sibling_${from}`
     } as const
-    void answer(epoch, observed, async () => result)
+    const mustConfirm =
+      result.status === 'ok' &&
+      (state.phase === 'retry_wait' ||
+        (state.phase === 'signed_out' && from === 'sign_in') ||
+        (state.phase === 'signed_in' &&
+          result.session.user.id !== state.session.user.id))
+    const readSession = mustConfirm
+      ? () => readWebSession(options.session)
+      : async () => result
+    void answer(epoch, observed, readSession, mustConfirm)
   }
 
   function wantsBeat(): boolean {
@@ -651,21 +719,67 @@ function createAccountIdentity(
     ]
   }
 
+  function proofWithinTimeout(): Promise<{ value: string | null } | undefined> {
+    return new Promise((resolve) => {
+      const cancel = schedule(() => resolve(undefined), PROOF_TIMEOUT_MS)
+      login.getProof().then(
+        (value) => {
+          cancel()
+          resolve({ value })
+        },
+        () => {
+          cancel()
+          resolve(undefined)
+        }
+      )
+    })
+  }
+
   async function restore(
     started: number,
-    expectedUserId: string
+    expectedUserId: string,
+    retried: boolean
   ): Promise<void> {
-    const proof = await login.getProof().then(
-      (value) => ({ value }),
-      () => undefined
-    )
+    const signInAtStart = signIns
+    const proof = await proofWithinTimeout()
+    if (restoreWrite) await restoreWrite
     if (started !== epoch) return
-    if (proof === undefined) return dispatch({ type: 'proof_errored' })
+    if (signInAtStart !== signIns || signInsInFlight > 0) {
+      return dispatch({ type: 'proof_errored' })
+    }
+    if (proof === undefined) {
+      if (!retried && state.phase === 'signed_in') {
+        cancelProofRetry?.()
+        cancelProofRetry = schedule(() => {
+          cancelProofRetry = undefined
+          if (started === epoch && state.phase === 'signed_in') {
+            startRestore(expectedUserId, true)
+          }
+        }, retryBaseMs)
+      }
+      return dispatch({ type: 'proof_errored' })
+    }
     const { value } = proof
     if (value === null) return dispatch({ type: 'proof_missing' })
-    await answer(started, { type: 'restore_answered' }, () =>
-      createWebSession(options.session, async () => value, { expectedUserId })
-    )
+    const write = createWebSession(options.session, async () => value, {
+      expectedUserId
+    })
+    restoreWrite = write
+    try {
+      await answer(started, { type: 'restore_answered' }, () => write)
+    } finally {
+      if (restoreWrite === write) restoreWrite = undefined
+    }
+  }
+
+  function startRestore(expectedUserId: string, retried: boolean): void {
+    if (restoring.inFlight && restoring.epoch === epoch) return
+    const settled = restore(epoch, expectedUserId, retried).finally(() => {
+      if (restoring.settled === settled) {
+        restoring = { ...restoring, inFlight: false }
+      }
+    })
+    restoring = { epoch, settled, inFlight: true }
   }
 
   function run(effect: WebSessionIdentityEffect): void {
@@ -676,7 +790,7 @@ function createAccountIdentity(
         )
         return
       case 'restore':
-        restoring = { epoch, settled: restore(epoch, effect.expectedUserId) }
+        startRestore(effect.expectedUserId, false)
         return
       case 'schedule_retry':
         cancelRetry = schedule(
@@ -688,7 +802,13 @@ function createAccountIdentity(
         )
         return
       case 'sign_out_locally':
-        login.signOutLocally().catch(reportLocalSignOutFailure)
+        {
+          const signOutEpoch = epoch
+          login.signOutLocally().catch((error: unknown) => {
+            reportLocalSignOutFailure(error)
+            options.onLocalSignOutFailed?.(error, { epoch: signOutEpoch })
+          })
+        }
         return
       default:
         notify(effect)
@@ -728,25 +848,44 @@ function createAccountIdentity(
       }
     },
     boot: () => {
-      if (state.phase !== 'idle') return
-      watch()
-      dispatch({ type: 'boot' })
+      if (state.phase === 'idle') {
+        watch()
+        dispatch({ type: 'boot' })
+      } else if (state.phase === 'signed_in' && stopWatching.length === 0) {
+        watch()
+        syncLeadership()
+      }
     },
-    signedIn: async (getProof) => {
+    signedIn: async (getProof, confirmation) => {
       const signOutsAtStart = signOuts
       const signIn = ++signIns
-      const result = await createWebSession(options.session, getProof)
-      if (result.status !== 'ok') return result
-      if (signOuts !== signOutsAtStart) {
-        // A later sign-in owns the cookie now; deleting would end its session.
-        if (liveSignIn > signIn) return revoked
-        const cleanup = await deleteWebSession(options.session)
-        return cleanup.status === 'ok' ? revoked : cleanup
+      signInsInFlight += 1
+      try {
+        if (restoreWrite) await restoreWrite
+        const result = await createWebSession(
+          options.session,
+          getProof,
+          confirmation
+        )
+        if (result.status !== 'ok') return result
+        if (signOuts !== signOutsAtStart) {
+          if (liveSignIn > signIn) return revoked
+          const cleanup = await deleteWebSession(options.session)
+          return cleanup.status === 'ok' ? revoked : cleanup
+        }
+        liveSignIn = signIn
+        observationVersion += 1
+        if (
+          state.phase !== 'idle' ||
+          confirmation?.expectedUserId !== undefined
+        ) {
+          dispatch({ type: 'session_created', session: result.session })
+        }
+        publish('sign_in', result)
+        return result
+      } finally {
+        signInsInFlight -= 1
       }
-      liveSignIn = signIn
-      dispatch({ type: 'session_created', session: result.session })
-      publish('sign_in', result)
-      return result
     },
     signOut: async () => {
       invalidatePendingSignIns()
@@ -769,6 +908,8 @@ function createAccountIdentity(
       epoch += 1
       cancelRetry?.()
       cancelRetry = undefined
+      cancelProofRetry?.()
+      cancelProofRetry = undefined
       stopHeartbeat()
       state = { phase: 'idle' }
       listeners.forEach((listener) => listener(state))

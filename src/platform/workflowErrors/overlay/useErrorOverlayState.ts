@@ -9,11 +9,20 @@ import type {
   MissingPackGroup,
   SwapNodeGroup
 } from '@/platform/workflowErrors/panel/useErrorGroups'
+import {
+  buildAllErrorContext,
+  buildGroupErrorContext
+} from '@/platform/workflowErrors/panel/buildAgentErrorContext'
 import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 
-type OverlayCopy = { title?: string; message: string }
+type OverlayCopy = {
+  title?: string
+  message: string
+  aggregate?: true
+  unclamped?: true
+}
 
 function resolveSingleOverlayCopy(group: ErrorGroup): OverlayCopy | undefined {
   if (group.type === 'execution') {
@@ -25,7 +34,8 @@ function resolveSingleOverlayCopy(group: ErrorGroup): OverlayCopy | undefined {
 
     return {
       title: error.toastTitle ?? error.displayTitle ?? group.displayTitle,
-      message
+      message,
+      unclamped: error.toastUnclamped
     }
   }
 
@@ -152,8 +162,10 @@ export function useErrorOverlayState() {
     allErrorGroups.value.some((group) => group.severity === 'error')
   )
 
-  const hasMissingNodes = computed(() =>
-    allErrorGroups.value.some((group) => group.type === 'missing_node')
+  const downloadableMissingModelGroups = computed(() =>
+    allErrorGroups.value.every((group) => group.type === 'missing_model')
+      ? missingModelGroups.value
+      : []
   )
 
   const totalErrorCount = computed(() =>
@@ -170,7 +182,8 @@ export function useErrorOverlayState() {
 
   const aggregateOverlayCopy = computed<OverlayCopy>(() => ({
     title: multipleIssueCountLabel.value,
-    message: t('errorOverlay.multipleIssuesMessage')
+    message: t('errorOverlay.multipleIssuesMessage'),
+    aggregate: true
   }))
 
   const overlayCopy = computed<OverlayCopy | undefined>(() => {
@@ -201,9 +214,31 @@ export function useErrorOverlayState() {
 
   const overlayTitle = computed(() => overlayCopy.value?.title ?? '')
 
+  const overlayUnclamped = computed(() => overlayCopy.value?.unclamped === true)
+
   const overlayGroupKeys = computed(() =>
     allErrorGroups.value.map((group) => group.groupKey)
   )
+
+  const askAgentContext = computed(() => {
+    const groups = allErrorGroups.value
+    if (groups.length === 0) return undefined
+    const context = {
+      missingPackGroups: missingPackGroups.value,
+      swapNodeGroups: swapNodeGroups.value,
+      missingModelGroups: missingModelGroups.value,
+      missingMediaGroups: missingMediaGroups.value
+    }
+    const base =
+      groups.length === 1
+        ? buildGroupErrorContext(groups[0], context)
+        : buildAllErrorContext(groups, context, {
+            label: t('agent.errorContext.allLabel')
+          })
+    return overlayTitle.value && !overlayCopy.value?.aggregate
+      ? { ...base, label: overlayTitle.value }
+      : base
+  })
 
   const isVisible = computed(
     () =>
@@ -215,10 +250,13 @@ export function useErrorOverlayState() {
 
   return {
     hasError,
-    hasMissingNodes,
+    downloadableMissingModelGroups,
     isVisible,
     overlayMessage,
     overlayTitle,
-    overlayGroupKeys
+    overlayUnclamped,
+    overlayGroupKeys,
+    totalErrorCount,
+    askAgentContext
   }
 }

@@ -1,16 +1,16 @@
+import { productLink } from '@/platform/links/productLink'
 import { onMounted, ref } from 'vue'
 
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/telemetry/utils/paymentIntentSource'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { openSupportForm } from '@/platform/support/openSupportForm'
 
-/** Opens support through Comfy.ContactSupport, tracks the click, and reports a failure to open it. */
+/** Opens the billing support form, tracks the click, and reports a failure to open it. */
 export function useMessageSupport() {
-  const commandStore = useCommandStore()
   const telemetry = useTelemetry()
   const { wrapWithErrorHandlingAsync, toastErrorHandler } = useErrorHandling()
 
@@ -32,7 +32,7 @@ export function useMessageSupport() {
         is_external: true,
         source: 'subscription'
       })
-      await commandStore.execute('Comfy.ContactSupport')
+      openSupportForm('billing')
     },
     reportSupportFailure,
     () => {
@@ -74,7 +74,13 @@ export function useSubscriptionActions() {
   }
 
   const handleLearnMoreClick = () => {
-    window.open('https://docs.comfy.org/get_started/cloud', '_blank')
+    window.open(
+      productLink(
+        'https://docs.comfy.org/get_started/cloud',
+        'subscription_learn_more'
+      ),
+      '_blank'
+    )
   }
 
   return {

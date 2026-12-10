@@ -10,8 +10,8 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
-const WORKFLOW_WIDGET_VALUE = 'bare_photo.png'
-const WORKFLOW = 'missing/missing_media_bare_filename'
+const WORKFLOW_WIDGET_VALUE = 'nonexistent_test_image_12345.png'
+const WORKFLOW = 'missing/missing_media_single'
 const ASSET_LISTING_URL = /\/api\/assets(?=\?|$)/
 
 async function mockAssetListing(page: Page, assets: Asset[]): Promise<void> {
@@ -82,6 +82,7 @@ test.describe(
           size: 1024,
           mime_type: 'image/png',
           tags: ['input'],
+          can_modify: true,
           created_at: '2026-05-22T00:00:00Z',
           updated_at: '2026-05-22T00:00:00Z',
           last_access_time: '2026-05-22T00:00:00Z'
@@ -107,6 +108,7 @@ test.describe(
           size: 1024,
           mime_type: 'image/png',
           tags: ['input'],
+          can_modify: true,
           created_at: '2026-05-22T00:00:00Z',
           updated_at: '2026-05-22T00:00:00Z',
           last_access_time: '2026-05-22T00:00:00Z'
