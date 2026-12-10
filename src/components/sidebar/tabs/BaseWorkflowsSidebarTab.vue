@@ -158,7 +158,7 @@
 
 <script setup lang="ts">
 import { createTermMatcher } from '@/base/common/termSearch'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
@@ -236,10 +236,7 @@ const filteredRoot = computed<TreeNode<ComfyWorkflow>>(() => {
   return buildWorkflowTree(filteredWorkflows.value)
 })
 const handleSearch = async (query: string) => {
-  if (query.trim().length === 0) {
-    expandedKeys.value = {}
-    return
-  }
+  if (query.trim().length === 0) return
   await nextTick()
   expandNode(filteredRoot.value)
 }
@@ -250,6 +247,9 @@ const workspaceStore = useWorkspaceStore()
 const { toastErrorHandler } = useErrorHandling()
 const expandedKeys = ref<Record<string, boolean>>({})
 const { expandNode, toggleNodeOnEvent } = useTreeExpansion(expandedKeys)
+watch(isSearching, (searching) => {
+  if (!searching) expandedKeys.value = {}
+})
 const dummyExpandedKeys = ref<Record<string, boolean>>({})
 
 const handleCloseWorkflow = async (workflow?: ComfyWorkflow) => {

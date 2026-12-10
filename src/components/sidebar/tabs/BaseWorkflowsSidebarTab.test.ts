@@ -50,7 +50,9 @@ const { capturedRoots, mockExpandNode, mockToggleNodeOnEvent } = vi.hoisted(
   () => ({
     capturedRoots: {
       search: null as TreeExplorerNode<ComfyWorkflow> | null,
-      open: null as TreeExplorerNode<ComfyWorkflow> | null
+      open: null as TreeExplorerNode<ComfyWorkflow> | null,
+      browseExpandedKeys: undefined as Record<string, boolean> | undefined,
+      expandBrowse: (_keys: Record<string, boolean>) => {}
     },
     mockExpandNode: vi.fn(),
     mockToggleNodeOnEvent: vi.fn()
@@ -76,14 +78,32 @@ vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), () => ({
     name: 'TreeExplorer',
     template: '<div data-testid="tree-explorer" />',
     props: ['root', 'selectionKeys', 'expandedKeys'],
-    setup(props: {
-      root: TreeExplorerNode<ComfyWorkflow>
-      selectionKeys?: Record<string, boolean>
-    }) {
+    emits: ['update:expandedKeys'],
+    setup(
+      props: {
+        root: TreeExplorerNode<ComfyWorkflow>
+        selectionKeys?: Record<string, boolean>
+        expandedKeys?: Record<string, boolean>
+      },
+      {
+        emit
+      }: {
+        emit: (
+          event: 'update:expandedKeys',
+          keys: Record<string, boolean>
+        ) => void
+      }
+    ) {
+      if (props.selectionKeys !== undefined) {
+        capturedRoots.expandBrowse = (keys) => emit('update:expandedKeys', keys)
+      }
       watchEffect(() => {
         if (props.selectionKeys === undefined) {
           capturedRoots.search = props.root
-        } else if (props.root.children?.length) {
+        } else {
+          capturedRoots.browseExpandedKeys = props.expandedKeys
+        }
+        if (props.selectionKeys !== undefined && props.root.children?.length) {
           capturedRoots.open = props.root
         }
       })
@@ -208,6 +228,26 @@ describe('BaseWorkflowsSidebarTab', () => {
     await nextTick()
 
     expect(getSearchRoot()).toBeNull()
+  })
+
+  it('keeps browse folders expanded while the query stays blank', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const nested = createMockWorkflow('workflows/nested/alpha.json')
+    Object.assign(useWorkflowStore(), {
+      workflows: [nested],
+      persistedWorkflows: [nested]
+    })
+    renderComponent()
+    await nextTick()
+
+    capturedRoots.expandBrowse({ 'root/nested': true })
+    await nextTick()
+    await user.type(screen.getByRole('combobox'), '   ')
+    await vi.advanceTimersByTimeAsync(300)
+    await nextTick()
+
+    expect(capturedRoots.browseExpandedKeys).toEqual({ 'root/nested': true })
   })
 
   it('filters workflows by case-insensitive path match', async () => {
