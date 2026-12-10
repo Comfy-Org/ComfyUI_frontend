@@ -1,13 +1,18 @@
-import { resolveNodeDefText, st, te } from '@/i18n'
+import { resolveNodeDefText, st, t, te } from '@/i18n'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
-  IWidget
+  IWidget,
+  LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { useApp } from '@/scripts/appInstance'
 
 const translatedItems = new WeakSet<IContextMenuValue>()
@@ -59,13 +64,35 @@ function translateMenuLabel(content: string, options: IContextMenuOptions) {
   return label
 }
 
+function coreReplacementMenuItems(node: LGraphNode): IContextMenuValue[] {
+  const canvas = useCanvasStore().canvas
+  if (
+    !canvas ||
+    canvas.state.readOnly ||
+    node.graph !== canvas.graph ||
+    !useNodeReplacementStore().getInstalledNodeReplacement(node)
+  )
+    return []
+  return [
+    {
+      content: t('nodeReplacement.replaceWithCoreEquivalent'),
+      callback: markNodeMenuCallback(() => {
+        useNodeReplacement().replaceInstalledNode(node)
+      }, 'replaceWithCoreEquivalent')
+    }
+  ]
+}
+
 /** Translates litegraph menus and adds extension menu items through the graph menu hooks. */
 export const useContextMenuTranslation = () => {
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
   graphMenuHooks.canvasMenuItems = (canvas) =>
     useApp().collectCanvasMenuItems(canvas)
-  graphMenuHooks.nodeMenuItems = (node) => useApp().collectNodeMenuItems(node)
+  graphMenuHooks.nodeMenuItems = (node) => [
+    ...coreReplacementMenuItems(node),
+    ...useApp().collectNodeMenuItems(node)
+  ]
   graphMenuHooks.prepareMenu = (values, options) => {
     if (options.title)
       options.title = resolveNodeDefText('display_name', options.title)
