@@ -67,7 +67,7 @@ export async function addPresetTextWithMissingPreset(comfyPage: ComfyPage) {
     { presetId, encodeId, preset: MISSING_PRESET }
   )
   await comfyPage.nextFrame()
-  return presetId
+  return { presetId, encodeId }
 }
 
 /** Queues through the app and opens the Errors panel from the error overlay. */
