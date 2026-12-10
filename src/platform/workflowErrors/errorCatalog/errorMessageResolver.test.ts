@@ -659,36 +659,30 @@ describe('errorMessageResolver', () => {
     })
   })
 
-  it("shows a node's own message when its virtual node fails", () => {
+  it.for([
+    {
+      case: "shows the node's own message",
+      details:
+        "Preset text 'portrait' not found. Please fix this and queue again.",
+      displayDetails:
+        "Preset Text failed while the workflow was being prepared: Preset text 'portrait' not found. Please fix this and queue again."
+    },
+    {
+      case: 'names the node without guessing a cause when there is no message',
+      details: '',
+      displayDetails:
+        'Preset Text failed while the workflow was being prepared.'
+    }
+  ])('virtual node failure: $case', ({ details, displayDetails }) => {
     expect(
       resolveRunErrorMessage({
         kind: 'node_validation',
-        error: nodeValidationError(
-          'virtual_node_failed',
-          undefined,
-          "Preset text 'portrait' not found. Please fix this and queue again."
-        ),
+        error: nodeValidationError('virtual_node_failed', undefined, details),
         nodeDisplayName: 'Preset Text'
       })
     ).toMatchObject({
       catalogId: 'virtual_node_failed',
-      displayDetails:
-        "Preset Text failed while the workflow was being prepared: Preset text 'portrait' not found. Please fix this and queue again.",
-      displayItemLabel: 'Preset Text'
-    })
-  })
-
-  it('names the node without guessing a cause when its virtual node failure has no message', () => {
-    expect(
-      resolveRunErrorMessage({
-        kind: 'node_validation',
-        error: nodeValidationError('virtual_node_failed', undefined, ''),
-        nodeDisplayName: 'Preset Text'
-      })
-    ).toMatchObject({
-      catalogId: 'virtual_node_failed',
-      displayDetails:
-        'Preset Text failed while the workflow was being prepared.',
+      displayDetails,
       displayItemLabel: 'Preset Text'
     })
   })
