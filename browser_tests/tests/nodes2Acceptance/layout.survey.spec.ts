@@ -8,11 +8,11 @@ import {
   packNodeTypes,
   placeSurveyNode,
   probeNode,
-  probeTargets,
   surveyRenderer,
   surveyTimingFile,
   writeLayoutData
 } from '@e2e/fixtures/helpers/nodes2LayoutSurvey'
+import { probeTargets } from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import {
   SURVEY_WIDGET,
   failSurveyWidgetRedraw,

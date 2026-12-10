@@ -4,6 +4,7 @@ import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
 import {
   differingPixels,
   probeEachTarget,
+  probeTargets,
   responseClip,
   surveyUntilRemoved,
   timed
@@ -13,6 +14,10 @@ import type {
   ElapsedMs,
   ProbeTarget
 } from '@e2e/reporters/nodes2Acceptance/layout'
+import {
+  surveyed,
+  widget
+} from '@e2e/reporters/nodes2Acceptance/layoutTestData'
 
 function elapsed(): ElapsedMs {
   return { create: 0, settle: 0, measure: 0, probes: 0 }
@@ -214,5 +219,26 @@ describe('surveyUntilRemoved', () => {
 
     expect(removeNode).toHaveBeenCalledOnce()
     expect(errors).toEqual(['Error: placement failed'])
+  })
+})
+
+describe('probeTargets', () => {
+  it('clicks the centre of each control in a DOM widget, and along the row of any other custom widget', () => {
+    const { classic } = surveyed({
+      widgets: [
+        widget({
+          name: 'metadata_preview',
+          controls: ['button "Table"', 'button "Text"', 'button "Copy"']
+        }),
+        widget({ name: 'slider' })
+      ]
+    })
+
+    expect(probeTargets(classic, 6)).toEqual([
+      { target: 'metadata_preview', control: 'button "Table"', x: 0.5, y: 0.5 },
+      { target: 'metadata_preview', control: 'button "Text"', x: 0.5, y: 0.5 },
+      { target: 'metadata_preview', control: 'button "Copy"', x: 0.5, y: 0.5 },
+      ...[0.1, 0.3, 0.5, 0.7, 0.9].map((x) => ({ target: 'slider', x, y: 0.5 }))
+    ])
   })
 })

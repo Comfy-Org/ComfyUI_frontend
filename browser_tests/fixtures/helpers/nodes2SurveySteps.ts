@@ -2,9 +2,57 @@ import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
 import type {
   ClientBox,
   ElapsedMs,
+  NodeMeasure,
   ProbeOutcome,
   ProbeTarget
 } from '@e2e/reporters/nodes2Acceptance/layout'
+import {
+  MIN_DRAWN_PIXELS,
+  NODE_BODY
+} from '@e2e/reporters/nodes2Acceptance/layout'
+
+const ROW_POINTS = [0.1, 0.3, 0.5, 0.7, 0.9] as const
+const BODY_POINTS = [
+  [0.2, 0.25],
+  [0.5, 0.25],
+  [0.8, 0.25],
+  [0.2, 0.65],
+  [0.5, 0.65],
+  [0.8, 0.65]
+] as const
+
+/**
+ * Where to click a node: the centre of each control inside a DOM widget, so
+ * both renderers press the same control whatever inset each gives the widget;
+ * points along the row of any other custom widget; and points on a body the
+ * node draws itself.
+ */
+export function probeTargets(
+  measure: NodeMeasure,
+  maxWidgets: number
+): ProbeTarget[] {
+  const drawsOwnBody =
+    (measure.drawing?.pixels ?? 0) >= MIN_DRAWN_PIXELS ||
+    (measure.bodyInteractive &&
+      measure.widgets.every((widget) => !widget.visible))
+  const widgetTargets = measure.widgets
+    .filter((widget) => widget.custom && widget.visible)
+    .slice(0, maxWidgets)
+    .flatMap((widget): ProbeTarget[] =>
+      widget.controls
+        ? widget.controls.slice(0, ROW_POINTS.length).map((control) => ({
+            target: widget.name,
+            control,
+            x: 0.5,
+            y: 0.5
+          }))
+        : ROW_POINTS.map((x) => ({ target: widget.name, x, y: 0.5 }))
+    )
+  const bodyTargets = drawsOwnBody
+    ? BODY_POINTS.map(([x, y]) => ({ target: NODE_BODY, x, y }))
+    : []
+  return [...widgetTargets, ...bodyTargets]
+}
 
 interface Viewport {
   width: number

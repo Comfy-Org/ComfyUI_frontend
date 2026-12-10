@@ -31,24 +31,12 @@ import type {
   ProbeTarget,
   WidgetMeasure
 } from '@e2e/reporters/nodes2Acceptance/layout'
-import {
-  MIN_DRAWN_PIXELS,
-  NODE_BODY
-} from '@e2e/reporters/nodes2Acceptance/layout'
+import { NODE_BODY } from '@e2e/reporters/nodes2Acceptance/layout'
 import { REPORT_DIR } from '@e2e/reporters/nodes2Acceptance/reportDir'
 import { writeReportFile } from '@e2e/reporters/nodes2Acceptance/reportFiles'
 
 export type SurveyRenderer = 'classic' | 'nodes2'
 
-const ROW_POINTS = [0.1, 0.3, 0.5, 0.7, 0.9] as const
-const BODY_POINTS = [
-  [0.2, 0.25],
-  [0.5, 0.25],
-  [0.8, 0.25],
-  [0.2, 0.65],
-  [0.5, 0.65],
-  [0.8, 0.65]
-] as const
 const DRAW_HOOKS = ['onDrawForeground', 'onDrawBackground'] as const
 
 const NODE_ORIGIN = [80, 120] as const
@@ -473,6 +461,88 @@ async function measureInPage(
   )
 }
 
+const CONTROL_SELECTOR = [
+  'button',
+  'input:not([type="hidden"])',
+  'select',
+  'textarea',
+  'a[href]',
+  '[role="button"]',
+  '[role="checkbox"]',
+  '[role="switch"]',
+  '[role="tab"]',
+  '[contenteditable="true"]'
+].join(',')
+
+/**
+ * The visible controls inside each DOM widget, named the same way on both
+ * renderers: inside the pack's element on classic, inside the widget's row
+ * on Nodes 2.0. On classic, a widget whose element is itself the control,
+ * such as a prompt textarea, has none and is probed along its row.
+ */
+const domWidgetControls = async (comfyPage: ComfyPage, id: NodeId) =>
+  comfyPage.page.evaluate(
+    ({ id, selector, vue }) => {
+      const node = window.app!.graph.getNodeById(id)
+      const nodeElement = document.querySelector(
+        `[data-node-id="${CSS.escape(String(id))}"]`
+      )
+      const controls: Record<string, { control: string; rect: ClientBox }[]> =
+        {}
+      const labelOf = (control: HTMLElement) =>
+        (
+          control.getAttribute('aria-label') ||
+          (control.matches('input, select, textarea')
+            ? control.getAttribute('placeholder')
+            : control.innerText) ||
+          control.title
+        )
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 40)
+      for (const widget of node?.widgets ?? []) {
+        const element: unknown = Reflect.get(widget, 'element')
+        if (!(element instanceof HTMLElement)) continue
+        const root = vue
+          ? nodeElement?.querySelector(
+              `[data-widget-name="${CSS.escape(widget.name)}"]`
+            )
+          : element
+        if (!root) continue
+        const named = new Map<string, number>()
+        controls[widget.name] = [
+          ...root.querySelectorAll<HTMLElement>(selector)
+        ].flatMap((control) => {
+          const { x, y, width, height } = control.getBoundingClientRect()
+          const visible =
+            control.checkVisibility({
+              opacityProperty: true,
+              visibilityProperty: true
+            }) &&
+            width >= 4 &&
+            height >= 4
+          if (!visible) return []
+          const label = labelOf(control)
+          const name = `${control.tagName.toLowerCase()}${label ? ` "${label}"` : ''}`
+          const count = (named.get(name) ?? 0) + 1
+          named.set(name, count)
+          return [
+            {
+              control: count > 1 ? `${name} (${count})` : name,
+              rect: { x, y, width, height }
+            }
+          ]
+        })
+      }
+      return controls
+    },
+    {
+      id,
+      selector: CONTROL_SELECTOR,
+      vue: await surveyUsesVueNodes(comfyPage)
+    }
+  )
+
 async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
   return comfyPage.page.evaluate(
     ({ id, testIds }) => {
@@ -722,9 +792,13 @@ export async function measureSurveyNode(
   const clipped = vue
     ? await clippedPixelsByWidget(comfyPage, id)
     : { pixels: {}, errors: [] }
+  const controls = await domWidgetControls(comfyPage, id)
   const widgets: WidgetMeasure[] = measure.widgets.map((widget) => ({
     ...widget,
-    clippedPixels: clipped.pixels[widget.name] ?? 0
+    clippedPixels: clipped.pixels[widget.name] ?? 0,
+    ...(controls[widget.name]?.length && {
+      controls: controls[widget.name].map(({ control }) => control)
+    })
   }))
   const screenshot = await comfyPage.page.screenshot({ clip })
   const drawing = vue
@@ -746,23 +820,6 @@ export async function measureSurveyNode(
     errors: [...errors, ...clipped.errors],
     image: saveImage(screenshot, imagePath)
   }
-}
-
-export function probeTargets(measure: NodeMeasure, maxWidgets: number) {
-  const drawsOwnBody =
-    (measure.drawing?.pixels ?? 0) >= MIN_DRAWN_PIXELS ||
-    (measure.bodyInteractive &&
-      measure.widgets.every((widget) => !widget.visible))
-  const widgetTargets = measure.widgets
-    .filter((widget) => widget.custom && widget.visible)
-    .slice(0, maxWidgets)
-    .flatMap((widget) =>
-      ROW_POINTS.map((x) => ({ target: widget.name, x, y: 0.5 }))
-    )
-  const bodyTargets = drawsOwnBody
-    ? BODY_POINTS.map(([x, y]) => ({ target: NODE_BODY, x, y }))
-    : []
-  return [...widgetTargets, ...bodyTargets]
 }
 
 async function nodeState(comfyPage: ComfyPage, id: NodeId): Promise<NodeState> {
@@ -847,8 +904,14 @@ async function bodyRect(
 async function targetRect(
   comfyPage: ComfyPage,
   id: NodeId,
-  widget: string
+  { target: widget, control }: ProbeTarget
 ): Promise<ClientBox | null> {
+  if (control)
+    return (
+      (await domWidgetControls(comfyPage, id))[widget]?.find(
+        (candidate) => candidate.control === control
+      )?.rect ?? null
+    )
   const measure = await measureInPage(comfyPage, id)
   if (widget === NODE_BODY)
     return measure.rect && bodyRect(comfyPage, id, measure.rect)
@@ -893,7 +956,7 @@ export async function probeNode(
   if (id === null) return unavailableProbe(probe, 'Node could not be placed')
   await selectNode(comfyPage, id)
   await comfyPage.nextFrame()
-  const target = await targetRect(comfyPage, id, probe.target)
+  const target = await targetRect(comfyPage, id, probe)
   const placed = await measureInPage(comfyPage, id)
   const viewport = comfyPage.page.viewportSize()!
   const clip = placed.rect && responseClip(placed.rect, viewport)

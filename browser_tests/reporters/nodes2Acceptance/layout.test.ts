@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   LayoutFinding,
   NodeMeasure,
+  ProbeOutcome,
   SurveyedNode
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
@@ -262,5 +263,41 @@ describe('layoutFindings', () => {
       'detail',
       expect.stringContaining('20% across, 25% down')
     )
+  })
+
+  it('compares a click on a DOM widget control with the click on the same control on Nodes 2.0', () => {
+    const table = { target: 'metadata_preview', control: 'button "Table"' }
+    const text = { target: 'metadata_preview', control: 'button "Text"' }
+    const switchesTo = (view: string) => ({
+      changed: ['property metadataView'],
+      transitions: {
+        'property metadataView': { before: 'null', after: `"${view}"` }
+      }
+    })
+    const node = (nodes2Table: Partial<ProbeOutcome>) =>
+      surveyed(
+        {},
+        {},
+        {
+          classic: [
+            probe({ ...table, ...switchesTo('table') }),
+            probe({ ...text, ...switchesTo('text') })
+          ],
+          nodes2: [
+            probe({ ...text, ...switchesTo('text') }),
+            probe({ ...table, ...nodes2Table })
+          ]
+        }
+      )
+
+    expect(layoutFindings(node(switchesTo('table')))).toEqual([])
+    expect(layoutFindings(node({}))).toEqual([
+      {
+        kind: 'noResponse',
+        widget: 'metadata_preview',
+        detail:
+          'click on button "Table": classic property metadataView: null → "table"; Nodes 2.0 nothing'
+      }
+    ])
   })
 })

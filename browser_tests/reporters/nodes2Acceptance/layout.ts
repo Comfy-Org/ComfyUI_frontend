@@ -15,6 +15,7 @@ export interface WidgetMeasure {
   reachable: boolean | null
   rect: ClientBox | null
   clippedPixels: number
+  controls?: string[]
 }
 
 export interface HookDrawing {
@@ -57,9 +58,13 @@ const SETTLE_CAPPED = 'settle capped'
 
 export interface ProbeTarget {
   target: string
+  control?: string
   x: number
   y: number
 }
+
+const samePoint = (a: ProbeTarget, b: ProbeTarget) =>
+  a.target === b.target && a.control === b.control && a.x === b.x && a.y === b.y
 
 export interface ProbeOutcome extends ProbeTarget {
   changed: string[]
@@ -194,6 +199,7 @@ function describeResponse(outcome: ProbeOutcome) {
 const percent = (fraction: number) => `${Math.round(fraction * 100)}%`
 
 function clickPosition(target: ProbeTarget) {
+  if (target.control) return `click on ${target.control}`
   return target.target === NODE_BODY
     ? `click at ${percent(target.x)} across, ${percent(target.y)} down`
     : `click at ${percent(target.x)} of the row`
@@ -210,12 +216,7 @@ function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
         }
       ]
     if (!responded(classic)) return []
-    const nodes2 = probes.nodes2.find(
-      (other) =>
-        other.target === classic.target &&
-        other.x === classic.x &&
-        other.y === classic.y
-    )
+    const nodes2 = probes.nodes2.find((other) => samePoint(other, classic))
     const where = clickPosition(classic)
     if (!nodes2 || nodes2.unavailable)
       return [
@@ -296,11 +297,7 @@ export function couldDetect(
         (outcome) =>
           !outcome.unavailable &&
           probes.nodes2.some(
-            (other) =>
-              other.target === outcome.target &&
-              other.x === outcome.x &&
-              other.y === outcome.y &&
-              !other.unavailable
+            (other) => samePoint(other, outcome) && !other.unavailable
           )
       )
     default:
