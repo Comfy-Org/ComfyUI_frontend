@@ -33,10 +33,8 @@ const ACCEPTED = 'Marked DONE: the team accepted the Nodes 2.0 behaviour.'
 const DOES_NOT_MATTER =
   'Marked DON’T CARE: the team agreed this difference does not matter.'
 const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
-const HELP_BUTTONS =
-  "WON'T FIX: help buttons are handled by Alex Brown and Austin Mroz's help plan (Ben, 8 Dec)"
-const patchOnlyInRunA = (punted: string) =>
-  process.env.NODES2_ACCEPTANCE_COMPAT_PACK ? { punted } : {}
+const MX_NOT_WORTH_FIXING =
+  "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)"
 const GTM_LOAD_AND_MEMORY =
   'GTM gate (1 Dec): load time and memory on large graphs are reported but do not block GTM.'
 
@@ -144,7 +142,7 @@ const INPUTS: Requirement[] = [
     group: 'Size and layout',
     text: 'widget.last_y is the top of the drawn row',
     punted:
-      "WON'T FIX: packs patch their last_y use (FRONT-4471) (Ben and Alex, 8 Dec)",
+      "WON'T FIX: Nodes 2.0 has no last_y emulation; packs that rely on it move to canvas or Vue widgets (FRONT-4471) (Ben and Alex, 8 Dec)",
     tests: [againstConstant('widget.last_y is the top of the drawn widget row')]
   },
   {
@@ -511,8 +509,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-custom-scripts',
     text: 'Workflow Image export (PNG) contains the nodes',
     causes: ['NC-16'],
-    punted:
-      "core equivalent. The core Export Workflow Image command renders Nodes 2.0 nodes; the pack's upstream patch routes PNG export to it on Nodes 2.0 (FRONT-5113).",
     tests: [t('Workflow Image export (PNG) contains the nodes of the graph')]
   },
   {
@@ -529,9 +525,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-custom-scripts',
     text: 'Autocomplete in prompt boxes',
     causes: ['NC-09'],
-    ...patchOnlyInRunA(
-      "fixed by the prepared upstream patch (Custom-Scripts autocomplete; needs frontend #23413 + DIRK5's gap PR A); proved in Run B"
-    ),
     tests: [t('Autocomplete offers words while typing in a prompt box')]
   },
   {
@@ -539,8 +532,6 @@ const PACKS: Requirement[] = [
     text: 'Preset Text missing-preset warning',
     causes: ['NC-10'],
     priority: 'NICE',
-    punted:
-      'cosmetic; the queue error still names the missing preset. Nodes 2.0 has no frontend node-warning API yet (FRONT-5113).',
     tests: [
       t(
         'Preset Text missing its preset at queue time shows the node error and an Errors panel entry'
@@ -611,8 +602,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui_custom_nodes_alekpet',
     text: 'Speech / recognition overlay',
     causes: ['NC-01', 'NC-08'],
-    punted:
-      'off by default and spans every text widget, so a node replacement does not fit. Upstream patch makes it a widget row (FRONT-5115).',
     tests: [
       t(
         'Speech and recognition buttons overlay the CLIP Text Encode prompt (enabled by its setting)'
@@ -639,8 +628,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Slider and Slider 2D',
-    punted:
-      "NC-02, Vue nodes don't deliver onMouseUp to a node that captured the press; raised with Alex/Austin (api-gaps.md)",
+    punted: MX_NOT_WORTH_FIXING,
     causes: ['NC-01', 'NC-02'],
     nodeTypes: ['mxSlider', 'mxSlider2D'],
     priority: 'SHOULD',
@@ -666,8 +654,7 @@ const PACKS: Requirement[] = [
     group: 'comfyui-mxtoolkit',
     text: 'Reroute dot shape',
     causes: ['NC-13'],
-    punted:
-      'SKIP, 8 Dec: mxReroute has no Cloud users and still passes data through; only the classic look is lost',
+    punted: MX_NOT_WORTH_FIXING,
     tests: [
       t(
         'Reroute is a titleless dot whose input sits at the top centre when inputDir is UP'
@@ -695,7 +682,6 @@ const PACKS: Requirement[] = [
     text: 'Help "?" popup',
     causes: ['NC-01'],
     priority: 'NICE',
-    punted: HELP_BUTTONS,
     tests: [t('Help "?" in the title opens the node documentation popup')]
   },
   {
@@ -714,8 +700,6 @@ const PACKS: Requirement[] = [
     text: 'Bullet Hell and Tetris games',
     causes: ['NC-01'],
     priority: 'NICE',
-    punted:
-      'games whose Python nodes do nothing; 0 Comfy Cloud users (FRONT-5112).',
     tests: [
       t('Bullet Hell draws its game field with the ship and enemies'),
       t('Tetris draws its playfield with a falling piece')
@@ -794,9 +778,6 @@ const PACKS: Requirement[] = [
     nodeTypes: ['DenoResolutionSetup'],
     priority: 'MUST',
     ticket: 'FRONT-4443',
-    ...patchOnlyInRunA(
-      'fixed by the prepared upstream patch compat/comfyui-deno-custom-nodes/upstream.patch; proved in Run B'
-    ),
     tests: [
       t(
         'Resize Box keeps the size widgets it hides in Preset Ratio mode out of the layout'
@@ -825,9 +806,6 @@ const PACKS: Requirement[] = [
     group: 'cg-use-everywhere',
     text: 'Rename an input slot on a UE node',
     causes: ['NC-18'],
-    ...patchOnlyInRunA(
-      'fixed by the prepared upstream patch (Use Everywhere slot rename, needs #25156); proved in Run B'
-    ),
     tests: [t('an input slot on a Use Everywhere node can be renamed')]
   },
   {
@@ -860,7 +838,6 @@ const PACKS: Requirement[] = [
     nodeTypes: ['BlockifyMask'],
     priority: 'SHOULD',
     ticket: 'FRONT-4446',
-    punted: HELP_BUTTONS,
     tests: [t('clicking the centre of the help "?" opens the node description')]
   },
   {
@@ -887,7 +864,8 @@ const PACKS: Requirement[] = [
     causes: ['NC-01'],
     priority: 'NICE',
     ticket: 'FRONT-4441',
-    punted: HELP_BUTTONS,
+    punted:
+      "WON'T FIX: Austin Mroz's help plan covers the VHS help button (Ben, 10 Dec)",
     tests: [
       t('clicking the "?" at the right end of the title opens the node help')
     ]
