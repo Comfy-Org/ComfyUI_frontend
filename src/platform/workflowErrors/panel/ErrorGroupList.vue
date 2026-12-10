@@ -453,6 +453,12 @@
         @update:collapse="setSectionCollapsed(DEPRECATED_NODES_KEY, $event)"
         @locate-node="handleLocateAssetNode"
       />
+
+      <CompatibilityOfferSection
+        v-if="compatibilityOfferMatches"
+        :collapse="isSectionCollapsed(COMPATIBILITY_OFFER_KEY)"
+        @update:collapse="setSectionCollapsed(COMPATIBILITY_OFFER_KEY, $event)"
+      />
     </div>
   </div>
 </template>
@@ -483,6 +489,7 @@ import ErrorNodeCard from './ErrorNodeCard.vue'
 import LocateNodeButton from './LocateNodeButton.vue'
 import MissingNodeCard from './MissingNodeCard.vue'
 import SwapNodesCard from '@/platform/workflowErrors/nodeReplacement/components/SwapNodesCard.vue'
+import CompatibilityOfferSection from '@/platform/workflowErrors/nodeReplacement/components/CompatibilityOfferSection.vue'
 import DeprecatedNodesSection from '@/platform/workflowErrors/nodeReplacement/components/DeprecatedNodesSection.vue'
 import MissingModelCard from '@/platform/workflowErrors/missingModel/components/MissingModelCard.vue'
 import MissingMediaCard from '@/platform/workflowErrors/missingMedia/components/MissingMediaCard.vue'
@@ -491,6 +498,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction.vue'
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
 import RunningBuildLink from './RunningBuildLink.vue'
 import { useBuildInstall } from './useBuildInstall'
@@ -578,6 +586,7 @@ const { isInstalling: isInstallingAll, installAllPacks: installAll } =
   manager.usePackInstall(() => missingNodePacks.value)
 const { replaceGroup, replaceAllGroups } = useNodeReplacement()
 const DEPRECATED_NODES_KEY = 'deprecated_nodes'
+const COMPATIBILITY_OFFER_KEY = 'compatibility_offer'
 const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 
 const searchQuery = ref('')
@@ -661,9 +670,18 @@ const {
   errorNodeCount
 } = useErrorGroups(searchQuery, () => selectedItems)
 
+const compatibilityOffer = useCompatibilityOfferStore()
+const compatibilityOfferMatches = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  return compatibilityOffer.nodes.some((node) =>
+    node.type.toLowerCase().includes(query)
+  )
+})
 const hasNoResults = computed(
   () =>
-    filteredGroups.value.length === 0 && deprecatedNodeGroups.value.length === 0
+    filteredGroups.value.length === 0 &&
+    deprecatedNodeGroups.value.length === 0 &&
+    !compatibilityOfferMatches.value
 )
 
 const errorCount = computed(() =>

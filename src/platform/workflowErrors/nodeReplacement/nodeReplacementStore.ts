@@ -137,6 +137,17 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
       : []
   }
 
+  const compatibilityTypes = computed(
+    () =>
+      new Set(
+        isEnabled.value && settingStore.get('Comfy.VueNodes.Enabled')
+          ? Object.entries(replacements.value)
+              .filter(([, entries]) => entries.some(isPackSwap))
+              .map(([type]) => type)
+          : []
+      )
+  )
+
   function replacementsFor(nodeType: string): NodeReplacement[] {
     if (!isEnabled.value) return []
     return entriesFor(nodeType).filter((entry) => !isPackSwap(entry))
@@ -207,8 +218,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   }
 
   function getInstalledPackSwap(node: LGraphNode): NodeReplacement | null {
-    if (!isEnabled.value || !settingStore.get('Comfy.VueNodes.Enabled'))
-      return null
+    if (!compatibilityTypes.value.has(node.type)) return null
     const candidates = entriesFor(node.type).filter(isPackSwap)
     if (!candidates.length) return null
     const source = liveDefinition(node)
@@ -250,6 +260,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     replacements,
     isLoaded,
     isEnabled,
+    compatibilityTypes,
     load,
     reload,
     getInstalledNodeReplacement,
