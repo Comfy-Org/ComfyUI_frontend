@@ -191,4 +191,30 @@ describe('useOutputStacks', () => {
       child.id
     ])
   })
+
+  it('forwards parent can_modify to resolveOutputAssetItems when expanding a stack', async () => {
+    const parent = createAsset({
+      id: 'parent-denied',
+      name: 'parent.png',
+      can_modify: false
+    })
+    const child = createAsset({
+      id: 'child-denied',
+      name: 'child.png',
+      can_modify: false,
+      user_metadata: undefined
+    })
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([child])
+
+    const { toggleStack } = useOutputStacks({
+      assets: ref([parent])
+    })
+
+    await toggleStack(parent)
+
+    expect(resolveOutputAssetItems).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: 'job-1' }),
+      expect.objectContaining({ canModify: false })
+    )
+  })
 })

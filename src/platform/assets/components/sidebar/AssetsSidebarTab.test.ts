@@ -1202,4 +1202,36 @@ describe('AssetsSidebarTab project assets', () => {
       expect(deleteItem !== null).toBe(expected)
     }
   )
+
+  it('forwards parent can_modify false when entering folder view and hides Delete on children', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    const parent = { ...folderAsset, can_modify: false }
+    const child = {
+      ...folderAsset,
+      id: 'child-1',
+      name: 'child-output.png',
+      can_modify: false
+    }
+    vi.mocked(resolveOutputAssetItems).mockResolvedValueOnce([child])
+    useAssetsStore().outputAssets.items = [parent]
+    renderTab()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+
+    expect(resolveOutputAssetItems).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: 'multi-output-job' }),
+      expect.objectContaining({ canModify: false })
+    )
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    expect(
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeNull()
+  })
 })

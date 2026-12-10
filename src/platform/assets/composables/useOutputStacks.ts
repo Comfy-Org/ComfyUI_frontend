@@ -119,7 +119,8 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
     try {
       return await resolveOutputAssetItems(metadata, {
         createdAt: asset.created_at,
-        excludeOutputKey
+        excludeOutputKey,
+        canModify: asset.can_modify
       })
     } catch (error) {
       console.error('Failed to resolve stack children:', error)

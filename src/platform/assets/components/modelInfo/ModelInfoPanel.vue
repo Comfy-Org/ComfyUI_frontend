@@ -274,8 +274,13 @@ watch(
   }
 )
 
+watch(isEditable, (editable) => {
+  if (!editable) isEditingDisplayName.value = false
+})
+
 function handleDisplayNameEdit(newName: string) {
   isEditingDisplayName.value = false
+  if (!isEditable.value) return
   if (newName && newName !== displayName.value) {
     metadataStore.queueUpdate(asset, { name: newName }, cacheKey)
   }

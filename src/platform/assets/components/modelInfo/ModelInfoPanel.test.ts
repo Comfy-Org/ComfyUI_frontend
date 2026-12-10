@@ -1,9 +1,10 @@
 import { getActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { fireEvent, render, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
@@ -595,5 +596,48 @@ describe('ModelInfoPanel', () => {
         }
       }
     )
+
+    it('closes the display name editor and ignores edits when permission is revoked mid-edit', async () => {
+      try {
+        mockDistribution.isCloud = true
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.editor
+        )
+        const store = useProjectsStore()
+        await store.load()
+        store.select('proj-studio')
+        const saveSpy = vi.spyOn(useAssetsStore(), 'updateAssetMetadata')
+        const { rerender } = renderPanel(
+          createMockAsset({ is_immutable: false, can_modify: true })
+        )
+
+        const user = userEvent.setup()
+        await user.click(
+          screen.getByRole('button', {
+            name: 'assetBrowser.modelInfo.editDisplayName'
+          })
+        )
+        expect(
+          screen.getByDisplayValue('test-model.safetensors')
+        ).toBeInTheDocument()
+
+        await rerender({
+          asset: createMockAsset({ is_immutable: false, can_modify: false })
+        })
+        await nextTick()
+
+        expect(
+          screen.queryByDisplayValue('test-model.safetensors')
+        ).not.toBeInTheDocument()
+        expect(
+          screen.queryByRole('button', {
+            name: 'assetBrowser.modelInfo.editDisplayName'
+          })
+        ).not.toBeInTheDocument()
+        expect(saveSpy).not.toHaveBeenCalled()
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
   })
 })

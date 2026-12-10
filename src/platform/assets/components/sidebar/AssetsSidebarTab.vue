@@ -379,8 +379,10 @@ const {
   error: folderError,
   execute: loadFolderAssets
 } = useAsyncState(
-  (metadata: OutputAssetMetadata, options: { createdAt?: string } = {}) =>
-    resolveOutputAssetItems(metadata, options),
+  (
+    metadata: OutputAssetMetadata,
+    options: { createdAt?: string; canModify?: boolean } = {}
+  ) => resolveOutputAssetItems(metadata, options),
   [] as AssetItem[],
   { immediate: false, resetOnExecute: true }
 )
@@ -799,7 +801,10 @@ const enterFolderView = async (asset: AssetItem) => {
   folderExecutionTime.value = executionTimeInSeconds
   expectedFolderCount.value = metadata.outputCount ?? 0
 
-  await loadFolderAssets(0, metadata, { createdAt: asset.created_at })
+  await loadFolderAssets(0, metadata, {
+    createdAt: asset.created_at,
+    canModify: asset.can_modify
+  })
 
   if (folderError.value) {
     toast.error(t('sideToolbar.folderView.errorSummary'), {

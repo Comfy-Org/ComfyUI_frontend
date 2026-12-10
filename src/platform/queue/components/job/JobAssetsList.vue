@@ -189,7 +189,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { can, canCancelJob, canDeleteJob } = useProjectPermissions()
+const { can, canCancelQueue, canCancelJob, canDeleteJob } =
+  useProjectPermissions()
 const scrollContainer = ref<HTMLElement | null>(null)
 const hoveredJobId = ref<string | null>(null)
 const activeRowElement = ref<HTMLElement | null>(null)
@@ -399,7 +400,10 @@ function isFailedDeletable(job: JobListItem) {
 
 function canSelectHeld(job: JobListItem) {
   return (
-    heldJobActions && canCancelJob(job.taskRef?.job) && job.state === 'held'
+    heldJobActions &&
+    canCancelQueue() &&
+    canCancelJob(job.taskRef?.job) &&
+    job.state === 'held'
   )
 }
 

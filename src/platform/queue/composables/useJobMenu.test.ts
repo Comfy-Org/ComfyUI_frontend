@@ -1031,14 +1031,30 @@ describe('useJobMenu', () => {
         }
         const { jobMenuEntries } = mountJobMenu()
 
-        setCurrentItem(createJobItem({ state: 'running' }))
+        setCurrentItem(
+          createJobItem({
+            state: 'running',
+            taskRef:
+              projectId === 'proj-studio'
+                ? { job: { can_cancel: expected, can_delete: expected } }
+                : undefined
+          })
+        )
         await nextTick()
         const cancelEntry = jobMenuEntries.value.find(
           (entry) => entry.key === 'cancel-job'
         )
         expect(cancelEntry?.visible !== false).toBe(expected)
 
-        setCurrentItem(createJobItem({ state: 'failed' }))
+        setCurrentItem(
+          createJobItem({
+            state: 'failed',
+            taskRef:
+              projectId === 'proj-studio'
+                ? { job: { can_cancel: expected, can_delete: expected } }
+                : undefined
+          })
+        )
         await nextTick()
         const deleteEntry = jobMenuEntries.value.find(
           (entry) => entry.key === 'delete'
@@ -1069,7 +1085,14 @@ describe('useJobMenu', () => {
         store.select(frozenProject.id)
         const { jobMenuEntries } = mountJobMenu()
 
-        setCurrentItem(createJobItem({ state: 'running' }))
+        setCurrentItem(
+          createJobItem({
+            state: 'running',
+            taskRef: {
+              job: { can_cancel: canCancelRuns, can_delete: false }
+            }
+          })
+        )
         await nextTick()
         const cancelEntry = jobMenuEntries.value.find(
           (entry) => entry.key === 'cancel-job'
@@ -1077,7 +1100,14 @@ describe('useJobMenu', () => {
         expect(cancelEntry).toBeDefined()
         expect(cancelEntry?.visible !== false).toBe(expectedCancelVisible)
 
-        setCurrentItem(createJobItem({ state: 'failed' }))
+        setCurrentItem(
+          createJobItem({
+            state: 'failed',
+            taskRef: {
+              job: { can_cancel: canCancelRuns, can_delete: false }
+            }
+          })
+        )
         await nextTick()
         const deleteEntry = jobMenuEntries.value.find(
           (entry) => entry.key === 'delete'

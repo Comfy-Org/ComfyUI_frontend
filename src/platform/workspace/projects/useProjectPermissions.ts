@@ -126,13 +126,17 @@ export function useProjectPermissions() {
   function canCancelJob(job?: { can_cancel?: boolean } | null): boolean {
     if (!projectsStore.available) return true
     if (typeof job?.can_cancel === 'boolean') return job.can_cancel
-    return canCancelQueue()
+    if (projectsStore.selectedProject?.is_default) return canCancelQueue()
+    return false
   }
 
   function canDeleteJob(job?: { can_delete?: boolean } | null): boolean {
     if (!projectsStore.available) return true
     if (typeof job?.can_delete === 'boolean') return job.can_delete
-    return can('project.queue', 'write_own')
+    if (projectsStore.selectedProject?.is_default) {
+      return can('project.queue', 'write_own')
+    }
+    return false
   }
 
   function canModifyAsset(asset?: { can_modify?: boolean } | null): boolean {

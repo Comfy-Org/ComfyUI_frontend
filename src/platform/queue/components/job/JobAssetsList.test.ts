@@ -706,5 +706,49 @@ describe('JobAssetsList', () => {
         }
       }
     )
+
+    it.for([
+      [
+        'editor on own held job',
+        listProjectsByRole.editor,
+        { can_cancel: true },
+        true
+      ],
+      [
+        'editor on another member held job',
+        listProjectsByRole.editor,
+        { can_cancel: false },
+        false
+      ],
+      [
+        'runner with can_cancel_runs false even when job can_cancel is true',
+        listProjectsByRole.runner,
+        { can_cancel: true },
+        false
+      ]
+    ] as const)(
+      'gates held-job selection checkbox for %s',
+      async ([, response, jobFlags, expected]) => {
+        try {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select('proj-studio')
+          const job = buildJob({
+            id: 'held-perm',
+            state: 'held',
+            taskRef: { job: jobFlags }
+          })
+          renderJobAssetsList({ jobs: [job], heldJobActions: true })
+
+          const checkbox = screen.queryByRole('checkbox', {
+            name: 'Select job'
+          })
+          expect(checkbox !== null).toBe(expected)
+        } finally {
+          setSelectedProjectId(undefined)
+        }
+      }
+    )
   })
 })

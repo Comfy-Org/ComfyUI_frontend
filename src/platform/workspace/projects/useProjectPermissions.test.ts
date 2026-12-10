@@ -681,10 +681,34 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       false
     ],
     [
-      'default project on own job',
+      'editor (write_own) in non-default project with missing per-job flags fails closed',
+      listProjectsByRole.editor,
+      'proj-studio',
+      {},
+      false,
+      false
+    ],
+    [
+      'project admin (write_all) in non-default project with missing per-job flags fails closed',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      {},
+      false,
+      false
+    ],
+    [
+      'default project on own job with flags present',
       listProjectsByRole.editor,
       'proj-default',
       { can_cancel: true, can_delete: true },
+      true,
+      true
+    ],
+    [
+      'default project with missing per-job flags falls back to project permissions',
+      listProjectsByRole.editor,
+      'proj-default',
+      {},
       true,
       true
     ],
