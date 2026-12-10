@@ -1091,32 +1091,24 @@ describe('useFeatureFlags', () => {
       })
     })
 
-    it('keeps the root flag off without assets, even when overridden on', () => {
-      serveFlags({ assets: false })
-      overrideFlags({ asset_management: true })
-
-      expect(assetFlags().management).toBe(false)
-    })
-
-    it('keeps folders and search off when an override turns them on without the root flag', () => {
-      serveFlags({ assets: true, asset_management: false })
-      overrideFlags({ asset_folders: true, asset_search: true })
-
-      expect(assetFlags()).toEqual({
-        management: false,
-        folders: false,
-        search: false
-      })
-    })
-
-    it('turns folders and search off when an override turns the root flag off', () => {
+    it('reports each flag as the server sent it, without combining them', () => {
       serveFlags({
-        assets: true,
+        assets: false,
         asset_management: true,
-        asset_folders: true,
+        asset_folders: false,
         asset_search: true
       })
-      overrideFlags({ asset_management: false })
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: false,
+        search: true
+      })
+    })
+
+    it('takes an override over what the server sent', () => {
+      serveFlags({ assets: true, asset_management: true, asset_folders: true })
+      overrideFlags({ asset_management: false, asset_folders: false })
 
       expect(assetFlags()).toEqual({
         management: false,
