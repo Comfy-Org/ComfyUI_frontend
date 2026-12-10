@@ -4,6 +4,8 @@ import type { Position } from '@e2e/fixtures/types'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
+export const legacyCanvasBleed = 8
+
 export async function addLegacyBleedProbe(page: Page): Promise<NodeId> {
   return toNodeId(
     await page.evaluate(() => {
