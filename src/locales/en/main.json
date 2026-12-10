@@ -5508,6 +5508,9 @@
       "text": "Text",
       "video": "Video"
     },
+    "loadingMore": "Loading more assets",
+    "loadMoreRetry": "Could not load more assets. Try again",
+    "loadMoreLookFurther": "Look for more assets",
     "openAsWorkflow": "Open as workflow",
     "savedIn": "Saved in",
     "zoom": "Zoom",

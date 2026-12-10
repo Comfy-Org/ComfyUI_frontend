@@ -168,7 +168,12 @@ const assetDetailsModalStub = {
     <button v-if="asset" @click="$emit('delete', asset)">Delete</button>`
 }
 
-function renderTab({ realTemplate = false, realList = false } = {}) {
+function renderTab({
+  realTemplate = false,
+  realList = false,
+  sortable = false,
+  realModal = false
+} = {}) {
   return render(AssetsSidebarTab, {
     global: {
       plugins: [i18n],
@@ -182,7 +187,13 @@ function renderTab({ realTemplate = false, realList = false } = {}) {
               template:
                 "<button @click=\"$emit('update:viewMode', 'list')\">List view</button>"
             }
-          : true,
+          : sortable
+            ? {
+                emits: ['update:sortBy'],
+                template:
+                  "<button @click=\"$emit('update:sortBy', 'oldest')\">Oldest first</button>"
+              }
+            : true,
         VirtualGrid: {
           props: ['items', 'canLoadMore', 'onLoadMore'],
           template: `
@@ -194,7 +205,7 @@ function renderTab({ realTemplate = false, realList = false } = {}) {
         },
         MediaAssetSelectionBar: true,
         MediaLightbox: mediaLightboxStub,
-        AssetDetailsModal: assetDetailsModalStub
+        ...(realModal ? {} : { AssetDetailsModal: assetDetailsModalStub })
       }
     }
   })
@@ -543,6 +554,83 @@ describe('AssetsSidebarTab asset details modal', () => {
       'photo.png'
     )
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+  })
+
+  it('loads no further page from the modal when the list is not sorted newest first', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+    renderTab({ sortable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
+  })
+
+  it('loads no further page from the modal for an asset in a folder', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ])
+    renderTab()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
+  })
+
+  it('shows a further page loading in the modal, then tries a failed page again on request', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    let fail: (loaded: false) => void = () => {}
+    vi.mocked(outputAssets.loadMore).mockReturnValueOnce(
+      new Promise((resolve) => (fail = resolve))
+    )
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+    renderTab({ realModal: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    expect(
+      await screen.findByRole('status', { name: 'assetDetails.loadingMore' })
+    ).toBeVisible()
+
+    fail(false)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'assetDetails.loadMoreRetry' })
+    )
+
+    expect(outputAssets.loadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it('loads no further page while the modal is closed', () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+
+    renderTab()
+
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
   })
 
   describe('after deleting the open asset', () => {

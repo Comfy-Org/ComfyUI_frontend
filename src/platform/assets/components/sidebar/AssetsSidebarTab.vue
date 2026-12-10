@@ -128,10 +128,12 @@
     :asset="assetDetails.asset.value"
     :assets="detailsAssets"
     :index="assetDetails.index.value"
+    :more-status="assetDetails.moreStatus.value"
     :can-delete="canDeleteOpenAsset"
     @close="assetDetails.close"
     @step="assetDetails.step"
     @select="assetDetails.open"
+    @load-more="assetDetails.loadMore"
     @open-controls="openDedicatedViewer"
     @delete="deleteFromDetails"
   />
@@ -432,6 +434,10 @@ const totalOutputCount = computed(() =>
   getTotalOutputCount(selectedAssets.value)
 )
 
+const canLoadMoreAssets = computed(
+  () => !isInFolderView.value && toValue(currentAssets.value.hasMore)
+)
+
 const isFolderLoading = computed(
   () => isInFolderView.value && folderLoading.value
 )
@@ -481,7 +487,11 @@ const detailsAssets = computed(() =>
 )
 const assetDetails = useAssetDetails(
   detailsAssets,
-  () => loading.value || isFolderLoading.value
+  () => loading.value || isFolderLoading.value,
+  {
+    hasMore: () => canLoadMoreAssets.value && sortBy.value === 'newest',
+    loadMore: () => currentAssets.value.loadMore()
+  }
 )
 
 const refreshAssets = async () => {
@@ -814,8 +824,4 @@ const handleEmptySpaceClick = () => {
     clearSelection()
   }
 }
-
-const canLoadMoreAssets = computed(
-  () => !isInFolderView.value && toValue(currentAssets.value.hasMore)
-)
 </script>

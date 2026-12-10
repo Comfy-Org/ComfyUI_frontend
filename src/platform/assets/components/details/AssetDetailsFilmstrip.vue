@@ -30,6 +30,36 @@
         />
       </Button>
     </li>
+    <li v-if="moreStatus === 'loading'" class="shrink-0">
+      <div
+        role="status"
+        :aria-label="$t('assetDetails.loadingMore')"
+        class="flex size-13 items-center justify-center rounded-lg text-muted-foreground"
+      >
+        <i class="icon-[lucide--loader-circle] size-5 animate-spin" />
+      </div>
+    </li>
+    <li v-else-if="moreStatus !== 'idle'" class="shrink-0">
+      <Button
+        variant="secondary"
+        size="unset"
+        :aria-label="retryLabel"
+        :title="retryLabel"
+        class="size-13 rounded-lg p-0 text-muted-foreground"
+        @click="emit('loadMore')"
+      >
+        <i
+          :class="
+            cn(
+              'size-5',
+              moreStatus === 'failed'
+                ? 'icon-[lucide--triangle-alert]'
+                : 'icon-[lucide--ellipsis]'
+            )
+          "
+        />
+      </Button>
+    </li>
   </ul>
 </template>
 
@@ -40,18 +70,35 @@ import Button from '@comfyorg/design-system/button/Button'
 import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 
-const { assets, index } = defineProps<{
+const {
+  assets,
+  index,
+  moreStatus = 'idle'
+} = defineProps<{
   assets: readonly AssetItem[]
   index: number
+  moreStatus?: MoreAssetsStatus
 }>()
 
 const emit = defineEmits<{
   select: [asset: AssetItem]
+  loadMore: []
 }>()
+
+const { t } = useI18n()
+const retryLabel = computed(() =>
+  t(
+    moreStatus === 'failed'
+      ? 'assetDetails.loadMoreRetry'
+      : 'assetDetails.loadMoreLookFurther'
+  )
+)
 
 const EDGE_FADE =
   'linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent)'
