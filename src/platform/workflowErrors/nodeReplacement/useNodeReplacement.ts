@@ -327,19 +327,16 @@ function replaceWithMapping(
     }
   }
   const assignedWidgets = isPackSwap(replacement)
-    ? (newNode.widgets ?? []).map(({ name, value }) => ({ name, value }))
+    ? []
     : assignMappedInputs(
         newNode,
         replacement,
         savedWidgetValues(serialized, replacement)
       )
 
-  const topologyPlan = planReplacementTopology(
-    node,
-    newNode,
-    replacement,
-    nodeGraph
-  )
+  const topologyPlan = isPackSwap(replacement)
+    ? { updates: [], removals: [] }
+    : planReplacementTopology(node, newNode, replacement, nodeGraph)
   newNode.has_errors = false
 
   if (isExactSwap && topologyPlan.removals.length) return false
@@ -435,11 +432,12 @@ function replaceWithMapping(
   nodeGraph.incrementVersion()
   components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
 
+  if (isPackSwap(replacement))
+    configureAsReloaded(node, newNode, serialized, nodeGraph)
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
     if (!widget) continue
     try {
-      if (isPackSwap(replacement)) keepComboEntry(node, widget, value)
       if (widget.value !== value) widget.value = value
       widget.callback?.(value)
     } catch (error) {
@@ -458,10 +456,12 @@ function replaceWithMapping(
       console.error(`Failed to bind replacement widget ${widget.name}`, error)
     }
   }
-  const connectedInputs = newNode.inputs.flatMap((input, slot) => {
-    const link = inputLink(nodeGraph, newNode.id, slot)
-    return link ? [{ input, link }] : []
-  })
+  const connectedInputs = isPackSwap(replacement)
+    ? []
+    : newNode.inputs.flatMap((input, slot) => {
+        const link = inputLink(nodeGraph, newNode.id, slot)
+        return link ? [{ input, link }] : []
+      })
   for (const { input, link } of connectedInputs) {
     try {
       newNode.onConnectionsChange?.(
@@ -480,17 +480,6 @@ function replaceWithMapping(
     }
   }
 
-  if (isPackSwap(replacement)) {
-    try {
-      newNode.onAdded?.(nodeGraph)
-    } catch (error) {
-      reportError(error, {
-        surface: 'graph',
-        errorType: 'failure_notifying_replacement_node_added',
-        tags: { node_type: replacement.new_node_id }
-      })
-    }
-  }
   try {
     nodeGraph.onNodeAdded?.(newNode)
   } catch (error) {
@@ -505,13 +494,41 @@ function replaceWithMapping(
   return true
 }
 
-function keepComboEntry(
-  source: LGraphNode,
-  target: IBaseWidget,
-  value: TWidgetValue
+function configureAsReloaded(
+  node: LGraphNode,
+  newNode: LGraphNode,
+  serialized: ISerialisedNode,
+  graph: LGraph
 ) {
+  for (const widget of newNode.widgets ?? []) keepComboEntry(node, widget)
+  try {
+    newNode.onAdded?.(graph)
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_notifying_replacement_node_added',
+      tags: { node_type: newNode.type }
+    })
+  }
+  try {
+    newNode.configure({
+      ...serialized,
+      type: newNode.type,
+      properties: omit(serialized.properties ?? {}, ['cnr_id', 'aux_id', 'ver'])
+    })
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_configuring_pack_swap',
+      tags: { node_type: newNode.type }
+    })
+  }
+}
+
+function keepComboEntry(source: LGraphNode, target: IBaseWidget) {
   const from = source.widgets?.find((widget) => widget.name === target.name)
   const listed = from && isComboWidget(from) ? from.options.values : undefined
+  const value = from?.value
   if (
     typeof value === 'string' &&
     isComboWidget(target) &&
@@ -554,23 +571,18 @@ function replacePlaceholder(
   })
   if (!newNode) return false
 
-  const serialized = node.last_serialization ?? node.serialize()
-  if (isPackSwap(replacement)) {
-    newNode.configure({
-      ...serialized,
-      type: replacement.new_node_id,
-      properties: omit(serialized.properties ?? {}, ['cnr_id', 'aux_id', 'ver'])
-    })
-  }
   const hasMapping =
     replacement.input_mapping != null || replacement.output_mapping != null
-  const effectiveReplacement = hasMapping
-    ? replacement
-    : {
-        ...replacement,
-        ...generateDefaultMapping(serialized, newNode),
-        ...(isPackSwap(replacement) && { output_mapping: null })
-      }
+  const effectiveReplacement =
+    hasMapping || isPackSwap(replacement)
+      ? replacement
+      : {
+          ...replacement,
+          ...generateDefaultMapping(
+            node.last_serialization ?? node.serialize(),
+            newNode
+          )
+        }
   return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
 }
 
