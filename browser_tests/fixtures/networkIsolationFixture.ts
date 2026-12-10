@@ -1,4 +1,9 @@
-import type { APIRequestContext, BrowserContext, Route } from '@playwright/test'
+import type {
+  APIRequestContext,
+  BrowserContext,
+  Page,
+  Route
+} from '@playwright/test'
 import { expect, test as base } from '@playwright/test'
 import { config as dotenvConfig } from 'dotenv'
 
@@ -58,17 +63,32 @@ function guardApiRequests(
   }
 }
 
-function blockAll(route: Route) {
-  return route.abort('blockedbyclient')
+function blockAndRecordExternal({ origins, unexpected }: NetworkPolicy) {
+  return (route: Route) => {
+    const url = new URL(route.request().url())
+    if (!origins.has(url.origin))
+      unexpected.add(getBlockedRequestViolation(url, route.request().method()))
+    return route.abort('blockedbyclient')
+  }
 }
 
-async function dropRoutesInFlight(context: BrowserContext) {
-  for (const page of context.pages()) {
+async function blockPage(page: Page, block: (route: Route) => Promise<void>) {
+  try {
     await page.unrouteAll({ behavior: 'ignoreErrors' })
-    await page.route('**/*', blockAll)
+    await page.route('**/*', block)
+  } catch (error) {
+    if (!page.isClosed()) throw error
   }
+}
+
+async function dropRoutesInFlight(
+  context: BrowserContext,
+  networkPolicy: NetworkPolicy
+) {
+  const block = blockAndRecordExternal(networkPolicy)
+  for (const page of context.pages()) await blockPage(page, block)
   await context.unrouteAll({ behavior: 'ignoreErrors' })
-  await context.route('**/*', blockAll)
+  await context.route('**/*', block)
 }
 
 export const networkIsolationFixture = base.extend<{
@@ -190,7 +210,7 @@ export const networkIsolationFixture = base.extend<{
     )
     if (liveNetworkOrigins.length > 0) {
       await use(context)
-      await dropRoutesInFlight(context)
+      await dropRoutesInFlight(context, networkPolicy)
       restore()
       return
     }
@@ -257,7 +277,7 @@ export const networkIsolationFixture = base.extend<{
       await mockDeploymentRolloutRefusal(context)
     }
     await use(context)
-    await dropRoutesInFlight(context)
+    await dropRoutesInFlight(context, networkPolicy)
     endLiveCloudBillingRouting?.()
     restore()
   },
