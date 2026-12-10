@@ -46,6 +46,58 @@ function isPreviousPickUsable(
   )
 }
 
+async function pickTargetWithToast(deploymentId: string | null): Promise<void> {
+  const refusal = await useDeploymentPickStore().pickTarget(deploymentId)
+  if (refusal !== null) {
+    useToast().error(t('deploymentSwitcher.failedToSwitch'), {
+      description: refusal,
+      duration: 8000
+    })
+  }
+}
+
+async function resolveProjectTargets(
+  workspaceId: string,
+  targetProjectId: string | undefined,
+  projectName: string,
+  sharedCloudAllowed: boolean
+): Promise<void> {
+  const workspaceStore = useTeamWorkspaceStore()
+  const deploymentPickStore = useDeploymentPickStore()
+  const deployments = deploymentPickStore.deployments
+  const targets: (string | null)[] = [
+    ...(sharedCloudAllowed ? [null] : []),
+    ...deployments.map((d) => d.deployment_id)
+  ]
+
+  if (targets.length === 0) {
+    await showProjectDeploymentUnavailableDialog(projectName)
+    return
+  }
+
+  if (targets.length === 1) {
+    await pickTargetWithToast(targets[0])
+    return
+  }
+
+  deploymentPickStore.markNeedsPickAfterSwitch()
+  const choice = await showProjectDeploymentPickDialog({
+    projectName,
+    sharedCloudAllowed,
+    deployments
+  })
+
+  if (
+    choice === undefined ||
+    workspaceStore.activeWorkspaceId !== workspaceId ||
+    currentProjectId() !== targetProjectId
+  ) {
+    return
+  }
+
+  await pickTargetWithToast(choice)
+}
+
 export async function reconcileProjectDeploymentOnSwitch(
   workspaceId: string,
   targetProjectId: string | undefined,
@@ -76,8 +128,9 @@ export async function reconcileProjectDeploymentOnSwitch(
   const project = projectsStore.selectedProject
   if (!project || project.is_default) return
 
-  const deployments = deploymentPickStore.deployments
-  const deploymentIds = deployments.map((d) => d.deployment_id)
+  const deploymentIds = deploymentPickStore.deployments.map(
+    (d) => d.deployment_id
+  )
 
   if (
     isPreviousPickUsable(
@@ -90,47 +143,10 @@ export async function reconcileProjectDeploymentOnSwitch(
     return
   }
 
-  const targets: (string | null)[] = [
-    ...(project.shared_cloud_allowed ? [null] : []),
-    ...deploymentIds
-  ]
-
-  if (targets.length === 0) {
-    await showProjectDeploymentUnavailableDialog(projectLabel(project))
-    return
-  }
-
-  if (targets.length === 1) {
-    const refusal = await deploymentPickStore.pickTarget(targets[0])
-    if (refusal !== null) {
-      useToast().error(t('deploymentSwitcher.failedToSwitch'), {
-        description: refusal,
-        duration: 8000
-      })
-    }
-    return
-  }
-
-  deploymentPickStore.markNeedsPickAfterSwitch()
-  const choice = await showProjectDeploymentPickDialog({
-    projectName: projectLabel(project),
-    sharedCloudAllowed: project.shared_cloud_allowed,
-    deployments
-  })
-
-  if (
-    choice === undefined ||
-    workspaceStore.activeWorkspaceId !== workspaceId ||
-    currentProjectId() !== targetProjectId
-  ) {
-    return
-  }
-
-  const refusal = await deploymentPickStore.pickTarget(choice)
-  if (refusal !== null) {
-    useToast().error(t('deploymentSwitcher.failedToSwitch'), {
-      description: refusal,
-      duration: 8000
-    })
-  }
+  await resolveProjectTargets(
+    workspaceId,
+    targetProjectId,
+    projectLabel(project),
+    project.shared_cloud_allowed
+  )
 }
