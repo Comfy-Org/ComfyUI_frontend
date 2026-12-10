@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CoreManifestEntry } from '@e2e/fixtures/customNode/manifest'
 import {
   assertCloudManifestShape,
@@ -8,7 +8,9 @@ import {
   loadFullManifest,
   loadManifest,
   servesFrontendAssetsForPack,
-  shardOf
+  shardOf,
+  sliceHasPromptCombinator,
+  sliceHasVideoHelperSuite
 } from '@e2e/fixtures/customNode/manifest'
 
 function validEntry(): CoreManifestEntry {
@@ -252,7 +254,7 @@ describe('customNode manifest', () => {
     const expectedCase = {
       pack: 'ComfyUI-Impact-Pack',
       extensionName: 'Comfy.Impack',
-      extensionPathPack: 'comfyui-impact-pack',
+      customNodePathPack: 'comfyui-impact-pack',
       consumerType: 'ImpactMakeImageList',
       producerType: 'EmptyImage',
       producerSlot: 'IMAGE'
@@ -407,4 +409,41 @@ describe('customNode manifest', () => {
       else process.env.CUSTOM_NODES_SHARD = original
     }
   })
+})
+
+describe('scenario pack applicability', () => {
+  it.for([
+    {
+      manifest: 'core',
+      shard: undefined,
+      videoHelperSuite: true,
+      promptCombinator: false
+    },
+    {
+      manifest: 'cloud',
+      shard: undefined,
+      videoHelperSuite: true,
+      promptCombinator: true
+    },
+    {
+      manifest: 'cloud',
+      shard: '2/5',
+      videoHelperSuite: true,
+      promptCombinator: false
+    },
+    {
+      manifest: 'cloud',
+      shard: '3/5',
+      videoHelperSuite: false,
+      promptCombinator: true
+    }
+  ])(
+    'matches the $manifest manifest packs on shard $shard',
+    ({ manifest, shard, videoHelperSuite, promptCombinator }) => {
+      vi.stubEnv('CUSTOM_NODES_MANIFEST', manifest)
+      vi.stubEnv('CUSTOM_NODES_SHARD', shard)
+      expect(sliceHasVideoHelperSuite()).toBe(videoHelperSuite)
+      expect(sliceHasPromptCombinator()).toBe(promptCombinator)
+    }
+  )
 })

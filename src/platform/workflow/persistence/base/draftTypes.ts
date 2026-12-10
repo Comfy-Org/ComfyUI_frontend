@@ -51,6 +51,13 @@ export interface DraftPayloadV2 {
   data: string
   /** Last workflow content write timestamp. */
   updatedAt: number
+  lineage?: DraftLineage
+  protectedFromEviction?: true
+}
+
+export interface DraftLineage {
+  workflowId: string
+  lineageSeq: number
 }
 
 /**
@@ -79,9 +86,11 @@ export interface OpenPathsPointer {
   paths: string[]
   /** Index of the active workflow in paths array */
   activeIndex: number
+  /** Original draft key per remembered path when persisted across project switches */
+  draftKeys?: Record<string, string>
 }
 
-/** Maximum number of drafts to keep per workspace */
+/** Default limit for explicitly bounded cache operations. */
 export const MAX_DRAFTS = 32
 
 export const PERSIST_DEBOUNCE_MS = 512
