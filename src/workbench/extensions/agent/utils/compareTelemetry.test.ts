@@ -6,7 +6,8 @@ import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair
 
 const telemetry = vi.hoisted(() => ({
   trackAgentCompareShown: vi.fn(),
-  trackAgentCompareDragged: vi.fn()
+  trackAgentCompareDragged: vi.fn(),
+  trackAgentCompareInspected: vi.fn()
 }))
 
 vi.mock(import('@comfyorg/telemetry'), () => ({
@@ -58,6 +59,23 @@ describe('comparison tile telemetry', () => {
     expect(telemetry.trackAgentCompareDragged.mock.calls).toEqual([
       [metadata],
       [metadata]
+    ])
+  })
+})
+
+describe('comparison inspection telemetry', () => {
+  it.for([
+    [1, '1'],
+    [1.01, '2-4'],
+    [4, '2-4'],
+    [4.01, '>4']
+  ] as const)('buckets a max zoom of %s as %s', async ([maxZoom, bucket]) => {
+    telemetry.trackAgentCompareInspected.mockClear()
+    const { trackCompareInspection } = await import('./compareTelemetry')
+    trackCompareInspection(pair, maxZoom)
+
+    expect(telemetry.trackAgentCompareInspected.mock.calls).toEqual([
+      [{ kind: 'upscale', surface: 'chat', max_zoom_bucket: bucket }]
     ])
   })
 })
