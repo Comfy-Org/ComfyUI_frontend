@@ -529,10 +529,12 @@ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
           probe.height
         ).data
         const spill = 2
-        const left = padding - spill
-        const right = padding + width + spill
-        const top = padding - spill
-        const bottom = padding + band + spill
+        const shownX = spill + (hitArea ? -strip.offsetLeft : 0)
+        const shownY = spill + (hitArea ? -strip.offsetTop : 0)
+        const left = padding - shownX
+        const right = padding + width + shownX
+        const top = padding - shownY
+        const bottom = padding + band + shownY
         let outside = 0
         for (let py = 0; py < probe.height; py++) {
           const rowInBand = py >= top && py < bottom
