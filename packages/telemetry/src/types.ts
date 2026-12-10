@@ -697,9 +697,8 @@ export interface SearchQueryMetadata {
 
 /**
  * Node added metadata. `source` indicates how the user initiated the add.
- * `file_drop` is a media file dropped on the canvas that became a Load node;
- * `file_drop_alt` is the same with Alt held (Alt-drop never opens a workflow,
- * so this is the only event that counts it).
+ * `file_drop` / `file_drop_alt`: a dropped media file added as a Load node
+ * (`_alt` when Alt was held).
  * Bulk additions during workflow load are excluded — workflow_imported
  * already covers that.
  */

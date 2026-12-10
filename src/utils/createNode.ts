@@ -11,7 +11,7 @@ import { isSelectOnly } from '@/utils/litegraphUtil'
  * Extract & Promisify Litegraph.createNode to allow for positioning
  * @param canvas
  * @param name
- * @param source node-add telemetry source; wraps the synchronous `graph.add`
+ * @param source node-add telemetry source
  */
 export async function createNode(
   canvas: LGraphCanvas,
