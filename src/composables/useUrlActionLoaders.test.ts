@@ -227,6 +227,22 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadInvite).toHaveBeenCalledOnce()
   })
 
+  it('keeps settings and checkout recovery when skipping an abandoned destination', async () => {
+    await router.replace('/?workspace=workspace-a&pricing=plan&settings=About')
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+    await router.replace('/?pricing=plan&settings=About')
+
+    await runUrlActionLoaders({ skipStartupTargets: true })
+
+    expect(mocks.loadDeployment).not.toHaveBeenCalled()
+    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+    expect(mocks.loadSettings).toHaveBeenCalledOnce()
+    expectPaymentLoadersCalledWith(true)
+    expect(
+      useSubscriptionDialog().resumePendingPricingFlow
+    ).toHaveBeenCalledOnce()
+  })
+
   it('lets a newer workflow link take priority over deferred target actions', async () => {
     workflowLinkUrlLoader.hasLinkInFlight.mockReturnValue(true)
     const { runEarlyUrlActionTargets } = useUrlActionLoaders()

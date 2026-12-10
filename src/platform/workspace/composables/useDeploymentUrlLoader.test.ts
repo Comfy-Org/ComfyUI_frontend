@@ -151,6 +151,17 @@ describe('useDeploymentUrlLoader', () => {
     }
 
     mockRouteQuery.hash = '#subgraph'
+    mockRouterReplace.mockImplementationOnce(async () => {
+      mockRouteQuery.value = { other: 'param' }
+    })
+    vi.mocked(useDeploymentPickStore().pickFromLink).mockImplementationOnce(
+      async (_deploymentId, options) => {
+        await options?.beforeReload?.()
+        return options?.isCurrent?.() === false
+          ? { kind: 'superseded' }
+          : { kind: 'picked' }
+      }
+    )
     const { loadDeploymentFromUrl } = useDeploymentUrlLoader()
     await expect(loadDeploymentFromUrl()).resolves.toBe(true)
 
@@ -256,6 +267,33 @@ describe('useDeploymentUrlLoader', () => {
 
     expect(toastCall?.[1]?.action).toBeDefined()
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('stays in the editor when a deployment pick succeeds after Back', async () => {
+    mockRouteQuery.value = { workspace: 'ws-1', deployment: 'dep-1' }
+    let finishPick!: () => void
+    const response = new Promise<void>((resolve) => {
+      finishPick = resolve
+    })
+    const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
+    vi.mocked(useDeploymentPickStore().pickFromLink).mockImplementationOnce(
+      async (_deploymentId, options) => {
+        await response
+        if (options?.isCurrent?.() === false) return { kind: 'superseded' }
+        await options?.beforeReload?.()
+        reload()
+        return { kind: 'picked' }
+      }
+    )
+    const loader = useDeploymentUrlLoader()
+
+    const loading = loader.loadDeploymentFromUrl()
+    mockRouteQuery.value = {}
+    finishPick()
+
+    await expect(loading).resolves.toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
   })
 
   it('revokes the Reload action after Back removes the deployment link', async () => {

@@ -975,8 +975,15 @@ async function loadStartupLinks(
   try {
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
-    if (startupTemplateNavigation === 'abandoned') return sharedStatus
-    const reloading = (await runUrlActionLoaders()) === true
+    if (
+      startupTemplateNavigation === 'abandoned' &&
+      !restoringAbandonedTemplate
+    )
+      return sharedStatus
+    const reloading =
+      (await runUrlActionLoaders({
+        skipStartupTargets: restoringAbandonedTemplate
+      })) === true
     if (disposed || hasNewerWorkflowLink()) return sharedStatus
 
     const canRetry =

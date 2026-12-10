@@ -468,8 +468,9 @@ export function useUrlActionLoaders() {
     return (earlyTargetRun ??= runUrlActionSteps(targetSteps, isCurrent))
   }
 
-  async function runUrlActionLoaders() {
-    const reloading = await runEarlyUrlActionTargets()
+  async function runUrlActionLoaders({ skipStartupTargets = false } = {}) {
+    if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
+    const reloading = !skipStartupTargets && (await runEarlyUrlActionTargets())
     // A switch reload is already in flight: activeWorkspaceId and its auth
     // context are already stale, so starting recovery here could adopt or
     // poll the old workspace's pending checkout. The next boot, once the

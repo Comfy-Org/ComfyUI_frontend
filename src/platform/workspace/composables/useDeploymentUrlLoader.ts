@@ -103,7 +103,11 @@ export function useDeploymentUrlLoader() {
     },
     { flush: 'sync' }
   )
-  onScopeDispose(cancelDeploymentRetry)
+  let disposed = false
+  onScopeDispose(() => {
+    disposed = true
+    cancelDeploymentRetry()
+  })
 
   function offerDeploymentRetry(isCurrent: () => boolean) {
     const retry: NonNullable<typeof pendingRetry> = {
@@ -184,30 +188,58 @@ export function useDeploymentUrlLoader() {
   ): Promise<boolean> {
     const deploymentId = linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
     const { path, query } = route
-    const isRetryCurrent = () =>
-      path === route.path &&
-      query.workspace === route.query.workspace &&
-      query.deployment === route.query.deployment &&
-      isCurrent?.() !== false
-    const clearLink = () =>
-      stripParams(
+    // The cleanup replaces this entry, while Back and Forward change its position.
+    const historyPosition = window.history.state?.position
+    let canceled = false
+    let clearingLink = false
+    const ownsPick = () => {
+      const { workspace, deployment } = route.query
+      const originalDestination =
+        workspace === query.workspace && deployment === query.deployment
+      const clearedDestination =
+        clearingLink &&
+        !('workspace' in route.query) &&
+        !('deployment' in route.query)
+      return (
+        !disposed &&
+        !canceled &&
+        route.path === path &&
+        window.history.state?.position === historyPosition &&
+        (originalDestination || clearedDestination) &&
+        isCurrent?.() !== false
+      )
+    }
+    const stopWatching = watch(
+      () => route.fullPath,
+      () => {
+        if (!ownsPick()) canceled = true
+      },
+      { flush: 'sync' }
+    )
+    const clearLink = async () => {
+      if (!ownsPick()) return
+      clearingLink = true
+      await stripParams(
         linkQuery(route.query),
         ['workspace', 'deployment'],
-        isCurrent
+        ownsPick
       )
-    const outcome = await pickStore.pickFromLink(deploymentId, {
-      isCurrent,
-      beforeReload: clearLink
-    })
+    }
+    const outcome = await pickStore
+      .pickFromLink(deploymentId, {
+        isCurrent: ownsPick,
+        beforeReload: clearLink
+      })
+      .finally(stopWatching)
     if (outcome.kind === 'picked') return true
-    if (outcome.kind === 'superseded' || isCurrent?.() === false) return false
+    if (outcome.kind === 'superseded' || !ownsPick()) return false
 
     if (outcome.kind === 'timedOut') {
-      if (isRetryCurrent()) offerDeploymentRetry(isRetryCurrent)
+      offerDeploymentRetry(ownsPick)
       return false
     }
     await clearLink()
-    if (outcome.kind === 'refused' && isCurrent?.() !== false) {
+    if (outcome.kind === 'refused' && ownsPick()) {
       toast.error(t('deploymentSwitcher.linkRefused'), {
         description: outcome.message,
         duration: 8000
