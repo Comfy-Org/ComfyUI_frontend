@@ -261,18 +261,53 @@ export function createWorkspaceRunEntry() {
   }
 }
 
-export function trackWorkspaceTemplateEntry(history: EntryHistory) {
+const templateLaunchParams = [
+  'template',
+  'source',
+  'mode',
+  'workflowId',
+  'workspace',
+  'deployment'
+]
+
+export function trackWorkspaceTemplateEntry(
+  history: EntryHistory,
+  query: Record<string, unknown>
+) {
   const token = crypto.randomUUID()
+  const launch = templateLaunchParams.map((param) =>
+    JSON.stringify([query[param]])
+  )
   writeHistoryState(history, { [templateEntryKey]: token })
-  return () => safeSessionStorage.setItem(abandonedTemplatePrefix + token, '1')
+  return () =>
+    safeSessionStorage.setItem(
+      abandonedTemplatePrefix + token,
+      JSON.stringify(launch)
+    )
 }
 
-export function isWorkspaceTemplateEntryAbandoned(history: EntryHistory) {
+export function isWorkspaceTemplateEntryAbandoned(
+  history: EntryHistory,
+  query: Record<string, unknown>
+) {
   const token = readHistoryState(history)[templateEntryKey]
-  return (
-    typeof token === 'string' &&
-    safeSessionStorage.getItem(abandonedTemplatePrefix + token) === '1'
-  )
+  if (typeof token !== 'string') return false
+  const saved = safeSessionStorage.getItem(abandonedTemplatePrefix + token)
+  if (!saved) return false
+  try {
+    const launch: unknown = JSON.parse(saved)
+    return (
+      Array.isArray(launch) &&
+      templateLaunchParams.every(
+        (param, index) =>
+          ((param === 'workspace' || param === 'deployment') &&
+            !(param in query)) ||
+          launch[index] === JSON.stringify([query[param]])
+      )
+    )
+  } catch {
+    return false
+  }
 }
 
 export function markWorkspaceRunEntryConsumed(history: History): void {

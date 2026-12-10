@@ -110,14 +110,16 @@ function deploymentLinkSteps(
 }
 
 function workflowLinkSteps(
-  loader: UrlActionLoaders['workflowLinkUrlLoader']
+  loader: UrlActionLoaders['workflowLinkUrlLoader'],
+  hasRetryableDeploymentLink: () => boolean
 ): UrlActionStep[] {
   if (!loader) return []
   return [
     {
       failureMessage: 'Failed to open the linked workflow from URL:',
       run: async () => {
-        await loader.openWorkflowLinkFromUrl(true)
+        if (!hasRetryableDeploymentLink())
+          await loader.openWorkflowLinkFromUrl(true)
       }
     }
   ]
@@ -174,7 +176,7 @@ function sweepStep(
             param in query &&
             !(retryingDeployment && DEPLOYMENT_RETRY_PARAMS.has(param))
         ),
-        ...sweptWorkflowLinkParams(loader, query)
+        ...(retryingDeployment ? [] : sweptWorkflowLinkParams(loader, query))
       ]
       if (params.length === 0) return
       for (const param of params) delete query[param]
@@ -325,7 +327,10 @@ function buildUrlActionSteps(
   return {
     targetSteps,
     remainingSteps: [
-      ...workflowLinkSteps(loaders.workflowLinkUrlLoader),
+      ...workflowLinkSteps(
+        loaders.workflowLinkUrlLoader,
+        hasRetryableDeploymentLink
+      ),
       ...deferredToNewerLink(loaders.workflowLinkUrlLoader, laterSteps)
     ]
   }
@@ -516,7 +521,8 @@ export function useUrlActionLoaders() {
 
   async function runUrlActionLoaders({ skipStartupTargets = false } = {}) {
     const ownsActions = () =>
-      isOnStartupHistoryEntry() && (skipStartupTargets || !leftStartupEntry)
+      isLinkedTemplateRouteCurrent() &&
+      (skipStartupTargets || !leftStartupEntry)
     if (!ownsActions()) return
     if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
     const reloading = !skipStartupTargets && (await runEarlyUrlActionTargets())

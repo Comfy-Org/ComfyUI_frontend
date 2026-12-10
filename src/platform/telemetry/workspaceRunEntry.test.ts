@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { createWorkspaceRunEntry } from './workspaceRunEntry'
+import {
+  createWorkspaceRunEntry,
+  isWorkspaceTemplateEntryAbandoned,
+  trackWorkspaceTemplateEntry
+} from './workspaceRunEntry'
 
 const launch = new URL(
   'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
@@ -19,6 +23,32 @@ describe('Workspace run entry', () => {
   let editor: ReturnType<typeof createEditor>
   beforeEach(() => {
     editor = createEditor()
+  })
+
+  it('keeps a replacement template eligible on the same history entry', () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    const original = { template: 'original', deployment: 'dep-1' }
+    const abandon = trackWorkspaceTemplateEntry(window.history, original)
+    abandon()
+
+    expect(
+      isWorkspaceTemplateEntryAbandoned(window.history, {
+        template: 'original'
+      })
+    ).toBe(true)
+    expect(
+      isWorkspaceTemplateEntryAbandoned(window.history, {
+        template: 'replacement',
+        deployment: 'dep-1'
+      })
+    ).toBe(false)
+    expect(
+      isWorkspaceTemplateEntryAbandoned(window.history, {
+        template: 'original',
+        deployment: 'dep-2'
+      })
+    ).toBe(false)
   })
 
   it('retains the originating Web release through a pending deployment reload', () => {

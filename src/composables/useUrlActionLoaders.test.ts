@@ -687,6 +687,64 @@ describe('useUrlActionLoaders', () => {
     }
   )
 
+  it('preserves the workflow URL and stash while a deployment can retry', async () => {
+    const query = {
+      workspace: 'workspace-b',
+      deployment: 'dep-1',
+      workflowId: 'workflow-id',
+      workflows: 'build'
+    }
+    await router.replace({ query })
+    capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID, query, [
+      'workflowId'
+    ])
+    capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, query, [
+      'workflows'
+    ])
+    workflowLinkUrlLoader.isLinkSettled.mockReturnValue(true)
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      mocks.hasRetryableDeploymentLink.mockReturnValue(true)
+      return false
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(workflowLinkUrlLoader.openWorkflowLinkFromUrl).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual(query)
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBe('workflow-id')
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+    ).toBe('build')
+  })
+
+  it('leaves replacement billing links alone while a deployment lookup settles', async () => {
+    await router.replace({
+      query: { workspace: 'workspace-b', deployment: 'dep-1' }
+    })
+    const replacement = {
+      workspace: 'workspace-other',
+      deployment: 'dep-2',
+      topup: '1'
+    }
+    mocks.loadDeployment.mockImplementationOnce(
+      async (isCurrent?: () => boolean) => {
+        await router.replace({ query: replacement })
+        expect(isCurrent?.()).toBe(false)
+        return false
+      }
+    )
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(mocks.loadTopUp).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual(replacement)
+  })
+
   it('finishes the workflow-id link after navigation and clears the URL and stash', async () => {
     await router.replace({ query: { workflowId: 'workflow-id', keep: 'yes' } })
     workflowLinkUrlLoader.isLinkSettled.mockReturnValue(true)

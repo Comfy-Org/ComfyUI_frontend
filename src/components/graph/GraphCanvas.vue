@@ -628,7 +628,8 @@ const {
   clearLinkedTemplateRetry
 } = useUrlActionLoaders()
 const restoringAbandonedTemplate =
-  isCloud && isWorkspaceTemplateEntryAbandoned(window.history)
+  isCloud &&
+  isWorkspaceTemplateEntryAbandoned(window.history, startupTemplateQuery)
 let startupTemplateNavigation: 'pending' | 'abandoned' | 'settled' =
   restoringAbandonedTemplate ? 'abandoned' : 'pending'
 let abandonedLaunch:
@@ -643,7 +644,7 @@ const abandonOriginalTemplateEntry =
   !restoringAbandonedTemplate &&
   (workspaceRunEntry.hasLinkedTemplateNavigation ||
     hasTemplateOnlyWorkspaceLaunch)
-    ? trackWorkspaceTemplateEntry(window.history)
+    ? trackWorkspaceTemplateEntry(window.history, startupTemplateQuery)
     : undefined
 if (isCloud) {
   watch(() => startupRoute.fullPath, updateStartupTemplateNavigation, {
