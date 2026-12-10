@@ -1,7 +1,10 @@
 import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
 
 import type { ColorOption, LGraph } from '@/lib/litegraph/src/litegraph'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type {
+  NodeExecutionOutput,
+  ResultItem
+} from '@comfyorg/api-client/executionTypes'
 import {
   LGraphCanvas,
   LGraphGroup,
@@ -67,11 +70,11 @@ export function isVideoOutput(
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 
-  const isAnimatedWebp = output?.images?.some((img) =>
-    img.filename?.endsWith('.webp')
+  const isAnimatedWebp = output?.images?.some((img: ResultItem | null) =>
+    img?.filename?.endsWith('.webp')
   )
-  const isAnimatedPng = output?.images?.some((img) =>
-    img.filename?.endsWith('.png')
+  const isAnimatedPng = output?.images?.some((img: ResultItem | null) =>
+    img?.filename?.endsWith('.png')
   )
   return !isAnimatedWebp && !isAnimatedPng
 }

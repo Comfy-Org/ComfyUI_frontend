@@ -12,7 +12,7 @@ import { tryOnScopeDispose, until, whenever } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   hydratePreservedQuery,
@@ -42,7 +42,9 @@ import {
   registerWorkflowPersistence
 } from '@/platform/workflow/persistence/base/storageIO'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import { useWorkflowTabState } from './useWorkflowTabState'
 import { useSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
@@ -154,11 +156,15 @@ export function useWorkflowPersistenceV2() {
 
     if (workflowJson === lastSavedJsonByPath.value[workflowPath]) return
 
+    const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const saved = draftStore.saveDraft(
-      workflowPath,
+      draftKey,
       workflowJson,
       { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
-      { minUpdatedAt: activeWorkflow.lastModified }
+      {
+        minUpdatedAt: activeWorkflow.lastModified,
+        evictionPolicy: createDraftEvictionPolicy(workflowStore)
+      }
     )
 
     if (!saved) {
@@ -172,7 +178,7 @@ export function useWorkflowPersistenceV2() {
     lastSavedJsonByPath.value[workflowPath] = workflowJson
 
     if (!activeWorkflow.isTemporary && !activeWorkflow.isModified) {
-      draftStore.removeDraft(workflowPath)
+      draftStore.removeDraft(draftKey)
     }
   }
 

@@ -231,7 +231,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       .filter({ hasText: assetName })
     await expect(toast).toBeVisible()
 
-    await test.step('cancel through user-visible controls', async () => {
+    await test.step('cancel from the keyboard and keep focus in the toast', async () => {
       await toast.getByRole('button', { name: 'Expand' }).click()
       await expect(
         toast.getByRole('button', { name: 'Collapse' })
@@ -240,7 +240,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         name: 'Cancel Download'
       })
       await expect(cancelButton).toBeVisible()
-      await cancelButton.click()
+      await cancelButton.press('Enter')
 
       const response = await cancellationResponse
       expect(response.status()).toBe(204)
@@ -248,6 +248,9 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         toast.getByText('Cancelled', { exact: true }).first()
       ).toBeVisible()
       await expect(toast.getByRole('button', { name: 'Close' })).toBeVisible()
+      await expect(
+        toast.getByRole('button', { name: 'Collapse' })
+      ).toBeFocused()
     })
 
     await test.step('keep the terminal backend state rendered', async () => {

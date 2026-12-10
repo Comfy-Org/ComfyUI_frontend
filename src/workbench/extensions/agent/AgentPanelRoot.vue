@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import {
   entryPointAskDistribution,
   entryPointAskKey
 } from '@/workbench/extensions/agent/utils/agentEntryPoints'
+import {
+  commitPendingCanvasPlacement,
+  createPanelPlacementCommit
+} from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
+import { resolveProactiveGreetingCopyLocale } from './utils/proactiveGreetingCopy'
 
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { until, useClipboard, useEventListener } from '@vueuse/core'
@@ -20,6 +26,7 @@ import {
   onMounted,
   provide,
   ref,
+  shallowRef,
   toRaw,
   watch
 } from 'vue'
@@ -27,12 +34,16 @@ import { v4 as uuidv4 } from 'uuid'
 import { useI18n } from 'vue-i18n'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import {
+  buildErrorReportFile,
+  produceErrorReport
+} from '@/workbench/extensions/agent/utils/errorReportAttachment'
 import type {
-  AgentCoachReleaseReason,
   AgentErrorMetadata,
   AgentMessageSentMetadata,
   AgentPaywallSurface,
@@ -51,9 +62,10 @@ import {
   useWorkflowService,
   writeWorkflowDraftLineage
 } from '@/platform/workflow/core/services/workflowService'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
@@ -92,6 +104,14 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
+import {
+  requiresHostProactiveGreetingAdmission,
+  supportsHostProactiveGreeting
+} from '@/platform/telemetry/hostProactiveGreeting'
+import {
+  enrollHostProactiveGreeting,
+  trackHostProactiveGreetingMessage
+} from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
@@ -111,6 +131,12 @@ import {
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
+import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
+import AgentLowAllowanceNotice from './components/agent/AgentLowAllowanceNotice.vue'
+import {
+  AGENT_LOW_ALLOWANCE_CENTS,
+  isAgentAllowanceLow
+} from './agentLowAllowance'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
 import {
   agentBoundWorkflowActiveKey,
@@ -180,7 +206,6 @@ import { useAutoModeRunApprovals } from './composables/agent/useAutoModeRunAppro
 import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
 import { queuedNodesFor } from './stores/agent/promptQueueState'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
-import type { CoachHoldEnd } from './composables/agent/useAgentSendGates'
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
 import {
   agentRequestFailureFingerprint,
@@ -206,15 +231,16 @@ import {
   UNRESOLVED_AGENT_PAYWALL_PRESENTATION,
   resolveAgentPaywallPresentation,
   toAgentPaywallCta,
-  toAgentPaywallReason
+  toAgentPaywallReason,
+  toAgentPaywallRemediation
 } from './services/agent/agentPaywallPresentation'
 import { isCreditsStopPart } from './services/agent/agentMessageParts'
 import type { CanvasConfirmation } from './services/agent/agentEventTransport'
 import { toolCanClaimCanvasContent } from './services/agent/agentToolClassification'
 import { areAgentWorkflowIdsEquivalent } from './services/agent/agentWorkflowId'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { toSocketIdentity, useAgentPageSession } from './agentPageSession'
 import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
 import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
@@ -252,9 +278,15 @@ const { proactiveAssignment } = defineProps<{
   proactiveAssignment?: AgentGreetingAssignment
 }>()
 
-const { t } = useI18n()
+const { t, locale, te } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
+const errorReportToAttach = shallowRef<{
+  produce: AgentErrorReportProducer
+  context: AgentErrorContext
+  chipId: string
+  isCurrent: () => boolean
+} | null>(null)
 let nodeAskScope = 0
 const nodeAskQueue: AgentNodeAsk[] = []
 let drainingNodeAsks = false
@@ -276,7 +308,10 @@ const {
   type: billingType,
   billingStatus,
   canAccessSubscriptionFeatures,
-  fetchStatus: refreshBillingStatus
+  balance: billingBalance,
+  fetchStatus: refreshBillingStatus,
+  fetchStatusFresh: refreshFreshBillingStatus,
+  fetchBalance: refreshBillingBalance
 } = useBillingContext()
 const conversationStore = useAgentConversationStore()
 const history = useAgentChatHistoryStore()
@@ -655,7 +690,7 @@ const { dismissedSelectionSignature, enabled: agentEnabled } =
 const workflowResolver = useAgentWorkflowResolver({
   workflows: workflowStore,
   bindings: bindingStore,
-  listCloudWorkflows: () => rest.listCloudWorkflows(),
+  listCloudWorkflows: (options) => rest.listCloudWorkflows(options),
   getCloudWorkflow: (workflowId) => rest.getCloudWorkflow(workflowId),
   getWorkflowDraft: (workflowId) => rest.getWorkflowDraft(workflowId),
   getWorkflowContent: (workflowId) => rest.getWorkflowContent(workflowId),
@@ -665,6 +700,7 @@ const workflowResolver = useAgentWorkflowResolver({
 const {
   refreshCloudWorkflowIds,
   refreshCloudWorkflowListing,
+  cloudWorkflowListingForSend,
   forgetCloudWorkflowId,
   cloudIdFor,
   authoritativeCloudIdFor,
@@ -797,77 +833,14 @@ const sendGates = useAgentSendGates(
     agentPanelStore.heldSendGate = gate
   }
 )
-const coachCompletionWaiters = new Set<(proceed: boolean) => void>()
-let coachReleaseRevoked = false
-function releaseCoachCompletionWaiters(
-  holdEnd: CoachHoldEnd,
-  proceed = true
-): void {
-  sendGates.end({ gate: 'coach', ...holdEnd })
-  for (const resolve of coachCompletionWaiters) resolve(proceed)
-  coachCompletionWaiters.clear()
-}
-const coachReleaseReasons = {
-  finish: 'finished',
-  skip: 'skipped',
-  elsewhere: 'elsewhere'
-} as const satisfies Record<string, AgentCoachReleaseReason>
-
-function onCoachFinished(action: keyof typeof coachReleaseReasons): void {
-  releaseCoachCompletionWaiters({
-    outcome: 'released',
-    reason: coachReleaseReasons[action]
-  })
-}
 watch(
-  [consentAccepted, onboardingKey, coachDeferredBy, consentIdentity],
-  ([accepted, key, reason, identity], previous) => {
+  [consentAccepted, onboardingKey, coachDeferredBy],
+  ([accepted, key, reason]) => {
     if (accepted && key && !hasSeenCoach(key)) trackCoachDeferral(key, reason)
-    if (!accepted)
-      releaseCoachCompletionWaiters({
-        outcome: 'dropped',
-        reason: 'consent_cleared'
-      })
-    else if (identity !== previous[3])
-      releaseCoachCompletionWaiters({
-        outcome: 'dropped',
-        reason: 'identity_changed'
-      })
-    else if (reason !== null)
-      releaseCoachCompletionWaiters({
-        outcome: 'released',
-        reason: `deferred_${reason}`
-      })
   },
   { immediate: true }
 )
 const coachRef = ref<InstanceType<typeof OnboardingCoach>>()
-const sendHeldByCoach = ref(false)
-
-async function waitForCoachCompletion(
-  clientMessageId: string
-): Promise<boolean> {
-  const key = onboardingKey.value
-  if (!key || hasSeenCoach(key)) return true
-  await nextTick()
-  if (
-    key !== onboardingKey.value ||
-    !consentAccepted.value ||
-    coachDeferredBy.value !== null ||
-    !coachRef.value
-  )
-    return true
-  sendHeldByCoach.value = true
-  sendGates.hold('coach', clientMessageId)
-  try {
-    const proceed = await new Promise<boolean>((resolve) =>
-      coachCompletionWaiters.add(resolve)
-    )
-    return proceed && !coachReleaseRevoked
-  } finally {
-    sendHeldByCoach.value = false
-  }
-}
 
 function restartCoach(): void {
   // Take-the-tour stays clickable while the coach is deferred by App Mode, and
@@ -1123,9 +1096,15 @@ const editableWorkflowId = computed(() => {
 function onWorkflowAdopted(
   workflowId: string,
   sent: WorkflowTurnContext | undefined,
-  previousWorkflowId: string | null
+  previousWorkflowId: string | null,
+  adoptedThreadId?: string,
+  turnId?: TurnId
 ): void {
   if (sent === undefined) return
+  if (isUnshownResultWorkflow(workflowId, sent)) {
+    openResultTab(workflowId, turnId, adoptedThreadId ?? threadId.value)
+    return
+  }
   const tab = originWorkflow(sent)
   if (tab === undefined) return
   const reboundTo = bindingStore.workflowIdFor(tab.path)
@@ -1149,9 +1128,35 @@ function onWorkflowAdopted(
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
-      sent.id === undefined ? 'minted' : 'active_tab'
+      sent.id === undefined ? 'minted' : 'active_tab',
+      adoptedThreadId
     )
   }
+}
+
+function openResultTab(
+  workflowId: string,
+  turnId: TurnId | undefined,
+  sendingThreadId: string | null
+): void {
+  if (turnId === undefined) return
+  void enqueueResultTab({
+    workflow_id: workflowId,
+    thread_id: sendingThreadId ?? undefined,
+    message_id: turnId
+  })
+}
+
+function isUnshownResultWorkflow(
+  workflowId: string,
+  sent: WorkflowTurnContext
+): boolean {
+  return (
+    sent.id !== undefined &&
+    sent.id !== workflowId &&
+    bindingStore.tabPathFor(workflowId) === undefined &&
+    storedWorkflowFor(workflowId) === null
+  )
 }
 
 async function onWorkflowRestoredAndBound(
@@ -1202,18 +1207,47 @@ function trackWorkflowOpenFailure(
 
 const pendingTelemetry = new Map<string, AgentMessageSentMetadata>()
 
+function rootNodeCount(content: Record<string, unknown>): number | null {
+  const { nodes } = content
+  return Array.isArray(nodes) ? nodes.length : null
+}
+
+function liveCanvasNodeCount(
+  target: ComfyWorkflow | null | undefined
+): number | null {
+  const active = workflowStore.activeWorkflow
+  if (!target || target.path !== active?.path || !useApp().isGraphReady)
+    return null
+  return useApp().rootGraphOrUndefined?.nodes.length ?? null
+}
+
+const emptiedByEditTabIds = new Set<string>()
+const localRemovalTabIds = new Set<string>()
+
 function reportDispatchedSend(
   clientMessageId: string | undefined,
-  workflowId: string | null
+  workflowId: string | null,
+  draft: DraftSnapshot | undefined
 ): void {
   if (clientMessageId === undefined) return
   const metadata = pendingTelemetry.get(clientMessageId)
   if (!metadata) return
   pendingTelemetry.delete(clientMessageId)
-  useTelemetry()?.trackAgentMessageSent({
+  const target = workflowId === null ? null : boundOrOpenWorkflowFor(workflowId)
+  const cleared = !!target && emptiedByEditTabIds.has(target.instanceId)
+  emptiedByEditTabIds.clear()
+  const dispatchedMetadata = {
     ...metadata,
-    workflow_id: workflowId
-  })
+    workflow_id: workflowId,
+    canvas_stale_cause: canvasMissedDocumentFrames(workflowId ?? undefined)
+      ? crdtStatus.value.canvasStaleCause
+      : null,
+    canvas_node_count: draft ? rootNodeCount(draft.content) : null,
+    canvas_live_node_count: liveCanvasNodeCount(target),
+    canvas_cleared_since_last_send: cleared
+  }
+  if (!trackHostProactiveGreetingMessage(dispatchedMetadata))
+    useTelemetry()?.trackAgentMessageSent(dispatchedMetadata)
 }
 
 function registerAgentRunJobOwner(event: AgentWsEvent): void {
@@ -1231,17 +1265,20 @@ function observeAgentEvent(event: AgentWsEvent): void {
   registerAgentRunJobOwner(event)
 }
 
-const pendingSendChatVersions = new Map<string, number>()
+const pendingSendChatVersions = new Map<
+  string,
+  { workflowId: string | undefined; version: number }
+>()
 
 function recordSendChatVersion(
   clientMessageId: string,
   workflow: ComfyWorkflow | undefined
 ): void {
   const workflowId = workflow ? cloudIdFor(workflow) : undefined
-  pendingSendChatVersions.set(
-    clientMessageId,
-    workflowId === undefined ? 0 : openChats.versionFor(workflowId)
-  )
+  pendingSendChatVersions.set(clientMessageId, {
+    workflowId,
+    version: workflowId === undefined ? 0 : openChats.versionFor(workflowId)
+  })
 }
 
 const modelSelectionStore = useAgentModelSelectionStore()
@@ -1310,11 +1347,13 @@ const {
   onBackgroundTurnAccepted: (ack, text, workflowId, sendId) => {
     if (history.isDeleted(ack.thread_id)) return
     if (workflowId !== undefined) {
-      const expectedVersion = pendingSendChatVersions.get(sendId)
-      if (expectedVersion === undefined)
-        openChats.remember(workflowId, ack.thread_id)
-      else
+      const recorded = pendingSendChatVersions.get(sendId)
+      if (recorded === undefined) openChats.remember(workflowId, ack.thread_id)
+      else {
+        const expectedVersion =
+          recorded.workflowId === workflowId ? recorded.version : 0
         openChats.rememberIfCurrent(workflowId, ack.thread_id, expectedVersion)
+      }
     }
     history.rememberSession({
       id: ack.thread_id,
@@ -1351,7 +1390,7 @@ const {
     adopted: onWorkflowAdopted,
     liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
-    prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
+    prepare: async () => (await cloudWorkflowListingForSend()) === 'complete',
     disowned: forgetCloudWorkflowId,
     ownsWorkflowId: (workflowId) => storedWorkflowFor(workflowId) !== null,
     tabs: openTabsSnapshot,
@@ -1476,6 +1515,20 @@ const {
         retryable: false,
         syncErrorCode: workflowSyncErrorTelemetryCode(code)
       })
+    },
+    onSyncGaveUp({ reason, refusalCode }) {
+      const showsRetryNotice =
+        agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat'
+      trackAgentError(
+        'workflow_sync_failed',
+        'post_acceptance',
+        showsRetryNotice ? 'inline_notice' : 'none',
+        {
+          retryable: true,
+          syncErrorCode: reason,
+          syncRefusalCode: refusalCode
+        }
+      )
     }
   },
   applierDeps: {
@@ -1523,7 +1576,9 @@ const docOpMinter = retainDocOpMinterForPage(docTransport, {
   },
   getGraph: () =>
     useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
-  boundRootGraphId
+  boundRootGraphId,
+  tabPathForWorkflow: (workflowId) => bindingStore.tabPathFor(workflowId),
+  showWaitingEdits: (tabPaths) => tabActivity.setWaitingEditPaths(tabPaths)
 })
 watch([() => crdtStatus.value.connected, boundWorkflowId], () =>
   docOpMinter.deliverHeldRestores()
@@ -1638,9 +1693,23 @@ useEventListener(
   api,
   'graphChanged',
   (event: CustomEvent<ComfyWorkflowJSON>) => {
-    if (isBoundWorkflowActive.value)
-      boundCanvasNodeCount.value = event.detail.nodes?.length ?? 0
+    const count = event.detail.nodes?.length ?? 0
+    const tabId = workflowStore.activeWorkflow?.instanceId
+    if (tabId !== undefined) {
+      if (count > 0) emptiedByEditTabIds.delete(tabId)
+      else if (localRemovalTabIds.has(tabId)) emptiedByEditTabIds.add(tabId)
+    }
+    if (isBoundWorkflowActive.value) boundCanvasNodeCount.value = count
   }
+)
+onBeforeUnmount(
+  onGraphIntent((event) => {
+    if (event.type !== 'remove_node' && event.type !== 'clear') return
+    const tabId = workflowStore.activeWorkflow?.instanceId
+    if (tabId === undefined) return
+    if (event.source === 'local') localRemovalTabIds.add(tabId)
+    else localRemovalTabIds.delete(tabId)
+  })
 )
 
 const greetingCanvasHasNodes = ref(false)
@@ -1659,15 +1728,26 @@ useEventListener(
   }
 )
 const proactive = useProactiveGreeting({
-  assignment: () => (isCloud ? proactiveAssignment : undefined),
+  assignment: () =>
+    !requiresHostProactiveGreetingAdmission() || supportsHostProactiveGreeting()
+      ? proactiveAssignment
+      : undefined,
   identity: () => ({
-    userId: authStore.userId ?? null,
+    userId: resolvedUserInfo.value?.id ?? null,
     workspaceId: teamWorkspaceStore.activeWorkspaceId ?? null
   }),
+  requireLocalInstallation: !isCloud,
   active: () =>
     agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat',
   canvas: () => (greetingCanvasHasNodes.value ? 'workflow' : 'empty'),
-  getUsageStatus: (options) => rest.getUsageStatus(options)
+  copyLocale: (greeting) =>
+    resolveProactiveGreetingCopyLocale(greeting.variant, locale.value, te),
+  getUsageStatus: (options) => rest.getUsageStatus(options),
+  onEnrolled: (metadata, signal) =>
+    requiresHostProactiveGreetingAdmission()
+      ? enrollHostProactiveGreeting(metadata, signal)
+      : (useTelemetry()?.trackProactiveGreetingEnrolled(metadata, signal) ??
+        false)
 })
 
 const completedTurnClaimedCanvasContent = ref(false)
@@ -1694,11 +1774,29 @@ const canvasEmptyAfterTurn = computed(
     boundCanvasNodeCount.value === 0
 )
 
-function refreshAgentBillingStatus(): void {
-  void refreshBillingStatus().catch((error: unknown) => {
+async function refreshAgentBillingAfterTurn(): Promise<void> {
+  const identity = billingIdentity.value
+  const hadFreeAllowance = freeUseGrantActive.value
+  const statusAdopted = await refreshFreshBillingStatus?.({
+    fresh: true
+  }).catch((error: unknown) => {
     reportError(error, {
       surface: 'agent',
       errorType: 'error_refreshing_agent_billing_status'
+    })
+    return false
+  })
+  // When the status read fails or is superseded, use the pre-read grant to
+  // decide whether to refresh the balance for this workspace.
+  if (identity !== billingIdentity.value) return
+  const shouldReadBalance = statusAdopted
+    ? freeUseGrantActive.value && subscription.value?.hasFunds === false
+    : hadFreeAllowance
+  if (!shouldReadBalance) return
+  await refreshBillingBalance({ fresh: true }).catch((error: unknown) => {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'error_refreshing_agent_billing_balance'
     })
   })
 }
@@ -1723,7 +1821,7 @@ watch(
     }
     if (completedTurn) {
       graphActivity.finishTurn()
-      if (billingType.value === 'workspace') refreshAgentBillingStatus()
+      if (billingType.value === 'workspace') void refreshAgentBillingAfterTurn()
     }
   },
   { immediate: true, flush: 'sync' }
@@ -1771,10 +1869,33 @@ watch(
 )
 
 let activeTabGeneration = 0
+let activeTabsDisposed = false
 let activeTabChain: Promise<void> = Promise.resolve()
 
 function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
   const generation = ++activeTabGeneration
+  const chat = data.thread_id ?? threadId.value
+  return chainActiveTab(data, {
+    stale: () => generation !== activeTabGeneration,
+    ownsSession: () => threadId.value === chat
+  })
+}
+
+function enqueueResultTab(data: AgentActiveTabData): Promise<boolean> {
+  const boundAtEnqueue = boundWorkflowId.value
+  return chainActiveTab(data, {
+    stale: () => activeTabsDisposed,
+    ownsSession: () =>
+      data.thread_id === threadId.value &&
+      (boundWorkflowId.value === boundAtEnqueue ||
+        boundWorkflowId.value === data.workflow_id)
+  })
+}
+
+function chainActiveTab(
+  data: AgentActiveTabData,
+  lifetime: Pick<ActiveTabActivation, 'stale' | 'ownsSession'>
+): Promise<boolean> {
   const turnId =
     data.message_id === undefined
       ? conversationTurnId.value
@@ -1785,11 +1906,21 @@ function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
       tracking.mode === 'retained' &&
       data.thread_id === threadId.value &&
       toRaw(agentPanelStore.targetTracking) === tracking
-    )
+    ) {
       agentPanelStore.setWorkflowTarget(tab)
+      if (turnId !== null && data.thread_id !== undefined)
+        conversationStore.recordThreadWorkflow(data.thread_id, data.workflow_id)
+    }
   }
   const result = activeTabChain.then(() =>
-    onAgentActiveTab(data, generation, turnId, takeTarget)
+    onAgentActiveTab(data, {
+      ...lifetime,
+      showTurnOn: (tab) => {
+        if (turnId !== null)
+          conversationStore.moveTurnToTab(turnId, tab.instanceId)
+      },
+      takeTarget
+    })
   )
   activeTabChain = result.then(() => undefined)
   return result
@@ -1861,29 +1992,48 @@ function agentTabFilename(name: string | undefined): string | undefined {
   return cleaned.length === 0 ? undefined : `${cleaned}.json`
 }
 
+const unnamedAgentTabs = new WeakMap<ComfyWorkflow, string>()
+
+async function applyAnnouncedTabName(
+  tab: ComfyWorkflow,
+  name: string | undefined
+): Promise<void> {
+  const filename = agentTabFilename(name)
+  if (filename === undefined || unnamedAgentTabs.get(toRaw(tab)) !== tab.path)
+    return
+  const path = ComfyWorkflow.basePath + filename
+  if (!tab.isTemporary || workflowStore.getWorkflowByPath(path)) return
+  try {
+    if (await workflowService.renameWorkflow(tab, path))
+      unnamedAgentTabs.delete(toRaw(tab))
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_workflow_tab_rename_failed'
+    })
+  }
+}
+
+function showAgentTab(tab: ComfyWorkflow, activate: boolean): Promise<boolean> {
+  if (activate) return workflowService.openWorkflow(tab)
+  workflowStore.openWorkflowsInBackground({ right: [tab.path] })
+  return Promise.resolve(true)
+}
+
 interface ActiveTabActivation {
   stale: () => boolean
+  ownsSession: () => boolean
   showTurnOn: (tab: ComfyWorkflow) => void
   takeTarget: (tab: ComfyWorkflow) => void
 }
 
 async function onAgentActiveTab(
   data: AgentActiveTabData,
-  generation: number,
-  turnId: TurnId | null,
-  takeTarget: (tab: ComfyWorkflow) => void
+  activation: ActiveTabActivation
 ): Promise<boolean> {
   const previousWorkflowId = boundWorkflowId.value
-  const stale = () => generation !== activeTabGeneration
+  const { stale, ownsSession } = activation
   if (stale()) return false
-  const activation: ActiveTabActivation = {
-    stale,
-    showTurnOn: (tab) => {
-      if (turnId !== null)
-        conversationStore.moveTurnToTab(turnId, tab.instanceId)
-    },
-    takeTarget
-  }
   try {
     const bound = boundOrOpenWorkflowFor(data.workflow_id)
     return bound
@@ -1896,7 +2046,7 @@ async function onAgentActiveTab(
       : await createAndActivateAgentTab(data, previousWorkflowId, activation)
   } catch (error) {
     if (stale()) return false
-    bindWorkflow(data.workflow_id)
+    if (ownsSession()) bindWorkflow(data.workflow_id)
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_workflow_open_failed'
@@ -1916,20 +2066,24 @@ async function activateExistingAgentTab(
   data: AgentActiveTabData,
   bound: ComfyWorkflow,
   previousWorkflowId: string | null,
-  { stale, showTurnOn, takeTarget }: ActiveTabActivation
+  { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
-  const opened = await workflowService.openWorkflow(bound)
+  const opened = await showAgentTab(bound, ownsSession())
   if (stale()) return false
   if (!opened) {
     warnWorkflowUnavailable()
     trackWorkflowOpenFailure('toast')
     return false
   }
+  await applyAnnouncedTabName(bound, data.name)
+  if (stale()) return false
   bindingStore.bind(data.workflow_id, bound.path)
-  takeTarget(bound)
   showTurnOn(bound)
-  bindWorkflow(data.workflow_id)
-  reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  if (ownsSession()) {
+    takeTarget(bound)
+    bindWorkflow(data.workflow_id)
+    reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  }
   useTelemetry()?.trackAgentWorkflowApplied({
     workflow_id: data.workflow_id,
     target: 'active_tab_switch'
@@ -1940,7 +2094,7 @@ async function activateExistingAgentTab(
 async function createAndActivateAgentTab(
   data: AgentActiveTabData,
   previousWorkflowId: string | null,
-  { stale, showTurnOn, takeTarget }: ActiveTabActivation
+  { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
 ): Promise<boolean> {
   const creatingStartedAt = Date.now()
   tabActivity.setCreating(true)
@@ -1956,7 +2110,7 @@ async function createAndActivateAgentTab(
   tabActivity.setCreating(false)
   let opened: boolean
   try {
-    opened = await workflowService.openWorkflow(tab)
+    opened = await showAgentTab(tab, ownsSession())
   } catch (error) {
     await workflowService.closeWorkflow(tab, { warnIfUnsaved: false })
     throw error
@@ -1969,11 +2123,15 @@ async function createAndActivateAgentTab(
     }
     return false
   }
+  if (agentTabFilename(data.name) === undefined)
+    unnamedAgentTabs.set(toRaw(tab), tab.path)
   showTurnOn(tab)
   bindingStore.bind(data.workflow_id, tab.path)
-  takeTarget(tab)
-  bindWorkflow(data.workflow_id)
-  reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  if (ownsSession()) {
+    takeTarget(tab)
+    bindWorkflow(data.workflow_id)
+    reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
+  }
   useTelemetry()?.trackAgentWorkflowApplied({
     workflow_id: data.workflow_id,
     target: 'active_tab_open'
@@ -2076,24 +2234,8 @@ useAutoModeRunApprovals({
 void refreshCloudWorkflowIds()
 onBeforeUnmount(() => {
   runPanelTeardown({
-    releaseCoachCompletionWaiters: () => {
-      const deferredBy = coachDeferredBy.value
-      if (deferredBy !== null && agentPanelStore.isVisible)
-        releaseCoachCompletionWaiters({
-          outcome: 'released',
-          reason: `deferred_${deferredBy}`
-        })
-      else {
-        coachReleaseRevoked = true
-        releaseCoachCompletionWaiters(
-          { outcome: 'dropped', reason: 'panel_closed' },
-          false
-        )
-      }
-    },
     invalidateConsentHeldSubmission: () => {
       if (
-        !sendHeldByCoach.value &&
         (coachDeferredBy.value === null || !agentPanelStore.isVisible) &&
         composerStore.gateHold?.id === consentHeldSubmissionId
       ) {
@@ -2120,6 +2262,7 @@ onBeforeUnmount(() => {
     },
     invalidateActiveTabGeneration: () => {
       ++activeTabGeneration
+      activeTabsDisposed = true
     },
     clearAgentTurnTabs: () => {
       clearTurnSignals()
@@ -2147,8 +2290,61 @@ const freeUseGrantActive = computed(
     subscription.value.agentScopedHasFunds === true
 )
 
+/**
+ * The free Agent allowance is still drawable but below one typical turn, and
+ * no shared credits back it, so the next request may be refused partway.
+ */
+const agentAllowanceLow = computed(
+  () =>
+    consentAccepted.value &&
+    billingType.value === 'workspace' &&
+    capabilityReadSettled.value &&
+    freeUseGrantActive.value &&
+    subscription.value?.hasFunds === false &&
+    isAgentAllowanceLow(billingBalance.value?.agentScopedBalanceCents)
+)
+const showLowAllowanceNotice = computed(
+  () =>
+    agentAllowanceLow.value &&
+    !agentPanelStore.dismissedLowAllowanceIdentities.has(
+      billingIdentity.value
+    ) &&
+    !unresolvedPaywallPending.value &&
+    !showStandingPaywall.value
+)
+watch(
+  [billingIdentity, () => billingBalance.value?.agentScopedBalanceCents],
+  ([identity, cents]) => {
+    if (cents === undefined || cents < AGENT_LOW_ALLOWANCE_CENTS) return
+    agentPanelStore.dismissedLowAllowanceIdentities.delete(identity)
+    agentPanelStore.reportedLowAllowanceIdentities.delete(identity)
+  },
+  { immediate: true }
+)
+const lowAllowanceRemediation = computed(() =>
+  toAgentPaywallRemediation(paywallPresentation.value)
+)
+function onDismissLowAllowanceNotice(): void {
+  agentPanelStore.dismissedLowAllowanceIdentities.add(billingIdentity.value)
+}
+function onLowAllowanceNoticeShown(): void {
+  if (agentPanelStore.reportedLowAllowanceIdentities.has(billingIdentity.value))
+    return
+  const telemetry = useTelemetry()
+  if (!telemetry) return
+  agentPanelStore.reportedLowAllowanceIdentities.add(billingIdentity.value)
+  telemetry.trackAgentPaywallShown({
+    reason: snapshotAuthoritative.value
+      ? toAgentPaywallReason(paywallPresentation.value)
+      : 'unknown',
+    surface: 'low_allowance'
+  })
+}
+
 const freeUsePlacement = computed(() =>
-  !freeUseGrantActive.value || unresolvedPaywallPending.value
+  !freeUseGrantActive.value ||
+  unresolvedPaywallPending.value ||
+  agentAllowanceLow.value
     ? 'control'
     : freeUseVariant.value
 )
@@ -2161,7 +2357,9 @@ function onFeedback(turnId: string, vote: 'up' | 'down' | null): void {
     message?.role === 'assistant'
       ? (message.parts
           .flatMap((part) => (part.type === 'tabLink' ? [part.workflowId] : []))
-          .at(-1) ?? null)
+          .at(-1) ??
+        message.workflowId ??
+        null)
       : null
 
   useTelemetry()?.trackAgentMessageFeedback({
@@ -2293,15 +2491,27 @@ function showBlankChatForVisibleWorkflow(): void {
   agentPanelStore.startFollowingVisibleWorkflow()
 }
 
+function knownWorkflowIdForChat(id: string): string | undefined {
+  if (threadId.value === id && conversationStore.latestWorkflowId !== undefined)
+    return conversationStore.latestWorkflowId
+  const knownWorkflowId =
+    conversationStore.recallKnownChat(id)?.latestWorkflowId
+  if (knownWorkflowId !== undefined) return knownWorkflowId
+  return history.sessions.find((session) => session.id === id)?.workflowId
+}
+
 function rememberedOpenChatFor(workflowId: string): string | undefined {
   const id = openChats.recall(workflowId)
   return id !== undefined && !history.isDeleted(id) ? id : undefined
 }
 
 function hasChatFor(workflowId: string): boolean {
+  if (history.sessionsFor(workflowId).length > 0) return true
+  const remembered = rememberedOpenChatFor(workflowId)
+  if (remembered === undefined) return false
+  const rememberedWorkflowId = knownWorkflowIdForChat(remembered)
   return (
-    rememberedOpenChatFor(workflowId) !== undefined ||
-    history.sessionsFor(workflowId).length > 0
+    rememberedWorkflowId === undefined || rememberedWorkflowId === workflowId
   )
 }
 
@@ -2325,6 +2535,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   currentThreadId: () => threadId.value,
   chatsFor: history.sessionsFor,
   openChatFor: rememberedOpenChatFor,
+  workflowIdForChat: knownWorkflowIdForChat,
   forgetOpenChat: openChats.forget,
   followsVisibleWorkflow: () => agentPanelStore.followsVisibleWorkflow,
   userEngaged,
@@ -2340,8 +2551,22 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   loadThread,
   isThreadMissing: (id) => isThreadDeleted(id) || history.isDeleted(id),
   showBlankChat: showBlankChatForVisibleWorkflow,
-  trackThreadStarted: () =>
-    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' }),
+  trackThreadStarted: () => {
+    if (
+      !conversationStore.hasPendingSendForBlankChat(
+        conversationStore.activeBlankChatId
+      )
+    )
+      provisionalTitles.value.delete(conversationStore.activeBlankChatId)
+    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
+  },
+  trackChatOpenFailed: (reason) =>
+    trackAgentError(
+      'chat_open_failed',
+      'pre_acceptance',
+      agentPanelStore.view.screen === 'chat' ? 'inline_notice' : 'none',
+      { chatOpenFailureReason: reason }
+    ),
   restoreThreadWorkflow,
   adoptWorkflowTarget: adoptFollowedWorkflow,
   adoptRestoredWorkflowTab
@@ -2356,14 +2581,20 @@ const {
 } = workflowChatFollow
 
 watch(
-  [threadId, boundWorkflowId, editableWorkflowId],
+  [
+    threadId,
+    boundWorkflowId,
+    editableWorkflowId,
+    () => conversationStore.latestWorkflowId
+  ],
   ([id, workflowId, targetWorkflowId]) => {
     if (
       id !== null &&
       workflowId !== null &&
       (workflowId === targetWorkflowId ||
         (selectedTarget.value !== null &&
-          nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId))
+          nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId)) &&
+      knownWorkflowIdForChat(id) === workflowId
     )
       openChats.remember(workflowId, id)
   },
@@ -2374,11 +2605,12 @@ watch(
   threadId,
   (id, previousId) => {
     if (id === null || previousId !== null) return
+    if (workflowChatFollow.isOpeningThread(id)) return
     const title = provisionalTitles.value.get(
       conversationStore.activeBlankChatId
     )
     if (title === undefined) return
-    if (!workflowChatFollow.isOpeningThread(id)) history.rename(id, title)
+    history.rename(id, title)
     provisionalTitles.value.delete(conversationStore.activeBlankChatId)
   },
   { immediate: true, flush: 'sync' }
@@ -2483,20 +2715,20 @@ function warnNoOriginWorkflow(): void {
 async function openChatForErroredWorkflow(
   workflow: ComfyWorkflow,
   run: number
-): Promise<boolean> {
+): Promise<number | null> {
   await followTab(workflow)
-  if (run !== errorAttachRun) return false
+  if (run !== errorAttachRun) return null
   if (workflowStore.activeWorkflow?.path !== workflow.path) {
     warnWorkflowChanged()
-    return false
+    return null
   }
-  if (selectedTarget.value?.path === workflow.path) return true
+  if (selectedTarget.value?.path === workflow.path) return run
   if (showsRememberedChatOf(workflow)) {
     agentPanelStore.setWorkflowTarget(workflow)
-    return true
+    return run
   }
   onNewChat('new_chat_button')
-  return true
+  return errorAttachRun
 }
 
 function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
@@ -2508,7 +2740,10 @@ function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
   )
 }
 
-async function attachErrorContext(context: AgentErrorContext): Promise<void> {
+async function attachErrorContext(
+  context: AgentErrorContext,
+  report: AgentErrorReportProducer | null
+): Promise<void> {
   const workflow = workflowStore.activeWorkflow
   if (
     context.workflowPath !== undefined &&
@@ -2518,10 +2753,14 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
     else warnWorkflowChanged()
     return
   }
-  const run = ++errorAttachRun
-  if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
+  let run = ++errorAttachRun
+  if (workflow) {
+    const opened = await openChatForErroredWorkflow(workflow, run)
+    if (opened === null) return
+    run = opened
+  }
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(
+  const chipId = composerStore.setErrorContext(
     context,
     context.entryPoint
       ? t(
@@ -2533,14 +2772,27 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
         )
       : undefined
   )
+  if (!report) return
+  const scope = chatDrafts.uploadScope()
+  errorReportToAttach.value = {
+    produce: report,
+    context,
+    chipId,
+    isCurrent: () =>
+      run === errorAttachRun &&
+      composerStore.errorChipId === chipId &&
+      chatDrafts.uploadScope() === scope
+  }
 }
 
 watch(
   () => agentPanelStore.pendingErrorContext,
   (context) => {
     if (!context) return
+    const report = agentPanelStore.pendingErrorReport
     agentPanelStore.pendingErrorContext = null
-    void attachErrorContext(context)
+    agentPanelStore.pendingErrorReport = null
+    void attachErrorContext(context, report)
   },
   { immediate: true }
 )
@@ -2629,7 +2881,6 @@ async function consentAllowsSubmission(
   clientMessageId: string
 ): Promise<boolean> {
   let hasConsent = false
-  let coachReleased = false
   let acceptedIdentity: string | null = null
   consentHeldSubmissionId = submissionId
   try {
@@ -2637,8 +2888,6 @@ async function consentAllowsSubmission(
       hasConsent = true
       acceptedIdentity = consentIdentity.value
     })
-    if (hasConsent)
-      coachReleased = await waitForCoachCompletion(clientMessageId)
   } finally {
     if (consentHeldSubmissionId === submissionId)
       consentHeldSubmissionId = undefined
@@ -2646,7 +2895,6 @@ async function consentAllowsSubmission(
   return (
     composerStore.gateHold?.id === submissionId &&
     hasConsent &&
-    coachReleased &&
     consentAccepted.value &&
     consentIdentity.value === acceptedIdentity
   )
@@ -2695,7 +2943,14 @@ function recordSendTelemetry(
     client_message_id: meta.clientMessageId,
     input_method: meta.inputMethod,
     starter_prompt_id: meta.starterPrompt?.id ?? null,
-    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
+    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null,
+    canvas_stale_cause: null,
+    canvas_node_count: null,
+    canvas_live_node_count: null,
+    canvas_cleared_since_last_send: false,
+    ...(proactive.attribution.value && {
+      proactive_greeting: { ...proactive.attribution.value }
+    })
   })
 }
 
@@ -2755,6 +3010,7 @@ async function sendTurn(
       stagedTarget
     )
     if (selection === null) return 'withdrawn'
+    commitCanvasPlacementForSend()
     const { selectionWorkflow, sentNodes } = selection
     recordSendChatVersion(
       meta.clientMessageId,
@@ -2967,7 +3223,14 @@ function buildRetryMetadata(
     client_message_id: retryClientMessageId,
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
-    starter_prompt_click_id: starter ? starter.clickId : null
+    starter_prompt_click_id: starter ? starter.clickId : null,
+    canvas_stale_cause: null,
+    canvas_node_count: null,
+    canvas_live_node_count: null,
+    canvas_cleared_since_last_send: false,
+    ...(proactive.attribution.value && {
+      proactive_greeting: { ...proactive.attribution.value }
+    })
   }
 }
 
@@ -3174,11 +3437,6 @@ async function drainNodeAskQueue(): Promise<void> {
 function onStop(method: AgentStopMethod): void {
   if (gateHoldOnCurrentChat.value) {
     const cancelled = composerStore.cancelGateHold()
-    if (sendHeldByCoach.value)
-      releaseCoachCompletionWaiters(
-        { outcome: 'released', reason: 'elsewhere' },
-        false
-      )
     if (cancelled !== null)
       withdrawSubmission(
         cancelled.clientMessageId,
@@ -3671,6 +3929,65 @@ watch(
   attachment.forgetUploads
 )
 
+async function attachErrorReportFile(
+  file: File,
+  chipId: string
+): Promise<boolean> {
+  const attachmentId = await attachment.addFile(file)
+  if (!attachmentId) return false
+  composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
+  return true
+}
+
+watch(
+  errorReportToAttach,
+  async (pending) => {
+    if (!pending) return
+    errorReportToAttach.value = null
+    const markUnavailable = () => {
+      if (pending.isCurrent())
+        composerStore.markErrorReportMissing(pending.chipId)
+    }
+    try {
+      const outcome = await produceErrorReport(pending.produce)
+      if (outcome.status === 'timed_out') {
+        reportError('Error report not ready in time', {
+          surface: 'agent',
+          errorType: 'agent_error_report_timeout',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      const { report } = outcome
+      if (!pending.isCurrent() || report.status === 'not_needed') return
+      if (report.status === 'unavailable') {
+        markUnavailable()
+        return
+      }
+      const file = buildErrorReportFile(report.text, pending.context)
+      if (!file) {
+        reportError('Error report too large or empty to attach', {
+          surface: 'agent',
+          errorType: 'agent_error_report_unattachable',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      if (!(await attachErrorReportFile(file, pending.chipId)))
+        markUnavailable()
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_error_report_attachment_failure'
+      })
+      markUnavailable()
+    }
+  },
+  { immediate: true }
+)
+
 watch(
   () => workspaceStore.activeWorkspaceId,
   (nextWorkspaceId) => {
@@ -3775,6 +4092,26 @@ function isAttachableDrag(event: DragEvent): boolean {
 function clearAssetDrag(): void {
   assetDragDepth = 0
   assetDragActive.value = false
+}
+
+function commitCanvasPlacement(): void {
+  commitPendingCanvasPlacement(canvasStore.canvas)
+}
+
+const panelPlacementCommit = createPanelPlacementCommit(
+  () => canvasStore.canvas
+)
+
+function commitCanvasPlacementForSend(): void {
+  try {
+    commitCanvasPlacement()
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_committing_canvas_placement_on_send',
+      level: 'warning'
+    })
+  }
 }
 
 function onPanelDragEnter(event: DragEvent): void {
@@ -3902,6 +4239,8 @@ watch(
   <div
     id="agent-panel-root"
     class="agent-scope relative size-full"
+    @pointerdown.capture="panelPlacementCommit.onPointerDown"
+    @focusin="panelPlacementCommit.onFocusIn"
     @dragenter="onPanelDragEnter"
     @dragleave="onPanelDragLeave"
     @dragover="onPanelDragOver"
@@ -4019,11 +4358,22 @@ watch(
         />
       </template>
       <template #composerNotice>
+        <AgentErrorReportUnavailableNotice
+          :visible="composerStore.errorReportMissing"
+        />
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"
           data-testid="agent-credit-transition-notice"
           @shown="onCreditTransitionNoticeShown"
           @dismiss="onDismissCreditTransitionNotice"
+        />
+        <AgentLowAllowanceNotice
+          :visible="showLowAllowanceNotice"
+          data-testid="agent-low-allowance-notice"
+          :remediation="lowAllowanceRemediation"
+          @action="onPaywallAction($event, 'low_allowance')"
+          @shown="onLowAllowanceNoticeShown"
+          @dismiss="onDismissLowAllowanceNotice"
         />
       </template>
     </AgentPanel>
@@ -4044,14 +4394,6 @@ watch(
       ref="coachRef"
       :steps="coachSteps"
       :storage-key="onboardingKey"
-      :hold-notice="sendHeldByCoach ? t('agent.coachHoldNotice') : undefined"
-      @finished="onCoachFinished"
-      @stalled="
-        releaseCoachCompletionWaiters({
-          outcome: 'released',
-          reason: 'stalled'
-        })
-      "
     />
   </div>
 </template>

@@ -138,23 +138,34 @@ function describeNodeStateMismatch(
   }
 }
 
+const reportedMismatches = new Set<string>()
+const MAX_REPORTED_MISMATCHES = 200
+
+function isFirstReportOf(key: string): boolean {
+  if (reportedMismatches.has(key)) return false
+  if (reportedMismatches.size >= MAX_REPORTED_MISMATCHES) return false
+  reportedMismatches.add(key)
+  return true
+}
+
 function serialiseLiveNodesAfterMismatch(
   owner: LGraph,
   states: readonly NodeState[],
   liveNodes: readonly LGraphNode[],
   sortNodes: boolean
 ) {
-  reportError(new Error('Graph serialization state mismatch'), {
-    surface: 'graph',
-    errorType: 'graph_serialization_state_mismatch',
-    sentryMode: 'once_per_page',
-    tags: { outcome: 'degraded' },
-    context: {
-      graphId: owner.id,
-      rootGraphId: owner.rootGraph.id,
-      ...describeNodeStateMismatch(states, liveNodes)
-    }
-  })
+  const description = describeNodeStateMismatch(states, liveNodes)
+  const graphId = owner.id
+  const rootGraphId = owner.rootGraph.id
+  if (isFirstReportOf(`${rootGraphId}|${graphId}|${description.mismatch}`)) {
+    reportError(new Error('Graph serialization state mismatch'), {
+      surface: 'graph',
+      errorType: 'graph_serialization_state_mismatch',
+      sentryMode: 'once_per_page',
+      tags: { outcome: 'degraded', mismatch_kind: description.mismatchKind },
+      context: { graphId, rootGraphId, ...description }
+    })
+  }
   return sortedByNodeId(liveNodes, sortNodes).map((node) => node.serialize())
 }
 
