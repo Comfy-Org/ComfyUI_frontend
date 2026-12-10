@@ -659,5 +659,53 @@ describe('ModelInfoPanel', () => {
         setSelectedProjectId(undefined)
       }
     })
+
+    it.for([
+      [
+        'can_modify true with is_immutable missing is editable',
+        { can_modify: true, is_immutable: undefined },
+        true
+      ],
+      [
+        'can_modify false with is_immutable false is read-only',
+        { can_modify: false, is_immutable: false },
+        false
+      ],
+      [
+        'absent can_modify with is_immutable missing stays read-only',
+        { can_modify: undefined, is_immutable: undefined },
+        false
+      ],
+      [
+        'absent can_modify with is_immutable false stays editable',
+        { can_modify: undefined, is_immutable: false },
+        true
+      ]
+    ] as const)(
+      'applies item-fact-first editability when %s',
+      ([, overrides, expected]) => {
+        mockDistribution.isCloud = true
+        renderPanel(createMockAsset(overrides))
+
+        expect(
+          screen.queryByRole('button', {
+            name: 'assetBrowser.modelInfo.editDisplayName'
+          }) !== null
+        ).toBe(expected)
+        expect(screen.queryByRole('combobox') !== null).toBe(expected)
+      }
+    )
+
+    it('blames core rather than immutability off-cloud when can_modify is true and is_immutable is missing', () => {
+      mockDistribution.isCloud = false
+      renderPanel(
+        createMockAsset({ can_modify: true, is_immutable: undefined })
+      )
+
+      const field = screen.getByText('Checkpoint')
+      expect(field).toHaveAccessibleDescription(
+        'assetBrowser.modelInfo.modelTypeCoreReadonly'
+      )
+    })
   })
 })

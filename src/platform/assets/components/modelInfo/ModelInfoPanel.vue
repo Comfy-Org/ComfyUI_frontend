@@ -249,10 +249,16 @@ const isEditingDisplayName = ref(false)
 
 const { canModifyAsset } = useProjectPermissions()
 const isImmutable = computed(() => asset.is_immutable ?? true)
-const isEditable = computed(() => !isImmutable.value && canModifyAsset(asset))
-const isModelTypeEditable = computed(() => isEditable.value && isCloud)
+const isEditable = computed(() => {
+  if (typeof asset.can_modify === 'boolean') return asset.can_modify
+  return !isImmutable.value && canModifyAsset(asset)
+})
+const isModelTypeEditable = computed(() => {
+  if (!isCloud) return false
+  return isEditable.value
+})
 const modelTypeReadonlyReason = computed(() =>
-  isImmutable.value || !canModifyAsset(asset)
+  !isEditable.value
     ? t('assetBrowser.modelInfo.modelTypeImmutableReadonly')
     : t('assetBrowser.modelInfo.modelTypeCoreReadonly')
 )

@@ -243,6 +243,8 @@ const emit = defineEmits<{ assetSelected: [asset: AssetItem] }>()
 
 const activeTab = ref<'input' | 'output'>('output')
 const folderJobId = ref<string | null>(null)
+const folderParentAssetId = ref<string | null>(null)
+const folderParentCanModify = ref<boolean | undefined>(undefined)
 const folderExecutionTime = ref<number | undefined>(undefined)
 const expectedFolderCount = ref(0)
 const isInFolderView = computed(() => folderJobId.value !== null)
@@ -377,18 +379,29 @@ const {
   error: folderError,
   execute: loadFolderAssets
 } = useAsyncState(
-  (
-    metadata: OutputAssetMetadata,
-    options: { createdAt?: string; canModify?: boolean } = {}
-  ) => resolveOutputAssetItems(metadata, options),
+  (metadata: OutputAssetMetadata, options: { createdAt?: string } = {}) =>
+    resolveOutputAssetItems(metadata, options),
   [] as AssetItem[],
   { immediate: false, resetOnExecute: true }
 )
 
-// Base assets before search filtering
+const currentFolderCanModify = computed(() => {
+  if (!folderParentAssetId.value) return undefined
+  const liveParent = mediaAssets.value.find(
+    (item) => item.id === folderParentAssetId.value
+  )
+  if (liveParent) return liveParent.can_modify
+  return folderParentCanModify.value
+})
+
 const baseAssets = computed(() => {
   if (isInFolderView.value) {
-    return folderAssets.value
+    const parentCanModify = currentFolderCanModify.value
+    if (typeof parentCanModify !== 'boolean') return folderAssets.value
+    return folderAssets.value.map((child) => {
+      if (child.can_modify === parentCanModify) return child
+      return { ...child, can_modify: parentCanModify }
+    })
   }
   return mediaAssets.value
 })
@@ -796,13 +809,12 @@ const enterFolderView = async (asset: AssetItem) => {
   }
 
   folderJobId.value = jobId
+  folderParentAssetId.value = asset.id
+  folderParentCanModify.value = asset.can_modify
   folderExecutionTime.value = executionTimeInSeconds
   expectedFolderCount.value = metadata.outputCount ?? 0
 
-  await loadFolderAssets(0, metadata, {
-    createdAt: asset.created_at,
-    canModify: asset.can_modify
-  })
+  await loadFolderAssets(0, metadata, { createdAt: asset.created_at })
 
   if (folderError.value) {
     toast.error(t('sideToolbar.folderView.errorSummary'), {
@@ -814,6 +826,8 @@ const enterFolderView = async (asset: AssetItem) => {
 
 const exitFolderView = () => {
   folderJobId.value = null
+  folderParentAssetId.value = null
+  folderParentCanModify.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
   folderAssets.value = []

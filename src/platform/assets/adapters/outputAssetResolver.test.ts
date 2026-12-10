@@ -829,28 +829,5 @@ describe('resolveOutputAssetItems', () => {
         'asset-full'
       ])
     })
-
-    it('copies parent canModify onto resolved child items when provided', async () => {
-      mocks.getJobAssets.mockResolvedValue([])
-      const metadata: OutputAssetMetadata = {
-        jobId: 'job-can-modify',
-        subfolder: '',
-        outputCount: 2,
-        allOutputs: [
-          createOutput({ filename: 'a.png', nodeId: '1' }),
-          createOutput({ filename: 'b.png', nodeId: '2' })
-        ]
-      }
-
-      const denied = await resolveOutputAssetItems(metadata, {
-        canModify: false
-      })
-      const allowed = await resolveOutputAssetItems(metadata, {
-        canModify: true
-      })
-
-      expect(denied.map((asset) => asset.can_modify)).toEqual([false, false])
-      expect(allowed.map((asset) => asset.can_modify)).toEqual([true, true])
-    })
   })
 })

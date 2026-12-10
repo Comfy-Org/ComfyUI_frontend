@@ -16,6 +16,15 @@ type UseOutputStacksOptions = {
   assets: Ref<AssetItem[]>
 }
 
+function withParentCanModify(
+  child: AssetItem,
+  canModify: boolean | undefined
+): AssetItem {
+  if (typeof canModify !== 'boolean') return child
+  if (child.can_modify === canModify) return child
+  return { ...child, can_modify: canModify }
+}
+
 export function useOutputStacks({ assets }: UseOutputStacksOptions) {
   const expandedStackJobIds = ref<Set<string>>(new Set())
   const stackChildrenByJobId = ref<Record<string, AssetItem[]>>({})
@@ -39,7 +48,7 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
       for (const child of children) {
         items.push({
           id: child.id,
-          asset: child,
+          asset: withParentCanModify(child, asset.can_modify),
           isChild: true
         })
       }
@@ -119,8 +128,7 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
     try {
       return await resolveOutputAssetItems(metadata, {
         createdAt: asset.created_at,
-        excludeOutputKey,
-        canModify: asset.can_modify
+        excludeOutputKey
       })
     } catch (error) {
       console.error('Failed to resolve stack children:', error)

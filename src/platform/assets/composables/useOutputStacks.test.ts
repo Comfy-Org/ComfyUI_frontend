@@ -192,29 +192,55 @@ describe('useOutputStacks', () => {
     ])
   })
 
-  it('forwards parent can_modify to resolveOutputAssetItems when expanding a stack', async () => {
+  it('applies current parent can_modify to cached children without re-resolving when parent refreshes', async () => {
     const parent = createAsset({
-      id: 'parent-denied',
+      id: 'parent-1',
       name: 'parent.png',
       can_modify: false
     })
     const child = createAsset({
-      id: 'child-denied',
+      id: 'child-1',
       name: 'child.png',
-      can_modify: false,
       user_metadata: undefined
     })
     vi.mocked(resolveOutputAssetItems).mockResolvedValue([child])
 
-    const { toggleStack } = useOutputStacks({
-      assets: ref([parent])
-    })
+    const assets = ref([parent])
+    const { assetItems, toggleStack } = useOutputStacks({ assets })
 
     await toggleStack(parent)
 
-    expect(resolveOutputAssetItems).toHaveBeenCalledWith(
-      expect.objectContaining({ jobId: 'job-1' }),
-      expect.objectContaining({ canModify: false })
-    )
+    expect(assetItems.value[1].asset.can_modify).toBe(false)
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(1)
+
+    assets.value = [{ ...parent, can_modify: true }]
+
+    expect(assetItems.value[1].asset.can_modify).toBe(true)
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses parent latest can_modify when parent changes during in-flight stack resolution', async () => {
+    const parent = createAsset({
+      id: 'parent-2',
+      name: 'parent.png',
+      can_modify: false
+    })
+    const child = createAsset({
+      id: 'child-2',
+      name: 'child.png',
+      user_metadata: undefined
+    })
+    const deferred = createDeferred<AssetItem[]>()
+    vi.mocked(resolveOutputAssetItems).mockReturnValue(deferred.promise)
+
+    const assets = ref([parent])
+    const { assetItems, toggleStack } = useOutputStacks({ assets })
+
+    const expanding = toggleStack(parent)
+    assets.value = [{ ...parent, can_modify: true }]
+    deferred.resolve([child])
+    await expanding
+
+    expect(assetItems.value[1].asset.can_modify).toBe(true)
   })
 })

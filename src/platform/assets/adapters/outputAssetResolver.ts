@@ -46,14 +46,12 @@ type OutputAssetMapOptions = {
   executionTimeInSeconds?: number
   workflow?: OutputAssetMetadata['workflow']
   excludeOutputKey?: string
-  canModify?: boolean
 }
 
 type ResolveOutputAssetItemsOptions = {
   createdAt?: string
   excludeOutputKey?: string
   fallbackItems?: AssetItem[]
-  canModify?: boolean
 }
 
 function shouldLoadFullOutputs(
@@ -86,8 +84,7 @@ function mapOutputsToAssetItems({
   createdAt,
   executionTimeInSeconds,
   workflow,
-  excludeOutputKey,
-  canModify
+  excludeOutputKey
 }: OutputAssetMapOptions): AssetItem[] {
   const createdAtValue = createdAt ?? new Date().toISOString()
   const seenOutputKeys = new Set<string>()
@@ -110,7 +107,6 @@ function mapOutputsToAssetItems({
       created_at: createdAtValue,
       updated_at: createdAtValue,
       tags: ['output'],
-      ...(typeof canModify === 'boolean' ? { can_modify: canModify } : {}),
       thumbnail_url: resultItemPreviewUrl(output),
       preview_url: resultItemUrl(output),
       user_metadata: {
@@ -258,8 +254,7 @@ export async function resolveOutputAssetItems(
   {
     createdAt,
     excludeOutputKey,
-    fallbackItems,
-    canModify
+    fallbackItems
   }: ResolveOutputAssetItemsOptions = {}
 ): Promise<AssetItem[]> {
   let outputsToDisplay = metadata.allOutputs ?? []
@@ -278,8 +273,7 @@ export async function resolveOutputAssetItems(
     createdAt,
     executionTimeInSeconds: metadata.executionTimeInSeconds,
     workflow: metadata.workflow,
-    excludeOutputKey,
-    canModify
+    excludeOutputKey
   })
 
   return isCloud ? enrichWithJobAssets(metadata.jobId, items) : items
