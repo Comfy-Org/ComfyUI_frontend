@@ -18,12 +18,15 @@ export function clearInteractiveSignIn(): void {
   safeSessionStorage.removeItem(STORAGE_KEY)
 }
 
-/** True once, and only for a fresh marker written for this Firebase user. */
-export function takeInteractiveSignIn(uid: string): boolean {
+/** Checks a fresh marker for this Firebase user. Recovery can keep it until confirmation. */
+export function takeInteractiveSignIn(
+  uid: string,
+  { keepUntilConfirmed = false }: { keepUntilConfirmed?: boolean } = {}
+): boolean {
   let json: unknown
   try {
     const raw = safeSessionStorage.getItem(STORAGE_KEY)
-    clearInteractiveSignIn()
+    if (!keepUntilConfirmed) clearInteractiveSignIn()
     if (raw === null) return false
     json = JSON.parse(raw)
   } catch {
