@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -156,6 +157,55 @@ describe('useGLSLUniforms', () => {
       outer.connect(0, host, 0)
 
       expect(floatValues.value).toEqual([0.9])
+    })
+
+    it('reads the value edited on the outermost host of a float computed in nested subgraphs', () => {
+      const rootGraph = createTestRootGraph()
+      const floatOutput = [{ name: 'FLOAT', type: 'FLOAT' }]
+      const outerHost = createTestSubgraphNode(
+        createTestSubgraph({ rootGraph, outputs: floatOutput })
+      )
+      rootGraph.add(outerHost)
+      const innerHost = createTestSubgraphNode(
+        createTestSubgraph({ rootGraph, outputs: floatOutput })
+      )
+      outerHost.subgraph.add(innerHost)
+      const primitive = new LGraphNode('PrimitiveFloat')
+      primitive.type = 'PrimitiveFloat'
+      innerHost.subgraph.add(primitive)
+      primitive.addOutput('FLOAT', 'FLOAT')
+      const input = primitive.addInput('value', 'FLOAT')
+      const widget = primitive.addWidget('number', 'value', 1, () => {})
+      input.widget = { name: widget.name }
+      expect(
+        promoteValueWidgetViaSubgraphInput(innerHost, primitive, widget).ok
+      ).toBe(true)
+      const innerWidget = promotedInputWidget(innerHost.inputs[0])
+      if (!innerWidget) throw new Error('promotion left no inner host widget')
+      expect(
+        promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerWidget).ok
+      ).toBe(true)
+      innerHost.subgraph.outputNode.slots[0].connect(
+        primitive.outputs[0],
+        primitive
+      )
+      outerHost.subgraph.outputNode.slots[0].connect(
+        innerHost.outputs[0],
+        innerHost
+      )
+      const shader = addShader(rootGraph, { 'floats.u_float0': 'FLOAT' })
+      outerHost.connect(0, shader, 0)
+      app.canvas.graph = rootGraph
+      const outerWidgetId = outerHost.inputs[0].widgetId
+      if (!outerWidgetId) throw new Error('promotion left no outer host widget')
+      const { floatValues } = uniformsOf({
+        node: shader,
+        renderedNodeId: shader.id
+      })
+
+      useWidgetValueStore().setValue(outerWidgetId, 0.3)
+
+      expect(floatValues.value).toEqual([0.3])
     })
   })
 })

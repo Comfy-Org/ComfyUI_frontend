@@ -1,4 +1,8 @@
-import { memoizeBySlot, sourceOf } from '@/core/graph/preview/slotSource'
+import {
+  memoizeBySlot,
+  sourceOf,
+  widgetInputOf
+} from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import { createPromotedHostWidgetIdLookup } from '@/core/graph/subgraph/promotionUtils'
@@ -74,7 +78,10 @@ export const outputPreview = memoizeBySlot(derive)
 /** The value an input receives: its source output's value preview, else the input's own widget. */
 export function inputValue(input: InstanceSlot): unknown {
   const source = sourceOf(input)
-  if (!source) return widgetValue(input, input.name)
-  const preview = outputPreview(source)
-  return preview?.kind === 'value' ? preview.value : undefined
+  if (source) {
+    const preview = outputPreview(source)
+    return preview?.kind === 'value' ? preview.value : undefined
+  }
+  const widgetInput = widgetInputOf(input)
+  return widgetInput && widgetValue(widgetInput, widgetInput.name)
 }
