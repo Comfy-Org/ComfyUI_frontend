@@ -167,6 +167,7 @@ import { useAutoModeRunApprovals } from './composables/agent/useAutoModeRunAppro
 import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
 import { queuedNodesFor } from './stores/agent/promptQueueState'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
+import { useAgentSubmissionPrerequisites } from './composables/agent/useAgentSubmissionPrerequisites'
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
 import {
   agentRequestFailureFingerprint,
@@ -184,7 +185,6 @@ import {
 } from './composables/agent/useAgentChatDrafts'
 import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
 import { useAgentGraphActivityPresentation } from './composables/agent/useAgentGraphActivityPresentation'
-import { ensureSignedIn, hasAgentCredential } from './services/agent/agentAuth'
 import type { DraftSnapshot } from './services/agent/agentRestClient'
 import type { AgentPaywallAction } from './services/agent/agentPaywallPresentation'
 import {
@@ -277,9 +277,7 @@ const {
 const conversationStore = useAgentConversationStore()
 const history = useAgentChatHistoryStore()
 const openChats = useAgentOpenChatsStore()
-const { accepted: consentAccepted, identity: consentIdentity } = storeToRefs(
-  useAgentConsentStore()
-)
+const { accepted: consentAccepted } = storeToRefs(useAgentConsentStore())
 watch(
   subscription,
   (currentSubscription) => {
@@ -495,40 +493,6 @@ const latestEntryHasPaywall = computed(() => {
 const threadHasUserMessage = computed(() =>
   conversationEntries.value.some((entry) => entry.role === 'user')
 )
-async function sendWithFundsRecheck(
-  send: (onAccepted: () => void) => Promise<boolean>
-): Promise<boolean> {
-  if (billingType.value !== 'workspace' || agentHasFunds.value !== false)
-    return send(() => undefined)
-  let recheckId: number | undefined
-  let stopAdoptionWatch: (() => void) | undefined
-  const settle = () => {
-    if (recheckId !== undefined) agentPanelStore.finishFundsRecheck(recheckId)
-  }
-  let admitted = false
-  let sent: boolean
-  try {
-    sent = await send(() => {
-      admitted = true
-      recheckId = agentPanelStore.beginFundsRecheck(billingIdentity.value, () =>
-        stopAdoptionWatch?.()
-      )
-      stopAdoptionWatch = watch([subscription, billingIdentity], settle, {
-        flush: 'sync'
-      })
-    })
-  } finally {
-    if (!admitted) settle()
-  }
-  if (!admitted) return sent
-  void refreshBillingStatus().catch((error: unknown) => {
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'error_refreshing_agent_billing_status'
-    })
-  })
-  return sent
-}
 
 const showStandingPaywall = computed(() => {
   if (!creditsExhausted.value || !threadHasUserMessage.value) return false
@@ -1994,23 +1958,13 @@ void refreshCloudWorkflowIds()
 onBeforeUnmount(() => {
   runPanelTeardown({
     invalidateConsentHeldSubmission: () => {
-      if (
-        (coachDeferredBy.value === null || !agentPanelStore.isVisible) &&
-        composerStore.gateHold?.id === consentHeldSubmissionId
-      ) {
-        sendGates.end({
-          gate: 'consent',
-          outcome: 'dropped',
-          reason: 'panel_closed'
-        })
-        const cancelled = composerStore.cancelGateHold()
-        if (cancelled !== null)
-          withdrawSubmission(
-            cancelled.clientMessageId,
-            cancelled.snapshot,
-            cancelled.revision
-          )
-      }
+      dropConsentHoldOnPanelClose((cancelled) =>
+        withdrawSubmission(
+          cancelled.clientMessageId,
+          cancelled.snapshot,
+          cancelled.revision
+        )
+      )
     },
     detachAgentWriteOverwriteWatch: () => {
       agentWriteOverwriteWatch.detach()
@@ -2575,92 +2529,24 @@ function onCopyMarkdown(id: string): void {
   else toast.info(t('agent.copyUnavailable'))
 }
 
-let consentHeldSubmissionId: number | undefined
-async function holdSendForConsent(
-  clientMessageId: string,
-  onAccept: () => void
-): Promise<void> {
-  let accepted = false
-  let exit: 'declined' | 'dismissed' | undefined
-  sendGates.hold('consent', clientMessageId)
-  try {
-    await withConsent(
-      'first_message',
-      () => {
-        accepted = true
-        onAccept()
-      },
-      {
-        onExit: (consentExit) => {
-          exit = consentExit
-        }
-      }
-    )
-  } finally {
-    sendGates.end(
-      accepted
-        ? { gate: 'consent', outcome: 'released', reason: 'accepted' }
-        : {
-            gate: 'consent',
-            outcome: 'dropped',
-            reason: exit ?? 'not_completed'
-          },
-      clientMessageId
-    )
+const {
+  ensureSendAllowed,
+  ensureRetryAllowed,
+  sendWithFundsRecheck,
+  dropConsentHoldOnPanelClose
+} = useAgentSubmissionPrerequisites({
+  sendGates,
+  withConsent,
+  coachDeferred: () => coachDeferredBy.value !== null,
+  panelVisible: () => agentPanelStore.isVisible,
+  funds: {
+    workspaceBilling: () => billingType.value === 'workspace',
+    agentHasFunds: () => agentHasFunds.value,
+    identity: () => billingIdentity.value,
+    subscription: () => subscription.value,
+    refresh: refreshBillingStatus
   }
-}
-
-async function consentAllowsSubmission(
-  submissionId: number | undefined,
-  clientMessageId: string
-): Promise<boolean> {
-  let hasConsent = false
-  let acceptedIdentity: string | null = null
-  consentHeldSubmissionId = submissionId
-  try {
-    await holdSendForConsent(clientMessageId, () => {
-      hasConsent = true
-      acceptedIdentity = consentIdentity.value
-    })
-  } finally {
-    if (consentHeldSubmissionId === submissionId)
-      consentHeldSubmissionId = undefined
-  }
-  return (
-    composerStore.gateHold?.id === submissionId &&
-    hasConsent &&
-    consentAccepted.value &&
-    consentIdentity.value === acceptedIdentity
-  )
-}
-
-async function ensureSendAllowed(
-  submissionId: number | undefined,
-  clientMessageId: string,
-  isCurrent: () => boolean
-): Promise<boolean> {
-  if (
-    !consentAccepted.value &&
-    !(await consentAllowsSubmission(submissionId, clientMessageId))
-  )
-    return false
-  if (!isCurrent()) return false
-  return hasAgentCredential() || signedInForSend(submissionId, isCurrent)
-}
-
-async function signedInForSend(
-  submissionId: number | undefined,
-  isCurrent: () => boolean
-): Promise<boolean> {
-  const identityBeforeSignIn = consentIdentity.value
-  if (!(await ensureSignedIn())) return false
-  return (
-    isCurrent() &&
-    composerStore.gateHold?.id === submissionId &&
-    consentAccepted.value &&
-    consentIdentity.value === identityBeforeSignIn
-  )
-}
+})
 
 function recordSendTelemetry(
   originThreadId: string | null,
@@ -3009,7 +2895,7 @@ async function dispatchRetryPendingSend(
 
 async function onRetryPendingSend(clientMessageId: string): Promise<void> {
   if (!retryablePendingSend(clientMessageId)) return
-  if (!hasAgentCredential() && !(await ensureSignedIn())) return
+  if (!(await ensureRetryAllowed())) return
 
   const retryClientMessageId = uuidv4()
   const retried = conversationStore.retryPendingSend(
