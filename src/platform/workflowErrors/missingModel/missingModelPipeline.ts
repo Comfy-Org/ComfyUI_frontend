@@ -259,6 +259,7 @@ async function scanAndVerify(
   const surfaced = verification
     .then(async () => {
       if (controller.signal.aborted) return
+      captureRewrittenValues(activeWf, enrichedAll)
       const hasActiveMissing = enrichedCandidates.some((c) =>
         isMissingCandidateActive(graph, c)
       )
