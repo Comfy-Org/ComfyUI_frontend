@@ -87,6 +87,10 @@ export function createRunImageOutputTracker() {
   const accepted = new Map<string, AcceptedAttempt>()
   const early = new Map<string, Observation[]>()
   const cachedNodes = new Map<string, ReadonlySet<string>>()
+  const earlySkips = new Map<
+    string,
+    { at: number; nodes: ReadonlySet<string> | undefined }
+  >()
   const trackingListeners = new Set<(finishedPrompt?: string) => void>()
   let pendingSubmissions = 0
 
@@ -107,6 +111,38 @@ export function createRunImageOutputTracker() {
     } else if (early.size < MAX_EARLY_OUTCOMES) {
       early.set(promptId, [observation])
     }
+  }
+
+  function recordSubmissionSkips(promptId: string, nodeErrors: unknown): void {
+    if (!pendingSubmissions || accepted.has(promptId)) return
+    const previous = earlySkips.get(promptId)
+    if (!previous && earlySkips.size >= MAX_EARLY_OUTCOMES) return
+    const nodes = skippedOutputIds(nodeErrors)
+    earlySkips.set(promptId, {
+      at: previous?.at ?? performance.now(),
+      nodes:
+        nodes && (!previous || previous.nodes)
+          ? new Set([...(previous?.nodes ?? []), ...nodes])
+          : undefined
+    })
+  }
+
+  function acceptedOutputIds(
+    promptId: string,
+    requested: readonly string[],
+    nodeErrors: unknown,
+    submittedAt: number | undefined
+  ): readonly string[] {
+    const responseSkips = skippedOutputIds(nodeErrors)
+    const buffered = earlySkips.get(promptId)
+    const socketSkips =
+      buffered && submittedAt !== undefined && buffered.at >= submittedAt
+        ? buffered
+        : undefined
+    if (!responseSkips || (socketSkips && !socketSkips.nodes)) return []
+    return requested.filter(
+      (id) => !responseSkips.has(id) && !socketSkips?.nodes?.has(id)
+    )
   }
 
   function isTrackedOutputNode(promptId: string, nodeId: string): boolean {
@@ -149,6 +185,7 @@ export function createRunImageOutputTracker() {
       pendingSubmissions--
       if (pendingSubmissions) return
       early.clear()
+      earlySkips.clear()
     }
 
     function expireSubmission() {
@@ -257,10 +294,12 @@ export function createRunImageOutputTracker() {
           return
         if (!promptId || accepted.has(promptId))
           return resolve('submission_failed')
-        const skipped = skippedOutputIds(nodeErrors)
-        const saveImageNodeIds = skipped
-          ? state.saveImageNodeIds.filter((id) => !skipped.has(id))
-          : []
+        const saveImageNodeIds = acceptedOutputIds(
+          promptId,
+          state.saveImageNodeIds,
+          nodeErrors,
+          state.kind === 'submitting' ? state.at : undefined
+        )
         let observed: Observation[] = []
         if (state.kind === 'submitting') {
           const submittedAt = state.at
@@ -270,6 +309,7 @@ export function createRunImageOutputTracker() {
           releaseSubmission()
         }
         early.delete(promptId)
+        earlySkips.delete(promptId)
         window.clearTimeout(timer)
         if (!saveImageNodeIds.length) return closeAttempt(promptId)
         registerAcceptance(promptId, saveImageNodeIds, observed)
@@ -418,6 +458,7 @@ export function createRunImageOutputTracker() {
   return {
     start,
     recordCachedNodes,
+    recordSubmissionSkips,
     recordOutput,
     mirrorImageOrigins,
     projectImage,

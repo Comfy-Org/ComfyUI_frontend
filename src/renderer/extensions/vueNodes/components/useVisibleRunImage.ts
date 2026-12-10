@@ -43,8 +43,10 @@ function watchBlockedRechecks(recheck: () => void) {
       'aria-hidden',
       'aria-modal',
       'class',
+      'data-ghost',
       'data-state',
       'hidden',
+      'inert',
       'open',
       'style'
     ]
@@ -213,9 +215,13 @@ export function useVisibleRunImage() {
     candidate: PendingImage,
     entry: IntersectionObserverEntry
   ) {
-    const modalOpen = isModalOpen(dialogs.dialogStack.length)
+    // During ghost placement graph nodes still paint while inert hides them
+    // from hit testing. Retry when placement clears the inert attribute.
+    const hitTestBlocked =
+      isModalOpen(dialogs.dialogStack.length) ||
+      document.querySelector('.lg-node[data-ghost], .lg-node[inert]') !== null
     if (
-      modalOpen ||
+      hitTestBlocked ||
       !element.checkVisibility({
         opacityProperty: true,
         visibilityProperty: true
@@ -224,7 +230,10 @@ export function useVisibleRunImage() {
     ) {
       blocked.add(element)
       watchBlockedRechecks(recheckBlocked)
-      if (!modalOpen && hasOverlappingMotion(element, entry.intersectionRect))
+      if (
+        !hitTestBlocked &&
+        hasOverlappingMotion(element, entry.intersectionRect)
+      )
         scheduleRecheck(recheckBlocked)
       return
     }

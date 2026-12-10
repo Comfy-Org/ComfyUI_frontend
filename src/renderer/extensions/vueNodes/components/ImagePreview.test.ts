@@ -235,8 +235,15 @@ describe('ImagePreview', () => {
     await vi.advanceTimersByTimeAsync(48)
     expect(observe).not.toHaveBeenCalled()
 
+    coveringNode.classList.add('lg-node')
+    coveringNode.setAttribute('data-ghost', 'true')
     covered = false
-    coveringNode.style.transform = 'translateX(40px)'
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    coveringNode.removeAttribute('data-ghost')
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)
