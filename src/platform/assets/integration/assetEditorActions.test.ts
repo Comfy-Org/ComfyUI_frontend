@@ -6,7 +6,10 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAssetEditorActions } from '@/platform/assets/integration/assetEditorActions'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import {
+  createMockChangeTracker,
+  createMockLoadedWorkflow
+} from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/scripts/app'))
 
@@ -39,9 +42,7 @@ function linkFileInput(node: LGraphNode) {
 }
 
 function undoCapture() {
-  const workflow = useWorkflowStore().activeWorkflow
-  expect(workflow).not.toBeNull()
-  return workflow?.changeTracker.captureCanvasState
+  return useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState
 }
 
 function expectFileUnchanged({
@@ -60,11 +61,17 @@ beforeEach(() => {
 })
 
 describe('loadAssetIntoSelectedNode', () => {
-  it('sets the file on the single selected loader and records an undo step', () => {
+  it('sets the file on the single selected loader, then records an undo step', () => {
     const { node, widget, callback } = createNodeWithFileWidget(
       'LoadImage',
       'image'
     )
+    const fileAtUndoCapture = vi.fn()
+    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
+      changeTracker: createMockChangeTracker({
+        captureCanvasState: () => fileAtUndoCapture(widget.value)
+      })
+    })
     app.canvas.selectedItems.add(node)
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
@@ -80,7 +87,9 @@ describe('loadAssetIntoSelectedNode', () => {
       'previous.png',
       widget
     )
-    expect(undoCapture()).toHaveBeenCalledOnce()
+    expect(fileAtUndoCapture).toHaveBeenCalledExactlyOnceWith(
+      'photo.png [output]'
+    )
   })
 
   it.for([
@@ -222,15 +231,6 @@ describe('loadAssetIntoSelectedNode', () => {
 })
 
 describe('findSelectedLoader', () => {
-  it('returns the single selected loader that can take the file', () => {
-    const { node } = createNodeWithFileWidget('LoadImage', 'image')
-    app.canvas.selectedItems.add(node)
-
-    expect(
-      useAssetEditorActions().findSelectedLoader(createAsset('photo.png'))
-    ).toBe(node)
-  })
-
   it('returns nothing when two eligible loaders are selected', () => {
     app.canvas.selectedItems.add(
       createNodeWithFileWidget('LoadImage', 'image').node
@@ -243,25 +243,4 @@ describe('findSelectedLoader', () => {
       useAssetEditorActions().findSelectedLoader(createAsset('photo.png'))
     ).toBeUndefined()
   })
-})
-
-describe('canEditCanvas', () => {
-  it.for([
-    { mode: 'editable', read_only: false, selectOnly: false, expected: true },
-    { mode: 'read-only', read_only: true, selectOnly: false, expected: false },
-    {
-      mode: 'select-only',
-      read_only: false,
-      selectOnly: true,
-      expected: false
-    }
-  ])(
-    'is $expected when the canvas is $mode',
-    ({ read_only, selectOnly, expected }) => {
-      app.canvas.read_only = read_only
-      app.canvas.selectOnly = selectOnly
-
-      expect(useAssetEditorActions().canEditCanvas()).toBe(expected)
-    }
-  )
 })

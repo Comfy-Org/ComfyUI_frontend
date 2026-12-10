@@ -355,7 +355,6 @@ describe('AssetDetailsModal', () => {
 
     it('opens the workflow once when the menu asks while the button is pending', async () => {
       let finish: (opened: boolean) => void = () => {}
-      vi.mocked(openWorkflow).mockClear()
       vi.mocked(openWorkflow).mockReturnValue(
         new Promise((resolve) => (finish = resolve))
       )
@@ -378,7 +377,6 @@ describe('AssetDetailsModal', () => {
 
     it('stays open when the user stepped to another asset before the workflow opened', async () => {
       let finish: (opened: boolean) => void = () => {}
-      vi.mocked(openWorkflow).mockClear()
       vi.mocked(openWorkflow).mockReturnValue(
         new Promise((resolve) => (finish = resolve))
       )
@@ -422,6 +420,21 @@ describe('AssetDetailsModal', () => {
 
       await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalled())
       expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('is offered for a generated video that only carries the temp tag', async () => {
+      const open = asset('clip.mp4', { tags: ['temp'] })
+      await renderModal(open, [open])
+
+      expect(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      ).toBeInTheDocument()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      ).toBeInTheDocument()
     })
 
     it('is not offered for an import that cannot carry a workflow', async () => {
