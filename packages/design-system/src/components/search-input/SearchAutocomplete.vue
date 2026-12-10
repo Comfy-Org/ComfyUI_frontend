@@ -249,7 +249,7 @@ function onSelectSuggestion(item: T, event: Event) {
     event.preventDefault()
     isOpen.value = false
   }
-  lastPicked = item
+  lastPicked = modelValue.value ? item : undefined
   if (updateModelOnSelect) modelValue.value = suggestionLabel(item)
   emit('select', item)
 }
@@ -284,7 +284,9 @@ watch(
       (!!modelValue.value || (openOnFocus && isInputFocused()))
     if (!isOpen.value) return
     const pickedIndex =
-      lastPicked === undefined ? -1 : items.indexOf(lastPicked)
+      lastPicked === undefined || modelValue.value
+        ? -1
+        : items.indexOf(lastPicked)
     lastPicked = undefined
     await nextTick()
     if (multiple.value && pickedIndex >= 0)
