@@ -217,17 +217,17 @@ describe('Run to visible persisted image', () => {
     )
   })
 
-  it('uses the pre-deadline clear time when status arrives after expiry', async () => {
+  it('checks a pre-deadline clear when status arrives after expiry', async () => {
     const { emit, tracker, attempt } = setup()
     attempt.beginSubmission(['1'])
     attempt.accept('cleared')
     const { lookup, confirmClear } = pendingClearStatus()
 
     vi.advanceTimersByTime(119_999)
-    tracker.reconcileQueueClear(lookup)
-    vi.advanceTimersByTime(2)
+    tracker.reconcileQueueClear(Promise.resolve(true), lookup)
+    await vi.advanceTimersByTimeAsync(2)
     const laterLookup = vi.fn(async () => undefined)
-    tracker.reconcileQueueClear(laterLookup)
+    tracker.reconcileQueueClear(Promise.resolve(true), laterLookup)
 
     expect(laterLookup).not.toHaveBeenCalled()
     expect(lookup).toHaveBeenCalledWith('cleared')
@@ -236,7 +236,10 @@ describe('Run to visible persisted image', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'cancelled', duration_ms: 119_999 })
+      expect.objectContaining({
+        outcome: 'queue_status_unknown',
+        duration_ms: 120_000
+      })
     )
   })
 
@@ -246,11 +249,12 @@ describe('Run to visible persisted image', () => {
     const { lookup, confirmClear } = pendingClearStatus()
 
     vi.advanceTimersByTime(119_999)
-    tracker.reconcileQueueClear(lookup)
-    vi.advanceTimersByTime(2)
+    tracker.reconcileQueueClear(Promise.resolve(true), lookup)
+    await vi.advanceTimersByTimeAsync(2)
     const laterLookup = vi.fn(async () => undefined)
-    tracker.reconcileQueueClear(laterLookup)
+    tracker.reconcileQueueClear(Promise.resolve(true), laterLookup)
     attempt.accept('cleared')
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(laterLookup).not.toHaveBeenCalled()
     expect(lookup).toHaveBeenCalledWith('cleared')
@@ -259,7 +263,10 @@ describe('Run to visible persisted image', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(emit).toHaveBeenLastCalledWith(
-      expect.objectContaining({ outcome: 'cancelled', duration_ms: 119_999 })
+      expect.objectContaining({
+        outcome: 'queue_status_unknown',
+        duration_ms: 120_000
+      })
     )
   })
 
@@ -269,10 +276,11 @@ describe('Run to visible persisted image', () => {
     const { lookup, confirmClear } = pendingClearStatus()
 
     vi.advanceTimersByTime(25)
-    tracker.reconcileQueueClear(lookup)
+    tracker.reconcileQueueClear(Promise.resolve(true), lookup)
     vi.advanceTimersByTime(50)
-    tracker.reconcileQueueClear(lookup)
+    tracker.reconcileQueueClear(Promise.resolve(true), lookup)
     attempt.accept('cleared')
+    await vi.advanceTimersByTimeAsync(0)
     confirmClear('cancelled')
     await vi.advanceTimersByTimeAsync(120_000)
 
@@ -296,9 +304,10 @@ describe('Run to visible persisted image', () => {
       const checks = [pendingClearStatus(), pendingClearStatus()] as const
 
       vi.advanceTimersByTime(25)
-      tracker.reconcileQueueClear(checks[0].lookup)
+      tracker.reconcileQueueClear(Promise.resolve(true), checks[0].lookup)
       vi.advanceTimersByTime(50)
-      tracker.reconcileQueueClear(checks[1].lookup)
+      tracker.reconcileQueueClear(Promise.resolve(true), checks[1].lookup)
+      await vi.advanceTimersByTimeAsync(0)
       checks[firstResponse].confirmClear('cancelled')
       await vi.advanceTimersByTimeAsync(0)
       checks[secondResponse].confirmClear('cancelled')
@@ -331,8 +340,8 @@ describe('Run to visible persisted image', () => {
       })
 
     vi.advanceTimersByTime(119_999)
-    tracker.reconcileQueueClear(lookup)
-    vi.advanceTimersByTime(2)
+    tracker.reconcileQueueClear(Promise.resolve(true), lookup)
+    await vi.advanceTimersByTimeAsync(2)
 
     expect(stop).toHaveBeenCalledOnce()
     expect(tracker.hasTrackedImage(output)).toBe(false)

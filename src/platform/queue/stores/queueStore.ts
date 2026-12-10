@@ -191,18 +191,15 @@ export const useQueueStore = defineStore('queue', () => {
       }
     }
   }
-  let queueClearGeneration = 0
-  let queueClearRequestsInFlight = 0
-
-  function recordClearedRuns(isCancellationTimeAmbiguous: () => boolean) {
-    runImageOutput.reconcileQueueClear(async (jobId) => {
+  function trackQueueClear(response: Promise<boolean>) {
+    const confirmation = awaitWithAbort(response, createTimeoutSignal(5_000))
+    runImageOutput.reconcileQueueClear(confirmation, async (jobId) => {
       const signal = createTimeoutSignal(5_000)
       const status = await awaitWithAbort(
         api.getJobStatus(jobId, signal),
         signal
       )
-      if (status === 'cancelled')
-        return isCancellationTimeAmbiguous() ? 'cancelled_time_unknown' : status
+      if (status === 'cancelled') return status
       if (!isCloud && status === 'not_found') return 'ambiguous_missing'
     })
   }
@@ -211,27 +208,11 @@ export const useQueueStore = defineStore('queue', () => {
     targets: ('queue' | 'history')[] = ['queue', 'history']
   ) => {
     const pendingJobIds = pendingTasks.value.map((task) => task.jobId)
-    let recordedQueueClear = false
     const results = await Promise.all(
       targets.map(async (type) => {
-        if (type !== 'queue')
-          return { type, cleared: await api.clearItems(type) }
-
-        const generation = ++queueClearGeneration
-        const overlapsRequest = queueClearRequestsInFlight > 0
-        queueClearRequestsInFlight++
-        try {
-          const cleared = await api.clearItems(type)
-          if (cleared && !recordedQueueClear) {
-            recordedQueueClear = true
-            recordClearedRuns(
-              () => overlapsRequest || generation !== queueClearGeneration
-            )
-          }
-          return { type, cleared }
-        } finally {
-          queueClearRequestsInFlight--
-        }
+        const response = Promise.resolve().then(() => api.clearItems(type))
+        if (type === 'queue') trackQueueClear(response)
+        return { type, cleared: await response }
       })
     )
     if (results.some(({ type, cleared }) => type === 'queue' && cleared))
