@@ -622,6 +622,9 @@ onMounted(async () => {
   let bootstrapOutcome: 'completed' | 'failed' = 'failed'
   let startupError: { error: unknown } | undefined
   try {
+    executionStore.setBackgroundWorkflowLoader(
+      useWorkflowService().loadWorkflowInBackground
+    )
     ChangeTracker.init()
 
     await until(() => isSettingsReady.value || !!settingsError.value).toBe(true)
