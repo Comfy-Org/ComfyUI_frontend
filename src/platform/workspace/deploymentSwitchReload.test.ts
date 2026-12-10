@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  skipLeavePromptOnce,
+  takeLeavePromptSkip
+} from '@/platform/workflow/management/leavePrompt'
 import { writeDeploymentSwitchProject } from './deploymentSwitchProject'
 import {
   reloadForDeploymentSwitch,
@@ -82,5 +87,45 @@ describe('deployment switch reload', () => {
     expect(takeDeploymentSwitchLanding()).toBe(false)
     expect(useToast().toasts.length).toBe(toastsBefore + 1)
     expect(useToast().toasts.at(-1)?.kind).toBe('error')
+  })
+
+  it('rejects memory-backed storage for a non-null project while keeping null-selection unchanged (4868480669)', () => {
+    vi.spyOn(safeSessionStorage, 'isPersistent', 'get').mockReturnValue(false)
+
+    expect(
+      writeDeploymentSwitchProject({
+        workspaceId: 'ws-1',
+        projectId: 'proj-b'
+      })
+    ).toBe('failed')
+    expect(writeDeploymentSwitchProject(null)).toBe('ok')
+
+    const onStay = vi.fn()
+    reloadForDeploymentSwitch(onStay, {
+      workspaceId: 'ws-1',
+      projectId: 'proj-b'
+    })
+    expect(reload).not.toHaveBeenCalled()
+    expect(onStay).toHaveBeenCalledOnce()
+  })
+
+  it('restores the leave-prompt skip when persistence aborts reload, and keeps it on a successful reload (4868480676)', () => {
+    skipLeavePromptOnce()
+    reloadForDeploymentSwitch(() => {}, null)
+    expect(reload).toHaveBeenCalledOnce()
+    expect(takeLeavePromptSkip()).toBe(true)
+
+    reload.mockClear()
+    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+
+    skipLeavePromptOnce()
+    reloadForDeploymentSwitch(() => {}, {
+      workspaceId: 'ws-1',
+      projectId: 'proj-b'
+    })
+    expect(reload).not.toHaveBeenCalled()
+    expect(takeLeavePromptSkip()).toBe(false)
   })
 })

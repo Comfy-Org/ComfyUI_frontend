@@ -19,6 +19,7 @@ export function writeDeploymentSwitchProject(
     forgetDeploymentSwitchProject()
     return 'ok'
   }
+  if (!safeSessionStorage.isPersistent) return 'failed'
   return safeSessionStorage.setItem(
     SWITCH_PROJECT_KEY,
     JSON.stringify(selection)

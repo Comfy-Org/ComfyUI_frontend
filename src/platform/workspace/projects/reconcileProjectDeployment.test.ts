@@ -126,16 +126,10 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
       workspaceId: 'ws-1',
       activeWorkspaceId: 'ws-1'
     })
-    vi.mocked(workspaceApi.listDeployments).mockReset()
-    vi.mocked(workspaceApi.pickDeployment).mockReset().mockResolvedValue()
-    vi.mocked(workspaceApi.clearDeployment).mockReset().mockResolvedValue()
-    vi.mocked(confirmUnsavedWorkBeforeSwitch)
-      .mockReset()
-      .mockResolvedValue(true)
-    vi.mocked(showProjectDeploymentPickDialog).mockReset()
-    vi.mocked(showProjectDeploymentUnavailableDialog)
-      .mockReset()
-      .mockResolvedValue()
+    vi.mocked(workspaceApi.pickDeployment).mockResolvedValue()
+    vi.mocked(workspaceApi.clearDeployment).mockResolvedValue()
+    vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
+    vi.mocked(showProjectDeploymentUnavailableDialog).mockResolvedValue()
   })
 
   it('opens the unavailable dialog when switching to a project that allows nothing (0 options)', async () => {
@@ -841,6 +835,107 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
     expect(workspaceApi.pickDeployment).not.toHaveBeenCalled()
     expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
+  })
+
+  it('keeps Run blocked when a Run-triggered second listing arrives before the initial project-switch listing (4868358993)', async () => {
+    await setupProjects([defaultProject, projectA, projectB])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    const store = useDeploymentPickStore()
+    store.switcherMounts = 1
+    await store.load()
+    const previousPick = snapshotDeploymentPick(projectA.id)
+
+    useProjectsStore().select(projectB.id)
+    let resolveFirst: (value: WorkspaceDeploymentList) => void = () => {}
+    let resolveSecond: (value: WorkspaceDeploymentList) => void = () => {}
+    vi.mocked(workspaceApi.listDeployments)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirst = resolve
+        })
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveSecond = resolve
+        })
+      )
+    vi.mocked(showProjectDeploymentPickDialog).mockResolvedValue(undefined)
+
+    const reconciling = reconcileProjectDeploymentOnSwitch(
+      'ws-1',
+      projectB.id,
+      previousPick
+    )
+    const runBlocked = useUnreadyDeploymentRun().openSwitcherInsteadOfRun(
+      () => true
+    )
+
+    resolveSecond({
+      builds_visible: true,
+      items: [DEP_B]
+    })
+    expect(await runBlocked).toBe(true)
+    expect(store.noPickReason).toBe('needsPick')
+
+    resolveFirst({
+      builds_visible: true,
+      items: [DEP_B]
+    })
+    await reconciling
+    expect(showProjectDeploymentPickDialog).toHaveBeenCalledExactlyOnceWith({
+      projectName: projectB.name,
+      sharedCloudAllowed: true,
+      deployments: [DEP_B]
+    })
+  })
+
+  it('re-reads refreshed sharedCloudAllowed after waitForTabSwap during deferred recovery while keeping Run blocked (4868480688)', async () => {
+    await setupProjects([defaultProject, projectNoCloud])
+    useProjectsStore().select(projectNoCloud.id)
+    const store = useDeploymentPickStore()
+    store.switcherMounts = 1
+    const switchStore = useProjectSwitchStore()
+    switchStore.isSwitching = true
+
+    vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
+      new WorkspaceApiError('Service unavailable', 503)
+    )
+    await reconcileProjectDeploymentOnSwitch('ws-1', projectNoCloud.id, {
+      kind: 'none'
+    })
+
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: []
+    } satisfies WorkspaceDeploymentList)
+    await store.load()
+
+    expect(store.awaitingProjectListing).toBe(false)
+    expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
+    expect(showProjectDeploymentUnavailableDialog).not.toHaveBeenCalled()
+
+    vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
+      ...listProjectsByRole.owner,
+      projects: [
+        defaultProject,
+        { ...projectNoCloud, shared_cloud_allowed: true }
+      ]
+    })
+    await useProjectsStore().load()
+
+    switchStore.isSwitching = false
+    await vi.waitFor(() => {
+      expect(workspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith(
+        'ws-1'
+      )
+    })
+    expect(showProjectDeploymentUnavailableDialog).not.toHaveBeenCalled()
   })
 })
 

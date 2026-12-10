@@ -1,6 +1,7 @@
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'
 import type { ReloadProjectSelection } from '@/platform/workspace/deploymentSwitchProject'
 import {
   forgetDeploymentSwitchProject,
@@ -42,6 +43,7 @@ export function prepareDeploymentSwitchReload(
 ): boolean {
   if (writeDeploymentSwitchProject(project) === 'ok') return true
   forgetSwitchLanding()
+  takeLeavePromptSkip()
   useToast().error(t('deploymentSwitcher.failedToSwitch'), {
     duration: 8000
   })

@@ -338,4 +338,61 @@ describe('handledDeploymentNotPermitted', () => {
     await store.load()
     expect(store.noPickReason).toBeNull()
   })
+
+  it('does not clear pickNotPermitted when a listing requested before the refusal answers afterward (4868480694)', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const validListing: WorkspaceDeploymentList = {
+      builds_visible: true,
+      items: [
+        {
+          deployment_id: 'dep-other',
+          release_id: 'r-1',
+          status: 'ready',
+          can_start: false,
+          created_at: '2026-10-01T00:00:00Z'
+        }
+      ],
+      picked_deployment_id: 'dep-other',
+      pick_source: 'browser'
+    }
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce(validListing)
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+
+    let resolvePreRefusal: (value: WorkspaceDeploymentList) => void = () => {}
+    let resolvePostRefusal: (value: WorkspaceDeploymentList) => void = () => {}
+    vi.mocked(workspaceApi.listDeployments)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolvePreRefusal = resolve
+        })
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolvePostRefusal = resolve
+        })
+      )
+
+    const preRefusalLoad = store.load()
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      deployment_id: 'dep-other'
+    })
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
+    expect(store.noPickReason).toBe('needsPick')
+
+    resolvePreRefusal(validListing)
+    await preRefusalLoad
+    expect(store.noPickReason).toBe('needsPick')
+
+    resolvePostRefusal(validListing)
+    await vi.waitFor(() => {
+      expect(store.noPickReason).toBeNull()
+    })
+  })
 })

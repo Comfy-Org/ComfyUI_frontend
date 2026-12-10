@@ -197,56 +197,37 @@ export async function reconcileProjectDeploymentOnSwitch(
 
   if (!isCloud || !projectsStore.available) return
 
-  await deploymentPickStore.reloadForProjectSwitch()
+  let resolution: Promise<void> | undefined
 
-  if (
-    workspaceStore.activeWorkspaceId !== workspaceId ||
-    currentProjectId() !== targetProjectId
-  ) {
-    return
-  }
-
-  if (deploymentPickStore.state.phase !== 'ready') {
-    if (deploymentPickStore.awaitingProjectListing) {
-      deploymentPickStore.onNextProjectListingReady(() => {
-        const pending = prepareTargetResolution(
-          workspaceId,
-          targetProjectId,
-          previousPick
-        )
-        if (!pending) return
-        void waitForTabSwap().then(() => {
-          if (
-            workspaceStore.activeWorkspaceId !== workspaceId ||
-            currentProjectId() !== targetProjectId
-          ) {
-            return
-          }
-          return resolveProjectTargets(
-            workspaceId,
-            targetProjectId,
-            pending.projectName,
-            pending.sharedCloudAllowed
-          )
-        })
-      })
+  const finishFromCurrentState = (): Promise<void> | undefined => {
+    const pending = prepareTargetResolution(
+      workspaceId,
+      targetProjectId,
+      previousPick
+    )
+    if (
+      workspaceStore.activeWorkspaceId === workspaceId &&
+      currentProjectId() === targetProjectId
+    ) {
+      deploymentPickStore.finishProjectReconciliation()
     }
-    return
+    if (!pending) return undefined
+    return resolveProjectTargets(
+      workspaceId,
+      targetProjectId,
+      pending.projectName,
+      pending.sharedCloudAllowed
+    )
   }
 
-  await waitForTabSwap()
+  const onListingReady = () => {
+    if (useProjectSwitchStore().isSwitching) {
+      resolution = waitForTabSwap().then(() => finishFromCurrentState())
+      return
+    }
+    resolution = finishFromCurrentState()
+  }
 
-  const pending = prepareTargetResolution(
-    workspaceId,
-    targetProjectId,
-    previousPick
-  )
-  if (!pending) return
-
-  await resolveProjectTargets(
-    workspaceId,
-    targetProjectId,
-    pending.projectName,
-    pending.sharedCloudAllowed
-  )
+  await deploymentPickStore.reloadForProjectSwitch(onListingReady)
+  if (resolution) await resolution
 }

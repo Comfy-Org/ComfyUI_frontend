@@ -207,7 +207,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const pickNotPermitted = shallowRef(false)
   const sharedCloudRefusedForProject = shallowRef<string | null>(null)
   const awaitingProjectListing = shallowRef(false)
+  const reconcilingProjectSwitch = shallowRef(false)
   let onProjectListingReady: (() => void) | undefined
+  let pickNotPermittedRequestCutoff = 0
   const isDefaultProject = computed(
     () =>
       projectsStore.available &&
@@ -227,7 +229,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     return project.shared_cloud_allowed
   })
   const noPickReason = computed<NoPickReason | null>(() => {
-    if (projectsStore.available && awaitingProjectListing.value) {
+    if (
+      projectsStore.available &&
+      (awaitingProjectListing.value || reconcilingProjectSwitch.value)
+    ) {
       return 'needsPick'
     }
     if (!isNonDefaultProject.value || !isVisible.value) return null
@@ -401,7 +406,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     dispatch(event)
     listingRefused.value = event.type === 'loadRefused'
     if (event.type === 'loaded') {
-      noteListing(event.gonePickedDeploymentId)
+      noteListing(event.gonePickedDeploymentId, request)
       const onReady = onProjectListingReady
       onProjectListingReady = undefined
       onReady?.()
@@ -410,6 +415,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (event.type === 'loadRefused') {
       onProjectListingReady = undefined
       awaitingProjectListing.value = false
+      reconcilingProjectSwitch.value = false
       if (bootDeployment.value === undefined) bootDeployment.value = null
     }
     rememberBootTarget(workspaceId)
@@ -516,12 +522,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     }
   }
 
-  function noteListing(gonePickedDeploymentId: string | null) {
+  function noteListing(gonePickedDeploymentId: string | null, request: number) {
+    const afterRefusal = request > pickNotPermittedRequestCutoff
     if (gonePickedDeploymentId !== null) sawPickGone.value = true
     else if (pickedDeployment.value !== null) {
       sawPickGone.value = false
-      pickNotPermitted.value = false
-    } else if (!sawPickGone.value && sharedCloudAllowed.value) {
+      if (afterRefusal) pickNotPermitted.value = false
+    } else if (!sawPickGone.value && sharedCloudAllowed.value && afterRefusal) {
       pickNotPermitted.value = false
     }
     if (bootDeployment.value === undefined) {
@@ -595,6 +602,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       listingRefused.value = false
       lastApplied = latestRequest
       onProjectListingReady = undefined
+      reconcilingProjectSwitch.value = false
+      pickNotPermittedRequestCutoff = 0
       firstLoad = null
     },
     { flush: 'sync' }
@@ -636,7 +645,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     } = {}
   ) {
     if (!projectsStore.available) return
-    if (options.invalidateCurrentPick) pickNotPermitted.value = true
+    if (options.invalidateCurrentPick) {
+      pickNotPermitted.value = true
+      pickNotPermittedRequestCutoff = latestRequest
+    }
     const projectId = projectsStore.selectedProject?.id ?? null
     if (options.sharedCloudRefused && projectId) {
       sharedCloudRefusedForProject.value = projectId
@@ -650,13 +662,15 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     refreshOnNotPermitted({ ...options, invalidateCurrentPick: true })
   }
 
-  function onNextProjectListingReady(callback: () => void) {
-    onProjectListingReady = callback
+  function finishProjectReconciliation() {
+    reconcilingProjectSwitch.value = false
   }
 
-  async function reloadForProjectSwitch(): Promise<void> {
+  async function reloadForProjectSwitch(
+    onListingReady?: () => void
+  ): Promise<void> {
     if (!projectsStore.available) return
-    onProjectListingReady = undefined
+    onProjectListingReady = onListingReady
     dispatch({ type: 'workspaceChanged' })
     heldStatuses.value = new Map()
     clearHoldTimers(heldStatuses.value)
@@ -664,8 +678,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     sawPickGone.value = false
     needsPickAfterSwitch.value = false
     pickNotPermitted.value = false
+    pickNotPermittedRequestCutoff = 0
     sharedCloudRefusedForProject.value = null
     awaitingProjectListing.value = isNonDefaultProject.value
+    reconcilingProjectSwitch.value =
+      Boolean(onListingReady) && isNonDefaultProject.value
     lastApplied = latestRequest
     await load()
   }
@@ -1020,7 +1037,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     load,
     loadOnce,
     reloadForProjectSwitch,
-    onNextProjectListingReady,
+    finishProjectReconciliation,
     hadNoPickIn,
     markNeedsPickAfterSwitch,
     notePickNotPermitted,
