@@ -42,9 +42,11 @@ test.describe(
         await server.restart('missing')
         await expect
           .poll(() =>
-            comfyPage.page.evaluate(
-              () =>
-                'E2E_Slider (Compat)' in window.LiteGraph!.registered_node_types
+            comfyPage.page.evaluate(() =>
+              Object.hasOwn(
+                window.LiteGraph?.registered_node_types ?? {},
+                'E2E_Slider (Compat)'
+              )
             )
           )
           .toBe(true)
