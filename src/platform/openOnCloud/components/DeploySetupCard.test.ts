@@ -9,6 +9,7 @@ import type { useExternalLink } from '@/composables/useExternalLink'
 import enMessages from '@/locales/en/main.json'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
+import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 
 import DeploySetupCard from './DeploySetupCard.vue'
 
@@ -29,6 +30,9 @@ const handoff = vi.hoisted(() => ({
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/workspace/platformWorkflowHandoff'), () => ({
+  handOverWorkflowOnClick: vi.fn()
+}))
 vi.mock(import('@/platform/openOnCloud/useRunOnCloudHandoff'), () => ({
   useRunOnCloudHandoff: () =>
     fromPartial<ReturnType<typeof useRunOnCloudHandoff>>(handoff)
@@ -74,6 +78,31 @@ async function clickPlatformDuringSave() {
 }
 
 describe('DeploySetupCard', () => {
+  it('closes without saving once the open workflow is handed to the build wizard', async () => {
+    vi.mocked(handOverWorkflowOnClick).mockImplementation((event) => {
+      event.preventDefault()
+      return true
+    })
+    handoff.needsSave.mockReturnValue(true)
+    const open = vi.spyOn(window, 'open')
+    const view = renderCard()
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(screen.getByRole('link', { name: 'Deploy on Platform' }))
+
+    const [[{ correlation_id: clickedId }]] = vi.mocked(
+      useTelemetry()!.trackUiButtonClicked
+    ).mock.calls
+    expect(handOverWorkflowOnClick).toHaveBeenCalledExactlyOnceWith(
+      expect.any(MouseEvent),
+      'deploy-setup-card',
+      clickedId
+    )
+    expect(handoff.saveActiveWorkflow).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
+    expect(view.emitted('done')).toHaveLength(1)
+  })
+
   it('opens Platform once the pending save finishes while the dialog is open', async () => {
     const { view, open, saving, finishSave } = await clickPlatformDuringSave()
 
@@ -154,7 +183,7 @@ describe('DeploySetupCard', () => {
     expect(reported).toHaveBeenCalledOnce()
   })
 
-  it('opens the Deploy page on the platform, set for custom nodes on Comfy Cloud, in a new tab that sends no referrer from a local build', () => {
+  it('links to the Deploy page on the platform, set for custom nodes on Comfy Cloud, in a new tab that sends no referrer, for when the workflow cannot be handed over', () => {
     renderCard()
 
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })

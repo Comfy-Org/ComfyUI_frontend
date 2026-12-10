@@ -34,6 +34,7 @@
         v-model:view-mode="viewMode"
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
+        :show-filters="isCloud && flags.assetsEnabled"
         :show-generation-time-sort="activeTab === 'output'"
       />
     </template>
@@ -214,6 +215,7 @@ import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtr
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -233,6 +235,7 @@ const Load3dViewerContent = defineAsyncComponent(
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
+const { can } = useProjectPermissions()
 
 const { closable = true } = defineProps<{ closable?: boolean }>()
 
@@ -283,10 +286,10 @@ useDismissableOverlay({
   dismissOnScroll: true
 })
 
-// Determine if delete button should be shown
-// Hide delete button when in input tab and not in cloud (OSS mode - files are from local folders)
 const shouldShowDeleteButton = computed(
-  () => activeTab.value !== 'input' || flags.assetDeletionEnabled
+  () =>
+    (activeTab.value !== 'input' || flags.assetDeletionEnabled) &&
+    can('project.assets', 'write_own')
 )
 
 const toast = useToast()
@@ -562,7 +565,7 @@ async function deleteFromDetails(asset: AssetItem) {
 
 function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
-  const canDelete = canDeleteAsset(asset)
+  const canDelete = () => canDeleteAsset(asset)
   const selection = selectedAssets.value
   const isBulk = selection.length > 1 && isSelected(asset.id)
 

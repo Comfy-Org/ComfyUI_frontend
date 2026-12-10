@@ -1354,6 +1354,7 @@
     "runsOnSelected": "{count} Runs On",
     "runsOnFilter": "Runs on",
     "resultsCount": "Showing {count} of {total} templates",
+    "moreTags": "+{count} more: {tags}",
     "paidTemplate": {
       "badgeLabel": "Partner API",
       "title": "Premium template",
@@ -5490,7 +5491,6 @@
     "controls": "Controls",
     "copyFileName": "Copy file name",
     "createdOn": "Created {date}",
-    "dateCreated": "Date created",
     "details": "Details",
     "duration": "Duration",
     "fileFacts": "File facts",

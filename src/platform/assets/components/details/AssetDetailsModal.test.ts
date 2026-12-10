@@ -280,6 +280,49 @@ describe('AssetDetailsModal', () => {
     }
   )
 
+  function filmstripThumb(name: string) {
+    return within(
+      screen.getByRole('list', { name: 'Assets in this list' })
+    ).getByRole('button', { name })
+  }
+
+  it.for([
+    { name: 'clip.mp4', kind: 'video' },
+    { name: 'voice.flac', kind: 'audio' },
+    { name: 'notes.txt', kind: 'doc' }
+  ])('draws $name as a $kind tile in the filmstrip', async ({ name, kind }) => {
+    await renderModal(image)
+
+    expect(
+      within(filmstripThumb(name)).getByTestId('asset-file-tile')
+    ).toHaveAttribute('data-kind', kind)
+  })
+
+  it('draws a tile in the filmstrip for a thumbnail that fails to load', async () => {
+    const sky = asset('sky.exr')
+    await renderModal(image, [image, sky])
+    const thumb = within(filmstripThumb('sky.exr'))
+
+    await fireEvent.error(thumb.getByTestId('asset-details-thumb-image'))
+
+    expect(thumb.queryByTestId('asset-details-thumb-image')).toBeNull()
+    expect(thumb.getByTestId('asset-file-tile')).toHaveAttribute(
+      'data-kind',
+      'image'
+    )
+  })
+
+  it('draws a large tile with the extension for a file no viewer shows', async () => {
+    const weights = asset('weights.safetensors')
+    await renderModal(weights, [weights])
+
+    const viewer = within(screen.getByTestId('asset-details-viewer'))
+
+    expect(viewer.getByTestId('asset-file-tile')).toHaveTextContent(
+      '.safetensors'
+    )
+  })
+
   it('ends the filmstrip with the last asset when nothing is loading', async () => {
     await renderModal(image)
 
@@ -495,9 +538,7 @@ describe('AssetDetailsModal', () => {
         info().getByText('Image · Created 1/1/2026, 4:00:00 AM')
       ).toBeVisible()
       expect(facts()).toEqual(['PNG', '1024 × 768', '2 KB'])
-      expect(rows()).toEqual([
-        ['Date created', expect.stringMatching(/^1\/1\/2026, 4:00\sAM$/)]
-      ])
+      expect(rows()).toEqual([])
     })
 
     it.for([
@@ -539,7 +580,7 @@ describe('AssetDetailsModal', () => {
       const open = asset('clip.mp4', { metadata })
       await renderModal(open, [open])
 
-      expect(rows().slice(1)).toEqual(expectedRows)
+      expect(rows()).toEqual(expectedRows)
     })
 
     it('reads the file type after the last folder of a nested name', async () => {
@@ -554,7 +595,7 @@ describe('AssetDetailsModal', () => {
       await renderModal(open, [open])
 
       expect(facts()).toEqual(['FLAC'])
-      expect(rows()).toHaveLength(1)
+      expect(rows()).toHaveLength(0)
     })
 
     it('starts the next asset at the top of the details, without the size of the last one', async () => {
@@ -666,10 +707,14 @@ describe('AssetDetailsModal', () => {
       async ({ fields, folder, source }) => {
         const open = asset('a.png', fields)
         await renderModal(open, [open])
-        const savedIn = within(info().getByRole('region', { name: 'Saved in' }))
+        const region = info().getByRole('region', { name: 'Saved in' })
+        const savedIn = within(region)
 
         expect(savedIn.getByText(folder)).toBeVisible()
         expect(savedIn.getByText(source)).toBeVisible()
+        expect(region).toHaveTextContent(
+          new RegExp(`Saved in\\s*${folder}\\s*·\\s*${source}$`)
+        )
       }
     )
   })
