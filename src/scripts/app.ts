@@ -2621,6 +2621,7 @@ export class ComfyApp implements IComfyApp {
   ): Promise<boolean> {
     const defs = given ?? (await this.fetchReloadedNodeDefs())
     if (!defs) return false
+    await useNodeReplacementStore().reload()
     if (useExtensionStore().takeOwedNodeDefHooks())
       await useExtensionService().invokeExtensionsAsync(
         'addCustomNodeDefs',
