@@ -50,6 +50,14 @@ it('probes', async () => {
 it.each([[a ? 1 : 2]])('row %s', (n) => { expect(n).toBe(1) })
 test.skip(({ browserName }) => browserName === 'webkit' ? true : false, 'r')
 it.runIf(a ? b : c)('gated', () => {})
+test.fail(() => (a ? true : false), 'r')
+`
+    },
+    {
+      name: 'an extend of something other than a test',
+      code: `
+const schema = zBase.extend({})
+schema('x', () => { if (a) {} })
 `
     }
   ],
@@ -95,6 +103,11 @@ test('e', async () => {
 })
 it.runIf(enabled)('f', () => { if (a) {} })
 test.skipIf(disabled)('g', () => { for (const x of xs) {} })
+test.fail('h', () => { while (a) {} })
+const withOpener = test.extend({})
+withOpener('i', async () => {
+  await withOpener.step('s', () => { switch (a) {} })
+})
 `,
       errors: [
         error('if'),
@@ -103,7 +116,9 @@ test.skipIf(disabled)('g', () => { for (const x of xs) {} })
         error('if'),
         error('if'),
         error('if'),
-        error('for-of')
+        error('for-of'),
+        error('while'),
+        error('switch')
       ]
     }
   ]

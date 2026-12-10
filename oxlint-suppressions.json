@@ -925,6 +925,11 @@
       "count": 5
     }
   },
+  "browser_tests/tests/vueNodes/interactions/node/rename.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/vueNodes/interactions/node/resize.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 7

@@ -9,6 +9,7 @@ const TEST_NAME = /^(?:it|test|\w+Test)$/
 const TEST_MODIFIERS = new Set([
   'concurrent',
   'each',
+  'fail',
   'fails',
   'fixme',
   'for',
@@ -44,9 +45,12 @@ function calleePath(node: AnyNode): string[] | undefined {
   return undefined
 }
 
-function testApi(call: CallNode): 'test' | 'step' | undefined {
+function testApi(
+  call: CallNode,
+  isTestName: (name: string) => boolean
+): 'test' | 'step' | undefined {
   const path = calleePath(call.callee)
-  if (!path || !TEST_NAME.test(path[0])) return undefined
+  if (!path || !isTestName(path[0])) return undefined
   const [, ...members] = path
   if (members[0] === 'step') return 'step'
   return members.every((member) => TEST_MODIFIERS.has(member))
@@ -54,18 +58,24 @@ function testApi(call: CallNode): 'test' | 'step' | undefined {
     : undefined
 }
 
-function callbackRole(fn: FunctionNode): 'test' | 'step' | undefined {
+function callbackRole(
+  fn: FunctionNode,
+  isTestName: (name: string) => boolean
+): 'test' | 'step' | undefined {
   const call = fn.parent
   if (call.type !== 'CallExpression' || call.arguments[0] === fn) return
   if (!call.arguments.includes(fn)) return
-  return testApi(call)
+  return testApi(call, isTestName)
 }
 
-function isInTestBody(node: AnyNode): boolean {
+function isInTestBody(
+  node: AnyNode,
+  isTestName: (name: string) => boolean
+): boolean {
   for (let current = node.parent; current; current = current.parent) {
     if (current.type === 'Program') return false
     if (!isFunction(current)) continue
-    const role = callbackRole(current)
+    const role = callbackRole(current, isTestName)
     if (role === 'test') return true
     if (role !== 'step') return false
   }
@@ -90,12 +100,22 @@ export const noConditionalTestLogic: Rule = {
     }
   },
   create(context) {
+    const extendedTests = new Set<string>()
+    const isTestName = (name: string) =>
+      TEST_NAME.test(name) || extendedTests.has(name)
     function check(node: AnyNode, construct: string) {
-      if (isInTestBody(node)) {
+      if (isInTestBody(node, isTestName)) {
         context.report({ node, messageId: 'conditional', data: { construct } })
       }
     }
     return {
+      VariableDeclarator({ id, init }) {
+        if (id.type !== 'Identifier' || init?.type !== 'CallExpression') return
+        const path = calleePath(init.callee)
+        if (path && path.at(-1) === 'extend' && isTestName(path[0])) {
+          extendedTests.add(id.name)
+        }
+      },
       IfStatement: (node) => check(node, 'if'),
       ConditionalExpression: (node) => check(node, 'ternary'),
       SwitchStatement: (node) => check(node, 'switch'),
