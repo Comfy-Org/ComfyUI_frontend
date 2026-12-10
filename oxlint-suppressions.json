@@ -1384,11 +1384,6 @@
       "count": 2
     }
   },
-  "src/stores/authStore.test.ts": {
-    "no-empty": {
-      "count": 1
-    }
-  },
   "src/stores/bootstrapStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
