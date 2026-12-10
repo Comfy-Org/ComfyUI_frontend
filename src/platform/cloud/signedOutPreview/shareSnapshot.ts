@@ -46,7 +46,7 @@ function pageIsLoadingMedia(pictureNodeIds: readonly string[]): boolean {
   return (
     pictureNodeIds.some((id) => !hasPicturePreview(id)) ||
     document.querySelector('[aria-busy="true"]') !== null ||
-    [...document.images].some((image) => !image.complete)
+    Array.from(document.images).some((image) => !image.complete)
   )
 }
 
