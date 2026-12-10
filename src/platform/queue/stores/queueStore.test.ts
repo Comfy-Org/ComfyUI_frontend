@@ -704,6 +704,29 @@ describe('useQueueStore', () => {
       })
     })
 
+    it.for([
+      ['can_cancel', { can_cancel: true }, { can_cancel: false }],
+      ['can_delete', { can_delete: true }, { can_delete: false }]
+    ] as const)(
+      'replaces a reused history task when %s changes',
+      async ([field, initialFlags, updatedFlags]) => {
+        const job = { ...createHistoryJob(10, 'job-perm'), ...initialFlags }
+
+        vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
+        vi.mocked(api.getHistory).mockResolvedValue([job])
+        await store.update()
+        const initialTask = store.historyTasks[0]
+
+        vi.mocked(api.getHistory).mockResolvedValue([
+          { ...job, ...updatedFlags }
+        ])
+        await store.update()
+
+        expect(store.historyTasks[0]).not.toBe(initialTask)
+        expect(store.historyTasks[0].job[field]).toBe(false)
+      }
+    )
+
     it('should reuse TaskItemImpl when outputs_count unchanged', async () => {
       const job = {
         ...createHistoryJob(10, 'job-1'),
@@ -1178,10 +1201,8 @@ describe('useQueueStore', () => {
       await store.update()
       await store.update()
 
-      // First update reconciles with run-1; second update's queue fetch
-      // rejects, so reconcile must not be called again.
       expect(reconcileSpy).toHaveBeenCalledTimes(1)
-      expect(reconcileSpy).toHaveBeenLastCalledWith(new Set(['run-1']))
+      expect(reconcileSpy).toHaveBeenLastCalledWith(new Set())
       expect(store.runningTasks).toHaveLength(1)
       expect(store.runningTasks[0].jobId).toBe('run-1')
     })

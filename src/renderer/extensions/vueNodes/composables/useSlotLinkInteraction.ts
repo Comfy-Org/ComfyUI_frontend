@@ -888,19 +888,12 @@ export function useSlotLinkInteraction({
       canvas,
       maxPanSpeed: canvas.auto_pan_speed,
       onPan: () => {
-        const [canvasX, canvasY] = conversion.clientPosToCanvasPos([
-          state.pointer.client.x,
-          state.pointer.client.y
-        ])
-        updatePointerPosition(
-          state.pointer.client.x,
-          state.pointer.client.y,
-          canvasX,
-          canvasY
-        )
-        if (activeAdapter) {
-          activeAdapter.linkConnector.state.snapLinksPos = [canvasX, canvasY]
+        dragContext.pendingPointerMove ??= {
+          clientX: state.pointer.client.x,
+          clientY: state.pointer.client.y,
+          target: null
         }
+        raf.schedule()
         canvas.setDirty(true, true)
       }
     })

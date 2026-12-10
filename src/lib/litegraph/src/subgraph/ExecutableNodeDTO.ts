@@ -384,6 +384,8 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
    */
   private _getBypassSlotIndex(slot: number, type: ISlotType) {
     const { inputs } = this
+    if (inputs.length === 0) return -1
+
     const oppositeInput = inputs.at(slot)
     const outputType = this.node.outputs[slot].type
 

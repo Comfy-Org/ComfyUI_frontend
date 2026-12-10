@@ -36,6 +36,7 @@
         :current-node-name
         :running-count="runningCount"
         :queued-count="queuedCount"
+        :can-interrupt-all="cancelableRunningJobIds.length > 0"
         :bottom-row-class="bottomRowClass"
         @interrupt-all="interruptAll"
         @clear-queued="cancelQueuedWorkflows"
@@ -69,6 +70,7 @@ import { api } from '@/scripts/api'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
@@ -85,6 +87,7 @@ const emit = defineEmits<{
 
 const { t, n } = useI18n()
 const queueStore = useQueueStore()
+const { canCancelJob } = useProjectPermissions()
 const commandStore = useCommandStore()
 const executionStore = useExecutionStore()
 const assetsStore = useAssetsStore()
@@ -114,6 +117,12 @@ const isExpanded = computed({
 })
 
 const runningCount = computed(() => queueStore.runningTasks.length)
+const cancelableRunningJobIds = computed(() =>
+  queueStore.runningTasks
+    .filter((task) => canCancelJob(task.job))
+    .map((task) => task.jobId)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+)
 const queuedCount = computed(() => queueStore.pendingTasks.length)
 const isExecuting = computed(() => !executionStore.isIdle)
 const hasActiveJob = computed(() => runningCount.value > 0 || isExecuting.value)
@@ -269,10 +278,7 @@ const cancelQueuedWorkflows = wrapWithErrorHandlingAsync(async () => {
 
 const interruptAll = wrapWithErrorHandlingAsync(async () => {
   trackFeatureUsed()
-  const tasks = queueStore.runningTasks
-  const jobIds = tasks
-    .map((task) => task.jobId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+  const jobIds = cancelableRunningJobIds.value
 
   if (!jobIds.length) return
 

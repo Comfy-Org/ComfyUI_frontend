@@ -7,6 +7,10 @@ import { isFloatInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSc
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
+import {
+  precisionFor,
+  snapToRound
+} from '@/lib/litegraph/src/utils/numericWidget'
 import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
 
 function onFloatValueChange(this: INumericWidget, v: number | null) {
@@ -20,9 +24,7 @@ function onFloatValueChange(this: INumericWidget, v: number | null) {
 function roundToOption(v: number, options: INumericWidget['options']) {
   const { round } = options
   if (!round) return v
-  const precision =
-    options.precision ?? Math.max(0, -Math.floor(Math.log10(round)))
-  return Number((Math.round(v / round) * round).toFixed(precision))
+  return snapToRound(v, round, options.precision)
 }
 
 export const _for_testing = {
@@ -52,10 +54,10 @@ export const useFloatWidget = () => {
             : 'number'
 
     const step = inputSpec.step ?? 0.5
-    const precision =
-      settingStore.get('Comfy.FloatRoundingPrecision') ||
-      Math.max(0, -Math.floor(Math.log10(step)))
-    const enableRounding = !settingStore.get('Comfy.DisableFloatRounding')
+    const precision = precisionFor({
+      round: inputSpec.round,
+      step: inputSpec.step
+    })
 
     /** Assertion {@link inputSpec.default} */
     const defaultValue = (inputSpec.default as number | undefined) ?? 0
@@ -67,10 +69,7 @@ export const useFloatWidget = () => {
       {
         min: inputSpec.min ?? 0,
         max: inputSpec.max ?? 2048,
-        round:
-          enableRounding && precision && !inputSpec.round
-            ? Math.pow(10, -precision)
-            : (inputSpec.round as number),
+        round: inputSpec.round as number,
         /** @deprecated Use step2 instead. The 10x value is a legacy implementation. */
         step: step * 10.0,
         step2: step,

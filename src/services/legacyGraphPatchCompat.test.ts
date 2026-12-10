@@ -207,6 +207,7 @@ describe('legacy graph patch compatibility', () => {
         errorType: 'deprecated_extension_graph_patch',
         surface: 'graph',
         level: 'warning',
+        sentryMode: 'never',
         tags: { extension: 'cg.customnodes.use_everywhere' },
         context: { hook: 'init', members: ['beforeChange', 'afterChange'] }
       })

@@ -69,7 +69,7 @@ vi.mock(import('@/platform/distribution/types'), () => {
 
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock<unknown>(
   import('@/platform/billing/subscription/composables/useBillingPlans'),
