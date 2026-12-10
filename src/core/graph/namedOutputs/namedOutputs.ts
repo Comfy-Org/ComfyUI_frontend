@@ -91,7 +91,12 @@ function writeNames(
   )
 }
 
-function addName(graph: NameGraph, output: SlotRef, label: string): string {
+/** Gives an output a name, taking the next free `#n` when another output holds it, and returns the name it got; one call is not an undo step. */
+export function addName(
+  graph: NameGraph,
+  output: SlotRef,
+  label: string
+): string {
   const own = storedNames(graph, output)
   if (
     !canHoldOutputName(output.node) ||
@@ -306,7 +311,8 @@ export function carryOutputName(
   if (!getters(graph, named).length) moveOutputName(graph, named, to)
 }
 
-function connectGetter(
+/** Connects a hidden link labelled `label` from an output to an input and names the output with it; one call is not an undo step. */
+export function connectGetter(
   graph: LGraph,
   output: SlotRef,
   input: SlotRef,
