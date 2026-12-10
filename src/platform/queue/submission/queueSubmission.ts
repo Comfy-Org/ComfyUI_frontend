@@ -1,5 +1,6 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
-import type { PromptError } from '@comfyorg/api-client/types'
+import type { NodeError, PromptError } from '@comfyorg/api-client/types'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
@@ -75,7 +76,31 @@ import {
   getExecutionIdByNode,
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
+import type { GraphToPromptOptions } from '@/utils/executionUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+
+type FailedVirtualNode = Parameters<
+  NonNullable<GraphToPromptOptions['onVirtualNodeFailure']>
+>[0]
+
+function queueHookFailure(
+  node: FailedVirtualNode,
+  error: unknown
+): Record<string, NodeError> {
+  return {
+    [String(node.id)]: {
+      class_type: node.type,
+      dependent_outputs: [],
+      errors: [
+        {
+          type: 'queue_hook_failed',
+          message: getErrorMessage(error) ?? String(error),
+          details: ''
+        }
+      ]
+    }
+  }
+}
 
 function ordinaryRunWithoutChat(
   output: ComfyApiWorkflow,
@@ -427,9 +452,19 @@ export class QueueSubmission {
           const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
+          let failedVirtualNode: FailedVirtualNode | undefined
           const p = await this.app
-            .graphToPrompt(queueingGraph)
+            .graphToPrompt(queueingGraph, {
+              onVirtualNodeFailure: (node: FailedVirtualNode) => {
+                failedVirtualNode = node
+              }
+            })
             .catch((error: unknown) => {
+              if (failedVirtualNode)
+                executionErrorStore.recordNodeErrors(
+                  queueHookFailure(failedVirtualNode, error),
+                  queuedRunErrorKey
+                )
               telemetry?.trackExecutionOutcome({
                 startTime,
                 endTime: performance.now(),

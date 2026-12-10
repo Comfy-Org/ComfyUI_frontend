@@ -26,6 +26,7 @@ import type {
   ProgressWsMessage
 } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
+import type { GraphToPromptOptions } from '@/utils/executionUtil'
 import type {
   DroppedFileKind,
   WorkflowOpenSource,
@@ -207,7 +208,8 @@ export interface ComfyApp {
     reloadDefs?: boolean
   }): Promise<MissingModelPipelineResult>
   graphToPrompt(
-    graph?: LGraph
+    graph?: LGraph,
+    options?: Pick<GraphToPromptOptions, 'onVirtualNodeFailure'>
   ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }>
   queuePrompt(
     number: number,

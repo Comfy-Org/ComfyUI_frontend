@@ -11,10 +11,20 @@ import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
+
+export interface GraphToPromptOptions {
+  sortNodes?: boolean
+  /** Called with the virtual node whose `applyToGraph` did not complete; its error still propagates unchanged. */
+  onVirtualNodeFailure?: (node: {
+    id: NodeId | ExecutionId
+    type: string
+  }) => void
+}
 
 type ExportedWidgetValueWrapper = {
   __type__?: unknown
@@ -58,17 +68,22 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: { sortNodes?: boolean } = {}
+  options: GraphToPromptOptions = {}
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
-  const { sortNodes = false } = options
+  const { sortNodes = false, onVirtualNodeFailure } = options
 
   for (const node of graph.computeExecutionOrder(false)) {
     const innerNodes = node.getInnerNodes
       ? node.getInnerNodes(new Map())
       : [node]
     for (const innerNode of innerNodes) {
-      if (innerNode.isVirtualNode) {
+      if (!innerNode.isVirtualNode) continue
+      let applied = false
+      try {
         innerNode.applyToGraph?.()
+        applied = true
+      } finally {
+        if (!applied) onVirtualNodeFailure?.(innerNode)
       }
     }
   }
