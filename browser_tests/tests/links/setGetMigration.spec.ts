@@ -65,7 +65,7 @@ for (const { renderer, tag } of [
       }
       const openCanvasMenu = async () => {
         await clickEmptyCanvas([600, 600], 'right')
-        await expect(comfyPage.contextMenu.litegraphContextMenu).toBeVisible()
+        await comfyPage.contextMenu.waitForOpen()
       }
 
       await test.step('The workflow loads with its Set/Get nodes', async () => {
@@ -137,7 +137,7 @@ for (const { renderer, tag } of [
         await openCanvasMenu()
         await softExpect(convertEntry).toBeHidden()
         await clickEmptyCanvas([100, 600], 'left')
-        await expect(comfyPage.contextMenu.litegraphContextMenu).toHaveCount(0)
+        await comfyPage.contextMenu.waitForHidden()
       })
 
       await test.step('One undo restores every Set/Get node and its links', async () => {
