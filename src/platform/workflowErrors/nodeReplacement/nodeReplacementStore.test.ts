@@ -29,35 +29,15 @@ function createStore(settingEnabled = true, serverFeatureEnabled = true) {
   return useNodeReplacementStore()
 }
 
-const packSwaps = {
-  compatibility: {
-    entry: {
-      new_node_id: 'mxSlider (Compat)',
-      old_node_id: 'mxSlider',
-      old_widget_ids: null,
-      input_mapping: null,
-      output_mapping: null,
-      old_pack: 'comfyui-mxtoolkit',
-      kind: 'compatibility'
-    },
-    pythonModule: 'custom_nodes.ComfyUI-mxToolkit'
-  },
-  restore: {
-    entry: {
-      new_node_id: 'mxSlider',
-      old_node_id: 'mxSlider (Compat)',
-      old_widget_ids: null,
-      input_mapping: null,
-      output_mapping: null,
-      old_pack: 'comfycompatibilitynodes',
-      kind: 'restore'
-    },
-    pythonModule: 'custom_nodes.ComfyCompatibilityNodes'
-  }
-} satisfies Record<
-  'compatibility' | 'restore',
-  { entry: NodeReplacement; pythonModule: string }
->
+const compatibility: NodeReplacement = {
+  new_node_id: 'mxSlider (Compat)',
+  old_node_id: 'mxSlider',
+  old_widget_ids: null,
+  input_mapping: null,
+  output_mapping: null,
+  old_pack: 'comfyui-mxtoolkit',
+  kind: 'compatibility'
+}
 
 describe('useNodeReplacementStore', () => {
   let store: ReturnType<typeof useNodeReplacementStore>
@@ -392,50 +372,42 @@ describe('useNodeReplacementStore', () => {
   })
 
   describe('pack swaps', () => {
-    it.for(['compatibility', 'restore'] as const)(
-      'offers an equivalent entry instead of a %s entry for a missing or installed node',
-      (kind) => {
-        const { entry, pythonModule } = packSwaps[kind]
-        const equivalent: NodeReplacement = {
-          ...entry,
-          new_node_id: 'CoreNode',
-          kind: 'equivalent'
-        }
-        store.replacements = { [entry.old_node_id]: [entry, equivalent] }
-
-        expect(
-          store.getReplacementForMissing(entry.old_node_id, entry.old_pack, {
-            widgetsValues: []
-          })
-        ).toEqual(equivalent)
-        expect(
-          store.getReplacementForInstalled(entry.old_node_id, pythonModule)
-        ).toEqual(equivalent)
+    it('offers an equivalent entry instead of a compatibility entry for a missing or installed node', () => {
+      const equivalent: NodeReplacement = {
+        ...compatibility,
+        new_node_id: 'CoreNode',
+        kind: 'equivalent'
       }
-    )
+      store.replacements = { mxSlider: [compatibility, equivalent] }
 
-    it.for(['compatibility', 'restore'] as const)(
-      'offers nothing for a node whose only entry is a %s entry',
-      (kind) => {
-        const { entry } = packSwaps[kind]
-        store.replacements = { [entry.old_node_id]: [entry] }
+      expect(
+        store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
+          widgetsValues: []
+        })
+      ).toEqual(equivalent)
+      expect(
+        store.getReplacementForInstalled(
+          'mxSlider',
+          'custom_nodes.ComfyUI-mxToolkit'
+        )
+      ).toEqual(equivalent)
+    })
 
-        expect(
-          store.getReplacementForMissing(entry.old_node_id, undefined, {
-            widgetsValues: []
-          })
-        ).toBeNull()
-        expect(store.hasReplacement(entry.old_node_id)).toBe(false)
-      }
-    )
+    it('offers nothing for a node whose only entry is a compatibility entry', () => {
+      store.replacements = { mxSlider: [compatibility] }
+
+      expect(
+        store.getReplacementForMissing('mxSlider', undefined, {
+          widgetsValues: []
+        })
+      ).toBeNull()
+      expect(store.hasReplacement('mxSlider')).toBe(false)
+    })
   })
 
   describe('getMissingNodePack', () => {
     beforeEach(() => {
-      store.replacements = {
-        mxSlider: [packSwaps.compatibility.entry],
-        'mxSlider (Compat)': [packSwaps.restore.entry]
-      }
+      store.replacements = { mxSlider: [compatibility] }
     })
 
     it.for([

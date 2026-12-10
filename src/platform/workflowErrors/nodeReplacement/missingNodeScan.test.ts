@@ -215,18 +215,7 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
 
   it('reports a missing stand-in with its original pack and no swap', () => {
     useNodeReplacementStore().replacements = {
-      mxSlider: [mxSliderCompatibility],
-      'mxSlider (Compat)': [
-        {
-          old_node_id: 'mxSlider (Compat)',
-          new_node_id: 'mxSlider',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-          old_pack: 'comfycompatibilitynodes',
-          kind: 'restore'
-        }
-      ]
+      mxSlider: [mxSliderCompatibility]
     }
     vi.mocked(collectAllNodes).mockReturnValue([
       mockNode(1, 'mxSlider (Compat)', {

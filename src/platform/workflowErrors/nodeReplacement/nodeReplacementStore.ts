@@ -1,5 +1,5 @@
 import type { NodeReplacement, NodeReplacementResponse } from './types'
-import { PACK_SWAP_KINDS } from './types'
+import { PACK_SWAP_KIND } from './types'
 
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
@@ -43,7 +43,7 @@ function fitsSavedWidgets(
 }
 
 function isPackSwap(entry: NodeReplacement): boolean {
-  return PACK_SWAP_KINDS.some((kind) => kind === entry.kind)
+  return entry.kind === PACK_SWAP_KIND
 }
 
 export const useNodeReplacementStore = defineStore('nodeReplacement', () => {

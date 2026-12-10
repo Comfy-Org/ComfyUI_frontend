@@ -13,7 +13,7 @@ describe('fetchNodeReplacements', () => {
     await fetchNodeReplacements()
 
     expect(fetchApi).toHaveBeenCalledWith(
-      '/node_replacements?kinds=compatibility,restore'
+      '/node_replacements?kinds=compatibility'
     )
   })
 })
