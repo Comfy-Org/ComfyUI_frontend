@@ -225,6 +225,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
   )
   const nodeTree = computed(() => buildNodeDefTree(visibleNodeDefs.value))
 
+  let hasLoadedNodeDefs = false
   function updateNodeDefs(nodeDefs: ComfyNodeDefV1[]) {
     const newNodeDefsByName: Record<string, ComfyNodeDefImpl> = {}
 
@@ -233,9 +234,18 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     }
 
     nodeDefsByName.value = newNodeDefsByName
+    hasLoadedNodeDefs = true
   }
   function addNodeDef(nodeDef: ComfyNodeDefV1) {
     nodeDefsByName.value[nodeDef.name] = toNodeDefImpl(nodeDef)
+  }
+  /**
+   * Adds a type registered after the definitions were loaded, unless one is
+   * held under its name: loads replace every definition at once.
+   */
+  function addRegisteredNodeDef(nodeDef: ComfyNodeDefV1) {
+    if (hasLoadedNodeDefs && !Object.hasOwn(nodeDefsByName.value, nodeDef.name))
+      addNodeDef(nodeDef)
   }
   function removeNodeDef(nodeName: string) {
     delete nodeDefsByName.value[nodeName]
@@ -409,6 +419,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
 
     updateNodeDefs,
     addNodeDef,
+    addRegisteredNodeDef,
     removeNodeDef,
     registerBlueprintNodeDef,
     removeBlueprintNodeDef,
