@@ -3943,11 +3943,15 @@ describe('ComfyApp', () => {
       })
 
       it.for([
-        { errorsTab: true, reportedIn: 'the errors overlay' },
-        { errorsTab: false, reportedIn: 'a toast' }
+        { errorsTab: true, reportedIn: 'the errors overlay', toasts: [] },
+        {
+          errorsTab: false,
+          reportedIn: 'a toast',
+          toasts: [failedToQueueToast()]
+        }
       ])(
         'marks the node without a message, stops the queue and reports it in $reportedIn when an extension wrapper swallows the error, as Use Everywhere does while queueing',
-        async ({ errorsTab }) => {
+        async ({ errorsTab, toasts }) => {
           const graph = new LGraph()
           const node = addPresetText(graph, new Error('swallowed'))
           const post = queueThrough(graph)
@@ -3963,9 +3967,7 @@ describe('ComfyApp', () => {
             [String(node.id)]: hookFailure('PresetText|pysssss', '')
           })
           expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(errorsTab)
-          expect(useToast().toasts).toEqual(
-            errorsTab ? [] : [failedToQueueToast()]
-          )
+          expect(useToast().toasts).toEqual(toasts)
         }
       )
 
