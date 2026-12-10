@@ -12,6 +12,13 @@ import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 
+const IMAGE_COMPARE_COPY_PREFIX = 'comfy.compare.'
+
+/** Whether a file is an input copy the core Image Compare node saved for its widget, not generated media. */
+export function isImageCompareCopy(filename: string): boolean {
+  return filename.startsWith(IMAGE_COMPARE_COPY_PREFIX)
+}
+
 const storedOutputIdentityKey = Symbol('storedOutputIdentity')
 
 type StoredOutputIdentity = {
@@ -91,7 +98,12 @@ function mapOutputsToAssetItems({
 
   return outputs.reduce<AssetItem[]>((items, output) => {
     const outputKey = getOutputKey(output)
-    if (!output.filename || !outputKey || outputKey === excludeOutputKey) {
+    if (
+      !output.filename ||
+      isImageCompareCopy(output.filename) ||
+      !outputKey ||
+      outputKey === excludeOutputKey
+    ) {
       return items
     }
     if (seenOutputKeys.has(outputKey)) {

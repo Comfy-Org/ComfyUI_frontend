@@ -36,7 +36,10 @@ import {
 } from '@/platform/assets/composables/useAssetsQuery'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import {
+  isImageCompareCopy,
+  resolveOutputAssetItems
+} from '@/platform/assets/adapters/outputAssetResolver'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
@@ -54,6 +57,9 @@ import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadSto
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
+
+const withoutImageCompareCopies = (assets: readonly AssetItem[]) =>
+  assets.filter((asset) => !isImageCompareCopy(asset.name))
 
 /**
  * Fetch input files from the internal API (OSS version)
@@ -177,16 +183,18 @@ export const useAssetsStore = defineStore('assets', () => {
       assetsScope.run(() => {
         if (isAssets) {
           inputAssets.value = useAssetsQuery({ tags_any: ['input'] })
-          flatOutputAssets.value = useAssetsQuery({
-            tags_any: ['output', 'temp']
-          })
+          flatOutputAssets.value = new WrappedList(
+            useAssetsQuery({ tags_any: ['output', 'temp'] }),
+            withoutImageCompareCopies
+          )
           outputAssets.value = new WrappedList(
             flatOutputAssets.value,
             unflattenOutputAssets
           )
-          allAssets.value = useAssetsQuery({
-            tags_any: ['input', 'output', 'temp']
-          })
+          allAssets.value = new WrappedList(
+            useAssetsQuery({ tags_any: ['input', 'output', 'temp'] }),
+            withoutImageCompareCopies
+          )
         } else {
           inputAssets.value = historyInputs
           ;[outputAssets.value, flatOutputAssets.value] = useHistoryAssets()

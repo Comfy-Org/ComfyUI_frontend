@@ -1765,6 +1765,44 @@ describe('assetsStore - Deletion State and Input Mapping', () => {
   })
 })
 
+describe('assetsStore - Image Compare input copies', () => {
+  it('leaves them out of the output and All asset lists', async () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    vi.mocked(api.fetchApi).mockImplementation(async () => {
+      const assets: AssetItem[] = [
+        'ComfyUI_00001_.png',
+        'comfy.compare.a_temp_abcde_00001_.png',
+        'comfy.compare.b_temp_abcde_00001_.png'
+      ].map((name) => ({
+        id: name,
+        name,
+        tags: ['temp'],
+        created_at: '2026-10-01T12:00:00Z',
+        updated_at: '2026-10-01T12:00:00Z',
+        is_immutable: false
+      }))
+      return new Response(
+        JSON.stringify({ assets, total: assets.length, has_more: false })
+      )
+    })
+    const store = useAssetsStore()
+    await vi.waitFor(() =>
+      expect([
+        toValue(store.flatOutputAssets.isLoading),
+        toValue(store.allAssets.isLoading)
+      ]).toEqual([false, false])
+    )
+
+    expect({
+      outputs: toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      all: toValue(store.allAssets.items).map(({ name }) => name)
+    }).toEqual({
+      outputs: ['ComfyUI_00001_.png'],
+      all: ['ComfyUI_00001_.png']
+    })
+  })
+})
+
 describe('assetsStore - assets.seed.completed', () => {
   const seed = { created: 0, elapsed: 0, enriched: 0, skipped: 0, total: 0 }
   const invalidated = { invalidate: 1, loadNew: 0 }

@@ -255,6 +255,30 @@ describe('resolveOutputAssetItems', () => {
     )
   })
 
+  it('leaves out the input copies Image Compare saves for its widget', async () => {
+    const metadata: OutputAssetMetadata = {
+      jobId: 'job-1',
+      nodeId: '1',
+      subfolder: '',
+      outputCount: 3,
+      allOutputs: [
+        createOutput({ filename: 'ComfyUI_00001_.png', nodeId: '1' }),
+        createOutput({
+          filename: 'comfy.compare.a_temp_abcde_00001_.png',
+          nodeId: '2'
+        }),
+        createOutput({
+          filename: 'comfy.compare.b_temp_abcde_00001_.png',
+          nodeId: '2'
+        })
+      ]
+    }
+
+    const results = await resolveOutputAssetItems(metadata)
+
+    expect(results.map(({ name }) => name)).toEqual(['ComfyUI_00001_.png'])
+  })
+
   it('loads full outputs when metadata indicates more outputs (newest first)', async () => {
     const previewOutput = createOutput({
       filename: 'preview.png',
