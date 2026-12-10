@@ -1,5 +1,30 @@
 import type { NodeReplacementResponse } from '@/platform/workflowErrors/nodeReplacement/types'
 
+export const mockCompatibilityReplacements: NodeReplacementResponse = {
+  E2E_Slider: [
+    {
+      new_node_id: 'E2E_Slider (Compat)',
+      old_node_id: 'E2E_Slider',
+      old_widget_ids: null,
+      input_mapping: null,
+      output_mapping: null,
+      old_pack: 'e2e-sliders',
+      kind: 'compatibility'
+    }
+  ],
+  'E2E_Slider (Compat)': [
+    {
+      new_node_id: 'E2E_Slider',
+      old_node_id: 'E2E_Slider (Compat)',
+      old_widget_ids: null,
+      input_mapping: null,
+      output_mapping: null,
+      old_pack: 'comfycompatibilitynodes',
+      kind: 'restore'
+    }
+  ]
+}
+
 /**
  * Mock node replacement mappings for e2e tests.
  *
