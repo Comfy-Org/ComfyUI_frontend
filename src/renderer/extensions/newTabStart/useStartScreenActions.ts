@@ -8,7 +8,6 @@ import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTa
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
-import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import {
   needsTemplateAssetSetup,
@@ -20,9 +19,9 @@ import { useApp } from '@/scripts/appInstance'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import { hasAgentPromptDraftContent } from '@/workbench/extensions/agent/types/agentPromptDraft'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import type { RecentRow } from './search/recentWorkflows'
 import {
@@ -30,7 +29,7 @@ import {
   holdSidePanelWhileLoading
 } from './useStartScreenSidePanel'
 
-/** What the start screen's actions do. */
+/** Actions invoked by the new-tab start screen. */
 export function useStartScreenActions() {
   const workflowStore = useWorkflowStore()
   const startStore = useNewTabStartStore()
@@ -54,9 +53,14 @@ export function useStartScreenActions() {
   async function closeIfReplaced(
     startTab: ComfyWorkflow | null
   ): Promise<void> {
-    if (!startTab || workflowStore.activeWorkflow === startTab) return
-    if (!startStore.isOffered(startTab)) return
-    if (!startTab.isTemporary || startTab.isModified) return
+    if (
+      !startTab ||
+      workflowStore.activeWorkflow === startTab ||
+      !startStore.isOffered(startTab) ||
+      !startTab.isTemporary ||
+      startTab.isModified
+    )
+      return
     await useWorkflowService().closeWorkflow(startTab, {
       warnIfUnsaved: false
     })
@@ -79,14 +83,6 @@ export function useStartScreenActions() {
     if (await agentPanel.open()) agentPanelStore.view = { screen: 'skills' }
   }
 
-  async function withAgentConsent(onAccept: () => void): Promise<void> {
-    await useAgentConsent().withConsent('button_click', onAccept)
-  }
-
-  function isAgentConsented(): boolean {
-    return useAgentConsent().accepted.value
-  }
-
   function showTemplateDialog(
     startTab: ComfyWorkflow | null,
     initialTemplate?: string
@@ -100,10 +96,6 @@ export function useStartScreenActions() {
         void closeIfReplaced(startTab)
       }
     })
-  }
-
-  function browseTemplates(): void {
-    showTemplateDialog(workflowStore.activeWorkflow)
   }
 
   async function openRecent(row: RecentRow): Promise<void> {
@@ -130,53 +122,42 @@ export function useStartScreenActions() {
     () => loadingTemplateId.value ?? checkingTemplateId.value
   )
 
-  async function needsSetup(
-    prepared: PreparedWorkflowTemplate
-  ): Promise<boolean> {
-    const models = extractTemplateModelRequirementDetails(
-      prepared.data.json
-    ).map(({ model }) => model)
-    const [availability, inputAssets] = await Promise.all([
-      resolveAvailability(models),
-      resolvePreparedInputAssets(prepared)
-    ])
-    return needsTemplateAssetSetup(prepared, availability, inputAssets)
-  }
-
-  async function prepareUnlessSetupNeeded(
-    template: TemplateInfo
-  ): Promise<PreparedWorkflowTemplate | 'setup' | null> {
-    checkingTemplateId.value = template.name
-    try {
-      const prepared = await prepareWorkflowTemplate(
-        template.name,
-        template.sourceModule ?? 'default'
-      )
-      if (!prepared) return null
-      if (!(await needsSetup(prepared).catch(() => true))) return prepared
-      discardPreparedWorkflowTemplate(prepared)
-      return 'setup'
-    } finally {
-      checkingTemplateId.value = null
-    }
-  }
-
   async function openTemplate(template: TemplateInfo): Promise<void> {
     if (busyTemplateId.value) return
     const startTab = workflowStore.activeWorkflow
+    const sourceModule = template.sourceModule ?? 'default'
     if (!offersTemplateAssetChoice()) {
       const result = await holdSidePanelWhileLoading(() =>
-        loadWorkflowTemplate(template.name, template.sourceModule ?? 'default')
+        loadWorkflowTemplate(template.name, sourceModule)
       )
       if (result === 'loaded') await closeIfReplaced(startTab)
       return
     }
-    const prepared = await prepareUnlessSetupNeeded(template)
-    if (prepared === 'setup') {
+    checkingTemplateId.value = template.name
+    let prepared: Awaited<ReturnType<typeof prepareWorkflowTemplate>>
+    let needsSetup = false
+    try {
+      prepared = await prepareWorkflowTemplate(template.name, sourceModule)
+      if (!prepared) return
+      const models = extractTemplateModelRequirementDetails(
+        prepared.data.json
+      ).map(({ model }) => model)
+      needsSetup = await Promise.all([
+        resolveAvailability(models),
+        resolvePreparedInputAssets(prepared)
+      ])
+        .then(([availability, inputAssets]) =>
+          needsTemplateAssetSetup(prepared!, availability, inputAssets)
+        )
+        .catch(() => true)
+      if (needsSetup) discardPreparedWorkflowTemplate(prepared)
+    } finally {
+      checkingTemplateId.value = null
+    }
+    if (needsSetup) {
       showTemplateDialog(startTab, template.name)
       return
     }
-    if (!prepared) return
     const result = await holdSidePanelWhileLoading(() =>
       openPreparedWorkflowTemplate(prepared, { downloadAssets: false })
     )
@@ -191,9 +172,10 @@ export function useStartScreenActions() {
     dismiss,
     askAgent,
     openAgentSkills,
-    withAgentConsent,
-    isAgentConsented,
-    browseTemplates,
+    withAgentConsent: (onAccept: () => void) =>
+      useAgentConsent().withConsent('button_click', onAccept),
+    isAgentConsented: () => useAgentConsent().accepted.value,
+    browseTemplates: () => showTemplateDialog(workflowStore.activeWorkflow),
     openRecent,
     openFile,
     openTemplate

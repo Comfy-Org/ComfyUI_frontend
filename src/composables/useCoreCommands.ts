@@ -40,7 +40,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { focusStartScreenSearch } from '@/renderer/extensions/newTabStart/startScreenSearchShortcut'
+import { focusStartScreenSearch } from '@/renderer/extensions/newTabStart/startScreenShell'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {

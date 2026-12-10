@@ -123,8 +123,7 @@ function clearFileDrag(): void {
   fileDragActive.value = false
 }
 
-useEventListener(window, 'dragend', clearFileDrag, { capture: true })
-useEventListener(window, 'drop', clearFileDrag, { capture: true })
+useEventListener(window, ['dragend', 'drop'], clearFileDrag, { capture: true })
 useEventListener(
   window,
   'dragleave',

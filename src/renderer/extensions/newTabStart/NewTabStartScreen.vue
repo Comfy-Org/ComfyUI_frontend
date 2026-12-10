@@ -114,7 +114,14 @@ import {
   useEventListener,
   useFocusWithin
 } from '@vueuse/core'
-import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
@@ -145,11 +152,6 @@ import type { StartScreenTarget } from './search/startScreenResults'
 import { resultsAnnouncement, sameTarget } from './search/startScreenResults'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
 import {
-  START_SCREEN_TEST_ID,
-  onStartScreenSearchFocusRequest,
-  useStartScreenSearchHint
-} from './startScreenSearchShortcut'
-import {
   SECTION_LABEL,
   START_SCREEN_COLUMN,
   START_SCREEN_INTERACTIVE,
@@ -158,7 +160,12 @@ import {
   startScreenEscape,
   useStartScreenArea
 } from './startScreenShared'
-import { useStartScreenShown } from './startScreenShell'
+import {
+  START_SCREEN_TEST_ID,
+  onStartScreenSearchFocusRequest,
+  useStartScreenSearchHint,
+  useStartScreenShown
+} from './startScreenShell'
 import { useStartScreenActions } from './useStartScreenActions'
 import { useStartScreenTracking } from './useStartScreenTracking'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
@@ -244,10 +251,10 @@ const startDrag = (event: DragEvent) => {
 const endDrag = () => {
   dragKind.value = 'idle'
 }
-useEventListener(window, 'dragstart', startDrag, { capture: true })
-useEventListener(window, 'dragenter', startDrag, { capture: true })
-useEventListener(window, 'dragend', endDrag, { capture: true })
-useEventListener(window, 'drop', endDrag, { capture: true })
+useEventListener(window, ['dragstart', 'dragenter'], startDrag, {
+  capture: true
+})
+useEventListener(window, ['dragend', 'drop'], endDrag, { capture: true })
 useEventListener(
   window,
   'dragleave',

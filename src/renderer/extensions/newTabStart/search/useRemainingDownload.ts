@@ -4,6 +4,7 @@ import type { Ref } from 'vue'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
+import { offersTemplateAssetChoice } from '@/platform/workflow/templates/utils/templateAssetSetup'
 import { resolveTemplateModelMetadata } from '@/platform/workflow/templates/utils/templateModelMetadata'
 import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
 import {
@@ -13,7 +14,6 @@ import {
 import { isModelDownloadable } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { api } from '@/scripts/api'
 import { useModelStore } from '@/stores/modelStore'
-import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
 
 type Requirements = ReturnType<typeof extractTemplateModelRequirementDetails>
 type TemplateWorkflow = Parameters<
@@ -24,21 +24,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isWorkflowNode(
-  value: unknown
-): value is NonNullable<TemplateWorkflow['nodes']>[number] {
-  if (!isRecord(value)) return false
-  return (
-    (typeof value.id === 'string' || typeof value.id === 'number') &&
-    typeof value.type === 'string'
-  )
-}
-
 function isTemplateWorkflow(value: unknown): value is TemplateWorkflow {
   if (!isRecord(value)) return false
   if (
     value.nodes !== undefined &&
-    (!Array.isArray(value.nodes) || !value.nodes.every(isWorkflowNode))
+    (!Array.isArray(value.nodes) ||
+      !value.nodes.every(
+        (node) =>
+          isRecord(node) &&
+          (typeof node.id === 'string' || typeof node.id === 'number') &&
+          typeof node.type === 'string'
+      ))
   )
     return false
   if (value.definitions !== undefined) {
@@ -59,7 +55,7 @@ const IDLE_DOWNLOADS = {
 
 const requirementsByTemplate = new Map<string, Promise<Requirements | null>>()
 
-function requirementsFailed(
+function reportRequirementsError(
   name: string,
   reason: 'network' | 'http' | 'parse',
   cause: unknown
@@ -80,30 +76,25 @@ async function fetchRequirements(name: string): Promise<Requirements | null> {
   try {
     response = await fetch(api.fileURL(`/templates/${name}.json`))
   } catch (cause) {
-    return requirementsFailed(name, 'network', cause)
+    return reportRequirementsError(name, 'network', cause)
   }
   if (!response.ok)
-    return requirementsFailed(
+    return reportRequirementsError(
       name,
       'http',
       new Error(`Template ${name} returned HTTP ${response.status}`)
     )
-  let json: unknown
   try {
-    json = await response.json()
-  } catch (cause) {
-    return requirementsFailed(name, 'parse', cause)
-  }
-  if (!isTemplateWorkflow(json))
-    return requirementsFailed(
-      name,
-      'parse',
-      new Error(`Template ${name} is not a workflow object`)
-    )
-  try {
+    const json: unknown = await response.json()
+    if (!isTemplateWorkflow(json))
+      return reportRequirementsError(
+        name,
+        'parse',
+        new Error(`Template ${name} is not a workflow object`)
+      )
     return extractTemplateModelRequirementDetails(json)
   } catch (cause) {
-    return requirementsFailed(name, 'parse', cause)
+    return reportRequirementsError(name, 'parse', cause)
   }
 }
 
@@ -141,7 +132,7 @@ async function remainingBytes(
   return total.isComplete ? total.bytes : null
 }
 
-/** Bytes a template still needs to download, as the templates dialog counts them, kept current with the model inventory; local only, and only once the row is on screen. */
+/** Bytes a template still needs to download on local hosts, kept current with the model inventory once on screen. */
 export function useRemainingDownload(
   template: () => TemplateInfo,
   { onScreen = ref(true) }: { onScreen?: Readonly<Ref<boolean>> } = {}
@@ -154,10 +145,12 @@ export function useRemainingDownload(
     async ([name, , visible], [previousName]) => {
       controller?.abort()
       if (name !== previousName) bytes.value = undefined
-      if (!visible) return
-      const { sourceModule = 'default' } = template()
-      if (sourceModule !== 'default') return
-      if (!isLocalDesktopHost() && !isSelfHostedBrowser()) return
+      if (
+        !visible ||
+        (template().sourceModule ?? 'default') !== 'default' ||
+        !offersTemplateAssetChoice()
+      )
+        return
       const run = new AbortController()
       controller = run
       const remaining = await remainingBytes(name, run.signal).catch(() => null)
