@@ -659,6 +659,25 @@ describe('errorMessageResolver', () => {
     })
   })
 
+  it("shows a node's own message when its queue hook fails", () => {
+    expect(
+      resolveRunErrorMessage({
+        kind: 'node_validation',
+        error: nodeValidationError(
+          'queue_hook_failed',
+          undefined,
+          "Preset text 'portrait' not found. Please fix this and queue again."
+        ),
+        nodeDisplayName: 'Preset Text'
+      })
+    ).toMatchObject({
+      catalogId: 'queue_hook_failed',
+      displayDetails:
+        "Preset Text failed while the workflow was being prepared: Preset text 'portrait' not found. Please fix this and queue again.",
+      displayItemLabel: 'Preset Text'
+    })
+  })
+
   it('resolves known prompt errors with run error rules', () => {
     expect(
       resolveRunErrorMessage({

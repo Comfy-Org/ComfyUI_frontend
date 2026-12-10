@@ -3414,7 +3414,7 @@ describe('ComfyApp', () => {
         return {
           class_type: classType,
           dependent_outputs: [],
-          errors: [{ type: 'queue_hook_failed', message, details: '' }]
+          errors: [{ type: 'queue_hook_failed', message, details: message }]
         }
       }
 
@@ -3468,6 +3468,38 @@ describe('ComfyApp', () => {
         expect(post).not.toHaveBeenCalled()
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
           [String(primitive.id)]: hookFailure('PrimitiveNode', thrown.message)
+        })
+      })
+
+      it('marks the node without a message when an extension wrapper swallows the error, as Use Everywhere does while queueing', async () => {
+        const graph = new LGraph()
+        class PresetText extends LGraphNode {
+          override isVirtualNode = true
+          override applyToGraph() {
+            throw new Error('swallowed')
+          }
+        }
+        const node = new PresetText('Preset Text')
+        node.type = 'PresetText|pysssss'
+        graph.add(node)
+        const post = queueThrough(graph)
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          try {
+            return await Reflect.apply(original, app, args)
+          } catch {
+            return undefined
+          }
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toThrow(TypeError)
+
+        expect(post).not.toHaveBeenCalled()
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(node.id)]: hookFailure('PresetText|pysssss', '')
         })
       })
     })
