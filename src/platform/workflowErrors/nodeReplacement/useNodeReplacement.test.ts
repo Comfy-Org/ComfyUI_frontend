@@ -44,6 +44,8 @@ import {
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
+import { addToComboValues } from '@/utils/litegraphUtil'
+import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import type { UUID } from '@/utils/uuid'
 import type { MissingNodeType, NodeReplacement } from './types'
 
@@ -236,6 +238,18 @@ function createNewNode(
 function createReplacementGraph(): LGraph {
   const graph = new LGraph()
   Object.assign(app, { rootGraph: graph })
+  return graph
+}
+
+function createCanvasGraph(): LGraph {
+  const graph = createReplacementGraph()
+  const previousCanvas = app.canvas
+  Object.assign(app, {
+    canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
+  })
+  onTestFinished(() => {
+    Object.assign(app, { canvas: previousCanvas })
+  })
   return graph
 }
 
@@ -444,14 +458,7 @@ describe('useNodeReplacement', () => {
           }
         ]
       }
-      const graph = createReplacementGraph()
-      const previousCanvas = app.canvas
-      Object.assign(app, {
-        canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
-      })
-      onTestFinished(() => {
-        Object.assign(app, { canvas: previousCanvas })
-      })
+      const graph = createCanvasGraph()
       const source = new SourceNode()
       const target = new TargetNode()
       prepare({ source, target })
@@ -2606,4 +2613,87 @@ describe('useNodeReplacement', () => {
       expect(dispatch).toHaveBeenCalledWith('node:added', { node: newNode })
     })
   })
+})
+
+describe('pack swap after an upload', () => {
+  function registerVideoFixture(type: string, module: string) {
+    const files = ['a.mp4']
+    class VideoNode extends LGraphNode {
+      static override nodeData = new ComfyNodeDefImpl({
+        name: type,
+        display_name: type,
+        description: '',
+        category: 'loaders',
+        python_module: module,
+        input: { required: { video: [files, { video_upload: true }] } },
+        output: ['IMAGE'],
+        output_is_list: [false],
+        output_name: ['IMAGE'],
+        output_node: false
+      })
+
+      constructor() {
+        super(type, type)
+        this.serialize_widgets = true
+        this.addWidget('combo', 'video', 'a.mp4', () => {}, { values: files })
+        this.addOutput('IMAGE', 'IMAGE')
+      }
+    }
+    LiteGraph.registered_node_types[type] = VideoNode
+    useNodeDefStore().addNodeDef(VideoNode.nodeData)
+    onTestFinished(() => {
+      delete LiteGraph.registered_node_types[type]
+    })
+    return VideoNode
+  }
+
+  it.for([
+    { value: 'uploaded.mp4', expected: ['a.mp4', 'uploaded.mp4'] },
+    { value: 'missing.mp4', expected: ['a.mp4'] }
+  ])(
+    'lists $value in the stand-in’s combo only if the node’s combo has it',
+    ({ value, expected }) => {
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      const SourceNode = registerVideoFixture(
+        'VideoLoader',
+        'custom_nodes.video-pack'
+      )
+      const TargetNode = registerVideoFixture(
+        'VideoLoader (Compat)',
+        'custom_nodes.ComfyCompatibilityNodes'
+      )
+      const store = useNodeReplacementStore()
+      store.replacements = {
+        VideoLoader: [
+          {
+            new_node_id: 'VideoLoader (Compat)',
+            old_node_id: 'VideoLoader',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null,
+            old_pack: 'video-pack',
+            kind: 'compatibility'
+          }
+        ]
+      }
+      const graph = createCanvasGraph()
+      const source = new SourceNode()
+      const target = new TargetNode()
+      graph.add(source)
+      vi.mocked(LiteGraph.createNode).mockReturnValue(target)
+      const video = source.widgets?.find((widget) => widget.name === 'video')
+      assert(video && isComboWidget(video), 'VideoLoader has no video combo')
+      addToComboValues(video, 'uploaded.mp4')
+      video.value = value
+
+      useNodeReplacement().replaceInstalledNodes([source], (node) =>
+        store.getInstalledPackSwap(node, 'compatibility')
+      )
+
+      expect(graph.getNodeById(source.id)?.widgets?.[0].options.values).toEqual(
+        expected
+      )
+    }
+  )
 })
