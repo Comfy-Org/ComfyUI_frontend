@@ -218,10 +218,22 @@ function watchVideoThumbs() {
   }
 }
 
+function forgetRemovedVideos() {
+  const present = new Set(assets.map((asset) => asset.id))
+  for (const id of readyIds.value) {
+    if (!present.has(id)) readyIds.value.delete(id)
+  }
+}
+
 onMounted(watchVideoThumbs)
-watch(() => assets.map((asset) => asset.id).join(), watchVideoThumbs, {
-  flush: 'post'
-})
+watch(
+  () => assets.map((asset) => asset.id).join(),
+  () => {
+    forgetRemovedVideos()
+    watchVideoThumbs()
+  },
+  { flush: 'post' }
+)
 onBeforeUnmount(() => nearView?.disconnect())
 
 type Thumbnail = { kind: 'image' | 'video'; src: string } | { kind: 'tile' }

@@ -380,6 +380,23 @@ describe('AssetDetailsModal', () => {
     expect(videoFrame('clip.mp4')).not.toBeNull()
   })
 
+  it('spins again for a video that left the list and came back', async () => {
+    const { bringIntoView } = watchNearView()
+    const { rerender } = await renderModal(image)
+    bringIntoView('clip.mp4')
+    await fireEvent.loadedData(
+      await within(filmstripThumb('clip.mp4')).findByTestId(
+        'asset-details-thumb-video'
+      )
+    )
+
+    await rerender({ assets: [image] })
+    await rerender({ assets })
+
+    expect(videoFrame('clip.mp4')).not.toBeNull()
+    expect(loadingMark('clip.mp4')).not.toBeNull()
+  })
+
   it('goes back to the tile for a video that fails to load', async () => {
     const { bringIntoView } = watchNearView()
     await renderModal(image)

@@ -92,7 +92,7 @@ test.describe(
       await expect(
         farThumb.getByTestId('asset-details-thumb-video')
       ).toBeVisible()
-      expect(requestedVideos().has(FAR_VIDEO)).toBe(true)
+      await expect.poll(() => requestedVideos().has(FAR_VIDEO)).toBe(true)
     })
   }
 )
