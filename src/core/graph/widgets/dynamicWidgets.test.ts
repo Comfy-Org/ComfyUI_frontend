@@ -304,10 +304,12 @@ describe('Autogrow', () => {
     subgraph.add(inner)
     connectInput(inner, 1, subgraph)
     connectInput(inner, 2, subgraph)
-    for (const slot of [3, 2, 1]) {
-      const link = connectInput(inner, slot, subgraph)
-      subgraph.getNodeById(link.origin_id)!.title = `source ${slot}`
-    }
+    const third = connectInput(inner, 3, subgraph)
+    subgraph.getNodeById(third.origin_id)!.title = 'source 3'
+    const second = connectInput(inner, 2, subgraph)
+    subgraph.getNodeById(second.origin_id)!.title = 'source 2'
+    const first = connectInput(inner, 1, subgraph)
+    subgraph.getNodeById(first.origin_id)!.title = 'source 1'
 
     graph.unpackSubgraph(host, { skipMissingNodes: true })
 
