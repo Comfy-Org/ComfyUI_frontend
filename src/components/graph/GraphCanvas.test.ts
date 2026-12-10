@@ -1034,36 +1034,49 @@ describe('deployment model options at startup', () => {
       expect(lookupToasts()).toEqual([])
     })
 
-    it('keeps fallback Runs untagged while the first listing is pending', async () => {
-      listingAnswersAt(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 2_000, 'dep-1')
-      const entry = createWorkspaceRunEntry()
-      entry.capture(
-        new URL(
-          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+    it.for([
+      { listed: null, attribution: { workspace_target: 'workspace_web' } },
+      { listed: 'dep-1', attribution: undefined }
+    ])(
+      'only attributes fallback Runs when the late listing confirms the catalog ($listed)',
+      async ({ listed, attribution }) => {
+        listingAnswersAt(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 2_000, listed)
+        const entry = createWorkspaceRunEntry()
+        entry.capture(
+          new URL(
+            'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+          )
         )
-      )
-      vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
-      const previousState: unknown = window.history.state
-      const previousCanvas = app.canvas.canvas
-      onTestFinished(() => {
-        window.history.replaceState(previousState, '')
-        app.canvas.canvas = previousCanvas
-      })
-      vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
-        app.canvas.canvas = canvas
-        setRootGraph(new LGraph())
-        useWorkflowStore().activeWorkflow = fromPartial({
-          instanceId: 'fallback'
+        vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
+        vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
+          () => entry.isPending
+        )
+        const previousState: unknown = window.history.state
+        const previousCanvas = app.canvas.canvas
+        onTestFinished(() => {
+          window.history.replaceState(previousState, '')
+          app.canvas.canvas = previousCanvas
         })
-      })
+        vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
+          app.canvas.canvas = canvas
+          setRootGraph(new LGraph())
+          useWorkflowStore().activeWorkflow = fromPartial({
+            instanceId: 'fallback'
+          })
+        })
 
-      const onReady = vi.fn()
-      await mountGraphCanvas({}, undefined, { onReady })
-      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
+        const onReady = vi.fn()
+        await mountGraphCanvas({}, undefined, { onReady })
+        await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
 
-      expect(onReady).toHaveBeenCalledOnce()
-      expect(entry.forRun('fallback', 0)).toBeUndefined()
-    })
+        expect(onReady).toHaveBeenCalledOnce()
+        expect(entry.forRun('fallback', 0)).toBeUndefined()
+
+        await vi.advanceTimersByTimeAsync(2_000)
+
+        expect(entry.forRun('fallback', 0)).toEqual(attribution)
+      }
+    )
 
     it.for([
       { hint: 'unknown' as const, picked: null },
@@ -1533,6 +1546,25 @@ describe('deployment model options at startup', () => {
 
     expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
     expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+  })
+
+  it('clears the retry after staying on the confirmed catalog and leaving its tab', async () => {
+    const leaveFallback = arrangeDeferredTemplate()
+    const store = useDeploymentPickStore()
+    store.bootDeployment = null
+    store.state = fromPartial({
+      phase: 'ready',
+      pickedDeploymentId: null,
+      deployments: [],
+      buildsVisible: true
+    })
+    mocks.runUrlActionLoaders.mockResolvedValueOnce(true)
+
+    await mountGraphCanvas()
+    leaveFallback()
+
+    expect(mocks.runEarlyUrlActionTargets).not.toHaveBeenCalled()
+    expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
   })
 
   it('cancels the deferred pick when the launch destination changes', async () => {

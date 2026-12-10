@@ -791,16 +791,28 @@ function loadStartupTemplate(
   })
 }
 
-function finishWorkspaceRunEntry(
+async function finishWorkspaceRunEntry(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
   loadedTemplateId?: string
 ) {
   if (!ownsWorkspaceRunEntry()) return
+  if (
+    workspaceRunEntry.isPending &&
+    deploymentConfirmed &&
+    readListedDeploymentId() === undefined
+  )
+    await useDeploymentPickStore().loadOnce()
+  if (!ownsWorkspaceRunEntry()) return
+
+  const activeWorkspaceId = useTeamWorkspaceStore().workspaceId
   const settledWorkspaceEntry = workspaceRunEntry.bind({
     workflowId: isStartupGraphCurrent(startup) ? startup.workflowId : undefined,
-    activeWorkspaceId: startup.workspaceId,
-    deploymentConfirmed: deploymentConfirmed && isBootCatalogConfirmed(),
+    activeWorkspaceId,
+    deploymentConfirmed:
+      deploymentConfirmed &&
+      startup.workspaceId === activeWorkspaceId &&
+      isBootCatalogConfirmed(),
     graphGeneration: startup.graphGeneration,
     loadedTemplateId,
     activeDeploymentId: readBootDeploymentId()
@@ -836,6 +848,23 @@ function retainLinkedTemplateRetry(
   return true
 }
 
+async function preserveLinkedTemplateRetry(
+  startup: ReturnType<typeof captureStartupWorkflow>,
+  reloading: boolean
+) {
+  if (!retainLinkedTemplateRetry(startup) && !reloading)
+    await clearLinkedTemplateRetry()
+}
+
+function closeUnclaimedWorkspaceRunEntry() {
+  if (
+    !cancelLinkedTemplateRetry &&
+    ownsWorkspaceRunEntry() &&
+    workspaceRunEntry.isPending
+  )
+    workspaceRunEntry.close()
+}
+
 async function loadStartupLinks(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
@@ -843,32 +872,28 @@ async function loadStartupLinks(
   deferTemplateCleanup: boolean,
   retryOnReload: boolean
 ) {
+  let attributionStarted = false
   try {
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
-    const reloading = await runUrlActionLoaders()
-    if (disposed || reloading || hasNewerWorkflowLink()) return sharedStatus
+    const reloading = (await runUrlActionLoaders()) === true
+    if (disposed || hasNewerWorkflowLink()) return sharedStatus
 
     const canRetry =
       deferTemplateCleanup &&
-      (retryOnReload ||
+      (reloading ||
+        retryOnReload ||
         hasRetryableDeploymentLink() ||
         needsTemplateCatalogReload(startup))
-    if (canRetry) {
-      if (!retainLinkedTemplateRetry(startup)) await clearLinkedTemplateRetry()
-      return sharedStatus
-    }
+    if (canRetry) await preserveLinkedTemplateRetry(startup, reloading)
+    if (canRetry || reloading) return sharedStatus
 
     if (deferTemplateCleanup) await workflowPersistence.clearTemplateUrlIntent()
-    finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
+    attributionStarted = true
+    void finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
     return sharedStatus
   } finally {
-    if (
-      !cancelLinkedTemplateRetry &&
-      ownsWorkspaceRunEntry() &&
-      workspaceRunEntry.isPending
-    )
-      workspaceRunEntry.close()
+    if (!attributionStarted) closeUnclaimedWorkspaceRunEntry()
   }
 }
 
@@ -901,7 +926,6 @@ async function loadDeferredLinkedTemplate(
   const destination = await settleLinkedTemplateDestination(isReady)
   if (disposed || !isLinkedTemplateRouteCurrent()) return
   if (destination.reloading) {
-    // The browser can stay on this page after a reload is requested.
     retainLinkedTemplateRetry(startupWorkflow)
     return
   }

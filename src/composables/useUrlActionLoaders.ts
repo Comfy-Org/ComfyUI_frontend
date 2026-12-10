@@ -445,12 +445,21 @@ export function useUrlActionLoaders() {
     }
   }
 
-  function runEarlyUrlActionTargets(isCurrent = () => !hasNewerWorkflowLink()) {
+  function isStartupTargetCurrent() {
+    return (
+      !hasNewerWorkflowLink() &&
+      startupRoute.query.workflowId ===
+        router.currentRoute.value.query.workflowId &&
+      isLinkedTemplateRouteCurrent()
+    )
+  }
+
+  function runEarlyUrlActionTargets(isCurrent = isStartupTargetCurrent) {
     return (earlyTargetRun ??= runUrlActionSteps(targetSteps, isCurrent))
   }
 
   async function runUrlActionLoaders() {
-    const reloading = await (earlyTargetRun ?? runUrlActionSteps(targetSteps))
+    const reloading = await runEarlyUrlActionTargets()
     // A switch reload is already in flight: activeWorkspaceId and its auth
     // context are already stale, so starting recovery here could adopt or
     // poll the old workspace's pending checkout. The next boot, once the

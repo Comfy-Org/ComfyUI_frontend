@@ -235,6 +235,23 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadWorkspace).not.toHaveBeenCalled()
   })
 
+  it('lets a newer workflow link supersede target actions that started with the confirmed catalog', async () => {
+    const canReload = vi.fn()
+    mocks.loadDeployment.mockImplementationOnce(
+      async (isCurrent?: () => boolean) => {
+        workflowLinkUrlLoader.hasLinkInFlight.mockReturnValue(true)
+        const shouldReload = isCurrent?.() !== false
+        canReload(shouldReload)
+        return shouldReload
+      }
+    )
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(canReload).toHaveBeenCalledExactlyOnceWith(false)
+    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+  })
+
   it('keeps the deployment destination and linked folder through retry cleanup', async () => {
     await router.replace({
       query: {
