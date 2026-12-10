@@ -302,9 +302,23 @@ describe('CheckoutView', () => {
     ).toBeEnabled()
   })
 
-  it('reads a new operation when the checkout link changes in place', async () => {
-    const fake = await renderCheckout()
-    await screen.findByRole('button', { name: 'Pay and subscribe' })
+  it('reads the newly named operation even while waiting for the previous recovery', async () => {
+    const fake = await renderCheckout(
+      `${CHECKOUT_PATH}&operation=op_previous`,
+      { recover: { status: 'error', code: 'REQUEST_FAILED' } }
+    )
+    const pay = await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.recover.mockResolvedValueOnce({
+      status: 'ok',
+      value: serverPhasePendingOperation(
+        'awaiting_payment_method',
+        'op_previous'
+      )
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+    expect(pay).toHaveAttribute('aria-busy', 'true')
     fake.recover.mockResolvedValue({
       status: 'ok',
       value: serverPhasePendingOperation('awaiting_payment_method', 'op_next')

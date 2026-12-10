@@ -43,6 +43,7 @@ import {
 
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import { createNamedSignup } from '@/checkout/namedSignup'
+import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
 import { quoteFailureEndingOf } from '@/checkout/checkoutJourney'
 import type { PaymentChoice } from '@/checkout/checkoutRequest'
 import {
@@ -197,15 +198,16 @@ function applySignupRecovery(
 
 let recoveryGeneration = 0
 
-async function recoverSignup() {
+async function recoverSignup(preferEntry = false) {
   const generation = ++recoveryGeneration
   const workspace = billedWorkspace()
   const namedId = entry.value?.operationId
+  const namedEntry = namedSignup.recoverOptions(entry.value)
   const uncertainId = uncertainCancellationId.value
   const recoveryId = awaitingRecoveredOperation.value ?? uncertainId
   const named =
-    recoveryId === undefined
-      ? namedSignup.recoverOptions(entry.value)
+    recoveryId === undefined || (preferEntry && namedEntry.operation)
+      ? namedEntry
       : { operation: { id: recoveryId, kind: 'subscription' as const } }
   if (named.operation !== undefined) namedRecovery.value = 'checking'
   const result = await lifecycle
@@ -235,7 +237,7 @@ onMounted(() => {
 
 watch(
   () => entry.value?.operationId,
-  () => void recoverSignup()
+  () => void recoverSignup(true)
 )
 
 // The route record is shared, so arriving with a different plan (or, for a
@@ -259,7 +261,13 @@ watch(
   }
 )
 
-watch(preview, () => {
+watch(preview, (quoted) => {
+  if (
+    quoted &&
+    !isNewSubscription.value &&
+    pendingOperation.value?.declineReason
+  )
+    checkout.reset()
   submitFailure.value = undefined
 })
 
@@ -407,7 +415,7 @@ const operationHoldsConfirm = computed(() => {
   if (!operation) return false
   if (operation.challenge?.status === 'in_progress') return true
   if (canReuseParkedCheckout.value) return false
-  if (isNewSubscription.value && operation.declineReason !== undefined)
+  if (operation.declineReason && (!preview.value || isNewSubscription.value))
     return true
   return (
     authenticationState.value !== 'failed_retryable' &&
@@ -434,6 +442,7 @@ const cancelPaymentError = ref<string>()
 const uncertainCancellationId = ref<string>()
 const replacementOperationId = ref<string>()
 const CANCEL_READS = 10
+let cancelGeneration = 0
 
 watch(billedWorkspace, () => {
   cancelingOperationId.value = undefined
@@ -441,7 +450,16 @@ watch(billedWorkspace, () => {
   uncertainCancellationId.value = undefined
   replacementOperationId.value = undefined
   awaitingRecoveredOperation.value = undefined
-  if (entry.value?.operationId !== undefined) void recoverSignup()
+  quoteIsCurrent.value = false
+  latestQuoteCall++
+  resetQuote()
+  checkout.reset()
+  void quotePlan(planSlug.value, teamCreditStopId.value)
+  if (entry.value?.operationId !== undefined) void recoverSignup(true)
+  else {
+    recoveryGeneration++
+    namedRecovery.value = 'done'
+  }
 })
 onScopeDispose(() => {
   recoveryGeneration++
@@ -456,19 +474,27 @@ async function cancelPayment() {
     cancelingPayment.value
   )
     return
+  const generation = ++cancelGeneration
+  const current = () =>
+    generation === cancelGeneration &&
+    cancelingOperationId.value === operationId
   cancelingOperationId.value = operationId
   cancelPaymentError.value = undefined
-  const answer = await commands.cancelOperation(operationId).catch(() => ({
-    status: 'error' as const,
-    code: 'REQUEST_FAILED' as const
-  }))
-  if (cancelingOperationId.value !== operationId) return
-  if (answer.status === 'cancel_requested') {
-    await pollCancellation(operationId)
-    return
-  }
+  const answer = await withinCancellationDeadline(async (active) => {
+    const result = await commands.cancelOperation(operationId).catch(() => ({
+      status: 'error' as const,
+      code: 'REQUEST_FAILED' as const
+    }))
+    if (result.status === 'cancel_requested')
+      await pollCancellation(operationId, () => active() && current())
+    return result
+  })
+  if (!current()) return
   cancelingOperationId.value = undefined
-  if (answer.status === 'error')
+  if (answer === undefined || answer.status === 'cancel_requested') {
+    uncertainCancellationId.value = operationId
+    cancelPaymentError.value = t('checkout.preview.cancelPaymentFailed')
+  } else if (answer.status === 'error')
     cancelPaymentError.value = t('checkout.preview.cancelPaymentFailed')
   else if (answer.status === 'not_canceled')
     cancelPaymentError.value = t(CANCEL_REFUSAL_COPY[answer.code])
@@ -493,8 +519,7 @@ const reconciliationOperationId = computed(() => {
   return null
 })
 
-async function pollCancellation(id: string) {
-  const isCurrent = () => cancelingOperationId.value === id
+async function pollCancellation(id: string, isCurrent: () => boolean) {
   for (let attempt = 0; attempt < CANCEL_READS && isCurrent(); attempt++) {
     await new Promise((resolve) =>
       setTimeout(resolve, OPERATION_POLL_TIMING.initialMs)
@@ -503,17 +528,20 @@ async function pollCancellation(id: string) {
     const result = await lifecycle
       .recover({
         includeSettled: true,
+        preferWorkspacePending: true,
         operation: { id, kind: 'subscription' }
       })
       .catch(() => undefined)
     if (!isCurrent()) return
     if (result?.status !== 'ok') continue
-    if (result.value === undefined) break
+    if (result.value === undefined) return
+    if (result.value.id !== id && result.value.phase === 'pending') {
+      applySignupRecovery(result.value, uncertainCancellationId.value)
+      cancelingOperationId.value = undefined
+      return
+    }
     observeCancellation(result.value)
   }
-  if (!isCurrent()) return
-  cancelingOperationId.value = undefined
-  cancelPaymentError.value = t('checkout.preview.cancelPaymentFailed')
 }
 
 function failedPayment(

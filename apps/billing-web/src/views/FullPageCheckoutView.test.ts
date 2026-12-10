@@ -2692,6 +2692,30 @@ describe('FullPageCheckoutView payment authentication', () => {
     }
   )
 
+  it('releases the cancel spinner at its deadline while a status request hangs', async () => {
+    const fake = await payHeld()
+    fake.cancelOperation.mockResolvedValue({ status: 'cancel_requested' })
+    fake.recover.mockImplementation(() => new Promise(() => {}))
+    fake.publishOperation(challengedOperation('op_hung_cancel', 'required'))
+
+    const cancel = await screen.findByRole('button', { name: 'Cancel payment' })
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      await userEvent
+        .setup({ advanceTimers: vi.advanceTimersByTime })
+        .click(cancel)
+      await vi.advanceTimersByTimeAsync(30_000)
+
+      expect(
+        screen.getByRole('button', { name: 'Cancel payment' })
+      ).toBeEnabled()
+      expect(form.locked()).toBe(true)
+      expect(fake.subscribe).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps the form clear when the canceled Pay answers after cancellation settles', async () => {
     let settlePay: (result: SubscriptionCommandResult) => void = () => {}
     const fake = await payReady({

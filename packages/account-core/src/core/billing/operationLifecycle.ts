@@ -703,6 +703,13 @@ export function createBillingOperationLifecycle(
       existing.state.phase !== 'superseded' &&
       !(includeSettled && isStillSettling(existing.state))
     ) {
+      const status = input.initialStatus
+      if (
+        existing.state.phase === 'pending' &&
+        status?.id === input.id &&
+        status.status !== 'pending'
+      )
+        dispatch(existing, { type: 'status_polled', status })
       return existing
     }
 
@@ -1017,31 +1024,16 @@ export function createBillingOperationLifecycle(
       : undefined
   }
 
-  function missingOrSettled(read: Awaited<ReturnType<typeof readOperation>>) {
-    return read.status === 'ok'
-      ? read.value.data.status !== 'pending'
-      : read.code === 'NOT_FOUND'
-  }
-
   async function recoverNamed(
     named: NamedRecovery,
     rail: BillingStatusData['billing_rail'],
     pointer: BillingOperationPointer | undefined,
     context: BillingScopeContext,
-    includeSettled: boolean,
-    fallbackPending?: ServerPendingOperation
+    includeSettled: boolean
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const read = await readOperation(named.id)
     if (!isLive(context) || commandsBegun !== named.commandsAtStart)
       return SUPERSEDED
-    if (fallbackPending && missingOrSettled(read))
-      return resumeServerPending(
-        fallbackPending,
-        rail,
-        pointer,
-        context,
-        includeSettled
-      )
     if (read.status === 'error') {
       return read.code === 'NOT_FOUND'
         ? { status: 'ok', value: undefined }
@@ -1089,7 +1081,8 @@ export function createBillingOperationLifecycle(
         : { ...operation, commandsAtStart: commandsBegun }
 
     const status = await statusReader.read()
-    if (!isLive(context)) return SUPERSEDED
+    if (!isLive(context) || (named && commandsBegun !== named.commandsAtStart))
+      return SUPERSEDED
     const pointer = readPointer(context.scope, includeSettled)
     if (status.status === 'error') {
       return recoverFromPointer(status, pointer, context, includeSettled)
@@ -1114,14 +1107,20 @@ export function createBillingOperationLifecycle(
     preferWorkspacePending: boolean
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const pending = pendingFromStatus(status)
-    if (operation !== undefined && pending?.id !== operation.id) {
+    if (
+      operation !== undefined &&
+      !(
+        preferWorkspacePending &&
+        pending?.kind === operation.kind &&
+        pending.id !== operation.id
+      )
+    ) {
       return recoverNamed(
         operation,
         status.billing_rail,
         pointer,
         context,
-        includeSettled,
-        preferWorkspacePending ? pending : undefined
+        includeSettled
       )
     }
     if (pending !== undefined) {

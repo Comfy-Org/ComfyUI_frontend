@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { CheckoutUiState } from '@/config/checkoutUi'
 import { awaitCheckoutUiVariant, settleCheckoutUi } from '@/config/checkoutUi'
+import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useBillingEntry } from '@/entry/billingEntry'
 import CheckoutView from '@/views/CheckoutView.vue'
 import EntryErrorView from '@/views/EntryErrorView.vue'
@@ -11,8 +12,9 @@ import FullPageCheckoutView from '@/views/FullPageCheckoutView.vue'
 
 const { t } = useI18n()
 const { entry, error: unreadableLink } = useBillingEntry()
+const billedWorkspace = useBilledWorkspace()
 const fullPageKey = computed(() =>
-  entry.value ? JSON.stringify(entry.value) : unreadableLink.value
+  JSON.stringify([entry.value, unreadableLink.value, billedWorkspace()])
 )
 const state = shallowRef<CheckoutUiState>({ phase: 'resolving' })
 

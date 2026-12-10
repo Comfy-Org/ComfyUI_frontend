@@ -51,6 +51,7 @@ import {
   reduceCheckoutPage
 } from '@/checkout/checkoutPage'
 import { createNamedSignup } from '@/checkout/namedSignup'
+import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
 import { methodKindOf } from '@/checkout/checkoutJourney'
 import { endingOf } from '@/checkout/endingScreen'
 import { platformPlansUrl } from '@/checkout/platformLinks'
@@ -909,7 +910,7 @@ export function useFullPageCheckout() {
     | {
         operationId: string
         workspace: string | undefined
-        answer: Promise<CancelOperationResult> | undefined
+        answer: Promise<CancelOperationResult | undefined> | undefined
       }
     | undefined
 
@@ -924,11 +925,13 @@ export function useFullPageCheckout() {
       cancelGeneration === request &&
       billedWorkspace() === workspace &&
       cancelingOperationId(page.value) === operationId
-    const cancellation = askToCancel(operationId, current)
+    const cancellation = withinCancellationDeadline((active) =>
+      askToCancel(operationId, () => active() && current())
+    )
     canceling = cancellation
     await cancellation
     if (canceling === cancellation) canceling = undefined
-    if (cancelGeneration === request && billedWorkspace() !== workspace)
+    if (!disposed && cancelGeneration === request)
       dispatch({ type: 'cancelFailed' })
   }
 
@@ -938,21 +941,24 @@ export function useFullPageCheckout() {
       code: 'REQUEST_FAILED'
     }))
 
-  async function releaseChallenge(
+  function releaseChallenge(
     operationId: string,
     workspace: string | undefined
   ) {
-    let answer = await askOnce(operationId)
-    for (
-      let asked = 1;
-      answer.status === 'cancel_requested' && asked < CANCEL_ASKS;
-      asked++
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
-      if (disposed || billedWorkspace() !== workspace) return answer
-      answer = await askOnce(operationId)
-    }
-    return answer
+    return withinCancellationDeadline(async (active) => {
+      let answer = await askOnce(operationId)
+      for (
+        let asked = 1;
+        answer.status === 'cancel_requested' && asked < CANCEL_ASKS;
+        asked++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
+        if (!active() || disposed || billedWorkspace() !== workspace)
+          return answer
+        answer = await askOnce(operationId)
+      }
+      return answer
+    })
   }
 
   async function askToCancel(operationId: string, current: () => boolean) {
@@ -966,21 +972,26 @@ export function useFullPageCheckout() {
       await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
       if (current()) await reconcile()
     }
-    if (current()) dispatch({ type: 'cancelFailed' })
   }
 
-  watch(
-    () => abandonedChallengeOf(checkout.operation.value),
-    (operationId) => {
-      if (operationId === undefined) return
-      const workspace = billedWorkspace()
-      release = {
-        operationId,
-        workspace,
-        answer: releaseChallenge(operationId, workspace)
-      }
+  watch(checkout.operation, (operation) => {
+    if (
+      operation?.id === release?.operationId &&
+      (operation?.phase === 'failed' || operation?.phase === 'succeeded')
+    ) {
+      release = undefined
+      return
     }
-  )
+    const operationId = abandonedChallengeOf(operation)
+    if (operationId === undefined || release?.operationId === operationId)
+      return
+    const workspace = billedWorkspace()
+    release = {
+      operationId,
+      workspace,
+      answer: releaseChallenge(operationId, workspace)
+    }
+  })
 
   function settleCancel(operationId: string, answer: CancelOperationResult) {
     if (answer.status === 'canceled') {
@@ -1037,12 +1048,19 @@ export function useFullPageCheckout() {
           workspace
         ))
         if (!isCurrent()) return
-        if (answer.status === 'cancel_requested' || answer.status === 'error') {
+        if (
+          answer === undefined ||
+          answer.status === 'cancel_requested' ||
+          answer.status === 'error' ||
+          (answer.status === 'not_canceled' &&
+            answer.code === 'PAYMENT_IN_FLIGHT')
+        ) {
           pendingRelease.answer = undefined
           dispatch({
             type: 'payFailed',
             outcome: { kind: 'processing_error', operationId }
           })
+          if (answer?.status === 'not_canceled') void reconcile()
           return
         }
         if (release === pendingRelease) release = undefined

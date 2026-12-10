@@ -278,7 +278,10 @@ const topupCheckout = useTopupCheckoutBanner(
 )
 const signupPayment = useSubscriptionPaymentRecovery('status')
 const showPlanNotStartedAction = computed(
-  () => !signupPayment.retryUrl.value && !signupPayment.isCanceling.value
+  () =>
+    !signupPayment.retryUrl.value &&
+    !signupPayment.isCanceling.value &&
+    !signupPayment.canRecheckCancellation.value
 )
 const planNotStarted = computed(() =>
   planCheckout.banner.value

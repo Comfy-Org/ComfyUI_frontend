@@ -491,39 +491,46 @@ describe('useSubscriptionPaymentRecovery', () => {
     }
   })
 
-  it('rechecks a refused cancel once and releases the shared lock', async () => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-cancel-refused'
-    })
-    serveRecovery(true)
-    const pending = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
-    vi.mocked(billingApi.getBillingOpStatus)
-      .mockResolvedValueOnce(pending)
-      .mockResolvedValue({ ...pending, cancelable: false })
-    vi.mocked(billingApi.cancelBillingOp).mockRejectedValueOnce(
-      new WorkspaceApiError('Payment is processing', 409, 'PAYMENT_IN_FLIGHT')
-    )
-    const scope = effectScope()
-    onTestFinished(() => scope.stop())
-    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
-    await nextTick()
+  it.for([409, 422])(
+    'rechecks a refused cancel once and releases the shared lock (%s)',
+    async (status) => {
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: `ws-cancel-refused-${status}`
+      })
+      serveRecovery(true)
+      const pending = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
+      vi.mocked(billingApi.getBillingOpStatus)
+        .mockResolvedValueOnce(pending)
+        .mockResolvedValue({ ...pending, cancelable: false })
+      vi.mocked(billingApi.cancelBillingOp).mockRejectedValueOnce(
+        new WorkspaceApiError(
+          'Payment is processing',
+          status,
+          'PAYMENT_IN_FLIGHT'
+        )
+      )
+      const scope = effectScope()
+      onTestFinished(() => scope.stop())
+      const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+      await nextTick()
 
-    vi.useFakeTimers()
-    try {
-      const cancel = recovery.cancelPayment()
-      await vi.advanceTimersByTimeAsync(1500)
-      await cancel
+      vi.useFakeTimers()
+      try {
+        const cancel = recovery.cancelPayment()
+        await vi.advanceTimersByTimeAsync(1500)
+        await cancel
 
-      expect(recovery.isCanceling.value).toBe(false)
-      expect(recovery.canCancel.value).toBe(false)
-      expect(toastKinds()).toEqual(['warning'])
-      expect(reportError).not.toHaveBeenCalled()
-      await vi.advanceTimersByTimeAsync(45000)
-      expect(billingApi.getBillingOpStatus).toHaveBeenCalledTimes(2)
-    } finally {
-      vi.useRealTimers()
+        expect(recovery.isCanceling.value).toBe(false)
+        expect(recovery.canCancel.value).toBe(false)
+        expect(toastKinds()).toEqual(['warning'])
+        expect(reportError).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(45000)
+        expect(billingApi.getBillingOpStatus).toHaveBeenCalledTimes(2)
+      } finally {
+        vi.useRealTimers()
+      }
     }
-  })
+  )
 
   it.for(['workspace changes', 'dialog closes'] as const)(
     'stops polling and preserves the payment lock when the %s',

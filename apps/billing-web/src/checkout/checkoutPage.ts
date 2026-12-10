@@ -847,7 +847,9 @@ export function isParked(operation: BillingOperationState): boolean {
   return (
     (operation.actionUrl === undefined ||
       (failedChallenge && operation.presentation === 'embedded')) &&
-    (operation.cancelable !== true || failedChallenge) &&
+    (operation.kind !== 'subscription' ||
+      operation.cancelable !== true ||
+      failedChallenge) &&
     (operation.serverPhase === 'awaiting_payment_method' ||
       operation.authenticationState === 'failed_retryable') &&
     (operation.kind !== 'subscription' ||

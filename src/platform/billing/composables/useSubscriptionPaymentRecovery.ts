@@ -280,15 +280,17 @@ export function useSubscriptionPaymentRecovery(
 
   function beginReconciliation(key: string, request: CancellationRequest) {
     const active: Cancellation = { phase: 'reading', request }
+    const paused: Cancellation = { phase: 'unresolved', request }
     const live = () => cancelingOperations.get(key) === active
+    const owned = () => live() || cancelingOperations.get(key) === paused
     const pause = () => {
-      if (live()) cancelingOperations.set(key, { phase: 'unresolved', request })
+      if (live()) cancelingOperations.set(key, paused)
       if (pauseReconciliation === pause) pauseReconciliation = undefined
     }
     pauseReconciliation?.()
     pauseReconciliation = pause
     cancelingOperations.set(key, active)
-    return { live, pause }
+    return { live, owned, pause }
   }
 
   async function applyCancellationRead(
@@ -296,10 +298,10 @@ export function useSubscriptionPaymentRecovery(
     workspaceId: WorkspaceId,
     exact: BillingOperation | undefined,
     request: CancellationRequest,
-    live: () => boolean,
+    read: ReturnType<typeof beginReconciliation>,
     retryIfCancelable: boolean
   ) {
-    if (!live() || !exact) return
+    if (!read.live() || !exact) return
     const key = cancelKey(workspaceId, id)
     if (exact.status === 'pending' && request !== 'refused') {
       if (
@@ -311,7 +313,7 @@ export function useSubscriptionPaymentRecovery(
       }
       return
     }
-    if ((await refreshAfterCancellation()) && live()) {
+    if ((await refreshAfterCancellation()) && read.owned()) {
       latestCancellationRead.set(workspaceId, exact)
       cancelingOperations.delete(key)
     }
@@ -339,7 +341,7 @@ export function useSubscriptionPaymentRecovery(
         workspaceId,
         exact,
         request,
-        read.live,
+        read,
         retryIfCancelable
       )
     }
@@ -377,8 +379,10 @@ export function useSubscriptionPaymentRecovery(
     const key = cancelKey(workspaceId, id)
     const signal = scope.signal
     paymentReadGeneration++
-    cancelingOperations.set(key, { phase: 'posting' })
+    const posting: Cancellation = { phase: 'posting' }
+    cancelingOperations.set(key, posting)
     const request = await requestCancellation(id, signal)
+    if (cancelingOperations.get(key) !== posting) return
     if (signal.aborted) {
       cancelingOperations.set(key, { phase: 'unresolved', request })
       return
@@ -398,7 +402,9 @@ export function useSubscriptionPaymentRecovery(
     } catch (error) {
       if (
         error instanceof WorkspaceApiError &&
-        error.status === 409 &&
+        error.status !== undefined &&
+        error.status >= 400 &&
+        error.status < 500 &&
         (error.code === 'NOT_CANCELABLE' || error.code === 'PAYMENT_IN_FLIGHT')
       ) {
         if (!signal.aborted)
@@ -529,7 +535,7 @@ export function useSubscriptionPaymentRecovery(
           return
         }
         if (latestCancellationRead.get(workspaceId)?.id === opId)
-          latestCancellationRead.delete(workspaceId)
+          latestCancellationRead.set(workspaceId, operation)
       } catch (error) {
         if (!readState.stale && isServedRecovery(opId)) {
           operationRead.value = { kind: 'failed' }
