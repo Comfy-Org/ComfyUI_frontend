@@ -747,9 +747,10 @@ describe('pack swaps', () => {
   })
 
   function installStandInFixture(
-    original = sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92')
+    original = sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
+    standIn = compatTarget()
   ) {
-    return installPackSwapFixture({ source: compatTarget(), target: original })
+    return installPackSwapFixture({ source: standIn, target: original })
   }
 
   const original: NodeReplacement = {
@@ -785,6 +786,29 @@ describe('pack swaps', () => {
       entries: { mxSlider: [{ ...compatibility, old_pack: undefined }] }
     },
     {
+      case: 'the original is a core node and the entry names no pack',
+      entries: { mxSlider: [{ ...compatibility, old_pack: undefined }] },
+      installed: sliderDef('mxSlider', 'comfy_extras.nodes_slider')
+    },
+    {
+      case: 'the stand-in is a core node',
+      standIn: sliderDef('mxSlider (Compat)', 'comfy_extras.nodes_slider')
+    },
+    {
+      case: 'the node’s type is named like an object method',
+      standIn: sliderDef('toString', 'custom_nodes.ComfyCompatibilityNodes')
+    },
+    {
+      case: 'the stand-in is a missing-node placeholder',
+      prepare: (node: LGraphNode) => {
+        node.last_serialization = node.serialize()
+      }
+    },
+    {
+      case: 'the stand-in is not on a graph',
+      prepare: (node: LGraphNode) => node.graph?.remove(node)
+    },
+    {
       case: 'the original comes from another pack',
       installed: sliderDef('mxSlider', 'custom_nodes.lookalike')
     },
@@ -797,13 +821,13 @@ describe('pack swaps', () => {
     { case: 'node replacement is off', replacementsOn: false }
   ])(
     'offers no original when $case',
-    ({ entries, installed, replacementsOn = true }) => {
+    ({ entries, installed, standIn, prepare, replacementsOn = true }) => {
       const store = createPackSwapStore(entries)
       useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] =
         replacementsOn
-      expect(
-        store.getInstalledOriginal(installStandInFixture(installed))
-      ).toBeNull()
+      const node = installStandInFixture(installed, standIn)
+      prepare?.(node)
+      expect(store.getInstalledOriginal(node)).toBeNull()
     }
   )
 
