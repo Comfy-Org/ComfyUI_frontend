@@ -217,10 +217,7 @@ export function useSubscriptionCheckout(
       : undefined
   })
   const activeCheckoutActionUrl = computed(
-    () =>
-      activeCheckoutOperation.value?.actionUrl ??
-      subscriptionRail?.subscriptionActionUrl ??
-      null
+    () => activeCheckoutOperation.value?.actionUrl ?? null
   )
   // The server says whether the operation is parked; the client no longer
   // guesses. Only awaiting_payment_method offers this recovery — an operation
@@ -229,8 +226,6 @@ export function useSubscriptionCheckout(
   const parkedCheckoutRecovery = computed(
     () => activeCheckoutOperation.value?.phase === 'awaiting_payment_method'
   )
-  // Before this checkout starts an operation, a verification link belongs to
-  // a prior attempt, not necessarily the selected quote.
   const recoveredVerification = computed(
     () =>
       !activeCheckoutOperationId.value && Boolean(activeCheckoutActionUrl.value)

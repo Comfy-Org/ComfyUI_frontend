@@ -3660,9 +3660,23 @@ describe('useSubscriptionCheckout', () => {
   })
 
   describe('hosted payment step on the SDK rail', () => {
+    const pendingVerification: RailOperation = {
+      opId: 'op-3',
+      kind: 'subscription',
+      workspaceId: 'workspace-1',
+      status: 'pending',
+      actionUrl: 'https://pay.example/op-3',
+      phase: 'awaiting_invoice_payment',
+      authenticationState: 'requires_action',
+      isAuthenticating: false,
+      canRetryAuthentication: false,
+      errorMessage: null,
+      cancelable: false
+    }
+
     it('re-offers the hosted page the rail opened for itself', async () => {
       mockSubscriptionRail.value = railStub({
-        subscriptionActionUrl: 'https://pay.example/op-3'
+        subscriptionActionOperation: pendingVerification
       })
 
       const checkout = await setupWithApprovedPreview()
@@ -3675,7 +3689,7 @@ describe('useSubscriptionCheckout', () => {
 
     it('holds the rail it read at setup when the flag flips mid-checkout', async () => {
       mockSubscriptionRail.value = railStub({
-        subscriptionActionUrl: 'https://pay.example/op-3'
+        subscriptionActionOperation: pendingVerification
       })
 
       const checkout = await setupWithApprovedPreview()
