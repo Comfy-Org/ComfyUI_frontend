@@ -344,10 +344,16 @@ function installCloudAuthGuards(router: Router): void {
         })
       } catch (error) {
         console.error('Auth initialization failed:', error)
-        const destination = getSafePreviousFullPath(to.query) ?? to.fullPath
+        const destination =
+          getSafePreviousFullPath(to.query) ??
+          (WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+            ? undefined
+            : to.fullPath)
         return {
           name: 'cloud-auth-timeout',
-          query: { previousFullPath: encodeURIComponent(destination) },
+          query: destination
+            ? { previousFullPath: encodeURIComponent(destination) }
+            : undefined,
           replace: true
         }
       }

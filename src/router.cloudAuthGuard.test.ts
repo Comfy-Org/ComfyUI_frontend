@@ -113,24 +113,40 @@ describe('cloud sign-in guard', () => {
     )
   })
 
-  it('keeps an Open Cloud destination on the auth timeout screen', async () => {
-    vi.useFakeTimers()
-    try {
-      useAuthStore().isInitialized = false
-      const router = await createAppRouter()
-      const openCloud = '/?workspace=team-a&workspace_open=1'
-      const navigation = router.push(openCloud)
-      await vi.advanceTimersByTimeAsync(17_000)
-      await navigation
+  const workspaceDestination = encodeURIComponent(
+    '/?workspace=team-a&workspace_open=1'
+  )
 
-      expect(router.currentRoute.value.name).toBe('cloud-auth-timeout')
-      expect(router.currentRoute.value.query.previousFullPath).toBe(
-        encodeURIComponent(openCloud)
-      )
-    } finally {
-      vi.useRealTimers()
+  it.for([
+    {
+      path: '/?workspace=team-a&workspace_open=1',
+      previousFullPath: workspaceDestination
+    },
+    { path: '/cloud/login', previousFullPath: undefined },
+    {
+      path: `/cloud/login?previousFullPath=${encodeURIComponent(workspaceDestination)}`,
+      previousFullPath: workspaceDestination
     }
-  })
+  ])(
+    'keeps the downstream destination when Cloud auth times out on $path',
+    async ({ path, previousFullPath }) => {
+      vi.useFakeTimers()
+      try {
+        useAuthStore().isInitialized = false
+        const router = await createAppRouter()
+        const navigation = router.push(path)
+        await vi.advanceTimersByTimeAsync(17_000)
+        await navigation
+
+        expect(router.currentRoute.value.name).toBe('cloud-auth-timeout')
+        expect(router.currentRoute.value.query.previousFullPath).toBe(
+          previousFullPath
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
 
   it('lets a still signed-in user through when the sign-in check throws', async () => {
     failSignInCheck(true)
