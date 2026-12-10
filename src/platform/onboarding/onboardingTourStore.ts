@@ -367,47 +367,47 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     return pendingWait?.idx ?? current.fromIdx ?? 0
   }
 
-  function pruneInapplicableSteps() {
-    const current = state.value
-    if (!isRunning(current)) return
-    const filtered = current.steps.filter(isStepApplicable)
-    if (filtered.length === current.steps.length) return
-    if (
+  function shouldPostponeFirstRun(
+    current: Extract<TourState, { steps: CoachStep[] }>
+  ): boolean {
+    return (
       current.tour === 'firstRun' &&
       current.steps
         .slice(currentStepPosition(current))
         .some((candidate) => !isStepApplicable(candidate))
-    ) {
-      postpone()
-      return
+    )
+  }
+
+  function pruneWaitingStep(
+    current: Extract<TourState, { phase: 'waiting' }>,
+    filtered: CoachStep[]
+  ) {
+    const awaited = pendingWait
+    dispatch({
+      type: 'stepsUpdated',
+      run: current.run,
+      steps: filtered,
+      fromIdx: remapFromIdx(
+        current.steps,
+        current.fromIdx,
+        filtered.length,
+        awaited?.direction ?? 1
+      )
+    })
+    if (awaited && !isStepApplicable(awaited.step)) {
+      pendingWait = null
+      stepIntoPrunedList(
+        filtered,
+        countApplicableBefore(current.steps, awaited.idx),
+        awaited.direction
+      )
     }
-    if (!filtered.length) {
-      finish('completed')
-      return
-    }
-    if (current.phase === 'waiting') {
-      const awaited = pendingWait
-      dispatch({
-        type: 'stepsUpdated',
-        run: current.run,
-        steps: filtered,
-        fromIdx: remapFromIdx(
-          current.steps,
-          current.fromIdx,
-          filtered.length,
-          awaited?.direction ?? 1
-        )
-      })
-      if (awaited && !isStepApplicable(awaited.step)) {
-        pendingWait = null
-        stepIntoPrunedList(
-          filtered,
-          countApplicableBefore(current.steps, awaited.idx),
-          awaited.direction
-        )
-      }
-      return
-    }
+  }
+
+  function pruneActiveStep(
+    current: Extract<TourState, { phase: 'showing' | 'entering' }>,
+    filtered: CoachStep[]
+  ) {
     const activeIdx = current.phase === 'showing' ? current.idx : current.toIdx
     const beforeCount = countApplicableBefore(current.steps, activeIdx)
     const activeApplicable = isStepApplicable(current.steps[activeIdx])
@@ -423,6 +423,23 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
       })
     })
     if (!activeApplicable) stepIntoPrunedList(filtered, beforeCount, 1)
+  }
+
+  function pruneInapplicableSteps() {
+    const current = state.value
+    if (!isRunning(current)) return
+    const filtered = current.steps.filter(isStepApplicable)
+    if (filtered.length === current.steps.length) return
+    if (shouldPostponeFirstRun(current)) {
+      postpone()
+      return
+    }
+    if (!filtered.length) {
+      finish('completed')
+      return
+    }
+    if (current.phase === 'waiting') pruneWaitingStep(current, filtered)
+    else pruneActiveStep(current, filtered)
   }
 
   watch(

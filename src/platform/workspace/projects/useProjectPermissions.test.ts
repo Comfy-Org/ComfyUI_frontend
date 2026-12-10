@@ -370,6 +370,95 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
     }
   )
 
+  it.for<[string, ListProjectsResponse, string, boolean]>([
+    [
+      'active editor with can_cancel_runs absent',
+      {
+        ...listProjectsByRole.editor,
+        projects: [
+          listProjectsByRole.editor.projects[0],
+          {
+            ...listProjectsByRole.editor.projects[1],
+            can_cancel_runs: undefined as unknown as boolean
+          }
+        ]
+      },
+      'proj-studio',
+      true
+    ],
+    [
+      'active viewer with can_cancel_runs absent',
+      {
+        ...listProjectsByRole.viewer,
+        projects: [
+          listProjectsByRole.viewer.projects[0],
+          {
+            ...listProjectsByRole.viewer.projects[1],
+            can_cancel_runs: undefined as unknown as boolean
+          }
+        ]
+      },
+      'proj-studio',
+      false
+    ],
+    [
+      'frozen editor with can_cancel_runs absent',
+      {
+        ...listProjectsAtLimit,
+        projects: [
+          listProjectsAtLimit.projects[0],
+          {
+            ...frozenProject,
+            my_role: projectRoles.editor,
+            can_cancel_runs: undefined as unknown as boolean
+          }
+        ]
+      },
+      frozenProject.id,
+      true
+    ],
+    [
+      'frozen viewer with can_cancel_runs absent',
+      {
+        ...listProjectsAtLimit,
+        projects: [
+          listProjectsAtLimit.projects[0],
+          {
+            ...frozenProject,
+            my_role: projectRoles.viewer,
+            can_cancel_runs: undefined as unknown as boolean
+          }
+        ]
+      },
+      frozenProject.id,
+      false
+    ],
+    [
+      'frozen owner (no my_role) with can_cancel_runs absent',
+      {
+        ...listProjectsAtLimit,
+        projects: [
+          listProjectsAtLimit.projects[0],
+          {
+            ...frozenProject,
+            my_role: undefined,
+            can_cancel_runs: undefined as unknown as boolean
+          }
+        ]
+      },
+      frozenProject.id,
+      true
+    ]
+  ])(
+    'falls back to BE-28871 bridge when can_cancel_runs is absent for %s',
+    async ([, response, projectId, expected]) => {
+      await loadAndSelect(response, projectId)
+      const { canCancelQueue } = useProjectPermissions()
+
+      expect(canCancelQueue()).toBe(expected)
+    }
+  )
+
   it('checks existing workflows against their recorded project rather than the selected project', async () => {
     const writableStudio = {
       ...listProjectsByRole.editor.projects[1],

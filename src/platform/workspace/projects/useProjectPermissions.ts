@@ -4,6 +4,8 @@ import type {
 } from '@comfyorg/ingest-types'
 import { computed } from 'vue'
 
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { projectRoles } from '@/platform/workspace/api/projectRoles'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
@@ -110,7 +112,15 @@ export function useProjectPermissions() {
 
   function canCancelQueue(): boolean {
     if (!projectsStore.available) return true
-    return projectsStore.selectedProject?.can_cancel_runs === true
+    const project = projectsStore.selectedProject
+    if (typeof project?.can_cancel_runs === 'boolean') {
+      return project.can_cancel_runs
+    }
+    return pendingServerFact(
+      'BE-28871',
+      can('project.queue', 'write_own') ||
+        (project?.writable === false && project.my_role !== projectRoles.viewer)
+    )
   }
 
   return {
