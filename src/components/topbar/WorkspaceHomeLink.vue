@@ -13,6 +13,12 @@
 </template>
 
 <script setup lang="ts">
+import {
+  isWorkspaceId,
+  withWorkspaceLink
+} from '@comfyorg/account-core/workspaceLink'
+import { computed } from 'vue'
+
 import Button from '@comfyorg/design-system/button/Button'
 
 import {
@@ -21,11 +27,19 @@ import {
 } from '@/config/comfyApi'
 import { isCloud } from '@/platform/distribution/types'
 import { productLink } from '@/platform/links/productLink'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-const workspaceHomeUrl = isCloud
-  ? productLink(
-      getComfyWorkspaceOrigin() ?? PROD_WORKSPACE_ORIGIN,
-      'workspace_home'
-    )
-  : null
+const workspaceStore = isCloud ? useTeamWorkspaceStore() : null
+const workspaceHomeUrl = computed(() => {
+  if (!workspaceStore) return null
+
+  const href = productLink(
+    getComfyWorkspaceOrigin() ?? PROD_WORKSPACE_ORIGIN,
+    'editor_header'
+  )
+  const workspaceId = workspaceStore.activeWorkspaceId
+  return workspaceId && isWorkspaceId(workspaceId)
+    ? withWorkspaceLink(new URL(href), workspaceId).href
+    : href
+})
 </script>
