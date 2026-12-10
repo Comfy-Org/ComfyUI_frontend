@@ -16,6 +16,7 @@ import type {
 } from '@/platform/workflowErrors/missingModel/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { announceAutomaticReplacements } from '@/platform/workflowErrors/missingModel/announceAutomaticReplacements'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
@@ -202,6 +203,7 @@ async function scanAndVerify(
       (c) => isMissingCandidateActive(graph, c) && isStillSelected(c)
     )
     captureRewrittenValues(activeWf, enrichedAll)
+    announceAutomaticReplacements(enrichedAll)
     useExecutionErrorStore().surfaceMissingModels(confirmed, { silent })
     cacheModelCandidates(activeWf, confirmed)
     onVerified?.(

@@ -11,7 +11,11 @@ import {
   isNodeAndAncestorsActive
 } from '@/platform/workflow/core/utils/modelRequirements'
 import type { MissingModelCandidate } from './types'
-import { findModelReplacements } from './modelReplacements'
+import {
+  findAutomaticReplacement,
+  findModelReplacements
+} from './modelReplacements'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
@@ -48,7 +52,12 @@ type CandidateVerification = Pick<
   MissingModelCandidate,
   'isMissing' | 'replacements'
 > &
-  Partial<Pick<MissingModelCandidate, 'name' | 'rewrittenFrom'>>
+  Partial<
+    Pick<
+      MissingModelCandidate,
+      'name' | 'rewrittenFrom' | 'replacedAutomatically'
+    >
+  >
 
 type DeferredVerification = (
   signal?: AbortSignal
@@ -416,6 +425,20 @@ function scanComboWidget(
     if (separatorMatch) {
       target.valueWidget.value = separatorMatch
       return { isMissing: false, name: separatorMatch, rewrittenFrom: value }
+    }
+    const automaticReplacement = findAutomaticReplacement(
+      value,
+      options,
+      useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels')
+    )
+    if (automaticReplacement) {
+      target.valueWidget.value = automaticReplacement
+      return {
+        isMissing: false,
+        name: automaticReplacement,
+        rewrittenFrom: value,
+        replacedAutomatically: true
+      }
     }
     const replacements = findModelReplacements(value, options)
     return replacements.length

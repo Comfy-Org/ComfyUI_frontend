@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { findModelReplacements } from '@/platform/workflowErrors/missingModel/modelReplacements'
+import {
+  findAutomaticReplacement,
+  findModelReplacements
+} from '@/platform/workflowErrors/missingModel/modelReplacements'
 
 describe('findModelReplacements', () => {
   it.for([
@@ -138,5 +141,72 @@ describe('findModelReplacements', () => {
     expect(findModelReplacements('m_fp16.safetensors', options)).toEqual([
       'm_bf16.safetensors'
     ])
+  })
+})
+
+describe('findAutomaticReplacement', () => {
+  it.for([
+    {
+      case: 'nothing when set to Never',
+      mode: 'Never',
+      missing: 'flux/flux1-dev.safetensors',
+      options: ['flux1-dev.safetensors'],
+      expected: undefined
+    },
+    {
+      case: 'the one same-named file in another folder',
+      mode: 'Exact name',
+      missing: 'flux/flux1-dev.safetensors',
+      options: ['flux1-dev.safetensors', 'flux1-schnell.safetensors'],
+      expected: 'flux1-dev.safetensors'
+    },
+    {
+      case: 'nothing when two folders hold the same name',
+      mode: 'Exact name',
+      missing: 'flux1-dev.safetensors',
+      options: ['a\\flux1-dev.safetensors', 'b\\flux1-dev.safetensors'],
+      expected: undefined
+    },
+    {
+      case: 'nothing when the name differs only by letter case',
+      mode: 'Exact name',
+      missing: 'Flux1-Dev.safetensors',
+      options: ['models\\flux1-dev.safetensors'],
+      expected: undefined
+    },
+    {
+      case: 'no quantization variant under Exact name',
+      mode: 'Exact name',
+      missing: 'flux1-dev-fp8.safetensors',
+      options: ['flux1-dev-bf16.safetensors'],
+      expected: undefined
+    },
+    {
+      case: 'the one quantization variant',
+      mode: 'Alternative quantization',
+      missing: 'flux1-dev-fp8.safetensors',
+      options: ['flux1-dev-bf16.safetensors', 'flux1-schnell-bf16.safetensors'],
+      expected: 'flux1-dev-bf16.safetensors'
+    },
+    {
+      case: 'nothing when two quantization variants match',
+      mode: 'Alternative quantization',
+      missing: 'flux1-dev-fp8.safetensors',
+      options: ['flux1-dev-bf16.safetensors', 'flux1-dev-fp16.safetensors'],
+      expected: undefined
+    },
+    {
+      case: 'no quantization variant when same-named files are ambiguous',
+      mode: 'Alternative quantization',
+      missing: 'flux1-dev-fp8.safetensors',
+      options: [
+        'a\\flux1-dev-fp8.safetensors',
+        'b\\flux1-dev-fp8.safetensors',
+        'flux1-dev-bf16.safetensors'
+      ],
+      expected: undefined
+    }
+  ] as const)('picks $case', ({ mode, missing, options, expected }) => {
+    expect(findAutomaticReplacement(missing, options, mode)).toBe(expected)
   })
 })

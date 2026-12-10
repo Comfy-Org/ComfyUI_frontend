@@ -1,3 +1,5 @@
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
+
 const MAX_REPLACEMENTS = 3
 
 const QUANTIZATION_TAG = new RegExp(
@@ -48,6 +50,42 @@ function isSameFolderOrUnfoldered(a: ModelPath, b: ModelPath): boolean {
   return !a.folder || !b.folder || a.folder === b.folder
 }
 
+function classifyReplacements(
+  missingName: string,
+  options: readonly (string | number)[]
+) {
+  const missing = parseModelPath(missingName)
+  const candidates = [
+    ...new Set(
+      options.filter(
+        (option): option is string =>
+          typeof option === 'string' && option !== missingName
+      )
+    )
+  ].flatMap((option) => {
+    const path = parseModelPath(option)
+    return isSameFolderOrUnfoldered(missing, path) ? [{ option, path }] : []
+  })
+
+  const sameFile = candidates
+    .filter(({ path }) => path.fileName === missing.fileName)
+    .map(({ option }) => option)
+  const sameModel = missing.variantKey
+    ? candidates
+        .filter(
+          ({ path }) =>
+            path.fileName !== missing.fileName &&
+            path.variantKey === missing.variantKey
+        )
+        .map(({ option }) => option)
+    : []
+  return { sameFile, sameModel }
+}
+
+function fileNameOf(path: string) {
+  return path.split(/[/\\]/).at(-1)
+}
+
 /**
  * Available options likely meant by a missing model value: the same file in
  * another folder first, then the same model at a different quantization.
@@ -56,25 +94,25 @@ export function findModelReplacements(
   missingName: string,
   options: readonly (string | number)[]
 ): string[] {
-  const missing = parseModelPath(missingName)
-  const candidates = options.flatMap((option) => {
-    if (typeof option !== 'string' || option === missingName) return []
-    const path = parseModelPath(option)
-    return isSameFolderOrUnfoldered(missing, path) ? [{ option, path }] : []
-  })
+  const { sameFile, sameModel } = classifyReplacements(missingName, options)
+  return [...sameFile, ...sameModel].slice(0, MAX_REPLACEMENTS)
+}
 
-  const sameFile = candidates.filter(
-    ({ path }) => path.fileName === missing.fileName
-  )
-  const sameModel = missing.variantKey
-    ? candidates.filter(
-        ({ path }) =>
-          path.fileName !== missing.fileName &&
-          path.variantKey === missing.variantKey
-      )
-    : []
-
-  return [
-    ...new Set([...sameFile, ...sameModel].map(({ option }) => option))
-  ].slice(0, MAX_REPLACEMENTS)
+/** The one option a missing model value can be replaced with unasked under `mode`, if any. */
+export function findAutomaticReplacement(
+  missingName: string,
+  options: readonly (string | number)[],
+  mode: AutomaticModelReplacement
+): string | undefined {
+  if (mode !== 'Exact name' && mode !== 'Alternative quantization')
+    return undefined
+  const { sameFile, sameModel } = classifyReplacements(missingName, options)
+  if (sameFile.length)
+    return sameFile.length === 1 &&
+      fileNameOf(sameFile[0]) === fileNameOf(missingName)
+      ? sameFile[0]
+      : undefined
+  return mode === 'Alternative quantization' && sameModel.length === 1
+    ? sameModel[0]
+    : undefined
 }

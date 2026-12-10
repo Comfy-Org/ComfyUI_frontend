@@ -27,6 +27,7 @@ import {
   scanNodeModelCandidates,
   verifyAssetSupportedCandidates
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
+import { announceAutomaticReplacements } from '@/platform/workflowErrors/missingModel/announceAutomaticReplacements'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import {
@@ -232,6 +233,7 @@ function scanSingleNodeModelsAndTypes(
     (nodeType) => useModelToNodeStore().getCategoryForNodeType(nodeType),
     cloudReleaseModelOptions()
   )
+  announceAutomaticReplacements(modelCandidates)
   const confirmedModels = modelCandidates.filter((c) => c.isMissing === true)
   if (confirmedModels.length) {
     useMissingModelStore().addMissingModels(confirmedModels)
@@ -359,6 +361,7 @@ async function verifyAndAddPendingModels(
           ownersAtScan.get(candidate)
         ) && isModelCandidateStillMissingAndActive(candidate)
     )
+    announceAutomaticReplacements(pending)
     if (verified.length) useMissingModelStore().addMissingModels(verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] model verification failed:', error)

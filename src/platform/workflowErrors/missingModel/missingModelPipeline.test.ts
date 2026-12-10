@@ -921,6 +921,43 @@ describe('missingModelPipeline', () => {
       }
     )
 
+    it('announces models that deferred verification replaced automatically', async () => {
+      const candidate: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        name: 'flux1-dev-fp8.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      mockHandles.state.enrichedCandidates = [candidate]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async () => {
+          Object.assign(candidate, {
+            isMissing: false,
+            name: 'flux1-dev-bf16.safetensors',
+            rewrittenFrom: 'flux1-dev-fp8.safetensors',
+            replacedAutomatically: true
+          })
+        }
+      )
+
+      const { surfaced } = await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+      await surfaced
+
+      expect(useToast().info).toHaveBeenCalledWith(
+        t('toastMessages.missingModelsReplaced', 1),
+        {
+          description: 'flux1-dev-fp8.safetensors → flux1-dev-bf16.safetensors'
+        }
+      )
+    })
+
     it('returns confirmed missing models and caches pending warning candidates', async () => {
       const confirmedCandidate = {
         nodeType: 'CheckpointLoaderSimple',

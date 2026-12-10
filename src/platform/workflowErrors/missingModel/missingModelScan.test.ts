@@ -21,6 +21,7 @@ import type { ReleaseModelOptions } from '@/platform/workflowErrors/missingModel
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
@@ -371,6 +372,52 @@ describe('scanNodeModelCandidates', () => {
       })
     }
   )
+
+  it.for([
+    { mode: undefined, value: 'flux/flux1-dev.safetensors', missing: true },
+    { mode: 'Never', value: 'flux/flux1-dev.safetensors', missing: true },
+    { mode: 'Exact name', value: 'flux1-dev.safetensors', missing: false }
+  ] as const)(
+    'with automatic replacement $mode, leaves the widget at $value',
+    ({ mode, value, missing }) => {
+      useSettingStore().settingValues[
+        'Comfy.ErrorSystem.AutoReplaceMissingModels'
+      ] = mode
+      const graph = makeGraph([])
+      const widget = makeComboWidget(
+        'ckpt_name',
+        'flux/flux1-dev.safetensors',
+        ['flux1-dev.safetensors']
+      )
+      const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
+
+      const [candidate] = scanNodeModelCandidates(graph, node, noAssetSupport)
+
+      expect(widget.value).toBe(value)
+      expect(candidate.isMissing).toBe(missing)
+    }
+  )
+
+  it('marks a setting-driven replacement for announcement', () => {
+    useSettingStore().settingValues[
+      'Comfy.ErrorSystem.AutoReplaceMissingModels'
+    ] = 'Alternative quantization'
+    const graph = makeGraph([])
+    const node = makeNode(1, 'UNETLoader', [
+      makeComboWidget('unet_name', 'flux1-dev-fp8.safetensors', [
+        'flux1-dev-bf16.safetensors'
+      ])
+    ])
+
+    const [candidate] = scanNodeModelCandidates(graph, node, noAssetSupport)
+
+    expect(candidate).toMatchObject({
+      name: 'flux1-dev-bf16.safetensors',
+      rewrittenFrom: 'flux1-dev-fp8.safetensors',
+      replacedAutomatically: true,
+      isMissing: false
+    })
+  })
 
   it('returns empty array for node with no widgets', () => {
     const graph = makeGraph([])
