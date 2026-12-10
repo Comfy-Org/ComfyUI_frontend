@@ -891,13 +891,19 @@ function autogrow(template: {
   ]
 }
 
-function testNodeDef(
-  name: string,
-  displayName: string,
-  required: ChildInputs,
-  output: string[],
-  outputName: string[] = [...output]
-): ComfyNodeDefV1 {
+function testNodeDef({
+  name,
+  displayName,
+  required,
+  output,
+  outputName = [...output]
+}: {
+  name: string
+  displayName: string
+  required: ChildInputs
+  output: string[]
+  outputName?: string[]
+}): ComfyNodeDefV1 {
   return {
     name,
     display_name: displayName,
@@ -916,19 +922,19 @@ function testNodeDef(
  * option lays out a `width` child, and whose other option lays out a
  * `multiplier` child instead.
  */
-const resizeNodeDef = testNodeDef(
-  RESIZE_NODE_TYPE,
-  'Resize Image Mask',
-  {
+const resizeNodeDef = testNodeDef({
+  name: RESIZE_NODE_TYPE,
+  displayName: 'Resize Image Mask',
+  required: {
     image: ['IMAGE', {}],
     resize_type: dynamicCombo({
       defaultOption: ['scale dimensions', { width: ['INT', {}] }],
       remainingOptions: [['scale by multiplier', { multiplier: ['FLOAT', {}] }]]
     })
   },
-  ['IMAGE'],
-  ['resized']
-)
+  output: ['IMAGE'],
+  outputName: ['resized']
+})
 
 /**
  * The node saved on `scale by multiplier`, so its serialized inputs carry
@@ -1029,10 +1035,10 @@ const REFERENCE_NODE_TYPE = 'test/AutogrowInsideCombo'
  * are named `model.reference_images.<ordinal>` and its registry key is
  * `model.reference_images`.
  */
-const referenceNodeDef = testNodeDef(
-  REFERENCE_NODE_TYPE,
-  'Autogrow Inside Combo',
-  {
+const referenceNodeDef = testNodeDef({
+  name: REFERENCE_NODE_TYPE,
+  displayName: 'Autogrow Inside Combo',
+  required: {
     model: dynamicCombo({
       defaultOption: [
         'Seedance',
@@ -1047,8 +1053,8 @@ const referenceNodeDef = testNodeDef(
       ]
     })
   },
-  ['VIDEO']
-)
+  output: ['VIDEO']
+})
 
 describe('Autogrow nested inside a group widget (FE-258)', () => {
   beforeEach(async () => {
@@ -1088,10 +1094,10 @@ const GROWN_NODE_TYPE = 'test/AutogrowBeforeOrdinaryChild'
  * group is followed by an ordinary child input. Reloading such a node replays
  * both links, and the group grows a slot while doing so.
  */
-const grownNodeDef = testNodeDef(
-  GROWN_NODE_TYPE,
-  'Autogrow Before Ordinary Child',
-  {
+const grownNodeDef = testNodeDef({
+  name: GROWN_NODE_TYPE,
+  displayName: 'Autogrow Before Ordinary Child',
+  required: {
     model: dynamicCombo({
       defaultOption: [
         'gpt-image-1',
@@ -1107,8 +1113,8 @@ const grownNodeDef = testNodeDef(
       ]
     })
   },
-  ['IMAGE']
-)
+  output: ['IMAGE']
+})
 
 class ImageMaskSourceNode extends LGraphNode {
   constructor(title?: string) {
