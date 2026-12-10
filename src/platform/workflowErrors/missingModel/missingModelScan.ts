@@ -48,7 +48,7 @@ type CandidateVerification = Pick<
   MissingModelCandidate,
   'isMissing' | 'replacements'
 > &
-  Partial<Pick<MissingModelCandidate, 'name'>>
+  Partial<Pick<MissingModelCandidate, 'name' | 'rewrittenFrom'>>
 
 type DeferredVerification = (
   signal?: AbortSignal
@@ -415,7 +415,7 @@ function scanComboWidget(
     )
     if (separatorMatch) {
       target.valueWidget.value = separatorMatch
-      return { isMissing: false, name: separatorMatch }
+      return { isMissing: false, name: separatorMatch, rewrittenFrom: value }
     }
     const replacements = findModelReplacements(value, options)
     return replacements.length

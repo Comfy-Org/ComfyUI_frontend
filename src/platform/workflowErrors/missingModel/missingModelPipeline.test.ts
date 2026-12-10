@@ -878,6 +878,49 @@ describe('missingModelPipeline', () => {
       )
     })
 
+    it.for([
+      { verification: 'immediate', pending: false },
+      { verification: 'deferred', pending: true }
+    ])(
+      'captures the workflow when $verification verification rewrote a model value',
+      async ({ pending }) => {
+        const candidate: MissingModelCandidate = {
+          nodeId: createNodeExecutionId([1]),
+          nodeType: 'CheckpointLoaderSimple',
+          widgetName: 'ckpt_name',
+          name: 'SDXL\\model.safetensors',
+          isAssetSupported: false,
+          isMissing: pending ? undefined : false,
+          ...(!pending && { rewrittenFrom: 'SDXL/model.safetensors' })
+        }
+        mockHandles.state.enrichedCandidates = [candidate]
+        mockHandles.hasPendingVerification.mockReturnValue(pending)
+        mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+          async () => {
+            Object.assign(candidate, {
+              isMissing: false,
+              rewrittenFrom: 'SDXL/model.safetensors'
+            })
+          }
+        )
+        const captureCanvasState = vi.fn()
+        useWorkflowStore().activeWorkflow = fromPartial({
+          activeState: createWorkflowGraphData(),
+          pendingWarnings: null,
+          changeTracker: { captureCanvasState }
+        })
+
+        const { surfaced } = await runMissingModelPipeline({
+          graph: createGraph(),
+          graphData: createWorkflowGraphData(),
+          missingModelStore: useMissingModelStore()
+        })
+        await surfaced
+
+        expect(captureCanvasState).toHaveBeenCalled()
+      }
+    )
+
     it('returns confirmed missing models and caches pending warning candidates', async () => {
       const confirmedCandidate = {
         nodeType: 'CheckpointLoaderSimple',

@@ -364,7 +364,11 @@ describe('scanNodeModelCandidates', () => {
       const [candidate] = scanNodeModelCandidates(graph, node, noAssetSupport)
 
       expect(widget.value).toBe(listed)
-      expect(candidate).toMatchObject({ name: listed, isMissing: false })
+      expect(candidate).toMatchObject({
+        name: listed,
+        isMissing: false,
+        rewrittenFrom: saved
+      })
     }
   )
 
