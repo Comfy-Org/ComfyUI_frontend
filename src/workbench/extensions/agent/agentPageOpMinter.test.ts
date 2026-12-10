@@ -119,7 +119,7 @@ describe('retainDocOpMinterForPage', () => {
     const openRoots = new Set([backgroundGraph.id, graph.id])
     retainDocOpMinterForPage(
       transport,
-      panelInputs({ isOpenWorkflowRoot: (graphId) => openRoots.has(graphId) })
+      panelInputs({ isOpenWorkflowGraph: (graphId) => openRoots.has(graphId) })
     )
 
     hidden.widgets![0].value = 21
@@ -128,7 +128,7 @@ describe('retainDocOpMinterForPage', () => {
 
     expect(minted).toEqual([])
     expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options?.context)
+      vi.mocked(reportError).mock.calls.map(([, options]) => options.context)
     ).toEqual([expect.objectContaining({ graphId: unknownGraph.id })])
   })
 

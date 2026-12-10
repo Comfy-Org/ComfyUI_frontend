@@ -668,7 +668,7 @@ const {
   canvasMissedDocumentFrames,
   boundRootGraphId,
   visibleWorkflowIdFor,
-  isOpenWorkflowRoot,
+  isOpenWorkflowGraph,
   turnTab,
   turnTabFor: turnTabForOrigin
 } = useAgentWorkflowContext({
@@ -1025,7 +1025,7 @@ const docOpMinter = retainDocOpMinterForPage(docTransport, {
   isTargetActive: () =>
     isBoundWorkflowActive.value && agentUserId.value !== null,
   visibleWorkflowIdFor,
-  isOpenWorkflowRoot,
+  isOpenWorkflowGraph,
   isBoundWorkflow: (workflow) => {
     const bound = boundWorkflowId.value
     return (

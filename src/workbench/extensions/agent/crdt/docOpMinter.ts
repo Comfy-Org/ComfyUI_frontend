@@ -93,13 +93,7 @@ export interface DocOpMinterDeps {
    * switch is loading another workflow into the shared canvas graph.
    */
   boundRootGraphId(): RootGraphId | null
-  /**
-   * Whether `graphId` is the live root graph of an open workflow tab that is
-   * not on the canvas. A background tab keeps its own root graph, so a widget
-   * write there (a seed stepped after generate, an upload result) belongs to
-   * that workflow, not to the bound document. It is not a lost edit: binding
-   * that workflow later seeds its document from its canvas.
-   */
+  /** Whether `graphId` belongs to an open workflow tab that is not on the canvas. */
   isBackgroundWorkflowRoot?(graphId: string): boolean
   /**
    * The bound document's input slot names for a node, in document order, or
