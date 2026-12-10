@@ -1,4 +1,5 @@
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
 import { createApp, defineComponent } from 'vue'
@@ -49,7 +50,10 @@ vi.mock(
 const mockLoadTemplates = vi.fn(async () => true)
 const mockLoadWorkflowTemplate = vi.fn<
   ReturnType<typeof useTemplateWorkflows>['loadWorkflowTemplate']
->(async () => 'loaded')
+>(async (_template, _source, activation) => {
+  activation?.onActivated?.(fromPartial({ instanceId: 'template' }))
+  return 'loaded'
+})
 
 vi.mock<unknown>(
   import('@/platform/workflow/templates/composables/useTemplateWorkflows'),
@@ -137,7 +141,7 @@ describe('useTemplateUrlLoader', () => {
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
       'default',
-      activation
+      expect.objectContaining(activation)
     )
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
@@ -357,9 +361,25 @@ describe('useTemplateUrlLoader', () => {
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
       'default',
-      undefined
+      expect.objectContaining({ onActivated: expect.any(Function) })
     )
     expect(useCanvasStore().linearMode).toBe(true)
+  })
+
+  it('leaves the current workflow mode alone after template input sync', async () => {
+    mockQueryParams = { template: 'flux_simple', mode: 'linear' }
+    mockLoadWorkflowTemplate.mockImplementationOnce(
+      async (_template, _source, activation) => {
+        activation?.onActivated?.(fromPartial({ instanceId: 'template' }))
+        await Promise.resolve()
+        useCanvasStore().linearMode = false
+        return 'loaded'
+      }
+    )
+
+    await useTemplateUrlLoader().loadTemplateFromUrl(true)
+
+    expect(useCanvasStore().linearMode).toBe(false)
   })
 
   it('does not set linear mode when template loading fails', async () => {
@@ -435,7 +455,7 @@ describe('useTemplateUrlLoader', () => {
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
       'default',
-      undefined
+      expect.objectContaining({ onActivated: expect.any(Function) })
     )
     expect(useCanvasStore().linearMode).toBe(true)
   })

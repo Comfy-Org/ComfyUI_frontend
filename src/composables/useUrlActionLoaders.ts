@@ -427,6 +427,7 @@ export function useUrlActionLoaders() {
   }
 
   async function clearLinkedTemplateRetry() {
+    deploymentUrlLoader?.cancelDeploymentRetry()
     const { query: currentQuery, hash } = router.currentRoute.value
     if (
       !isLinkedTemplateRouteCurrent() ||

@@ -63,10 +63,20 @@ export function useTemplateUrlLoader() {
     return router.replace({ query: newQuery, hash: route.hash })
   }
 
-  const applyTemplateMode = (mode: string | undefined) => {
-    if (mode !== 'linear') return
-    useTelemetry()?.trackEnterLinear({ source: 'template_url' })
-    canvasStore.linearMode = true
+  const withTemplateMode = (
+    mode: string | undefined,
+    activation?: TemplateActivationOptions
+  ): TemplateActivationOptions | undefined => {
+    if (mode !== 'linear') return activation
+    return {
+      ...activation,
+      onActivated(workflow) {
+        activation?.onActivated?.(workflow)
+        if (activation?.isCurrent?.() === false) return
+        useTelemetry()?.trackEnterLinear({ source: 'template_url' })
+        canvasStore.linearMode = true
+      }
+    }
   }
 
   /**
@@ -128,12 +138,11 @@ export function useTemplateUrlLoader() {
       const result = await templateWorkflows.loadWorkflowTemplate(
         templateParam,
         sourceParam,
-        activation
+        withTemplateMode(modeParam, activation)
       )
 
       if (result !== 'loaded') return
 
-      applyTemplateMode(modeParam)
       return { id: templateParam, source: sourceParam }
     } catch (error) {
       console.error(

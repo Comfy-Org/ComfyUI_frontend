@@ -84,8 +84,30 @@ export function useDeploymentUrlLoader() {
     useTeamWorkspaceStore()
   )
   const pickStore = useDeploymentPickStore()
-  let retryable = false
-  const hasRetryableDeploymentLink = () => retryable
+  let pendingRetry: { toastId: ReturnType<typeof toast.error> } | undefined
+  const hasRetryableDeploymentLink = () => pendingRetry !== undefined
+
+  function cancelDeploymentRetry() {
+    const retry = pendingRetry
+    pendingRetry = undefined
+    if (retry) toast.dismiss(retry.toastId)
+  }
+
+  function offerDeploymentRetry(isCurrent?: () => boolean) {
+    const retry: NonNullable<typeof pendingRetry> = {
+      toastId: toast.error(t('deploymentSwitcher.linkTimedOut'), {
+        duration: 8000,
+        action: {
+          label: t('deploymentSwitcher.reload'),
+          onClick: () => {
+            if (pendingRetry !== retry || isCurrent?.() === false) return
+            window.location.reload()
+          }
+        }
+      })
+    }
+    pendingRetry = retry
+  }
 
   /** Strips the given params, keeping the rest, and clears their stashes.
    * Must complete before a pick reloads the page, or the reload would run
@@ -161,14 +183,7 @@ export function useDeploymentUrlLoader() {
     if (outcome.kind === 'superseded' || isCurrent?.() === false) return false
 
     if (outcome.kind === 'timedOut') {
-      retryable = true
-      toast.error(t('deploymentSwitcher.linkTimedOut'), {
-        duration: 8000,
-        action: {
-          label: t('deploymentSwitcher.reload'),
-          onClick: () => window.location.reload()
-        }
-      })
+      offerDeploymentRetry(isCurrent)
       return false
     }
     await clearLink()
@@ -189,7 +204,7 @@ export function useDeploymentUrlLoader() {
     isCurrent?: () => boolean
   ): Promise<boolean> {
     if (isCurrent?.() === false) return false
-    retryable = false
+    cancelDeploymentRetry()
     const query = linkQuery(route.query)
     const switchedTo = takeSwitchTarget()
     if (!('deployment' in query)) return false
@@ -209,6 +224,7 @@ export function useDeploymentUrlLoader() {
 
   return {
     loadDeploymentFromUrl,
-    hasRetryableDeploymentLink
+    hasRetryableDeploymentLink,
+    cancelDeploymentRetry
   }
 }

@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   loadDeployment: vi.fn(async (): Promise<boolean> => false),
   hasRetryableDeploymentLink: vi.fn(() => false),
+  cancelDeploymentRetry: vi.fn(),
   loadWorkspace: vi.fn(async (): Promise<boolean | undefined> => undefined),
   loadInvite: vi.fn(async () => undefined),
   loadCreateWorkspace: vi.fn(async () => undefined),
@@ -169,7 +170,8 @@ describe('useUrlActionLoaders', () => {
     mocks.hasRetryableDeploymentLink.mockReturnValue(false)
     mocks.useDeployment.mockImplementation(() => ({
       loadDeploymentFromUrl: mocks.loadDeployment,
-      hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink
+      hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink,
+      cancelDeploymentRetry: mocks.cancelDeploymentRetry
     }))
     mocks.useWorkspace.mockImplementation(() => ({
       loadWorkspaceFromUrl: mocks.loadWorkspace
@@ -330,6 +332,8 @@ describe('useUrlActionLoaders', () => {
 
       expect(isLinkedTemplateRouteCurrent()).toBe(!changedParam)
       await clearLinkedTemplateRetry()
+
+      expect(mocks.cancelDeploymentRetry).toHaveBeenCalledOnce()
 
       expect(router.currentRoute.value.query).toEqual(
         changedParam ? currentQuery : { unrelated: 'keep' }

@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { createToastId } from '@/types/toastId'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
 import { useDeploymentUrlLoader as createDeploymentUrlLoader } from './useDeploymentUrlLoader'
@@ -236,6 +237,44 @@ describe('useDeploymentUrlLoader', () => {
         action: expect.objectContaining({ label: 'Reload' })
       })
     )
+  })
+
+  it('does not reload from the timeout toast after launch ownership changes', async () => {
+    mockRouteQuery.value = { workspace: 'ws-1', deployment: 'standard' }
+    vi.mocked(useDeploymentPickStore().pickFromLink).mockResolvedValue({
+      kind: 'timedOut'
+    })
+    const isCurrent = vi.fn(() => true)
+    const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
+
+    await useDeploymentUrlLoader().loadDeploymentFromUrl(isCurrent)
+    const toastCall = vi.mocked(useToast().error).mock.calls.at(-1)
+    isCurrent.mockReturnValue(false)
+    await toastCall?.[1]?.action?.onClick()
+
+    expect(toastCall?.[1]?.action).toBeDefined()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('dismisses the retry toast and invalidates its action when the launch is abandoned', async () => {
+    mockRouteQuery.value = { workspace: 'ws-1', deployment: 'standard' }
+    vi.mocked(useDeploymentPickStore().pickFromLink).mockResolvedValue({
+      kind: 'timedOut'
+    })
+    const toastId = createToastId()
+    vi.mocked(useToast().error).mockReturnValueOnce(toastId)
+    const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
+    const loader = useDeploymentUrlLoader()
+
+    await loader.loadDeploymentFromUrl()
+    const toastCall = vi.mocked(useToast().error).mock.calls.at(-1)
+    loader.cancelDeploymentRetry()
+    await toastCall?.[1]?.action?.onClick()
+
+    expect(toastCall?.[1]?.action).toBeDefined()
+    expect(useToast().dismiss).toHaveBeenCalledExactlyOnceWith(toastId)
+    expect(loader.hasRetryableDeploymentLink()).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('switches workspace for deployment=standard, then picks Comfy Cloud', async () => {
