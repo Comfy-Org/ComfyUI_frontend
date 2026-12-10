@@ -9,7 +9,14 @@ import type {
   TriagedNode
 } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import type { Row, Section } from '@e2e/reporters/nodes2Acceptance/report'
-import type { Priority } from '@e2e/reporters/nodes2Acceptance/requirements'
+import {
+  SKIP_LABELS,
+  skipLabelOf
+} from '@e2e/reporters/nodes2Acceptance/requirements'
+import type {
+  Priority,
+  SkipLabel
+} from '@e2e/reporters/nodes2Acceptance/requirements'
 
 type Outcome = 'PASS' | 'FAIL' | 'NO RESULT' | 'SKIP'
 
@@ -20,6 +27,7 @@ interface Item {
   note?: string
   priority?: Priority
   outcome: Outcome
+  skippedAs?: SkipLabel
   blocks: boolean
   detail: string
   ticket?: string
@@ -87,6 +95,7 @@ function rowItem(section: string, row: Row): Item[] {
       text: row.description,
       priority: priority ?? 'TBD',
       outcome,
+      skippedAs: punted && outcome === 'SKIP' ? skipLabelOf(punted) : undefined,
       blocks:
         outcome !== 'PASS' && outcome !== 'SKIP' && (required || customNode),
       detail:
@@ -137,6 +146,8 @@ function knownBrokenItem(
   const reasons = [
     ...new Set(entries.flatMap((entry) => (entry.punted ? [entry.punted] : [])))
   ]
+  const skippedAs =
+    outcome === 'SKIP' && reasons.length ? skipLabelOf(reasons[0]) : undefined
   const detail = {
     PASS: `Fixed: ${summaries.join(' ')}`,
     FAIL: [...new Set(stillBroken.map((entry) => entry.summary))].join(' '),
@@ -154,6 +165,7 @@ function knownBrokenItem(
     text: type,
     note: usersNote(triaged?.node.cloudUsers),
     outcome,
+    skippedAs,
     blocks: outcome === 'FAIL' || outcome === 'NO RESULT',
     detail,
     ticket: tickets.join(', ') || undefined,
@@ -453,6 +465,14 @@ ${table}`
 ${table}`
 }
 
+function skipsHtml(items: Item[]) {
+  const counts = SKIP_LABELS.map(
+    (label) =>
+      `${items.filter((item) => item.skippedAs === label).length} ${label}`
+  )
+  return `<p>Skipped: ${escapeHtml(counts.join(', '))}.</p>`
+}
+
 const notCountedRow = (category: string) =>
   `<tr class="not-counted"><td>${escapeHtml(category)}</td><td colspan="5">Not counted: unreliable this run</td></tr>`
 
@@ -539,6 +559,7 @@ figcaption { font-size: 10pt; color: #555; }
 ${allCategories.map((entry) => (unreliable.has(entry.category) ? notCountedRow(entry.category) : totalsRow(entry))).join('\n')}
 <tr class="overall">${totalsRow(overall).slice(4)}
 </table>
+${skipsHtml(items.filter((item) => !unreliable.has(item.category)))}
 <p>The categories are those of the <a href="https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8">acceptance criteria page</a>. Each pack lists its feature tests and then its node types the layout survey found broken, with Litegraph and Nodes 2.0 screenshots; a fixed node shows PASS and a node the team accepts shows SKIP. The input and performance categories list every required (MUST or SHOULD) criterion and any other test that fails. Criteria the team removed or exempted under the GTM gate are not counted.</p>
 ${issuesHtml(items)}
 ${CATEGORY_ORDER.map((category) =>

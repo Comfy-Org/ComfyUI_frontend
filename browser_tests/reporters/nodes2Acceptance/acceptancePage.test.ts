@@ -140,6 +140,13 @@ describe('acceptanceItems', () => {
       broken({ punted: "WON'T FIX: minor" }),
       'SKIP',
       false
+    ],
+    [
+      'left for kijai to fix',
+      true,
+      broken({ punted: 'KIJAI WILL FIX: kijai ships it' }),
+      'SKIP',
+      false
     ]
   ] as const)(
     'keeps a known broken node on the page when it is %s',
@@ -272,6 +279,31 @@ describe('renderAcceptance', () => {
     )
     expect(html).toMatch(/<tr id="NC-03" class="">[\s\S]*?PASS/)
     expect(html).toContain('Cause: <a href="#NC-01">NC-01</a>')
+  })
+
+  it("counts KIJAI WILL FIX skips apart from WON'T FIX ones, and fails any other unmet row", () => {
+    const entry = broken({ punted: 'KIJAI WILL FIX: kijai ships it' })
+    const html = renderAcceptance(
+      [
+        section(PACKS, [
+          row('fail', { text: 'won’t fix', punted: "WON'T FIX: minor" }),
+          row('fail', {
+            text: 'kijai will fix',
+            punted: 'KIJAI WILL FIX: kijai ships it'
+          }),
+          row('fail', { text: 'still to do', priority: 'NICE' })
+        ])
+      ],
+      [nodeRun(true, [entry])],
+      [entry],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toContain("Skipped: 1 WON'T FIX, 2 KIJAI WILL FIX.")
+    expect(html).toMatch(
+      /<tr class="overall"><td>All tests<\/td><td>4<\/td><td class="pass">0<\/td><td class="fail">1<\/td><td>0<\/td><td>3<\/td>/
+    )
   })
 
   it('leaves a category marked unreliable out of the totals and the verdict, and says why', () => {

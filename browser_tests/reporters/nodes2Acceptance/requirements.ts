@@ -6,10 +6,26 @@ export interface TestRef {
 
 export type Priority = 'MUST' | 'SHOULD' | 'NICE' | 'TBD'
 
-export const WONT_FIX = "WON'T FIX: "
+const WONT_FIX = "WON'T FIX"
+const KIJAI_WILL_FIX = 'KIJAI WILL FIX'
 
 /** A decision not to fix: "WON'T FIX: <reason> (<who decided>, <date>)". */
-export type WontFix = `${typeof WONT_FIX}${string}`
+type WontFix = `${typeof WONT_FIX}: ${string}`
+
+/** A fix kijai ships in KJNodes: "KIJAI WILL FIX: <reason> (<who decided>, <date>)". */
+type KijaiWillFix = `${typeof KIJAI_WILL_FIX}: ${string}`
+
+export type Punted = WontFix | KijaiWillFix
+
+export const SKIP_LABELS = [WONT_FIX, KIJAI_WILL_FIX] as const
+
+export type SkipLabel = (typeof SKIP_LABELS)[number]
+
+export const skipLabelOf = (reason: string): SkipLabel | undefined =>
+  SKIP_LABELS.find((label) => reason.startsWith(`${label}: `))
+
+export const isPunted = (reason: unknown): reason is Punted =>
+  typeof reason === 'string' && skipLabelOf(reason) !== undefined
 
 export interface Requirement {
   group: string
@@ -20,7 +36,7 @@ export interface Requirement {
   priority?: Priority
   ticket?: string
   notGating?: string
-  punted?: WontFix
+  punted?: Punted
   nodeTypes?: string[]
   causes?: string[]
 }
@@ -853,6 +869,7 @@ const PACKS: Requirement[] = [
     nodeTypes: ['BlockifyMask'],
     priority: 'SHOULD',
     ticket: 'FRONT-4446',
+    punted: 'KIJAI WILL FIX: kijai ships the fix in KJNodes (Ben, 10 Dec)',
     tests: [t('clicking the centre of the help "?" opens the node description')]
   },
   {

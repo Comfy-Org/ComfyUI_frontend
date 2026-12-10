@@ -199,18 +199,23 @@ describe('readBaseline', () => {
     ).toThrow('Invalid baseline entries')
   })
 
-  it('rejects a skip that is not a decision not to fix', () => {
-    expect(
-      readBaseline({
-        entries: [entry({ punted: "WON'T FIX: minor (Ben, 1 Dec)" })]
-      })
-    ).toEqual([entry({ punted: "WON'T FIX: minor (Ben, 1 Dec)" })])
-    expect(() =>
-      readBaseline({
-        entries: [{ ...entry(), punted: 'fixed by the upstream patch' }]
-      })
-    ).toThrow('Invalid baseline entries')
+  it.for([
+    "WON'T FIX: minor (Ben, 1 Dec)",
+    'KIJAI WILL FIX: kijai ships the fix (Ben, 10 Dec)'
+  ] as const)('accepts the skip %s', (punted) => {
+    expect(readBaseline({ entries: [entry({ punted })] })).toEqual([
+      entry({ punted })
+    ])
   })
+
+  it.for(['fixed by the upstream patch', 'KIJAI WILL FIX someday'])(
+    'rejects the skip %s, which is neither label',
+    (punted) => {
+      expect(() => readBaseline({ entries: [{ ...entry(), punted }] })).toThrow(
+        'Invalid baseline entries'
+      )
+    }
+  )
 })
 
 describe('surveyTotals', () => {
