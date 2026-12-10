@@ -751,6 +751,14 @@ describe('pack swaps', () => {
       entries: { mxSlider: [deprecated] }
     },
     {
+      case: 'the entry naming the stand-in is not a compatibility entry',
+      entries: {
+        mxSlider: [
+          { ...compatibility, kind: 'equivalent' } satisfies NodeReplacement
+        ]
+      }
+    },
+    {
       case: 'the entry names no pack',
       entries: { mxSlider: [{ ...compatibility, old_pack: undefined }] }
     },
