@@ -8,6 +8,7 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import type { AgentTurnReceipt } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import type { GateHoldSnapshot } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentOpenChatsStore } from '@/workbench/extensions/agent/stores/agent/agentOpenChatsStore'
 
@@ -294,12 +295,20 @@ describe('useAgentTurnDispatch', () => {
       const { dispatch, session, composerStore, withdrawSubmission } = setup({
         held: true
       })
-      const snapshot = { text: 'held' }
+      const snapshot: GateHoldSnapshot = {
+        prompt: { text: 'held', references: [] },
+        attachments: [],
+        nodes: [],
+        targetInstanceId: 'tab-a',
+        promptOrigin: 'typed',
+        starterPrompt: null
+      }
       vi.spyOn(composerStore, 'cancelGateHold').mockReturnValue({
+        id: 1,
         clientMessageId: 'send-1',
         snapshot,
         revision: 3
-      } as never)
+      })
 
       dispatch.stop('button')
 

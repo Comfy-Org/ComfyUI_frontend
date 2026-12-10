@@ -108,9 +108,8 @@ function pendingSendTurnOrigin(
 }
 
 /**
- * Owns the Agent turn-dispatch transaction and the approval and stop commands
- * around `useAgentSession`: captured origin and selection, pending chat-version
- * and send-telemetry bookkeeping, acceptance cleanup, and run-approval timing.
+ * Sends, retries and stops Agent turns and answers run approvals on top of
+ * `useAgentSession`.
  */
 export function useAgentTurnDispatch({
   session,
