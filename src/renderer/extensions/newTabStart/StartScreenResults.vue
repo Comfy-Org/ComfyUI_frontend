@@ -25,9 +25,9 @@
       :aria-busy="isPending"
       class="flex min-h-0 flex-col"
     >
-      <div v-if="!isPending" class="flex min-h-0 flex-col overflow-y-auto">
+      <div v-if="showRows" class="flex min-h-0 flex-col overflow-y-auto">
         <div
-          v-if="results.recent.length"
+          v-if="hasRecent"
           role="group"
           :aria-labelledby="RECENT_LABEL_ID"
           class="flex flex-col"
@@ -56,21 +56,12 @@
           </StartScreenResultRow>
         </div>
         <div
-          v-if="results.templates.length"
+          v-if="hasTemplates"
           role="group"
           :aria-labelledby="TEMPLATES_LABEL_ID"
           class="flex flex-col"
         >
-          <div
-            :id="TEMPLATES_LABEL_ID"
-            :class="
-              cn(
-                MENU_GROUP_LABEL,
-                'pr-2 pb-1.5 pl-1.5',
-                results.recent.length ? 'pt-5' : 'pt-2'
-              )
-            "
-          >
+          <div :id="TEMPLATES_LABEL_ID" :class="templatesHeadingClass">
             {{ t('newTabStart.templates') }}
           </div>
           <StartScreenTemplateResult
@@ -85,7 +76,7 @@
           />
         </div>
       </div>
-      <template v-if="!isPending && canAskAgent">
+      <template v-if="showAgentRow">
         <div class="my-1 h-px shrink-0 bg-border" aria-hidden="true" />
         <StartScreenResultRow
           plain
@@ -167,8 +158,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const hasRows = computed(
-  () => results.recent.length > 0 || results.templates.length > 0
+const hasRecent = computed(() => results.recent.length > 0)
+const hasTemplates = computed(() => results.templates.length > 0)
+const hasRows = computed(() => hasRecent.value || hasTemplates.value)
+const showRows = computed(() => !isPending && hasRows.value)
+const showAgentRow = computed(() => !isPending && canAskAgent)
+const templatesHeadingClass = computed(() =>
+  cn(MENU_GROUP_LABEL, 'pr-2 pb-1.5 pl-1.5', hasRecent.value ? 'pt-5' : 'pt-2')
 )
 
 function optionIdFor(target: StartScreenTarget): string {

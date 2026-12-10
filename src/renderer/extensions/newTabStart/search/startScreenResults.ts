@@ -41,9 +41,10 @@ export function groupStartScreenResults({
     templates: templateRows,
     targets: [
       ...recentRows.map((row): StartScreenTarget => ({ kind: 'recent', row })),
-      ...templateRows.map(
-        (template): StartScreenTarget => ({ kind: 'template', template })
-      ),
+      ...templateRows.map((template): StartScreenTarget => ({
+        kind: 'template',
+        template
+      })),
       ...(canAskAgent ? [{ kind: 'agent' } as const] : [])
     ]
   }
