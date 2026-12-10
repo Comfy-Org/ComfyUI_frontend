@@ -905,10 +905,10 @@ describe('useQueueStore', () => {
 
     it.for([
       {
-        name: 'local removal',
+        name: 'local 404',
         clearSucceeded: true,
         detailStatus: 404,
-        cancelled: true
+        cancelled: false
       },
       {
         clearSucceeded: true,
@@ -1004,6 +1004,9 @@ describe('useQueueStore', () => {
           )
         } else {
           await settle()
+          if (clearSucceeded && detailStatus === 404 && !isCloud) {
+            await vi.advanceTimersByTimeAsync(120_000)
+          }
           expect(emit).toHaveBeenCalledTimes(1)
         }
       }
@@ -1017,7 +1020,7 @@ describe('useQueueStore', () => {
       attempt.accept(promptId)
       onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
       vi.mocked(api.clearItems).mockResolvedValue(true)
-      vi.mocked(api.getJobStatus).mockResolvedValue('not_found')
+      vi.mocked(api.getJobStatus).mockResolvedValue('cancelled')
 
       let resolveQueue!: QueueResolver
       vi.mocked(api.getQueue).mockImplementationOnce(
@@ -1041,6 +1044,62 @@ describe('useQueueStore', () => {
         resolveQueue({ Running: [], Pending: [] })
         await refresh
       }
+    })
+
+    it('checks a removed Run after its acknowledgement arrives', async () => {
+      const promptId = 'late-acknowledgement'
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('cloud', emit)
+      attempt.beginSubmission(['save-image'])
+      onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
+      vi.mocked(api.clearItems).mockResolvedValue(true)
+      vi.mocked(api.getJobStatus).mockResolvedValue('cancelled')
+
+      expect(await store.clear(['queue'])).toBe(true)
+      expect(api.getJobStatus).not.toHaveBeenCalled()
+      const laterRun = runImageOutput.start('cloud', vi.fn())
+      laterRun.beginSubmission(['save-image'])
+      laterRun.accept('after-clear')
+      onTestFinished(() =>
+        runImageOutput.observeFailure('after-clear', 'cancelled')
+      )
+      attempt.accept(promptId)
+
+      await vi.waitFor(() =>
+        expect(emit).toHaveBeenLastCalledWith(
+          expect.objectContaining({ phase: 'resolved', outcome: 'cancelled' })
+        )
+      )
+      expect(api.getJobStatus).toHaveBeenCalledOnce()
+      expect(api.getJobStatus).toHaveBeenCalledWith(
+        promptId,
+        expect.any(AbortSignal)
+      )
+    })
+
+    it('keeps listening for completion when history is gone after queue clear', async () => {
+      const promptId = 'completed-run'
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept(promptId)
+      onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
+      vi.mocked(api.clearItems).mockResolvedValue(true)
+      vi.mocked(api.getJobStatus).mockResolvedValue('not_found')
+
+      expect(await store.clear(['queue'])).toBe(true)
+      expect(api.getJobStatus).toHaveBeenCalledWith(
+        promptId,
+        expect.any(AbortSignal)
+      )
+      await settle()
+      expect(emit).toHaveBeenCalledTimes(1)
+      runImageOutput.observeExecutionCompleted(promptId)
+      runImageOutput.recordCachedNodes(promptId, ['save-image'])
+
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ phase: 'resolved', outcome: 'cache_only' })
+      )
     })
 
     it.for([

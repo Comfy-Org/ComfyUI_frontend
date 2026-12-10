@@ -177,19 +177,13 @@ export const useQueueStore = defineStore('queue', () => {
       }
     }
   }
-  async function recordClearedRuns() {
-    const trackedJobs = runImageOutput.getTrackedPromptIds()
-    if (!trackedJobs.length) return
-
-    const signal = createTimeoutSignal(5_000)
-    await Promise.allSettled(
-      trackedJobs.map(async (jobId) => {
-        const status = await api.getJobStatus(jobId, signal)
-        // Local dequeues remove the job. Cloud keeps the terminal record.
-        if (status === 'cancelled' || (!isCloud && status === 'not_found'))
-          runImageOutput.observeFailure(jobId, 'cancelled')
-      })
-    )
+  function recordClearedRuns() {
+    runImageOutput.reconcileQueueClear(async (jobId) => {
+      const status = await api.getJobStatus(jobId, createTimeoutSignal(5_000))
+      if (status === 'cancelled') return status
+      // Local 404 can mean a dequeued job or deleted history.
+      if (!isCloud && status === 'not_found') return 'missing'
+    })
   }
 
   const clear = async (
@@ -204,7 +198,7 @@ export const useQueueStore = defineStore('queue', () => {
     )
     if (results.some(({ type, cleared }) => type === 'queue' && cleared)) {
       useExecutionStore().clearInitializationByJobIds(pendingJobIds)
-      void recordClearedRuns()
+      recordClearedRuns()
     }
     const failed = results.filter(({ cleared }) => !cleared)
     if (failed.length) {

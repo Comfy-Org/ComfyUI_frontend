@@ -10,6 +10,8 @@ const DEADLINE_MS = 120_000
 const MAX_EARLY_PROMPTS = 32
 
 type ExecutionFailure = 'execution_failed' | 'cancelled'
+type QueueClearStatus = 'cancelled' | 'missing' | undefined
+type CheckClearedPrompt = (promptId: string) => void
 type ObservationEvent =
   | { outcome: 'image_visible'; nodeId: string }
   | { outcome: 'cache_recorded'; nodes: ReadonlySet<string> }
@@ -19,6 +21,7 @@ type AcceptedAttempt = {
   hasOutput: (nodeId: string) => boolean
   settle: (observation: Observation) => void
   skip: (nodes: ReadonlySet<string> | undefined) => void
+  markMissingAfterClear: () => void
 }
 type PendingSubmission = {
   kind: 'submitting'
@@ -106,6 +109,24 @@ export function createRunImageOutputTracker() {
   const evictedSkipPrompts = new Set<string>()
   let latestUnidentifiedSkipLossAt = -Infinity
   let pendingAcknowledgements = 0
+  let pendingClear: CheckClearedPrompt | undefined
+
+  function reconcileQueueClear(
+    readStatus: (promptId: string) => Promise<QueueClearStatus>
+  ): void {
+    const check = (promptId: string) => {
+      const attempt = accepted.get(promptId)
+      if (!attempt) return
+      void readStatus(promptId).then((status) => {
+        if (accepted.get(promptId) !== attempt) return
+        if (status === 'cancelled') observeFailure(promptId, 'cancelled')
+        if (status === 'missing') attempt.markMissingAfterClear()
+      })
+    }
+
+    if (pendingAcknowledgements) pendingClear = check
+    for (const promptId of accepted.keys()) check(promptId)
+  }
 
   function admitEarlyObservation(promptId: string, observation: Observation) {
     if (early.size >= MAX_EARLY_PROMPTS) {
@@ -225,6 +246,8 @@ export function createRunImageOutputTracker() {
     } as const
     let state: AttemptState = { kind: 'queued' }
     let executionCompleted = false
+    let missingAfterClear = false
+    let clearAtSubmission: CheckClearedPrompt | undefined
     let timer: number | undefined
 
     function emitStart() {
@@ -247,6 +270,7 @@ export function createRunImageOutputTracker() {
       if (state.kind === 'submitting') pendingSubmissions.delete(state)
       pendingAcknowledgements--
       if (pendingAcknowledgements) return
+      pendingClear = undefined
       early.clear()
       earlySkips.clear()
       evictedSkipPrompts.clear()
@@ -335,7 +359,10 @@ export function createRunImageOutputTracker() {
         hasOutput: (nodeId) =>
           state.kind === 'accepted' && state.saveImageNodeIds.includes(nodeId),
         settle: settleObservation,
-        skip: settleSkippedOutputs
+        skip: settleSkippedOutputs,
+        markMissingAfterClear: () => {
+          missingAfterClear = true
+        }
       })
       notifyTrackingChanged()
       if (!isCloudRun) emitStart()
@@ -343,7 +370,13 @@ export function createRunImageOutputTracker() {
       if (!accepted.has(promptId)) return
       const remaining = DEADLINE_MS - (performance.now() - startedAt)
       if (remaining <= 0) return resolve('timed_out')
-      timer = window.setTimeout(() => resolve('timed_out'), remaining)
+      timer = window.setTimeout(() => {
+        if (missingAfterClear && !executionCompleted) {
+          closeAcceptedAttempt(promptId)
+        } else {
+          resolve('timed_out')
+        }
+      }, remaining)
     }
 
     return {
@@ -355,6 +388,7 @@ export function createRunImageOutputTracker() {
         }
         const at = performance.now()
         const remaining = DEADLINE_MS - (at - startedAt)
+        clearAtSubmission = pendingClear
         pendingAcknowledgements++
         if (remaining <= 0) {
           state = { kind: 'submissionExpired', at, saveImageNodeIds }
@@ -391,6 +425,8 @@ export function createRunImageOutputTracker() {
         const observed = (early.get(promptId) ?? []).filter(
           ({ at }) => at >= submittedAt && at < deadline
         )
+        const checkAfterClear =
+          pendingClear !== clearAtSubmission ? pendingClear : undefined
         releaseSubmission()
         early.delete(promptId)
         earlySkips.delete(promptId)
@@ -398,6 +434,7 @@ export function createRunImageOutputTracker() {
         window.clearTimeout(timer)
         if (!saveImageNodeIds.length) return closeAttempt(promptId)
         registerAcceptance(promptId, saveImageNodeIds, observed)
+        checkAfterClear?.(promptId)
       },
       rejectSubmission() {
         if (state.kind !== 'accepted') resolve('submission_failed')
@@ -552,7 +589,7 @@ export function createRunImageOutputTracker() {
     isSameTrackedImage,
     observeVisibleImage,
     observeExecutionCompleted,
-    getTrackedPromptIds: () => [...accepted.keys()],
+    reconcileQueueClear,
     observeFailure
   }
 }
