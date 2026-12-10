@@ -194,12 +194,17 @@ export async function placeSurveyNode(
   { onSettleCapped, onElapsed }: PlacementNotes = {}
 ): Promise<NodeId | null> {
   const creating = performance.now()
-  for (const page of comfyPage.page.context().pages())
-    if (page !== comfyPage.page) await page.close()
-  await comfyPage.page.keyboard.press('Escape')
-  await pagePopups(comfyPage, true)
-  const viewport = comfyPage.page.viewportSize()!
-  await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
+  try {
+    for (const page of comfyPage.page.context().pages())
+      if (page !== comfyPage.page) await page.close()
+    await comfyPage.page.keyboard.press('Escape')
+    await pagePopups(comfyPage, true)
+    const viewport = comfyPage.page.viewportSize()!
+    await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
+  } catch (error) {
+    onElapsed?.('create', performance.now() - creating)
+    throw error
+  }
   const settleRequests = trackRequests(comfyPage.page)
   try {
     return await addSurveyNode(comfyPage, type)
@@ -1061,7 +1066,7 @@ export async function surveyRenderer(
 interface SurveyTiming {
   type: string
   renderer: SurveyRenderer
-  elapsedMs?: ElapsedMs
+  elapsedMs: ElapsedMs
 }
 
 /**
