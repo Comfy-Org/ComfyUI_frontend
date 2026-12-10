@@ -225,7 +225,7 @@ describe('project workflow delete confirmation dialog', () => {
     expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
   })
 
-  it('keeps showing the 30-day restore line when a rename response omits delete_restorable', async () => {
+  it('omits the 30-day restore line when a rename response omits delete_restorable', async () => {
     const user = userEvent.setup()
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
@@ -253,10 +253,8 @@ describe('project workflow delete confirmation dialog', () => {
       'renamed-banner'
     )
     expect(
-      within(dialog).getByText(
-        "You can contact support to restore it within 30 days. After that, it's permanently deleted."
-      )
-    ).toBeInTheDocument()
+      within(dialog).queryByText(/restore it within 30 days/i)
+    ).not.toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
