@@ -431,6 +431,17 @@ describe('openPlatformWithWorkflow', () => {
       opens: 1
     },
     {
+      when: 'a local build cannot reach into its blank tab',
+      arrange: () => {
+        openWorkflow()
+        vi.stubGlobal('__DISTRIBUTION__', 'localhost')
+        const { wizard } = openedWindow()
+        Object.assign(wizard, { close: vi.fn() })
+        vi.spyOn(window, 'open').mockReturnValue(wizard)
+      },
+      opens: 1
+    },
+    {
       when: 'Desktop hands new tabs to the system browser',
       arrange: () => {
         openWorkflow()

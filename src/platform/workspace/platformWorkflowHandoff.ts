@@ -135,17 +135,21 @@ export function captureOpenWorkflow(): HandedWorkflow | null {
   }
 }
 
-/** A tab at `url` that keeps this one as its opener; outside Cloud it reaches `url` without sending this tab's address as the referrer. */
 function openWizardTab(url: string): Window | null {
   if (__DISTRIBUTION__ === 'cloud') return window.open(url, '_blank')
   const tab = window.open('', '_blank')
   if (!tab || tab.closed) return tab
-  const link = tab.document.createElement('a')
-  link.href = url
-  link.rel = 'noreferrer'
-  tab.document.body.append(link)
-  link.click()
-  return tab
+  try {
+    const link = tab.document.createElement('a')
+    link.href = url
+    link.rel = 'noreferrer'
+    tab.document.body.append(link)
+    link.click()
+    return tab
+  } catch {
+    tab.close()
+    return null
+  }
 }
 
 /** Opens Platform's build wizard with this tab as its opener and hands it the open workflow; false when it opened nothing, so the caller's plain link must do the opening. */
