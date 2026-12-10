@@ -79,7 +79,6 @@ interface OpRecord {
   note: string
 }
 
-/** One widget as persisted: [name, named value, positional value at its slot]. */
 type ReloadWidgetPair = [name: string, named: unknown, positional: unknown]
 
 interface ReloadComparisonNode {
@@ -91,9 +90,6 @@ interface ReloadComparisonGraph {
   nodes: ReloadComparisonNode[]
 }
 
-// Both persisted widget representations, paired in widget order.
-// widgets_values is positional, so only an ordered pairing exposes a value
-// restored into the wrong slot. Deliberately desynced entries drop from both.
 const normalizeReloadGraph = (
   serialized: ISerialisedGraph,
   isMangled: (nodeId: ISerialisedNode['id'], widgetName: string) => boolean
