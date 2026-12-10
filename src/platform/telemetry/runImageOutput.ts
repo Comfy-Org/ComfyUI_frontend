@@ -7,7 +7,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 
 const DEADLINE_MS = 120_000
-const MAX_EARLY_OUTCOMES = 32
+const MAX_EARLY_PROMPTS = 32
 
 type ExecutionFailure = 'execution_failed' | 'cancelled'
 type ObservationEvent =
@@ -20,10 +20,15 @@ type AcceptedAttempt = {
   settle: (observation: Observation) => void
   skip: (nodes: ReadonlySet<string> | undefined) => void
 }
+type PendingSubmission = {
+  kind: 'submitting'
+  at: number
+  saveImageNodeIds: readonly string[]
+}
 type AttemptState =
   | { kind: 'queued' }
   | { kind: 'submittingWithoutImage' }
-  | { kind: 'submitting'; at: number; saveImageNodeIds: readonly string[] }
+  | PendingSubmission
   | {
       kind: 'submissionExpired'
       at: number
@@ -97,11 +102,13 @@ export function createRunImageOutputTracker() {
     { at: number; nodes: ReadonlySet<string> | undefined }
   >()
   const trackingListeners = new Set<(finishedPrompt?: string) => void>()
-  let pendingSubmissions = 0
+  const pendingSubmissions = new Set<PendingSubmission>()
+  const evictedSkipPrompts = new Set<string>()
+  let latestUnidentifiedSkipLossAt = -Infinity
   let pendingAcknowledgements = 0
 
   function admitEarlyObservation(promptId: string, observation: Observation) {
-    if (early.size >= MAX_EARLY_OUTCOMES) {
+    if (early.size >= MAX_EARLY_PROMPTS) {
       const unexposed = [...early].find(
         ([, observations]) =>
           !observations.some(({ outcome }) => outcome === 'image_visible')
@@ -117,23 +124,50 @@ export function createRunImageOutputTracker() {
     early.set(promptId, [observation])
   }
 
+  function isPendingOutputNode(nodeId: string): boolean {
+    for (const { saveImageNodeIds } of pendingSubmissions)
+      if (saveImageNodeIds.includes(nodeId)) return true
+    return false
+  }
+
+  function repeatsEarlyObservation(
+    observations: readonly Observation[],
+    event: ObservationEvent
+  ) {
+    return observations.some((observation) => {
+      if (event.outcome === 'image_visible')
+        return (
+          observation.outcome === 'image_visible' &&
+          observation.nodeId === event.nodeId
+        )
+      return observation.outcome === event.outcome
+    })
+  }
+
   function observe(promptId: string, event: ObservationEvent): void {
     const attempt = accepted.get(promptId)
-    if (!attempt && !pendingSubmissions) return
+    if (!attempt && !pendingSubmissions.size) return
 
     const observation = { ...event, at: performance.now() }
     if (attempt) return attempt.settle(observation)
+    if (event.outcome === 'image_visible' && !isPendingOutputNode(event.nodeId))
+      return
 
     const observations = early.get(promptId)
-    if (observations) {
-      if (observation.outcome === 'cache_recorded') {
-        if (!observations.some(({ outcome }) => outcome === 'cache_recorded'))
-          observations.push(observation)
-      } else if (observations.length < MAX_EARLY_OUTCOMES)
-        observations.push(observation)
-    } else {
-      admitEarlyObservation(promptId, observation)
+    if (!observations) return admitEarlyObservation(promptId, observation)
+    if (!repeatsEarlyObservation(observations, event))
+      observations.push(observation)
+  }
+
+  function evictEarlySkip() {
+    const oldest = earlySkips.keys().next().value
+    if (oldest === undefined) return
+    earlySkips.delete(oldest)
+    if (evictedSkipPrompts.size >= MAX_EARLY_PROMPTS) {
+      evictedSkipPrompts.clear()
+      latestUnidentifiedSkipLossAt = performance.now()
     }
+    evictedSkipPrompts.add(oldest)
   }
 
   function recordSubmissionSkips(promptId: string, nodeErrors: unknown): void {
@@ -141,10 +175,7 @@ export function createRunImageOutputTracker() {
     if (attempt) return attempt.skip(skippedOutputIds(nodeErrors))
     if (!pendingAcknowledgements) return
     const previous = earlySkips.get(promptId)
-    if (!previous && earlySkips.size >= MAX_EARLY_OUTCOMES) {
-      const oldest = earlySkips.keys().next().value
-      if (oldest !== undefined) earlySkips.delete(oldest)
-    }
+    if (!previous && earlySkips.size >= MAX_EARLY_PROMPTS) evictEarlySkip()
     const nodes = skippedOutputIds(nodeErrors)
     earlySkips.set(promptId, {
       at: previous?.at ?? performance.now(),
@@ -173,7 +204,7 @@ export function createRunImageOutputTracker() {
 
   function isTrackedOutputNode(promptId: string, nodeId: string): boolean {
     const attempt = accepted.get(promptId)
-    return attempt ? attempt.hasOutput(nodeId) : pendingSubmissions > 0
+    return attempt ? attempt.hasOutput(nodeId) : isPendingOutputNode(nodeId)
   }
 
   function notifyTrackingChanged(finishedPrompt?: string): void {
@@ -213,17 +244,19 @@ export function createRunImageOutputTracker() {
     }
 
     function releaseSubmission() {
-      if (state.kind === 'submitting') pendingSubmissions--
+      if (state.kind === 'submitting') pendingSubmissions.delete(state)
       pendingAcknowledgements--
       if (pendingAcknowledgements) return
       early.clear()
       earlySkips.clear()
+      evictedSkipPrompts.clear()
+      latestUnidentifiedSkipLossAt = -Infinity
     }
 
     function expireSubmission() {
       if (state.kind !== 'submitting') return
+      pendingSubmissions.delete(state)
       state = { ...state, kind: 'submissionExpired' }
-      pendingSubmissions--
       notifyTrackingChanged()
     }
 
@@ -327,8 +360,8 @@ export function createRunImageOutputTracker() {
           state = { kind: 'submissionExpired', at, saveImageNodeIds }
           return
         }
-        pendingSubmissions++
         state = { kind: 'submitting', at, saveImageNodeIds }
+        pendingSubmissions.add(state)
         timer = window.setTimeout(expireSubmission, remaining)
       },
       accept(promptId, nodeErrors) {
@@ -341,12 +374,18 @@ export function createRunImageOutputTracker() {
           return
         if (!promptId || accepted.has(promptId))
           return resolve('submission_failed')
-        const saveImageNodeIds = acceptedOutputIds(
-          promptId,
-          state.saveImageNodeIds,
-          nodeErrors,
-          state.at
-        )
+        const canDetermineEligibility =
+          !isCloudRun ||
+          (latestUnidentifiedSkipLossAt < state.at &&
+            !evictedSkipPrompts.has(promptId))
+        const saveImageNodeIds = canDetermineEligibility
+          ? acceptedOutputIds(
+              promptId,
+              state.saveImageNodeIds,
+              nodeErrors,
+              state.at
+            )
+          : []
         const submittedAt = state.at
         const deadline = startedAt + DEADLINE_MS
         const observed = (early.get(promptId) ?? []).filter(
@@ -355,6 +394,7 @@ export function createRunImageOutputTracker() {
         releaseSubmission()
         early.delete(promptId)
         earlySkips.delete(promptId)
+        evictedSkipPrompts.delete(promptId)
         window.clearTimeout(timer)
         if (!saveImageNodeIds.length) return closeAttempt(promptId)
         registerAcceptance(promptId, saveImageNodeIds, observed)
@@ -371,7 +411,7 @@ export function createRunImageOutputTracker() {
   ): void {
     if (
       cachedNodes.has(promptId) ||
-      (!accepted.has(promptId) && !pendingSubmissions)
+      (!accepted.has(promptId) && !pendingSubmissions.size)
     )
       return
     observe(promptId, {
@@ -414,7 +454,7 @@ export function createRunImageOutputTracker() {
     if (
       !Array.isArray(sourceImages) ||
       !Array.isArray(mirrorImages) ||
-      (!accepted.size && !pendingSubmissions)
+      (!accepted.size && !pendingSubmissions.size)
     )
       return
     for (const [index, source] of sourceImages.entries()) {
@@ -429,7 +469,7 @@ export function createRunImageOutputTracker() {
     parsed: AugmentedResultItem,
     projected: AugmentedResultItem
   ): void {
-    if (!accepted.size && !pendingSubmissions) return
+    if (!accepted.size && !pendingSubmissions.size) return
     if (
       parsed.mediaType !== 'images' ||
       parsed.type !== 'output' ||

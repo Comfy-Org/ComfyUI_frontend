@@ -172,13 +172,16 @@ function probeImageExposure(
   entry: IntersectionObserverEntry
 ) {
   const document = image.ownerDocument
-  if (!image.closest('.lg-node.pointer-events-none'))
+  if (
+    !image.closest('.lg-node.pointer-events-none') &&
+    !document.querySelector('[data-node-drag-preview]')
+  )
     return hasExposedSample(image, entry)
 
   if (!nodeHitTestStyles) {
     nodeHitTestStyles = new CSSStyleSheet()
     nodeHitTestStyles.replaceSync(
-      '.lg-node.pointer-events-none { pointer-events: auto }'
+      '.lg-node.pointer-events-none, [data-node-drag-preview] { pointer-events: auto }'
     )
   }
   const originalStyles = [...document.adoptedStyleSheets]

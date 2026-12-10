@@ -443,6 +443,71 @@ describe('Run to visible persisted image', () => {
     }
   )
 
+  it.for(['PreviewImage', 'SaveImage'] as const)(
+    'keeps an eligible early output after multiple images from one %s',
+    (otherNode) => {
+      const { tracker, emit, attempt } = setup()
+      const otherIsSave = otherNode === 'SaveImage'
+      attempt.beginSubmission(otherIsSave ? ['1', '2'] : ['1'])
+      tracker.recordCachedNodes('own', [])
+      for (let index = 0; index < 40; index++) {
+        const other = { ...image, filename: `other-${index}.png` }
+        tracker.recordOutput('own', 2, { images: [other] })
+        tracker.observeVisibleImage(other)
+      }
+
+      vi.advanceTimersByTime(30)
+      const own = { ...image }
+      tracker.recordOutput('own', 1, { images: [own] })
+      tracker.observeVisibleImage(own)
+      attempt.accept(
+        'own',
+        otherIsSave ? { '7': { dependent_outputs: ['2'] } } : {}
+      )
+
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'visible', duration_ms: 30 })
+      )
+    }
+  )
+
+  it('keeps timing when only another prompt loses skip evidence', () => {
+    const { tracker, emit, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    for (let index = 0; index < 33; index++)
+      tracker.recordSubmissionSkips(`unrelated-${index}`, {
+        '8': { dependent_outputs: ['2'] }
+      })
+    const own = { ...image }
+    tracker.recordCachedNodes('own', [])
+    tracker.recordOutput('own', 1, { images: [own] })
+    tracker.observeVisibleImage(own)
+    attempt.accept('own')
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible' })
+    )
+  })
+
+  it.for([32, 64])(
+    'omits timing when a pending Run loses its early SaveImage skip among %i other prompts',
+    (otherPrompts) => {
+      const { tracker, emit, attempt } = setup()
+      attempt.beginSubmission(['1'])
+      tracker.recordSubmissionSkips('own', {
+        '7': { dependent_outputs: ['1'] }
+      })
+      for (let index = 0; index < otherPrompts; index++)
+        tracker.recordSubmissionSkips(`unrelated-${index}`, {
+          '8': { dependent_outputs: ['2'] }
+        })
+      attempt.accept('own')
+      vi.advanceTimersByTime(120_000)
+
+      expect(emit).not.toHaveBeenCalled()
+    }
+  )
+
   it('retains an early SaveImage skip after unrelated skip frames fill the buffer', () => {
     const { tracker, emit, attempt } = setup()
     attempt.beginSubmission(['1'])
