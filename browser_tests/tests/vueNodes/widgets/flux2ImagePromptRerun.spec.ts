@@ -24,11 +24,6 @@ const NODE_TITLE = 'Flux.2 Image'
 const PROMPT = 'a glorious spooky duck in a cathedral'
 const RUNNING_STATUS = 'Status: Running\nTime elapsed: 3s (~117s remaining)'
 
-/**
- * Binary WS frame type 3 (`progress_text`) as a backend that advertises
- * `supports_progress_text_metadata` sends it:
- * [u32 type][u32 promptIdLen][promptId][u32 idLen][id][text].
- */
 function progressTextFrame(
   promptId: string,
   nodeId: string,
