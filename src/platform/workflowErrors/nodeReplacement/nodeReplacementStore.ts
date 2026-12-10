@@ -128,6 +128,19 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
       : []
   }
 
+  const compatibilityTypes = computed(
+    () =>
+      new Set(
+        isEnabled.value && settingStore.get('Comfy.VueNodes.Enabled')
+          ? Object.entries(replacements.value)
+              .filter(([, entries]) =>
+                entries.some((entry) => entry.kind === 'compatibility')
+              )
+              .map(([type]) => type)
+          : []
+      )
+  )
+
   function replacementsFor(nodeType: string): NodeReplacement[] {
     if (!isEnabled.value) return []
     return entriesFor(nodeType).filter((entry) => !isPackSwap(entry))
@@ -192,7 +205,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     kind: PackSwapKind
   ): NodeReplacement | null {
     if (!isEnabled.value) return null
-    if (kind === 'compatibility' && !settingStore.get('Comfy.VueNodes.Enabled'))
+    if (kind === 'compatibility' && !compatibilityTypes.value.has(node.type))
       return null
     const candidates = entriesFor(node.type).filter(
       (candidate) => candidate.kind === kind
@@ -210,6 +223,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     replacements,
     isLoaded,
     isEnabled,
+    compatibilityTypes,
     load,
     getInstalledNodeReplacement,
     getInstalledPackSwap,
