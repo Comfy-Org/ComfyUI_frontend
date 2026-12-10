@@ -124,8 +124,8 @@ function toggle(event: Event) {
   toggleMenu(event)
 }
 
-function showItems(items: MenuItem[], event: Event) {
-  menuTitle.value = undefined
+function showItems(items: MenuItem[], event: Event, title?: string) {
+  menuTitle.value = title
   menuItems.value = items
   showMenu(event)
 }
