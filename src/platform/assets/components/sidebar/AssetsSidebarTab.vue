@@ -334,6 +334,7 @@ const marqueePanelRef = computed(() => {
 const {
   downloadAssets,
   deleteAssets,
+  deleteAssetsWithOutcome,
   addWorkflow,
   openWorkflow,
   exportWorkflow,
@@ -531,7 +532,9 @@ async function deleteFromDetails(asset: AssetItem) {
   if (deletingFromDetails.has(asset.id)) return
   deletingFromDetails.add(asset.id)
   try {
-    if (!(await deleteAssets(asset))) return
+    const outcome = await deleteAssetsWithOutcome(asset)
+    if (outcome === 'warning') await refreshAssets()
+    if (outcome !== 'success') return
     assetDetails.leave(asset)
     await currentAssets.value.invalidate([])
     if (isInFolderView.value) {
