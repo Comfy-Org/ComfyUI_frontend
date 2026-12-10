@@ -4,6 +4,7 @@ import { shallowRef } from 'vue'
 const consumedKey = 'workspaceRunEntryConsumed'
 const deploymentKey = 'workspaceRunEntryDeployment'
 const workspaceKey = 'workspaceRunEntryWorkspace'
+const templateKey = 'workspaceRunEntryTemplate'
 const workspaceLaunchTags = [
   ['utm_source', 'comfy_platform'],
   ['utm_medium', 'product'],
@@ -107,20 +108,17 @@ export function createWorkspaceRunEntry() {
       if (state[consumedKey] === true) return
       const launch = readWorkspaceLaunch(url)
       if (!launch) return
+      const template = launch.template ?? recordedTarget(state, templateKey)
       const workspace = launch.workspace ?? recordedTarget(state, workspaceKey)
       const deployment =
         launch.deployment ?? recordedTarget(state, deploymentKey)
-      if (history && (launch.workspace !== null || launch.deployment !== null))
+      if (history && Object.values(launch).some((target) => target !== null))
         writeHistoryState(history, {
+          [templateKey]: template,
           [workspaceKey]: workspace,
           [deploymentKey]: deployment
         })
-      entry.value = {
-        kind: 'pending',
-        template: launch.template,
-        workspace,
-        deployment
-      }
+      entry.value = { kind: 'pending', template, workspace, deployment }
     },
     bind(startup: EditorStartup): boolean {
       if (entry.value.kind === 'abandoned') {
