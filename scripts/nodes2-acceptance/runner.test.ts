@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   writeFileSync
 } from 'node:fs'
 import { resolve } from 'node:path'
@@ -26,6 +27,13 @@ function fixture() {
   const scripts = `${root}/scripts/nodes2-acceptance`
   mkdirSync(scripts, { recursive: true })
   mkdirSync(`${root}/tools/devtools`, { recursive: true })
+  mkdirSync(`${root}/browser_tests/assets/nodes2Acceptance/input`, {
+    recursive: true
+  })
+  writeFileSync(
+    `${root}/browser_tests/assets/nodes2Acceptance/input/seed.png`,
+    'seed'
+  )
   mkdirSync(`${root}/bin`)
   mkdirSync(`${root}/build`)
   copyFileSync(`${source}/run.sh`, `${scripts}/run.sh`)
@@ -130,6 +138,28 @@ describe('acceptance runner', () => {
       .map((line) => line.split('|')[1])
     expect(new Set(ids).size).toBe(2)
     expect(ids.every((id) => id.startsWith('2026-11-26_120000-'))).toBe(true)
+  })
+
+  it('serves every layout shard afresh, shard 1 included after the packs run', async () => {
+    const f = runnerFixture()
+    f.script(
+      `${f.scripts}/serve.sh`,
+      'mkdir -p "$2"; echo 99999999 >"$2/server.pid"; echo "$1 ${2#$FIXTURE/}" >>"$FIXTURE/serves"'
+    )
+    const run = await result(`${f.scripts}/run.sh`, [], {
+      ...f.env,
+      NODES2_ACCEPTANCE_PROJECTS: 'packs layout',
+      NODES2_ACCEPTANCE_LAYOUT_SHARDS: '2'
+    })
+    expect(run.code).toBe(0)
+    expect(readFileSync(`${f.root}/serves`, 'utf8')).toBe(
+      [
+        '18462 work/packs',
+        '18462 work/packs',
+        '18472 work/packs-shard-2',
+        ''
+      ].join('\n')
+    )
   })
 
   it('preserves explicit run and report overrides with a variant', async () => {
@@ -272,6 +302,15 @@ describe('acceptance startup', () => {
     f.script(`${f.root}/bin/curl`, 'exit 0')
     expect((await result(`${f.scripts}/serve.sh`, f.args, f.env)).code).toBe(1)
     expect(unrelated.kill(0)).toBe(true)
+  })
+
+  it('starts the backend from the fixture input files, without earlier uploads', async () => {
+    const f = startupFixture()
+    f.script(`${f.root}/bin/curl`, 'exit 0')
+    mkdirSync(`${f.backend}/input`, { recursive: true })
+    writeFileSync(`${f.backend}/input/Paint_41.png`, 'earlier upload')
+    expect((await result(`${f.scripts}/serve.sh`, f.args, f.env)).code).toBe(0)
+    expect(readdirSync(`${f.backend}/input`)).toEqual(['seed.png'])
   })
 
   it('hands off a live child after successful owned-listener readiness', async () => {

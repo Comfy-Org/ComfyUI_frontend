@@ -22,7 +22,9 @@ if [[ -f $backend/server.pid ]] && kill -0 "$(cat "$backend/server.pid")" 2>/dev
   exit 1
 fi
 
-mkdir -p "$backend"/{custom_nodes,input,output,temp,user}
+mkdir -p "$backend"/{custom_nodes,output,temp,user}
+rm -rf "$backend/input"
+cp -R "$repo_root/browser_tests/assets/nodes2Acceptance/input" "$backend/input"
 rm -rf "$backend/custom_nodes/ComfyUI_devtools"
 cp -R "$repo_root/tools/devtools" "$backend/custom_nodes/ComfyUI_devtools"
 

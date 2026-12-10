@@ -79,6 +79,17 @@ serve() {
   startup_pid=""
 }
 
+stop_server() {
+  local backend=$1 pid kept_pid kept=()
+  pid="$(cat "$backend/server.pid")"
+  kill "$pid" 2>/dev/null || true
+  while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+  for kept_pid in ${servers[@]+"${servers[@]}"}; do
+    [[ $kept_pid == "$pid" ]] || kept+=("$kept_pid")
+  done
+  servers=(${kept[@]+"${kept[@]}"})
+}
+
 run_project() {
   local project=$1 port=$2 backend=$3
   shift 3
@@ -120,7 +131,7 @@ run_layout_shards() {
     local port=$((packs_port + (shard - 1) * 10))
     local backend
     backend="$(shard_backend "$shard")"
-    [[ $shard == 1 ]] || serve "$port" "$backend" "$prod_build" "${packs[@]}"
+    serve "$port" "$backend" "$prod_build" "${packs[@]}"
     LOG_NAME="nodes2-acceptance-layout-$shard" run_project nodes2-acceptance-layout "$port" "$backend" --shard="$shard/$layout_shards" &
     shard_pids+=("$!")
   done
@@ -160,8 +171,11 @@ if wants packs || wants layout; then
     ln -sfn "$(cd "$compat_pack" && pwd)" "$packs_backend/custom_nodes/ComfyCompatibilityNodes"
     packs+=(ComfyCompatibilityNodes)
   fi
-  serve "$packs_port" "$packs_backend" "$prod_build" "${packs[@]}"
-  if wants packs; then run_project nodes2-acceptance-packs "$packs_port" "$packs_backend" || status=$?; fi
+  if wants packs; then
+    serve "$packs_port" "$packs_backend" "$prod_build" "${packs[@]}"
+    run_project nodes2-acceptance-packs "$packs_port" "$packs_backend" || status=$?
+    stop_server "$packs_backend"
+  fi
   if wants layout; then run_layout_shards; fi
 fi
 if [[ -n $inputs_pid ]]; then wait "$inputs_pid" || status=$?; fi

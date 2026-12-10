@@ -105,7 +105,7 @@ PLAYWRIGHT_TEST_URL=http://127.0.0.1:18462 PLAYWRIGHT_SETUP_API_URL=http://127.0
   --reporter=line,./browser_tests/reporters/nodes2AcceptanceReporter.ts
 ```
 
-`serve.sh <port> <backend folder> <frontend build> [packs...]` copies `tools/devtools` into the backend and waits for a successful HTTP response from its child process. It rejects occupied ports and live pidfiles without stopping their processes. Failed or interrupted startup stops the child it launched. After successful startup, `kill $(cat <backend folder>/server.pid)` stops that backend. Run one worker per backend.
+`serve.sh <port> <backend folder> <frontend build> [packs...]` copies `tools/devtools` into the backend, replaces its `input` folder with the files in `browser_tests/assets/nodes2Acceptance/input`, and waits for a successful HTTP response from its child process. It rejects occupied ports and live pidfiles without stopping their processes. Failed or interrupted startup stops the child it launched. After successful startup, `kill $(cat <backend folder>/server.pid)` stops that backend. Run one worker per backend. `run.sh` starts every backend this way, so each starts from the same input files whatever earlier runs uploaded; the first layout shard restarts the packs backend once the packs project is done, so it does not see that project's uploads either.
 
 ## Reports
 
