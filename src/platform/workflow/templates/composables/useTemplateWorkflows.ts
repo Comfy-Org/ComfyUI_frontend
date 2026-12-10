@@ -49,7 +49,7 @@ import { prepareTemplateInputs } from '@/platform/workflow/templates/services/te
 
 export type TemplateActivationOptions = Pick<
   NonNullable<Parameters<ComfyApp['loadGraphData']>[4]>,
-  'isReady' | 'isCurrent' | 'onActivated'
+  'isReady' | 'isCurrent' | 'beforeActivate' | 'onActivated'
 >
 
 type TemplateLoadResult = 'loaded' | 'graph-failed' | 'not-started'

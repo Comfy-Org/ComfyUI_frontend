@@ -1200,10 +1200,16 @@ describe('deployment model options at startup', () => {
 
   it.for([
     { bootTarget: 'outgoing', reloading: true, opensTemplate: false },
-    { bootTarget: 'destination', reloading: false, opensTemplate: true }
+    { bootTarget: 'destination', reloading: false, opensTemplate: true },
+    {
+      bootTarget: 'destination',
+      reloading: false,
+      opensTemplate: false,
+      releaseChanged: true
+    }
   ])(
-    'only opens the linked template in the destination editor ($bootTarget)',
-    async ({ bootTarget, reloading, opensTemplate }) => {
+    'only opens the linked template in the destination editor ($bootTarget, release changed: $releaseChanged)',
+    async ({ bootTarget, reloading, opensTemplate, releaseChanged }) => {
       const entry = createWorkspaceRunEntry()
       entry.capture(
         new URL(
@@ -1218,9 +1224,23 @@ describe('deployment model options at startup', () => {
       vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
         entry.canLoadLinkedTemplate
       )
-      useDeploymentPickStore().bootDeployment = fromPartial({
-        deployment_id: bootTarget
+      const store = useDeploymentPickStore()
+      store.bootDeployment = fromPartial({
+        deployment_id: bootTarget,
+        release_id: 'old-release'
       })
+      if (releaseChanged) {
+        store.state = fromPartial({
+          phase: 'ready',
+          pickedDeploymentId: bootTarget,
+          deployments: [
+            fromPartial({
+              deployment_id: bootTarget,
+              release_id: 'new-release'
+            })
+          ]
+        })
+      }
       mocks.runUrlActionLoaders.mockResolvedValueOnce(reloading)
 
       await mountGraphCanvas()
@@ -1229,10 +1249,44 @@ describe('deployment model options at startup', () => {
         opensTemplate ? 1 : 0
       )
       expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
-        reloading ? 0 : 1
+        reloading || releaseChanged ? 0 : 1
       )
     }
   )
+
+  it('retains the linked template when the deployment release changes during download', async () => {
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasLinkedTemplateNavigation',
+      'get'
+    ).mockReturnValue(true)
+    vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockReturnValue(true)
+    const store = useDeploymentPickStore()
+    const boot = fromPartial<NonNullable<typeof store.bootDeployment>>({
+      deployment_id: 'destination',
+      release_id: 'old-release'
+    })
+    store.bootDeployment = boot
+    const showTemplate = vi.fn()
+    mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
+      async (_defer, options) => {
+        store.state = fromPartial({
+          phase: 'ready',
+          pickedDeploymentId: boot.deployment_id,
+          deployments: [{ ...boot, release_id: 'new-release' }]
+        })
+        if (options?.isCurrent?.() === false) return
+        showTemplate()
+        return { id: 'linked', source: 'default' }
+      }
+    )
+
+    await mountGraphCanvas()
+
+    expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledOnce()
+    expect(showTemplate).not.toHaveBeenCalled()
+    expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
+  })
 
   it.for([
     { reloading: true, newer: 'none' },
@@ -1371,9 +1425,9 @@ describe('deployment model options at startup', () => {
     expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
   })
 
-  it.for([false, true])(
+  it.for(['stay', 'during-download', 'after-activation'] as const)(
     'attributes a deferred template only while its activated graph stays current (switch: %s)',
-    async (switchTabs) => {
+    async (tabChoice) => {
       const entry = createWorkspaceRunEntry()
       entry.capture(
         new URL(
@@ -1384,7 +1438,7 @@ describe('deployment model options at startup', () => {
         workspaceRunEntry,
         'hasLinkedTemplateNavigation',
         'get'
-      ).mockReturnValue(true)
+      ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
       vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
         entry.canLoadLinkedTemplate
       )
@@ -1420,6 +1474,13 @@ describe('deployment model options at startup', () => {
       })
       mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
         async (_defer, options) => {
+          if (tabChoice === 'during-download') {
+            const fallback = workflowStore.activeWorkflow
+            workflowStore.activeWorkflow = fromPartial({ instanceId: 'other' })
+            workflowStore.activeWorkflow = fallback
+          }
+          if (options?.isReady?.() === false) return
+          options?.beforeActivate?.()
           const graph = new LGraph()
           const template = fromPartial<LoadedComfyWorkflow>({
             instanceId: 'template',
@@ -1429,7 +1490,7 @@ describe('deployment model options at startup', () => {
           workflowStore.activeWorkflow = template
           options?.onActivated?.(template)
           await Promise.resolve()
-          if (switchTabs) {
+          if (tabChoice === 'after-activation') {
             setRootGraph(new LGraph())
             workflowStore.activeWorkflow = fromPartial({ instanceId: 'other' })
           }
@@ -1441,10 +1502,14 @@ describe('deployment model options at startup', () => {
       await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
 
       expect(workflowStore.activeWorkflow?.instanceId).toBe(
-        switchTabs ? 'other' : 'template'
+        tabChoice === 'stay'
+          ? 'template'
+          : tabChoice === 'after-activation'
+            ? 'other'
+            : 'fallback'
       )
       expect(entry.forRun(workflowStore.activeWorkflow?.instanceId, 0)).toEqual(
-        switchTabs ? undefined : { workspace_target: 'workspace_web' }
+        tabChoice === 'stay' ? { workspace_target: 'workspace_web' } : undefined
       )
     }
   )

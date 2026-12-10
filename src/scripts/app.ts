@@ -1807,6 +1807,7 @@ export class ComfyApp implements IComfyApp {
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
         try {
+          options.beforeActivate?.()
           await useWorkflowService().afterLoadNewGraph(
             workflow,
             configuredGraphData,

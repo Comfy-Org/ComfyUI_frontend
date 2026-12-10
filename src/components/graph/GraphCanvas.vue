@@ -723,6 +723,14 @@ function matchesLinkedTemplateDestination(
   })
 }
 
+function isBootCatalogConfirmed(listed = readListedDeploymentId()) {
+  return (
+    listed !== undefined &&
+    listed === readBootDeploymentId() &&
+    useDeploymentPickStore().changeSinceBoot === null
+  )
+}
+
 async function prepareStartupDeployment(hasLinkedTemplateNavigation: boolean) {
   if (!isCloud) return true
   const bootWaitCompleted = await bootstrapTracer.settle(
@@ -732,8 +740,7 @@ async function prepareStartupDeployment(hasLinkedTemplateNavigation: boolean) {
   if (!disposed && !bootWaitCompleted) showDeploymentLookupToast()
   if (!hasLinkedTemplateNavigation) return bootWaitCompleted
 
-  const listed = readListedDeploymentId()
-  return listed !== undefined && listed === readBootDeploymentId()
+  return isBootCatalogConfirmed()
 }
 
 async function resolveListedDeploymentId(isCurrent: () => boolean) {
@@ -749,7 +756,7 @@ async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
   const listed = reloading
     ? undefined
     : await resolveListedDeploymentId(isCurrent)
-  const matchesBoot = listed !== undefined && listed === readBootDeploymentId()
+  const matchesBoot = isBootCatalogConfirmed(listed)
   return {
     reloading,
     retryOnReload:
@@ -764,17 +771,19 @@ function loadStartupTemplate(
   deploymentConfirmed: boolean,
   activation?: TemplateActivationOptions
 ) {
-  if (
-    hasLinkedTemplateNavigation &&
-    (!deploymentConfirmed ||
-      !matchesLinkedTemplateDestination(readBootDeploymentId()))
-  )
-    return
+  if (!hasLinkedTemplateNavigation)
+    return workflowPersistence.loadTemplateFromUrlIfPresent(false, activation)
 
-  return workflowPersistence.loadTemplateFromUrlIfPresent(
-    hasLinkedTemplateNavigation,
-    activation
-  )
+  const canActivate = () =>
+    isBootCatalogConfirmed() &&
+    matchesLinkedTemplateDestination(readBootDeploymentId())
+  if (!deploymentConfirmed || !canActivate()) return
+
+  return workflowPersistence.loadTemplateFromUrlIfPresent(true, {
+    ...activation,
+    isReady: () => canActivate() && activation?.isReady?.() !== false,
+    isCurrent: () => canActivate() && activation?.isCurrent?.() !== false
+  })
 }
 
 function finishWorkspaceRunEntry(
@@ -794,6 +803,18 @@ function finishWorkspaceRunEntry(
   if (settledWorkspaceEntry) markWorkspaceRunEntryConsumed(window.history)
 }
 
+function needsTemplateCatalogReload(
+  startup: ReturnType<typeof captureStartupWorkflow>
+) {
+  const listed = readListedDeploymentId()
+  return (
+    listed !== undefined &&
+    !isBootCatalogConfirmed(listed) &&
+    isStartupGraphCurrent(startup) &&
+    matchesLinkedTemplateDestination(listed)
+  )
+}
+
 async function loadStartupLinks(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
@@ -806,7 +827,8 @@ async function loadStartupLinks(
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
     const reloading = await runUrlActionLoaders()
     const preserveLinkedTemplate =
-      deferTemplateCleanup && hasRetryableDeploymentLink()
+      deferTemplateCleanup &&
+      (hasRetryableDeploymentLink() || needsTemplateCatalogReload(startup))
     if (
       !reloading &&
       !hasNewerWorkflowLink() &&
@@ -815,7 +837,12 @@ async function loadStartupLinks(
     ) {
       if (deferTemplateCleanup)
         await workflowPersistence.clearTemplateUrlIntent()
-      finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
+      finishWorkspaceRunEntry(
+        startup,
+        deploymentConfirmed &&
+          (!deferTemplateCleanup || isBootCatalogConfirmed()),
+        loadedTemplateId
+      )
     }
     return sharedStatus
   } finally {
@@ -866,13 +893,13 @@ async function loadDeferredLinkedTemplate(
   }
 
   let activatedWorkflow: ReturnType<typeof captureStartupWorkflow> | undefined
-  workspaceRunEntry.trackStartupWorkflow(undefined)
   const template = await loadStartupTemplate(
     true,
     destination.deploymentConfirmed,
     {
       isReady,
       isCurrent,
+      beforeActivate: () => workspaceRunEntry.trackStartupWorkflow(undefined),
       onActivated: (workflow) => {
         activatedWorkflow = captureStartupWorkflow(
           workflow.instanceId,
