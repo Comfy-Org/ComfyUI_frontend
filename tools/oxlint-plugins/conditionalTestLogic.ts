@@ -129,7 +129,11 @@ export const noConditionalTestLogic: Rule = {
       if (!variable || seen.has(variable)) return false
       seen.add(variable)
       const declarator = variable.defs.at(0)?.node
-      if (declarator?.type !== 'VariableDeclarator') return false
+      if (
+        declarator?.type !== 'VariableDeclarator' ||
+        declarator.id.type !== 'Identifier'
+      )
+        return false
       const { init } = declarator
       if (init?.type !== 'CallExpression') return false
       const base = calleeRoot(init.callee)

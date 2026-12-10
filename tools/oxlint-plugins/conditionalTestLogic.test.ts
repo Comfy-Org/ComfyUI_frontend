@@ -68,6 +68,13 @@ function helper(custom) {
   custom('label', () => { if (ready) work() })
 }
 `
+    },
+    {
+      name: 'a member destructured from a fixture',
+      code: `
+const { describe: suite } = test.extend({})
+suite('group', () => { if (flag) work() })
+`
     }
   ],
   invalid: [
