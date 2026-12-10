@@ -46,6 +46,12 @@ import {
   useWorkflowService
 } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import {
+  enableCompatibleSliders,
+  registerCompatibleSlider
+} from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -413,6 +419,27 @@ describe('useWorkflowService', () => {
       ).toHaveBeenCalledWith(['CustomNode1'])
       expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
     })
+
+    it.for([
+      { silent: true, revealPending: false },
+      { silent: false, revealPending: true }
+    ])(
+      'lists compatible replacements, owing a reveal only when not silent (silent: $silent)',
+      ({ silent, revealPending }) => {
+        vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+        enableCompatibleSliders()
+        const Slider = registerCompatibleSlider()
+        const slider = new Slider()
+        app.rootGraph.add(slider)
+        const workflow = createModeTestWorkflow()
+        useWorkflowStore().activeWorkflow = workflow
+
+        useWorkflowService().showPendingWarnings(workflow, { silent })
+
+        expect(useCompatibilityOfferStore().nodes).toEqual([slider])
+        expect(useCompatibilityOfferStore().revealPending).toBe(revealPending)
+      }
+    )
 
     it('should call showErrorOverlay when silent is false and missing nodes exist', () => {
       vi.spyOn(useSettingStore(), 'get').mockImplementation(
@@ -3622,6 +3649,107 @@ describe('useWorkflowService', () => {
         ['CustomNode1'],
         'reopened'
       )
+    })
+
+    it.for([
+      { name: 'background-loaded tab', arrange: () => {} },
+      {
+        name: 'tab whose graph awaits late node types',
+        arrange: (workflow: object) => {
+          const graph = new LGraph()
+          Object.assign(workflow, { graph })
+          graphsAwaitingNodeTypes.add(graph)
+        }
+      }
+    ])(
+      'owes no compatible replacements reveal when a later call reaches a $name activated without a visible load',
+      async ({ arrange }) => {
+        vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+        enableCompatibleSliders()
+        const Slider = registerCompatibleSlider()
+        app.rootGraph.add(new Slider())
+        const workflow = createWorkflow(null, {
+          loadable: true,
+          path: 'workflows/bg.json'
+        })
+        arrange(workflow)
+        const offer = useCompatibilityOfferStore()
+
+        await useWorkflowService().openWorkflow(workflow)
+        expect(workflowStore.isActive(workflow)).toBe(true)
+        expect(offer.nodes).toHaveLength(1)
+        expect(offer.revealPending).toBe(false)
+
+        useWorkflowService().showPendingWarnings()
+
+        expect(offer.revealPending).toBe(false)
+      }
+    )
+
+    it('owes no compatible replacements reveal when the replacements arrive for a tab first reached silently while they loaded', async () => {
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      enableCompatibleSliders()
+      useNodeReplacementStore().isLoaded = false
+      const Slider = registerCompatibleSlider()
+      app.rootGraph.add(new Slider())
+      const workflow = createWorkflow(null, {
+        loadable: true,
+        path: 'workflows/bg.json'
+      })
+      const offer = useCompatibilityOfferStore()
+
+      await useWorkflowService().openWorkflow(workflow)
+      expect(workflowStore.isActive(workflow)).toBe(true)
+      expect(offer.revealPending).toBe(false)
+
+      useNodeReplacementStore().isLoaded = true
+      useCompatibilityOfferStore().replacementsLoaded()
+
+      expect(offer.nodes).toHaveLength(1)
+      expect(offer.revealPending).toBe(false)
+    })
+
+    it('owes no compatible replacements reveal when a tab first reached silently while late node types arrived is rebuilt', async () => {
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      enableCompatibleSliders()
+      const Slider = registerCompatibleSlider()
+      app.rootGraph.add(new Slider())
+      const workflow = createWorkflow(null, {
+        loadable: true,
+        path: 'workflows/bg.json'
+      })
+      const offer = useCompatibilityOfferStore()
+      useExtensionStore().holdNewCustomNodes()
+
+      await useWorkflowService().openWorkflow(workflow)
+      expect(workflowStore.isActive(workflow)).toBe(true)
+      expect(offer.revealPending).toBe(false)
+
+      useExtensionStore().finishLateCustomNodes()
+      await useWorkflowService().reloadCurrentWorkflow()
+
+      expect(offer.nodes).toHaveLength(1)
+      expect(offer.revealPending).toBe(false)
+    })
+
+    it('owes the compatible replacements reveal for a visible load once the replacements arrive, across a silent call in between', async () => {
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      enableCompatibleSliders()
+      useNodeReplacementStore().isLoaded = false
+      const Slider = registerCompatibleSlider()
+      app.rootGraph.add(new Slider())
+      const workflow = createWorkflow(null, {
+        loadable: true,
+        path: 'workflows/bg.json'
+      })
+      const offer = useCompatibilityOfferStore()
+
+      await useWorkflowService().openWorkflow(workflow, { force: true })
+      useWorkflowService().showPendingWarnings(undefined, { silent: true })
+      useNodeReplacementStore().isLoaded = true
+      useCompatibilityOfferStore().replacementsLoaded()
+
+      expect(offer.revealPending).toBe(true)
     })
 
     it('tells the missing nodes notice a workflow was brought in when the caller says so', async () => {
