@@ -142,6 +142,7 @@ const subgraphNodeRegistrations = new WeakMap<
 const missingSubgraphTargetReports = new WeakMap<LGraph, Set<string>>()
 const MAX_MISSING_SUBGRAPH_TARGET_REPORTS_PER_GRAPH = 25
 const subgraphConstructionContexts: SubgraphConstructionContext[] = []
+const latestNodeRegistrations = new Map<string, symbol>()
 
 function shouldReportMissingSubgraphTarget(
   rootGraph: LGraph,
@@ -716,6 +717,8 @@ export const useLitegraphService = () => {
   }
 
   async function registerNodeDef(nodeId: string, nodeDefV1: ComfyNodeDefV1) {
+    const registration = Symbol(nodeId)
+    latestNodeRegistrations.set(nodeId, registration)
     const node = class ComfyNode extends LGraphNode {
       static comfyClass: string
       static override title: string
@@ -801,6 +804,8 @@ export const useLitegraphService = () => {
       node,
       nodeDefV1 // Receives V1 NodeDef, and potentially make modifications to it
     )
+
+    if (latestNodeRegistrations.get(nodeId) !== registration) return
 
     const nodeDef = new ComfyNodeDefImpl(nodeDefV1)
     node.nodeData = nodeDef

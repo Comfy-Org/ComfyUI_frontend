@@ -1,7 +1,6 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
-import { Mutex } from 'es-toolkit'
 import { reactive, unref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -388,7 +387,6 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
 
 export class ComfyApp implements IComfyApp {
   private readonly queueSubmission = new QueueSubmission(this)
-  private readonly nodeRegistration = new Mutex()
 
   /**
    * Content Clipboard, kept as statics for custom-node compatibility.
@@ -1303,25 +1301,11 @@ export class ComfyApp implements IComfyApp {
     return await useLitegraphService().registerNodeDef(nodeId, nodeDef)
   }
 
-  private async withNodeRegistration(register: () => Promise<void>) {
-    await this.nodeRegistration.acquire()
-    try {
-      await register()
-    } finally {
-      this.nodeRegistration.release()
-    }
-  }
-
   async registerNodesFromDefs(defs: Record<string, ComfyNodeDefV1>) {
-    await this.withNodeRegistration(async () => {
-      await useExtensionService().invokeExtensionsAsync(
-        'addCustomNodeDefs',
-        defs
-      )
-      await launchYielding(Object.keys(defs), (nodeId) =>
-        this.registerNodeDef(nodeId, defs[nodeId])
-      )
-    })
+    await useExtensionService().invokeExtensionsAsync('addCustomNodeDefs', defs)
+    await launchYielding(Object.keys(defs), (nodeId) =>
+      this.registerNodeDef(nodeId, defs[nodeId])
+    )
   }
 
   loadTemplateData(templateData: {
@@ -2628,16 +2612,14 @@ export class ComfyApp implements IComfyApp {
   ): Promise<boolean> {
     const defs = given ?? (await this.fetchReloadedNodeDefs())
     if (!defs) return false
-    await this.withNodeRegistration(async () => {
-      if (useExtensionStore().takeOwedNodeDefHooks())
-        await useExtensionService().invokeExtensionsAsync(
-          'addCustomNodeDefs',
-          defs
-        )
-      for (const nodeId in defs) {
-        await this.registerNodeDef(nodeId, defs[nodeId])
-      }
-    })
+    if (useExtensionStore().takeOwedNodeDefHooks())
+      await useExtensionService().invokeExtensionsAsync(
+        'addCustomNodeDefs',
+        defs
+      )
+    for (const nodeId in defs) {
+      await this.registerNodeDef(nodeId, defs[nodeId])
+    }
     markOpenGraphsAwaitingNodeTypes({ except: this.rootGraphOrUndefined })
     const nodeOutputStore = useNodeOutputStore()
     forEachNode(this.rootGraph, (node) => {
