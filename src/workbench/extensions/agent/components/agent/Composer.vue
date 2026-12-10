@@ -688,8 +688,17 @@ function removeAttachment(id: string): void {
   emit('removeAttachment', id)
 }
 
+/** Anything in the draft: typed text, a reference chip or an attachment. */
+const hasContent = computed(
+  () =>
+    composer.draft.value.length > 0 ||
+    composer.prompt.value.references.length > 0 ||
+    composer.attachments.value.length > 0
+)
+
 defineExpose({
   focus: focusEditor,
+  hasContent,
   insert,
   focusPrefill,
   replaceDraft,

@@ -11,7 +11,9 @@
     <Composer
       ref="composerRef"
       :framed="false"
-      :input-class="COMPOSER_TEXT_INSET"
+      :input-class="
+        hasContent ? COMPOSER_TEXT_INSET_FILLED : COMPOSER_TEXT_INSET
+      "
       can-attach
       has-workflow-target
       :available-workflows="references.availableWorkflows.value"
@@ -49,7 +51,7 @@
 
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -64,7 +66,10 @@ import {
 } from '@/workbench/extensions/agent/utils/attachableFiles'
 
 import { isPlainEscape } from './startScreenEscape'
-import { COMPOSER_TEXT_INSET } from './startScreenStyles'
+import {
+  COMPOSER_TEXT_INSET,
+  COMPOSER_TEXT_INSET_FILLED
+} from './startScreenStyles'
 import { useStartScreenWorkflowReferences } from './useStartScreenWorkflowReferences'
 
 const { uploadScope, draftKey } = defineProps<{
@@ -80,7 +85,12 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const references = useStartScreenWorkflowReferences(() => draftKey)
 
-const composerRef = useTemplateRef<{ focus: () => void }>('composerRef')
+const composerRef = useTemplateRef<{
+  focus: () => void
+  hasContent: boolean
+}>('composerRef')
+/** Once the draft has anything in it, the leading icon and its inset go away. */
+const hasContent = computed(() => composerRef.value?.hasContent ?? false)
 const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
 const { attachment } = useAgentAttachmentUploads({
   draftScope: () => uploadScope
@@ -156,5 +166,5 @@ function focus(): void {
 }
 
 onMounted(focus)
-defineExpose({ focus })
+defineExpose({ focus, hasContent })
 </script>

@@ -4,6 +4,8 @@
     data-testid="new-tab-start-search-box"
   >
     <i
+      v-if="!composerHasContent"
+      data-testid="new-tab-start-search-box-icon"
       :class="
         cn(
           'pointer-events-none absolute top-4 left-3.75 z-1 text-muted-foreground',
@@ -38,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -75,7 +77,13 @@ const emit = defineEmits<{
 }>()
 
 const searchRef = useTemplateRef<{ focus: () => void }>('searchRef')
-const composerRef = useTemplateRef<{ focus: () => void }>('composerRef')
+const composerRef = useTemplateRef<{
+  focus: () => void
+  hasContent: boolean
+}>('composerRef')
+const composerHasContent = computed(
+  () => composing && (composerRef.value?.hasContent ?? false)
+)
 
 function focus(): void {
   if (composing) composerRef.value?.focus()

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 import { i18n } from '@/i18n'
@@ -221,4 +221,30 @@ describe('StartScreenComposer', () => {
       expect(telemetry.trackAgentAttachButtonClicked).not.toHaveBeenCalled()
     }
   )
+
+  it('drops the leading-icon inset once the draft has content', async () => {
+    const hasContent = ref(false)
+    const InsetStub = defineComponent({
+      props: { inputClass: { type: String, default: '' } },
+      setup(props, { expose }) {
+        expose({ focus: () => {}, hasContent })
+        return () =>
+          h('div', { 'data-testid': 'inset', class: props.inputClass })
+      }
+    })
+    useAgentComposerStore().activateDraft('blank:tab')
+    render(StartScreenComposer, {
+      props: { uploadScope: 'new-tab-start:tab', draftKey: 'blank:tab' },
+      global: {
+        plugins: [i18n, getActivePinia()!],
+        stubs: { Composer: InsetStub }
+      }
+    })
+    await nextTick()
+    expect(screen.getByTestId('inset')).toHaveClass('pl-7')
+
+    hasContent.value = true
+    await nextTick()
+    expect(screen.getByTestId('inset')).not.toHaveClass('pl-7')
+  })
 })
