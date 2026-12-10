@@ -396,6 +396,7 @@ bulkInsertionTest.describe(
 
     bulkInsertionTest.beforeEach(async ({ comfyPage }) => {
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+      await comfyPage.newTabStart.dismiss()
       await comfyPage.expectNodeCount(0)
       await comfyPage.toast.closeToasts()
       const panel = new PropertiesPanel(comfyPage.page)
