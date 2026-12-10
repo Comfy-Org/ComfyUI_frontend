@@ -1,29 +1,50 @@
-import { expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON
+} from '@comfyorg/graph-model/workflowSchema'
+import {
+  comfyPageFixture as test,
+  comfyExpect as expect
+} from '@e2e/fixtures/ComfyPage'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+
+async function readDownload(
+  comfyPage: ComfyPage,
+  trigger: () => Promise<void>
+): Promise<unknown> {
+  const downloadPromise = comfyPage.page.waitForEvent('download')
+  await trigger()
+  const downloadPath = await (await downloadPromise).path()
+  return JSON.parse(await readFile(downloadPath, 'utf8'))
+}
 
 test.describe('Note Node API Export', { tag: '@node' }, () => {
-  test('filters virtual nodes from API export and preserves them in workflow export', async ({
+  test('Export (API) download omits virtual nodes and Export download keeps them', async ({
     comfyPage
   }) => {
+    await comfyPage.settings.setSetting('Comfy.DevMode', true)
     await comfyPage.workflow.loadWorkflow('nodes/note_with_ksampler')
 
-    const apiWorkflow = await comfyPage.workflow.getExportedWorkflow({
-      api: true
-    })
-
-    const entries = Object.values(apiWorkflow)
-    expect(entries, 'Exactly one real node in API output').toHaveLength(1)
-    expect(entries[0].class_type).toBe('KSampler')
-
-    const workflow = await comfyPage.workflow.getExportedWorkflow()
-
-    const noteNodes = workflow.nodes.filter(
-      (n) => n.type === 'Note' || n.type === 'MarkdownNote'
-    )
+    const apiWorkflow = (await readDownload(comfyPage, async () => {
+      await comfyPage.menu.topbar.triggerTopbarCommand(['File', 'Export (API)'])
+      await comfyPage.menu.topbar.getSaveDialog().fill('note_api')
+      await comfyPage.page.keyboard.press('Enter')
+    })) as ComfyApiWorkflow
     expect(
-      noteNodes.map((node) => node.type).sort(),
+      Object.entries(apiWorkflow).map(([id, node]) => [id, node.class_type]),
+      'API export must contain only the executable node'
+    ).toStrictEqual([['1', 'KSampler']])
+
+    const workflow = (await readDownload(comfyPage, () =>
+      comfyPage.menu.topbar.exportWorkflow('note_workflow')
+    )) as ComfyWorkflowJSON
+    const exportedTypes = workflow.nodes.map((node) => node.type)
+    expect(exportedTypes).toHaveLength(3)
+    expect(
+      exportedTypes,
       'Standard export must preserve both Note and MarkdownNote'
-    ).toEqual(['MarkdownNote', 'Note'])
+    ).toEqual(expect.arrayContaining(['KSampler', 'MarkdownNote', 'Note']))
   })
 })
