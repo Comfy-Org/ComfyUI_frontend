@@ -6,7 +6,9 @@
     :reference="menuReference"
     :data-menu-look="shouldRenderVueNodes ? undefined : 'classic'"
     update-position-strategy="always"
-    @activate="captureCanvasState"
+    @activate="
+      useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+    "
   />
 </template>
 
@@ -122,10 +124,6 @@ function show(event: Event) {
 function toggle(event: Event) {
   if (!isOpen.value) prepare()
   toggleMenu(event)
-}
-
-function captureCanvasState() {
-  useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
 
 function showItems(items: MenuItem[], event: Event) {
