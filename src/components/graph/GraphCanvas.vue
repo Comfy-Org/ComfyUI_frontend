@@ -584,7 +584,8 @@ useEventListener(
 
 const comfyAppReady = ref(false)
 const workflowPersistence = useWorkflowPersistence()
-const { runUrlActionLoaders, runEarlyUrlActionTargets } = useUrlActionLoaders()
+const { runUrlActionLoaders, runEarlyUrlActionTargets, hasNewerWorkflowLink } =
+  useUrlActionLoaders()
 useCanvasDrop(canvasRef)
 useCanvasDrop(vueNodeDropTarget)
 useLitegraphSettings()
@@ -659,11 +660,23 @@ function ownsWorkspaceRunEntry() {
 function captureStartupWorkflow() {
   const workflowId = workflowStore.activeWorkflow?.instanceId
   workspaceRunEntry.trackStartupWorkflow(workflowId)
+  const graph = comfyApp.rootGraph
   return {
     workflowId,
-    graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph),
+    graph,
+    graphGeneration: getGraphLoadGeneration(graph),
     workspaceId: isCloud ? useTeamWorkspaceStore().workspaceId : undefined
   }
+}
+
+function isStartupGraphCurrent(
+  startup: ReturnType<typeof captureStartupWorkflow>
+) {
+  return (
+    startup.workflowId === workflowStore.activeWorkflow?.instanceId &&
+    startup.graph === comfyApp.rootGraph &&
+    startup.graphGeneration === getGraphLoadGeneration(startup.graph)
+  )
 }
 
 function readBootDeploymentId() {
@@ -685,7 +698,8 @@ async function settleLinkedTemplateDestination() {
 
 function loadStartupTemplate(
   hasLinkedTemplateNavigation: boolean,
-  deploymentConfirmed: boolean
+  deploymentConfirmed: boolean,
+  isReady?: () => boolean
 ) {
   if (
     hasLinkedTemplateNavigation &&
@@ -698,7 +712,8 @@ function loadStartupTemplate(
     return
 
   return workflowPersistence.loadTemplateFromUrlIfPresent(
-    hasLinkedTemplateNavigation
+    hasLinkedTemplateNavigation,
+    isReady
   )
 }
 
@@ -708,16 +723,11 @@ function finishWorkspaceRunEntry(
   loadedTemplateId?: string
 ) {
   if (!ownsWorkspaceRunEntry()) return
-  const workflowId = workflowStore.activeWorkflow?.instanceId
-  const graphGeneration = getGraphLoadGeneration(comfyApp.rootGraph)
-  const sameWorkflow =
-    workflowId === startup.workflowId &&
-    graphGeneration === startup.graphGeneration
   const settledWorkspaceEntry = workspaceRunEntry.bind({
-    workflowId: sameWorkflow ? workflowId : undefined,
+    workflowId: isStartupGraphCurrent(startup) ? startup.workflowId : undefined,
     activeWorkspaceId: startup.workspaceId,
     deploymentConfirmed,
-    graphGeneration,
+    graphGeneration: startup.graphGeneration,
     loadedTemplateId,
     activeDeploymentId: readBootDeploymentId()
   })
@@ -734,7 +744,7 @@ async function loadStartupLinks(
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
     const reloading = await runUrlActionLoaders()
-    if (!reloading) {
+    if (!reloading && !hasNewerWorkflowLink()) {
       if (deferTemplateCleanup)
         await workflowPersistence.clearTemplateUrlIntent()
       finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
@@ -756,7 +766,9 @@ async function showReadyEditor() {
   void useSubgraphStore().fetchSubgraphs()
 }
 
-async function loadDeferredLinkedTemplate() {
+async function loadDeferredLinkedTemplate(
+  startupWorkflow: ReturnType<typeof captureStartupWorkflow>
+) {
   await showReadyEditor()
   if (disposed) return
 
@@ -767,10 +779,21 @@ async function loadDeferredLinkedTemplate() {
     return
   }
 
+  const isReady = () =>
+    !disposed &&
+    isStartupGraphCurrent(startupWorkflow) &&
+    !hasNewerWorkflowLink()
+  if (!isReady())
+    return {
+      template: undefined,
+      deploymentConfirmed: destination.deploymentConfirmed
+    }
+
   workspaceRunEntry.trackStartupWorkflow(undefined)
   const template = await loadStartupTemplate(
     true,
-    destination.deploymentConfirmed
+    destination.deploymentConfirmed,
+    isReady
   )
   return { template, deploymentConfirmed: destination.deploymentConfirmed }
 }
@@ -784,7 +807,7 @@ async function completeStartupLinks(
 ) {
   const showFallbackFirst = hasLinkedTemplateNavigation && !deploymentConfirmed
   if (showFallbackFirst) {
-    const deferred = await loadDeferredLinkedTemplate()
+    const deferred = await loadDeferredLinkedTemplate(startupWorkflow)
     if (!deferred || disposed) return
     urlTemplate = deferred.template
     deploymentConfirmed = deferred.deploymentConfirmed

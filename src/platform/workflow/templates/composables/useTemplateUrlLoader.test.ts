@@ -114,7 +114,8 @@ describe('useTemplateUrlLoader', () => {
     expect(mockLoadTemplates).toHaveBeenCalledTimes(1)
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined
     )
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledTimes(1)
   })
@@ -128,10 +129,16 @@ describe('useTemplateUrlLoader', () => {
     }
     const loader = useTemplateUrlLoader()
 
-    expect(await loader.loadTemplateFromUrl(true)).toEqual({
+    const isReady = () => true
+    expect(await loader.loadTemplateFromUrl(true, isReady)).toEqual({
       id: 'flux_simple',
       source: 'default'
     })
+    expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
+      'flux_simple',
+      'default',
+      isReady
+    )
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
 
@@ -171,7 +178,8 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined
     )
   })
 
@@ -186,7 +194,8 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'custom-template',
-      'custom-module'
+      'custom-module',
+      undefined
     )
   })
 
@@ -251,7 +260,11 @@ describe('useTemplateUrlLoader', () => {
       const { loadTemplateFromUrl } = useTemplateUrlLoader()
       await loadTemplateFromUrl()
 
-      expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(template, 'default')
+      expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
+        template,
+        'default',
+        undefined
+      )
     }
   })
 
@@ -277,7 +290,8 @@ describe('useTemplateUrlLoader', () => {
 
       expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
         'flux_simple',
-        source
+        source,
+        undefined
       )
     }
   })
@@ -342,7 +356,8 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined
     )
     expect(useCanvasStore().linearMode).toBe(true)
   })
@@ -365,7 +380,8 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined
     )
     expect(useCanvasStore().linearMode).toBe(false)
   })
@@ -404,7 +420,8 @@ describe('useTemplateUrlLoader', () => {
     )
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined
     )
     expect(useCanvasStore().linearMode).toBe(false)
   })
@@ -417,7 +434,8 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined
     )
     expect(useCanvasStore().linearMode).toBe(true)
   })
@@ -439,7 +457,8 @@ describe('useTemplateUrlLoader', () => {
       )
       expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
         'flux_simple',
-        'default'
+        'default',
+        undefined
       )
       expect(useCanvasStore().linearMode).toBe(false)
     }

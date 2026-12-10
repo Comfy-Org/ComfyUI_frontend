@@ -378,5 +378,8 @@ export function useUrlActionLoaders() {
     schedulePendingCheckoutRecovery(subscriptionDialog)
   }
 
-  return { runUrlActionLoaders, runEarlyUrlActionTargets }
+  const hasNewerWorkflowLink = () =>
+    workflowLinkUrlLoader?.hasLinkInFlight() ?? false
+
+  return { runUrlActionLoaders, runEarlyUrlActionTargets, hasNewerWorkflowLink }
 }

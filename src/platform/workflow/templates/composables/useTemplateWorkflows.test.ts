@@ -1018,6 +1018,21 @@ describe('useTemplateWorkflows', () => {
       expect(prepared.controller.signal.aborted).toBe(false)
     })
 
+    it('does not activate a prepared template after its graph is replaced', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      const prepared = await loader.prepareWorkflowTemplate(
+        'template1',
+        'default'
+      )
+      assert.exists(prepared)
+
+      await expect(
+        loader.openPreparedWorkflowTemplate(prepared, { isReady: () => false })
+      ).resolves.toBe('not-started')
+      expect(app.loadGraphData).not.toHaveBeenCalled()
+    })
+
     it('does not open when the store refuses graph admission', async () => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true

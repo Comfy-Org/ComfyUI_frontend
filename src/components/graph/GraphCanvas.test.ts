@@ -1,6 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import type { RenderOptions } from '@testing-library/vue'
 import {
   assert,
@@ -105,6 +106,7 @@ const mocks = vi.hoisted(() => ({
   loadSharedWorkflowFromUrlIfPresent: vi.fn(),
   runUrlActionLoaders: vi.fn(),
   runEarlyUrlActionTargets: vi.fn(),
+  hasNewerWorkflowLink: vi.fn(),
   loadCustomThemePresets: vi.fn(async () => {}),
   setDirty: vi.fn()
 }))
@@ -191,7 +193,8 @@ vi.mock<unknown>(import('@/services/useNewUserService'), () => ({
 vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
   useUrlActionLoaders: () => ({
     runUrlActionLoaders: mocks.runUrlActionLoaders,
-    runEarlyUrlActionTargets: mocks.runEarlyUrlActionTargets
+    runEarlyUrlActionTargets: mocks.runEarlyUrlActionTargets,
+    hasNewerWorkflowLink: mocks.hasNewerWorkflowLink
   })
 }))
 
@@ -1178,9 +1181,18 @@ describe('deployment model options at startup', () => {
     }
   )
 
-  it.for([true, false])(
-    'waits to open an explicit Standard Cloud template after a boot timeout (reload: %s)',
-    async (reloading) => {
+  it.for([
+    { reloading: true, newer: 'none' },
+    { reloading: false, newer: 'none' },
+    { reloading: false, newer: 'graph' },
+    { reloading: false, newer: 'link' }
+  ])(
+    'opens the delayed template only if the fallback is still current (reload: $reloading, newer: $newer)',
+    async ({ reloading, newer }) => {
+      const graph = new LGraph()
+      vi.mocked(app.setup).mockImplementationOnce(async () => {
+        setRootGraph(graph)
+      })
       vi.mocked(hasDeploymentLink).mockReturnValue(true)
       const store = useDeploymentPickStore()
       vi.spyOn(store, 'loadOnce').mockReturnValue(new Promise<void>(() => {}))
@@ -1207,15 +1219,20 @@ describe('deployment model options at startup', () => {
 
       vi.spyOn(store, 'isVisible', 'get').mockReturnValue(true)
       vi.spyOn(store, 'pickedDeploymentId', 'get').mockReturnValue(null)
+      if (newer === 'graph') {
+        beginGraphLoad(graph)
+        endGraphLoad(graph)
+      }
+      mocks.hasNewerWorkflowLink.mockReturnValue(newer === 'link')
       confirmTarget(reloading)
       await vi.advanceTimersByTimeAsync(0)
 
       expect(onReady).toHaveBeenCalledOnce()
       expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
-        reloading ? 0 : 1
+        reloading || newer !== 'none' ? 0 : 1
       )
       expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
-        reloading ? 0 : 1
+        reloading || newer === 'link' ? 0 : 1
       )
     }
   )

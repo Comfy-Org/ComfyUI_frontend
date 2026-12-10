@@ -433,12 +433,15 @@ export function useWorkflowPersistenceV2() {
     }
   }
 
-  const loadTemplateFromUrlIfPresent = async (deferCleanup = false) => {
+  const loadTemplateFromUrlIfPresent = async (
+    deferCleanup = false,
+    isReady?: () => boolean
+  ) => {
     const query = await ensureTemplateQueryFromIntent()
     const hasTemplateUrl = query.template && typeof query.template === 'string'
 
     return hasTemplateUrl
-      ? await templateUrlLoader.loadTemplateFromUrl(deferCleanup)
+      ? await templateUrlLoader.loadTemplateFromUrl(deferCleanup, isReady)
       : undefined
   }
 

@@ -304,7 +304,8 @@ export function useTemplateWorkflows() {
       template
     }: Pick<PreparedWorkflowTemplate['data'], 'json' | 'template'>,
     workflowName: string,
-    sourceModule: string
+    sourceModule: string,
+    isReady?: () => boolean
   ): Promise<TemplateLoadResult> {
     try {
       const loadedWorkflow = await useApp().loadGraphData(
@@ -312,7 +313,7 @@ export function useTemplateWorkflows() {
         true,
         true,
         workflowName,
-        { openSource: 'template', initiator: 'user' }
+        { openSource: 'template', initiator: 'user', isReady }
       )
       if (loadedWorkflow === false) return 'graph-failed'
       if (loadedWorkflow === undefined) return 'not-started'
@@ -416,10 +417,12 @@ export function useTemplateWorkflows() {
     prepared: PreparedWorkflowTemplate,
     {
       downloadAssets,
-      inputAssets = []
+      inputAssets = [],
+      isReady
     }: {
       downloadAssets?: boolean
       inputAssets?: readonly ComfyTemplateInputAsset[]
+      isReady?: () => boolean
     } = {}
   ): Promise<TemplateLoadResult> {
     const { id, sourceModule, workflowName, controller, data } = prepared
@@ -435,7 +438,10 @@ export function useTemplateWorkflows() {
           )
         : data
       throwIfAborted(controller.signal)
-      if (!workflowTemplatesStore.startTemplateGraphLoad(controller))
+      if (
+        isReady?.() === false ||
+        !workflowTemplatesStore.startTemplateGraphLoad(controller)
+      )
         return 'not-started'
 
       useTelemetry()?.trackTemplate({
@@ -447,7 +453,12 @@ export function useTemplateWorkflows() {
 
       dialogStore.closeDialog()
       if (shouldDownloadAssets) startTemplateInputDownloads(id, sourceModule)
-      return await loadTemplateGraph(preparedData, workflowName, sourceModule)
+      return await loadTemplateGraph(
+        preparedData,
+        workflowName,
+        sourceModule,
+        isReady
+      )
     } catch (error) {
       if (!controller.signal.aborted) reportTemplateError(error)
       return 'not-started'
@@ -467,11 +478,12 @@ export function useTemplateWorkflows() {
 
   async function loadWorkflowTemplate(
     id: string,
-    sourceModule: string
+    sourceModule: string,
+    isReady?: () => boolean
   ): Promise<TemplateLoadResult> {
     const prepared = await prepareWorkflowTemplate(id, sourceModule)
     if (!prepared) return 'not-started'
-    return openPreparedWorkflowTemplate(prepared)
+    return openPreparedWorkflowTemplate(prepared, { isReady })
   }
 
   async function fetchCatalogGraph(

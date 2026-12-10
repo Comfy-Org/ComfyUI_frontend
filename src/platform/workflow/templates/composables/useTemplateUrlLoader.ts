@@ -74,7 +74,8 @@ export function useTemplateUrlLoader() {
    * @returns the id of the template that loaded, if one did
    */
   const loadTemplateFromUrl = async (
-    deferCleanup = false
+    deferCleanup = false,
+    isReady?: () => boolean
   ): Promise<{ id: string; source: string } | undefined> => {
     const templateParam = route.query.template
 
@@ -125,7 +126,8 @@ export function useTemplateUrlLoader() {
 
       const result = await templateWorkflows.loadWorkflowTemplate(
         templateParam,
-        sourceParam
+        sourceParam,
+        isReady
       )
 
       if (result !== 'loaded') return
