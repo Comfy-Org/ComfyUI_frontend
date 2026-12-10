@@ -722,6 +722,12 @@ describe('pack swaps', () => {
       expected: loaderSwap
     },
     {
+      differing: 'whether a combo is written as a list or as COMBO',
+      source: { file: [['a.mp4'], {}] },
+      target: { file: ['COMBO', { options: ['a.mp4'] }] },
+      expected: loaderSwap
+    },
+    {
       differing: 'a combo’s files inside a dynamic combo',
       source: { mode: dynamicCombo(['a.mp4'], 10) },
       target: { mode: dynamicCombo(['b.mp4'], 10) },
