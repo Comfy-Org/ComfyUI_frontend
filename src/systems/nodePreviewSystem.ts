@@ -189,8 +189,10 @@ const NON_MEDIA_OUTPUT_NODE_TYPES = new Set([
   'SaveImageWebsocket'
 ])
 
-function typeParts({ type }: { type: string }): string[] {
-  return type.split(',')
+function typeParts({ type }: { type: unknown }): string[] {
+  return typeof type === 'string'
+    ? type.split(',').map((part) => part.trim())
+    : []
 }
 
 function willShowPreview(node: LGraphNode): boolean {
