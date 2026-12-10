@@ -953,10 +953,6 @@ describe('useFirstRunEntry', () => {
     const trackDismissed = () =>
       vi.mocked(useTelemetry()!.trackFirstRunScreenDismissed)
 
-    beforeEach(() => {
-      trackDismissed().mockClear()
-    })
-
     it('reports nothing for a screen that is merely up', async () => {
       const entry = useFirstRunEntry()
 
