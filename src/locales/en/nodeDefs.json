@@ -839,7 +839,7 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "Method used to choose key blocks for full token-level attention. sol-attn: Sparsifying Online Attention uses a training-free adaptive threshold for each attention head and query block. sla: Sparse-Linear Attention keeps a fixed percentage of the highest-scoring key blocks; use only with model weights trained for this pattern. vsa: Video Sparse Attention (FastVideo) uses 3D video-cube tiling and a learned coarse attention branch; requires FastH3 model weights."
+        "tooltip": "Method used to choose key blocks for full token-level attention. spark-attn: Spark-Attn (arXiv:2611.24256) is training-free; it regroups each head's tokens so every block holds similar keys, keeps a fixed percentage of key blocks exactly and summarizes the rest per query row. sol-attn: Sparsifying Online Attention uses a training-free adaptive threshold for each attention head and query block. sla: Sparse-Linear Attention keeps a fixed percentage of the highest-scoring key blocks; use only with model weights trained for this pattern. vsa: Video Sparse Attention (FastVideo) uses 3D video tiling and a learned coarse attention branch; requires model weights trained with VSA, such as FastH3."
       },
       "start_percent": {
         "name": "start_percent",
@@ -859,18 +859,18 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "Extra top-scoring tokens each query block attends beyond its selected blocks. Closer to dense for more attention time; 256 recommended, 0 disables. Ignored for VSA."
+        "tooltip": "Extra top-scoring tokens each query block attends beyond its selected blocks. Closer to dense for more attention time; 256 recommended, 0 disables. Used by sol-attn and sla; ignored by spark-attn and vsa."
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "MiniMax-H3 only. exact_kv: every query attends the packed text/audio/reference rows exactly (~3% cost). exact_kv_and_rows: additionally runs the target-audio query rows dense (keeps generated audio intact)."
+        "tooltip": "MiniMax-H3 only. exact_kv: every query attends the packed text/audio/reference rows exactly (~3% cost). exact_kv_and_rows: additionally runs the target-audio query rows dense (keeps generated audio intact); with spark-attn, every conditioning row. text_and_audio: as exact_kv_and_rows for text and audio only; reference images/videos and guide frames go sparse with the target video (faster with large references). off: everything sparse."
       },
       "verbose": {
         "name": "verbose",
         "tooltip": "Logs whether each attention shape used sparse attention or why it stayed dense."
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       }
     },
     "outputs": {
@@ -2820,6 +2820,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "display_name": "ByteDance Seed TTS 3.0",
+    "description": "Turn text into speech with ByteDance Seed TTS 3.0: 538 voices that speak 119 languages and dialects, with audio tags such as [laughs] or [whispering] in the text to direct the delivery. Returns the audio and SRT subtitles.",
+    "inputs": {
+      "text": {
+        "name": "text",
+        "tooltip": "Up to 10,000 characters. Audio tags such as [excited], [whispering], [laughs] or [sighs] change the delivery from where they appear; anything in square brackets is never spoken."
+      },
+      "voice": {
+        "name": "voice",
+        "tooltip": "Every voice can speak every language."
+      },
+      "language": {
+        "name": "language",
+        "tooltip": "Sets the accent or dialect; it does not translate the text. auto detects it from the text."
+      },
+      "speed": {
+        "name": "speed"
+      },
+      "volume": {
+        "name": "volume"
+      },
+      "pitch": {
+        "name": "pitch",
+        "tooltip": "Pitch shift in semitones."
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "Removes Markdown such as # and ** so it is not read aloud."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "subtitles",
+        "tooltip": "SRT, one cue per sentence. Empty for languages without subtitles and when ByteDance returns timings for only part of a long text."
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "display_name": "Direct3D-V3 Conditioning",
+    "description": "Encodes the images and voxelizes the mesh into the sparse structure of the first Direct3D-V3 stage. The stages are 512, 1024 and 1536, each with its own model; the cascade can start at any of them, and Direct3D-V3 Upsample Stage sets up the later ones.",
+    "inputs": {
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "SDF grid of this stage; use the model of the same resolution. The images are also encoded for the later stages."
+      },
+      "mesh": {
+        "name": "mesh",
+        "tooltip": "The coarse mesh in the orientation of the front image."
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "The front image, aligned with the mesh. Clay renders or normal-map images give the most surface detail; detail that is only painted in a colour photo is mostly lost."
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "Foreground mask, e.g. from Remove Background. Without one the whole image is the subject."
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "The character's left side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "Foreground mask of the left image."
+      },
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "The character's back side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "Foreground mask of the back image."
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "The character's right side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "Foreground mask of the right image."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "display_name": "Direct3D-V3 Decode",
+    "description": "Extracts the surface of the sampled SDF (Surface Nets) in the frame of the input mesh.",
+    "inputs": {
+      "samples": {
+        "name": "samples"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "display_name": "Direct3D-V3 Upsample Stage",
+    "description": "Sets up the next stage of the cascade from the previous stage's sampled latent: decodes it and voxelizes it at the higher resolution, with the image features of the first stage.",
+    "inputs": {
+      "positive": {
+        "name": "positive",
+        "tooltip": "The positive of the previous stage."
+      },
+      "samples": {
+        "name": "samples",
+        "tooltip": "The previous stage's sampled latent."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "SDF grid of this stage; use the model of the same resolution."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "DisableNoise",
     "outputs": {
@@ -8028,6 +8185,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "display_name": "Gemini Nano Banana 3",
+    "description": "Generate or edit images with Gemini Nano Banana 3.",
+    "inputs": {
+      "images": {
+        "name": "images",
+        "tooltip": "Optional reference images, up to 14."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Text prompt describing the image to generate or the edits to apply."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Output size. 'custom' sets exact pixels: width × height at most 2048 × 2048 pixels in total, aspect ratio up to 8:1."
+      },
+      "background": {
+        "name": "background",
+        "tooltip": "'transparent' returns images with an alpha channel. 'auto' lets the model decide."
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "The model ignores the seed. Change it to run the node again with the same inputs."
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "Foundational instructions that dictate an AI's behavior."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "resolution_aspect_ratio": {
+        "name": "aspect_ratio"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "images",
+        "tooltip": "Same-size images come out as one batch. If sizes differ, each image comes out separately and the next nodes run once per image."
+      },
+      "1": {
+        "name": "text",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "description": "Turn a design into an editable layered SVG, edit it, or create a new one from a prompt with Gemini Nano Banana 3.",
+    "inputs": {
+      "images": {
+        "name": "images",
+        "tooltip": "Optional designs to convert or reference images, up to 14."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Describe the SVG to create, or the conversion and edits to apply to the input design."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Sharpness of the photos embedded in the SVG when zoomed in or printed. Both look the same at normal size."
+      },
+      "thinking_level": {
+        "name": "thinking_level",
+        "tooltip": "Higher levels add more vector detail but take longer and cost more."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "The model ignores the seed. Change it to run the node again with the same inputs."
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "Foundational instructions that dictate an AI's behavior."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "image",
+        "tooltip": "Google's own render of the final design."
+      }
+    }
+  },
   "GeminiNode": {
     "display_name": "Google Gemini",
     "description": "Generate text responses with Google's Gemini AI model. You can provide multiple types of inputs (text, images, audio, video) as context for generating more relevant and meaningful responses.",
@@ -10351,11 +10603,100 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "description": "Expands a prompt into the JSON caption Ideogram 4.6 reads, prompted the way the magic prompt LoRA was trained. With reference images it writes an edit instruction caption.",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "Qwen3-VL-8B with the magic prompt LoRA applied. Encode the caption with the text encoder without the LoRA."
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "seed"
+      },
+      "max_length": {
+        "name": "max_length"
+      },
+      "temperature": {
+        "name": "temperature",
+        "tooltip": "0 is greedy decoding. The defaults are the LoRA's sampling settings."
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "width",
+        "tooltip": "Output size, only its aspect ratio is used and only without reference images. Without width and height the magic prompt picks the framing itself, so changing the output size doesn't rerun it."
+      },
+      "height": {
+        "name": "height"
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "Reference images, the first is the image being edited. Same order as the ReferenceLatent chain."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "caption",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "display_name": "Ideogram 4.6 Snapback",
+    "description": "Restores the pixels an edit did not change from the reference, so they don't drift over repeated edits. An edit that changes the whole image only slightly, such as a subtle restyle, can be partly reverted. An image generated at the reference size floored to multiples of 32 is first resized back to the reference size; images of any other size pass through unchanged.",
+    "inputs": {
+      "image": {
+        "name": "image",
+        "tooltip": "The decoded edit."
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "The image being edited (the first reference)."
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "Mean RGB difference (0-255), after blurring, from which a pixel counts as changed."
+      },
+      "blur": {
+        "name": "blur",
+        "tooltip": "Gaussian sigma of the difference before the threshold."
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "Width in pixels of the blend from the changed areas to the reference."
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "Shift the edit's colors to match the reference just outside the changed areas."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "Areas that always keep the edited pixels."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 Scheduler",
     "inputs": {
       "steps": {
-        "name": "steps"
+        "name": "steps",
+        "tooltip": "20 for Ideogram 4, 12 for Ideogram 4.6."
       },
       "width": {
         "name": "width"
@@ -10364,10 +10705,16 @@
         "name": "height"
       },
       "mu": {
-        "name": "mu"
+        "name": "mu",
+        "tooltip": "0.0 for Ideogram 4, 1.25 for Ideogram 4.6."
       },
       "std": {
-        "name": "std"
+        "name": "std",
+        "tooltip": "1.75 for Ideogram 4, 2.25 for Ideogram 4.6."
+      },
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "Resolution shift of the schedule mean: mu + alpha * log(pixels / 512^2). 0.5 for Ideogram 4, 0.25 for Ideogram 4.6."
       }
     },
     "outputs": {

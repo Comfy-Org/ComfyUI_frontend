@@ -843,7 +843,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "Token aggiuntivi con punteggio più alto a cui ogni blocco di query presta attenzione oltre ai blocchi selezionati. Più vicino alla modalità densa per un tempo di attenzione maggiore; consigliato 256, 0 disabilita. Ignorato per VSA."
+        "tooltip": "Token aggiuntivi con il punteggio più alto a cui ogni blocco di query presta attenzione oltre i blocchi selezionati. Più vicino a denso per un tempo di attenzione maggiore; consigliato 256, 0 disabilita. Usato da sol-attn e sla; ignorato da spark-attn e vsa."
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +855,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "Metodo utilizzato per scegliere i blocchi chiave per l'attenzione completa a livello di token. sol-attn: Sparsifying Online Attention utilizza una soglia adattiva senza addestramento per ogni testa di attenzione e blocco di query. sla: Sparse-Linear Attention mantiene una percentuale fissa dei blocchi chiave con il punteggio più alto; utilizzare solo con pesi del modello addestrati per questo schema. vsa: Video Sparse Attention (FastVideo) utilizza la suddivisione 3D in cubi video e un ramo di attenzione grossolana appreso; richiede pesi del modello FastH3."
+        "tooltip": "Metodo usato per scegliere i blocchi chiave per l'attenzione completa a livello di token. spark-attn: Spark-Attn (arXiv:2611.24256) non richiede addestramento; raggruppa nuovamente i token di ciascuna testa affinché ogni blocco contenga chiavi simili, mantiene esattamente una percentuale fissa di blocchi chiave e riepiloga il resto per riga di query. sol-attn: Sparsifying Online Attention usa una soglia adattiva che non richiede addestramento per ciascuna testa di attenzione e blocco di query. sla: Sparse-Linear Attention mantiene una percentuale fissa dei blocchi chiave con il punteggio più alto; usare solo con pesi del modello addestrati per questo schema. vsa: Video Sparse Attention (FastVideo) usa tiling video 3D e un ramo di attenzione grossolana appreso; richiede pesi del modello addestrati con VSA, come FastH3."
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "Solo MiniMax-H3. exact_kv: ogni query presta attenzione esattamente alle righe compattate di testo/audio/riferimento (~3% del costo). exact_kv_and_rows: esegue inoltre in modalità densa le righe di query dell'audio di destinazione (mantiene intatto l'audio generato)."
+        "tooltip": "Solo MiniMax-H3. exact_kv: ogni query presta attenzione esattamente alle righe di testo/audio/riferimento impacchettate (~3% del costo). exact_kv_and_rows: esegue inoltre in modalità densa le righe di query dell'audio di destinazione (mantiene intatto l'audio generato); con spark-attn, ogni riga di condizionamento. text_and_audio: come exact_kv_and_rows solo per testo e audio; immagini/video di riferimento e frame guida usano modalità sparsa con il video di destinazione (più veloce con riferimenti grandi). off: tutto sparso."
       },
       "start_percent": {
         "name": "start_percent",
@@ -2563,6 +2563,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "Trasforma il testo in parlato con ByteDance Seed TTS 3.0: 538 voci che parlano 119 lingue e dialetti, con tag audio come [laughs] o [whispering] nel testo per dirigere l'interpretazione. Restituisce l'audio e sottotitoli SRT.",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "language": {
+        "name": "lingua",
+        "tooltip": "Imposta l'accento o il dialetto; non traduce il testo. auto lo rileva dal testo."
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "Rimuove Markdown come # e ** affinché non venga letto ad alta voce."
+      },
+      "pitch": {
+        "name": "altezza",
+        "tooltip": "Spostamento dell'altezza in semitoni."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo deve essere rieseguito; i risultati non sono deterministici indipendentemente dal seed."
+      },
+      "speed": {
+        "name": "velocità"
+      },
+      "text": {
+        "name": "testo",
+        "tooltip": "Fino a 10.000 caratteri. Tag audio come [excited], [whispering], [laughs] o [sighs] modificano l'interpretazione dal punto in cui compaiono; tutto ciò che è tra parentesi quadre non viene mai pronunciato."
+      },
+      "voice": {
+        "name": "voce",
+        "tooltip": "Ogni voce può parlare ogni lingua."
+      },
+      "volume": {
+        "name": "volume"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "sottotitoli",
+        "tooltip": "SRT, un cue per frase. Vuoto per le lingue senza sottotitoli e quando ByteDance restituisce le temporizzazioni solo per una parte di un testo lungo."
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "Codifica le immagini e voxelizza la mesh nella struttura sparsa del primo stadio Direct3D-V3. Gli stadi sono 512, 1024 e 1536, ciascuno con il proprio modello; la cascata può iniziare da qualunque di essi e Direct3D-V3 Upsample Stage configura quelli successivi.",
+    "display_name": "Condizionamento Direct3D-V3",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "Il lato posteriore del personaggio, visto direttamente da dietro, inquadrato (alla stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice inoltre la mesh da ciascuna vista aggiuntiva, integrandola dove la superficie è rivolta verso quella vista."
+      },
+      "back_mask": {
+        "name": "maschera_posteriore",
+        "tooltip": "Maschera del primo piano dell'immagine posteriore."
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+."
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "L'immagine frontale, allineata con la mesh. I render in argilla o le immagini di mappe normali forniscono il massimo dettaglio della superficie; i dettagli dipinti solo in una foto a colori vengono per lo più persi."
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "mask del primo piano, ad es. da Remove Background. Senza, l'intera immagine è il soggetto."
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "Il lato sinistro del personaggio, visto frontalmente, inquadrato (stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice anche la mesh da ogni vista aggiuntiva, combinandola dove la superficie è rivolta verso quella vista."
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "mask del primo piano dell'immagine sinistra."
+      },
+      "mesh": {
+        "name": "mesh",
+        "tooltip": "La mesh grossolana nell'orientamento dell'immagine frontale."
+      },
+      "resolution": {
+        "name": "risoluzione",
+        "tooltip": "Griglia SDF di questo stadio; usa il modello della stessa risoluzione. Le immagini vengono codificate anche per gli stadi successivi."
+      },
+      "right_image": {
+        "name": "immagine_destra",
+        "tooltip": "Il lato destro del personaggio, visto direttamente di lato, inquadrato (alla stessa scala e altezza) e illuminato come l'immagine frontale. Ogni passaggio predice inoltre la mesh da ciascuna vista aggiuntiva, integrandola dove la superficie è rivolta verso quella vista."
+      },
+      "right_mask": {
+        "name": "maschera_destra",
+        "tooltip": "Maschera del primo piano dell'immagine destra."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positivo",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativo",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "Estrae la superficie dell'SDF campionato (Surface Nets) nel sistema di riferimento della mesh di input.",
+    "display_name": "Decodifica Direct3D-V3",
+    "inputs": {
+      "samples": {
+        "name": "campioni"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "Prepara lo stadio successivo della cascata a partire dal latente campionato dello stadio precedente: lo decodifica e lo voxelizza alla risoluzione superiore, con le caratteristiche dell'immagine del primo stadio.",
+    "display_name": "Fase di sovracampionamento Direct3D-V3",
+    "inputs": {
+      "positive": {
+        "name": "positivo",
+        "tooltip": "Il condizionamento positivo dello stadio precedente."
+      },
+      "resolution": {
+        "name": "risoluzione",
+        "tooltip": "Griglia SDF di questo stadio; usa il modello con la stessa risoluzione."
+      },
+      "samples": {
+        "name": "campioni",
+        "tooltip": "Il latente campionato dello stadio precedente."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positivo",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativo",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "Disabilita Rumore",
     "outputs": {
@@ -8136,6 +8293,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "Genera o modifica immagini con Gemini Nano Banana 3.",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "sfondo",
+        "tooltip": "'transparent' restituisce immagini con un canale alfa. 'auto' lascia decidere al modello."
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "images": {
+        "name": "immagini",
+        "tooltip": "Immagini di riferimento facoltative, fino a 14."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Prompt testuale che descrive l'immagine da generare o le modifiche da applicare."
+      },
+      "resolution": {
+        "name": "risoluzione",
+        "tooltip": "Dimensione dell'output. 'custom' imposta pixel esatti: larghezza × altezza fino a un massimo di 2048 × 2048 pixel in totale, con rapporto d'aspetto fino a 8:1."
+      },
+      "resolution_aspect_ratio": {
+        "name": "rapporto_aspetto"
+      },
+      "response_modalities": {
+        "name": "modalità_risposta"
+      },
+      "seed": {
+        "name": "seme",
+        "tooltip": "Il modello ignora il seme. Modificalo per eseguire nuovamente il nodo con gli stessi input."
+      },
+      "system_prompt": {
+        "name": "prompt_di_sistema",
+        "tooltip": "Istruzioni fondamentali che determinano il comportamento di un'IA."
+      },
+      "thinking_level": {
+        "name": "livello_di_ragionamento"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "immagini",
+        "tooltip": "Le immagini della stessa dimensione vengono restituite in un unico batch. Se le dimensioni differiscono, ogni immagine viene restituita separatamente e i nodi successivi vengono eseguiti una volta per immagine."
+      },
+      "1": {
+        "name": "testo",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "Trasforma un design in un SVG modificabile a livelli, modificalo oppure creane uno nuovo da un prompt con Gemini Nano Banana 3.",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "images": {
+        "name": "immagini",
+        "tooltip": "Design opzionali da convertire o immagini di riferimento, fino a 14."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Descrivi l'SVG da creare oppure la conversione e le modifiche da applicare al design di input."
+      },
+      "resolution": {
+        "name": "risoluzione",
+        "tooltip": "Nitidezza delle foto incorporate nell'SVG quando vengono ingrandite o stampate. Entrambe appaiono uguali alle dimensioni normali."
+      },
+      "seed": {
+        "name": "seme",
+        "tooltip": "Il modello ignora il seme. Modificalo per eseguire nuovamente il nodo con gli stessi input."
+      },
+      "system_prompt": {
+        "name": "prompt_di_sistema",
+        "tooltip": "Istruzioni fondamentali che determinano il comportamento di un'IA."
+      },
+      "thinking_level": {
+        "name": "livello_di_ragionamento",
+        "tooltip": "I livelli più alti aggiungono più dettagli vettoriali, ma richiedono più tempo e costano di più."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "immagine",
+        "tooltip": "Rendering di Google del design finale."
+      }
+    }
+  },
   "GeminiNode": {
     "description": "Genera risposte testuali con il modello Gemini AI di Google. Puoi fornire diversi tipi di input (testo, immagini, audio, video) come contesto per generare risposte più pertinenti e significative.",
     "display_name": "Google Gemini",
@@ -10351,20 +10603,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "Espande un prompt nella didascalia JSON letta da Ideogram 4.6, formulata nel modo con cui è stato addestrato il magic prompt LoRA. Con immagini di riferimento, scrive una didascalia con istruzioni di modifica.",
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "Qwen3-VL-8B con il magic prompt LoRA applicato. Codifica la didascalia con il codificatore di testo senza il LoRA."
+      },
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "height": {
+        "name": "altezza"
+      },
+      "images": {
+        "name": "immagini",
+        "tooltip": "Immagini di riferimento; la prima è l'immagine da modificare. Stesso ordine della catena ReferenceLatent."
+      },
+      "max_length": {
+        "name": "lunghezza_massima"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "seme"
+      },
+      "temperature": {
+        "name": "temperatura",
+        "tooltip": "0 corrisponde alla decodifica greedy. Le impostazioni predefinite sono le impostazioni di campionamento del LoRA."
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "larghezza",
+        "tooltip": "Dimensione dell'output: viene usato solo il rapporto d'aspetto e solo senza immagini di riferimento. Senza larghezza e altezza, il magic prompt sceglie autonomamente l'inquadratura, quindi modificare la dimensione dell'output non lo riesegue."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "didascalia",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "Ripristina dall'immagine di riferimento i pixel che una modifica non ha cambiato, evitando che derivino nel corso di modifiche ripetute. Una modifica che cambia solo leggermente l'intera immagine, come una lieve variazione di stile, può essere parzialmente annullata. Un'immagine generata alle dimensioni di riferimento, arrotondate per difetto a multipli di 32, viene prima ridimensionata alle dimensioni di riferimento; le immagini di qualsiasi altra dimensione passano inalterate.",
+    "display_name": "Ideogram 4.6 Snapback",
+    "inputs": {
+      "blur": {
+        "name": "sfocatura",
+        "tooltip": "Sigma gaussiana della differenza prima della soglia."
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "Differenza RGB media (0-255), dopo la sfocatura, a partire dalla quale un pixel è considerato modificato."
+      },
+      "feather": {
+        "name": "sfumatura",
+        "tooltip": "Larghezza in pixel della fusione dalle aree modificate al riferimento."
+      },
+      "image": {
+        "name": "immagine",
+        "tooltip": "La modifica decodificata."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "Aree che mantengono sempre i pixel modificati."
+      },
+      "reference": {
+        "name": "riferimento",
+        "tooltip": "L'immagine in fase di modifica (il primo riferimento)."
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "Sposta i colori della modifica per farli corrispondere al riferimento appena fuori dalle aree modificate."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 Scheduler",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "Spostamento della risoluzione della media della pianificazione: mu + alpha * log(pixels / 512^2). 0.5 per Ideogram 4, 0.25 per Ideogram 4.6."
+      },
       "height": {
         "name": "altezza"
       },
       "mu": {
-        "name": "mu"
+        "name": "mu",
+        "tooltip": "0.0 per Ideogram 4, 1.25 per Ideogram 4.6."
       },
       "std": {
-        "name": "std"
+        "name": "std",
+        "tooltip": "1.75 per Ideogram 4, 2.25 per Ideogram 4.6."
       },
       "steps": {
-        "name": "passi"
+        "name": "passi",
+        "tooltip": "20 per Ideogram 4, 12 per Ideogram 4.6."
       },
       "width": {
         "name": "larghezza"

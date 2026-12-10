@@ -843,7 +843,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "除所选块外，每个查询块额外关注的高分 token。数值越高越接近稠密注意力，注意力耗时也越多；建议使用 256，设为 0 可禁用。VSA 会忽略此项。"
+        "tooltip": "每个查询块除所选块外还会注意的额外高分词元。数值越高越接近稠密注意力，注意力耗时也越长；建议设为 256，设为 0 可禁用。由 sol-attn 和 sla 使用；spark-attn 和 vsa 会忽略此项。"
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +855,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "用于选择进行完整词元级注意力的键块的方法。sol-attn：稀疏化在线注意力，对每个注意力头和查询块使用免训练的自适应阈值。sla：稀疏线性注意力，保留得分最高的键块中的固定百分比；仅可用于针对该模式训练的模型权重。vsa：视频稀疏注意力 (FastVideo)，使用 3D 视频立方体分块和学习得到的粗注意力分支；需要 FastH3 模型权重。"
+        "tooltip": "用于选择键块以进行完整词元级注意力的方法。spark-attn：Spark-Attn（arXiv:2611.24256）无需训练；它会重新分组每个头的词元，使每个块包含相似的键，精确保留固定百分比的键块，并按每个查询行汇总其余部分。sol-attn：Sparsifying Online Attention 为每个注意力头和查询块使用无需训练的自适应阈值。sla：Sparse-Linear Attention 保留得分最高的固定百分比键块；仅限与针对该模式训练的模型权重一起使用。vsa：Video Sparse Attention（FastVideo）使用 3D 视频分块和学习得到的粗粒度注意力分支；需要使用经 VSA 训练的模型权重，例如 FastH3。"
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "仅适用于 MiniMax-H3。exact_kv：每个查询都会精确关注打包的文本/音频/参考行（约占 3% 成本）。exact_kv_and_rows：此外会以稠密方式运行目标音频查询行（保持生成的音频完整）。"
+        "tooltip": "仅适用于 MiniMax-H3。exact_kv：每个查询会精确注意打包的文本/音频/参考行（约 3% 成本）。exact_kv_and_rows：此外，以稠密方式运行目标音频查询行（保持生成的音频完整）；使用 spark-attn 时，还会处理每个条件行。text_and_audio：仅对文本和音频采用与 exact_kv_and_rows 相同的方式；参考图像/视频和引导帧会与目标视频一起采用稀疏方式处理（大型参考素材时更快）。off：全部采用稀疏方式。"
       },
       "start_percent": {
         "name": "start_percent",
@@ -2563,6 +2563,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "使用 ByteDance Seed TTS 3.0 将文本转换为语音：提供 538 种声音，可说 119 种语言和方言；可在文本中使用 [laughs] 或 [whispering] 等音频标签来控制演绎方式。返回音频和 SRT 字幕。",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "language": {
+        "name": "语言",
+        "tooltip": "设置口音或方言；不会翻译文本。auto 会根据文本自动检测。"
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "移除 # 和 ** 等 Markdown 标记，以免被朗读。"
+      },
+      "pitch": {
+        "name": "音高",
+        "tooltip": "以半音为单位调整音高。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果均不具有确定性。"
+      },
+      "speed": {
+        "name": "速度"
+      },
+      "text": {
+        "name": "文本",
+        "tooltip": "最多 10,000 个字符。[excited]、[whispering]、[laughs] 或 [sighs] 等音频标签会从其出现位置起改变演绎方式；方括号中的任何内容均不会被朗读。"
+      },
+      "voice": {
+        "name": "声音",
+        "tooltip": "每种声音都能说所有语言。"
+      },
+      "volume": {
+        "name": "音量"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "字幕",
+        "tooltip": "SRT，每个句子一个字幕条目。对于不支持字幕的语言，以及 ByteDance 仅返回长文本部分时间信息时，此项为空。"
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "对图像进行编码，并将网格体素化为 Direct3D-V3 第一阶段的稀疏结构。阶段分为 512、1024 和 1536，每个阶段各有自己的模型；级联可从任一阶段开始，后续阶段由 Direct3D-V3 Upsample Stage 设置。",
+    "display_name": "Direct3D-V3 条件",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "角色的背面，正对视角，与正面图像采用相同的尺度和高度构图及照明。每一步还会从每个额外视角预测网格，并在表面朝向该视角的区域将其融合。"
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "背面图像的前景遮罩。"
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+。"
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "与网格对齐的正面图像。黏土渲染图或法线贴图图像可提供最多的表面细节；仅绘制在彩色照片中的细节大多会丢失。"
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "前景 mask，例如来自移除背景。若未提供，则整张图像都会被视为主体。"
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "角色的左侧面，需为正侧视角、构图一致（相同比例和高度），并采用与正面图像相同的光照。每一步还会根据每个额外视图预测网格，并在表面朝向该视图的位置进行混合。"
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "左侧图像的前景 mask。"
+      },
+      "mesh": {
+        "name": "网格",
+        "tooltip": "与正面图像方向一致的粗略网格。"
+      },
+      "resolution": {
+        "name": "分辨率",
+        "tooltip": "此阶段的 SDF 网格；请使用相同分辨率的模型。图像也会为后续阶段编码。"
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "角色的右侧面，正对视角，与正面图像采用相同的尺度和高度构图及照明。每一步还会从每个额外视角预测网格，并在表面朝向该视角的区域将其融合。"
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "右侧图像的前景遮罩。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "正面条件",
+        "tooltip": null
+      },
+      "1": {
+        "name": "负面条件",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "在输入网格的坐标系中提取采样 SDF 的表面（Surface Nets）。",
+    "display_name": "Direct3D-V3 解码",
+    "inputs": {
+      "samples": {
+        "name": "样本"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "网格",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "根据上一阶段采样的 latent 设置级联的下一阶段：将其解码并以更高分辨率进行体素化，同时使用第一阶段的图像特征。",
+    "display_name": "Direct3D-V3 上采样阶段",
+    "inputs": {
+      "positive": {
+        "name": "正面条件",
+        "tooltip": "上一阶段的正面条件。"
+      },
+      "resolution": {
+        "name": "分辨率",
+        "tooltip": "该阶段的 SDF 网格；请使用相同分辨率的模型。"
+      },
+      "samples": {
+        "name": "样本",
+        "tooltip": "上一阶段采样的 latent。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "正面条件",
+        "tooltip": null
+      },
+      "1": {
+        "name": "负面条件",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "禁用噪波",
     "outputs": {
@@ -8136,6 +8293,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "使用 Gemini Nano Banana 3 生成或编辑图像。",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "background",
+        "tooltip": "'transparent' 返回带有 Alpha 通道的图像。'auto' 由模型决定。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "可选的参考图像，最多 14 张。"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "描述要生成的图像或要应用的编辑的文本提示词。"
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "输出尺寸。'custom' 设置精确像素：宽度 × 高度最多为 2048 × 2048 像素，宽高比最高为 8:1。"
+      },
+      "resolution_aspect_ratio": {
+        "name": "宽高比"
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "模型会忽略种子。更改它可使用相同输入再次运行节点。"
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "规定 AI 行为的基础指令。"
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "图像",
+        "tooltip": "相同尺寸的图像会作为一个批次输出。若尺寸不同，每张图像会分别输出，后续节点将对每张图像各运行一次。"
+      },
+      "1": {
+        "name": "文本",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "使用 Gemini Nano Banana 3 将设计转换为可编辑的分层 SVG、编辑现有 SVG，或根据提示词创建新的 SVG。",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "images": {
+        "name": "图像",
+        "tooltip": "可选的待转换设计或参考图像，最多 14 张。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "描述要创建的 SVG，或要应用于输入设计的转换和编辑。"
+      },
+      "resolution": {
+        "name": "分辨率",
+        "tooltip": "SVG 中嵌入照片在放大或打印时的清晰度。正常尺寸下两者看起来相同。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "模型会忽略种子。更改它可使用相同输入再次运行节点。"
+      },
+      "system_prompt": {
+        "name": "系统提示词",
+        "tooltip": "决定 AI 行为的基础指令。"
+      },
+      "thinking_level": {
+        "name": "思考级别",
+        "tooltip": "更高级别会增加更多矢量细节，但耗时更长且成本更高。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "图像",
+        "tooltip": "Google 对最终设计的原生渲染结果。"
+      }
+    }
+  },
   "GeminiNode": {
     "description": "使用 Google 的 Gemini AI 模型生成文本响应。您可以提供多种类型的输入（文本、图像、音频、视频）作为上下文，以生成更相关和有意义的响应。",
     "display_name": "Google Gemini",
@@ -10351,20 +10603,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "将提示词扩展为 Ideogram 4.6 读取的 JSON 描述文本，并以 magic prompt LoRA 的训练方式进行提示。使用参考图像时，它会编写编辑指令描述文本。",
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "已应用 magic prompt LoRA 的 Qwen3-VL-8B。请使用未应用 LoRA 的文本编码器对描述文本进行编码。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "height": {
+        "name": "高度"
+      },
+      "images": {
+        "name": "图像",
+        "tooltip": "参考图像，第一张为正在编辑的图像。顺序与 ReferenceLatent 链相同。"
+      },
+      "max_length": {
+        "name": "最大长度"
+      },
+      "prompt": {
+        "name": "提示词"
+      },
+      "seed": {
+        "name": "种子"
+      },
+      "temperature": {
+        "name": "温度",
+        "tooltip": "0 表示贪婪解码。默认值为 LoRA 的采样设置。"
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "宽度",
+        "tooltip": "输出尺寸，仅使用其宽高比，且仅在没有参考图像时生效。不设置宽度和高度时，magic prompt 会自行选择构图，因此更改输出尺寸不会使其重新运行。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "描述文本",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "将编辑未从参考图像中更改的像素恢复，以防它们在反复编辑中逐渐偏移。对整张图像仅进行轻微改动的编辑（例如细微的风格调整）可能会被部分还原。若生成图像的尺寸为参考尺寸向下取整至 32 的倍数，则会先调整回参考尺寸；其他任何尺寸的图像将保持不变地直接通过。",
+    "display_name": "Ideogram 4.6 Snapback",
+    "inputs": {
+      "blur": {
+        "name": "blur",
+        "tooltip": "阈值处理前差异的高斯 sigma。"
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "模糊后用于判定像素是否发生变化的平均 RGB 差异（0-255）。"
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "从已更改区域过渡到参考图像的混合宽度，以像素为单位。"
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "已解码的编辑结果。"
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "始终保留编辑后像素的区域。"
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "正在编辑的图像（第一个参考图像）。"
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "将编辑结果的颜色偏移，使其与已更改区域外紧邻的参考图像相匹配。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 调度器",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "调度均值的分辨率偏移：mu + alpha * log(pixels / 512^2)。Ideogram 4 使用 0.5，Ideogram 4.6 使用 0.25。"
+      },
       "height": {
         "name": "高度"
       },
       "mu": {
-        "name": "均值"
+        "name": "均值",
+        "tooltip": "Ideogram 4 使用 0.0，Ideogram 4.6 使用 1.25。"
       },
       "std": {
-        "name": "标准差"
+        "name": "标准差",
+        "tooltip": "Ideogram 4 使用 1.75，Ideogram 4.6 使用 2.25。"
       },
       "steps": {
-        "name": "步数"
+        "name": "步数",
+        "tooltip": "Ideogram 4 使用 20，Ideogram 4.6 使用 12。"
       },
       "width": {
         "name": "宽度"

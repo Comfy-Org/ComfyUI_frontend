@@ -843,7 +843,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "每個查詢區塊除了所選區塊外，還會關注額外得分最高的 token。數值越高，注意力運算越接近密集運算；建議為 256，設為 0 可停用。VSA 會忽略此設定。"
+        "tooltip": "每個查詢區塊除了所選區塊外，還會注意的額外最高分詞元。數值越接近稠密注意力，注意力計算時間越長；建議使用 256，設為 0 即停用。sol-attn 與 sla 會使用此項；spark-attn 與 vsa 會忽略此項。"
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +855,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "用於選擇進行完整 token 層級注意力之鍵區塊的方法。sol-attn：Sparsifying Online Attention 會針對每個注意力頭與查詢區塊使用免訓練的自適應閾值。sla：Sparse-Linear Attention 會保留固定百分比的最高分鍵區塊；僅適用於以此模式訓練的模型權重。vsa：Video Sparse Attention (FastVideo) 使用 3D 視訊立方體分塊與學習式粗略注意力分支；需要 FastH3 模型權重。"
+        "tooltip": "用於選擇金鑰區塊以進行完整詞元層級注意力的方法。spark-attn：Spark-Attn（arXiv:2611.24256）無需訓練；它會重新分組每個注意力頭的詞元，使每個區塊包含相似的金鑰，精確保留固定百分比的金鑰區塊，並針對每個查詢列摘要其餘部分。sol-attn：Sparsifying Online Attention 會針對每個注意力頭與查詢區塊使用無需訓練的自適應閾值。sla：Sparse-Linear Attention 會保留固定百分比、分數最高的金鑰區塊；僅限搭配針對此模式訓練的模型權重使用。vsa：Video Sparse Attention（FastVideo）使用 3D 視訊分塊及已學習的粗略注意力分支；需要以 VSA 訓練的模型權重，例如 FastH3。"
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "僅適用於 MiniMax-H3。exact_kv：每個查詢會精確關注已封裝的文字／音訊／參考列（約 3% 成本）。exact_kv_and_rows：另外以密集運算執行目標音訊查詢列（維持生成的音訊完整）。"
+        "tooltip": "僅適用於 MiniMax-H3。exact_kv：每個查詢都會精確注意已封裝的文字／音訊／參考列（約 3% 成本）。exact_kv_and_rows：此外會以稠密方式執行目標音訊的查詢列（保持生成的音訊完整）；使用 spark-attn 時，則為所有條件列。text_and_audio：僅針對文字與音訊，行為與 exact_kv_and_rows 相同；參考影像／視訊及引導影格會與目標視訊一起採用稀疏處理（大型參考資料時較快）。off：全部採用稀疏處理。"
       },
       "start_percent": {
         "name": "start_percent",
@@ -2563,6 +2563,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "使用 ByteDance Seed TTS 3.0 將文字轉為語音：提供 538 種可說 119 種語言與方言的聲音，並可在文字中使用 [laughs] 或 [whispering] 等音訊標籤來指示語氣表現。傳回音訊與 SRT 字幕。",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "language": {
+        "name": "語言",
+        "tooltip": "設定口音或方言；不會翻譯文字。auto 會從文字中偵測。"
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "移除 # 與 ** 等 Markdown 標記，以免被朗讀出來。"
+      },
+      "pitch": {
+        "name": "音調",
+        "tooltip": "以半音為單位的音調位移。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      },
+      "speed": {
+        "name": "速度"
+      },
+      "text": {
+        "name": "文字",
+        "tooltip": "最多 10,000 個字元。從 [excited]、[whispering]、[laughs] 或 [sighs] 等音訊標籤出現的位置起，會改變語氣表現；方括號中的任何內容都不會被念出來。"
+      },
+      "voice": {
+        "name": "聲音",
+        "tooltip": "每種聲音都能說所有語言。"
+      },
+      "volume": {
+        "name": "音量"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "字幕",
+        "tooltip": "SRT，每個句子一個字幕段。對於不支援字幕的語言，以及 ByteDance 只傳回長文字部分時間資訊時，會是空白。"
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "對影像進行編碼，並將網格體素化為 Direct3D-V3 第一階段的稀疏結構。階段分別為 512、1024 與 1536，各自使用不同模型；級聯可從其中任一階段開始，而 Direct3D-V3 Upsample Stage 會設定後續階段。",
+    "display_name": "Direct3D-V3 條件設定",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "角色的背面，從正後方觀看，構圖（比例與高度）及打光方式皆與正面影像相同。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的位置將其混合進去。"
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "背面影像的前景 mask。"
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+。"
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "正面影像，需與網格對齊。黏土渲染或法線貼圖影像能提供最多表面細節；僅繪製在彩色照片中的細節大多會遺失。"
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "前景 mask，例如來自 Remove Background。若未提供，整張影像都會視為主體。"
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "角色的左側面，以正側視角呈現，構圖（相同縮放比例與高度）及光照需與正面影像一致。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的位置將其混合。"
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "左側影像的前景 mask。"
+      },
+      "mesh": {
+        "name": "網格",
+        "tooltip": "與正面影像方向一致的粗略網格。"
+      },
+      "resolution": {
+        "name": "解析度",
+        "tooltip": "此階段的 SDF 網格；請使用相同解析度的模型。影像也會為後續階段進行編碼。"
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "角色的右側面，從正側方觀看，構圖（比例與高度）及打光方式皆與正面影像相同。每個步驟也會從每個額外視角預測網格，並在表面朝向該視角的位置將其混合進去。"
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "右側影像的前景 mask。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "在輸入網格的座標框架中，擷取取樣 SDF 的表面（Surface Nets）。",
+    "display_name": "Direct3D-V3 解碼",
+    "inputs": {
+      "samples": {
+        "name": "samples"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "根據前一階段取樣的 latent 設定串聯的下一階段：將其解碼並以較高解析度進行體素化，並使用第一階段的影像特徵。",
+    "display_name": "Direct3D-V3 上採樣階段",
+    "inputs": {
+      "positive": {
+        "name": "positive",
+        "tooltip": "前一階段的 positive。"
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "此階段的 SDF 網格；請使用相同解析度的模型。"
+      },
+      "samples": {
+        "name": "samples",
+        "tooltip": "前一階段取樣的 latent。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "停用雜訊",
     "outputs": {
@@ -8136,6 +8293,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "使用 Gemini Nano Banana 3 生成或編輯影像。",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "background",
+        "tooltip": "'transparent' 會傳回含有 Alpha 色版的影像。'auto' 讓模型自行決定。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "選用的參考影像，最多 14 張。"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "描述要生成的影像或要套用之編輯的文字提示詞。"
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "輸出尺寸。'custom' 可設定精確像素：寬度 × 高度總計最多為 2048 × 2048 像素，長寬比最高為 8:1。"
+      },
+      "resolution_aspect_ratio": {
+        "name": "長寬比"
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "模型會忽略 seed。變更它可使用相同輸入再次執行節點。"
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "用以規範 AI 行為的基礎指令。"
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "影像",
+        "tooltip": "相同尺寸的影像會作為一個批次輸出。若尺寸不同，每張影像會分別輸出，後續節點會針對每張影像各執行一次。"
+      },
+      "1": {
+        "name": "文字",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "使用 Gemini Nano Banana 3 將設計轉換為可編輯的分層 SVG、加以編輯，或根據提示建立新的設計。",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "images": {
+        "name": "影像",
+        "tooltip": "選填；要轉換的設計或參考影像，最多 14 張。"
+      },
+      "prompt": {
+        "name": "提示",
+        "tooltip": "描述要建立的 SVG，或要套用至輸入設計的轉換與編輯。"
+      },
+      "resolution": {
+        "name": "解析度",
+        "tooltip": "SVG 內嵌相片在放大或列印時的清晰度。以一般尺寸檢視時兩者看起來相同。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "模型會忽略種子。變更它即可使用相同輸入再次執行節點。"
+      },
+      "system_prompt": {
+        "name": "系統提示",
+        "tooltip": "用以決定 AI 行為的基礎指令。"
+      },
+      "thinking_level": {
+        "name": "思考層級",
+        "tooltip": "較高的層級會增加更多向量細節，但耗時更長且成本更高。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "影像",
+        "tooltip": "Google 對最終設計的原始渲染結果。"
+      }
+    }
+  },
   "GeminiNode": {
     "description": "使用 Google 的 Gemini AI 模型生成文字回應。您可以提供多種類型的輸入（文字、圖片、音訊、影片）作為上下文，以生成更相關且有意義的回應。",
     "display_name": "Google Gemini",
@@ -10351,20 +10603,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "將提示擴寫為 Ideogram 4.6 讀取的 JSON 說明文字，並以 magic prompt LoRA 的訓練方式產生提示。有參考影像時，會撰寫編輯指令說明文字。",
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "已套用 magic prompt LoRA 的 Qwen3-VL-8B。請使用未套用 LoRA 的文字編碼器編碼說明文字。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "height": {
+        "name": "高度"
+      },
+      "images": {
+        "name": "影像",
+        "tooltip": "參考影像；第一張為正在編輯的影像。順序與 ReferenceLatent 鏈相同。"
+      },
+      "max_length": {
+        "name": "最大長度"
+      },
+      "prompt": {
+        "name": "提示"
+      },
+      "seed": {
+        "name": "種子"
+      },
+      "temperature": {
+        "name": "溫度",
+        "tooltip": "0 為貪婪解碼。預設值為 LoRA 的採樣設定。"
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "寬度",
+        "tooltip": "輸出尺寸；僅使用其長寬比，且僅在沒有參考影像時生效。未設定寬度與高度時，magic prompt 會自行選擇構圖，因此變更輸出尺寸不會再次執行它。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "說明文字",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "將編輯結果中未變更的像素從參考影像還原，避免它們在重複編輯時逐漸偏移。僅略微改變整張影像的編輯，例如細微的風格調整，可能會被部分還原。若影像是以將參考尺寸向下取整為 32 的倍數後的尺寸生成，會先調整回參考尺寸；其他任何尺寸的影像則會原樣通過。",
+    "display_name": "Ideogram 4.6 Snapback",
+    "inputs": {
+      "blur": {
+        "name": "blur",
+        "tooltip": "進行閾值判定前差異的高斯 sigma。"
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "模糊後的平均 RGB 差異值（0-255），達到此值時像素會被視為已變更。"
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "從變更區域混合至參考影像的寬度，以像素為單位。"
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "已解碼的編輯結果。"
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "一律保留編輯後像素的區域。"
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "正在編輯的影像（第一個參考影像）。"
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "調整編輯結果的色彩，使其與變更區域外側的參考影像相符。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 排程器",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "排程平均值的解析度位移：mu + alpha * log(pixels / 512^2)。Ideogram 4 使用 0.5，Ideogram 4.6 使用 0.25。"
+      },
       "height": {
         "name": "高度"
       },
       "mu": {
-        "name": "μ"
+        "name": "μ",
+        "tooltip": "Ideogram 4 使用 0.0，Ideogram 4.6 使用 1.25。"
       },
       "std": {
-        "name": "標準差"
+        "name": "標準差",
+        "tooltip": "Ideogram 4 使用 1.75，Ideogram 4.6 使用 2.25。"
       },
       "steps": {
-        "name": "步驟數"
+        "name": "步驟數",
+        "tooltip": "Ideogram 4 使用 20，Ideogram 4.6 使用 12。"
       },
       "width": {
         "name": "寬度"

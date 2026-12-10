@@ -843,7 +843,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "Zusätzliche Tokens mit den höchsten Scores, die jeder Query-Block über seine ausgewählten Blöcke hinaus berücksichtigt. Für mehr Attention-Zeit näher an dicht; 256 empfohlen, 0 deaktiviert. Für VSA ignoriert."
+        "tooltip": "Zusätzliche Tokens mit den höchsten Scores, die jeder Query-Block über seine ausgewählten Blöcke hinaus berücksichtigt. Näher an dichter Attention für mehr Attention-Zeit; 256 empfohlen, 0 deaktiviert. Wird von sol-attn und sla verwendet; von spark-attn und vsa ignoriert."
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +855,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "Methode zur Auswahl von Key-Blöcken für vollständige Attention auf Token-Ebene. sol-attn: Sparsifying Online Attention verwendet für jeden Attention-Head und Query-Block einen trainingsfreien adaptiven Schwellenwert. sla: Sparse-Linear Attention behält einen festen Prozentsatz der Key-Blöcke mit der höchsten Bewertung bei; nur mit Modellgewichten verwenden, die für dieses Muster trainiert wurden. vsa: Video Sparse Attention (FastVideo) verwendet 3D-Videowürfel-Tiling und einen gelernten groben Attention-Zweig; erfordert FastH3-Modellgewichte."
+        "tooltip": "Methode zur Auswahl von Schlüsselblöcken für vollständige Attention auf Token-Ebene. spark-attn: Spark-Attn (arXiv:2611.24256) benötigt kein Training; es gruppiert die Tokens jedes Heads neu, sodass jeder Block ähnliche Schlüssel enthält, behält einen festen Prozentsatz der Schlüsselblöcke exakt bei und fasst den Rest pro Query-Zeile zusammen. sol-attn: Sparsifying Online Attention verwendet einen trainingsfreien adaptiven Schwellenwert für jeden Attention-Head und Query-Block. sla: Sparse-Linear Attention behält einen festen Prozentsatz der Schlüsselblöcke mit den höchsten Scores bei; nur mit Modellgewichten verwenden, die für dieses Muster trainiert wurden. vsa: Video Sparse Attention (FastVideo) verwendet 3D-Video-Tiling und einen gelernten groben Attention-Zweig; erfordert mit VSA trainierte Modellgewichte, etwa FastH3."
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "Nur MiniMax-H3. exact_kv: Jede Query berücksichtigt die gepackten Text-/Audio-/Referenzzeilen exakt (~3 % Kosten). exact_kv_and_rows: Führt zusätzlich die Target-Audio-Query-Zeilen dicht aus (hält generiertes Audio intakt)."
+        "tooltip": "Nur MiniMax-H3. exact_kv: Jede Query berücksichtigt die gepackten Text-/Audio-/Referenzzeilen exakt (~3 % Kosten). exact_kv_and_rows: Führt zusätzlich die Query-Zeilen des Ziel-Audios dicht aus (erhält generiertes Audio unverändert); mit spark-attn jede Conditioning-Zeile. text_and_audio: Wie exact_kv_and_rows nur für Text und Audio; Referenzbilder/-videos und Guide-Frames werden zusammen mit dem Zielvideo sparse verarbeitet (schneller bei großen Referenzen). off: Alles sparse."
       },
       "start_percent": {
         "name": "start_percent",
@@ -2563,6 +2563,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "Wandelt Text mit ByteDance Seed TTS 3.0 in Sprache um: 538 Stimmen sprechen 119 Sprachen und Dialekte; Audio-Tags wie [laughs] oder [whispering] im Text steuern die Sprechweise. Gibt Audio und SRT-Untertitel zurück.",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "language": {
+        "name": "Sprache",
+        "tooltip": "Legt Akzent oder Dialekt fest; der Text wird nicht übersetzt. auto erkennt ihn im Text."
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "Entfernt Markdown wie # und **, damit es nicht vorgelesen wird."
+      },
+      "pitch": {
+        "name": "Tonhöhe",
+        "tooltip": "Verschiebung der Tonhöhe in Halbtönen."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      },
+      "speed": {
+        "name": "Geschwindigkeit"
+      },
+      "text": {
+        "name": "Text",
+        "tooltip": "Bis zu 10.000 Zeichen. Audio-Tags wie [excited], [whispering], [laughs] oder [sighs] ändern die Sprechweise ab ihrer Position; alles in eckigen Klammern wird nie gesprochen."
+      },
+      "voice": {
+        "name": "Stimme",
+        "tooltip": "Jede Stimme kann jede Sprache sprechen."
+      },
+      "volume": {
+        "name": "Lautstärke"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Untertitel",
+        "tooltip": "SRT, ein Cue pro Satz. Leer für Sprachen ohne Untertitel und wenn ByteDance bei langem Text nur für einen Teil Zeitangaben zurückgibt."
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "Kodiert die Bilder und voxelisiert das Mesh in die sparse Struktur der ersten Direct3D-V3-Stufe. Die Stufen sind 512, 1024 und 1536, jeweils mit eigenem Modell; die Kaskade kann bei jeder von ihnen beginnen, und Direct3D-V3 Upsample Stage richtet die späteren Stufen ein.",
+    "display_name": "Direct3D-V3 Conditioning",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "Die Rückseite der Figur, frontal von hinten betrachtet, im gleichen Maßstab und auf derselben Höhe gerahmt und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus, das dort eingemischt wird, wo die Oberfläche dieser Ansicht zugewandt ist."
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "Vordergrundmaske des Rückbilds."
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+."
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "Das Frontbild, am Mesh ausgerichtet. Clay-Renderings oder Normal-Map-Bilder liefern die meisten Oberflächendetails; Details, die nur in einem Farbfoto aufgemalt sind, gehen größtenteils verloren."
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "Vordergrund-mask, z. B. von Remove Background. Ohne eine mask ist das gesamte Bild das Motiv."
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "Die linke Seite der Figur, frontal gesehen, eingerahmt (gleicher Maßstab und gleiche Höhe) und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus und mischt es dort ein, wo die Oberfläche zu dieser Ansicht zeigt."
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "Vordergrund-mask des linken Bildes."
+      },
+      "mesh": {
+        "name": "Mesh",
+        "tooltip": "Das grobe Mesh in der Ausrichtung des Frontbilds."
+      },
+      "resolution": {
+        "name": "Auflösung",
+        "tooltip": "SDF-Gitter dieser Stufe; verwenden Sie das Modell mit derselben Auflösung. Die Bilder werden auch für die späteren Stufen kodiert."
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "Die rechte Seite der Figur, frontal betrachtet, im gleichen Maßstab und auf derselben Höhe gerahmt und wie das Frontbild beleuchtet. Jeder Schritt sagt außerdem das Mesh aus jeder zusätzlichen Ansicht voraus, das dort eingemischt wird, wo die Oberfläche dieser Ansicht zugewandt ist."
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "Vordergrundmaske des rechten Bilds."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positiv",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativ",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "Extrahiert die Oberfläche des gesampelten SDF (Surface Nets) im Koordinatenrahmen des Eingabe-Meshes.",
+    "display_name": "Direct3D-V3-Dekodierung",
+    "inputs": {
+      "samples": {
+        "name": "Samples"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "Richtet die nächste Stufe der Kaskade anhand des gesampelten latent der vorherigen Stufe ein: Es wird dekodiert und mit höherer Auflösung voxelisiert, unter Verwendung der Bildmerkmale der ersten Stufe.",
+    "display_name": "Direct3D-V3 Upsample-Stufe",
+    "inputs": {
+      "positive": {
+        "name": "positiv",
+        "tooltip": "Der positive Eingang der vorherigen Stufe."
+      },
+      "resolution": {
+        "name": "Auflösung",
+        "tooltip": "SDF-Gitter dieser Stufe; verwenden Sie das Modell mit derselben Auflösung."
+      },
+      "samples": {
+        "name": "Samples",
+        "tooltip": "Das gesampelte latent der vorherigen Stufe."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positiv",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativ",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "Rauschen deaktivieren",
     "outputs": {
@@ -8136,6 +8293,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "Erzeugt oder bearbeitet Bilder mit Gemini Nano Banana 3.",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "Hintergrund",
+        "tooltip": "'transparent' gibt Bilder mit einem Alphakanal zurück. 'auto' lässt das Modell entscheiden."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "images": {
+        "name": "Bilder",
+        "tooltip": "Optionale Referenzbilder, bis zu 14."
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Text-Prompt, der das zu erzeugende Bild oder die anzuwendenden Bearbeitungen beschreibt."
+      },
+      "resolution": {
+        "name": "Auflösung",
+        "tooltip": "Ausgabegröße. 'custom' legt exakte Pixel fest: Breite × Höhe, insgesamt maximal 2048 × 2048 Pixel, Seitenverhältnis bis zu 8:1."
+      },
+      "resolution_aspect_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Das Modell ignoriert den Seed. Ändern Sie ihn, um den Node mit denselben Eingaben erneut auszuführen."
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "Grundlegende Anweisungen, die das Verhalten einer KI bestimmen."
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Bilder",
+        "tooltip": "Bilder derselben Größe werden als ein Batch ausgegeben. Bei unterschiedlichen Größen wird jedes Bild separat ausgegeben und die nächsten Nodes werden einmal pro Bild ausgeführt."
+      },
+      "1": {
+        "name": "Text",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "Wandeln Sie ein Design in ein bearbeitbares SVG mit Ebenen um, bearbeiten Sie es oder erstellen Sie mit Gemini Nano Banana 3 aus einem Prompt ein neues.",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "images": {
+        "name": "Bilder",
+        "tooltip": "Optionale Designs zum Konvertieren oder Referenzbilder, bis zu 14."
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Beschreiben Sie das zu erstellende SVG oder die auf das Eingabedesign anzuwendende Konvertierung und Bearbeitung."
+      },
+      "resolution": {
+        "name": "Auflösung",
+        "tooltip": "Schärfe der in das SVG eingebetteten Fotos beim Hineinzoomen oder Drucken. Bei normaler Größe sehen beide gleich aus."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Das Modell ignoriert den Seed. Ändern Sie ihn, um den Node mit denselben Eingaben erneut auszuführen."
+      },
+      "system_prompt": {
+        "name": "System-Prompt",
+        "tooltip": "Grundlegende Anweisungen, die das Verhalten einer KI bestimmen."
+      },
+      "thinking_level": {
+        "name": "Denkstufe",
+        "tooltip": "Höhere Stufen fügen mehr Vektordetails hinzu, benötigen jedoch länger und kosten mehr."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Bild",
+        "tooltip": "Googles eigene Darstellung des finalen Designs."
+      }
+    }
+  },
   "GeminiNode": {
     "description": "Generieren Sie Textantworten mit dem Gemini-KI-Modell von Google. Sie können mehrere Eingabetypen (Text, Bilder, Audio, Video) als Kontext bereitstellen, um relevantere und aussagekräftigere Antworten zu generieren.",
     "display_name": "Google Gemini",
@@ -10351,20 +10603,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "Erweitert einen Prompt zur JSON-Beschreibung, die Ideogram 4.6 liest, und wird so gepromptet, wie das Magic-Prompt-LoRA trainiert wurde. Mit Referenzbildern erstellt es eine Beschreibung mit Bearbeitungsanweisung.",
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "Qwen3-VL-8B mit angewendetem Magic-Prompt-LoRA. Kodieren Sie die Beschreibung mit dem Text-Encoder ohne das LoRA."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "height": {
+        "name": "Höhe"
+      },
+      "images": {
+        "name": "Bilder",
+        "tooltip": "Referenzbilder; das erste ist das bearbeitete Bild. Gleiche Reihenfolge wie die ReferenceLatent-Kette."
+      },
+      "max_length": {
+        "name": "Maximale Länge"
+      },
+      "prompt": {
+        "name": "Prompt"
+      },
+      "seed": {
+        "name": "Seed"
+      },
+      "temperature": {
+        "name": "Temperatur",
+        "tooltip": "0 bedeutet gieriges Decoding. Die Standardwerte sind die Sampling-Einstellungen des LoRA."
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "Breite",
+        "tooltip": "Ausgabegröße; nur ihr Seitenverhältnis wird verwendet, und nur ohne Referenzbilder. Ohne Breite und Höhe wählt der Magic Prompt den Bildausschnitt selbst, sodass eine Änderung der Ausgabegröße ihn nicht erneut ausführt."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Beschreibung",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "Stellt die Pixel, die durch eine Bearbeitung nicht verändert wurden, aus dem Referenzbild wieder her, damit sie bei wiederholten Bearbeitungen nicht abweichen. Eine Bearbeitung, die das gesamte Bild nur geringfügig verändert, etwa eine dezente Umgestaltung, kann teilweise rückgängig gemacht werden. Ein Bild, das in der auf Vielfache von 32 abgerundeten Referenzgröße generiert wurde, wird zunächst wieder auf die Referenzgröße skaliert; Bilder mit jeder anderen Größe werden unverändert durchgeleitet.",
+    "display_name": "Ideogram 4.6 Snapback",
+    "inputs": {
+      "blur": {
+        "name": "blur",
+        "tooltip": "Gauß-Sigma der Differenz vor dem Schwellenwert."
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "Mittlere RGB-Differenz (0-255) nach dem Weichzeichnen, ab der ein Pixel als verändert gilt."
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "Breite in Pixeln der Überblendung von den veränderten Bereichen zum Referenzbild."
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "Die decodierte Bearbeitung."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "Bereiche, die stets die bearbeiteten Pixel beibehalten."
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "Das bearbeitete Bild (die erste Referenz)."
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "Verschiebt die Farben der Bearbeitung, damit sie direkt außerhalb der veränderten Bereiche mit dem Referenzbild übereinstimmen."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 Scheduler",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "Auflösungsverschiebung des Schedule-Mittelwerts: mu + alpha * log(pixels / 512^2). 0.5 für Ideogram 4, 0.25 für Ideogram 4.6."
+      },
       "height": {
         "name": "height"
       },
       "mu": {
-        "name": "mu"
+        "name": "mu",
+        "tooltip": "0.0 für Ideogram 4, 1.25 für Ideogram 4.6."
       },
       "std": {
-        "name": "std"
+        "name": "std",
+        "tooltip": "1.75 für Ideogram 4, 2.25 für Ideogram 4.6."
       },
       "steps": {
-        "name": "steps"
+        "name": "steps",
+        "tooltip": "20 für Ideogram 4, 12 für Ideogram 4.6."
       },
       "width": {
         "name": "width"
