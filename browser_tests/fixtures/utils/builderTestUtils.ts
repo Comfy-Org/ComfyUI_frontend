@@ -99,7 +99,12 @@ export async function openWorkflowFromSidebar(
   await comfyPage.workflow.loadWorkflow('default')
   await comfyPage.nextFrame()
   if (await comfyPage.menu.topbar.getWorkflowTab(name).count()) {
-    await comfyPage.menu.topbar.closeWorkflowTab(name)
+    await comfyPage.page.keyboard.down('Shift')
+    try {
+      await comfyPage.menu.topbar.closeWorkflowTab(name)
+    } finally {
+      await comfyPage.page.keyboard.up('Shift')
+    }
   }
   const { workflowsTab } = comfyPage.menu
   await workflowsTab.open()

@@ -370,6 +370,13 @@ describe('WidgetLegacy repaint', () => {
     {
       name: 'graph.setDirtyCanvas',
       markDirty: (node: LGraphNode) => node.graph?.setDirtyCanvas(true)
+    },
+    {
+      name: 'dragging over the widget',
+      markDirty: (_node: LGraphNode, target: HTMLElement) =>
+        target.dispatchEvent(
+          new PointerEvent('pointermove', { buttons: 1, bubbles: true })
+        )
     }
   ]
 
@@ -403,8 +410,9 @@ describe('WidgetLegacy repaint', () => {
       canvas.draw()
       const drawsOnMount = draw.mock.calls.length
 
-      markDirty(node)
-      markDirty(node)
+      const target = screen.getByTestId('legacy-widget-canvas')
+      markDirty(node, target)
+      markDirty(node, target)
       expect(draw).toHaveBeenCalledTimes(drawsOnMount)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)
