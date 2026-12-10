@@ -90,6 +90,34 @@ describe('useLitegraphService().registerNodeDef preview ownership', () => {
   })
 })
 
+describe('useLitegraphService().registerNodeDef overlapping registrations', () => {
+  it('keeps the class from the registration that started last', async () => {
+    const nodeName = 'TestOverlappingRegistration'
+    const stale = createNodeDefV1({ name: nodeName, display_name: 'Stale' })
+    const fresh = createNodeDefV1({ name: nodeName, display_name: 'Fresh' })
+    let releaseStale = () => {}
+    const staleHeld = new Promise<void>((resolve) => {
+      releaseStale = resolve
+    })
+    useExtensionStore().registerExtension({
+      name: 'Test.OverlappingRegistration',
+      async beforeRegisterNodeDef(_nodeType, nodeData) {
+        if (nodeData === stale) await staleHeld
+      }
+    })
+
+    const staleRegistration = useLitegraphService().registerNodeDef(
+      nodeName,
+      stale
+    )
+    await useLitegraphService().registerNodeDef(nodeName, fresh)
+    releaseStale()
+    await staleRegistration
+
+    expect(LiteGraph.registered_node_types[nodeName]?.title).toBe('Fresh')
+  })
+})
+
 describe('useLitegraphService().registerSubgraphNodeDef ownership', () => {
   it('binds a colliding subgraph type to the graph receiving the node', () => {
     const subgraphId = '00000000-0000-4000-8000-000000000123'

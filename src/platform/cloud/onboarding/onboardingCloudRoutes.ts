@@ -129,6 +129,12 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
           import('@/platform/cloud/onboarding/CloudSorryContactSupportView.vue')
       },
       {
+        path: 'account-deleted',
+        name: 'cloud-account-deleted',
+        component: () =>
+          import('@/platform/account/deletion/CloudAccountDeletedView.vue')
+      },
+      {
         path: 'auth-timeout',
         name: 'cloud-auth-timeout',
         component: () =>
