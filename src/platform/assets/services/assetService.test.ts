@@ -91,6 +91,7 @@ beforeEach(() => {
 describe(assetService.shouldUseWidgetAssetPicker, () => {
   beforeEach(() => {
     mockDistributionState.isCloud = false
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
   })
 
   it.for([
@@ -131,16 +132,20 @@ describe(assetService.shouldUseWidgetAssetPicker, () => {
     ).toBe(false)
   })
 
-  it('returns true when on cloud and node is eligible', () => {
-    mockDistributionState.isCloud = true
+  it.for([true, false])(
+    'uses the Cloud picker for eligible inputs when Assets is %s',
+    (assetsEnabled) => {
+      mockDistributionState.isCloud = true
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
 
-    expect(
-      assetService.shouldUseWidgetAssetPicker(
-        'CheckpointLoaderSimple',
-        'ckpt_name'
-      )
-    ).toBe(true)
-  })
+      expect(
+        assetService.shouldUseWidgetAssetPicker(
+          'CheckpointLoaderSimple',
+          'ckpt_name'
+        )
+      ).toBe(assetsEnabled)
+    }
+  )
 
   it.for([
     ['LoadLoraModel', 'loras.0.lora_name'],

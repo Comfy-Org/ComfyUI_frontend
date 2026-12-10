@@ -8,6 +8,7 @@
 
 import {
   zJobBudgetHold,
+  zJobDetailResponse,
   zJobEntry,
   zJobExecutionMetaEntry
 } from '@comfyorg/ingest-types/zod'
@@ -99,6 +100,9 @@ export const zJobDetail = zRawJobListItem
     workflow: z.unknown().optional(),
     outputs: zTaskOutput.optional(),
     update_time: z.number().optional(),
+    queue_reason: zJobDetailResponse.shape.queue_reason
+      .nullable()
+      .catch(undefined),
     execution_status: z.unknown().optional(),
     execution_meta: z.unknown().optional()
   })

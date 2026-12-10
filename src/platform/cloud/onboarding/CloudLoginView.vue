@@ -27,6 +27,14 @@
       {{ t(ssoErrorKey) }}
     </Message>
 
+    <Message
+      v-if="authMode !== 'email' && authError"
+      severity="error"
+      class="mt-4"
+    >
+      {{ authError }}
+    </Message>
+
     <CloudSsoRequiredNotice
       v-if="ssoRequiredNotice"
       v-bind="ssoRequiredNotice"
@@ -162,8 +170,10 @@ if (flags.ssoEnabled && ssoError) {
 const signInWithEmail = async (values: SignInData) => {
   authError.value = ''
   if (flags.ssoEnabled && (await trySso(values.email, 'email-sign-in'))) return
-  if (await authActions.signInWithEmail(values.email, values.password)) {
-    await onAuthSuccess()
-  }
+  const credential = await authActions.signInWithEmail(
+    values.email,
+    values.password
+  )
+  if (credential) await onAuthSuccess(credential)
 }
 </script>

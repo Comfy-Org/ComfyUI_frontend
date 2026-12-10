@@ -1,0 +1,125 @@
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import type {
+  IContextMenuOptions,
+  IContextMenuValue,
+  INodeInputSlot,
+  IWidget
+} from '@/lib/litegraph/src/litegraph'
+
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas
+} from '@/utils/__tests__/canvasTestUtils'
+
+import {
+  translateContextMenuItems,
+  useContextMenuTranslation
+} from './useContextMenuTranslation'
+
+vi.mock(import('@/i18n'), () => ({
+  resolveNodeDefText: vi.fn(),
+  st: (key: string, fallback: string) =>
+    key === 'contextMenu.Clone' ? 'Klonen' : fallback,
+  te: (key: string) => key === 'contextMenu.Clone'
+}))
+
+vi.mock(import('@/scripts/appInstance'), () => ({
+  useApp: () =>
+    fromPartial({
+      collectCanvasMenuItems: () => [{ content: 'Canvas API item' }],
+      collectNodeMenuItems: () => [{ content: 'Node API item' }]
+    })
+}))
+
+describe('translateContextMenuItems', () => {
+  it.for([
+    ['Convert seed to input', 'Convert Seed label to input'],
+    ['Convert seed to widget', 'Convert Seed label to widget']
+  ])('prefers a label over the internal name in %s', ([content, expected]) => {
+    const values = [fromPartial<IContextMenuValue>({ content })]
+    const options = fromPartial<IContextMenuOptions>({
+      extra: {
+        inputs: [
+          fromPartial<INodeInputSlot>({ name: 'seed', label: 'Seed label' })
+        ],
+        widgets: [fromPartial<IWidget>({ name: 'seed' })]
+      }
+    })
+
+    translateContextMenuItems(values, options)
+
+    expect(values[0].content).toBe(expected)
+  })
+
+  it('translates an item once when a submenu prepares it again', () => {
+    const values = [
+      fromPartial<IContextMenuValue>({ content: 'Convert a to input' })
+    ]
+    const options = fromPartial<IContextMenuOptions>({
+      extra: {
+        widgets: [
+          fromPartial<IWidget>({ name: 'a', label: 'b' }),
+          fromPartial<IWidget>({ name: 'b', label: 'c' })
+        ]
+      }
+    })
+
+    translateContextMenuItems(values, options)
+    translateContextMenuItems(values, options)
+
+    expect(values[0].content).toBe('Convert b to input')
+  })
+})
+
+describe('useContextMenuTranslation', () => {
+  function installMenuHooks() {
+    const prototype = LGraphCanvas.prototype
+    const canvasMenu = Object.getOwnPropertyDescriptor(
+      prototype,
+      'getCanvasMenuOptions'
+    )
+    assert.exists(canvasMenu)
+    onTestFinished(() => {
+      Object.defineProperty(prototype, 'getCanvasMenuOptions', canvasMenu)
+      delete graphMenuHooks.canvasMenuItems
+      delete graphMenuHooks.nodeMenuItems
+      delete graphMenuHooks.prepareMenu
+    })
+    useContextMenuTranslation()
+  }
+
+  it('translates a LiteGraph.ContextMenu an extension constructs without options', () => {
+    installMenuHooks()
+
+    const menu = new LiteGraph.ContextMenu([{ content: 'Clone' }, 'Second'])
+    onTestFinished(() => menu.close())
+
+    expect(menu.root.textContent).toContain('Klonen')
+    expect(menu.root.textContent).toContain('Second')
+  })
+
+  it('adds extension API items to the canvas and node menus', () => {
+    installMenuHooks()
+    const canvas = createTestCanvas(
+      new LGraph(),
+      createMockCanvasRenderingContext2D()
+    )
+
+    const canvasItems = canvas.getCanvasMenuOptions().map((i) => i?.content)
+    const nodeItems = canvas
+      .getNodeMenuOptions(new LGraphNode('Node'))
+      .map((i) => i?.content)
+
+    expect(canvasItems.at(-1)).toBe('Canvas API item')
+    expect(nodeItems.at(-1)).toBe('Node API item')
+  })
+})

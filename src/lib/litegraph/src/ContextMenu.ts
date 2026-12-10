@@ -1,47 +1,14 @@
-import DOMPurify from 'dompurify'
+import { isHtmlMenuLabel, sanitizeMenuLabelHtml } from '@/base/dom/menuLabel'
 
 import type {
   ContextMenuDivElement,
   IContextMenuOptions,
   IContextMenuValue
 } from './types/contextMenu'
+import { graphMenuHooks } from './canvas/graphMenuHooks'
 import { litegraph } from './litegraphInstance'
 
 const HOVER_OPEN_DELAY_MS = 150
-
-const ALLOWED_TAGS = ['span', 'b', 'i', 'em', 'strong']
-const ALLOWED_STYLE_PROPS = new Set([
-  'display',
-  'color',
-  'background-color',
-  'padding-left',
-  'border-left'
-])
-
-const menuSanitizer = DOMPurify(window)
-
-menuSanitizer.addHook('uponSanitizeAttribute', (_node, data) => {
-  if (data.attrName === 'style') {
-    const sanitizedStyle = data.attrValue
-      .split(';')
-      .map((s) => s.trim())
-      .filter((s) => {
-        const colonIdx = s.indexOf(':')
-        if (colonIdx === -1) return false
-        const prop = s.slice(0, colonIdx).trim().toLowerCase()
-        return ALLOWED_STYLE_PROPS.has(prop)
-      })
-      .join('; ')
-    data.attrValue = sanitizedStyle
-  }
-})
-
-function sanitizeMenuHTML(html: string): string {
-  return menuSanitizer.sanitize(html, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR: ['style']
-  })
-}
 
 // TODO: Replace this pattern with something more modern.
 export interface ContextMenu<TValue = unknown> {
@@ -80,6 +47,7 @@ export class ContextMenu<TValue = unknown> {
     values: readonly (string | IContextMenuValue<TValue> | null)[],
     options: IContextMenuOptions<TValue> = {}
   ) {
+    graphMenuHooks.prepareMenu?.(values, options)
     this.options = options
 
     const parent = options.parentMenu
@@ -260,10 +228,8 @@ export class ContextMenu<TValue = unknown> {
       if (typeof value === 'string') {
         element.textContent = label
       } else {
-        const hasHtmlContent =
-          value.content !== undefined && /<[a-z][\s\S]*>/i.test(value.content)
-        if (hasHtmlContent) {
-          element.innerHTML = sanitizeMenuHTML(value.content!)
+        if (value.content !== undefined && isHtmlMenuLabel(value.content)) {
+          element.innerHTML = sanitizeMenuLabelHtml(value.content)
         } else {
           element.textContent = value.title ?? label
         }
