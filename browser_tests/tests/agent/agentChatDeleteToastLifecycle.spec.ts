@@ -19,12 +19,12 @@ test.describe(
       chatDeleteServer.setFailDeletes(true)
       await agentPanel.historyButton.click()
 
-      const rowTitle = agentPanel.root.getByRole('button', {
+      const rowTitle = agentPanel.historyRecentRegion.getByRole('button', {
         name: 'Duck workflow chat',
         exact: true
       })
       await expect(rowTitle).toBeVisible()
-      await agentPanel.root
+      await agentPanel.historyRecentRegion
         .getByRole('button', { name: enMessages.agent.chatOptions })
         .click()
       await page
@@ -39,7 +39,6 @@ test.describe(
       await expect(errorToast).toHaveCount(0)
       expect(chatDeleteServer.deleteRequests).toEqual(['th-1'])
 
-      // The panel reopens on the history screen it was closed on.
       await agentPanel.open()
       await expect(rowTitle).toBeVisible()
       await expect(errorToast).toHaveCount(0)
