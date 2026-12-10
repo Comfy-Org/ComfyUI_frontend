@@ -17,9 +17,6 @@ interface MoreAssets {
 /**
  * Previous and next follow the list as it is now, not as it was on open.
  * While the list is loading, an open asset that is missing from it is kept.
- * `leave` moves off an asset that is going away, such as one just deleted.
- * With `more`, further pages are loaded as the open asset nears the end.
- * Once loading has failed or paused, the next try waits for `loadMore`, a step past the end or a new end of the list.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,

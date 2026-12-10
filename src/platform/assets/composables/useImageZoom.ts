@@ -39,9 +39,8 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Zoom and pan for one image inside a viewport. `view` is where to draw the
- * image at its natural size: translate by `x`, `y`, then scale from the
- * top-left corner. Fit never enlarges an image past 100%.
+ * Zoom and pan for one image inside a viewport. Fit never enlarges past 100%.
+ * `view` draws the image at natural size: translate, then scale from top-left.
  */
 export function useImageZoom(
   viewport: Readonly<Ref<HTMLElement | null>>,
