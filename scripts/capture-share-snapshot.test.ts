@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   buildSnapshotHtml,
+  captureOptions,
   isSharedGraph,
   removalCommand,
   shadowCss
@@ -116,6 +117,22 @@ describe('removalCommand', () => {
     ).toContain('--share must be a share id')
   })
 
+  it.for(['--upload', '--base-url', '--out', '--profile'])(
+    'refuses to delete anything when %s asks for a capture too',
+    (flag) => {
+      expect(
+        refusalOf([
+          '--share',
+          'abcdef123456',
+          '--remove',
+          'gs://example-bucket',
+          flag,
+          flag === '--base-url' ? 'https://cloud.example.com' : 'x'
+        ])
+      ).toContain(`--remove cannot be used with ${flag}`)
+    }
+  )
+
   it('refuses a bucket that is not a gs:// bucket', () => {
     expect(
       refusalOf(['--share', 'abcdef123456', '--remove', 'example-bucket/x'])
@@ -168,5 +185,54 @@ describe('isSharedGraph', () => {
     { case: 'a share with no nodes', read: { workflow_json: { nodes: [] } } }
   ])('refuses $case', ({ read }) => {
     expect(isSharedGraph(read, [])).toBe(false)
+  })
+})
+
+describe('captureOptions', () => {
+  const capture = [
+    '--share',
+    'abcdef123456',
+    '--base-url',
+    'http://127.0.0.1:5173',
+    '--out',
+    'out'
+  ]
+
+  function refusalOf(argv: string[]): string {
+    const stderr = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true)
+    vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`exit ${code}`)
+    })
+    expect(() => captureOptions(argv)).toThrow('exit 2')
+    return String(stderr.mock.calls[0]?.[0])
+  }
+
+  it('takes a local http address and leaves the profile out when none is given', () => {
+    expect(captureOptions(capture)).toMatchObject({
+      shareId: 'abcdef123456',
+      baseUrl: new URL('http://127.0.0.1:5173'),
+      profile: undefined
+    })
+  })
+
+  it('refuses an address the app cannot be served from', () => {
+    expect(
+      refusalOf([
+        '--share',
+        'abcdef123456',
+        '--base-url',
+        'file:///tmp/preview.html',
+        '--out',
+        'out'
+      ])
+    ).toContain('--base-url must be an http or https URL')
+  })
+
+  it('refuses an empty profile instead of starting without it', () => {
+    expect(refusalOf([...capture, '--profile='])).toContain(
+      '--profile must be a folder'
+    )
   })
 })

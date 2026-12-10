@@ -154,14 +154,19 @@ function parseRemoval(flags: Flags & { remove: string }): Removal {
   }
 }
 
+export function captureOptions(argv: string[]): Options {
+  return parseOptions(readFlags(argv))
+}
+
 function parseOptions(flags: Flags): Options {
   return {
     shareId: checkedShareId(flags),
     baseUrl: new URL(
       checked(
         flags['base-url'],
-        (value) => URL.canParse(value),
-        '--base-url must be a URL'
+        (value) =>
+          URL.canParse(value) && /^https?:$/.test(new URL(value).protocol),
+        '--base-url must be an http or https URL'
       )
     ),
     outDir: resolve(checked(flags.out, Boolean, '--out is required')),
@@ -169,7 +174,10 @@ function parseOptions(flags: Flags): Options {
       flags.upload === undefined
         ? undefined
         : checkedBucket(flags.upload, '--upload'),
-    profile: flags.profile && resolve(flags.profile)
+    profile:
+      flags.profile === undefined
+        ? undefined
+        : resolve(checked(flags.profile, Boolean, '--profile must be a folder'))
   }
 }
 
@@ -533,7 +541,7 @@ async function confirmSharedGraph(
     )
 }
 
-async function waitUntilSettled(page: Page) {
+async function waitUntilSettled(page: Page): Promise<boolean> {
   const start = Date.now()
   let quietSince = start
   while (Date.now() - start < SETTLE_TIMEOUT_MS) {
@@ -549,9 +557,10 @@ async function waitUntilSettled(page: Page) {
     )
     const now = Date.now()
     if (busy) quietSince = now
-    else if (now - quietSince >= QUIET_MS) return
+    else if (now - quietSince >= QUIET_MS) return true
     await page.waitForTimeout(200)
   }
+  return false
 }
 
 async function openContext(
@@ -654,7 +663,10 @@ async function captureSize(
     )
     await confirmSharedGraph(page, shareReads, size.name)
     if (!size.mobile) await page.mouse.move(size.width - 2, size.height - 2)
-    await waitUntilSettled(page)
+    if (!(await waitUntilSettled(page)))
+      throw new Error(
+        `${size.name}: pictures or videos were still loading after ${SETTLE_TIMEOUT_MS / 1000} s, so nothing was saved`
+      )
     await page.evaluate('globalThis.__name ??= (target) => target')
     const captured = await page.evaluate(captureDocument)
     return buildSnapshotHtml(await withShots(page, captured))
@@ -677,9 +689,13 @@ async function upload(path: string, bucket: string, shareId: string) {
   process.stdout.write(`uploaded ${target}\n`)
 }
 
+const CAPTURE_FLAGS = ['base-url', 'out', 'upload', 'profile'] as const
+
 export function removalCommand(argv: string[]): string[] | undefined {
   const flags = readFlags(argv)
   if (flags.remove === undefined) return undefined
+  const mixed = CAPTURE_FLAGS.find((flag) => flags[flag] !== undefined)
+  if (mixed) refuse(`--remove cannot be used with --${mixed}`)
   const { shareId, bucket } = parseRemoval({ ...flags, remove: flags.remove })
   const folder = `${bucket}/snapshots/${shareId}`
   return ['storage', 'rm', `${folder}/desktop.html`, `${folder}/phone.html`]
@@ -694,7 +710,7 @@ async function main() {
   const argv = process.argv.slice(2)
   const removal = removalCommand(argv)
   if (removal) return removeSnapshots(removal)
-  const options = parseOptions(readFlags(argv))
+  const options = captureOptions(argv)
   await mkdir(options.outDir, { recursive: true })
   const browser = options.profile
     ? undefined
