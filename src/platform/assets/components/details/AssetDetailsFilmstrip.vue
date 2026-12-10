@@ -38,8 +38,13 @@
             playsinline
             tabindex="-1"
             data-testid="asset-details-thumb-video"
-            class="pointer-events-none size-full object-cover"
-            @loadedmetadata="markReady(item)"
+            :class="
+              cn(
+                'pointer-events-none size-full object-cover',
+                !readyIds.has(item.id) && 'invisible'
+              )
+            "
+            @loadeddata="markReady(item)"
             @error="markFailed(item)"
           />
           <i
