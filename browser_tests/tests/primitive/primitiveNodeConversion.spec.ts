@@ -89,7 +89,7 @@ test.describe(
       })
 
       await test.step('Choose Convert All Primitive Nodes', async () => {
-        await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
+        await comfyPage.contextMenu.clickMenuEntry(convertAll)
       })
 
       await test.step('Four convert, keeping values and links', async () => {

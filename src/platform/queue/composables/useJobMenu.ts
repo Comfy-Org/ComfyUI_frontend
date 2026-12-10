@@ -25,6 +25,7 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
@@ -42,6 +43,7 @@ export function useJobMenu(
   onInspectAsset?: (item: JobListItem) => void
 ) {
   const queueStore = useQueueStore()
+  const { canCancelJob, canDeleteJob } = useProjectPermissions()
   const executionStore = useExecutionStore()
   const { copyToClipboard } = useCopyToClipboard()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
@@ -287,11 +289,16 @@ export function useJobMenu(
           icon: 'icon-[lucide--copy]',
           command: () => copyJobId()
         },
-        { separator: true, key: 'd2' },
+        {
+          separator: true,
+          key: 'd2',
+          visible: canDeleteJob(item.taskRef?.job)
+        },
         {
           key: 'delete',
           label: st('queue.jobMenu.removeJob', 'Remove job'),
           icon: 'icon-[lucide--circle-minus]',
+          visible: canDeleteJob(item.taskRef?.job),
           command: () => removeFailedJob()
         }
       ])
@@ -336,11 +343,16 @@ export function useJobMenu(
               }
             ]
           : []),
-        { separator: true, key: 'd2' },
+        {
+          separator: true,
+          key: 'd2',
+          visible: canDeleteJob(item.taskRef?.job)
+        },
         {
           key: 'delete',
           label: st('queue.jobMenu.removeJob', 'Remove job'),
           icon: 'icon-[lucide--circle-minus]',
+          visible: canDeleteJob(item.taskRef?.job),
           command: () => removeFailedJob()
         }
       ])
@@ -359,11 +371,16 @@ export function useJobMenu(
         icon: 'icon-[lucide--copy]',
         command: () => copyJobId()
       },
-      { separator: true, key: 'd2' },
+      {
+        separator: true,
+        key: 'd2',
+        visible: canCancelJob(item.taskRef?.job)
+      },
       {
         key: 'cancel-job',
         label: jobMenuCancelLabel.value,
         icon: 'icon-[lucide--x]',
+        visible: canCancelJob(item.taskRef?.job),
         command: () => cancelJob()
       }
     ])

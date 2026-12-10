@@ -56,7 +56,7 @@ test.describe(
         })
 
         await test.step('Choose Repair › Convert All Reroute Nodes', async () => {
-          await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
+          await comfyPage.contextMenu.clickMenuEntry(convertAll)
           await expect(
             comfyPage.toast.withText(
               'Converted 2 Reroute nodes to link reroutes'
