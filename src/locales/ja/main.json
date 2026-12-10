@@ -212,6 +212,7 @@
       "saveError": "設定を保存できませんでした。もう一度お試しください。",
       "signInErrorTitle": "サインインを開けませんでした",
       "title": "Comfy Agent のご紹介",
+      "paidBadge": "有料機能 · クレジットを使用",
       "tryAgain": "再試行",
       "videoPlaceholder": "動画を利用できません"
     },
@@ -308,6 +309,10 @@
     "historyToday": "今日",
     "historyYesterday": "昨日",
     "latest": "最新",
+    "scrollableTable": "スクロール可能な表",
+    "copyTable": "表をコピー",
+    "expandTable": "表を展開",
+    "table": "表",
     "loadFailed": "エージェントパネルの読み込みに失敗しました。",
     "loadingWorkflowChats": "{workflowName} のチャットを読み込み中",
     "malformedEvent": "エージェントがこのパネルで読み取れないイベントを送信しました",
@@ -356,8 +361,63 @@
       "title": "クレジット不足",
       "upgradePlan": "プランをアップグレード"
     },
+    "nodeAsk": {
+      "button": "エージェントに質問",
+      "placeholder": "選択したノードについて質問",
+      "send": "送信",
+      "workflowChanged": "これらのノードを含むワークフローが開かれていないため、何も送信されませんでした。",
+      "examplePrompts": "プロンプトの例",
+      "examples": {
+        "whatDoesNode": "このノードは何をするものですか？",
+        "explainSettings": "これらの設定を説明してください",
+        "suggestSettings": "より良い設定を提案してください",
+        "whyFailing": "なぜ失敗しているのですか？",
+        "fixError": "このエラーを修正してください",
+        "whatMissing": "不足しているものは何ですか？",
+        "upscale": "これをアップスケールしてください",
+        "editImage": "この画像を編集してください",
+        "animate": "これをアニメーション化してください",
+        "improvePrompt": "このプロンプトを改善してください",
+        "moreCinematic": "もっと映画らしくしてください",
+        "shorten": "短くしてください",
+        "buildAround": "これを中心にワークフローを構築してください",
+        "whatCanIDo": "このモデルで何ができますか？",
+        "rightModel": "これは私に合ったモデルですか？",
+        "describeResult": "この結果を説明してください",
+        "makeSharper": "もっとシャープにしてください",
+        "looksOff": "なぜ見た目がおかしいのですか？",
+        "howConnect": "これらはどのようにつながりますか？",
+        "combine": "これらを1つのワークフローにまとめてください",
+        "explainGroup": "このグループを説明してください"
+      },
+      "busy": "Comfy Agent はまだ作業中です。完了したら質問を送信してください。",
+      "notSent": "チャットに下書きがすでにあるため、質問は送信されませんでした。"
+    },
     "placeholder": "作成したいものを説明してください",
     "placeholderWithoutSkills": "作成したいものを説明してください",
+    "entryPoints": {
+      "workflow_issues": {
+        "ask": "この問題を修正してください。 | これらの問題を修正してください。"
+      },
+      "job_failure": {
+        "ask": "なぜ失敗したのですか？",
+        "label": "失敗したジョブ"
+      },
+      "node_search": {
+        "ask": "これに対応するノードパックを探してインストールしてください。",
+        "askCloud": "ここで使える代替手段を探してください。"
+      },
+      "template_search": {
+        "ask": "これに対応するワークフローを探すか、作成するのを手伝ってください。"
+      },
+      "model_search": {
+        "ask": "このモデルを探してダウンロードしてください。",
+        "askCloud": "使える類似モデルを探してください。"
+      },
+      "download_failure": {
+        "ask": "なぜこのダウンロードは失敗したのですか？ | なぜこれらのダウンロードは失敗したのですか？"
+      }
+    },
     "previewAsset": "{name}をプレビュー",
     "proactiveGreeting": {
       "controlPrompts": [
@@ -445,6 +505,7 @@
     "sendBlockedByUnsupportedType": "{name}はエージェントが受け付けるファイル形式ではありません。送信するには削除してください。",
     "sendBusy": "すでにメッセージを送信中です",
     "sendFailed": "メッセージを送信できませんでした",
+    "deleteFailed": "チャットを削除できませんでした",
     "sendFailedDisownedWorkflow": "このワークフローは利用できなくなりました。",
     "sendFailedNetwork": "メッセージがサーバーに届きませんでした。接続を確認して、もう一度お試しください。",
     "sendFailedOffscreen": "メッセージを送信できませんでした",
@@ -476,7 +537,11 @@
     "skillWhenToUseHint": "このスキルを読み込むタイミングを1行で記述します。スキルが使用されるかどうかにかかわらず、すべてのプロンプトに含まれるため、短くしてください。",
     "skillWhenToUsePlaceholder": "ユーザーがアップスケーリングについて尋ねたときに読み込む",
     "skills": "スキル",
+    "yourSkills": "あなたのスキル",
+    "comfySkills": "Comfy スキル",
     "skillsLoadError": "スキルを読み込めませんでした。もう一度お試しください。",
+    "comfySkillsLoading": "Comfy スキルを読み込み中…",
+    "comfySkillsLoadError": "Comfy スキルを読み込めませんでした。もう一度お試しください。",
     "skillsLoading": "スキルを読み込み中…",
     "skillsUnavailable": "現在、スキルは利用できません。",
     "skip": "スキップ",
@@ -508,6 +573,7 @@
         ]
       }
     },
+    "fixIssuesPrompt": "このワークフローの {count} 件の問題を修正してください | このワークフローの {count} 件の問題を修正してください",
     "switchWorkflowForNodes": "ノードを追加するには{workflowName}に切り替えてください。",
     "takeTour": "ツアーを見る",
     "targetNavigationUnavailable": "このワークフローのターゲットは利用できなくなりました。",
@@ -518,6 +584,8 @@
     "title": "Comfy Agent",
     "toolDownloadedModel": "{file} をダウンロードしました",
     "toolDownloadingModel": "{file} をダウンロード中",
+    "toolDownloadingModelPercent": "{file} をダウンロード中（{percent}%）",
+    "toolDownloadingModelBytes": "{file} をダウンロード中（{size}）",
     "toolFailed": "{tool} は失敗しました",
     "toolFailedDownload": "{file} のダウンロードに失敗しました",
     "toolFailedSkill": "{skill} の読み込みに失敗しました",
@@ -529,6 +597,7 @@
     "toolOpenedNewTab": "新しいタブを開きました",
     "toolOpeningNewTab": "新しいタブを開いています",
     "toolOutcomeUnknown": "{tool} — 結果不明",
+    "toolRunApprovalBlocked": "承認を確認できなかったため、ワークフローの実行がブロックされました",
     "toolRemovedNodePack": "ノードパックを削除しました",
     "toolRemovingNodePack": "ノードパックを削除中",
     "toolSavedPreference": "設定を保存しました",
@@ -540,6 +609,20 @@
     "typeToSearch": "入力して検索",
     "unavailableWorkflowReference": "{name}（利用不可）",
     "unsavedWorkflow": "未保存",
+    "model": "モデル",
+    "modelRunControlTooltip": "モデルと実行の権限",
+    "modelRunModeAsk": "まず確認する",
+    "modelRunModeAskDescription": "ワークフローの実行ごとに承認します",
+    "modelRunModeAuto": "自動実行",
+    "modelRunModeAutoDescription": "確認せずにワークフローを実行します",
+    "modelOptionDefault": "デフォルト",
+    "modelOptionDefaultDescription": "推奨、高性能",
+    "modelOptionFast": "高速",
+    "modelOptionFastDescription": "90% 低コスト",
+    "modelGroupRecommended": "推奨",
+    "modelGroupModels": "モデル",
+    "modelSaveFailed": "モデルの選択を保存できませんでした。もう一度お試しください。",
+    "modelSelectionDisabled": "現在、モデルの選択は利用できません。",
     "untitledChat": "無題",
     "untitledSkill": "無題のスキル",
     "updatingGraph": "エージェントがグラフを更新しています",
