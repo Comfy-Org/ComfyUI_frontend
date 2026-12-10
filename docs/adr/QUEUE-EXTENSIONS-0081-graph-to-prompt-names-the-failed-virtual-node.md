@@ -59,7 +59,8 @@ rejection reaches the Run command's toast as before. `app.queuePrompt` keeps
 its overloads: resolving `false` for a run that was not queued is what it
 already does when backend validation fails. When the graph was reloaded in
 place after the node failed, the node may no longer exist, so nothing is
-marked and the queue reports the workflow change instead.
+marked and the queue reports the workflow change instead, resolving `true` as
+any batch stopped by a workflow change does.
 
 A wrapper that forwards its arguments (`apply(this, arguments)`, `...args`)
 keeps the marking. Every wrapper in the acceptance pack set forwards them.
@@ -77,7 +78,8 @@ the queue fails with the same error and toast as before.
 - A build that resolves without a prompt now stops the queue, which returns
   `false`. Before, the submission rejected with a `TypeError`. Unless the
   errors overlay shows a marked node, a "Failed to queue" toast says so, even
-  when no virtual node reported a failure.
+  when no virtual node reported a failure. After an in-place reload of the
+  graph, the queue reports the workflow change instead, as before.
 - `executionErrorStore.surfaceNodeErrors` returns whether it opened the
   overlay.
 - A wrapper that swallows the error but still returns a prompt is trusted:
