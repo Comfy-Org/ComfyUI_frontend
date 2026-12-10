@@ -328,7 +328,9 @@ describe('template tags', () => {
 
     await userEvent.pointer({
       keys: '[TouchA]',
-      target: await screen.findByRole('button', { name: 'Video, Audio' })
+      target: await screen.findByRole('button', {
+        name: '+2 more: Video, Audio'
+      })
     })
 
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
