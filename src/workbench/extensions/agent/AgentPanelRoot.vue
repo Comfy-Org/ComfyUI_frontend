@@ -5,7 +5,10 @@ import {
   entryPointAskDistribution,
   entryPointAskKey
 } from '@/workbench/extensions/agent/utils/agentEntryPoints'
-import { commitPendingCanvasPlacement } from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
+import {
+  commitPendingCanvasPlacement,
+  createPanelPlacementCommit
+} from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
@@ -33,7 +36,6 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
-  AgentCoachReleaseReason,
   AgentErrorMetadata,
   AgentMessageSentMetadata,
   AgentPaywallSurface,
@@ -181,7 +183,6 @@ import { useAutoModeRunApprovals } from './composables/agent/useAutoModeRunAppro
 import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
 import { queuedNodesFor } from './stores/agent/promptQueueState'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
-import type { CoachHoldEnd } from './composables/agent/useAgentSendGates'
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
 import {
   agentRequestFailureFingerprint,
@@ -797,77 +798,14 @@ const sendGates = useAgentSendGates(
     agentPanelStore.heldSendGate = gate
   }
 )
-const coachCompletionWaiters = new Set<(proceed: boolean) => void>()
-let coachReleaseRevoked = false
-function releaseCoachCompletionWaiters(
-  holdEnd: CoachHoldEnd,
-  proceed = true
-): void {
-  sendGates.end({ gate: 'coach', ...holdEnd })
-  for (const resolve of coachCompletionWaiters) resolve(proceed)
-  coachCompletionWaiters.clear()
-}
-const coachReleaseReasons = {
-  finish: 'finished',
-  skip: 'skipped',
-  elsewhere: 'elsewhere'
-} as const satisfies Record<string, AgentCoachReleaseReason>
-
-function onCoachFinished(action: keyof typeof coachReleaseReasons): void {
-  releaseCoachCompletionWaiters({
-    outcome: 'released',
-    reason: coachReleaseReasons[action]
-  })
-}
 watch(
-  [consentAccepted, onboardingKey, coachDeferredBy, consentIdentity],
-  ([accepted, key, reason, identity], previous) => {
+  [consentAccepted, onboardingKey, coachDeferredBy],
+  ([accepted, key, reason]) => {
     if (accepted && key && !hasSeenCoach(key)) trackCoachDeferral(key, reason)
-    if (!accepted)
-      releaseCoachCompletionWaiters({
-        outcome: 'dropped',
-        reason: 'consent_cleared'
-      })
-    else if (identity !== previous[3])
-      releaseCoachCompletionWaiters({
-        outcome: 'dropped',
-        reason: 'identity_changed'
-      })
-    else if (reason !== null)
-      releaseCoachCompletionWaiters({
-        outcome: 'released',
-        reason: `deferred_${reason}`
-      })
   },
   { immediate: true }
 )
 const coachRef = ref<InstanceType<typeof OnboardingCoach>>()
-const sendHeldByCoach = ref(false)
-
-async function waitForCoachCompletion(
-  clientMessageId: string
-): Promise<boolean> {
-  const key = onboardingKey.value
-  if (!key || hasSeenCoach(key)) return true
-  await nextTick()
-  if (
-    key !== onboardingKey.value ||
-    !consentAccepted.value ||
-    coachDeferredBy.value !== null ||
-    !coachRef.value
-  )
-    return true
-  sendHeldByCoach.value = true
-  sendGates.hold('coach', clientMessageId)
-  try {
-    const proceed = await new Promise<boolean>((resolve) =>
-      coachCompletionWaiters.add(resolve)
-    )
-    return proceed && !coachReleaseRevoked
-  } finally {
-    sendHeldByCoach.value = false
-  }
-}
 
 function restartCoach(): void {
   // Take-the-tour stays clickable while the coach is deferred by App Mode, and
@@ -2098,24 +2036,8 @@ useAutoModeRunApprovals({
 void refreshCloudWorkflowIds()
 onBeforeUnmount(() => {
   runPanelTeardown({
-    releaseCoachCompletionWaiters: () => {
-      const deferredBy = coachDeferredBy.value
-      if (deferredBy !== null && agentPanelStore.isVisible)
-        releaseCoachCompletionWaiters({
-          outcome: 'released',
-          reason: `deferred_${deferredBy}`
-        })
-      else {
-        coachReleaseRevoked = true
-        releaseCoachCompletionWaiters(
-          { outcome: 'dropped', reason: 'panel_closed' },
-          false
-        )
-      }
-    },
     invalidateConsentHeldSubmission: () => {
       if (
-        !sendHeldByCoach.value &&
         (coachDeferredBy.value === null || !agentPanelStore.isVisible) &&
         composerStore.gateHold?.id === consentHeldSubmissionId
       ) {
@@ -2183,7 +2105,9 @@ function onFeedback(turnId: string, vote: 'up' | 'down' | null): void {
     message?.role === 'assistant'
       ? (message.parts
           .flatMap((part) => (part.type === 'tabLink' ? [part.workflowId] : []))
-          .at(-1) ?? null)
+          .at(-1) ??
+        message.workflowId ??
+        null)
       : null
 
   useTelemetry()?.trackAgentMessageFeedback({
@@ -2678,7 +2602,6 @@ async function consentAllowsSubmission(
   clientMessageId: string
 ): Promise<boolean> {
   let hasConsent = false
-  let coachReleased = false
   let acceptedIdentity: string | null = null
   consentHeldSubmissionId = submissionId
   try {
@@ -2686,8 +2609,6 @@ async function consentAllowsSubmission(
       hasConsent = true
       acceptedIdentity = consentIdentity.value
     })
-    if (hasConsent)
-      coachReleased = await waitForCoachCompletion(clientMessageId)
   } finally {
     if (consentHeldSubmissionId === submissionId)
       consentHeldSubmissionId = undefined
@@ -2695,7 +2616,6 @@ async function consentAllowsSubmission(
   return (
     composerStore.gateHold?.id === submissionId &&
     hasConsent &&
-    coachReleased &&
     consentAccepted.value &&
     consentIdentity.value === acceptedIdentity
   )
@@ -2781,7 +2701,6 @@ async function sendTurn(
   isCurrent: () => boolean = () => true,
   stagedTarget?: ComfyWorkflow
 ): Promise<DraftSendOutcome> {
-  commitCanvasPlacement()
   const submissionId = composerStore.gateHold?.id
   try {
     if (
@@ -2805,6 +2724,7 @@ async function sendTurn(
       stagedTarget
     )
     if (selection === null) return 'withdrawn'
+    commitCanvasPlacementForSend()
     const { selectionWorkflow, sentNodes } = selection
     recordSendChatVersion(
       meta.clientMessageId,
@@ -3224,11 +3144,6 @@ async function drainNodeAskQueue(): Promise<void> {
 function onStop(method: AgentStopMethod): void {
   if (gateHoldOnCurrentChat.value) {
     const cancelled = composerStore.cancelGateHold()
-    if (sendHeldByCoach.value)
-      releaseCoachCompletionWaiters(
-        { outcome: 'released', reason: 'elsewhere' },
-        false
-      )
     if (cancelled !== null)
       withdrawSubmission(
         cancelled.clientMessageId,
@@ -3831,6 +3746,22 @@ function commitCanvasPlacement(): void {
   commitPendingCanvasPlacement(canvasStore.canvas)
 }
 
+const panelPlacementCommit = createPanelPlacementCommit(
+  () => canvasStore.canvas
+)
+
+function commitCanvasPlacementForSend(): void {
+  try {
+    commitCanvasPlacement()
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_committing_canvas_placement_on_send',
+      level: 'warning'
+    })
+  }
+}
+
 function onPanelDragEnter(event: DragEvent): void {
   if (hostFenced.value) return
   if (!isAttachableDrag(event)) return
@@ -3956,8 +3887,8 @@ watch(
   <div
     id="agent-panel-root"
     class="agent-scope relative size-full"
-    @pointerdown.capture="commitCanvasPlacement"
-    @focusin="commitCanvasPlacement"
+    @pointerdown.capture="panelPlacementCommit.onPointerDown"
+    @focusin="panelPlacementCommit.onFocusIn"
     @dragenter="onPanelDragEnter"
     @dragleave="onPanelDragLeave"
     @dragover="onPanelDragOver"
@@ -4100,14 +4031,6 @@ watch(
       ref="coachRef"
       :steps="coachSteps"
       :storage-key="onboardingKey"
-      :hold-notice="sendHeldByCoach ? t('agent.coachHoldNotice') : undefined"
-      @finished="onCoachFinished"
-      @stalled="
-        releaseCoachCompletionWaiters({
-          outcome: 'released',
-          reason: 'stalled'
-        })
-      "
     />
   </div>
 </template>
