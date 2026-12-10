@@ -629,6 +629,37 @@ describe('reportError', () => {
     expect(addError.mock.calls.length).toBeLessThanOrEqual(25)
   })
 
+  it('retries a Sentry failure when excluded diagnostics fill the buffer', async () => {
+    datadogLive(false)
+    const { reportError, flushErrorReports } = await loadReportError()
+    for (let i = 0; i < 25; i++) {
+      reportError(new Error(`excluded ${i}`), {
+        surface: 'platform',
+        errorType: 'error_loading_extension',
+        sentryMode: 'never'
+      })
+    }
+    captureException.mockImplementationOnce(() => {
+      throw new Error('Sentry unavailable')
+    })
+    const failure = new Error('first-party failure')
+
+    reportError(failure, {
+      surface: 'platform',
+      errorType: 'resource_load_error'
+    })
+    flushErrorReports()
+
+    expect(captureException).toHaveBeenCalledTimes(2)
+    expect(captureException).toHaveBeenLastCalledWith(
+      failure,
+      expect.anything()
+    )
+    datadogLive(true)
+    flushErrorReports()
+    expect(addError).toHaveBeenCalledTimes(24)
+  })
+
   it('normalizes a non-Error cause', async () => {
     const { reportError } = await loadReportError()
 

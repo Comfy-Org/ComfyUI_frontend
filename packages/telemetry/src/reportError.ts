@@ -283,9 +283,16 @@ function dispatch(
   }
 }
 function enqueuePendingReport(report: PendingReport): void {
-  if (pendingReports.length < MAX_PENDING_REPORTS) {
-    pendingReports.push(report)
+  if (pendingReports.length >= MAX_PENDING_REPORTS) {
+    if (report.delivered.sentry) return
+    // A report that still needs Sentry outranks one excluded from it.
+    const excluded = pendingReports.findIndex(
+      ({ options }) => options.sentryMode === 'never'
+    )
+    if (excluded === -1) return
+    pendingReports.splice(excluded, 1)
   }
+  pendingReports.push(report)
 }
 function isPending(
   delivered: DeliveryState,
