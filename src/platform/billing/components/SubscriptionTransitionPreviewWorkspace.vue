@@ -9,6 +9,9 @@
     :is-loading
     :action-url
     :authentication-state
+    :summary-replaced="
+      Boolean(actionUrl) && authenticationState !== 'failed_retryable'
+    "
     :payment-cancelable
     :canceling-payment
     :cancel-payment-error

@@ -9,6 +9,9 @@
     :preview-data
     :action-url
     :authentication-state
+    :summary-replaced="
+      Boolean(actionUrl) && authenticationState !== 'failed_retryable'
+    "
     :parked-checkout-recovery
     @add-credit-card="emit('addCreditCard')"
     @back="emit('back')"

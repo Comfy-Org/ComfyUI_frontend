@@ -174,6 +174,10 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
       global: globalOptions
     })
 
+    expect(screen.queryByText('$35')).toBeNull()
+    expect(
+      screen.getByText('subscription.preview.pendingVerificationDetail')
+    ).toBeTruthy()
     expect(open).not.toHaveBeenCalled()
     expect(container.innerHTML).not.toContain(actionUrl)
     await userEvent.click(
