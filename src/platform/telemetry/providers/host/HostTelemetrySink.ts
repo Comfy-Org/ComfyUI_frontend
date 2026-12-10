@@ -126,11 +126,9 @@ function isHostTelemetryPrimitive(
 
 function toHostTelemetryProperties(
   properties?: object
-): HostTelemetryProperties {
-  if (!properties) return undefined
-
+): NonNullable<HostTelemetryProperties> {
   const out: NonNullable<HostTelemetryProperties> = {}
-  for (const [key, value] of Object.entries(properties)) {
+  for (const [key, value] of Object.entries(properties ?? {})) {
     if (isHostTelemetryPrimitive(value)) {
       out[key] = value
     } else if (Array.isArray(value) && value.every(isHostTelemetryPrimitive)) {
@@ -138,6 +136,8 @@ function toHostTelemetryProperties(
     }
   }
 
+  out.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  out.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return out
 }
 
