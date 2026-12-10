@@ -64,12 +64,16 @@ function isMappedPaymentIntentSource(
 }
 
 export function resolveEntrySource(
-  paymentIntentSource: string | undefined,
+  runtimeUncheckedPaymentIntentSource: string | undefined,
   fallback: CheckoutEntrySource
 ): CheckoutEntrySource {
-  if (paymentIntentSource === undefined) return fallback
-  if (!isMappedPaymentIntentSource(paymentIntentSource)) return fallback
-  return PAYMENT_INTENT_ENTRY_SOURCES[paymentIntentSource] ?? fallback
+  if (runtimeUncheckedPaymentIntentSource === undefined) return fallback
+  if (!isMappedPaymentIntentSource(runtimeUncheckedPaymentIntentSource))
+    return fallback
+  return (
+    PAYMENT_INTENT_ENTRY_SOURCES[runtimeUncheckedPaymentIntentSource] ??
+    fallback
+  )
 }
 
 export interface CheckoutJourneyRecord {
@@ -264,15 +268,15 @@ export function clearCheckoutJourney(): void {
     !removal.ok || !remaining.ok || remaining.value !== null
 }
 
-let fallbackJourneyIdCounter = 0
+let sameMillisecondJourneyIdSuffix = 0
 
 export function createJourneyId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
     return crypto.randomUUID()
   }
 
-  fallbackJourneyIdCounter += 1
-  return `journey-${Date.now()}-${fallbackJourneyIdCounter}`
+  sameMillisecondJourneyIdSuffix += 1
+  return `journey-${Date.now()}-${sameMillisecondJourneyIdSuffix}`
 }
 
 let inMemoryJourney: CheckoutJourneyRecord | null = null
@@ -339,17 +343,26 @@ type PersistedJourneyIdentity = Pick<
   'journey_id' | 'entered_at' | 'started_at_ms' | 'actor_uid' | 'workspace_id'
 >
 
+function isJourneyIdTheHandoffAccepts(value: unknown): value is string {
+  return typeof value === 'string' && isContractIdentifier(value)
+}
+
+function isEntryTimeTelemetryCanDeclare(value: unknown): value is string {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
+}
+
+function isStartThatCanExpire(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
 function readIdentity(
   candidate: Record<string, unknown>
 ): PersistedJourneyIdentity | null {
   const { journey_id, entered_at, started_at_ms, actor_uid, workspace_id } =
     candidate
-  return typeof journey_id === 'string' &&
-    isContractIdentifier(journey_id) &&
-    typeof entered_at === 'string' &&
-    !Number.isNaN(Date.parse(entered_at)) &&
-    typeof started_at_ms === 'number' &&
-    Number.isFinite(started_at_ms) &&
+  return isJourneyIdTheHandoffAccepts(journey_id) &&
+    isEntryTimeTelemetryCanDeclare(entered_at) &&
+    isStartThatCanExpire(started_at_ms) &&
     typeof actor_uid === 'string' &&
     typeof workspace_id === 'string'
     ? { journey_id, entered_at, started_at_ms, actor_uid, workspace_id }

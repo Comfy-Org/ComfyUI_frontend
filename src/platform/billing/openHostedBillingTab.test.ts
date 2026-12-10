@@ -113,7 +113,10 @@ describe('openHostedBillingTab', () => {
 
     openHostedBillingTab('pricing')
 
-    expect(mockStop.mock.calls.length).toBe(stopCallsAfterFirstOpen + 1)
+    expect(
+      mockStop.mock.calls.length,
+      'a delta, because an earlier test may have armed a refresh whose stop is this same mock'
+    ).toBe(stopCallsAfterFirstOpen + 1)
     expect(mockRegisterRefreshOnReturn).toHaveBeenCalledTimes(2)
   })
 

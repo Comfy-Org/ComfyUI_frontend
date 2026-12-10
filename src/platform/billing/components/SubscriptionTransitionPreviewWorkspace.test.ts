@@ -308,7 +308,10 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
       global: globalOptions
     })
     expect(screen.getByText('subscription.teamPlan.name')).toBeTruthy()
-    expect(screen.getByText('295,400')).toBeTruthy()
+    expect(
+      screen.getByText('295,400'),
+      'refill credits come from the team stop; the personal tier table yields 0 for a team plan'
+    ).toBeTruthy()
     expect(screen.getByText('$1,050.00')).toBeTruthy()
     expect(
       screen.getByText('subscription.preview.confirmUpgradeCta')
@@ -335,7 +338,10 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
       global: globalOptions
     })
     expect(screen.getByText('subscription.teamPlan.name')).toBeTruthy()
-    expect(screen.getByText('3,544,800')).toBeTruthy()
+    expect(
+      screen.getByText('3,544,800'),
+      "yearly grants 12 months of the stop's monthly credits up front"
+    ).toBeTruthy()
     expect(
       screen.getByText('subscription.preview.creditsYoullGetToday')
     ).toBeTruthy()

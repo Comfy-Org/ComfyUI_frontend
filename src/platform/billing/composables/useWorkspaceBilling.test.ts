@@ -726,7 +726,10 @@ describe('useWorkspaceBilling', () => {
           errorType: 'billing_unknown_resume_mode'
         }
       )
-      expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
+      expect(
+        useBillingOperationStore().startOperation,
+        'recovery is kept: a wrong panel clears on reload, but without it the customer has no way back to the payment page'
+      ).toHaveBeenCalledWith(
         'op-future',
         'subscription',
         { resumed: true },
@@ -1467,7 +1470,10 @@ describe('useWorkspaceBilling', () => {
           ok: true
         })
 
-        expect(openSpy).toHaveBeenCalledWith('', '_blank')
+        expect(
+          openSpy,
+          'the disowned-tab technique opens a blank tab and navigates its handle'
+        ).toHaveBeenCalledWith('', '_blank')
         const link = new URL(tab.location.href)
         expect(`${link.origin}${link.pathname}`).toBe(
           'https://billing.comfy.org/v1/payment-methods'
@@ -1604,7 +1610,10 @@ describe('useWorkspaceBilling', () => {
       expect(useBillingCapabilities().refresh).toHaveBeenCalledTimes(1)
 
       document.dispatchEvent(new Event('visibilitychange'))
-      expect(mockWorkspaceApi.getBillingStatus).toHaveBeenCalledTimes(1)
+      expect(
+        mockWorkspaceApi.getBillingStatus,
+        'one-shot: a later tab switch must not refetch'
+      ).toHaveBeenCalledTimes(1)
     })
 
     it('re-reads billing state when focus returns without a visibility change', async () => {
@@ -1964,7 +1973,10 @@ describe('useWorkspaceBilling', () => {
 
       await expect(billing.cancelSubscription()).resolves.toBeUndefined()
       expect(billing.error.value).toBeNull()
-      expect(billing.subscription.value?.endDate).toBe('2026-06-01T00:00:00Z')
+      expect(
+        billing.subscription.value?.endDate,
+        'resyncing shows the cancellation the server already held instead of a failure'
+      ).toBe('2026-06-01T00:00:00Z')
       expect(billing.subscription.value?.tier).toBe('CREATOR')
       expect(useBillingOperationStore().startOperation).not.toHaveBeenCalled()
       expect(billing.isLoading.value).toBe(false)

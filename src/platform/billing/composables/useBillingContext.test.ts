@@ -905,7 +905,10 @@ describe('useBillingContext', () => {
 
       const { getMaxSeats } = useBillingContext()
       expect(getMaxSeats('pro')).toBe(50)
-      expect(getMaxSeats('creator')).toBe(5)
+      expect(
+        getMaxSeats('creator'),
+        'a tier without an API plan falls back to the hardcoded seats'
+      ).toBe(5)
     })
   })
 
@@ -982,7 +985,10 @@ describe('useBillingContext', () => {
       const { initialize, isLegacyTeamPlan } = useBillingContext()
       await initialize()
 
-      expect(isLegacyTeamPlan.value).toBe(false)
+      expect(
+        isLegacyTeamPlan.value,
+        'the underscore slug team_per_credit, not team-, excludes it from the legacy table'
+      ).toBe(false)
     })
 
     it('is false for a team workspace on a personal-tier plan', async () => {

@@ -174,6 +174,10 @@ function renderTile(props: Record<string, unknown> = {}) {
   })
 }
 
+const TOTAL_CENTS_SHOWN_AS_1055_CREDITS = 500
+const MONTHLY_CENTS_SHOWN_AS_422_CREDITS = 200
+const PREPAID_CENTS_SHOWN_AS_633_CREDITS = 300
+
 function activeProSubscription() {
   state.canAccessSubscriptionFeatures = true
   state.tier = 'PRO'
@@ -183,9 +187,9 @@ function activeProSubscription() {
     renewalDate: '2026-02-20T12:00:00Z'
   }
   state.balance = {
-    amountMicros: 500,
-    cloudCreditBalanceMicros: 200,
-    prepaidBalanceMicros: 300
+    amountMicros: TOTAL_CENTS_SHOWN_AS_1055_CREDITS,
+    cloudCreditBalanceMicros: MONTHLY_CENTS_SHOWN_AS_422_CREDITS,
+    prepaidBalanceMicros: PREPAID_CENTS_SHOWN_AS_633_CREDITS
   }
 }
 
@@ -379,6 +383,7 @@ describe('CreditsTile', () => {
   })
 
   it('clamps monthly remaining to the allowance instead of exceeding it', () => {
+    const standardGrantCentsReconstructingTo4201Credits = 1991
     state.canAccessSubscriptionFeatures = true
     state.tier = 'STANDARD'
     state.subscription = {
@@ -387,8 +392,8 @@ describe('CreditsTile', () => {
       renewalDate: '2026-08-30T12:00:00Z'
     }
     state.balance = {
-      amountMicros: 1991,
-      cloudCreditBalanceMicros: 1991,
+      amountMicros: standardGrantCentsReconstructingTo4201Credits,
+      cloudCreditBalanceMicros: standardGrantCentsReconstructingTo4201Credits,
       prepaidBalanceMicros: 0
     }
 
@@ -670,7 +675,10 @@ describe('CreditsTile', () => {
     const { container } = renderTile({ inactivePlan: true })
 
     expect(container.textContent).toContain('Additional credits')
-    expect(container.textContent).toContain('633')
+    expect(
+      container.textContent,
+      'the retained prepaid balance stays visible; a spendable-once-restored note must not sit beside a zero'
+    ).toContain('633')
     expect(container.textContent).toContain(
       'Spendable once your plan is restored.'
     )

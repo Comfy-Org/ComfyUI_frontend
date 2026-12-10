@@ -93,7 +93,10 @@ describe('showTopUpCreditsDialog', () => {
 
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.key).toBe('insufficient-credits-member')
-    expect(args.dialogComponentProps?.headless).toBe(true)
+    expect(
+      args.dialogComponentProps?.headless,
+      'the member notice draws its own header and close button, or Reka wraps it in duplicate chrome'
+    ).toBe(true)
 
     const props = args.props
     assert(props && 'onClose' in props && typeof props.onClose === 'function')

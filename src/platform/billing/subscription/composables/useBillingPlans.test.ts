@@ -696,7 +696,10 @@ describe('useBillingPlans', () => {
       await fetchPlans()
 
       expect(plans.value).toEqual([])
-      expect(error.value).toBe(reported)
+      expect(
+        error.value,
+        'a superseded read published no catalog, so it may not clear the explanation for the empty one on screen'
+      ).toBe(reported)
       expect(railState.rail.readPlans).toHaveBeenCalledTimes(2)
     })
 

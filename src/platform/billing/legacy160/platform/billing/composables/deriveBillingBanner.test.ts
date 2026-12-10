@@ -423,7 +423,8 @@ describe('deriveBillingBanner', () => {
             canAccessSubscriptionFeatures: false
           },
           NOW
-        )
+        ),
+        'the window is unbounded below, so lost access is the gate that keeps a stale payload from pinning a past-date banner'
       ).toBeNull()
     })
 

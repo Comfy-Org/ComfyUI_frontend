@@ -644,9 +644,10 @@ export function useFullPageCheckout() {
   }
 
   useEventListener(window, 'pagehide', () => {
-    const handedOff = handedToHostedStep
+    const exitIsTheHostedHandoff = handedToHostedStep
     handedToHostedStep = false
-    if (!handedOff && !leftForPayment()) journey.abandoned('page_exit')
+    if (!exitIsTheHostedHandoff && !leftForPayment())
+      journey.abandoned('page_exit')
   })
 
   const viewPlansLink = computed(() => {

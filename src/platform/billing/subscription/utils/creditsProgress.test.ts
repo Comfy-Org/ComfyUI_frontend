@@ -43,7 +43,7 @@ describe('computeMonthlyUsage', () => {
     })
   })
 
-  it('clamps a balance reconstructed just above the allowance', () => {
+  it("clamps Standard's 1,991-cent grant, which reconstructs to 4,201 credits, to its 4,200 allowance", () => {
     expect(computeMonthlyUsage(4_201, 4_200)).toEqual({
       used: 0,
       remaining: 4_200,

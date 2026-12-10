@@ -153,7 +153,10 @@ describe('WorkspaceInvoicesContent', () => {
 
     renderPanel()
 
-    expect(screen.getByText(/\$3,456\b/)).toBeTruthy()
+    expect(
+      screen.getByText(/\$3,456\b/),
+      'the yearly stop price is per month: 28800 cents x 12'
+    ).toBeTruthy()
   })
 
   it('drops the amount while paused but keeps history reachable', () => {
