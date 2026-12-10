@@ -1,7 +1,6 @@
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
-import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirements'
-import { findAutomaticReplacement } from '@/platform/workflowErrors/missingModel/modelReplacements'
+import { resolveModelOption } from '@/platform/workflowErrors/missingModel/modelReplacements'
 
 type TemplateModelInventoryEntry = {
   directory: string
@@ -24,28 +23,22 @@ export type ResolvedTemplateModelAvailability =
       replacement: string
     }
 
-function inventoryKey({ directory, name }: TemplateModelInventoryEntry) {
-  return getModelFileKey({ directory, name: name.replaceAll('\\', '/') })
-}
-
 export function resolveTemplateModelAvailability(
   models: readonly ModelFile[],
   inventory: TemplateModelInventorySnapshot,
   replacementMode: AutomaticModelReplacement
 ): ResolvedTemplateModelAvailability[] {
-  const installedModelKeys = new Set(inventory.models.map(inventoryKey))
-
   return models.map((model) => {
-    if (installedModelKeys.has(inventoryKey(model)))
-      return { model, status: 'installed' }
-    const replacement = findAutomaticReplacement(
+    const resolution = resolveModelOption(
       model.name,
       inventory.models
         .filter(({ directory }) => directory === model.directory)
         .map(({ name }) => name),
       replacementMode
     )
-    if (replacement) return { model, status: 'replaced', replacement }
+    if (resolution.status === 'listed') return { model, status: 'installed' }
+    if (resolution.status === 'replaced')
+      return { model, status: 'replaced', replacement: resolution.option }
     return { model, status: inventory.isComplete ? 'missing' : 'unknown' }
   })
 }

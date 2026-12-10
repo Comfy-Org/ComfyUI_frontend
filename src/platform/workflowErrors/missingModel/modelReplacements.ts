@@ -86,27 +86,13 @@ function fileNameOf(path: string) {
   return path.split(/[/\\]/).at(-1)
 }
 
-/**
- * Available options likely meant by a missing model value: the same file in
- * another folder first, then the same model at a different quantization.
- */
-export function findModelReplacements(
+function automaticReplacement(
   missingName: string,
-  options: readonly (string | number)[]
-): string[] {
-  const { sameFile, sameModel } = classifyReplacements(missingName, options)
-  return [...sameFile, ...sameModel].slice(0, MAX_REPLACEMENTS)
-}
-
-/** The one option a missing model value can be replaced with unasked under `mode`, if any. */
-export function findAutomaticReplacement(
-  missingName: string,
-  options: readonly (string | number)[],
+  { sameFile, sameModel }: ReturnType<typeof classifyReplacements>,
   mode: AutomaticModelReplacement
 ): string | undefined {
   if (mode !== 'Exact name' && mode !== 'Alternative quantization')
     return undefined
-  const { sameFile, sameModel } = classifyReplacements(missingName, options)
   if (sameFile.length)
     return sameFile.length === 1 &&
       fileNameOf(sameFile[0]) === fileNameOf(missingName)
@@ -115,4 +101,42 @@ export function findAutomaticReplacement(
   return mode === 'Alternative quantization' && sameModel.length === 1
     ? sameModel[0]
     : undefined
+}
+
+function hasSameSeparatedPath(a: string, b: string) {
+  return a.replaceAll('\\', '/') === b.replaceAll('\\', '/')
+}
+
+type ModelOptionResolution =
+  | { status: 'listed'; option: string }
+  | { status: 'replaced'; option: string }
+  | { status: 'missing'; replacements: string[] }
+
+/**
+ * How a model value resolves against the listed options: listed (exactly or
+ * with other path separators), replaced unasked under `mode`, or missing with
+ * the options likely meant, best first.
+ */
+export function resolveModelOption(
+  value: string,
+  options: readonly (string | number)[],
+  mode: AutomaticModelReplacement
+): ModelOptionResolution {
+  const listed = options.includes(value)
+    ? value
+    : options.find(
+        (option): option is string =>
+          typeof option === 'string' && hasSameSeparatedPath(option, value)
+      )
+  if (listed !== undefined) return { status: 'listed', option: listed }
+  const classified = classifyReplacements(value, options)
+  const replacement = automaticReplacement(value, classified, mode)
+  if (replacement) return { status: 'replaced', option: replacement }
+  return {
+    status: 'missing',
+    replacements: [...classified.sameFile, ...classified.sameModel].slice(
+      0,
+      MAX_REPLACEMENTS
+    )
+  }
 }

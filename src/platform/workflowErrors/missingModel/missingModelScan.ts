@@ -11,10 +11,7 @@ import {
   isNodeAndAncestorsActive
 } from '@/platform/workflow/core/utils/modelRequirements'
 import type { MissingModelCandidate } from './types'
-import {
-  findAutomaticReplacement,
-  findModelReplacements
-} from './modelReplacements'
+import { resolveModelOption } from './modelReplacements'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -415,35 +412,33 @@ function scanComboWidget(
   }
 
   const verifyAgainstOptions = (): CandidateVerification => {
-    const options = resolveComboValues(target.definitionWidget)
-    if (options.includes(value)) return { isMissing: false }
-    const separatorMatch = options.find(
-      (option): option is string =>
-        typeof option === 'string' &&
-        normalizePath(option) === normalizePath(value)
-    )
-    if (separatorMatch) {
-      target.valueWidget.value = separatorMatch
-      return { isMissing: false, name: separatorMatch, rewrittenFrom: value }
-    }
-    const automaticReplacement = findAutomaticReplacement(
+    const resolution = resolveModelOption(
       value,
-      options,
+      resolveComboValues(target.definitionWidget),
       useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels')
     )
-    if (automaticReplacement) {
-      target.valueWidget.value = automaticReplacement
-      return {
-        isMissing: false,
-        name: automaticReplacement,
-        rewrittenFrom: value,
-        replacedAutomatically: true
-      }
+    switch (resolution.status) {
+      case 'listed':
+        if (resolution.option === value) return { isMissing: false }
+        target.valueWidget.value = resolution.option
+        return {
+          isMissing: false,
+          name: resolution.option,
+          rewrittenFrom: value
+        }
+      case 'replaced':
+        target.valueWidget.value = resolution.option
+        return {
+          isMissing: false,
+          name: resolution.option,
+          rewrittenFrom: value,
+          replacedAutomatically: true
+        }
+      case 'missing':
+        return resolution.replacements.length
+          ? { isMissing: true, replacements: resolution.replacements }
+          : { isMissing: true }
     }
-    const replacements = findModelReplacements(value, options)
-    return replacements.length
-      ? { isMissing: true, replacements }
-      : { isMissing: true }
   }
   const inventory = getComboWidgetInventory(target.definitionWidget)
   if (inventory && inventory.getStatus() !== 'ready') {
