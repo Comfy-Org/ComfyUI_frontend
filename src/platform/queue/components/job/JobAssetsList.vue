@@ -54,10 +54,7 @@
               @preview-click="emitViewItem(row.job)"
               @click.stop="focusJob(row.job)"
             >
-              <template
-                v-if="heldJobActions && row.job.state === 'held'"
-                #leading
-              >
+              <template v-if="canSelectHeld(row.job)" #leading>
                 <Checkbox
                   :model-value="selectedJobIds.includes(row.job.id)"
                   :aria-label="t('queue.held.select')"
@@ -85,7 +82,7 @@
                   <i class="icon-[lucide--trash-2]" />
                 </Button>
                 <Button
-                  v-else-if="heldJobActions && row.job.canResume"
+                  v-else-if="canResumeHeld(row.job)"
                   variant="muted-textonly"
                   size="sm"
                   @click.stop="emit('resumeItem', row.job)"
@@ -132,6 +129,7 @@ import type { VirtualItem } from '@tanstack/vue-virtual'
 import type { CSSProperties } from 'vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
@@ -191,6 +189,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { can, canCancelQueue } = useProjectPermissions()
 const scrollContainer = ref<HTMLElement | null>(null)
 const hoveredJobId = ref<string | null>(null)
 const activeRowElement = ref<HTMLElement | null>(null)
@@ -383,14 +382,25 @@ function toggleSelected(jobId: string, selected: boolean | 'indeterminate') {
 }
 
 function isCancelable(job: JobListItem) {
-  return job.showClear !== false && isActiveJobState(job.state)
+  return (
+    canCancelQueue() && job.showClear !== false && isActiveJobState(job.state)
+  )
 }
 
 function isFailedDeletable(job: JobListItem) {
   return (
+    can('project.queue', 'write_own') &&
     job.showClear !== false &&
     (job.state === 'failed' || job.state === 'cancelled')
   )
+}
+
+function canSelectHeld(job: JobListItem) {
+  return heldJobActions && canCancelQueue() && job.state === 'held'
+}
+
+function canResumeHeld(job: JobListItem) {
+  return heldJobActions && can('project.queue', 'write_own') && job.canResume
 }
 
 function getPreviewOutput(job: JobListItem) {

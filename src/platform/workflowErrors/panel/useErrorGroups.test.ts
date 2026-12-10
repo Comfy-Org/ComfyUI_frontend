@@ -689,7 +689,7 @@ describe('useErrorGroups', () => {
         node_type: 'KSampler',
         executed: [],
         exception_type: 'RuntimeError',
-        exception_message: 'mat1 and mat2 shapes cannot be multiplied',
+        exception_message: 'Seed must be odd',
         traceback: ['line 1', 'line 2'],
         current_inputs: {},
         current_outputs: {}
@@ -701,7 +701,7 @@ describe('useErrorGroups', () => {
       )
       expect(execGroups.length).toBeGreaterThan(0)
       expect(execGroups[0].cards[0].errors[0]).toMatchObject({
-        message: 'RuntimeError: mat1 and mat2 shapes cannot be multiplied',
+        message: 'RuntimeError: Seed must be odd',
         details: 'line 1\nline 2',
         isRuntimeError: true,
         exceptionType: 'RuntimeError',

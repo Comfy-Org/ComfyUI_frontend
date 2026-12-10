@@ -16,6 +16,7 @@ import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTra
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TemplateInput } from '@comfyorg/api-client/templateSchema'
+import type { CatalogTemplate } from '@comfyorg/ingest-types'
 import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { usePartnerNodesEducationStore } from '@/platform/workflow/templates/stores/partnerNodesEducationStore'
@@ -226,6 +227,7 @@ export function useTemplateWorkflows() {
   async function withPreparedSampleInputs(
     workflow: ComfyWorkflowJSON,
     inputs: TemplateInput[],
+    inputUrls: Readonly<CatalogTemplate['inputUrls']> | undefined,
     signal: AbortSignal
   ) {
     const toast = useToast()
@@ -237,6 +239,7 @@ export function useTemplateWorkflows() {
         restoreNamed: useSettingStore().get(
           'Comfy.Workflow.NamedValuesRestore'
         ),
+        inputUrls,
         onStart: () => {
           toast.loading(t('templateWorkflows.preparingMedia'), {
             id: progressToastId
@@ -403,6 +406,7 @@ export function useTemplateWorkflows() {
       json: await withPreparedSampleInputs(
         data.json,
         getPendingTemplateSampleInputs(inputs, inputAssets),
+        data.template?.inputUrls,
         signal
       )
     }
@@ -436,7 +440,9 @@ export function useTemplateWorkflows() {
 
       useTelemetry()?.trackTemplate({
         workflow_name: id,
-        template_source: sourceModule
+        template_source: sourceModule,
+        ...(sourceModule === 'default' &&
+          workflowTemplatesStore.catalogTelemetry(id))
       })
 
       dialogStore.closeDialog()
