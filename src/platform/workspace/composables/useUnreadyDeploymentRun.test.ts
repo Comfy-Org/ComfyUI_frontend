@@ -4,11 +4,14 @@ import { computed } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import type {
   WorkspaceDeployment,
   WorkspaceDeploymentList
 } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -298,5 +301,28 @@ describe('useUnreadyDeploymentRun', () => {
     expect(unreadyReason.value).toBeNull()
     expect(await openSwitcherInsteadOfRun(runStands)).toBe(false)
     expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore)
+  })
+
+  it('still counts a mounted-but-not-visible switcher as on screen when Projects is off', () => {
+    const projectsStore = useProjectsStore()
+    projectsStore.projects = []
+    expect(projectsStore.available).toBe(false)
+    expect(useDeploymentPickStore().isVisible).toBe(false)
+
+    const { isSwitcherOnScreen } = useUnreadyDeploymentRun()
+    expect(isSwitcherOnScreen.value).toBe(true)
+  })
+
+  it('does not count a mounted-but-not-visible switcher as on screen when Projects is available', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+
+    expect(projectsStore.available).toBe(true)
+    expect(useDeploymentPickStore().isVisible).toBe(false)
+
+    const { isSwitcherOnScreen } = useUnreadyDeploymentRun()
+    expect(isSwitcherOnScreen.value).toBe(false)
   })
 })

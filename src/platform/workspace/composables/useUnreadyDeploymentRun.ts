@@ -5,6 +5,7 @@ import { useAppMode } from '@/composables/useAppMode'
 
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 /** Why the picked deployment cannot take a Run. */
@@ -51,7 +52,9 @@ export function useUnreadyDeploymentRun() {
   )
 
   const isSwitcherOnScreen = computed(
-    () => isSwitcherMounted.value && useDeploymentPickStore().isVisible
+    () =>
+      isSwitcherMounted.value &&
+      (!useProjectsStore().available || useDeploymentPickStore().isVisible)
   )
 
   const unreadyReason = computed<UnreadyDeploymentReason | null>(() => {
