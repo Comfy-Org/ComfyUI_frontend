@@ -5483,6 +5483,12 @@
       "findAndDownload": "ask agent to find and download it"
     }
   },
+  "assetDetails": {
+    "filmstrip": "Assets in this list",
+    "fit": "Fit",
+    "zoom": "Zoom",
+    "zoomLevel": "Zoom: {level}"
+  },
   "nodeOutputsExport": {
     "title": "Download Assets",
     "downloadAll": "Download all",

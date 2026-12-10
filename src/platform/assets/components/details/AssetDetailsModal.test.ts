@@ -1,0 +1,232 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  isCloud: false,
+  isDesktop: false,
+  isNightly: false
+}))
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: {
+    en: {
+      g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
+      assetDetails: {
+        filmstrip: 'Assets in this list',
+        fit: 'Fit',
+        zoom: 'Zoom',
+        zoomLevel: 'Zoom: {level}'
+      }
+    }
+  }
+})
+
+function asset(name: string): AssetItem {
+  return {
+    id: name,
+    name,
+    tags: ['output'],
+    preview_url: `/thumb/${name}`,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z'
+  }
+}
+
+const image = asset('photo.png')
+const video = asset('clip.mp4')
+const audio = asset('voice.flac')
+const text = asset('notes.txt')
+const assets = [image, video, audio, text]
+
+const viewerStub = (testId: string) => ({
+  props: ['result'],
+  template: `<div data-testid="${testId}">{{ result.filename }}</div>`
+})
+
+async function renderModal(open: AssetItem | undefined, list = assets) {
+  const onClose = vi.fn()
+  const onStep = vi.fn()
+  const onSelect = vi.fn()
+  const { rerender } = render(AssetDetailsModal, {
+    props: {
+      asset: open,
+      assets: list,
+      index: open ? list.indexOf(open) : -1,
+      onClose,
+      onStep,
+      onSelect
+    },
+    global: {
+      plugins: [i18n],
+      stubs: {
+        ResultVideo: {
+          props: ['result'],
+          template: '<video data-testid="video-viewer" tabindex="0" />'
+        },
+        ResultAudio: viewerStub('audio-viewer'),
+        ResultText: viewerStub('text-viewer')
+      }
+    }
+  })
+  if (open) await screen.findByRole('dialog')
+  return { onClose, onStep, onSelect, rerender }
+}
+
+describe('AssetDetailsModal', () => {
+  it('renders nothing while no asset is open', async () => {
+    await renderModal(undefined)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('names the dialog after the open asset', async () => {
+    await renderModal(image)
+
+    expect(screen.getByRole('dialog', { name: 'photo.png' })).toBeVisible()
+  })
+
+  it.for([
+    { open: image, viewer: 'asset-details-image' },
+    { open: video, viewer: 'video-viewer' },
+    { open: audio, viewer: 'audio-viewer' },
+    { open: text, viewer: 'text-viewer' }
+  ])('shows $open.name in the $viewer', async ({ open, viewer }) => {
+    await renderModal(open)
+
+    expect(screen.getByTestId(viewer)).toBeVisible()
+  })
+
+  it('offers zoom for an image, starting at fit', async () => {
+    await renderModal(image)
+
+    expect(screen.getByRole('button', { name: 'Zoom: Fit' })).toBeVisible()
+  })
+
+  it('offers no zoom for other kinds of asset', async () => {
+    await renderModal(video)
+
+    expect(
+      screen.queryByRole('button', { name: /^Zoom/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows an image that reports no size without the zoom', async () => {
+    await renderModal(image)
+
+    await fireEvent.load(screen.getByTestId('asset-details-image'))
+
+    expect(screen.getByTestId('asset-details-image')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /^Zoom/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('is a modal dialog, so the grid behind it leaves select-all alone', async () => {
+    await renderModal(image)
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
+  })
+
+  it('says so when the image fails to load, and drops the zoom', async () => {
+    await renderModal(image)
+
+    await fireEvent.error(screen.getByTestId('asset-details-image'))
+
+    expect(screen.getByText('Image failed to load')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /^Zoom/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('steps with the arrow keys', async () => {
+    const { onStep } = await renderModal(image)
+
+    await userEvent.keyboard('{ArrowRight}{ArrowLeft}')
+
+    expect(onStep.mock.calls).toEqual([[1], [-1]])
+  })
+
+  it('keeps stepping after a step leaves the focus outside the dialog', async () => {
+    const { onStep, rerender } = await renderModal(image)
+    screen.getByRole('button', { name: 'Close' }).blur()
+    expect(document.body).toHaveFocus()
+
+    await rerender({ asset: video, index: assets.indexOf(video) })
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(onStep).toHaveBeenCalledWith(1)
+  })
+
+  it('keeps every arrow key from listeners outside the dialog', async () => {
+    const onBodyKeydown = vi.fn()
+    document.body.addEventListener('keydown', onBodyKeydown)
+    onTestFinished(() =>
+      document.body.removeEventListener('keydown', onBodyKeydown)
+    )
+    await renderModal(video)
+
+    await userEvent.keyboard('{ArrowRight}{ArrowUp}{ArrowDown}')
+    screen.getByTestId('video-viewer').focus()
+    await userEvent.keyboard('{ArrowLeft}')
+
+    expect(onBodyKeydown).not.toHaveBeenCalled()
+  })
+
+  it('starts the image over when the open asset gets another file', async () => {
+    const { rerender } = await renderModal(image)
+    await fireEvent.error(screen.getByTestId('asset-details-image'))
+
+    await rerender({ asset: { ...image, preview_url: '/thumb/other.png' } })
+
+    expect(screen.getByTestId('asset-details-image')).toBeVisible()
+  })
+
+  it('leaves arrow keys held with a modifier alone', async () => {
+    const { onStep } = await renderModal(image)
+
+    await userEvent.keyboard(
+      '{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowRight}{/Meta}{Shift>}{ArrowRight}{/Shift}'
+    )
+
+    expect(onStep).not.toHaveBeenCalled()
+  })
+
+  it('leaves the arrow keys to a focused video, which seeks with them', async () => {
+    const { onStep } = await renderModal(video)
+
+    screen.getByTestId('video-viewer').focus()
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(onStep).not.toHaveBeenCalled()
+  })
+
+  it('closes on Escape and on the close button', async () => {
+    const { onClose } = await renderModal(image)
+
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens the asset picked in the filmstrip and marks the open one', async () => {
+    const { onSelect } = await renderModal(image)
+    const filmstrip = within(
+      screen.getByRole('list', { name: 'Assets in this list' })
+    )
+
+    expect(
+      filmstrip.getByRole('button', { name: 'photo.png' })
+    ).toHaveAttribute('aria-current', 'true')
+    await userEvent.click(filmstrip.getByRole('button', { name: 'voice.flac' }))
+
+    expect(onSelect).toHaveBeenCalledWith(audio)
+  })
+})
