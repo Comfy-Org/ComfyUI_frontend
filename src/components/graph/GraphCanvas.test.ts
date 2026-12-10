@@ -1471,8 +1471,7 @@ describe('deployment model options at startup', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  function arrangeDeferredTemplate() {
-    const entry = createWorkspaceRunEntry()
+  function arrangeDeferredTemplate(entry = createWorkspaceRunEntry()) {
     entry.capture(
       new URL(
         'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
@@ -1631,7 +1630,49 @@ describe('deployment model options at startup', () => {
     expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
   })
 
-  it('cancels the deferred template when Back removes the launch query', async () => {
+  it('does not attribute a confirmed template after its graph is replaced during input sync', async () => {
+    const entry = createWorkspaceRunEntry()
+    arrangeDeferredTemplate(entry)
+    vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
+    const store = useDeploymentPickStore()
+    store.bootDeployment = null
+    store.state = fromPartial({
+      phase: 'ready',
+      pickedDeploymentId: null,
+      deployments: [],
+      buildsVisible: true
+    })
+    const replacement = new LGraph()
+    mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
+      async (_defer, options) => {
+        const graph = new LGraph()
+        const template = fromPartial<LoadedComfyWorkflow>({
+          instanceId: 'template',
+          graph
+        })
+        setRootGraph(graph)
+        const workflows = useWorkflowStore()
+        workflows.activeWorkflow = template
+        options?.onActivated?.(template)
+        await Promise.resolve()
+        workflows.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+          instanceId: template.instanceId,
+          graph: replacement
+        })
+        setRootGraph(replacement)
+        return { id: 'linked', source: 'default' }
+      }
+    )
+
+    await mountGraphCanvas({}, undefined, {
+      initialPath: '/?deployment=standard&template=linked'
+    })
+
+    expect(useWorkflowStore().activeWorkflow?.instanceId).toBe('template')
+    expect(entry.forRun('template', replacement)).toBeUndefined()
+  })
+
+  it('cancels the deferred template after Back even if Forward restores the launch query', async () => {
     arrangeDeferredTemplate()
     const store = useDeploymentPickStore()
     mocks.runEarlyUrlActionTargets.mockImplementationOnce(async () => {
@@ -1657,6 +1698,7 @@ describe('deployment model options at startup', () => {
     })
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
     await router.replace('/')
+    await router.replace('/?deployment=standard&template=linked')
     completeDownload()
     await vi.advanceTimersByTimeAsync(0)
 
