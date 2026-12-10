@@ -83,6 +83,53 @@ describe('admitSignedOutPreview', () => {
     expect(served.admission).toBeUndefined()
   })
 
+  function earlyAnswer(admission: Promise<Response>) {
+    window.__SHARE_SNAPSHOT__ = { status: 'loading', shareId: 'abc', admission }
+    onTestFinished(() => {
+      delete window.__SHARE_SNAPSHOT__
+    })
+  }
+
+  it.for([
+    {
+      case: 'gave up',
+      answer: () => {
+        const failed = Promise.reject(new DOMException('', 'AbortError'))
+        failed.catch(() => {})
+        return failed
+      }
+    },
+    {
+      case: 'got a server error',
+      answer: () => Promise.resolve(new Response('{}', { status: 503 }))
+    }
+  ])(
+    "asks the server again when the page loader's early check $case",
+    async ({ answer }) => {
+      earlyAnswer(answer())
+      const preview = await load()
+
+      expect(
+        await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+      ).toBe(true)
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(fetchMock).toHaveBeenCalledWith('/api/signed_out/shares/abc', {
+        credentials: 'omit',
+        signal: expect.any(AbortSignal)
+      })
+    }
+  )
+
+  it("takes the page loader's early answer that the share is not listed", async () => {
+    earlyAnswer(Promise.resolve(new Response('{}', { status: 404 })))
+    const preview = await load()
+
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('asks the server itself when the page loader asked about another share', async () => {
     window.__SHARE_SNAPSHOT__ = {
       status: 'loading',

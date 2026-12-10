@@ -56,21 +56,31 @@ function takeEarlyAdmission(shareId: string): Promise<Response> | undefined {
   return admission
 }
 
+function askServer(shareId: string): Promise<ProbeOutcome> {
+  return fetch(
+    api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
+    {
+      credentials: 'omit',
+      signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS)
+    }
+  ).then(probeOutcome, (): ProbeOutcome => 'failed')
+}
+
+function admissionOutcome(shareId: string): Promise<ProbeOutcome> {
+  const early = takeEarlyAdmission(shareId)
+  if (!early) return askServer(shareId)
+  return early
+    .then(probeOutcome, (): ProbeOutcome => 'failed')
+    .then((outcome) => (outcome === 'failed' ? askServer(shareId) : outcome))
+}
+
 function probeShare(shareId: string): Promise<ProbeOutcome> {
   let probe = probes.get(shareId)
   if (!probe) {
-    probe = (
-      takeEarlyAdmission(shareId) ??
-      fetch(api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`), {
-        credentials: 'omit',
-        signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS)
-      })
-    )
-      .then(probeOutcome, (): ProbeOutcome => 'failed')
-      .then((outcome) => {
-        if (outcome === 'failed') probes.delete(shareId)
-        return outcome
-      })
+    probe = admissionOutcome(shareId).then((outcome) => {
+      if (outcome === 'failed') probes.delete(shareId)
+      return outcome
+    })
     probes.set(shareId, probe)
   }
   return probe
