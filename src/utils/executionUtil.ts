@@ -70,8 +70,7 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
  * @note Node widgets are updated before serialization to prepare queueing.
  *
  * @param graph The graph to convert.
- * @param options The options for the conversion.
- *  - `sortNodes`: Whether to sort the nodes by execution order.
+ * @param options See {@link GraphToPromptOptions}.
  * @returns The workflow and node links
  */
 export const graphToPrompt = async (
