@@ -109,6 +109,7 @@ test.describe(
         }
       })
       expect(passes[0].measure.errors).toContain('Survey probe click error')
+      expect(passes[0].measure.elapsedMs?.probes).toBeGreaterThan(0)
     })
 
     test('records offscreen probe points as unavailable instead of clicking', async ({
