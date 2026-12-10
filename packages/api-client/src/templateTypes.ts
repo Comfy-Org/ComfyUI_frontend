@@ -1,3 +1,5 @@
+import type { CatalogTemplate } from '@comfyorg/ingest-types'
+
 import type { TemplateInput } from './templateSchema'
 
 export interface LogoInfo {
@@ -63,6 +65,13 @@ export interface TemplateInfo {
   /** If not specified, the template will be included on all distributions. */
   includeOnDistributions?: TemplateIncludeOnDistributionEnum[]
   logos?: LogoInfo[]
+  /** The graph in catalog media, when the template comes from the catalog. */
+  workflowUrl?: string
+  /** SHA-256 of the graph in catalog media. */
+  workflowSha256?: string
+  /** One or two thumbnails in catalog media. Empty when the static thumbnails are current. */
+  thumbnailUrls?: string[]
+  inputUrls?: CatalogTemplate['inputUrls']
 }
 
 export enum TemplateIncludeOnDistributionEnum {

@@ -21,7 +21,9 @@ must stay in the files.
 2023 Regis Gaughan, III. The MIT notice stays at the top of the file.
 
 `src/base/common/async.ts` (`runWhenGlobalIdle` and its `requestIdleCallback`
-fallback) is based on `async.ts` in microsoft/vscode (MIT).
+fallback) is adapted from `async.ts` in microsoft/vscode, MIT licence,
+copyright 2015 - present Microsoft Corporation. The MIT notice stays at the top
+of the file.
 
 `createUuidv4` in `src/utils/uuid.ts` uses the `getRandomValues` fallback from
 jed's UUID gist (gist 982883, comment 852670).
@@ -31,7 +33,8 @@ jed's UUID gist (gist 982883, comment 852670).
 
 ## Consequences
 
-The rgthree MIT header is a licence notice, not a comment under the policy,
-and is kept. The other attributions live here. Before copying more third-party
+The rgthree and VS Code MIT headers are licence notices, not comments under
+the policy, and are kept as `/*!` blocks so the bundler preserves them. The
+other attributions live here. Before copying more third-party
 code, record its origin and licence in this ADR and keep any notice its licence
 requires.

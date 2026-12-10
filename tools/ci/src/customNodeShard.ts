@@ -1,13 +1,17 @@
 import {
   customNodesManifest,
   loadApplicableAutogrowCases,
-  loadManifest
+  loadManifest,
+  sliceHasPromptCombinator,
+  sliceHasVideoHelperSuite
 } from '@e2e/fixtures/customNode/manifest'
 
-const SLICE_INDEPENDENT_TESTS = 12
+const SLICE_INDEPENDENT_TESTS = 14
 const LOAD_TIERS = 3
 const RUN_TIERS = 1
-const TESTS_PER_PACK = 1
+const TESTS_PER_PACK = 2
+const TESTS_PER_AUTOGROW_CASE = 2
+const VHS_SCENARIO_TESTS = 3
 
 function expectedTestCount(): number {
   const entries = loadManifest()
@@ -17,7 +21,9 @@ function expectedTestCount(): number {
     TESTS_PER_PACK * entries.length +
     (customNodesManifest() === 'core' ? entries.length : 0) +
     entries.filter((entry) => entry.tiers.includes('run')).length +
-    loadApplicableAutogrowCases().length
+    TESTS_PER_AUTOGROW_CASE * loadApplicableAutogrowCases().length +
+    (sliceHasVideoHelperSuite() ? VHS_SCENARIO_TESTS : 0) +
+    (sliceHasPromptCombinator() ? 1 : 0)
   )
 }
 

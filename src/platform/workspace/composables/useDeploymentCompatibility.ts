@@ -58,6 +58,8 @@ function hasUnknownDeployment(compatibility: DeploymentCompatibility): boolean {
   return compatibility.deployments.some((d) => d.unknown)
 }
 
+export const CHECKING_BACKSTOP_MS = 20_000
+
 function missingMark(missing: string[]): DeploymentCompatibilityMark {
   return missing.length === 0
     ? { kind: 'runs' }
@@ -135,6 +137,9 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     key: string
     compatibility: DeploymentCompatibility
   } | null>(null)
+  const settledKey = shallowRef<string | null>(null)
+  const failedKey = shallowRef<string | null>(null)
+  const retryingKey = shallowRef<string | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
 
@@ -143,14 +148,35 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     (key, _previousKey, onCleanup) => {
       const check = ++latestCheck
       answer.value = null
+      settledKey.value = null
+      failedKey.value = null
+      retryingKey.value = null
       const current = request.value
       if (key === null || current === null) return
       let recheck: ReturnType<typeof setTimeout> | undefined
+      let backstop: ReturnType<typeof setTimeout> | undefined
+      const restartBackstop = () => {
+        clearTimeout(backstop)
+        backstop = setTimeout(() => {
+          settledKey.value = key
+          failedKey.value = key
+          retryingKey.value = null
+        }, CHECKING_BACKSTOP_MS)
+      }
       onCleanup(() => {
         latestCheck++
         clearTimeout(recheck)
+        clearTimeout(backstop)
       })
+      const scheduleRecheck = (attempt: number) => {
+        if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
+        recheck = setTimeout(
+          () => void ask(attempt + 1),
+          UNKNOWN_RECHECK_DELAYS_MS[attempt]
+        )
+      }
       const ask = async (attempt: number) => {
+        restartBackstop()
         try {
           const compatibility = await workspaceApi.checkDeploymentCompatibility(
             current.workspaceId,
@@ -158,16 +184,22 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           )
           if (check !== latestCheck) return
           answer.value = { key, compatibility }
-          if (
-            hasUnknownDeployment(compatibility) &&
-            attempt < UNKNOWN_RECHECK_DELAYS_MS.length
-          ) {
-            recheck = setTimeout(
-              () => void ask(attempt + 1),
-              UNKNOWN_RECHECK_DELAYS_MS[attempt]
-            )
-          }
+          settledKey.value = key
+          retryingKey.value = null
+          clearTimeout(backstop)
+          if (hasUnknownDeployment(compatibility)) scheduleRecheck(attempt)
         } catch (error) {
+          if (check === latestCheck) {
+            clearTimeout(backstop)
+            failedKey.value = key
+            if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
+              retryingKey.value = key
+              scheduleRecheck(attempt)
+            } else {
+              settledKey.value = key
+              retryingKey.value = null
+            }
+          }
           if (checkFailureReported) return
           checkFailureReported = true
           reportError(error, {
@@ -204,6 +236,25 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     return missingMark(entry.missing_node_types)
   }
 
+  const couldNotCheck = computed(
+    () =>
+      requestKey.value !== null &&
+      compatibility.value === null &&
+      failedKey.value === requestKey.value
+  )
+
+  const failedCheckNodeTypes = computed<readonly string[] | null>(() =>
+    couldNotCheck.value ? (request.value?.nodeTypes ?? null) : null
+  )
+
+  const retryPending = computed(
+    () => couldNotCheck.value && retryingKey.value === requestKey.value
+  )
+
+  const isChecking = computed(
+    () => requestKey.value !== null && settledKey.value !== requestKey.value
+  )
+
   const deploymentsThatRunIt = computed<(string | null)[] | null>(() => {
     if (compatibility.value === null) return null
     return [null, ...deployments.value.map((d) => d.deployment_id)].filter(
@@ -211,5 +262,12 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     )
   })
 
-  return { compatibility, markFor, deploymentsThatRunIt }
+  return {
+    compatibility,
+    markFor,
+    isChecking,
+    failedCheckNodeTypes,
+    retryPending,
+    deploymentsThatRunIt
+  }
 })

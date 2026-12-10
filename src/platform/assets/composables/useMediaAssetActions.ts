@@ -45,6 +45,8 @@ import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])
 
+type AssetDeleteOutcome = 'cancelled' | 'success' | 'warning' | 'error'
+
 export function useMediaAssetActions() {
   const { t } = useI18n()
   const toast = useToast()
@@ -53,8 +55,12 @@ export function useMediaAssetActions() {
   const mediaContext = inject(MediaAssetKey, null)
   const { copyToClipboard } = useCopyToClipboard()
   const { flags } = useFeatureFlags()
-  const { insertAssetLoader, openAssetWorkflow, exportAssetWorkflow } =
-    useAssetEditorActions()
+  const {
+    insertAssetLoader,
+    loadAssetIntoSelectedNode,
+    openAssetWorkflow,
+    exportAssetWorkflow
+  } = useAssetEditorActions()
   const { downloadFiles } = useAssetDownload()
   const { startZipExport } = useAssetZipExport()
 
@@ -117,45 +123,80 @@ export function useMediaAssetActions() {
     await copyToClipboard(jobId)
   }
 
-  const addWorkflow = async (asset?: AssetItem) => {
+  const addWorkflow = async (asset?: AssetItem): Promise<boolean> => {
     const targetAsset = asset ?? mediaContext?.asset.value
-    if (!targetAsset) return
+    if (!targetAsset) return false
     const result = insertAssetLoader(targetAsset)
     if (result.kind === 'unsupported') {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.unsupportedFileType'),
         duration: 2000
       })
-    } else if (result.kind === 'failed') {
+      return false
+    }
+    if (result.kind === 'failed') {
       toast.error(t('g.error'), {
         description: t('mediaAsset.failedToCreateNode')
       })
-    } else {
-      toast.success(t('g.success'), {
-        description: t('mediaAsset.nodeAddedToWorkflow', {
+      return false
+    }
+    toast.success(t('g.success'), {
+      description: t('mediaAsset.nodeAddedToWorkflow', {
+        nodeType: result.nodeType
+      }),
+      duration: 2000
+    })
+    return true
+  }
+
+  function addToSelectedNode(asset: AssetItem): boolean {
+    const result = loadAssetIntoSelectedNode(asset)
+    if (result.kind === 'unsupported') {
+      toast.warning(t('g.warning'), {
+        description: t('mediaAsset.unsupportedFileType'),
+        duration: 2000
+      })
+      return false
+    }
+    if (result.kind === 'noTarget') {
+      toast.warning(t('g.warning'), {
+        description: t('mediaAsset.noLoaderNodeSelected', {
           nodeType: result.nodeType
         }),
         duration: 2000
       })
+      return false
     }
+    toast.success(t('g.success'), {
+      description: t('mediaAsset.fileSetOnSelectedNode', {
+        nodeType: result.nodeType
+      }),
+      duration: 2000
+    })
+    return true
   }
 
-  const openWorkflow = async (asset?: AssetItem) => {
+  async function copyFileName(asset: AssetItem) {
+    await copyToClipboard(getAssetDisplayName(asset))
+  }
+
+  const openWorkflow = async (asset?: AssetItem): Promise<boolean> => {
     const targetAsset = asset ?? mediaContext?.asset.value
-    if (!targetAsset) return
+    if (!targetAsset) return false
     const result = await openAssetWorkflow(targetAsset)
     if (result.success) {
       toast.success(t('g.success'), {
         description: t('mediaAsset.workflowOpenedInNewTab'),
         duration: 2000
       })
-      return
+      return true
     }
-    if (result.errorPresentation === 'handled') return
+    if (result.errorPresentation === 'handled') return false
     toast.warning(t('g.warning'), {
       description: result.error || t('mediaAsset.noWorkflowDataFound'),
       duration: 2000
     })
+    return false
   }
 
   const exportWorkflow = async (asset?: AssetItem) => {
@@ -283,7 +324,9 @@ export function useMediaAssetActions() {
     }
   }
 
-  async function deleteAssets(input: AssetItem[] | AssetItem) {
+  async function deleteAssetsWithOutcome(
+    input: AssetItem[] | AssetItem
+  ): Promise<AssetDeleteOutcome> {
     const assets = Array.isArray(input) ? input : [input]
     async function getDeletionPlan(): Promise<DeleteOperation[] | null> {
       if (!flags.assetsEnabled) {
@@ -367,13 +410,13 @@ export function useMediaAssetActions() {
         surface: 'assets'
       })
       toast.error(t('mediaAsset.assetDelete.error'))
-      return false
+      return 'cancelled'
     }
     if (!deletionPlan) {
       toast.error(t('mediaAsset.assetDelete.error'))
-      return false
+      return 'cancelled'
     }
-    if (!deletionPlan.length) return false
+    if (!deletionPlan.length) return 'cancelled'
     const plannedAssetCount = getDeletionOperationCount('asset', deletionPlan)
     const plannedJobCount = getDeletionOperationCount('job', deletionPlan)
     const deleteConfirmed = await dialogService.confirm({
@@ -386,7 +429,7 @@ export function useMediaAssetActions() {
           : t('mediaAsset.deleteTombstone'),
       itemList: deletionPlan.flatMap(getDeletionNames)
     })
-    if (!deleteConfirmed) return false
+    if (!deleteConfirmed) return 'cancelled'
     const failedDeletions = (
       await Promise.all(deletionPlan.map(performDelete))
     ).flat()
@@ -430,15 +473,22 @@ export function useMediaAssetActions() {
       description: resultMessages.join('\n'),
       duration: outcome === 'success' ? 2000 : 5000
     })
-    return true
+    return outcome
+  }
+
+  async function deleteAssets(input: AssetItem[] | AssetItem) {
+    return (await deleteAssetsWithOutcome(input)) !== 'cancelled'
   }
 
   return {
     downloadAssets,
     deleteAssets,
+    deleteAssetsWithOutcome,
     copyJobId,
     addWorkflow,
+    addToSelectedNode,
     addMultipleToWorkflow,
+    copyFileName,
     openWorkflow,
     openMultipleWorkflows,
     exportWorkflow,

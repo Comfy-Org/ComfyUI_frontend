@@ -1,3 +1,9 @@
+function isPageHidden() {
+  return (
+    typeof document !== 'undefined' && document.visibilityState === 'hidden'
+  )
+}
+
 export function createRafBatch(run: () => void) {
   let rafId: number | null = null
 
@@ -36,7 +42,7 @@ export function createRafCoalescer<T>(
   let pendingValue: T | undefined
   let droppedCount = 0
 
-  const batch = createRafBatch(() => {
+  const applyPending = () => {
     if (!hasPending) return
     const value = pendingValue as T
     if (import.meta.env.DEV && label) {
@@ -48,12 +54,19 @@ export function createRafCoalescer<T>(
     hasPending = false
     pendingValue = undefined
     apply(value)
-  })
+  }
+
+  const batch = createRafBatch(applyPending)
 
   const push = (value: T) => {
     if (hasPending) droppedCount++
     pendingValue = value
     hasPending = true
+    if (isPageHidden()) {
+      batch.cancel()
+      applyPending()
+      return
+    }
     batch.schedule()
   }
 

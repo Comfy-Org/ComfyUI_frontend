@@ -31,6 +31,7 @@ import { createAppRouter } from '@/router'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { isDesktop, isNightly } from '@/platform/distribution/types'
 import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
+import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { createToastId } from '@/types/toastId'
 import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
@@ -64,6 +65,10 @@ async function startTelemetry(): Promise<void> {
         await import('@/platform/telemetry/initTelemetry')
       await initTelemetry()
     })
+
+    const { watchCatalogTemplatesFlag } =
+      await import('@/platform/workflow/templates/composables/useCatalogTemplateSource')
+    void watchCatalogTemplatesFlag()
 
     const { startFeatureFlagTelemetry } =
       await import('@/composables/useFeatureFlags')
@@ -118,7 +123,7 @@ function startLocalBillingWebFlag(pinia: Pinia): void {
 
 async function startLocalOpenOnCloud(pinia: Pinia): Promise<void> {
   if (isCloud) return
-  const { useAuthStore } = await import('@/stores/authStore')
+  const { useAuthStore } = await import('@/platform/auth/stores/authStore')
   const authStore = useAuthStore(pinia)
   const stop = startLocalOpenOnCloudRollout(
     () => authStore.userId,
@@ -191,6 +196,7 @@ async function bootstrap(pinia: Pinia): Promise<void> {
 
   if (isCloud) {
     stripPaymentReturnParams()
+    captureSignInHandoff()
     installCloudApiAuth()
   }
   installWorkspaceApiAuth()

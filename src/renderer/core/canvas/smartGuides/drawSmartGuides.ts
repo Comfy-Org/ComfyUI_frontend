@@ -1,6 +1,9 @@
 import type { Axis } from '@comfyorg/graph-model/arrange/arrange'
 import type { SmartGuide } from '@comfyorg/graph-model/arrange/snapSolver'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+
+const GAP_LABEL_FONT_SIZE = 10
 
 type ToScreen = (point: Point2D) => Point2D
 
@@ -90,7 +93,10 @@ function endTick(axis: Axis, { x, y }: Point2D): [Point2D, Point2D] {
 export function drawSmartGuides(
   ctx: CanvasRenderingContext2D,
   guides: readonly SmartGuide[],
-  toScreen: ToScreen
+  toScreen: ToScreen,
+  color: string
 ) {
+  ctx.strokeStyle = ctx.fillStyle = color
+  ctx.font = `${GAP_LABEL_FONT_SIZE}px ${LiteGraph.NODE_FONT}`
   for (const guide of guides) drawGuide(ctx, guide, toScreen)
 }

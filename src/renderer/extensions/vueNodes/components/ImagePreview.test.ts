@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import { downloadFile } from '@/base/common/downloadUtil'
@@ -90,6 +91,16 @@ function viewUrl(filename: string) {
   return `/api/view?filename=${filename}&type=output&subfolder=`
 }
 
+function settleBudget(...visibleNodeIds: number[]) {
+  useImagePreviewStore().evaluateBudget(
+    visibleNodeIds.map((id, index) => ({
+      id: toNodeId(id),
+      bounds: { left: index * 10, top: 0, right: index * 10 + 10, bottom: 10 }
+    })),
+    { left: 0, top: 0, right: 100, bottom: 100 }
+  )
+}
+
 describe('ImagePreview', () => {
   beforeEach(() => {
     vi.mocked(useImagePreviewStore().getDisplayImage).mockImplementation(
@@ -152,6 +163,223 @@ describe('ImagePreview', () => {
     expect(revoke).toHaveBeenCalledWith('blob:display-copy')
   })
 
+  it('reports the original pixel count of a downscaled lone image until unmounted', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const store = useImagePreviewStore()
+    vi.mocked(store.getDisplayImage).mockResolvedValue({
+      source: viewUrl('large.png'),
+      blob: new Blob(['display pixels']),
+      originalSize: { width: 4096, height: 2048 }
+    })
+    const { unmount } = renderImagePreview({
+      items: [outputItem('large.png')],
+      nodeId: toNodeId(7),
+      soleImage: true
+    })
+    const image = await screen.findByTestId('main-image')
+    await vi.waitFor(() =>
+      expect(image).toHaveAttribute('src', 'blob:display-copy')
+    )
+    await fireEvent.load(image)
+
+    expect(store.budgetImages.get(toNodeId(7))?.pixels).toBe(8_388_608)
+    unmount()
+    expect(store.budgetImages.has(toNodeId(7))).toBe(false)
+  })
+
+  it('loads a promoted original directly when its in-budget size is remembered from an earlier load', async () => {
+    const store = useImagePreviewStore()
+    store.rememberImageSize(`${viewUrl('known.png')}&rand=0.1`, {
+      width: 2048,
+      height: 1024
+    })
+    renderImagePreview({
+      items: [outputItem('known.png')],
+      nodeId: toNodeId(7),
+      soleImage: true
+    })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(store.budgetImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
+
+    settleBudget(7, 8)
+
+    expect(await screen.findByTestId('main-image')).toHaveAttribute(
+      'src',
+      viewUrl('known.png')
+    )
+    expect(store.getDisplayImage).not.toHaveBeenCalled()
+  })
+
+  it('downscales an image of remembered in-budget size only after the budget evaluates that image and leaves it out', async () => {
+    const store = useImagePreviewStore()
+    store.rememberImageSize(viewUrl('known.png'), { width: 2048, height: 1024 })
+    renderImagePreview({
+      items: [outputItem('known.png')],
+      nodeId: toNodeId(7),
+      soleImage: true
+    })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(store.getDisplayImage).not.toHaveBeenCalled()
+
+    settleBudget()
+
+    await vi.waitFor(() =>
+      expect(store.getDisplayImage).toHaveBeenCalledWith(
+        viewUrl('known.png'),
+        1024
+      )
+    )
+  })
+
+  it('keeps the first downscaled copy on screen once its in-budget size becomes known', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const store = useImagePreviewStore()
+    const copy = Promise.resolve({
+      source: viewUrl('fresh.png'),
+      blob: new Blob(['display pixels']),
+      originalSize: { width: 2048, height: 1024 }
+    })
+    vi.mocked(store.getDisplayImage).mockReturnValue(copy)
+    vi.mocked(store.peekDisplayImage).mockReturnValue(copy)
+    renderImagePreview({
+      items: [outputItem('fresh.png')],
+      nodeId: toNodeId(7),
+      soleImage: true
+    })
+    const image = await screen.findByTestId('main-image')
+    await vi.waitFor(() =>
+      expect(image).toHaveAttribute('src', 'blob:display-copy')
+    )
+    await fireEvent.load(image)
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(store.budgetImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
+    expect(screen.getByTestId('main-image')).toHaveAttribute(
+      'src',
+      'blob:display-copy'
+    )
+  })
+
+  it('keeps the downscaled copy when the original fails to decode', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const copy = Promise.resolve({
+      source: viewUrl('large.png'),
+      blob: new Blob(['display pixels'])
+    })
+    const { getDisplayImage, peekDisplayImage } = useImagePreviewStore()
+    vi.mocked(getDisplayImage).mockReturnValue(copy)
+    vi.mocked(peekDisplayImage).mockReturnValue(copy)
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockRejectedValue(
+      new DOMException('decode failed', 'EncodingError')
+    )
+    const items = [outputItem('large.png')]
+    const { rerender } = renderImagePreview({ items })
+    const image = await screen.findByTestId('main-image')
+    await vi.waitFor(() =>
+      expect(image).toHaveAttribute('src', 'blob:display-copy')
+    )
+    await fireEvent.load(image)
+
+    await rerender({ items, fullResolution: true })
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(screen.getByTestId('main-image')).toHaveAttribute(
+      'src',
+      'blob:display-copy'
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('retries a failed original once downscaling is turned off', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const copy = Promise.resolve({
+      source: viewUrl('large.png'),
+      blob: new Blob(['display pixels'])
+    })
+    const { getDisplayImage, peekDisplayImage } = useImagePreviewStore()
+    vi.mocked(getDisplayImage).mockReturnValue(copy)
+    vi.mocked(peekDisplayImage).mockReturnValue(copy)
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, 'decode')
+      .mockRejectedValueOnce(new DOMException('decode failed', 'EncodingError'))
+      .mockResolvedValue(undefined)
+    renderImagePreview({
+      items: [outputItem('large.png')],
+      fullResolution: true
+    })
+    const image = await screen.findByTestId('main-image')
+    await vi.waitFor(() =>
+      expect(image).toHaveAttribute('src', 'blob:display-copy')
+    )
+    await vi.waitFor(() => expect(decode).toHaveBeenCalledOnce())
+
+    useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] = false
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('main-image')).toHaveAttribute(
+        'src',
+        viewUrl('large.png')
+      )
+    )
+  })
+
+  it('downscales a region of a node with several images without waiting for the budget', async () => {
+    const store = useImagePreviewStore()
+    store.rememberImageSize(viewUrl('first.png'), { width: 2048, height: 1024 })
+    renderImagePreview({
+      items: [outputItem('first.png')],
+      nodeId: toNodeId(7),
+      soleImage: false
+    })
+
+    await vi.waitFor(() =>
+      expect(store.getDisplayImage).toHaveBeenCalledWith(
+        viewUrl('first.png'),
+        1024
+      )
+    )
+    expect(store.budgetImages.has(toNodeId(7))).toBe(false)
+  })
+
+  it('downscales a new image of a node granted full resolution for its previous image', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const store = useImagePreviewStore()
+    vi.mocked(store.getDisplayImage).mockImplementation(async (source) => ({
+      source,
+      blob: new Blob(['display pixels'])
+    }))
+    store.rememberImageSize(viewUrl('first.png'), { width: 2048, height: 1024 })
+    store.rememberImageSize(viewUrl('second.png'), {
+      width: 2048,
+      height: 1024
+    })
+    const props = { nodeId: toNodeId(7), soleImage: true }
+    const { rerender } = renderImagePreview({
+      ...props,
+      items: [outputItem('first.png')]
+    })
+    await nextTick()
+    settleBudget(7, 8)
+    expect(await screen.findByTestId('main-image')).toHaveAttribute(
+      'src',
+      viewUrl('first.png')
+    )
+
+    await rerender({ ...props, items: [outputItem('second.png')] })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(screen.queryByTestId('main-image')?.getAttribute('src')).not.toBe(
+      viewUrl('second.png')
+    )
+
+    settleBudget()
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('main-image')).toHaveAttribute(
+        'src',
+        'blob:display-copy'
+      )
+    )
+  })
+
   it('shows a loading skeleton instead of an unsourced image while the downscaled copy is pending', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
     const { getDisplayImage } = useImagePreviewStore()
@@ -193,6 +421,48 @@ describe('ImagePreview', () => {
     const image = await screen.findByTestId('main-image')
     expect(image).toHaveAttribute('src', viewUrl('large.png'))
     expect(image).not.toHaveAttribute('data-full-src')
+  })
+
+  it('keeps the downscaled copy on screen until the original has decoded', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const copy = Promise.resolve({
+      source: viewUrl('large.png'),
+      blob: new Blob(['display pixels'])
+    })
+    const { getDisplayImage, peekDisplayImage } = useImagePreviewStore()
+    vi.mocked(getDisplayImage).mockReturnValue(copy)
+    vi.mocked(peekDisplayImage).mockReturnValue(copy)
+    let finishDecode = () => {}
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishDecode = resolve
+      })
+    )
+    const items = [outputItem('large.png')]
+    const { rerender } = renderImagePreview({ items })
+    const image = await screen.findByTestId('main-image')
+    await vi.waitFor(() =>
+      expect(image).toHaveAttribute('src', 'blob:display-copy')
+    )
+    await fireEvent.load(image)
+
+    await rerender({ items, fullResolution: true })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(screen.getByTestId('main-image')).toHaveAttribute(
+      'src',
+      'blob:display-copy'
+    )
+    expect(
+      screen.queryByRole('status', { name: 'Loading' })
+    ).not.toBeInTheDocument()
+
+    finishDecode()
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('main-image')).toHaveAttribute(
+        'src',
+        viewUrl('large.png')
+      )
+    )
   })
 
   it('recovers with the downscaled copy after the full-resolution image fails', async () => {
@@ -774,10 +1044,14 @@ describe('ImagePreview', () => {
 
   describe('batch shrinking under the selected image', () => {
     it.for([
-      { mode: 'downscaled', downscale: true, fullResolution: false },
-      { mode: 'full-size setting', downscale: false, fullResolution: false },
+      { mode: 'downscaled', downscale: true, fullResolution: undefined },
+      {
+        mode: 'full-size setting',
+        downscale: false,
+        fullResolution: undefined
+      },
       { mode: 'full-resolution prop', downscale: true, fullResolution: true }
-    ])(
+    ] as const)(
       'keeps rendering when the selected image is dropped from the batch ($mode)',
       async ({ downscale, fullResolution }) => {
         useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] =
