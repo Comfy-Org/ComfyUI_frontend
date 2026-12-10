@@ -7,6 +7,9 @@ import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+
+vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
@@ -26,6 +29,12 @@ const i18n = createI18n({
     en: {
       sideToolbar: { labels: { generated: 'Generated', imported: 'Imported' } },
       g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
+      mediaAsset: {
+        actions: {
+          moreOptions: 'More options',
+          openWorkflow: 'Open as workflow in new tab'
+        }
+      },
       assetDetails: {
         assetDetails: 'Asset details',
         controls: 'Controls',
@@ -45,6 +54,7 @@ const i18n = createI18n({
           text: 'Text',
           video: 'Video'
         },
+        openAsWorkflow: 'Open as workflow',
         savedIn: 'Saved in',
         filmstrip: 'Assets in this list',
         fit: 'Fit',
@@ -330,6 +340,115 @@ describe('AssetDetailsModal', () => {
     expect(
       screen.queryByRole('button', { name: 'Controls' })
     ).not.toBeInTheDocument()
+  })
+
+  describe('open as workflow', () => {
+    const { openWorkflow } = useMediaAssetActions()
+
+    it('closes once the workflow opens', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(true)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+
+      expect(openWorkflow).toHaveBeenCalledWith(image)
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    })
+
+    it('opens the workflow once when the menu asks while the button is pending', async () => {
+      let finish: (opened: boolean) => void = () => {}
+      vi.mocked(openWorkflow).mockReturnValue(
+        new Promise((resolve) => (finish = resolve))
+      )
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      )
+      finish(true)
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+      expect(openWorkflow).toHaveBeenCalledOnce()
+    })
+
+    it('stays open when the user stepped to another asset before the workflow opened', async () => {
+      let finish: (opened: boolean) => void = () => {}
+      vi.mocked(openWorkflow).mockReturnValue(
+        new Promise((resolve) => (finish = resolve))
+      )
+      const { onClose, rerender } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+      await rerender({ asset: video, index: 1 })
+      finish(true)
+
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Open as workflow' })
+        ).toBeEnabled()
+      )
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('closes once the menu opens the workflow', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(true)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      )
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    })
+
+    it('stays open when the workflow cannot be opened', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(false)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+
+      await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalled())
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('is offered for a generated video that only carries the temp tag', async () => {
+      const open = asset('clip.mp4', { tags: ['temp'] })
+      await renderModal(open, [open])
+
+      expect(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      ).toBeInTheDocument()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      ).toBeInTheDocument()
+    })
+
+    it('is not offered for an import that cannot carry a workflow', async () => {
+      const open = asset('photo.jpg', { tags: ['input'] })
+      await renderModal(open, [open])
+
+      expect(
+        screen.queryByRole('button', { name: 'Open as workflow' })
+      ).not.toBeInTheDocument()
+    })
   })
 
   describe('info panel', () => {

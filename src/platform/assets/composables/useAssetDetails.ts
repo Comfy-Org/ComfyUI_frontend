@@ -13,6 +13,7 @@ export function useAssetDetails(
   const openAsset = shallowRef<AssetItem | null>(null)
   let lastIndex = -1
   let heldThroughReload = false
+  let leaving = false
 
   const index = computed(() => {
     const open = openAsset.value
@@ -39,8 +40,11 @@ export function useAssetDetails(
       if (!openAsset.value) return
       if (current !== -1) {
         lastIndex = current
-        heldThroughReload = false
-        openAsset.value = toValue(assets)[current]
+        show(toValue(assets)[current])
+        return
+      }
+      if (leaving && length > 0) {
+        show(neighbor(toValue(assets)))
         return
       }
       if (loading) {
@@ -48,9 +52,15 @@ export function useAssetDetails(
         return
       }
       if (length === 0) close()
-      else if (!heldThroughReload) openAsset.value = neighbor(toValue(assets))
+      else if (!heldThroughReload) show(neighbor(toValue(assets)))
     }
   )
+
+  function show(target: AssetItem | null) {
+    openAsset.value = target
+    heldThroughReload = false
+    leaving = false
+  }
 
   function placeBeside(direction: -1 | 1) {
     if (direction === 1) return lastIndex
@@ -61,13 +71,23 @@ export function useAssetDetails(
     const at = toValue(assets).findIndex((item) => item.id === target.id)
     if (at === -1) return
     lastIndex = at
-    heldThroughReload = false
-    openAsset.value = target
+    show(target)
   }
 
   function close() {
-    openAsset.value = null
-    heldThroughReload = false
+    show(null)
+  }
+
+  function leave(gone: AssetItem) {
+    if (openAsset.value?.id !== gone.id) return
+    const list = toValue(assets)
+    if (list.length === 0) {
+      leaving = true
+      return
+    }
+    const others = list.filter((item) => item.id !== gone.id)
+    if (others.length === 0) close()
+    else open(others[Math.min(Math.max(lastIndex, 0), others.length - 1)])
   }
 
   function step(direction: -1 | 1) {
@@ -78,5 +98,5 @@ export function useAssetDetails(
     if (next >= 0 && next < list.length) open(list[next])
   }
 
-  return { asset, index, open, close, step }
+  return { asset, index, open, close, step, leave }
 }

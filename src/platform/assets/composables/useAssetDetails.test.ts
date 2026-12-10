@@ -223,4 +223,85 @@ describe('useAssetDetails', () => {
 
     expect(details.asset.value).toBeUndefined()
   })
+
+  describe('leaving an asset that is going away', () => {
+    it('moves to the asset that will take its place', () => {
+      const details = useAssetDetails([a, b, c])
+      details.open(b)
+
+      details.leave(b)
+
+      expect(details.asset.value).toBe(c)
+    })
+
+    it('moves back when the asset was the last in the list', () => {
+      const details = useAssetDetails([a, b, c])
+      details.open(c)
+
+      details.leave(c)
+
+      expect(details.asset.value).toBe(b)
+    })
+
+    it('closes when it was the only asset', () => {
+      const details = useAssetDetails([a])
+      details.open(a)
+
+      details.leave(a)
+
+      expect(details.asset.value).toBeUndefined()
+    })
+
+    it('stays on the asset already shown in its place', async () => {
+      const assets = shallowRef([a, b, c])
+      const details = useAssetDetails(assets)
+      details.open(b)
+      await nextTick()
+      assets.value = [a, c]
+      await nextTick()
+
+      details.leave(b)
+
+      expect(details.asset.value).toBe(c)
+    })
+
+    it('forgets a leave when the asset is still there after the reload', async () => {
+      const assets = shallowRef([a, b, c])
+      const loading = ref(false)
+      const details = useAssetDetails(assets, loading)
+      details.open(b)
+      assets.value = []
+      loading.value = true
+      await nextTick()
+      details.leave(b)
+      assets.value = [a, b, c]
+      loading.value = false
+      await nextTick()
+
+      assets.value = []
+      loading.value = true
+      await nextTick()
+      assets.value = [a, c]
+      await nextTick()
+
+      expect(details.asset.value).toBe(b)
+    })
+
+    it('moves on once a reload that already emptied the list is back', async () => {
+      const assets = shallowRef([a, b, c])
+      const loading = ref(false)
+      const details = useAssetDetails(assets, loading)
+      details.open(b)
+      assets.value = []
+      loading.value = true
+      await nextTick()
+
+      details.leave(b)
+      assets.value = [a, c]
+      loading.value = false
+      await nextTick()
+
+      expect(details.asset.value).toBe(c)
+    })
+  })
 })

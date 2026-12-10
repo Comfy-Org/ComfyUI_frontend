@@ -5484,8 +5484,10 @@
     }
   },
   "assetDetails": {
+    "asNewNode": "As a new {nodeType} node",
     "assetDetails": "Asset details",
     "controls": "Controls",
+    "copyFileName": "Copy file name",
     "createdOn": "Created {date}",
     "dateCreated": "Date created",
     "details": "Details",
@@ -5496,6 +5498,8 @@
     "fps": "{fps} fps",
     "frameRate": "Frame rate",
     "frames": "Frames",
+    "insertIntoWorkflow": "Insert into workflow",
+    "intoSelectedNode": "Into the selected node",
     "kind": {
       "audio": "Audio",
       "file": "File",
@@ -5504,6 +5508,7 @@
       "text": "Text",
       "video": "Video"
     },
+    "openAsWorkflow": "Open as workflow",
     "savedIn": "Saved in",
     "zoom": "Zoom",
     "zoomLevel": "Zoom: {level}"
@@ -5575,6 +5580,8 @@
     "nodeTypeNotFound": "Node type {nodeType} not found",
     "failedToCreateNode": "Failed to create node",
     "nodeAddedToWorkflow": "{nodeType} node added to workflow",
+    "fileSetOnSelectedNode": "File set on the selected {nodeType} node",
+    "noLoaderNodeSelected": "Select one {nodeType} node on the canvas first",
     "noWorkflowDataFound": "No workflow data found in this asset",
     "workflowOpenedInNewTab": "Workflow opened in new tab",
     "failedToExportWorkflow": "Failed to export workflow",

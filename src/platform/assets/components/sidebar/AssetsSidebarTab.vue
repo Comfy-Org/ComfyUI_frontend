@@ -128,10 +128,12 @@
     :asset="assetDetails.asset.value"
     :assets="detailsAssets"
     :index="assetDetails.index.value"
+    :can-delete="canDeleteOpenAsset"
     @close="assetDetails.close"
     @step="assetDetails.step"
     @select="assetDetails.open"
     @open-controls="openDedicatedViewer"
+    @delete="deleteFromDetails"
   />
   <Menu
     :id="contextMenuId"
@@ -332,6 +334,7 @@ const marqueePanelRef = computed(() => {
 const {
   downloadAssets,
   deleteAssets,
+  deleteAssetsWithOutcome,
   addWorkflow,
   openWorkflow,
   exportWorkflow,
@@ -510,11 +513,46 @@ function handleAssetSelectionToggle(asset: AssetItem) {
   toggleAssetSelection(asset, index, visibleAssets.value)
 }
 
-function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
+function canDeleteAsset(asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
-  const canDelete =
+  return (
     shouldShowDeleteButton.value &&
     (assetType === 'output' || (assetType === 'input' && isCloud))
+  )
+}
+
+const canDeleteOpenAsset = computed(() => {
+  const open = assetDetails.asset.value
+  return open !== undefined && canDeleteAsset(open)
+})
+
+const deletingFromDetails = new Set<string>()
+
+async function deleteFromDetails(asset: AssetItem) {
+  if (deletingFromDetails.has(asset.id)) return
+  deletingFromDetails.add(asset.id)
+  try {
+    const outcome = await deleteAssetsWithOutcome(asset)
+    if (outcome === 'warning') await refreshAssets()
+    if (outcome !== 'success') return
+    assetDetails.leave(asset)
+    await currentAssets.value.invalidate([])
+    if (isInFolderView.value) {
+      folderAssets.value = folderAssets.value.filter(
+        (item) => item.id !== asset.id
+      )
+      return
+    }
+    const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
+    if (stillListed) await refreshAssets()
+  } finally {
+    deletingFromDetails.delete(asset.id)
+  }
+}
+
+function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
+  const assetType = getAssetType(asset.tags)
+  const canDelete = canDeleteAsset(asset)
   const selection = selectedAssets.value
   const isBulk = selection.length > 1 && isSelected(asset.id)
 
