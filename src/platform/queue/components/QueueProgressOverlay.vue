@@ -36,6 +36,7 @@
         :current-node-name
         :running-count="runningCount"
         :queued-count="queuedCount"
+        :can-interrupt-all="cancelableRunningJobIds.length > 0"
         :bottom-row-class="bottomRowClass"
         @interrupt-all="interruptAll"
         @clear-queued="cancelQueuedWorkflows"
@@ -116,6 +117,12 @@ const isExpanded = computed({
 })
 
 const runningCount = computed(() => queueStore.runningTasks.length)
+const cancelableRunningJobIds = computed(() =>
+  queueStore.runningTasks
+    .filter((task) => canCancelJob(task.job))
+    .map((task) => task.jobId)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+)
 const queuedCount = computed(() => queueStore.pendingTasks.length)
 const isExecuting = computed(() => !executionStore.isIdle)
 const hasActiveJob = computed(() => runningCount.value > 0 || isExecuting.value)
@@ -271,10 +278,7 @@ const cancelQueuedWorkflows = wrapWithErrorHandlingAsync(async () => {
 
 const interruptAll = wrapWithErrorHandlingAsync(async () => {
   trackFeatureUsed()
-  const tasks = queueStore.runningTasks.filter((task) => canCancelJob(task.job))
-  const jobIds = tasks
-    .map((task) => task.jobId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+  const jobIds = cancelableRunningJobIds.value
 
   if (!jobIds.length) return
 

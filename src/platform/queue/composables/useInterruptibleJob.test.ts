@@ -73,18 +73,31 @@ describe('useInterruptibleJob', () => {
     expect(canInterrupt.value).toBe(true)
   })
 
-  it('keeps activeJobId unchanged when Projects is unavailable', () => {
+  it('keeps activeJobId unchanged when Projects is unavailable and can_cancel is absent', () => {
     const executionStore = useExecutionStore()
     const queueStore = useQueueStore()
     executionStore.activeJobId = 'job-pending-local'
     queueStore.runningTasks = []
-    queueStore.pendingTasks = [
-      createJob('job-pending-local', 'pending', { can_cancel: false })
-    ]
+    queueStore.pendingTasks = [createJob('job-pending-local', 'pending')]
 
     const { interruptibleJobId, canInterrupt } = useInterruptibleJob()
 
     expect(interruptibleJobId.value).toBe('job-pending-local')
     expect(canInterrupt.value).toBe(true)
+  })
+
+  it('honors explicit can_cancel false even when Projects is unavailable', () => {
+    const executionStore = useExecutionStore()
+    const queueStore = useQueueStore()
+    executionStore.activeJobId = 'job-pending-denied'
+    queueStore.runningTasks = []
+    queueStore.pendingTasks = [
+      createJob('job-pending-denied', 'pending', { can_cancel: false })
+    ]
+
+    const { interruptibleJobId, canInterrupt } = useInterruptibleJob()
+
+    expect(interruptibleJobId.value).toBeNull()
+    expect(canInterrupt.value).toBe(false)
   })
 })

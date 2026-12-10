@@ -713,10 +713,26 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       true
     ],
     [
-      'projects off even when job flags are false',
+      'viewer (read_own) with explicit true overrides read-only project permissions',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      { can_cancel: true, can_delete: true },
+      true,
+      true
+    ],
+    [
+      'projects off honors explicit false flags',
       null,
       null,
       { can_cancel: false, can_delete: false },
+      false,
+      false
+    ],
+    [
+      'projects off defaults to true when job flags are absent',
+      null,
+      null,
+      {},
       true,
       true
     ]
@@ -773,10 +789,24 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       true
     ],
     [
-      'projects off even when can_modify is false',
+      'viewer (read_own) with explicit can_modify true overrides read-only project permissions',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      { can_modify: true },
+      true
+    ],
+    [
+      'projects off honors explicit can_modify false',
       null,
       null,
       { can_modify: false },
+      false
+    ],
+    [
+      'projects off defaults to true when can_modify is absent',
+      null,
+      null,
+      {},
       true
     ]
   ] as const)(

@@ -672,11 +672,20 @@ describe('JobAssetsList', () => {
         false
       ],
       [
-        'projects off with can_cancel false',
+        'projects off honors explicit can_cancel false',
         null,
         null,
         'running',
         { can_cancel: false, can_delete: false },
+        'Cancel',
+        false
+      ],
+      [
+        'projects off defaults to true when can_cancel is absent',
+        null,
+        null,
+        'running',
+        {},
         'Cancel',
         true
       ]

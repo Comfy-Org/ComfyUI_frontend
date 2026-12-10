@@ -1171,13 +1171,27 @@ describe('AssetsSidebarTab project assets', () => {
       true
     ],
     [
+      'viewer with explicit can_modify true overrides read-only project',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      true,
+      true
+    ],
+    [
       'default project on own asset',
       listProjectsByRole.editor,
       'proj-default',
       true,
       true
     ],
-    ['projects off even with can_modify false', null, null, false, true]
+    ['projects off honors explicit can_modify false', null, null, false, false],
+    [
+      'projects off defaults to true when can_modify is absent',
+      null,
+      null,
+      undefined,
+      true
+    ]
   ] as const)(
     'gates single-asset context menu Delete by can_modify for %s',
     async ([, response, projectId, canModify, expected]) => {

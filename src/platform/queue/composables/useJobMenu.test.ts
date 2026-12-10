@@ -1198,11 +1198,29 @@ describe('useJobMenu', () => {
       false
     ],
     [
-      'projects off with can_cancel false',
+      'viewer with explicit can_cancel true overrides read-only project',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      'running',
+      { can_cancel: true, can_delete: false },
+      'cancel-job',
+      true
+    ],
+    [
+      'projects off honors explicit can_cancel false',
       null,
       null,
       'running',
       { can_cancel: false, can_delete: false },
+      'cancel-job',
+      false
+    ],
+    [
+      'projects off defaults to true when can_cancel is absent',
+      null,
+      null,
+      'running',
+      {},
       'cancel-job',
       true
     ]

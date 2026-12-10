@@ -235,7 +235,7 @@ const Load3dViewerContent = defineAsyncComponent(
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
-const { can, canModifyAsset } = useProjectPermissions()
+const { canModifyAsset } = useProjectPermissions()
 
 const { closable = true } = defineProps<{ closable?: boolean }>()
 
@@ -287,9 +287,7 @@ useDismissableOverlay({
 })
 
 const canDeleteInCurrentTab = computed(
-  () =>
-    (activeTab.value !== 'input' || flags.assetDeletionEnabled) &&
-    can('project.assets', 'write_own')
+  () => activeTab.value !== 'input' || flags.assetDeletionEnabled
 )
 
 const shouldShowDeleteButton = computed(

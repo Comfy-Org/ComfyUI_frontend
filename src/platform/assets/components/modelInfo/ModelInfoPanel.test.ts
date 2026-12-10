@@ -570,7 +570,27 @@ describe('ModelInfoPanel', () => {
         true,
         true
       ],
-      ['projects off with can_modify false', null, null, false, true]
+      [
+        'viewer with explicit can_modify true overrides read-only project',
+        listProjectsByRole.viewer,
+        'proj-studio',
+        true,
+        true
+      ],
+      [
+        'projects off honors explicit can_modify false',
+        null,
+        null,
+        false,
+        false
+      ],
+      [
+        'projects off defaults to true when can_modify is absent',
+        null,
+        null,
+        undefined,
+        true
+      ]
     ] as const)(
       'gates rename and model-type edit controls for %s',
       async ([, response, projectId, canModify, expected]) => {
