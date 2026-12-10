@@ -6041,13 +6041,154 @@ describe('ComfyApp', () => {
         const missingTypes =
           useMissingNodesErrorStore().missingNodesError?.nodeTypes ?? []
         expect(useNodeReplacement().replaceNodesInPlace(missingTypes)).toEqual([
-          'OldTextNode'
+          '1'
         ])
         expect(
           applyTextReplacements(graph, '%test/ReplacementText.text%')
         ).toBe('Imported prompt text')
       }
     )
+
+    describe('a missing compatibility stand-in', () => {
+      const standInEntries: NodeReplacementResponse = {
+        mxSlider: [
+          {
+            old_node_id: 'mxSlider',
+            new_node_id: 'mxSlider (Compat)',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null,
+            old_pack: 'comfyui-mxtoolkit',
+            kind: 'compatibility'
+          }
+        ]
+      }
+
+      function prepare() {
+        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        const workflow = markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/stand-in.json',
+            modified: 0,
+            size: 0
+          })
+        )
+        useWorkflowStore().activeWorkflow = workflow
+        useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+        const replacementStore = useNodeReplacementStore()
+        replacementStore.isLoaded = true
+        replacementStore.replacements = standInEntries
+        return workflow
+      }
+
+      it('is counted under its original pack when a workflow opens', async () => {
+        prepare()
+        app.canvasElRef.value = document.createElement('canvas')
+        mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+        const trackWorkflowOpened = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackWorkflowOpened })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await app.loadGraphData(
+          {
+            ...createWorkflowGraphData(),
+            last_node_id: 1,
+            nodes: [
+              {
+                id: 1,
+                type: 'mxSlider (Compat)',
+                pos: [0, 0],
+                size: [200, 100],
+                flags: {},
+                order: 0,
+                mode: 0,
+                properties: { cnr_id: 'comfycompatibilitynodes' },
+                widgets_values: []
+              }
+            ]
+          },
+          true,
+          true,
+          null
+        )
+
+        expect(trackWorkflowOpened).toHaveBeenCalledWith(
+          expect.objectContaining({
+            missing_node_packs: [
+              {
+                pack_id: 'comfyui-mxtoolkit',
+                node_types: ['mxSlider (Compat)']
+              }
+            ]
+          })
+        )
+      })
+
+      it('is reported from an API prompt with its original pack', async () => {
+        const workflow = prepare()
+
+        await app.loadApiJson(
+          {
+            '1': {
+              class_type: 'mxSlider (Compat)',
+              inputs: {},
+              _meta: { title: 'Slider', cnr_id: 'comfycompatibilitynodes' }
+            }
+          },
+          ''
+        )
+
+        expect(workflow.pendingWarnings?.missingNodeTypes).toContainEqual(
+          expect.objectContaining({
+            type: 'mxSlider (Compat)',
+            cnrId: 'comfyui-mxtoolkit',
+            isReplaceable: false
+          })
+        )
+      })
+    })
+
+    it('offers the pack entry to an API node without cnr_id whose inputs fit it', async () => {
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const workflow = markLoaded(
+        new ComfyWorkflow({ path: 'workflows/api.json', modified: 0, size: 0 })
+      )
+      useWorkflowStore().activeWorkflow = workflow
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+      const replacementStore = useNodeReplacementStore()
+      replacementStore.isLoaded = true
+      const entry: NodeReplacement = {
+        old_node_id: 'SeededText',
+        new_node_id: 'CoreSeededText',
+        old_widget_ids: ['seed', 'control_after_generate', 'text'],
+        input_mapping: null,
+        output_mapping: null,
+        old_pack: 'some-pack',
+        kind: 'equivalent'
+      }
+      replacementStore.replacements = { SeededText: [entry] }
+
+      await app.loadApiJson(
+        {
+          '1': {
+            class_type: 'SeededText',
+            inputs: { seed: 5, text: ['2', 0] }
+          },
+          '2': { class_type: 'UninstalledTextSource', inputs: {} }
+        },
+        ''
+      )
+
+      expect(workflow.pendingWarnings?.missingNodeTypes).toContainEqual(
+        expect.objectContaining({
+          type: 'SeededText',
+          nodeId: '1',
+          replacement: entry
+        })
+      )
+    })
 
     it('restores late autogrow widgets and links without repeating callbacks', async () => {
       const graph = new LGraph()
@@ -6469,7 +6610,7 @@ describe('ComfyApp', () => {
         .spyOn(nodeReplacementStore, 'load')
         .mockResolvedValue()
       const getReplacement = vi
-        .spyOn(nodeReplacementStore, 'getReplacementFor')
+        .spyOn(nodeReplacementStore, 'getReplacementForMissing')
         .mockReturnValue(replacement)
       const apiData: unknown = {
         '-1': {
@@ -6538,7 +6679,10 @@ describe('ComfyApp', () => {
       LiteGraph.registerNodeType(sourceNodeType, ApiJsonSourceNode)
       const nodeReplacementStore = useNodeReplacementStore()
       vi.spyOn(nodeReplacementStore, 'load').mockResolvedValue()
-      vi.spyOn(nodeReplacementStore, 'getReplacementFor').mockReturnValue(null)
+      vi.spyOn(
+        nodeReplacementStore,
+        'getReplacementForMissing'
+      ).mockReturnValue(null)
 
       await app.loadApiJson(
         {
@@ -6622,7 +6766,10 @@ describe('ComfyApp', () => {
       Reflect.set(app, 'rootGraphInternal', graph)
       const nodeReplacementStore = useNodeReplacementStore()
       vi.spyOn(nodeReplacementStore, 'load').mockResolvedValue()
-      vi.spyOn(nodeReplacementStore, 'getReplacementFor').mockReturnValue(null)
+      vi.spyOn(
+        nodeReplacementStore,
+        'getReplacementForMissing'
+      ).mockReturnValue(null)
       const missingNodesStore = useMissingNodesErrorStore()
       const workflowService = await useRealWorkflowService()
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
