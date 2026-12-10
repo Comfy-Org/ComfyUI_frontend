@@ -18,7 +18,7 @@ Some early highlights:
 
 # Usage
 
-This library is included as a git subtree in the ComfyUI frontend project at `src/lib/litegraph`.
+This library lives in the ComfyUI frontend project at `src/lib/litegraph`.
 
 # litegraph.js
 
@@ -45,15 +45,14 @@ It can be integrated easily in any existing web applications and graphs can be r
 - Callbacks to personalize every action/drawing/event of nodes
 - Graphs can be executed in NodeJS
 - Highly customizable nodes (color, shape, widgets, custom rendering)
-- Easy to integrate in any JS application (one single file, no dependencies)
 - Typescript support
 
 ## Integration
 
-This library is integrated as a git subtree in the ComfyUI frontend project. To use it in your code:
+To use it in ComfyUI frontend code:
 
 ```typescript
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 ```
 
 ## How to code a new Node type
@@ -68,6 +67,7 @@ class MyAddNode extends LGraphNode {
   title = 'Sum'
 
   constructor() {
+    super('Sum')
     this.addInput('A', 'number')
     this.addInput('B', 'number')
     this.addOutput('A+B', 'number')
@@ -138,11 +138,9 @@ Please [open an issue](https://github.com/Comfy-Org/litegraph.js/issues/) on the
 
 # Development
 
-Litegraph has no runtime dependencies. The build tooling has been tested on Node.JS 20.18.x
-
 ## Releasing
 
-This library is embedded via git subtree in ComfyUI_frontend. Releases are managed through the parent repository's release process.
+Releases are managed through the parent repository's release process.
 
 ## Contributors
 

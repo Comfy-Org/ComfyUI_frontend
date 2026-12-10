@@ -51,7 +51,7 @@ and consume authoritative SDK or generated API types once they exist.
 Host the MVP on a static Vercel project with SPA rewrites, and move to
 self-hosted nginx once the hosted app carries production billing traffic.
 
-Vercel is the MVP host because the repository already deploys `apps/website`
+Vercel is the MVP host because the repository already deploys apps/website
 that way, so the preview-per-pull-request and production-on-merge pipeline is a
 known quantity and needs no new infrastructure to review the app. The
 configuration lives in `apps/billing-web/vercel.json` and

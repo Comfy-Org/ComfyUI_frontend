@@ -255,23 +255,14 @@ Icons are automatically imported using `unplugin-icons` - no manual imports need
 
 The icon system has two layers:
 
-1. **Tailwind CSS Plugin** (`@iconify/tailwind4`):
-   - Configured via `@plugin` directive in `packages/design-system/src/css/theme.css`
-   - Uses `from-folder(comfy, ...)` to load SVGs from `packages/design-system/src/icons/`
+1. **Tailwind CSS Plugin** (`packages/design-system/src/css/iconifyDynamicPlugin.ts`, built on `@iconify/tailwind4`):
+   - Registered via `@plugin` directive in `packages/design-system/src/css/_baseline.css`
+   - Loads SVGs from `packages/design-system/src/icons/` through `comfyIconSet.js`
    - Auto-cleans and optimizes SVGs at build time
 
 2. **Vite Runtime** (`vite.config.mts`):
    - Enables direct SVG import as Vue components
    - Supports dynamic icon loading
-
-```css
-/* CSS configuration for Tailwind icon classes */
-@plugin "@iconify/tailwind4" {
-  prefix: 'icon';
-  scale: 1.2;
-  icon-sets: from-folder(comfy, './packages/design-system/src/icons');
-}
-```
 
 ```typescript
 // Vite configuration for component-based usage
@@ -297,9 +288,8 @@ Icons are fully typed. If TypeScript doesn't recognize a new custom icon:
 
 1. **Check filename**: Must be kebab-case without special characters
 2. **Restart dev server**: Required after adding new icons
-3. **Verify SVG**: Ensure it's valid SVG syntax (build script validates automatically)
+3. **Verify SVG**: Ensure it's valid SVG syntax; malformed SVGs are silently dropped from the Tailwind icon set
 4. **Check console**: Look for Vue component resolution errors
-5. **Build script errors**: Check console during build - malformed SVGs are logged but don't break builds
 
 ### Icon Wrong Color
 
@@ -311,7 +301,7 @@ Icons are fully typed. If TypeScript doesn't recognize a new custom icon:
 
 - Remove `width` and `height` from SVG
 - Ensure `viewBox` is present
-- Use CSS classes for sizing: `class="w-6 h-6"`
+- Use `size-*` classes for sizing: `class="size-6"`
 
 ## Best Practices
 

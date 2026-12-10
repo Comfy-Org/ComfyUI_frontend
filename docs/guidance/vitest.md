@@ -13,7 +13,7 @@ See `docs/testing/*.md` for detailed patterns.
 The rules that apply at every test level (behavioral assertions, tables over
 copied bodies, mock only what you own, no sleeps, typed fixtures) live in
 `docs/guidance/testing-principles.md`, which loads alongside this file. An
-ESLint rule enforces the Testing Library query rule. Do not disable it.
+oxlint rule enforces the Testing Library query rule. Do not disable it.
 
 ## Mocking
 
@@ -204,7 +204,7 @@ expect(JSON.parse(String(fetchRequests(TOKEN_URL)[0].body))).toEqual({
 
 ## Component Testing
 
-- Use `@testing-library/vue` with `@testing-library/user-event` for component tests (an ESLint rule bans `@vue/test-utils` in new tests)
+- Use `@testing-library/vue` with `@testing-library/user-event` for component tests (an oxlint rule bans `@vue/test-utils` in new tests)
 - Follow advice about making components easy to test
 - Wait for reactivity with `await nextTick()` after state changes
 
@@ -233,7 +233,7 @@ Keep conflicting groups under a sequential ancestor. Do not put them beneath
 separate concurrent branches or use explicit `.concurrent` modifiers to override
 the tag. Separate files still run in parallel.
 
-The `tooling` project loads only the network guard. Script tests that need
+The `tooling` project loads only the console and network guards. Script tests that need
 frontend setup belong in `FRONTEND_SCRIPT_TESTS` in `vite.config.mts`.
 The `frontend` project still installs global Pinia, timer, and DOM cleanup hooks;
 its tests are not safe to mark concurrent until those dependencies are isolated.
@@ -293,10 +293,6 @@ recorded shuffle seeds. To test cross-file reuse with `isolate: false`, use one
 worker so files actually share a worker. Shuffled passes are evidence, not proof
 that every interleaving is safe. Use controlled overlapping lifetimes to verify
 that one test's cleanup leaves another test's resources usable.
-
-Vitest 4.1.11 does not propagate CLI `--maxConcurrency` into projects. Set
-`test.maxConcurrency` in configuration when comparing limits, and verify actual
-overlap rather than relying on the command-line value.
 
 ## Expensive Imports Belong at Module Scope
 

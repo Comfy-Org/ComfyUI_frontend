@@ -116,8 +116,6 @@ Representative evidence:
 - `browser_tests/tests/vueNodes/layout/rendererToggleGeometry.spec.ts`: slot and
   node geometry follows drag mutations across Vue-to-legacy round trips and
   repeated toggles.
-- `src/renderer/extensions/vueNodes/composables/useSlotElementTracking.test.ts`:
-  cached slot geometry reacts to root-scoped node layout movement.
 - `browser_tests/tests/vueNodes/layout/subgraphLayoutSync.spec.ts`: layout sync in
   an owned subgraph.
 - `browser_tests/tests/vueNodes/rerouteGeometry.spec.ts`: reroute geometry across
@@ -135,7 +133,7 @@ reactively changes controls.
 
 Representative evidence:
 
-- `src/stores/widgetValueStore.test.ts:301`: graph isolation.
+- `src/stores/widgetValueStore.test.ts`: graph isolation.
 - `src/stores/widgetValueStore.graphReactivity.test.ts`: nested promotions,
   duplicate names, and input-link reactivity.
 - `src/lib/litegraph/src/subgraph/SubgraphWidgetPromotion.test.ts`: `null`
@@ -178,7 +176,7 @@ Representative evidence:
   unrelated links and disconnects removed links.
 - `src/lib/litegraph/src/LGraph.inputSlotRealign.test.ts`: rejected aliases and
   slot movement realign registered topology.
-- `src/platform/workflow/core/utils/workflowToClipboardItems.test.ts` and
+- `src/core/graph/clipboard/workflowToClipboardItems.test.ts` and
   `workflowToClipboardItems.integration.test.ts`: recursive conversion,
   flattening, and identity remapping without a temporary graph.
 - `src/platform/workflow/core/services/workflowService.insertWorkflow.test.ts`:
@@ -248,16 +246,16 @@ Representative evidence:
   `NodeOutputSlot.test.ts`: deprecation reads/writes and store-derived values.
 - `src/lib/litegraph/src/node/slotEcosystemPatterns.test.ts`: duck-typed slots,
   legacy `extra_info`, and collapsed rendering.
-- `src/lib/litegraph/src/node/NodeInputSlot.test.ts:135` and
-  `NodeOutputSlot.test.ts:128`: serialized slots carrying unknown keys.
+- `src/lib/litegraph/src/node/NodeInputSlot.test.ts` and
+  `NodeOutputSlot.test.ts`: serialized slots carrying unknown keys.
 - `src/lib/litegraph/src/LGraphNode.test.ts` and
   `src/lib/litegraph/src/node/slotLinks.test.ts`: callback-time committed state.
 - `src/lib/litegraph/src/LGraphCanvas.drawConnections.test.ts`: normal internal
   drawing and serialization do not emit deprecation warnings.
 - `src/extensions/core/widgetInputs.test.ts`: stale extension-facing link state
   recovers through the graph/store boundary.
-- `src/lib/litegraph/src/LGraphNode.nodeState.test.ts:48-67,121-138` and
-  `src/lib/litegraph/src/LGraphNode.ownCollectionFields.test.ts:14-19`:
+- `src/lib/litegraph/src/LGraphNode.nodeState.test.ts` and
+  `src/lib/litegraph/src/LGraphNode.ownCollectionFields.test.ts`:
   collection enumeration and deprecated `type` mutation behavior.
 - `src/lib/litegraph/src/nodeBadgeDraw.test.ts`: badge text, colours, icon, and
   draw-object identity; retained extension badge rows.

@@ -67,19 +67,6 @@ Add `-g '<case-id>'` for one case and `--headed` to watch it.
 `TEST_COMFYUI_DIR` to the ComfyUI install behind 8188 so the suite backs up and
 restores its user data.
 
-The dev server cannot run the agent cases that assert the panel stays hidden
-while the product flag is off: `setupFlagGate()` in
-`src/extensions/core/agentPanel.ts` force-enables the panel in development
-mode. CI serves a production build. To run those cases locally, serve one:
-
-```bash
-DISTRIBUTION=cloud pnpm build:cloud
-PLAYWRIGHT_LOCAL=1 PLAYWRIGHT_TEST_URL=http://127.0.0.1:8188 DISTRIBUTION=cloud \
-  pnpm exec playwright test browser_tests/tests/agent/ --project=cloud
-```
-
-with ComfyUI started as `--front-end-root <repo>/dist`.
-
 ## Recording a case
 
 Prerequisites: the cloud checkout beside this repo with its own local stack up

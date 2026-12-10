@@ -295,7 +295,8 @@ They resolve in this order, first match wins:
 
 Getters that call `api.getServerFeature()` directly — `supportsPreviewMetadata`,
 `maxUploadSize`, `supportsManagerV4`, `nodeReplacementsEnabled`,
-`showSignInButton` — skip the override layers entirely.
+`showSignInButton` — skip remote config; `getServerFeature()` itself still
+applies the session and dev overrides.
 
 Three variants exist alongside `resolveFlag()`:
 
@@ -380,7 +381,7 @@ if feature_flags.supports_feature(sockets_metadata, sid, "your_new_feature"):
 
 ### Frontend
 
-1. **For client capabilities**, add to `src/config/clientFeatureFlags.json`:
+1. **For client capabilities**, add to `packages/api-client/src/clientFeatureFlags.json`:
 
 ```json
 {

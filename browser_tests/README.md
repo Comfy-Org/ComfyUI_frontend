@@ -193,14 +193,15 @@ pnpm comfy-test record
 
 `pnpm comfy-test recorder` is an equivalent alias and accepts the same flags.
 
-This guides you through a 6-step flow:
+This guides you through a 7-step flow:
 
+1. **Target distribution** — choose the backend to record against
 1. **Environment check** — verifies the tools, the backend, and the dev server (with install instructions if anything is missing)
-2. **Project setup** — installs dependencies
-3. **Configure** — set test name, tags, and starting workflow
-4. **Record** — opens the browser with the Playwright Inspector; press Record, act, then close both windows — the generated code is saved automatically as you go, no copy/paste
-5. **Transform** — the captured code is rewritten to project conventions automatically
-6. **Refactor (optional)** — offers to hand the spec to a local coding-agent CLI (Claude Code, Codex, Gemini CLI, ...) for a convention pass, if one is installed
+1. **Project setup** — installs dependencies
+1. **Configure** — set test name, tags, and starting workflow
+1. **Record** — opens the browser with the Playwright Inspector; press Record, act, then close both windows — the generated code is saved automatically as you go, no copy/paste
+1. **Transform** — the captured code is rewritten to project conventions automatically
+1. **Refactor (optional)** — offers to hand the spec to a local coding-agent CLI (Claude Code, Codex, Gemini CLI, ...) for a convention pass, if one is installed
 
 Then, if you want, it opens a PR for you via `gh` CLI (or gives manual instructions).
 
@@ -410,8 +411,7 @@ Fork PRs can't auto-commit screenshots — a maintainer commits them for you.
 
 Reports deploy automatically for every PR and push to main branches, one
 Cloudflare Pages project per browser configuration
-(`comfyui-playwright-chromium`, `-mobile-chrome`, `-chromium-2x`,
-`-chromium-0-5x`), with branch-specific URLs
+(`comfyui-playwright-[browser]`), with branch-specific URLs
 (`https://[branch].comfyui-playwright-[browser].pages.dev`). PR comments carry
 ✅/❌ status and direct report links per browser.
 

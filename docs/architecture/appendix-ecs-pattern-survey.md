@@ -3,7 +3,7 @@
 Status: Historical survey with current conclusions
 Verified: 2026-08-20 against `13a302eadda871b939b148ecb87e3d845ceefff2`
 
-The original appendix analyzed a central `src/world` prototype. That prototype,
+The original appendix analyzed a central src/world prototype. That prototype,
 its `ComponentKey`, entity-ID factories, widget component module, and proposed
 command executor were deleted by PR 12617. They are historical and must not be
 read as aliases for current dedicated stores.

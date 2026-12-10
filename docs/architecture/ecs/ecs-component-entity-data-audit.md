@@ -12,22 +12,22 @@ facades or broader ECS architecture work have been removed.
 
 ## Summary
 
-All 19 scoped concerns are implemented. Compatibility facades remain where
+Compatibility facades remain where
 extensions or legacy rendering require their object identity and mutation
 behavior. Five larger structural slices remain and are listed separately below.
 
 | Concern                             | Status      | Current boundary                                                                                       |
 | ----------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------ |
-| Graph and subgraph definitions      | Implemented | Root-scoped records own ordered membership, registries, and subgraph definition metadata.              |
+| Graph and subgraph definitions      | Not present | `LGraph` class fields (`_nodes`, `_groups`, `_subgraphs`) still own membership and registries.         |
 | Remaining node visuals              | Implemented | `NodeState` owns `boxcolor` behind an enumerable compatibility accessor.                               |
 | Outputs and transient previews      | Implemented | Store maps own reads; legacy output-map writes commit through stable nested mutation views.            |
 | Node ordering                       | Implemented | One action updates canonical layout z-index and legacy node-array order.                               |
 | Store-driven serialization          | Implemented | Graph, node, group, topology, reroute, and subgraph DTOs enumerate store authorities.                  |
 | Legacy node geometry projection     | Implemented | The layout adapter owns stable mutable geometry views and write-through.                               |
-| Link non-topological state          | Implemented | Separate persistent and runtime records follow topology lifecycle.                                     |
+| Link non-topological state          | Partial     | `linkPresentationStore` owns hidden/label; color and render caches remain `LLink` fields.              |
 | Plain slot descriptors              | Implemented | Plain reactive descriptors back stable slot-class projections with native callback semantics.          |
 | Node properties                     | Implemented | `NodeState` owns the stable mutable property dictionary behind compatibility behavior.                 |
-| Group presentation                  | Implemented | Graph-definition records own presentation while layout owns geometry.                                  |
+| Group presentation                  | Not present | `LGraphGroup` fields own presentation while layout owns geometry.                                      |
 | Preview-exposure persistence        | Implemented | Owner-scoped locators key runtime lookup and serialization; raw IDs are hydration-only input.          |
 | Extension persistence adapter       | Implemented | Validated namespaced payloads and isolated hook views preserve canonical fields.                       |
 | Graph metadata                      | Implemented | A graph-keyed store owns revision, config, and extra behind compatibility accessors.                   |
@@ -106,7 +106,7 @@ Representative evidence:
 
 Representative implementation:
 
-- `src/types/nodeState.ts`; `src/lib/litegraph/src/LGraphNode.ts`.
+- `packages/graph-model/src/nodeState.ts`; `src/lib/litegraph/src/LGraphNode.ts`.
 - `src/renderer/core/layout/operations/graphLayoutAttachment.ts` and
   `layoutMutations.ts`.
 - `src/lib/litegraph/src/LGraphCanvas.ts`: `bringToFront` and `sendToBack`.
@@ -270,8 +270,7 @@ redundant MatchType slot wrapper that hid descriptor updates from Vue.
 - Slot descriptors remain behind a virtual slot-class array. Native callback
   behavior is preserved, but complete reflection compatibility still requires
   restoring real extension-visible slot arrays.
-- `graphDefinitionStore` still contains live node, group, subgraph, and
-  interface instances. Persisted UUIDs remain runtime store keys; populated
+- `LGraph` still holds live node, group, subgraph, and interface instances. Persisted UUIDs remain runtime store keys; populated
   graph IDs are therefore immutable until instance-scoped identity replaces
   that keying model.
 - Store-driven persistence joins and compatibility adaptation still live in
@@ -294,7 +293,7 @@ more projections to `LGraph` and `LGraphNode`.
    tests cover indexed access, mutation methods, reflection, and stable slot
    identity.
 2. **Introduce one plain graph record.** Replace live node, group, subgraph, and
-   interface instances in `graphDefinitionStore` with ordered IDs and plain
+   interface instances in `LGraph` with ordered IDs and plain
    component records. Resolve runtime adapters through one instance-scoped
    registry. The instance scope must allow two loaded graphs with the same
    persisted UUID without rekeying one graph's state over the other.

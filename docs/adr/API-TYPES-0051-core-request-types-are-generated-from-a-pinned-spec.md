@@ -31,7 +31,7 @@ it if it were not.
 
 `packages/comfyui-api-types` vendors the spec at a recorded commit and sha256,
 filters generation to `POST /api/prompt`, and exports a hand-written
-`src/index.ts` whose only job is to make the derivation load-bearing:
+`packages/comfyui-api-types/src/index.ts` whose only job is to make the derivation load-bearing:
 
 ```ts
 type StringMap<T extends Record<string, string>> = T

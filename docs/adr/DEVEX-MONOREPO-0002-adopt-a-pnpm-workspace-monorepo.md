@@ -6,8 +6,6 @@ Date: 2025-08-25
 
 Accepted (Nx tooling choice superseded by [ADR-DEVEX-BUILD-0010](DEVEX-BUILD-0010-remove-nx-orchestration.md))
 
-<!-- [Proposed | Accepted | Rejected | Deprecated | Superseded by [ADR-IDENTIFIER](IDENTIFIER-title.md)] -->
-
 ## Context
 
 [Most of the context is in here](https://github.com/Comfy-Org/ComfyUI_frontend/issues/4661)

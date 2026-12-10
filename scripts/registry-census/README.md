@@ -92,7 +92,7 @@ python3 -m unittest discover -s scripts/registry-census         # verdict unit t
 ```
 
 **`deps:audit` cruises `src`, and `build_matrix.py` writes ~1.1GB of
-third-party pack JS into `src/__ecs_matrix__/`.** `tsconfig.json`,
+third-party pack JS into src/\_\_ecs_matrix\_\_/.** `tsconfig.json`,
 `.oxfmtrc.json`, `.oxlintrc.json` and `knip.config.ts` already exclude that
 path; `.dependency-cruiser.ts` does too, as of the widget-form census.
 Without it, following the instructions above makes the repo unpushable with an
@@ -253,7 +253,7 @@ that does not exist.
 
 When `MATRIX_REGISTRY_FORMS=1`, registering 3,857 defs runs each pack's
 `beforeRegisterNodeDef` 3,857 times
-instead of six. **`packs free of contained hook errors` is a gated criterion
+instead of six. **`packs free of gated hook errors` is a gated criterion
 with a measured baseline**, so folding those firings into it would move a
 required gate for a reason no pull request caused. So:
 
@@ -290,7 +290,7 @@ their prior 20-minute budget. A manual timeout cannot block a push or merge.
 was cancelled at its 40-minute limit before writing a row.
 
 Note also where the matrix actually executes packs: `should-run` restricts that
-on pull requests to branches named `version-bump-*`, so an ordinary PR does not
+on pull requests to `version-bump-*` and `chore/corpus-pins` branches, so an ordinary PR does not
 execute packs and the aggregate check passes without them. The per-pack census
 therefore produces its numbers only on an opted-in `workflow_dispatch` or
 local run.
@@ -587,5 +587,5 @@ row data instead, and that is now gated.
   ETags and refs a run measured; snapshot it with any published figure.
 - **The scope is the hook table above**, not "extension compatibility".
 - **A green run is evidence about the population, not about a pack.**
-- The deep-execution complements are the custom-node core gate (6 packs,
-  hermetic) and cloud gate (~90 packs, real backend) on the E2E suite branch.
+- The deep-execution complement is the custom-node regression suite
+  (`browser_tests/tests/customNodes/`).

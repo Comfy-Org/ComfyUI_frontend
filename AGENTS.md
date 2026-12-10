@@ -91,7 +91,7 @@ This project uses **pnpm**. Always prefer scripts defined in `package.json` (e.g
 
 Guardrails: agents must use `comfyPage` fixture (not bare `page`), never add `waitForTimeout()`, never weaken assertions, and reference `.claude/skills/codegen-transform/SKILL.md` for transform rules.
 
-- `pnpm lint` / `pnpm lint:fix`: Lint (ESLint)
+- `pnpm lint` / `pnpm lint:fix`: Lint (oxlint, ESLint)
 - `pnpm format` / `pnpm format:check`: oxfmt
 - `pnpm typecheck`: Vue TSC type checking
 - `pnpm deps:audit`: Reject import cycles in every source, test, and script file, including type-only imports

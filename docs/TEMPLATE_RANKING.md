@@ -24,17 +24,15 @@ The ±30% cap is the deliberate balance: it is roughly six tiebreak bands, enoug
 
 Implemented in [`src/platform/workflow/templates/composables/useTemplateFiltering.ts`](../src/platform/workflow/templates/composables/useTemplateFiltering.ts).
 
-| Mode                     | Ordering                                                        |
-| ------------------------ | --------------------------------------------------------------- |
-| `relevance`              | Search order, unmodified. Auto-selected while a query is active |
-| `default`                | The array order of `templates/index.json`                       |
-| `recommended`            | `usage × 0.5 + curation × 0.3 + freshness × 0.2`                |
-| `popular`                | Raw `usage`, descending                                         |
-| `newest`                 | `date`, descending                                              |
-| `alphabetical`           | Displayed title, A→Z, number-prefixed titles last               |
-| `model-size-low-to-high` | `size`, ascending                                               |
-
-`default` is a deliberate pass-through: the order of `templates/index.json` is the editorial lever owned by the `workflow_templates` repo. Reordering entries there is what changes the default browse order. See [#7062](https://github.com/Comfy-Org/ComfyUI_frontend/pull/7062) for why this is not a computed blend.
+| Mode                     | Ordering                                                       |
+| ------------------------ | -------------------------------------------------------------- |
+| `relevance`              | Search order, unmodified. Only applies while a query is active |
+| `recommended`            | `usage × 0.5 + curation × 0.3 + freshness × 0.2`               |
+| `popular`                | Raw `usage`, descending. Default while a query is active       |
+| `newest`                 | `date`, descending                                             |
+| `alphabetical`           | Displayed title, A→Z, number-prefixed titles last              |
+| `vram-low-to-high`       | Input order, unmodified                                        |
+| `model-size-low-to-high` | `size`, ascending                                              |
 
 `freshness` is computed at runtime from `template.date` as `max(0.1, 1 / (1 + daysSinceAdded / 90))`. `curation` is `searchRankBoost(searchRank)` shifted from `[-1, 1]` into `[0, 1]`, so an uncurated template sits at the 0.5 midpoint.
 

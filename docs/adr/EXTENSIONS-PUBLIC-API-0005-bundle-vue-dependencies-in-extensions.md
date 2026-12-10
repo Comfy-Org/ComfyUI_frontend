@@ -45,7 +45,7 @@ Remove the `generateImportMapPlugin` and require Vue-based extensions to bundle 
 
 **Implementation (PR #6899):**
 
-- Deleted `build/plugins/generateImportMapPlugin.ts`
+- Deleted build/plugins/generateImportMapPlugin.ts
 - Removed plugin configuration from `vite.config.mts`
 - Removed `fast-glob` dependency used by the plugin
 

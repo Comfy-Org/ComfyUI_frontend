@@ -25,8 +25,7 @@ Use this package import rather than a filesystem path into the package. Its
 published export registers the compiled component sources for Tailwind.
 
 This pulls in the fonts, the color palette, the Tailwind theme and utilities
-layers, `tw-animate-css`, the PrimeUI plugin, and the Comfy and Lucide icon
-plugins.
+layers, `tw-animate-css`, and the Comfy and Lucide icon plugins.
 
 For the palette and fonts without the Tailwind layers or icon plugins:
 
@@ -114,9 +113,6 @@ import '@comfyorg/design-system/components.css'
 
 Import supporting types and recipes through the `./lib/` entries listed in the
 [exports table](#exports); other `lib/` paths are not exported.
-
-Components that retain `pi-*` icon classes require the host to load
-`primeicons/primeicons.css` separately.
 
 ```vue
 <script setup lang="ts">
