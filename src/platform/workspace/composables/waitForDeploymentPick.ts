@@ -7,12 +7,14 @@ import {
   hasDeploymentLink,
   readDeploymentHint
 } from '@/platform/workspace/deploymentHint'
+import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 function bootHint(): DeploymentHint {
   if (hasDeploymentLink()) return 'deployment'
+  if (hasPendingDeploymentSwitchProject()) return 'unknown'
   const projectsStore = useProjectsStore()
   const project = projectsStore.available
     ? projectsStore.selectedProject

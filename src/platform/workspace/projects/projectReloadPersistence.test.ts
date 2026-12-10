@@ -13,8 +13,12 @@ import {
 } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { readDeploymentHint } from '@/platform/workspace/deploymentHint'
+import {
+  readDeploymentHint,
+  setDeploymentHint
+} from '@/platform/workspace/deploymentHint'
 import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
+import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForDeploymentPick'
 import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -329,5 +333,50 @@ describe('project selection persistence across deployment-switch reload', () => 
     expect(readDeploymentHint('ws-1', projectA.id)).toBe('deployment')
     expect(readDeploymentHint('ws-1', projectB.id)).toBe('unknown')
     expect(readDeploymentHint('ws-1')).toBe('unknown')
+  })
+
+  it('waits for /projects instead of taking the workspace Comfy Cloud fast path when a reload project is pending', async () => {
+    localStorage.clear()
+    const studioProject = listProjectsByRole.owner.projects[1]
+    setDeploymentHint('ws-1', null)
+    setDeploymentHint('ws-1', DEPLOYMENT.deployment_id, studioProject.id)
+    reloadForDeploymentSwitch(() => {}, {
+      workspaceId: 'ws-1',
+      projectId: studioProject.id
+    })
+    resetFreshSession('ws-1')
+
+    let resolveProjects: (
+      value: typeof listProjectsByRole.owner
+    ) => void = () => {}
+    vi.spyOn(projectsApi, 'list').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveProjects = resolve
+      })
+    )
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
+
+    const waiting = waitForDeploymentPick()
+    await Promise.resolve()
+
+    expect(useDeploymentPickStore().bootDeployment).toBeUndefined()
+
+    resolveProjects(listProjectsByRole.owner)
+    expect(await waiting).toBe(true)
+    expect(useDeploymentPickStore().bootDeployment).toEqual(DEPLOYMENT)
+  })
+
+  it('still takes the Comfy Cloud fast path when Projects is off and no reload project is pending', async () => {
+    localStorage.clear()
+    setDeploymentHint('ws-1', null)
+    resetFreshSession('ws-1')
+
+    const getSpy = vi
+      .spyOn(ingestApiClient, 'get')
+      .mockResolvedValue({ data: LISTING })
+
+    expect(await waitForDeploymentPick()).toBe(true)
+    expect(useDeploymentPickStore().bootDeployment).toBeNull()
+    expect(getSpy).not.toHaveBeenCalled()
   })
 })
