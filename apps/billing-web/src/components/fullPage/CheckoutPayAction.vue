@@ -117,6 +117,7 @@ const footnote = computed(() => {
   if (
     phase === undefined ||
     phase.kind === 'capture' ||
+    phase.kind === 'payment_action' ||
     phase.kind === 'unknown'
   )
     return ''
@@ -129,13 +130,13 @@ const footnote = computed(() => {
     : t('checkout.fullPage.phase.redirectingUnnamed')
 })
 
-const challenge = computed(() =>
-  phase?.kind === 'challenge' ? phase.operation : undefined
+const paymentAction = computed(() =>
+  phase?.kind === 'challenge' || phase?.kind === 'payment_action'
+    ? phase
+    : undefined
 )
-
-const cancel = computed(() =>
-  phase?.kind === 'challenge' ? phase.cancel : undefined
-)
+const challenge = computed(() => paymentAction.value?.operation)
+const cancel = computed(() => paymentAction.value?.cancel)
 
 const canceling = computed(() => cancel.value === 'canceling')
 

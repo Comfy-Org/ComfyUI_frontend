@@ -24,7 +24,8 @@ import {
   pendingOperation,
   previewOf,
   succeededOperation,
-  serverPhasePendingOperation
+  serverPhasePendingOperation,
+  unresolvedOperation
 } from '@/test/fakeBillingClient'
 import { trackedBillingEvents } from '@/test/trackedBillingEvents'
 import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
@@ -214,6 +215,44 @@ describe('CheckoutView', () => {
     workspace.session = undefined
     workspace.bound = undefined
     formProps.mounted = false
+  })
+
+  it('offers to recheck a retry link when the read throws, then releases a missing operation', async () => {
+    const fake = await renderCheckout(`${CHECKOUT_PATH}&operation=op_gone`, {
+      recover: { status: 'error', code: 'REQUEST_FAILED' }
+    })
+
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    fake.recover.mockRejectedValueOnce(new Error('connection dropped'))
+    await userEvent.click(retry)
+    expect(
+      await screen.findByRole('button', { name: 'Try again' })
+    ).toBeEnabled()
+    fake.recover.mockResolvedValueOnce({ status: 'ok', value: undefined })
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Contact support' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers support when the declined signup is still pending and cannot be canceled', async () => {
+    await renderCheckout(
+      CHECKOUT_PATH,
+      {},
+      {
+        ...serverPhasePendingOperation('awaiting_payment_method'),
+        declineReason: 'card_declined'
+      }
+    )
+
+    const support = await screen.findByRole('link', { name: 'Contact support' })
+    expect(support).toHaveAttribute('href', expect.stringContaining('op_1'))
+    expect(
+      screen.queryByRole('button', { name: 'Cancel payment' })
+    ).not.toBeInTheDocument()
   })
 
   it('quotes the plan the link names and prices the confirm from it', async () => {
@@ -1164,6 +1203,40 @@ describe('CheckoutView', () => {
       )
       expect(screen.queryByRole('button', { name: CANCEL })).toBeNull()
     })
+
+    it.for([
+      'timed_out',
+      'reconciliation_needed',
+      'superseded',
+      'missing'
+    ] as const)(
+      'ends the cancellation wait when the exact status is %s',
+      async (phase) => {
+        const fake = await renderDeclinedPlanChange(true, {
+          cancelOperation: { status: 'cancel_requested' }
+        })
+        fake.recover.mockResolvedValue({
+          status: 'ok',
+          value: phase === 'missing' ? undefined : unresolvedOperation(phase)
+        })
+
+        vi.useFakeTimers({ toFake: ['setTimeout'] })
+        try {
+          await userEvent
+            .setup({ advanceTimers: vi.advanceTimersByTime })
+            .click(screen.getByRole('button', { name: CANCEL }))
+          await vi.advanceTimersByTimeAsync(1500)
+          expect(
+            screen.queryByRole('button', { name: 'Canceling…' })
+          ).not.toBeInTheDocument()
+          const reads = fake.recover.mock.calls.length
+          await vi.advanceTimersByTimeAsync(45000)
+          expect(fake.recover).toHaveBeenCalledTimes(reads)
+        } finally {
+          vi.useRealTimers()
+        }
+      }
+    )
 
     it.for([
       {

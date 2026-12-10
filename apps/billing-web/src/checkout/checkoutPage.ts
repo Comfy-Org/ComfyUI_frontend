@@ -538,8 +538,7 @@ function cancelOf(page: CheckoutPage): PaymentCancel | undefined {
     : undefined
 }
 
-export const isCanceling = (page: CheckoutPage) =>
-  cancelOf(page) === 'canceling'
+const isCanceling = (page: CheckoutPage) => cancelOf(page) === 'canceling'
 
 /** The exact operation whose cancel the customer requested. */
 export function cancelingOperationId(page: CheckoutPage): string | undefined {
@@ -570,7 +569,8 @@ function withCancel(
 export function cancelTarget(page: CheckoutPage): string | undefined {
   if (page.kind !== 'capture' && page.kind !== 'waiting') return undefined
   const phase = submitPhaseOf(page)
-  return phase.kind === 'challenge' && phase.cancel === 'offered'
+  return (phase.kind === 'challenge' || phase.kind === 'payment_action') &&
+    phase.cancel === 'offered'
     ? phase.operation.id
     : undefined
 }
@@ -995,23 +995,26 @@ function followed(
   return page
 }
 
+function cancellationOutcomeUnknown(operation: BillingOperationState) {
+  return (
+    outcomeUnknown(operation) ||
+    operation.phase === 'timed_out' ||
+    operation.phase === 'superseded'
+  )
+}
+
 function followedCancellation(
   page: CheckoutPage,
   operation: BillingOperationState,
   outcome: OperationOutcome | undefined
 ): CheckoutPage | undefined {
   const cancelId = cancelingOperationId(page)
-  if (
-    cancelId !== undefined &&
-    operation.phase === 'failed' &&
-    operation.id === cancelId
-  ) {
-    if (outcomeUnknown(operation)) return unconfirmed(operation)
-    if (outcome?.kind === 'declined' && outcome.replacePaymentMethod)
-      return { kind: 'resolving', outcome }
-    return canceled(page, cancelId)
-  }
-  return undefined
+  if (cancelId === undefined || operation.id !== cancelId) return undefined
+  if (cancellationOutcomeUnknown(operation)) return unconfirmed(operation)
+  if (operation.phase !== 'failed') return undefined
+  if (outcome?.kind === 'declined' && outcome.replacePaymentMethod)
+    return { kind: 'resolving', outcome }
+  return canceled(page, cancelId)
 }
 
 /**
@@ -1237,6 +1240,11 @@ function isChallengePending(operation: PendingBillingOperation): boolean {
   return operation.authenticationState === 'requires_action'
 }
 
+type PaymentAction = {
+  readonly operation: PendingBillingOperation
+  readonly cancel?: CancelOffer
+}
+
 /**
  * The submit area's phase. `challenge` (Phase A): the bank is waiting on
  * the customer, nothing charged, the challenge re-openable. `processing`
@@ -1250,11 +1258,8 @@ export type SubmitPhase =
   | { readonly kind: 'capture' }
   | { readonly kind: 'unknown'; readonly operationId?: string }
   | { readonly kind: 'processing' }
-  | {
-      readonly kind: 'challenge'
-      readonly operation: PendingBillingOperation
-      readonly cancel?: CancelOffer
-    }
+  | ({ readonly kind: 'challenge' } & PaymentAction)
+  | ({ readonly kind: 'payment_action' } & PaymentAction)
   | { readonly kind: 'redirecting'; readonly method: string }
 
 /**
@@ -1292,6 +1297,17 @@ function isStillConfirming(operation: PendingBillingOperation): boolean {
   )
 }
 
+function hasPaymentAction(
+  operation: PendingBillingOperation,
+  cancel: PaymentCancel | undefined
+) {
+  return (
+    operation.actionUrl !== undefined ||
+    operation.cancelable === true ||
+    cancel === 'canceling'
+  )
+}
+
 /** A payment the server would not cancel because it is already moving is Phase B on its word. */
 function phaseOver(
   operation: PendingBillingOperation,
@@ -1302,14 +1318,10 @@ function phaseOver(
     (cancel !== 'canceling' && isProcessing(operation))
   )
     return { kind: 'processing' }
-  if (
-    isChallengePending(operation) ||
-    operation.actionUrl !== undefined ||
-    operation.cancelable === true ||
-    cancel === 'canceling'
-  )
+  const challenge = isChallengePending(operation)
+  if (challenge || hasPaymentAction(operation, cancel))
     return {
-      kind: 'challenge',
+      kind: challenge ? 'challenge' : 'payment_action',
       operation,
       ...cancelOfferOf(operation, cancel)
     }

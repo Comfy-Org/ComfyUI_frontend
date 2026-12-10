@@ -23,6 +23,14 @@
         )
       }}
     </button>
+    <button
+      v-if="canRetryRecovery"
+      type="button"
+      class="font-semibold underline"
+      @click="emit('retryRecovery')"
+    >
+      {{ t('checkout.fullPage.ending.actions.retry') }}
+    </button>
     <a v-if="supportUrl" class="font-semibold underline" :href="supportUrl">
       {{ t('checkout.fullPage.outcome.contactSupport') }}
     </a>
@@ -40,8 +48,9 @@ defineProps<{
   showCancel: boolean
   cancelingPayment: boolean
   cancelPaymentError?: string
+  canRetryRecovery: boolean
   supportUrl?: string
 }>()
-const emit = defineEmits<{ replace: []; cancel: [] }>()
+const emit = defineEmits<{ replace: []; cancel: []; retryRecovery: [] }>()
 const { t } = useI18n()
 </script>

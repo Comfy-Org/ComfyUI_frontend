@@ -1,4 +1,5 @@
 import type { SubscriptionPaymentRecovery } from '@comfyorg/account-core/billing'
+import { OPERATION_POLL_TIMING } from '@comfyorg/account-core/billing'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Mock } from 'vitest'
@@ -12,6 +13,7 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -343,14 +345,14 @@ describe('useSubscriptionPaymentRecovery', () => {
     vi.useFakeTimers()
     try {
       const result = recovery.cancelPayment()
-      await vi.advanceTimersByTimeAsync(3000)
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 2)
       expect(recovery.isCanceling.value).toBe(true)
       expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
         SIGNUP_OP
       )
 
-      await vi.advanceTimersByTimeAsync(1500)
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs)
       await result
       expect(recovery.isCanceling.value).toBe(false)
       expect(recovery.canCancel.value).toBe(false)
@@ -358,6 +360,111 @@ describe('useSubscriptionPaymentRecovery', () => {
       vi.useRealTimers()
     }
   })
+
+  it('leaves the waiting state after repeated unavailable cancellation reads', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-cancel-unavailable'
+    })
+    serveRecovery(true)
+    vi.mocked(billingApi.getBillingOpStatus)
+      .mockResolvedValueOnce({ ...PENDING_SIGNUP_OPERATION, cancelable: true })
+      .mockRejectedValue(new Error('temporarily unavailable'))
+    vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+    await nextTick()
+
+    vi.useFakeTimers()
+    try {
+      const cancel = recovery.cancelPayment()
+      expect(recovery.isCanceling.value).toBe(true)
+      await vi.advanceTimersByTimeAsync(30_000)
+      await cancel
+
+      expect(recovery.isCanceling.value).toBe(false)
+      expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
+      const reads = vi.mocked(billingApi.getBillingOpStatus).mock.calls.length
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(billingApi.getBillingOpStatus).toHaveBeenCalledTimes(reads)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('rechecks a refused cancel once and releases the shared lock', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-cancel-refused'
+    })
+    serveRecovery(true)
+    const pending = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
+    vi.mocked(billingApi.getBillingOpStatus)
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValue({ ...pending, cancelable: false })
+    vi.mocked(billingApi.cancelBillingOp).mockRejectedValueOnce(
+      new WorkspaceApiError('Payment is processing', 409, 'PAYMENT_IN_FLIGHT')
+    )
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+    await nextTick()
+
+    vi.useFakeTimers()
+    try {
+      const cancel = recovery.cancelPayment()
+      await vi.advanceTimersByTimeAsync(1500)
+      await cancel
+
+      expect(recovery.isCanceling.value).toBe(false)
+      expect(recovery.canCancel.value).toBe(false)
+      await vi.advanceTimersByTimeAsync(45000)
+      expect(billingApi.getBillingOpStatus).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.for(['workspace changes', 'dialog closes'] as const)(
+    'stops polling and releases the shared lock when the %s',
+    async (reason) => {
+      const workspace = useTeamWorkspaceStore()
+      Object.assign(workspace, { activeWorkspaceId: 'ws-cancel-left' })
+      serveRecovery(true)
+      vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+        ...PENDING_SIGNUP_OPERATION,
+        cancelable: true
+      })
+      vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
+      const scope = effectScope()
+      onTestFinished(() => scope.stop())
+      const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+      await nextTick()
+
+      vi.useFakeTimers()
+      try {
+        const cancel = recovery.cancelPayment()
+        await vi.advanceTimersByTimeAsync(1500)
+        expect(recovery.isCanceling.value).toBe(true)
+        if (reason === 'dialog closes') scope.stop()
+        else Object.assign(workspace, { activeWorkspaceId: 'ws-other' })
+        await nextTick()
+        const reads = vi.mocked(billingApi.getBillingOpStatus).mock.calls.length
+        await vi.advanceTimersByTimeAsync(45000)
+        await cancel
+        expect(billingApi.getBillingOpStatus).toHaveBeenCalledTimes(reads)
+
+        Object.assign(workspace, { activeWorkspaceId: 'ws-cancel-left' })
+        const reopened = effectScope()
+        onTestFinished(() => reopened.stop())
+        const fresh = reopened.run(() => useSubscriptionPaymentRecovery())!
+        await nextTick()
+        expect(fresh.isCanceling.value).toBe(false)
+        expect(fresh.canCancel.value).toBe(true)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
 
   it('allows a safe cancel retry after an ambiguous request without reopening payment', async () => {
     Object.assign(useTeamWorkspaceStore(), {

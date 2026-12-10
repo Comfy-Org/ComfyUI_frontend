@@ -895,33 +895,43 @@ describe('createBillingOperationLifecycle', () => {
       })
     })
 
-    it('honors a newer workspace lock when checkout opens a retry link', async () => {
-      const { lifecycle, calls } = harness({
-        embedded: true,
-        status: statusSnapshot({
-          pending_billing_op_id: 'op-current',
-          pending_billing_op_type: 'subscription',
-          payment_intent_client_secret: 'pi_current'
-        }),
-        answers: [
-          httpOk(opStatus({ id: 'op-declined', status: 'failed' })),
-          httpOk(opStatus({ id: 'op-current' }))
-        ]
-      })
+    it.for([
+      {
+        status: 'failed',
+        reply: httpOk(opStatus({ id: 'op-declined', status: 'failed' }))
+      },
+      {
+        status: 'succeeded',
+        reply: httpOk(opStatus({ id: 'op-declined', status: 'succeeded' }))
+      },
+      { status: 'missing', reply: httpStatus(404) }
+    ])(
+      'honors a newer workspace lock when a retry link names a $status operation',
+      async ({ reply }) => {
+        const { lifecycle, calls } = harness({
+          embedded: true,
+          status: statusSnapshot({
+            pending_billing_op_id: 'op-current',
+            pending_billing_op_type: 'subscription',
+            payment_intent_client_secret: 'pi_current'
+          }),
+          answers: [reply, httpOk(opStatus({ id: 'op-current' }))]
+        })
 
-      const recovered = await lifecycle.recover({
-        operation: { id: 'op-declined', kind: 'subscription' },
-        preferWorkspacePending: true
-      })
+        const recovered = await lifecycle.recover({
+          operation: { id: 'op-declined', kind: 'subscription' },
+          preferWorkspacePending: true
+        })
 
-      expect(
-        calls.some((call) => call.route === operationRoute('op-declined'))
-      ).toBe(true)
-      expect(recovered).toMatchObject({
-        status: 'ok',
-        value: { id: 'op-current', phase: 'pending' }
-      })
-    })
+        expect(
+          calls.some((call) => call.route === operationRoute('op-declined'))
+        ).toBe(true)
+        expect(recovered).toMatchObject({
+          status: 'ok',
+          value: { id: 'op-current', phase: 'pending' }
+        })
+      }
+    )
 
     it('adopts nothing for a named operation whose read returns after a payment command started', async () => {
       const namedRead = deferred<BillingResult<BillingHttpResponse>>()

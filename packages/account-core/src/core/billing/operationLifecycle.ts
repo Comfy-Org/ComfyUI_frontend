@@ -1017,6 +1017,12 @@ export function createBillingOperationLifecycle(
       : undefined
   }
 
+  function missingOrSettled(read: Awaited<ReturnType<typeof readOperation>>) {
+    return read.status === 'ok'
+      ? read.value.data.status !== 'pending'
+      : read.code === 'NOT_FOUND'
+  }
+
   async function recoverNamed(
     named: NamedRecovery,
     rail: BillingStatusData['billing_rail'],
@@ -1028,12 +1034,7 @@ export function createBillingOperationLifecycle(
     const read = await readOperation(named.id)
     if (!isLive(context) || commandsBegun !== named.commandsAtStart)
       return SUPERSEDED
-    if (read.status === 'error') {
-      return read.code === 'NOT_FOUND'
-        ? { status: 'ok', value: undefined }
-        : read
-    }
-    if (fallbackPending && read.value.data.status === 'failed')
+    if (fallbackPending && missingOrSettled(read))
       return resumeServerPending(
         fallbackPending,
         rail,
@@ -1041,6 +1042,11 @@ export function createBillingOperationLifecycle(
         context,
         includeSettled
       )
+    if (read.status === 'error') {
+      return read.code === 'NOT_FOUND'
+        ? { status: 'ok', value: undefined }
+        : read
+    }
     const served = continuationOf({
       actionUrl: read.value.data.action_url,
       clientSecret: read.value.data.payment_intent_client_secret

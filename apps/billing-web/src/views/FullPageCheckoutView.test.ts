@@ -1775,6 +1775,15 @@ describe('FullPageCheckoutView mount reconciliation', () => {
     expect(form.mounts).toBe(1)
   })
 
+  it('opens fresh checkout when a retry link names an operation that no longer exists', async () => {
+    await renderCheckout({}, undefined, `${CHECKOUT_PATH}&operation=op_gone`)
+
+    expect(
+      await screen.findByText('Subscribe to Creator Plan · Acme Team')
+    ).toBeInTheDocument()
+    expect(form.mounts).toBe(1)
+  })
+
   it('renders the waiting state over a locked form for money already in flight, and follows it to Already completed', async () => {
     const fake = await renderCheckout({
       recover: { status: 'ok', value: processingOperation('op_reloaded') }
@@ -2534,25 +2543,89 @@ describe('FullPageCheckoutView payment authentication', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('keeps checkout locked while the exact cancellation is still settling', async () => {
+  it.for(['missing', 'still pending'] as const)(
+    'lets the customer retry cancellation while keeping Pay locked when the exact operation is %s',
+    async (status) => {
+      const fake = await payReady({
+        cancelOperation: { status: 'cancel_requested' }
+      })
+      fake.subscribe.mockImplementation(() => new Promise(() => {}))
+      form.emit('confirm', 'ctoken_1')
+      const operation = challengedOperation('op_3ds', 'required')
+      fake.publishOperation(operation)
+      fake.recover.mockResolvedValue({
+        status: 'ok',
+        value: status === 'missing' ? undefined : operation
+      })
+      const cancel = await screen.findByRole('button', {
+        name: 'Cancel payment'
+      })
+
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      try {
+        await userEvent
+          .setup({ advanceTimers: vi.advanceTimersByTime })
+          .click(cancel)
+        expect(
+          screen.getByRole('button', { name: 'Canceling…' })
+        ).toBeDisabled()
+        await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 15)
+        expect(
+          screen.getByRole('button', { name: 'Cancel payment' })
+        ).toBeEnabled()
+        expect(form.locked()).toBe(true)
+        expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith('op_3ds')
+        const reads = fake.recover.mock.calls.length
+        await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 15)
+        expect(fake.recover).toHaveBeenCalledTimes(reads)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('keeps the form clear when the canceled Pay answers after cancellation settles', async () => {
+    let settlePay: (result: SubscriptionCommandResult) => void = () => {}
     const fake = await payReady({
       cancelOperation: { status: 'cancel_requested' }
     })
-    fake.subscribe.mockImplementation(() => new Promise(() => {}))
+    fake.subscribe.mockImplementation(
+      () => new Promise((resolve) => (settlePay = resolve))
+    )
     form.emit('confirm', 'ctoken_1')
     fake.publishOperation(challengedOperation('op_3ds', 'required'))
-    const cancel = await screen.findByRole('button', { name: 'Cancel payment' })
-
-    vi.useFakeTimers({ toFake: ['setTimeout'] })
-    await userEvent
-      .setup({ advanceTimers: vi.advanceTimersByTime })
-      .click(cancel)
-    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 30)
-    vi.useRealTimers()
-
-    expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith('op_3ds')
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancel payment' })
+    )
     expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled()
-    expect(form.locked()).toBe(true)
+
+    const operation = failedOperation('authentication_failed', 'op_3ds')
+    fake.publishOperation(operation)
+    settlePay({ status: 'ok', value: operation })
+
+    await waitFor(() => expect(form.locked()).toBe(false))
+    await capturePromisesFlushed()
+    expect(screen.queryByText('Payment not completed')).not.toBeInTheDocument()
+  })
+
+  it('offers the hosted invoice without claiming that nothing has been charged', async () => {
+    await renderCheckout({
+      recover: {
+        status: 'ok',
+        value: {
+          ...hostedPendingOperation(
+            'https://invoice.stripe.example/i/signup',
+            'op_invoice'
+          ),
+          cancelable: true
+        }
+      }
+    })
+
+    await waitingStatus()
+    expect(screen.getByRole('button', { name: 'Finish payment' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Cancel payment' })).toBeEnabled()
+    expect(footnote()).toBeEmptyDOMElement()
   })
 
   it('offers Cancel payment again when the cancel request throws', async () => {
