@@ -545,6 +545,14 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     needsPickAfterSwitch.value = true
   }
 
+  watch(
+    () => projectsStore.revision,
+    () => {
+      sharedCloudRefusedForProject.value = null
+    },
+    { flush: 'sync' }
+  )
+
   function notePickNotPermitted(
     options: { sharedCloudRefused?: boolean } = {}
   ) {
@@ -554,11 +562,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (options.sharedCloudRefused && projectId) {
       sharedCloudRefusedForProject.value = projectId
     }
-    void projectsStore.load().then(() => {
-      if (sharedCloudRefusedForProject.value === projectId) {
-        sharedCloudRefusedForProject.value = null
-      }
-    })
+    void projectsStore.load()
   }
 
   async function reloadForProjectSwitch(): Promise<void> {

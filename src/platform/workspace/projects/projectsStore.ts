@@ -42,6 +42,7 @@ export const useProjectsStore = defineStore('projects', () => {
   const projectsInUse = ref(false)
   const quota = shallowRef<ProjectQuota | null>(null)
   const available = ref(false)
+  const revision = shallowRef(0)
   let latestRequest = 0
   let inFlightLoad: Promise<ProjectsLoadOutcome> | null = null
   let unavailableFor: string | null = null
@@ -123,6 +124,7 @@ export const useProjectsStore = defineStore('projects', () => {
         projectsInUse.value = response.projects_in_use
         quota.value = response.quota
         available.value = true
+        revision.value++
         if (restoreProjectAfterReload(workspaceId, response.projects)) {
           return 'loaded'
         }
@@ -222,6 +224,7 @@ export const useProjectsStore = defineStore('projects', () => {
     projectsInUse,
     quota,
     available,
+    revision,
     createEntry,
     selectedProject,
     load,

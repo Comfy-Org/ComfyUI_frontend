@@ -184,4 +184,32 @@ describe('handledDeploymentNotPermitted', () => {
     expect(store.switcherOpenAsks).toBe(asksBefore)
     expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(2)
   })
+
+  it('keeps Comfy Cloud suppressed when /projects refresh rejects, then shows it again after a fresh load with shared_cloud_allowed true', async () => {
+    const listSpy = vi
+      .spyOn(projectsApi, 'list')
+      .mockResolvedValueOnce(listProjectsByRole.owner)
+      .mockRejectedValueOnce(new Error('503'))
+      .mockResolvedValueOnce(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+    expect(store.sharedCloudAllowed).toBe(true)
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error)).toBe(true)
+    await vi.waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
+    expect(store.sharedCloudAllowed).toBe(false)
+
+    await useProjectsStore().load()
+    expect(listSpy).toHaveBeenCalledTimes(3)
+    expect(store.sharedCloudAllowed).toBe(true)
+  })
 })
