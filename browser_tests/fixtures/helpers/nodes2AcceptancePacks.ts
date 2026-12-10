@@ -234,6 +234,17 @@ export async function countColour(
   ).length
 }
 
+const NODE_ERROR_OUTLINE_RED: Rgb = [196, 6, 6]
+
+/** Pixels of LiteGraph's error outline in the band just outside the node. */
+export async function errorOutlinePixels(comfyPage: ComfyPage, nodeId: NodeId) {
+  const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
+  return (
+    (await countColour(comfyPage, padRect(node, 16), NODE_ERROR_OUTLINE_RED)) -
+    (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))
+  )
+}
+
 export async function colourCentre(
   comfyPage: ComfyPage,
   rect: ClientRect,

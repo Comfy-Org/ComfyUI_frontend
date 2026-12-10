@@ -2,7 +2,6 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 
 /** Run A: the ComfyCompatibilityNodes pack is installed beside the packs. */
@@ -85,7 +84,7 @@ export async function acceptCompatibilityOffer(comfyPage: ComfyPage) {
     .click()
   await expect(offer).toBeHidden()
   await expectStandIns(comfyPage, ids)
-  await new PropertiesPanel(comfyPage.page).close()
+  await comfyPage.menu.propertiesPanel.close()
 }
 
 /** Run A: swaps a node added after the workflow loaded through its Repair menu. */
