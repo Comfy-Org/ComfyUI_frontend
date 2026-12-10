@@ -80,6 +80,36 @@ function installBooleanFixture(source: string, target: string) {
   return node
 }
 
+const packSwaps = {
+  compatibility: {
+    entry: {
+      new_node_id: 'mxSlider (Compat)',
+      old_node_id: 'mxSlider',
+      old_widget_ids: null,
+      input_mapping: null,
+      output_mapping: null,
+      old_pack: 'comfyui-mxtoolkit',
+      kind: 'compatibility'
+    },
+    pythonModule: 'custom_nodes.ComfyUI-mxToolkit'
+  },
+  restore: {
+    entry: {
+      new_node_id: 'mxSlider',
+      old_node_id: 'mxSlider (Compat)',
+      old_widget_ids: null,
+      input_mapping: null,
+      output_mapping: null,
+      old_pack: 'comfycompatibilitynodes',
+      kind: 'restore'
+    },
+    pythonModule: 'custom_nodes.ComfyCompatibilityNodes'
+  }
+} satisfies Record<
+  'compatibility' | 'restore',
+  { entry: NodeReplacement; pythonModule: string }
+>
+
 describe('useNodeReplacementStore', () => {
   let store: ReturnType<typeof useNodeReplacementStore>
 
@@ -200,7 +230,7 @@ describe('useNodeReplacementStore', () => {
     }
   })
 
-  describe('getReplacementFor', () => {
+  describe('getReplacementForMissing', () => {
     it('should return first replacement for existing node type', () => {
       store.replacements = {
         OldNode: [
@@ -221,9 +251,10 @@ describe('useNodeReplacementStore', () => {
         ]
       }
 
-      const result = store.getReplacementFor('OldNode')
+      const result = store.getReplacementForMissing('OldNode', undefined, {
+        widgetsValues: []
+      })
 
-      expect(result).not.toBeNull()
       expect(result?.new_node_id).toBe('NewNodeA')
     })
 
@@ -240,7 +271,11 @@ describe('useNodeReplacementStore', () => {
         ]
       }
 
-      const result = store.getReplacementFor('NonExistentNode')
+      const result = store.getReplacementForMissing(
+        'NonExistentNode',
+        undefined,
+        { widgetsValues: [] }
+      )
 
       expect(result).toBeNull()
     })
@@ -250,7 +285,11 @@ describe('useNodeReplacementStore', () => {
       (nodeType) => {
         store.replacements = {}
 
-        expect(store.getReplacementFor(nodeType)).toBeNull()
+        expect(
+          store.getReplacementForMissing(nodeType, undefined, {
+            widgetsValues: []
+          })
+        ).toBeNull()
       }
     )
 
@@ -259,7 +298,9 @@ describe('useNodeReplacementStore', () => {
         OldNode: []
       }
 
-      const result = store.getReplacementFor('OldNode')
+      const result = store.getReplacementForMissing('OldNode', undefined, {
+        widgetsValues: []
+      })
 
       expect(result).toBeNull()
     })
@@ -278,9 +319,324 @@ describe('useNodeReplacementStore', () => {
         ]
       }
 
-      const result = store.getReplacementFor('OldNode')
+      const result = store.getReplacementForMissing('OldNode', undefined, {
+        widgetsValues: []
+      })
 
       expect(result).toBeNull()
+    })
+
+    it.for([
+      {
+        name: 'the entry for the saved pack',
+        cnrId: 'pack-b',
+        widgetValues: ['text'],
+        expected: 'FromPackB'
+      },
+      {
+        name: 'the entry for the saved pack written in another case',
+        cnrId: 'Pack-B',
+        widgetValues: ['text'],
+        expected: 'FromPackB'
+      },
+      {
+        name: 'nothing for a pack without an entry',
+        cnrId: 'comfy-core',
+        widgetValues: ['text'],
+        expected: null
+      },
+      {
+        name: 'nothing for a node without a pack when two packs have entries',
+        cnrId: undefined,
+        widgetValues: ['text'],
+        expected: null
+      }
+    ])('selects $name', ({ cnrId, widgetValues, expected }) => {
+      store.replacements = {
+        StringConstant: [
+          {
+            new_node_id: 'FromPackA',
+            old_node_id: 'StringConstant',
+            old_widget_ids: ['string'],
+            input_mapping: [{ new_id: 'value', old_id: 'string' }],
+            output_mapping: null,
+            old_pack: 'pack-a',
+            kind: 'equivalent'
+          },
+          {
+            new_node_id: 'FromPackB',
+            old_node_id: 'StringConstant',
+            old_widget_ids: ['string'],
+            input_mapping: [{ new_id: 'value', old_id: 'string' }],
+            output_mapping: null,
+            old_pack: 'Pack-B',
+            kind: 'equivalent'
+          }
+        ]
+      }
+
+      const result = store.getReplacementForMissing('StringConstant', cnrId, {
+        widgetsValues: widgetValues
+      })
+
+      expect(result?.new_node_id ?? null).toBe(expected)
+    })
+
+    it.for([
+      {
+        name: 'matching widget count',
+        oldWidgetIds: ['string'],
+        widgetValues: ['text'],
+        matches: true
+      },
+      {
+        name: 'extra widget values',
+        oldWidgetIds: ['string'],
+        widgetValues: ['text', true],
+        matches: false
+      },
+      {
+        name: 'named widget values',
+        oldWidgetIds: ['string'],
+        widgetValues: { string: 'text' },
+        matches: false
+      },
+      {
+        name: 'no saved widget values for a widgetless entry',
+        oldWidgetIds: null,
+        widgetValues: undefined,
+        matches: true
+      },
+      {
+        name: 'no saved widget values for an entry with widgets',
+        oldWidgetIds: ['string'],
+        widgetValues: undefined,
+        matches: false
+      }
+    ])(
+      'applies the only pack entry to a node without a pack given $name: $matches',
+      ({ oldWidgetIds, widgetValues, matches }) => {
+        store.replacements = {
+          StringConstant: [
+            {
+              new_node_id: 'PrimitiveString',
+              old_node_id: 'StringConstant',
+              old_widget_ids: oldWidgetIds,
+              input_mapping: [{ new_id: 'value', old_id: 'string' }],
+              output_mapping: null,
+              old_pack: 'comfyui-kjnodes',
+              kind: 'equivalent'
+            }
+          ]
+        }
+
+        const result = store.getReplacementForMissing(
+          'StringConstant',
+          undefined,
+          { widgetsValues: widgetValues }
+        )
+
+        expect(result !== null).toBe(matches)
+      }
+    )
+
+    it('applies the first entry to a node without a pack when every entry names one pack', () => {
+      const fromKjNodes = (newNodeId: string): NodeReplacement => ({
+        new_node_id: newNodeId,
+        old_node_id: 'StringConstant',
+        old_widget_ids: ['string'],
+        input_mapping: [{ new_id: 'value', old_id: 'string' }],
+        output_mapping: null,
+        old_pack: 'comfyui-kjnodes',
+        kind: 'equivalent'
+      })
+      store.replacements = {
+        StringConstant: [
+          fromKjNodes('PrimitiveString'),
+          { ...fromKjNodes('Other'), old_pack: 'ComfyUI-KJNodes' }
+        ]
+      }
+
+      const result = store.getReplacementForMissing(
+        'StringConstant',
+        undefined,
+        { widgetsValues: ['text'] }
+      )
+
+      expect(result?.new_node_id).toBe('PrimitiveString')
+    })
+
+    it.for([
+      {
+        name: 'its widgets, one linked, without the control value',
+        inputs: { seed: 5, text: ['2', 0], image: ['3', 0] },
+        matches: true
+      },
+      {
+        name: 'a widget the entry does not name',
+        inputs: { seed: 5, text: 'x', denoise: 1 },
+        matches: false
+      },
+      {
+        name: 'a widget the entry names missing',
+        inputs: { text: 'x' },
+        matches: false
+      }
+    ])(
+      'applies the only pack entry to an API node without a pack given $name: $matches',
+      ({ inputs, matches }) => {
+        store.replacements = {
+          SeededText: [
+            {
+              new_node_id: 'CoreSeededText',
+              old_node_id: 'SeededText',
+              old_widget_ids: ['seed', 'control_after_generate', 'text'],
+              input_mapping: null,
+              output_mapping: null,
+              old_pack: 'some-pack',
+              kind: 'equivalent'
+            }
+          ]
+        }
+
+        const result = store.getReplacementForMissing('SeededText', undefined, {
+          apiInputs: inputs
+        })
+
+        expect(result !== null).toBe(matches)
+      }
+    )
+  })
+
+  describe('getReplacementForInstalled', () => {
+    it.for([
+      {
+        name: 'core',
+        pythonModule: 'comfy_extras.nodes_primitive',
+        expected: null
+      },
+      {
+        name: 'another pack',
+        pythonModule: 'custom_nodes.ComfyUI-Other',
+        expected: null
+      },
+      {
+        name: 'the entry pack, cloned under a mixed-case directory',
+        pythonModule: 'custom_nodes.ComfyUI-Extended',
+        expected: 'PrimitiveBooleanCore'
+      },
+      {
+        name: 'the entry pack, installed from the registry with a version',
+        pythonModule: 'custom_nodes.comfyui-extended@1_2_0',
+        expected: 'PrimitiveBooleanCore'
+      }
+    ])(
+      'applies a pack entry to a node defined by $name: $expected',
+      ({ pythonModule, expected }) => {
+        store.replacements = {
+          PrimitiveBoolean: [
+            {
+              new_node_id: 'PrimitiveBooleanCore',
+              old_node_id: 'PrimitiveBoolean',
+              old_widget_ids: ['value'],
+              input_mapping: [{ new_id: 'value', old_id: 'value' }],
+              output_mapping: null,
+              old_pack: 'comfyui-extended',
+              kind: 'equivalent'
+            }
+          ]
+        }
+
+        const result = store.getReplacementForInstalled(
+          'PrimitiveBoolean',
+          pythonModule
+        )
+
+        expect(result?.new_node_id ?? null).toBe(expected)
+      }
+    )
+
+    it('applies an entry without a pack to a core node', () => {
+      store.replacements = {
+        ImageBatch: [
+          {
+            new_node_id: 'BatchImagesNode',
+            old_node_id: 'ImageBatch',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null
+          }
+        ]
+      }
+
+      const result = store.getReplacementForInstalled('ImageBatch', 'nodes')
+
+      expect(result?.new_node_id).toBe('BatchImagesNode')
+    })
+  })
+
+  describe('pack swaps', () => {
+    it.for(['compatibility', 'restore'] as const)(
+      'offers an equivalent entry instead of a %s entry for a missing or installed node',
+      (kind) => {
+        const { entry, pythonModule } = packSwaps[kind]
+        const equivalent: NodeReplacement = {
+          ...entry,
+          new_node_id: 'CoreNode',
+          kind: 'equivalent'
+        }
+        store.replacements = { [entry.old_node_id]: [entry, equivalent] }
+
+        expect(
+          store.getReplacementForMissing(entry.old_node_id, entry.old_pack, {
+            widgetsValues: []
+          })
+        ).toEqual(equivalent)
+        expect(
+          store.getReplacementForInstalled(entry.old_node_id, pythonModule)
+        ).toEqual(equivalent)
+      }
+    )
+
+    it.for(['compatibility', 'restore'] as const)(
+      'offers nothing for a node whose only entry is a %s entry',
+      (kind) => {
+        const { entry } = packSwaps[kind]
+        store.replacements = { [entry.old_node_id]: [entry] }
+
+        expect(
+          store.getReplacementForMissing(entry.old_node_id, undefined, {
+            widgetsValues: []
+          })
+        ).toBeNull()
+        expect(store.hasReplacement(entry.old_node_id)).toBe(false)
+      }
+    )
+  })
+
+  describe('getMissingNodePack', () => {
+    beforeEach(() => {
+      store.replacements = {
+        mxSlider: [packSwaps.compatibility.entry],
+        'mxSlider (Compat)': [packSwaps.restore.entry]
+      }
+    })
+
+    it.for([
+      {
+        name: 'a stand-in needs its original pack',
+        type: 'mxSlider (Compat)',
+        savedPack: 'comfycompatibilitynodes',
+        expected: 'comfyui-mxtoolkit'
+      },
+      {
+        name: 'an original needs the pack it was saved from',
+        type: 'mxSlider',
+        savedPack: 'comfyui-mxtoolkit',
+        expected: 'comfyui-mxtoolkit'
+      }
+    ])('$name', ({ type, savedPack, expected }) => {
+      expect(store.getMissingNodePack(type, savedPack)).toBe(expected)
     })
   })
 
@@ -682,7 +1038,11 @@ describe('pack swaps', () => {
     ({ first, second }) => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
       const store = createPackSwapStore({ mxSlider: [first, second] })
-      expect(store.getReplacementFor('mxSlider')).toEqual(deprecated)
+      expect(
+        store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
+          widgetsValues: []
+        })
+      ).toEqual(deprecated)
       expect(
         store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
       ).toEqual(compatibility)
@@ -695,7 +1055,11 @@ describe('pack swaps', () => {
       const store = createPackSwapStore({
         mxSlider: [{ ...compatibility, kind }]
       })
-      expect(store.getReplacementFor('mxSlider')).toBeNull()
+      expect(
+        store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
+          widgetsValues: []
+        })
+      ).toBeNull()
       expect(store.hasReplacement('mxSlider')).toBe(false)
     }
   )
@@ -703,7 +1067,11 @@ describe('pack swaps', () => {
   it("offers an entry of the backend's default unknown kind for a missing node", () => {
     const unknown = { ...deprecated, kind: 'unknown' as const }
     const store = createPackSwapStore({ mxSlider: [unknown] })
-    expect(store.getReplacementFor('mxSlider')).toEqual(unknown)
+    expect(
+      store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
+        widgetsValues: []
+      })
+    ).toEqual(unknown)
   })
 })
 

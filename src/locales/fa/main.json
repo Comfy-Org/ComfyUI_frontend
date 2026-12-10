@@ -4336,7 +4336,6 @@
     "replaceWarning": "این کار workflow را به طور دائمی تغییر می‌دهد. اگر مطمئن نیستید، ابتدا یک نسخه ذخیره کنید.",
     "replaceable": "قابل جایگزینی",
     "replaced": "جایگزین شد",
-    "replacedAllNodes": "{count} نوع نود جایگزین شد",
     "replacedNode": "نود جایگزین شد: {nodeType}",
     "selectAll": "انتخاب همه",
     "skipForNow": "فعلاً رد شود",

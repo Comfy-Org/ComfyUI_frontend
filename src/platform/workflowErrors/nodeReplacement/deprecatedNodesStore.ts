@@ -7,8 +7,7 @@ import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import {
   dedupeMissingNodeTypes,
   removePendingMissingNodeTypesByExecutionIdPrefix,
-  removePendingMissingNodeTypesByNodeId,
-  removePendingMissingNodeTypesByType
+  removePendingMissingNodeTypesByNodeId
 } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
@@ -26,8 +25,12 @@ export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {
     node: LGraphNode,
     nodeId: string
   ): MissingNodeType | undefined {
-    if (!nodeDefinition(node)?.deprecated) return undefined
-    const replacement = useNodeReplacementStore().getReplacementFor(node.type)
+    const definition = nodeDefinition(node)
+    if (!definition?.deprecated) return undefined
+    const replacement = useNodeReplacementStore().getReplacementForInstalled(
+      node.type,
+      definition.python_module
+    )
     if (!replacement) return undefined
     if (!(replacement.new_node_id in LiteGraph.registered_node_types))
       return undefined
@@ -52,13 +55,6 @@ export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {
       nodeTypes.value = dedupeMissingNodeTypes([...nodeTypes.value, entry])
   }
 
-  function removeByType(types: string[]): void {
-    nodeTypes.value = removePendingMissingNodeTypesByType(
-      nodeTypes.value,
-      types
-    )
-  }
-
   function removeByNodeId(executionId: string): void {
     nodeTypes.value = removePendingMissingNodeTypesByExecutionIdPrefix(
       removePendingMissingNodeTypesByNodeId(nodeTypes.value, executionId),
@@ -66,5 +62,5 @@ export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {
     )
   }
 
-  return { nodeTypes, rescan, addNode, removeByType, removeByNodeId }
+  return { nodeTypes, rescan, addNode, removeByNodeId }
 })
