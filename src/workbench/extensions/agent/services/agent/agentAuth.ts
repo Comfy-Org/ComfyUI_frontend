@@ -1,12 +1,12 @@
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { authCredentialOf } from '@comfyorg/api-client/authCredential'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 
 type AgentRequestInit = NonNullable<Parameters<typeof api.fetchApi>[1]>
@@ -94,11 +94,14 @@ export async function agentSocketAuthParams(): Promise<URLSearchParams | null> {
 }
 
 export function hasAgentCredential(): boolean {
+  const keys = useApiKeyAuthStore()
   return (
     useAuthStore().isAuthenticated ||
-    useApiKeyAuthStore().getAuthHeader() !== null
+    (keys.isAuthenticated && keys.getAuthHeader() !== null)
   )
 }
+
+const KEY_VALIDATION_TIMEOUT_MS = 15_000
 
 function devProxySuppliesCredential(): boolean {
   return (
@@ -107,9 +110,25 @@ function devProxySuppliesCredential(): boolean {
   )
 }
 
+async function settledUserAuthHeader(): Promise<AuthHeader | null> {
+  let expiry: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      useApiKeyAuthStore().whenValidated(),
+      new Promise<void>((resolve) => {
+        expiry = setTimeout(resolve, KEY_VALIDATION_TIMEOUT_MS)
+      })
+    ])
+  } finally {
+    if (expiry !== undefined) clearTimeout(expiry)
+  }
+  const header = await useAuthStore().getUserAuthHeader()
+  if (header && 'X-API-KEY' in header && !isApiKeySession()) return null
+  return header
+}
+
 export async function ensureSignedIn(): Promise<boolean> {
-  const authStore = useAuthStore()
-  if (await authStore.getUserAuthHeader()) return true
+  if (await settledUserAuthHeader()) return true
   if (devProxySuppliesCredential()) return true
   try {
     if (!(await useAuthDialogs().showSignInDialog())) return false
@@ -121,5 +140,5 @@ export async function ensureSignedIn(): Promise<boolean> {
     })
     return false
   }
-  return hasAgentCredential() || (await authStore.getUserAuthHeader()) !== null
+  return hasAgentCredential() || (await settledUserAuthHeader()) !== null
 }

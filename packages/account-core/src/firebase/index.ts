@@ -1,5 +1,5 @@
 import type { FirebaseApp, FirebaseOptions } from 'firebase/app'
-import { FirebaseError, getApps, initializeApp } from 'firebase/app'
+import { FirebaseError, deleteApp, getApps, initializeApp } from 'firebase/app'
 import type { Auth, Dependencies, User, UserCredential } from 'firebase/auth'
 import {
   GithubAuthProvider,
@@ -11,12 +11,15 @@ import {
   getAuth,
   indexedDBLocalPersistence,
   initializeAuth,
+  inMemoryPersistence,
   onAuthStateChanged,
   onIdTokenChanged,
   sendPasswordResetEmail,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateCurrentUser,
   updatePassword
 } from 'firebase/auth'
 
@@ -62,6 +65,11 @@ export interface FirebaseIdentity extends AccountIdentity<User> {
   signInWithGoogle: (options?: PopupSignInOptions) => Promise<UserCredential>
   signInWithGitHub: (options?: PopupSignInOptions) => Promise<UserCredential>
   signInWithEmail: (email: string, password: string) => Promise<UserCredential>
+  signInWithCustomToken: (
+    token: string,
+    signal?: AbortSignal,
+    onPromoting?: () => void
+  ) => Promise<UserCredential>
   createUserWithEmail: (
     email: string,
     password: string
@@ -178,6 +186,59 @@ function authResolver(config: FirebaseIdentityConfig): AuthResolver {
   return { resolve, peek: () => resolved }
 }
 
+let isolatedSignInId = 0
+
+async function signInWithAbort(
+  auth: Auth,
+  token: string,
+  signal: AbortSignal,
+  onPromoting?: () => void
+): Promise<UserCredential> {
+  const checkAbort = () => {
+    if (signal.aborted) {
+      throw signal.reason ?? new DOMException('Sign-in cancelled', 'AbortError')
+    }
+  }
+  checkAbort()
+  const app = initializeApp(
+    auth.app.options,
+    `${auth.app.name}-custom-token-${++isolatedSignInId}`
+  )
+  let cleanup: Promise<void> | undefined
+  const dispose = () => (cleanup ??= deleteApp(app).catch(() => {}))
+  signal.addEventListener('abort', dispose, { once: true })
+  let credential: UserCredential
+  try {
+    const isolated = initializeAuth(app, { persistence: inMemoryPersistence })
+    isolated.tenantId = auth.tenantId
+    credential = await signInWithCustomToken(isolated, token)
+    checkAbort()
+    signal.removeEventListener('abort', dispose)
+    onPromoting?.()
+    const previous = auth.currentUser
+    try {
+      await updateCurrentUser(auth, credential.user)
+    } catch (error) {
+      if (
+        auth.currentUser !== previous &&
+        auth.currentUser?.uid === credential.user.uid
+      ) {
+        await updateCurrentUser(auth, previous).catch(() => {})
+      }
+      throw error
+    }
+  } finally {
+    signal.removeEventListener('abort', dispose)
+    await dispose()
+  }
+  checkAbort()
+  const user = auth.currentUser
+  if (!user || user.uid !== credential.user.uid) {
+    throw new Error('Firebase did not adopt the custom-token user')
+  }
+  return { ...credential, user }
+}
+
 export function createFirebaseIdentity(
   config: FirebaseIdentityConfig
 ): FirebaseIdentity {
@@ -233,6 +294,12 @@ export function createFirebaseIdentity(
     signInWithEmail: (email, password) => {
       signInsStarted += 1
       return signInWithEmailAndPassword(auth(), email, password)
+    },
+    signInWithCustomToken: (token, signal, onPromoting) => {
+      signInsStarted += 1
+      return signal
+        ? signInWithAbort(auth(), token, signal, onPromoting)
+        : signInWithCustomToken(auth(), token)
     },
     createUserWithEmail: (email, password) => {
       signInsStarted += 1

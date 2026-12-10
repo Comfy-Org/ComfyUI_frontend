@@ -36,15 +36,15 @@ export class ComfyNodeDefImpl
   readonly dev_only: boolean
   readonly output_node: boolean
   readonly api_node: boolean
-  /** @deprecated */
+  /** @deprecated Use `inputs` instead */
   readonly input: ComfyInputSpecV1
-  /** @deprecated */
+  /** @deprecated Use `outputs` instead */
   readonly output: ComfyOutputSpecV1
-  /** @deprecated */
+  /** @deprecated Use `outputs[n].is_list` instead */
   readonly output_is_list?: boolean[]
-  /** @deprecated */
+  /** @deprecated Use `outputs[n].name` instead */
   readonly output_name?: string[]
-  /** @deprecated */
+  /** @deprecated Use `outputs[n].tooltip` instead */
   readonly output_tooltips?: string[]
   readonly input_order?: Record<string, string[]>
   readonly price_badge?: PriceBadge

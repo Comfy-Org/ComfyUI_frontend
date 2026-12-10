@@ -2,8 +2,8 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { WebSession } from '@comfyorg/account-core/webSession'
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
@@ -25,7 +25,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import { useBillingCapabilities } from './useBillingCapabilities'
 import { describeServerFactGate } from '@/utils/__tests__/serverFactGate'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -307,6 +307,7 @@ describe('useBillingCapabilities', () => {
     expect(billingCapabilities.canManageMembers.value).toBe(false)
     expect(billingCapabilities.canDowngradeToPersonal.value).toBe(false)
     expect(billingCapabilities.snapshotAuthoritative.value).toBe(false)
+    expect(billingCapabilities.canViewWorkspaceUsage.value).toBe(false)
 
     const initialization = billingCapabilities.initialize()
     expect(billingCapabilities.hasResolvedCapabilities.value).toBe(false)
@@ -2164,6 +2165,27 @@ describe('useBillingCapabilities capability gates', () => {
 
       expect(billingCapabilities.canViewAutoTopUpMemberNotice.value).toBe(
         notice
+      )
+    }
+  )
+
+  it.for([
+    { served: true, expected: true },
+    { served: false, expected: false },
+    { served: undefined, expected: false }
+  ])(
+    'exposes canViewProjectsOwnerNotice as $expected when can_view_projects_owner_notice is $served',
+    async ({ served, expected }) => {
+      if (served === undefined) {
+        delete response.capabilities.can_view_projects_owner_notice
+      } else {
+        response.capabilities.can_view_projects_owner_notice = served
+      }
+
+      const billingCapabilities = await mount()
+
+      expect(billingCapabilities.canViewProjectsOwnerNotice.value).toBe(
+        expected
       )
     }
   )

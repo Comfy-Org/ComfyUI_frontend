@@ -76,6 +76,14 @@ describe('defaultSearcher', () => {
     const result = await defaultSearcher('stable', itemsWithLabels)
     expect(result).toHaveLength(1)
   })
+
+  it('matches a word typed without the punctuation in the name', async () => {
+    const result = await defaultSearcher('Qwen35', [
+      createItem('qwen_3.5_vl.safetensors'),
+      createItem('qwen_2.5_vl.safetensors')
+    ])
+    expect(result.map((item) => item.name)).toEqual(['qwen_3.5_vl.safetensors'])
+  })
 })
 
 describe('getDefaultSortOptions', () => {

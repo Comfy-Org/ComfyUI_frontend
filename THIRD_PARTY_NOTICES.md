@@ -4,9 +4,11 @@ Morning Class uses a cropped and darkened classroom image from [ComfyUI Tutorial
 
 Morning Class uses [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) by Patrick Wagesreiter, licensed under the [SIL Open Font License 1.1](public/fonts/patrick-hand-OFL.txt).
 
-The idle-callback scheduling in `src/base/common/async.ts` is based on [`async.ts` from Visual Studio Code](https://github.com/microsoft/vscode/blob/main/src/vs/base/common/async.ts) by Microsoft, licensed under the [MIT License](https://github.com/microsoft/vscode/blob/main/LICENSE.txt).
+The idle-callback scheduling in `src/base/common/async.ts` is based on [`async.ts` from Visual Studio Code](https://github.com/microsoft/vscode/blob/main/src/vs/base/common/async.ts) by Microsoft, licensed under the [MIT License](https://github.com/microsoft/vscode/blob/main/LICENSE.txt), and carries that notice in the file.
 
 The collapse transition in `packages/design-system/src/components/transition/TransitionCollapse.vue` is adapted from [a Stack Overflow answer](https://stackoverflow.com/a/71426342/22392721), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The UUIDv4 fallback in `src/utils/uuid.ts` is based on [a comment on jed's UUID gist](https://gist.github.com/jed/982883?permalink_comment_id=852670#gistcomment-852670).
 
 The node preview in `src/components/node/NodePreview.vue` is based on [ComfyUI-N-Sidebar](https://github.com/Nuked88/ComfyUI-N-Sidebar/blob/7ae7da4a9761009fb6629bc04c683087a3e168db/app/js/functions/sb_fn.js#L149) by Nuked88.
 

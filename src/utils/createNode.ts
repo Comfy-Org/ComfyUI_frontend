@@ -2,12 +2,15 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { NodeAddSource } from '@comfyorg/telemetry/types'
+import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 
 export async function createNode(
   canvas: LGraphCanvas,
-  name: string
+  name: string,
+  source?: NodeAddSource
 ): Promise<LGraphNode | null> {
   if (!name) {
     return null
@@ -27,7 +30,8 @@ export async function createNode(
 
   if (newNode && graph) {
     newNode.pos = [posX, posY]
-    const addedNode = graph.add(newNode) ?? null
+    const add = () => graph.add(newNode) ?? null
+    const addedNode = source ? withNodeAddSource(source, add) : add()
 
     if (addedNode) {
       useNodeZIndex().bringNodeToFront(addedNode.id)

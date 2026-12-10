@@ -11,7 +11,7 @@ const TYPES_TSCONFIG = path.join(repoRoot, 'tsconfig.types.json')
 
 const BUILD_OUTPUT_SEGMENT = /^(?:node_modules|dist|dist-types)$/
 
-const AMBIENT_DECLARATION = /^declare\s+(?:global\b|module\s+['"])/m
+const AMBIENT_DECLARATION = /^\s*declare\s+(?:global\b|module\s+['"])/m
 
 export type PublishedTypeScope = 'exports' | 'ambient'
 

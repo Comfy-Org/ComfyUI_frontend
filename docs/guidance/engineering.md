@@ -20,7 +20,7 @@ functions). The rest:
 
 1. If a complex type definition is inlined in multiple related places, extract and name it for reuse
 2. Implement proper error handling
-3. Do not add code comments, and delete the comments in code you touch. Only machine instructions with no prose are allowed; see the root `AGENTS.md`
+3. Do not add code comments, and delete the comments in code you touch. Only machine instructions with no prose are allowed, apart from JSDoc on the published types' exported symbols; see the root `AGENTS.md`
 4. [Refactoring](https://refactoring.com/catalog/) should be used to make complex code simpler
 5. Try to minimize the surface area (exported values) of each module and composable
 6. Don't use barrel files, e.g. `/some/package/index.ts` to re-export within `/src`

@@ -124,7 +124,7 @@ const defer = (reason: ArbiterReason): ArbiterOutcome => ({
   reason
 })
 
-const usesBudget = (m: MessageEnvelope) =>
+export const usesBudget = (m: MessageEnvelope) =>
   m.source === 'pushed' &&
   m.class !== 'critical' &&
   m.class !== 'onboarding' &&

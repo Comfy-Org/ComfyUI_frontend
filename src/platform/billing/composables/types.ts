@@ -110,6 +110,12 @@ export interface BalanceInfo {
   maxTopupCents?: number
   maxTopupCredits?: number
   lowBalance?: boolean
+  /**
+   * Served `scoped_balance_cents.agent`: what is left of the Agent's own pot
+   * (free allowance and Agent promo credit), in cents. Not part of any total
+   * above. Absent when the pot was never held or the server omits the field.
+   */
+  agentScopedBalanceCents?: number
 }
 
 export type BillingPortalOutcome =

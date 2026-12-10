@@ -51,10 +51,6 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     isOpen.value = false
   }
 
-  function togglePanel() {
-    isOpen.value = !isOpen.value
-  }
-
   function focusSection(section: PropertiesPanelSection) {
     openPanel('parameters')
     focusedSection.value = section
@@ -72,7 +68,6 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     focusedSection,
     openPanel,
     closePanel,
-    togglePanel,
     focusSection,
     clearFocusedSection
   }

@@ -78,6 +78,9 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const activeTour = computed<EntryPath | null>(() =>
     state.value.phase === 'idle' ? null : state.value.tour
   )
+  const tourStarted = computed(
+    () => state.value.phase !== 'idle' && state.value.phase !== 'committed'
+  )
   const waitingForTarget = computed(() => state.value.phase === 'waiting')
   const stepSettled = computed(() => state.value.phase === 'showing')
 
@@ -287,7 +290,8 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     if (markSeen && ending.tour) markTourSeen(ending.tour)
   }
 
-  for (const [entryPath, trigger] of useTourTriggers()) {
+  const triggers = useTourTriggers()
+  for (const [entryPath, trigger] of triggers) {
     registerTourHolds(entryPath, trigger.holds)
     watch(
       trigger.autoOpen,
@@ -302,8 +306,9 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     watch(
       () => tourHolds(entryPath),
       (holding) => {
-        if (!holding && activeTour.value === entryPath)
-          finish('skipped', { markSeen: false, skipReason: 'trigger_lost' })
+        if (holding || activeTour.value !== entryPath) return
+        finish('skipped', { markSeen: false, skipReason: 'trigger_lost' })
+        startEligibleTours()
       }
     )
   }
@@ -318,10 +323,32 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     void settingStore.set(TOUR_SEEN_SETTING, [...seen, entryPath])
   }
 
+  function commitTour(entryPath: EntryPath): boolean {
+    return dispatch({ type: 'committed', tour: entryPath, run: nextRun() })
+  }
+
+  function releaseTour(entryPath: EntryPath): boolean {
+    const current = state.value
+    if (current.phase !== 'committed' || current.tour !== entryPath)
+      return false
+    if (!dispatch({ type: 'released', run: current.run })) return false
+    startEligibleTours()
+    return true
+  }
+
+  function startEligibleTours() {
+    for (const [eligible, trigger] of triggers)
+      if (trigger.autoOpen.value) void startTour(eligible)
+  }
+
   async function begin(entryPath: EntryPath): Promise<boolean> {
     const definition = tourDefinition(entryPath)
     if (!definition || !tourHolds(entryPath)) return false
-    const run = nextRun()
+    const current = state.value
+    const run =
+      current.phase === 'committed' && current.tour === entryPath
+        ? current.run
+        : nextRun()
     if (!dispatch({ type: 'requested', tour: entryPath, run })) return false
     lastEnding.value = null
     const built = await resolveDefinition(definition)
@@ -365,6 +392,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
 
   return {
     activeTour: readonly(activeTour),
+    tourStarted: readonly(tourStarted),
     lastEnding: readonly(lastEnding),
     step,
     isLast,
@@ -378,6 +406,8 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     countedStepsTotal,
     waitingForTarget,
     stepSettled,
+    commitTour,
+    releaseTour,
     startTour,
     replayTour,
     next,
