@@ -434,7 +434,7 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     store = useExecutionStore()
   })
 
-  it('should remove job IDs not present in active jobs', () => {
+  it('should remove job IDs not present in pending jobs', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2', 'job-3'])
 
     store.reconcileInitializingJobs(new Set(['job-1']))
@@ -442,7 +442,7 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     expect(store.initializingJobIds).toEqual(new Set(['job-1']))
   })
 
-  it('should be a no-op when all initializing IDs are active', () => {
+  it('should be a no-op when all initializing IDs are pending', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2'])
 
     store.reconcileInitializingJobs(new Set(['job-1', 'job-2', 'job-3']))
@@ -458,7 +458,22 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     expect(store.initializingJobIds).toEqual(new Set())
   })
 
-  it('should clear all initializing IDs when no active jobs exist', () => {
+  it('marks a pending job as initializing when it is waiting for a machine', async () => {
+    vi.mocked(api.getJobDetail).mockResolvedValue({
+      id: 'job-9',
+      status: 'pending',
+      create_time: 0,
+      queue_reason: 'capacity'
+    })
+
+    store.reconcileInitializingJobs(new Set(['job-9']))
+
+    await vi.waitFor(() =>
+      expect(store.initializingJobIds.has('job-9')).toBe(true)
+    )
+  })
+
+  it('should clear all initializing IDs when no pending jobs exist', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2'])
 
     store.reconcileInitializingJobs(new Set())
@@ -3062,38 +3077,11 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     })
   })
 
-  describe('notification', () => {
-    it('marks a job as initializing when text indicates waiting for a machine', () => {
-      fire('notification', {
-        id: 'job-9',
-        value: 'Waiting for a machine to become available'
-      })
-
-      expect(store.initializingJobIds.has('job-9')).toBe(true)
-    })
-
-    it('ignores notifications without an id', () => {
-      fire('notification', {
-        id: '',
-        value: 'Waiting for a machine'
-      })
-
-      expect(store.initializingJobIds.size).toBe(0)
-    })
-
-    it('ignores notifications without the waiting-for-machine sentinel', () => {
-      fire('notification', { id: 'job-9', value: 'Hello' })
-
-      expect(store.initializingJobIds.has('job-9')).toBe(false)
-    })
-  })
-
   describe('unbindExecutionEvents', () => {
     it('removes every listener registered by bindExecutionEvents', async () => {
       const apiModule = await import('@/scripts/api')
 
       const events = [
-        'notification',
         'execution_start',
         'execution_cached',
         'execution_interrupted',

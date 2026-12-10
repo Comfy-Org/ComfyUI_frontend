@@ -20,7 +20,8 @@ import MobileError from '@/renderer/extensions/linearMode/MobileError.vue'
 import { useThemeService } from '@/platform/theme/themeService'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useMenuItemStore } from '@/stores/menuItemStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { isSeparatorVisible, useMenuItemStore } from '@/stores/menuItemStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -94,6 +95,26 @@ const activeWorkflowPath = computed({
   }
 })
 
+const fileMenuItems = computed<MenuItem[]>(() => {
+  const items: MenuItem[] = [
+    commandIdToMenuItem('Comfy.RenameWorkflow'),
+    commandIdToMenuItem('Comfy.DuplicateWorkflow'),
+    { separator: true },
+    commandIdToMenuItem('Comfy.SaveWorkflow'),
+    commandIdToMenuItem('Comfy.SaveWorkflowAs'),
+    { separator: true },
+    commandIdToMenuItem('Comfy.ExportWorkflow'),
+    commandIdToMenuItem('Comfy.ExportWorkflowAPI')
+  ]
+  for (const item of items) {
+    if (item.separator) {
+      item.visible = () =>
+        !useProjectsStore().available || isSeparatorVisible(items, item)
+    }
+  }
+  return items
+})
+
 const menuEntries = computed<MenuItem[]>(() => [
   {
     ...commandIdToMenuItem('Comfy.BrowseTemplates'),
@@ -103,16 +124,7 @@ const menuEntries = computed<MenuItem[]>(() => [
   { separator: true },
   {
     label: t('icon.file'),
-    items: [
-      commandIdToMenuItem('Comfy.RenameWorkflow'),
-      commandIdToMenuItem('Comfy.DuplicateWorkflow'),
-      { separator: true },
-      commandIdToMenuItem('Comfy.SaveWorkflow'),
-      commandIdToMenuItem('Comfy.SaveWorkflowAs'),
-      { separator: true },
-      commandIdToMenuItem('Comfy.ExportWorkflow'),
-      commandIdToMenuItem('Comfy.ExportWorkflowAPI')
-    ]
+    items: fileMenuItems.value
   },
   {
     label: t('g.edit'),

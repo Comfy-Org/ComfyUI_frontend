@@ -21,6 +21,14 @@ const state = vi.hoisted(() => ({
   capture: vi.fn()
 }))
 
+function withBuild(properties: object = {}) {
+  return {
+    ...properties,
+    frontend_version: __COMFYUI_FRONTEND_VERSION__,
+    frontend_commit: __COMFYUI_FRONTEND_COMMIT__
+  }
+}
+
 describe('HostTelemetrySink', () => {
   beforeEach(() => {
     window.__comfyDesktop2 = {
@@ -56,7 +64,7 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.RUN_BUTTON_CLICKED,
-      {
+      withBuild({
         subscribe_to_run: true,
         workflow_type: 'custom',
         workflow_name: 'Host workflow',
@@ -72,7 +80,7 @@ describe('HostTelemetrySink', () => {
         is_app_mode: false,
         dock_state: 'docked',
         agent_panel_open: true
-      }
+      })
     )
   })
 
@@ -92,12 +100,12 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.WORKFLOW_IMPORTED,
-      {
+      withBuild({
         missing_node_count: 2,
         missing_node_types: ['MissingA', 'MissingB'],
         open_source: 'file_drop',
         share_id: 'share-id'
-      }
+      })
     )
   })
 
@@ -120,12 +128,12 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BEGIN_CHECKOUT,
-      {
+      withBuild({
         user_id: 'user-id',
         tier: 'pro',
         cycle: 'monthly',
         checkout_type: 'new'
-      }
+      })
     )
   })
 
@@ -139,12 +147,12 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.SUBSCRIPTION_CANCEL_CONFIRMED,
-      {
+      withBuild({
         source: 'cancel_plan_menu',
         current_tier: 'standard',
         cycle: 'yearly',
         end_date: '2026-08-01T00:00:00.000Z'
-      }
+      })
     )
   })
 
@@ -155,7 +163,7 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.RESUBSCRIBE_BUTTON_CLICKED,
-      { source: 'pricing_dialog' }
+      withBuild({ source: 'pricing_dialog' })
     )
   })
 
@@ -169,12 +177,12 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.IMAGE_LOAD_FAILED,
-      {
+      withBuild({
         source: 'lightbox_video',
         vhs_preview: true,
         probe_outcome: 'probed',
         status: 404
-      }
+      })
     )
   })
 
@@ -193,7 +201,7 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED,
-      { source: 'avatar_menu' }
+      withBuild({ source: 'avatar_menu' })
     )
   })
 
@@ -205,7 +213,10 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.AGENT_PAYWALL_SHOWN,
-      { reason: 'subscription_inactive', surface: 'credits_exhausted' }
+      withBuild({
+        reason: 'subscription_inactive',
+        surface: 'credits_exhausted'
+      })
     )
   })
 
@@ -217,7 +228,7 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.AGENT_PAYWALL_CTA_CLICKED,
-      { cta: 'add_credits', surface: 'refused_send' }
+      withBuild({ cta: 'add_credits', surface: 'refused_send' })
     )
   })
 
@@ -228,7 +239,7 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.AGENT_CREDIT_TRANSITION_NOTICE,
-      { action: 'shown' }
+      withBuild({ action: 'shown' })
     )
   })
 
@@ -246,7 +257,7 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BILLING_OPERATION_SUCCEEDED,
-      {
+      withBuild({
         operation: 'operation',
         stage: 'succeeded',
         outcome: 'success',
@@ -255,7 +266,7 @@ describe('HostTelemetrySink', () => {
         tier: 'pro',
         cycle: 'monthly',
         checkout_type: 'new'
-      }
+      })
     )
   })
 
@@ -270,17 +281,39 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BILLING_TOPUP_FAILED,
-      {
+      withBuild({
         operation: 'topup',
         stage: 'failed',
         outcome: 'failure',
         billing_op_id: 'op-2',
         failure_category: 'provider_decline'
-      }
+      })
     )
   })
 
   it.for([
+    {
+      name: TelemetryEvents.AGENT_COMPARE_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' }),
+      properties: { kind: 'upscale', surface: 'chat' }
+    },
+    {
+      name: TelemetryEvents.AGENT_COMPARE_DRAGGED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' }),
+      properties: { kind: 'edit', surface: 'chat' }
+    },
+    {
+      name: TelemetryEvents.AGENT_COMPARE_INSPECTED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareInspected({
+          kind: 'edit',
+          surface: 'chat',
+          max_zoom_bucket: '2-4'
+        }),
+      properties: { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' }
+    },
     {
       name: TelemetryEvents.AGENT_MESSAGE_FEEDBACK,
       track: (sink: HostTelemetrySink) =>
@@ -302,6 +335,31 @@ describe('HostTelemetrySink', () => {
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentPanelOpened({ source: 'topbar_button' }),
       properties: { source: 'topbar_button' }
+    },
+    {
+      name: TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackNewTabScreenShown({
+          has_recents: true,
+          is_return: false
+        }),
+      properties: { has_recents: true, is_return: false }
+    },
+    {
+      name: TelemetryEvents.NEW_TAB_ACTION,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackNewTabAction({
+          action: 'recent',
+          position: 1,
+          is_open_tab: false,
+          has_recents: true
+        }),
+      properties: {
+        action: 'recent',
+        position: 1,
+        is_open_tab: false,
+        has_recents: true
+      }
     },
     {
       name: TelemetryEvents.AGENT_PANEL_CLOSED,
@@ -819,7 +877,10 @@ describe('HostTelemetrySink', () => {
     ({ name, track, properties }) => {
       track(new HostTelemetrySink())
 
-      expect(state.capture).toHaveBeenCalledExactlyOnceWith(name, properties)
+      expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+        name,
+        withBuild(properties)
+      )
     }
   )
 
@@ -832,11 +893,11 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.LINK_DEDUP_DROP,
-      {
+      withBuild({
         droppedLinkId: 7,
         survivorLinkId: 3,
         target: '12:0'
-      }
+      })
     )
   })
 
@@ -850,12 +911,12 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN,
-      {
+      withBuild({
         surface: 'release_toast',
         release_version: '1.2.0',
         current_version: '1.1.0',
         attention: 'medium'
-      }
+      })
     )
   })
 
@@ -868,11 +929,11 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED,
-      {
+      withBuild({
         surface: 'release_toast',
         release_version: '1.2.0',
         action: 'skipped'
-      }
+      })
     )
   })
 
@@ -902,7 +963,7 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       event.name,
-      event.properties
+      withBuild(event.properties)
     )
   })
 
@@ -925,7 +986,25 @@ describe('HostTelemetrySink', () => {
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       event.name,
-      event.properties
+      withBuild(event.properties)
+    )
+  })
+
+  it('overwrites caller-supplied build properties with the running build', () => {
+    const properties = {
+      action: 'open_in_codex',
+      reason: 'modified',
+      frontend_version: '0.0.0-spoofed',
+      frontend_commit: 'spoofed'
+    } as const
+    new HostTelemetrySink().trackRunOnCloudEvent({
+      name: 'app:run_on_cloud_save_first_blocked',
+      properties
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      'app:run_on_cloud_save_first_blocked',
+      withBuild({ action: 'open_in_codex', reason: 'modified' })
     )
   })
 
@@ -999,7 +1078,7 @@ describe('proactive greeting host delivery', () => {
     expect(capture.mock.calls).toEqual([
       [
         'app:agent_message_sent',
-        {
+        withBuild({
           attachment_count: 0,
           node_tag_count: 0,
           thread_id: null,
@@ -1017,7 +1096,7 @@ describe('proactive greeting host delivery', () => {
           proactive_greeting_workspace_id: 'workspace-a',
           proactive_greeting_group_key: '["user-a","workspace-a"]',
           proactive_greeting_variant: 'control'
-        }
+        })
       ]
     ])
   })
@@ -1064,21 +1143,24 @@ describe('proactive greeting host delivery', () => {
         canvas_state: 'empty'
       })
     ).toBe(false)
-    expect(capture).toHaveBeenCalledExactlyOnceWith('app:agent_message_sent', {
-      attachment_count: 0,
-      node_tag_count: 0,
-      thread_id: null,
-      workflow_id: null,
-      client_message_id: 'message-a',
-      input_method: 'typed',
-      starter_prompt_id: null,
-      starter_prompt_click_id: null,
-      skill_count: 0,
-      canvas_stale_cause: null,
-      canvas_node_count: null,
-      canvas_live_node_count: null,
-      canvas_cleared_since_last_send: false
-    })
+    expect(capture).toHaveBeenCalledExactlyOnceWith(
+      'app:agent_message_sent',
+      withBuild({
+        attachment_count: 0,
+        node_tag_count: 0,
+        thread_id: null,
+        workflow_id: null,
+        client_message_id: 'message-a',
+        input_method: 'typed',
+        starter_prompt_id: null,
+        starter_prompt_click_id: null,
+        skill_count: 0,
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
+      })
+    )
   })
 
   const context = {

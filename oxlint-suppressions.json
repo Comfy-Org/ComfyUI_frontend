@@ -1389,11 +1389,6 @@
       "count": 4
     }
   },
-  "src/workbench/extensions/agent/AgentPanelRoot.vue": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/components/agent/ConversationView.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 2
