@@ -67,12 +67,17 @@
         :aria-label="$t('assetDetails.savedIn')"
       >
         <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
-        <div class="flex flex-col gap-0.5 text-sm">
+        <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
           <span class="truncate" :title="savedIn.folder">
             {{ savedIn.folder }}
           </span>
-          <span class="text-white/70">{{ savedIn.source }}</span>
-        </div>
+          <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+            ·
+          </span>
+          <span class="shrink-0 text-muted-foreground">
+            {{ savedIn.source }}
+          </span>
+        </p>
       </section>
 
       <section
@@ -225,7 +230,7 @@ const createdAt = computed(() => {
   return Number.isNaN(time) ? undefined : time
 })
 
-function formatCreated(withSeconds: boolean) {
+function formatCreated() {
   if (createdAt.value === undefined) return undefined
   return new Intl.DateTimeFormat(locale.value, {
     year: 'numeric',
@@ -233,13 +238,13 @@ function formatCreated(withSeconds: boolean) {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    second: withSeconds ? '2-digit' : undefined
+    second: '2-digit'
   }).format(createdAt.value)
 }
 
 const subtitle = computed(() => {
   const label = t(KIND_LABEL_KEYS[kind.value])
-  const date = formatCreated(true)
+  const date = formatCreated()
   if (!date) return label
   const created = t(
     'assetDetails.createdOn',
@@ -274,9 +279,7 @@ const rows = computed(() => {
   const number = new Intl.NumberFormat(locale.value, {
     maximumFractionDigits: 2
   })
-  const created = formatCreated(false)
   return [
-    created && { label: t('assetDetails.dateCreated'), value: created },
     duration && {
       label: t('assetDetails.duration'),
       value: formatClock(duration)
@@ -292,21 +295,35 @@ const rows = computed(() => {
   ].filter((row) => !!row)
 })
 
+type SavedInRoot = 'temp' | 'input' | 'output'
+
+const SOURCE_KEYS: Record<SavedInRoot, string> = {
+  temp: 'sideToolbar.labels.generated',
+  input: 'sideToolbar.labels.imported',
+  output: 'sideToolbar.labels.generated'
+}
+
+function isImported(item: AssetItem) {
+  return item.tags.includes(INPUT_TAG) || getAssetType(item) === 'input'
+}
+
+function savedInRoot(item: AssetItem): SavedInRoot {
+  if (isGeneratedTempOutput(item)) return 'temp'
+  return isImported(item) ? 'input' : 'output'
+}
+
+function loaderFolder(item: AssetItem) {
+  const loaderPath = item.loader_path ?? ''
+  return loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+}
+
 const savedIn = computed(() => {
   if (isCloud) return undefined
-  const temp = isGeneratedTempOutput(asset)
-  const imported =
-    !temp && (asset.tags.includes(INPUT_TAG) || getAssetType(asset) === 'input')
-  const root = temp ? 'temp' : imported ? 'input' : 'output'
-  const loaderPath = asset.loader_path ?? ''
-  const subfolder =
-    getAssetSubfolder(asset) ||
-    loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+  const root = savedInRoot(asset)
+  const subfolder = getAssetSubfolder(asset) || loaderFolder(asset)
   return {
-    folder: subfolder ? `${root}/${subfolder}` : root,
-    source: t(
-      imported ? 'sideToolbar.labels.imported' : 'sideToolbar.labels.generated'
-    )
+    folder: [root, subfolder].filter(Boolean).join('/'),
+    source: t(SOURCE_KEYS[root])
   }
 })
 </script>

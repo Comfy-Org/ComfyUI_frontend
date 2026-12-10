@@ -10,6 +10,8 @@ interface MenuItemMetadata {
   ariaLabel?: string | (() => string)
   description?: string | (() => string)
   icon?: string
+  /** A CSS color shown as a swatch in place of the icon. */
+  swatch?: string
   disabled?: boolean | (() => boolean)
   visible?: boolean | (() => boolean)
   key?: string
@@ -31,9 +33,17 @@ export interface MenuItemSeparator extends MenuItemMetadata {
   radioGroup?: never
 }
 
+export interface MenuItemFilter {
+  placeholder: string
+  emptyLabel: string
+  /** The items shown in place of the submenu's items while the query is not blank. */
+  search: (query: string) => MenuItem[]
+}
+
 export interface MenuItemSubmenu extends MenuItemMetadata {
   separator?: false
   items: MenuItem[]
+  filter?: MenuItemFilter
   command?: never
   checked?: never
   radioGroup?: never

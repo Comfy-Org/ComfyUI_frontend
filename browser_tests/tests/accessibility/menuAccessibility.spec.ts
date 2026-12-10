@@ -24,10 +24,9 @@ test.describe('Menu accessibility', { tag: '@a11y' }, () => {
 
   test('canvas context menu', async ({ comfyPage, accessibility }) => {
     await comfyPage.canvasOps.rightClick(200, 200)
-    await expect(comfyPage.contextMenu.litegraphContextMenu).toBeVisible()
+    await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
 
     await accessibility.expectOnlyKnownViolations({
-      'aria-required-parent': 5,
       'color-contrast': 1,
       'meta-viewport': 1,
       region: 1,

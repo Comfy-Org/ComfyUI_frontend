@@ -189,6 +189,40 @@ describe('LinearPreview', () => {
     }
   })
 
+  it.for([
+    ['editor on own asset', listProjectsByRole.editor, true, true],
+    ['editor on another member asset', listProjectsByRole.editor, false, false],
+    [
+      'project admin on another member asset',
+      listProjectsByRole.projectAdmin,
+      true,
+      true
+    ]
+  ] as const)(
+    'gates selected asset Delete menu by can_modify for %s',
+    async ([, response, canModify, expected]) => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select('proj-studio')
+
+        const asset = fromPartial<AssetItem>({
+          id: 'a1',
+          name: 'out.png',
+          tags: [],
+          can_modify: canModify
+        })
+        renderPreview({}, { asset, canShowPreview: true })
+        await screen.findByText('Reuse Parameters')
+        const more = screen.queryByRole('button', { name: 'More Options' })
+        expect(more !== null).toBe(expected)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
+
   it('shows the selected asset actions and latent image when a selection is made', async () => {
     const asset = fromPartial<AssetItem>({
       id: 'a1',
