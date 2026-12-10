@@ -55,13 +55,8 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
   testWithOpener(
     'Double click node body calls the node onDblClick without editing the title, and a widget double click does not',
     async ({ comfyPage, openerNode }) => {
-      const header = await openerNode.header.boundingBox()
-      if (!header) throw new Error('Node header not found')
-
       await testWithOpener.step('Double click the node body', async () => {
-        await openerNode.root.dblclick({
-          position: { x: header.width / 3, y: header.height + 8 }
-        })
+        await openerNode.doubleClickBody()
         await comfyPage.titleEditor.expectHidden()
         await expect(openerNode.title).toHaveText('Opened 1')
       })
@@ -119,11 +114,7 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
         await testWithOpener.step(
           'Double click the node body reaches the listener',
           async () => {
-            const header = await openerNode.header.boundingBox()
-            if (!header) throw new Error('Node header not found')
-            await openerNode.root.dblclick({
-              position: { x: header.width / 3, y: header.height + 8 }
-            })
+            await openerNode.doubleClickBody()
             await expect(openerNode.root).toHaveAttribute(
               'data-repeat-clicks',
               '2'
