@@ -45,7 +45,7 @@ test.describe(
       }) => {
         await comfyPage.canvasOps.rightClick(1150, 250)
         await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
-        await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
+        await comfyPage.contextMenu.clickMenuEntry(convertAll)
 
         await expect(
           comfyPage.toast.withText('Converted 2 Reroute nodes to link reroutes')
