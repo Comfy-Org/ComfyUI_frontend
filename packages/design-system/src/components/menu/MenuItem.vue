@@ -15,7 +15,11 @@ const forwarded = useForwardPropsEmits(restProps, emits)
 </script>
 
 <template>
-  <DropdownMenuItem v-bind="forwarded" :class="cn(menuItemClass, className)">
+  <DropdownMenuItem
+    v-bind="forwarded"
+    data-part="menu-item"
+    :class="cn(menuItemClass, className)"
+  >
     <slot />
   </DropdownMenuItem>
 </template>
