@@ -840,6 +840,7 @@
     "missingModelImportUnknownType": "outro tipo de modelo",
     "missingModelImportWillReplace": "Esta importação irá substituir {model} em:",
     "modelAssociatedWithLink": "O modelo associado ao link fornecido:",
+    "modelAvailableInAllProjects": "Disponível em todos os projetos neste espaço de trabalho",
     "modelInfo": {
       "addBaseModel": "Adicionar modelo base...",
       "addTag": "Adicionar tag...",
@@ -957,7 +958,32 @@
       "whitelistInfo": "Sobre sites não permitidos"
     },
     "deleteAccount": {
-      "contactSupport": "Para excluir sua conta, entre em contato com {email}"
+      "blockedIntro": "Antes de poder excluir sua conta:",
+      "blockers": {
+        "billing_active": "Cancele seu plano pago e aguarde o término dele. Se houver um pagamento pendente ou recusado, regularize-o primeiro.",
+        "managed_by_organization": "Sua empresa gerencia esta conta por meio de login único. Entre em contato com support{'@'}comfy.org para excluí-la.",
+        "self_serve_unavailable": "Entre em contato com support{'@'}comfy.org para concluir a exclusão da sua conta.",
+        "team_workspace_owner": "Exclua os espaços de trabalho de equipe que pertencem a você."
+      },
+      "button": "Excluir conta",
+      "confirmLabel": "Digite {email} para confirmar",
+      "contactSupport": "Para excluir sua conta, entre em contato com {email}",
+      "deletedMessage": "Encerramos sua sessão e começamos a excluir seus dados. Você não poderá entrar nesta conta novamente.",
+      "deletedTitle": "Sua conta está sendo excluída",
+      "emailMismatch": "Esse e-mail não corresponde à sua conta.",
+      "failed": "Não foi possível excluir sua conta",
+      "irreversible": "Não é possível desfazer isso.",
+      "keptNote": "Mantemos os registros de cobrança e impostos exigidos por lei.",
+      "loadFailed": "Não foi possível verificar se sua conta pode ser excluída. Tente novamente mais tarde.",
+      "publishedNote": "Os workflows que você publicou permanecem disponíveis sem seu nome.",
+      "removesApiKeys": "Suas chaves de API",
+      "removesContent": "Os envios e resultados gerados no seu espaço de trabalho pessoal",
+      "removesCredits": "Quaisquer créditos não utilizados",
+      "removesIntro": "Excluir sua conta Comfy a remove do Comfy Cloud e do Registro Comfy. Isto remove:",
+      "removesSignIn": "Seu login e perfil",
+      "teamNote": "Os workflows e arquivos que você criou em espaços de trabalho de equipe permanecem com a equipe, sem seu nome.",
+      "title": "Excluir sua conta?",
+      "workflowsNote": "Mantemos o conteúdo dos workflows que você salvou, sem os nomes deles nem o seu nome."
     },
     "desktopHost": {
       "continueInBrowser": "Conclua o login no navegador",
@@ -5013,6 +5039,7 @@
       "noProjectsMessage": "Você pode copiar um fluxo de trabalho para um projeto no qual seja Builder ou administrador do projeto. Você ainda não está em nenhum projeto.",
       "notCopiedHeading": "Não copiado",
       "notSynced": "Este fluxo de trabalho ainda não foi salvo na sua conta. Salve-o e tente novamente.",
+      "openCopy": "Abrir cópia",
       "outputs": "saídas",
       "project": "Projeto",
       "runs": "execuções",
@@ -5103,7 +5130,11 @@
       "label": "Alternar projeto, projeto atual: {name}",
       "manageProject": "Gerenciar projeto",
       "noResults": "Nenhum projeto corresponde a “{query}”.",
-      "searchPlaceholder": "Pesquisar projetos"
+      "searchPlaceholder": "Pesquisar projetos",
+      "unsaved": {
+        "message": "Estes workflows têm alterações que ainda não foram salvas.",
+        "tabsStayWithProject": "As abas abertas permanecem em cada projeto."
+      }
     }
   },
   "queue": {

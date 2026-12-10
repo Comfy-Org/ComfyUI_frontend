@@ -840,6 +840,7 @@
     "missingModelImportUnknownType": "別のモデルタイプ",
     "missingModelImportWillReplace": "このインポートは以下の {model} を置き換えます：",
     "modelAssociatedWithLink": "ご提供いただいたリンクに関連付けられているモデル：",
+    "modelAvailableInAllProjects": "このワークスペース内のすべてのプロジェクトで利用可能",
     "modelInfo": {
       "addBaseModel": "ベースモデルを追加...",
       "addTag": "タグを追加...",
@@ -957,7 +958,32 @@
       "whitelistInfo": "ホワイトリストに登録されていないサイトについて"
     },
     "deleteAccount": {
-      "contactSupport": "アカウントを削除するには、{email} までご連絡ください"
+      "blockedIntro": "アカウントを削除する前に、以下を行ってください：",
+      "blockers": {
+        "billing_active": "有料プランを解約し、終了するまでお待ちください。支払いが保留中または失敗している場合は、先に解決してください。",
+        "managed_by_organization": "このアカウントは、会社がシングルサインオンを通じて管理しています。削除するにはsupport{'@'}comfy.orgにお問い合わせください。",
+        "self_serve_unavailable": "アカウントの削除を完了するには、support{'@'}comfy.orgにお問い合わせください。",
+        "team_workspace_owner": "所有しているチームワークスペースを削除してください。"
+      },
+      "button": "アカウントを削除",
+      "confirmLabel": "確認のため、{email}と入力してください",
+      "contactSupport": "アカウントを削除するには、{email} までご連絡ください",
+      "deletedMessage": "サインアウトし、データの削除を開始しました。このアカウントには再度サインインできません。",
+      "deletedTitle": "アカウントを削除しています",
+      "emailMismatch": "そのメールアドレスはアカウントと一致しません。",
+      "failed": "アカウントを削除できませんでした",
+      "irreversible": "この操作は元に戻せません。",
+      "keptNote": "法律で義務付けられている請求および税務記録は保持されます。",
+      "loadFailed": "アカウントを削除できるか確認できませんでした。後でもう一度お試しください。",
+      "publishedNote": "公開したワークフローは、あなたの名前を表示せずに公開されたままになります。",
+      "removesApiKeys": "APIキー",
+      "removesContent": "個人用ワークスペース内のアップロードと生成済み出力",
+      "removesCredits": "未使用のクレジット",
+      "removesIntro": "Comfyアカウントを削除すると、Comfy CloudおよびComfy Registryから削除されます。削除されるもの：",
+      "removesSignIn": "サインイン情報とプロフィール",
+      "teamNote": "チームワークスペースで作成したワークフローとファイルは、あなたの名前を表示せずにチームに残ります。",
+      "title": "アカウントを削除しますか？",
+      "workflowsNote": "保存したワークフローの内容は、ワークフロー名とあなたの名前を除いて保持されます。"
     },
     "desktopHost": {
       "continueInBrowser": "ブラウザでサインインを完了してください",
@@ -5013,6 +5039,7 @@
       "noProjectsMessage": "Builder またはプロジェクト管理者であるプロジェクトにワークフローをコピーできます。まだどのプロジェクトにも参加していません。",
       "notCopiedHeading": "コピーされませんでした",
       "notSynced": "このワークフローはまだアカウントに保存されていません。保存してから、もう一度お試しください。",
+      "openCopy": "コピーを開く",
       "outputs": "出力",
       "project": "プロジェクト",
       "runs": "実行履歴",
@@ -5103,7 +5130,11 @@
       "label": "プロジェクトを切り替え、現在のプロジェクト: {name}",
       "manageProject": "プロジェクトを管理",
       "noResults": "“{query}”に一致するプロジェクトはありません。",
-      "searchPlaceholder": "プロジェクトを検索"
+      "searchPlaceholder": "プロジェクトを検索",
+      "unsaved": {
+        "message": "これらのワークフローには、まだ保存されていない変更があります。",
+        "tabsStayWithProject": "開いているタブは各プロジェクトに保持されます。"
+      }
     }
   },
   "queue": {

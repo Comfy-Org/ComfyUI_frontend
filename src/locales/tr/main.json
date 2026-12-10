@@ -840,6 +840,7 @@
     "missingModelImportUnknownType": "başka bir model türü",
     "missingModelImportWillReplace": "Bu içe aktarma, şurada {model} modelinin yerini alacak:",
     "modelAssociatedWithLink": "Sağladığınız bağlantı ile ilişkili model:",
+    "modelAvailableInAllProjects": "Bu çalışma alanındaki tüm projelerde kullanılabilir",
     "modelInfo": {
       "addBaseModel": "Taban model ekle...",
       "addTag": "Etiket ekle...",
@@ -957,7 +958,32 @@
       "whitelistInfo": "Beyaz listede olmayan siteler hakkında"
     },
     "deleteAccount": {
-      "contactSupport": "Hesabınızı silmek için lütfen {email} adresiyle iletişime geçin"
+      "blockedIntro": "Hesabınızı silebilmeniz için önce şunları yapmalısınız:",
+      "blockers": {
+        "billing_active": "Ücretli planınızı iptal edin ve sona ermesini bekleyin. Bekleyen veya başarısız bir ödeme varsa önce onu halledin.",
+        "managed_by_organization": "Şirketiniz bu hesabı tek oturum açma yoluyla yönetiyor. Silmek için support{'@'}comfy.org ile iletişime geçin.",
+        "self_serve_unavailable": "Hesabınızın silinmesini tamamlamak için support{'@'}comfy.org ile iletişime geçin.",
+        "team_workspace_owner": "Sahibi olduğunuz ekip çalışma alanlarını silin."
+      },
+      "button": "Hesabı sil",
+      "confirmLabel": "Onaylamak için {email} yazın",
+      "contactSupport": "Hesabınızı silmek için lütfen {email} adresiyle iletişime geçin",
+      "deletedMessage": "Oturumunuzu kapattık ve verilerinizi silmeye başladık. Bu hesapta tekrar oturum açamazsınız.",
+      "deletedTitle": "Hesabınız siliniyor",
+      "emailMismatch": "Bu e-posta hesabınızla eşleşmiyor.",
+      "failed": "Hesabınızı silemedik",
+      "irreversible": "Bunu geri alamazsınız.",
+      "keptNote": "Yasaların zorunlu kıldığı faturalandırma ve vergi kayıtlarını saklarız.",
+      "loadFailed": "Hesabınızın silinip silinemeyeceğini kontrol edemedik. Daha sonra tekrar deneyin.",
+      "publishedNote": "Yayınladığınız iş akışları, üzerlerinde adınız olmadan yayında kalır.",
+      "removesApiKeys": "API anahtarlarınız",
+      "removesContent": "Kişisel çalışma alanınızdaki yüklemeler ve oluşturulan çıktılar",
+      "removesCredits": "Kullanılmamış tüm krediler",
+      "removesIntro": "Comfy hesabınızı silmek, hesabınızı Comfy Cloud ve Comfy Registry'den kaldırır. Şunlar silinir:",
+      "removesSignIn": "Oturum açma bilgileriniz ve profiliniz",
+      "teamNote": "Ekip çalışma alanlarında oluşturduğunuz iş akışları ve dosyalar, adınız olmadan ekiple kalır.",
+      "title": "Hesabınızı silmek istiyor musunuz?",
+      "workflowsNote": "Kaydettiğiniz iş akışlarının içeriğini, adları ve sizin adınız olmadan saklarız."
     },
     "desktopHost": {
       "continueInBrowser": "Oturum açmayı tarayıcınızda tamamlayın",
@@ -5013,6 +5039,7 @@
       "noProjectsMessage": "Bir iş akışını, Oluşturucu veya Proje yöneticisi olduğunuz bir projeye kopyalayabilirsiniz. Henüz hiçbir projede değilsiniz.",
       "notCopiedHeading": "Kopyalanmadı",
       "notSynced": "Bu iş akışı henüz hesabınıza kaydedilmedi. Kaydedip yeniden deneyin.",
+      "openCopy": "Kopyayı aç",
       "outputs": "çıktılar",
       "project": "Proje",
       "runs": "çalıştırmalar",
@@ -5103,7 +5130,11 @@
       "label": "Proje değiştir, geçerli proje: {name}",
       "manageProject": "Projeyi yönet",
       "noResults": "“{query}” ile eşleşen proje yok.",
-      "searchPlaceholder": "Proje ara"
+      "searchPlaceholder": "Proje ara",
+      "unsaved": {
+        "message": "Bu iş akışlarında henüz kaydedilmemiş değişiklikler var.",
+        "tabsStayWithProject": "Açık sekmeler her projeyle birlikte kalır."
+      }
     }
   },
   "queue": {

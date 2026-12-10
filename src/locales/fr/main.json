@@ -840,6 +840,7 @@
     "missingModelImportUnknownType": "un autre type de modèle",
     "missingModelImportWillReplace": "Cette importation remplacera {model} dans :",
     "modelAssociatedWithLink": "Le modèle associé au lien que vous avez fourni :",
+    "modelAvailableInAllProjects": "Disponible dans tous les projets de cet espace de travail",
     "modelInfo": {
       "addBaseModel": "Ajouter un modèle de base...",
       "addTag": "Ajouter un tag...",
@@ -957,7 +958,32 @@
       "whitelistInfo": "À propos des sites non autorisés"
     },
     "deleteAccount": {
-      "contactSupport": "Pour supprimer votre compte, veuillez contacter {email}"
+      "blockedIntro": "Avant de pouvoir supprimer votre compte :",
+      "blockers": {
+        "billing_active": "Annulez votre forfait payant et attendez qu’il prenne fin. Si un paiement est en attente ou a échoué, régularisez-le d’abord.",
+        "managed_by_organization": "Votre entreprise gère ce compte via l’authentification unique. Contactez support{'@'}comfy.org pour le supprimer.",
+        "self_serve_unavailable": "Contactez support{'@'}comfy.org pour finaliser la suppression de votre compte.",
+        "team_workspace_owner": "Supprimez les espaces de travail d’équipe dont vous êtes propriétaire."
+      },
+      "button": "Supprimer le compte",
+      "confirmLabel": "Saisissez {email} pour confirmer",
+      "contactSupport": "Pour supprimer votre compte, veuillez contacter {email}",
+      "deletedMessage": "Nous vous avons déconnecté et avons commencé à supprimer vos données. Vous ne pouvez plus vous connecter à ce compte.",
+      "deletedTitle": "Votre compte est en cours de suppression",
+      "emailMismatch": "Cette adresse e-mail ne correspond pas à votre compte.",
+      "failed": "Nous n’avons pas pu supprimer votre compte",
+      "irreversible": "Cette action est irréversible.",
+      "keptNote": "Nous conservons les documents de facturation et fiscaux exigés par la loi.",
+      "loadFailed": "Nous n’avons pas pu vérifier si votre compte peut être supprimé. Réessayez plus tard.",
+      "publishedNote": "Les workflows que vous avez publiés restent en ligne sans votre nom.",
+      "removesApiKeys": "Vos clés API",
+      "removesContent": "Les fichiers importés et les résultats générés dans votre espace de travail personnel",
+      "removesCredits": "Tous les crédits inutilisés",
+      "removesIntro": "La suppression de votre compte Comfy le retire de Comfy Cloud et du registre Comfy. Elle supprime :",
+      "removesSignIn": "Vos informations de connexion et votre profil",
+      "teamNote": "Les workflows et fichiers que vous avez créés dans des espaces de travail d’équipe restent avec l’équipe, sans votre nom.",
+      "title": "Supprimer votre compte ?",
+      "workflowsNote": "Nous conservons le contenu des workflows que vous avez enregistrés, sans leurs noms ni le vôtre."
     },
     "desktopHost": {
       "continueInBrowser": "Terminez la connexion dans votre navigateur",
@@ -5013,6 +5039,7 @@
       "noProjectsMessage": "Vous pouvez copier un workflow dans un projet où vous êtes Builder ou administrateur de projet. Vous ne faites encore partie d’aucun projet.",
       "notCopiedHeading": "Non copié",
       "notSynced": "Ce workflow n’est pas encore enregistré dans votre compte. Enregistrez-le, puis réessayez.",
+      "openCopy": "Ouvrir la copie",
       "outputs": "sorties",
       "project": "Projet",
       "runs": "exécutions",
@@ -5103,7 +5130,11 @@
       "label": "Changer de projet, projet actuel : {name}",
       "manageProject": "Gérer le projet",
       "noResults": "Aucun projet ne correspond à « {query} ».",
-      "searchPlaceholder": "Rechercher des projets"
+      "searchPlaceholder": "Rechercher des projets",
+      "unsaved": {
+        "message": "Ces workflows comportent des modifications qui ne sont pas encore enregistrées.",
+        "tabsStayWithProject": "Les onglets ouverts restent associés à chaque projet."
+      }
     }
   },
   "queue": {

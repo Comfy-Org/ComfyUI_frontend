@@ -840,6 +840,7 @@
     "missingModelImportUnknownType": "altro tipo di modello",
     "missingModelImportWillReplace": "Questa importazione sostituirà {model} in:",
     "modelAssociatedWithLink": "Il modello associato al link fornito:",
+    "modelAvailableInAllProjects": "Disponibile in tutti i progetti di questo spazio di lavoro",
     "modelInfo": {
       "addBaseModel": "Aggiungi modello base...",
       "addTag": "Aggiungi tag...",
@@ -957,7 +958,32 @@
       "whitelistInfo": "Informazioni sui siti non in whitelist"
     },
     "deleteAccount": {
-      "contactSupport": "Per eliminare il tuo account, contatta {email}"
+      "blockedIntro": "Prima di poter eliminare il tuo account:",
+      "blockers": {
+        "billing_active": "Annulla il tuo piano a pagamento e attendi che termini. Se un pagamento è in sospeso o non è riuscito, risolvilo prima.",
+        "managed_by_organization": "La tua azienda gestisce questo account tramite l'accesso unico. Contatta support{'@'}comfy.org per eliminarlo.",
+        "self_serve_unavailable": "Contatta support{'@'}comfy.org per completare l'eliminazione del tuo account.",
+        "team_workspace_owner": "Elimina gli spazi di lavoro del team di cui sei proprietario."
+      },
+      "button": "Elimina account",
+      "confirmLabel": "Digita {email} per confermare",
+      "contactSupport": "Per eliminare il tuo account, contatta {email}",
+      "deletedMessage": "Ti abbiamo disconnesso e abbiamo avviato l'eliminazione dei tuoi dati. Non puoi più accedere a questo account.",
+      "deletedTitle": "Il tuo account è in fase di eliminazione",
+      "emailMismatch": "Quell'indirizzo email non corrisponde al tuo account.",
+      "failed": "Non è stato possibile eliminare il tuo account",
+      "irreversible": "Non puoi annullare questa operazione.",
+      "keptNote": "Conserviamo i dati di fatturazione e fiscali richiesti dalla legge.",
+      "loadFailed": "Non è stato possibile verificare se il tuo account può essere eliminato. Riprova più tardi.",
+      "publishedNote": "I workflow che hai pubblicato resteranno disponibili senza il tuo nome.",
+      "removesApiKeys": "Le tue chiavi API",
+      "removesContent": "I caricamenti e gli output generati nel tuo spazio di lavoro personale",
+      "removesCredits": "Eventuali crediti non utilizzati",
+      "removesIntro": "L'eliminazione del tuo account Comfy lo rimuove da Comfy Cloud e dal Registro Comfy. Verranno rimossi:",
+      "removesSignIn": "Il tuo accesso e il tuo profilo",
+      "teamNote": "I workflow e i file che hai creato negli spazi di lavoro del team resteranno al team, senza il tuo nome.",
+      "title": "Eliminare il tuo account?",
+      "workflowsNote": "Conserviamo i contenuti dei workflow che hai salvato, senza i relativi nomi né il tuo nome."
     },
     "desktopHost": {
       "continueInBrowser": "Completa l'accesso nel browser",
@@ -5013,6 +5039,7 @@
       "noProjectsMessage": "Puoi copiare un workflow in un progetto in cui sei Builder o amministratore del progetto. Non fai ancora parte di alcun progetto.",
       "notCopiedHeading": "Non copiato",
       "notSynced": "Questo workflow non è ancora salvato nel tuo account. Salvalo, poi riprova.",
+      "openCopy": "Apri copia",
       "outputs": "output",
       "project": "Progetto",
       "runs": "esecuzioni",
@@ -5103,7 +5130,11 @@
       "label": "Cambia progetto, progetto corrente: {name}",
       "manageProject": "Gestisci progetto",
       "noResults": "Nessun progetto corrisponde a “{query}”.",
-      "searchPlaceholder": "Cerca progetti"
+      "searchPlaceholder": "Cerca progetti",
+      "unsaved": {
+        "message": "Questi workflow contengono modifiche non ancora salvate.",
+        "tabsStayWithProject": "Le schede aperte restano associate a ciascun progetto."
+      }
     }
   },
   "queue": {

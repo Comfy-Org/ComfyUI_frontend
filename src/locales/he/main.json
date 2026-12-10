@@ -840,6 +840,7 @@
     "missingModelImportUnknownType": "סוג מודל אחר",
     "missingModelImportWillReplace": "ייבוא זה יחליף את {model} ב:",
     "modelAssociatedWithLink": "המודל המשויך לקישור שסיפקת:",
+    "modelAvailableInAllProjects": "זמין בכל הפרויקטים במרחב עבודה זה",
     "modelInfo": {
       "addBaseModel": "הוסף מודל בסיס...",
       "addTag": "הוסף תגית...",
@@ -957,7 +958,32 @@
       "whitelistInfo": "אודות אתרים שאינם ברשימת ההיתר"
     },
     "deleteAccount": {
-      "contactSupport": "כדי למחוק את חשבונך, אנא פנה אל {email}"
+      "blockedIntro": "לפני שתוכל/י למחוק את החשבון שלך:",
+      "blockers": {
+        "billing_active": "בטל/י את התוכנית בתשלום והמתן/י לסיומה. אם תשלום ממתין או נכשל, הסדר/י אותו תחילה.",
+        "managed_by_organization": "החברה שלך מנהלת חשבון זה באמצעות כניסה יחידה. פנו אל support{'@'}comfy.org כדי למחוק אותו.",
+        "self_serve_unavailable": "פנו אל support{'@'}comfy.org כדי להשלים את מחיקת החשבון שלך.",
+        "team_workspace_owner": "מחק/י את מרחבי העבודה של הצוות שבבעלותך."
+      },
+      "button": "מחיקת חשבון",
+      "confirmLabel": "הקלד/י את {email} כדי לאשר",
+      "contactSupport": "כדי למחוק את חשבונך, אנא פנה אל {email}",
+      "deletedMessage": "ניתקנו אותך והתחלנו למחוק את הנתונים שלך. לא ניתן להתחבר שוב לחשבון זה.",
+      "deletedTitle": "החשבון שלך נמצא בתהליך מחיקה",
+      "emailMismatch": "כתובת דוא\"ל זו אינה תואמת לחשבון שלך.",
+      "failed": "לא הצלחנו למחוק את החשבון שלך",
+      "irreversible": "לא ניתן לבטל פעולה זו.",
+      "keptNote": "אנו שומרים את רישומי החיוב והמס הנדרשים על פי חוק.",
+      "loadFailed": "לא הצלחנו לבדוק אם ניתן למחוק את החשבון שלך. נסה/י שוב מאוחר יותר.",
+      "publishedNote": "תהליכי עבודה שפרסמת יישארו זמינים ללא שמך.",
+      "removesApiKeys": "מפתחות ה-API שלך",
+      "removesContent": "ההעלאות והפלטים שנוצרו במרחב העבודה האישי שלך",
+      "removesCredits": "נקודות זכות שלא נוצלו",
+      "removesIntro": "מחיקת חשבון Comfy שלך מסירה אותו מ-Comfy Cloud ומ-Comfy Registry. היא מסירה:",
+      "removesSignIn": "פרטי הכניסה והפרופיל שלך",
+      "teamNote": "תהליכי עבודה וקבצים שיצרת במרחבי עבודה של צוות יישארו אצל הצוות, ללא שמך.",
+      "title": "למחוק את החשבון שלך?",
+      "workflowsNote": "אנו שומרים את התוכן של תהליכי עבודה ששמרת, ללא שמותיהם וללא שמך."
     },
     "desktopHost": {
       "continueInBrowser": "השלימו את ההתחברות בדפדפן שלכם",
@@ -5013,6 +5039,7 @@
       "noProjectsMessage": "ניתן להעתיק תהליך עבודה לפרויקט שבו תפקידך הוא בונה או מנהל פרויקט. עדיין אינך חבר באף פרויקט.",
       "notCopiedHeading": "לא הועתק",
       "notSynced": "תהליך עבודה זה עדיין לא נשמר בחשבונך. שמור אותו ולאחר מכן נסה שוב.",
+      "openCopy": "פתיחת עותק",
       "outputs": "פלטים",
       "project": "פרויקט",
       "runs": "הרצות",
@@ -5103,7 +5130,11 @@
       "label": "החלפת פרויקט, הפרויקט הנוכחי: {name}",
       "manageProject": "ניהול פרויקט",
       "noResults": "אין פרויקטים התואמים ל־“{query}”.",
-      "searchPlaceholder": "חיפוש פרויקטים"
+      "searchPlaceholder": "חיפוש פרויקטים",
+      "unsaved": {
+        "message": "בתהליכי עבודה אלה יש שינויים שטרם נשמרו.",
+        "tabsStayWithProject": "כרטיסיות פתוחות נשארות עם כל פרויקט."
+      }
     }
   },
   "queue": {

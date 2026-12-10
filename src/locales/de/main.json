@@ -840,6 +840,7 @@
     "missingModelImportUnknownType": "ein anderer Modelltyp",
     "missingModelImportWillReplace": "Dieser Import ersetzt {model} in:",
     "modelAssociatedWithLink": "Das mit dem von Ihnen angegebenen Link verknüpfte Modell:",
+    "modelAvailableInAllProjects": "In allen Projekten dieses Arbeitsbereichs verfügbar",
     "modelInfo": {
       "addBaseModel": "Basismodell hinzufügen...",
       "addTag": "Tag hinzufügen...",
@@ -957,7 +958,32 @@
       "whitelistInfo": "Informationen zu nicht auf der Whitelist stehenden Websites"
     },
     "deleteAccount": {
-      "contactSupport": "Um Ihr Konto zu löschen, kontaktieren Sie bitte {email}"
+      "blockedIntro": "Bevor Sie Ihr Konto löschen können:",
+      "blockers": {
+        "billing_active": "Kündigen Sie Ihren kostenpflichtigen Tarif und warten Sie, bis er endet. Falls eine Zahlung aussteht oder fehlgeschlagen ist, begleichen Sie sie zuerst.",
+        "managed_by_organization": "Ihr Unternehmen verwaltet dieses Konto über Single Sign-on. Wenden Sie sich an support{'@'}comfy.org, um es zu löschen.",
+        "self_serve_unavailable": "Wenden Sie sich an support{'@'}comfy.org, um die Löschung Ihres Kontos abzuschließen.",
+        "team_workspace_owner": "Löschen Sie die Team-Arbeitsbereiche, deren Eigentümer Sie sind."
+      },
+      "button": "Konto löschen",
+      "confirmLabel": "Geben Sie {email} zur Bestätigung ein",
+      "contactSupport": "Um Ihr Konto zu löschen, kontaktieren Sie bitte {email}",
+      "deletedMessage": "Wir haben Sie abgemeldet und mit dem Löschen Ihrer Daten begonnen. Sie können sich nicht erneut bei diesem Konto anmelden.",
+      "deletedTitle": "Ihr Konto wird gelöscht",
+      "emailMismatch": "Diese E-Mail-Adresse stimmt nicht mit Ihrem Konto überein.",
+      "failed": "Wir konnten Ihr Konto nicht löschen",
+      "irreversible": "Dies kann nicht rückgängig gemacht werden.",
+      "keptNote": "Wir bewahren die gesetzlich vorgeschriebenen Abrechnungs- und Steuerunterlagen auf.",
+      "loadFailed": "Wir konnten nicht prüfen, ob Ihr Konto gelöscht werden kann. Versuchen Sie es später erneut.",
+      "publishedNote": "Von Ihnen veröffentlichte Workflows bleiben ohne Ihren Namen verfügbar.",
+      "removesApiKeys": "Ihre API-Schlüssel",
+      "removesContent": "Die Uploads und generierten Ergebnisse in Ihrem persönlichen Arbeitsbereich",
+      "removesCredits": "Nicht verwendete Credits",
+      "removesIntro": "Durch das Löschen Ihres Comfy-Kontos wird es aus Comfy Cloud und der Comfy Registry entfernt. Dabei werden folgende Elemente entfernt:",
+      "removesSignIn": "Ihre Anmeldung und Ihr Profil",
+      "teamNote": "Workflows und Dateien, die Sie in Team-Arbeitsbereichen erstellt haben, bleiben ohne Ihren Namen beim Team.",
+      "title": "Ihr Konto löschen?",
+      "workflowsNote": "Wir bewahren die Inhalte von Workflows, die Sie gespeichert haben, jedoch ohne deren Namen oder Ihren Namen auf."
     },
     "desktopHost": {
       "continueInBrowser": "Schließen Sie die Anmeldung in Ihrem Browser ab",
@@ -5013,6 +5039,7 @@
       "noProjectsMessage": "Sie können einen Workflow in ein Projekt kopieren, in dem Sie Builder oder Projektadministrator sind. Sie sind noch in keinem Projekt.",
       "notCopiedHeading": "Nicht kopiert",
       "notSynced": "Dieser Workflow ist noch nicht in Ihrem Konto gespeichert. Speichern Sie ihn und versuchen Sie es dann erneut.",
+      "openCopy": "Kopie öffnen",
       "outputs": "Ausgaben",
       "project": "Projekt",
       "runs": "Ausführungen",
@@ -5103,7 +5130,11 @@
       "label": "Projekt wechseln, aktuelles Projekt: {name}",
       "manageProject": "Projekt verwalten",
       "noResults": "Keine Projekte entsprechen „{query}“.",
-      "searchPlaceholder": "Projekte suchen"
+      "searchPlaceholder": "Projekte suchen",
+      "unsaved": {
+        "message": "Diese Workflows enthalten Änderungen, die noch nicht gespeichert wurden.",
+        "tabsStayWithProject": "Offene Tabs bleiben bei jedem Projekt."
+      }
     }
   },
   "queue": {

@@ -840,6 +840,7 @@
     "missingModelImportUnknownType": "其他模型类型",
     "missingModelImportWillReplace": "此导入将在以下位置替换{model}：",
     "modelAssociatedWithLink": "您提供的链接的模型：",
+    "modelAvailableInAllProjects": "此工作区中的所有项目均可使用",
     "modelInfo": {
       "addBaseModel": "添加基础模型...",
       "addTag": "添加标签...",
@@ -957,7 +958,32 @@
       "whitelistInfo": "关于非白名单网站"
     },
     "deleteAccount": {
-      "contactSupport": "如需删除您的账户，请联系 {email}"
+      "blockedIntro": "在您可以删除账户之前：",
+      "blockers": {
+        "billing_active": "取消您的付费套餐并等待其结束。如果有待处理或失败的付款，请先结清。",
+        "managed_by_organization": "您的公司通过单点登录管理此账户。请联系 support{'@'}comfy.org 以删除该账户。",
+        "self_serve_unavailable": "请联系 support{'@'}comfy.org 以完成删除您的账户。",
+        "team_workspace_owner": "删除您拥有的团队工作区。"
+      },
+      "button": "删除账户",
+      "confirmLabel": "输入 {email} 以确认",
+      "contactSupport": "如需删除您的账户，请联系 {email}",
+      "deletedMessage": "我们已将您退出登录，并开始删除您的数据。您无法再次登录此账户。",
+      "deletedTitle": "您的账户正在删除中",
+      "emailMismatch": "该电子邮件地址与您的账户不匹配。",
+      "failed": "我们无法删除您的账户",
+      "irreversible": "此操作无法撤销。",
+      "keptNote": "我们会保留法律要求的账单和税务记录。",
+      "loadFailed": "我们无法检查您的账户是否可以删除。请稍后重试。",
+      "publishedNote": "您发布的工作流将继续保留，但不会显示您的姓名。",
+      "removesApiKeys": "您的 API 密钥",
+      "removesContent": "您个人工作区中的上传内容和生成输出",
+      "removesCredits": "所有未使用的额度",
+      "removesIntro": "删除您的 Comfy 账户会将其从 Comfy Cloud 和 Comfy Registry 中移除。这将删除：",
+      "removesSignIn": "您的登录信息和个人资料",
+      "teamNote": "您在团队工作区中创建的工作流和文件将保留在团队中，但不会显示您的姓名。",
+      "title": "要删除您的账户吗？",
+      "workflowsNote": "我们会保留您保存的工作流内容，但不会保留其名称或您的姓名。"
     },
     "desktopHost": {
       "continueInBrowser": "请在浏览器中完成登录",
@@ -5013,6 +5039,7 @@
       "noProjectsMessage": "你可以将工作流复制到你担任构建者或项目管理员的项目中。你尚未加入任何项目。",
       "notCopiedHeading": "未复制",
       "notSynced": "此工作流尚未保存到你的账户。请先保存，然后重试。",
+      "openCopy": "打开副本",
       "outputs": "输出",
       "project": "项目",
       "runs": "运行记录",
@@ -5103,7 +5130,11 @@
       "label": "切换项目，当前项目：{name}",
       "manageProject": "管理项目",
       "noResults": "没有与“{query}”匹配的项目。",
-      "searchPlaceholder": "搜索项目"
+      "searchPlaceholder": "搜索项目",
+      "unsaved": {
+        "message": "这些工作流有尚未保存的更改。",
+        "tabsStayWithProject": "打开的标签页会保留在各自的项目中。"
+      }
     }
   },
   "queue": {
