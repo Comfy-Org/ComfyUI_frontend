@@ -15,7 +15,6 @@ import type {
 import {
   BILLING_INTENTS,
   billingIntentPath,
-  buildReturnUrl,
   parseBillingEntry,
   resolveReturnTarget
 } from '@comfyorg/billing-contract'
@@ -25,6 +24,7 @@ import { TOPUP_RETURN_PATH } from '@/checkout/topupRequest'
 import { awaitCheckoutUiVariant } from '@/config/checkoutUi'
 import { BILLING_WEB_ENV } from '@/config/env'
 import { recordBillingEntry } from '@/entry/billingEntry'
+import { buildBillingWebReturnUrl } from '@/entry/returnUrl'
 import { HANDOFF_PATH, handoffTab, isHandoffPath } from '@/handoff/handoffTab'
 import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import {
@@ -195,9 +195,8 @@ function returnHref(
   target: ReturnTarget,
   entry: BillingEntry
 ): string | undefined {
-  return buildReturnUrl({
+  return buildBillingWebReturnUrl({
     target,
-    environment: BILLING_WEB_ENV,
     workspace: entry.workspaceId
   })?.href
 }
