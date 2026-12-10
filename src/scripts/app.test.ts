@@ -8355,7 +8355,6 @@ describe('ComfyApp', () => {
         ]
       }
       Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
-      vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
       useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
       vi.spyOn(api, 'getServerFeature').mockImplementation(
         (flag, defaultValue) =>
