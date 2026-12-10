@@ -110,6 +110,10 @@ for (const renderer of PACK_RENDERERS) {
           GREEN,
           [128, 128]
         )
+        await comfyPage.settings.setSetting(
+          'pysssss.ImageFeed.SaveNodeOnly',
+          true
+        )
         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
 
         await test.step('deliver the sampler preview image through an `executed` message', () =>
