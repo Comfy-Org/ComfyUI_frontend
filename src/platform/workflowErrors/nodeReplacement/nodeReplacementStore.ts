@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -159,7 +159,9 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     if (!node.graph || node.last_serialization) return null
     const installed = nodeDefStore.fromLGraphNode(node)
     const built = nodeDefinition(node)
-    return installed && built && isEqual(slotsOf(built), slotsOf(installed))
+    return installed &&
+      built instanceof ComfyNodeDefImpl &&
+      isEqual(slotsOf(built), slotsOf(installed))
       ? installed
       : null
   }
