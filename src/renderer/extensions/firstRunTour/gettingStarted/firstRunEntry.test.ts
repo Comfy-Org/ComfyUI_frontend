@@ -1028,21 +1028,16 @@ describe('useFirstRunEntry', () => {
     })
 
     it('measures how long the screen was up', async () => {
-      vi.useFakeTimers()
-      try {
-        const entry = useFirstRunEntry()
-        await entry.handleStartupOutcome('fresh')
-        vi.advanceTimersByTime(4200)
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+      vi.advanceTimersByTime(4200)
 
-        await entry.dismissGettingStarted('start_blank')
+      await entry.dismissGettingStarted('start_blank')
 
-        expect(trackDismissed()).toHaveBeenCalledExactlyOnceWith({
-          method: 'start_blank',
-          visible_duration_ms: 4200
-        })
-      } finally {
-        vi.useRealTimers()
-      }
+      expect(trackDismissed()).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 4200
+      })
     })
 
     it('reports nothing when there was no screen to close', async () => {
