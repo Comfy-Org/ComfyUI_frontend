@@ -4602,6 +4602,7 @@
       "shareLinks": "share links",
       "copied": "Copied to {project}",
       "copiedDescription": "{name} is now in {project}. The original is unchanged.",
+      "openCopy": "Open copy",
       "search": "Search projects",
       "noProjects": "No projects available",
       "noProjectsMessage": "You can copy a workflow into a project where you're a Builder or Project admin. You aren't in any project yet.",
