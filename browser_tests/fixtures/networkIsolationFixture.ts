@@ -1,4 +1,4 @@
-import type { APIRequestContext, BrowserContext } from '@playwright/test'
+import type { APIRequestContext, BrowserContext, Route } from '@playwright/test'
 import { expect, test as base } from '@playwright/test'
 import { config as dotenvConfig } from 'dotenv'
 
@@ -58,11 +58,17 @@ function guardApiRequests(
   }
 }
 
+function blockAll(route: Route) {
+  return route.abort('blockedbyclient')
+}
+
 async function dropRoutesInFlight(context: BrowserContext) {
-  for (const page of context.pages())
+  for (const page of context.pages()) {
     await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await page.route('**/*', blockAll)
+  }
   await context.unrouteAll({ behavior: 'ignoreErrors' })
-  await context.route('**/*', (route) => route.abort('blockedbyclient'))
+  await context.route('**/*', blockAll)
 }
 
 export const networkIsolationFixture = base.extend<{
