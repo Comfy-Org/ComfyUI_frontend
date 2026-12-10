@@ -144,7 +144,7 @@ describe('ImagePreview', () => {
     const source: ResultItem = { filename: 'render.png', type: 'output' }
     const parsed = outputItem('render.png')
     const projected = { ...parsed }
-    attempt.beginSubmission()
+    attempt.beginSubmission(['1'])
     attempt.accept('tracked-run')
     runImageOutput.recordCachedNodes('tracked-run', [])
     runImageOutput.recordOutput('tracked-run', 1, { images: [source] })
