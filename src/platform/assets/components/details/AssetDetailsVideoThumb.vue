@@ -14,7 +14,7 @@
     @progress="restartStallTimer"
     @loadedmetadata="restartStallTimer"
     @loadeddata="showFrame"
-    @error="emit('failed')"
+    @error="reportFailureBeforeFrame"
   />
   <i
     v-if="!ready"
@@ -54,6 +54,10 @@ const { start: startStallTimer, stop: stopStallTimer } = useTimeoutFn(
 
 function restartStallTimer() {
   if (!ready.value) startStallTimer()
+}
+
+function reportFailureBeforeFrame() {
+  if (!ready.value) emit('failed')
 }
 
 function showFrame() {

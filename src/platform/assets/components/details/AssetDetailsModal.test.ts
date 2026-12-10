@@ -439,6 +439,22 @@ describe('AssetDetailsModal', () => {
     expect(videoTile('clip.mp4')).toHaveAttribute('data-kind', 'video')
   })
 
+  it('keeps the frame of a video that reports an error after it was shown', async () => {
+    const { bringIntoView } = watchNearView()
+    await renderModal(image)
+    bringIntoView('clip.mp4')
+    const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
+      'asset-details-thumb-video'
+    )
+    await fireEvent.loadedData(frame)
+
+    await fireEvent.error(frame)
+    await nextTick()
+
+    expect(videoFrame('clip.mp4')).not.toBeNull()
+    expect(videoTile('clip.mp4')).toBeNull()
+  })
+
   it('draws a picture thumbnail of a video as a picture, without loading the video', async () => {
     watchNearView()
     const withPoster = asset('poster.mp4', {
