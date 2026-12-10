@@ -1,37 +1,29 @@
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
-import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import {
+  getProjectWorkflowMeta,
+  projectWorkflowPath
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { ToastId } from '@/types/toastId'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
-function findCopiedWorkflow(copied: WorkflowResponse) {
-  return useWorkflowStore().workflows.find(
-    (workflow) => getProjectWorkflowMeta(workflow.instanceId)?.id === copied.id
-  )
-}
-
-function reportAndToastOpenError(cause: unknown): void {
-  const refused =
-    cause instanceof WorkspaceApiError &&
-    cause.status !== undefined &&
-    cause.status < 500
-  if (!refused) {
-    reportError(cause, {
-      errorType: 'failure_opening_copied_workflow',
-      surface: 'workspace'
-    })
+function findCopiedWorkflow(
+  copied: WorkflowResponse,
+  isDefaultProject: boolean
+) {
+  const workflowStore = useWorkflowStore()
+  if (isDefaultProject) {
+    return workflowStore.getWorkflowByPath(projectWorkflowPath(copied))
   }
-  useToast().error(
-    cause instanceof Error && cause.message
-      ? cause.message
-      : t('g.unknownError')
+  return workflowStore.workflows.find(
+    (workflow) => getProjectWorkflowMeta(workflow.instanceId)?.id === copied.id
   )
 }
 
@@ -44,29 +36,48 @@ export async function openCopiedWorkflow(
   const projectsStore = useProjectsStore()
   if (!projectsStore.available) return false
 
+  const destination = projectsStore.projects.find(({ id }) => id === projectId)
+  if (!destination) {
+    useToast().error(t('projects.errors.notFound'))
+    return false
+  }
+
+  const expectedProjectId = destination.is_default ? undefined : destination.id
+  const isDestinationSelected = () =>
+    projectsStore.available && currentProjectId() === expectedProjectId
+
   try {
-    if (projectsStore.selectedProject?.id !== projectId) {
+    if (!isDestinationSelected()) {
       const switched = await useProjectSwitchStore().switchTo(projectId)
       if (!switched) return false
     } else {
       await useWorkflowStore().syncWorkflows()
     }
 
-    const workflow = findCopiedWorkflow(copied)
+    if (!isDestinationSelected()) return false
+
+    const workflow = findCopiedWorkflow(copied, destination.is_default)
     if (!workflow) {
       useToast().error(t('g.unknownError'))
       return false
     }
 
     const opened = await useWorkflowService().openWorkflow(workflow, {
-      initiator: 'user'
+      initiator: 'user',
+      isCurrent: isDestinationSelected
     })
+    if (!isDestinationSelected()) return false
     if (opened && toastId) {
       useToast().dismiss(toastId)
     }
     return opened
   } catch (cause) {
-    reportAndToastOpenError(cause)
+    if (!isDestinationSelected() || isAbortError(cause)) return false
+    useToast().error(
+      cause instanceof Error && cause.message
+        ? cause.message
+        : t('g.unknownError')
+    )
     return false
   }
 }
