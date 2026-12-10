@@ -695,6 +695,18 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     return outcome
   }
 
+  function handleSwitchError(
+    err: unknown,
+    options: { sharedCloudRefused?: boolean } = {}
+  ): string {
+    dispatch({ type: 'switchFailed' })
+    if (projectsStore.available && isDeploymentNotPermitted(err)) {
+      notePickNotPermitted(options)
+      void load()
+    }
+    return errorMessage(err)
+  }
+
   async function pickAndReload(
     workspaceId: string,
     deploymentId: string | null
@@ -709,12 +721,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         })
       }
     } catch (err) {
-      dispatch({ type: 'switchFailed' })
-      if (projectsStore.available && isDeploymentNotPermitted(err)) {
-        notePickNotPermitted({ sharedCloudRefused: deploymentId === null })
-        void load()
-      }
-      return errorMessage(err)
+      return handleSwitchError(err, {
+        sharedCloudRefused: deploymentId === null
+      })
     }
     reloadOnto(workspaceId, deploymentId)
     return null
@@ -725,12 +734,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     try {
       await workspaceApi.clearDeployment(workspaceId, { follow: 'workspace' })
     } catch (err) {
-      dispatch({ type: 'switchFailed' })
-      if (projectsStore.available && isDeploymentNotPermitted(err)) {
-        notePickNotPermitted()
-        void load()
-      }
-      return errorMessage(err)
+      return handleSwitchError(err)
     }
     lastApplied = latestRequest
     dispatch({ type: 'followedInPlace' })
@@ -753,12 +757,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     try {
       await workspaceApi.clearDeployment(id, { follow: 'workspace' })
     } catch (err) {
-      dispatch({ type: 'switchFailed' })
-      if (projectsStore.available && isDeploymentNotPermitted(err)) {
-        notePickNotPermitted()
-        void load()
-      }
-      return errorMessage(err)
+      return handleSwitchError(err)
     }
     reloadOnto(id, defaultDeploymentId.value)
     return null
@@ -797,12 +796,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         })
       }
     } catch (err) {
-      dispatch({ type: 'switchFailed' })
-      if (projectsStore.available && isDeploymentNotPermitted(err)) {
-        notePickNotPermitted({ sharedCloudRefused: deploymentId === null })
-        void load()
-      }
-      return errorMessage(err)
+      return handleSwitchError(err, {
+        sharedCloudRefused: deploymentId === null
+      })
     }
     if (defaultMovesThisBrowser(deploymentId)) {
       reloadOnto(id, deploymentId)

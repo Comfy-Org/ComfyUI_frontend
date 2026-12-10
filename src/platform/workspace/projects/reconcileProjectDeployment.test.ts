@@ -387,6 +387,45 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     )
   })
 
+  it('refreshes the listing and projects when setDefault returns 422 deployment_not_permitted', async () => {
+    const listProjectsSpy = vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [defaultProject, projectB]
+    })
+    await useProjectsStore().load()
+    vi.mocked(workspaceApi.listDeployments)
+      .mockResolvedValueOnce({
+        builds_visible: true,
+        items: [DEP_A, DEP_B]
+      } satisfies WorkspaceDeploymentList)
+      .mockResolvedValueOnce({
+        builds_visible: true,
+        items: [DEP_A]
+      } satisfies WorkspaceDeploymentList)
+    vi.mocked(workspaceApi.setDefaultDeployment).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Workspace default applies in the default project alone',
+        422,
+        'deployment_not_permitted'
+      )
+    )
+
+    await useDeploymentPickStore().load()
+    const refusal = await useDeploymentPickStore().setDefault(
+      DEP_B.deployment_id
+    )
+
+    expect(refusal).toBe(
+      'Workspace default applies in the default project alone'
+    )
+    await waitFor(() => expect(listProjectsSpy).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(
+        useDeploymentPickStore().deployments.map((d) => d.deployment_id)
+      ).toEqual([DEP_A.deployment_id])
+    )
+  })
+
   it('does not toast Comfy Cloud fallback or auto-clear gone pick at boot in a non-default project', async () => {
     await setupProjects([defaultProject, projectB])
     useProjectsStore().select(projectB.id)
