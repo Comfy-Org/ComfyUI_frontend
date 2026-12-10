@@ -2,6 +2,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+import { GREEN, countColour } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 export const KSAMPLER = 'KSampler (Efficient)'
 
@@ -101,5 +102,11 @@ export async function previewImageBox(
     ])
     return [x0, y0, x1, y1]
   }, nodeId)
-  return { x: left, y: top, width: right - left, height: bottom - top }
+  const box = { x: left, y: top, width: right - left, height: bottom - top }
+  await expect
+    .poll(() => countColour(comfyPage, box, GREEN), {
+      message: 'the sent green image is drawn in the preview area'
+    })
+    .toBeGreaterThan(400)
+  return box
 }

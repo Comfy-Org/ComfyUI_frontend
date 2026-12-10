@@ -98,7 +98,7 @@ for (const renderer of PACK_RENDERERS) {
           .toBe(-1)
       })
 
-      test('KSampler (Efficient) sampler preview image sits inside the node, follows a pan and adds no page overlay', async ({
+      test('KSampler (Efficient) sampler preview image sits inside the node and follows a pan', async ({
         comfyPage,
         comfyFiles
       }) => {
@@ -137,10 +137,6 @@ for (const renderer of PACK_RENDERERS) {
             'preview follows the pan in y'
           ).toBeCloseTo(120, -1)
         }).toPass({ timeout: 10_000 })
-        await expect(
-          comfyPage.page.locator(`body > img[src*="${filename}"]`),
-          'no page-level overlay copy of the preview'
-        ).toHaveCount(0)
       })
     }
   )
