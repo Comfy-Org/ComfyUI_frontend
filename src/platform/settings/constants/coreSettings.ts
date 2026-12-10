@@ -1424,7 +1424,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     sortOrder: -2.5,
     name: 'Replace missing models automatically',
     tooltip:
-      'When a workflow references a model that is not found and exactly one available model matches, use it and list the change in a notification. "Exact name" matches the same file name in another folder. "Alternative quantization" also matches the same model at a different quantization.',
+      'When a workflow references a model that is not found and exactly one available model matches, use it and list the change in a notification. "Exact name" matches the same file name moved into or out of a subfolder. "Alternative quantization" also matches the same model at a different quantization.',
     type: 'combo',
     options: ['Never', 'Exact name', 'Alternative quantization'],
     defaultValue: 'Never',
