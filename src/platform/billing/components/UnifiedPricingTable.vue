@@ -535,13 +535,16 @@ interface Props {
   /** Initial plan scope. */
   initialPlanMode?: 'personal' | 'team'
   outstandingPaymentRefusals?: number
+  /** False while the parent keeps the table mounted but hidden. */
+  visible?: boolean
 }
 
 const {
   isLoading,
   loadingTier = null,
   initialPlanMode = 'personal',
-  outstandingPaymentRefusals = 0
+  outstandingPaymentRefusals = 0,
+  visible = true
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -740,7 +743,7 @@ const showSignupPaymentNotice = computed(
 )
 reportShownWhile(
   'pricing_notice',
-  () => showPastDueNotice.value && !showSignupPaymentNotice.value
+  () => visible && showPastDueNotice.value && !showSignupPaymentNotice.value
 )
 const signupPaymentTitle = computed(() => {
   const tierKey = recoveryPlanTier.value && toTierKey(recoveryPlanTier.value)

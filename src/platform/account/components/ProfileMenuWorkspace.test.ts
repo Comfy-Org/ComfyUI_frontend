@@ -14,7 +14,9 @@ import {
 } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 
+import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { createI18n } from 'vue-i18n'
 
@@ -496,6 +498,25 @@ describe('ProfileMenuWorkspace', () => {
         expect(credits).toHaveFocus()
         expect(credits).toHaveAttribute('aria-expanded', 'false')
       })
+    })
+
+    it('reports payment recovery once when the hover preview is pinned', async () => {
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(true)
+      useBillingContext().error = ref('Failed to fetch billing status')
+      const { user, credits } = setup()
+
+      await user.hover(credits)
+      await settleHoverTimers()
+      await user.click(credits)
+      await settleHoverTimers()
+
+      expect(credits).toHaveAttribute('aria-expanded', 'true')
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ surface: 'credits_flyout' })
+      )
     })
 
     it('previews on hover and closes once the pointer moves on', async () => {

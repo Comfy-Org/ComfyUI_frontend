@@ -147,9 +147,7 @@ const {
   hasResolvedCapabilities,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
-const { updatePayment, reportShownWhile, isUpdatingPayment } =
-  usePaymentRecoveryDialog()
-reportShownWhile('credits_flyout', paymentRecoveryAvailable)
+const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const { payment: processingPayment } = useProcessingTopupPayment(() => true)
 

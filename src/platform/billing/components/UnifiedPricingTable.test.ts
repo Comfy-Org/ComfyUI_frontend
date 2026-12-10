@@ -1234,6 +1234,15 @@ describe('UnifiedPricingTable past-due notice', () => {
     }
   )
 
+  it('does not report the notice while the pricing step is hidden', () => {
+    mockPaymentRecoveryLock.value = 'owner'
+
+    renderComponent({ visible: false })
+
+    const [, isShown] = mockReportShownWhile.mock.calls[0]
+    expect(toValue(isShown)).toBe(false)
+  })
+
   it('hides the notice when no payment recovery is offered', () => {
     renderComponent()
 
