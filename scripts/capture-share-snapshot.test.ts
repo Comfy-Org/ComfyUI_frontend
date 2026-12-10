@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   buildSnapshotHtml,
+  isSharedGraph,
   removalCommand,
   shadowCss
 } from './capture-share-snapshot'
@@ -119,5 +120,53 @@ describe('removalCommand', () => {
     expect(
       refusalOf(['--share', 'abcdef123456', '--remove', 'example-bucket/x'])
     ).toContain('--remove must be a bucket')
+  })
+})
+
+describe('isSharedGraph', () => {
+  const shared = {
+    share_id: 'abcdef123456',
+    workflow_json: {
+      nodes: [
+        { id: 3, type: 'KSampler' },
+        { id: 9, type: 'SaveImage' }
+      ]
+    }
+  }
+
+  it("accepts the share's own graph, in any order", () => {
+    expect(
+      isSharedGraph(shared, [
+        { id: 9, type: 'SaveImage' },
+        { id: 3, type: 'KSampler' }
+      ])
+    ).toBe(true)
+  })
+
+  it('refuses the default graph a failed share read leaves on the page', () => {
+    expect(
+      isSharedGraph(shared, [
+        { id: 3, type: 'KSampler' },
+        { id: 4, type: 'CheckpointLoaderSimple' },
+        { id: 9, type: 'SaveImage' }
+      ])
+    ).toBe(false)
+  })
+
+  it('refuses a graph whose node ids match but whose nodes differ', () => {
+    expect(
+      isSharedGraph(shared, [
+        { id: 3, type: 'KSampler' },
+        { id: 9, type: 'PreviewImage' }
+      ])
+    ).toBe(false)
+  })
+
+  it.for([
+    { case: 'no share read', read: undefined },
+    { case: 'a share read with no workflow', read: { share_id: 'x' } },
+    { case: 'a share with no nodes', read: { workflow_json: { nodes: [] } } }
+  ])('refuses $case', ({ read }) => {
+    expect(isSharedGraph(read, [])).toBe(false)
   })
 })

@@ -15,8 +15,9 @@ const USAGE = `Usage:
 
 Opens <Cloud URL>/?share=<share id>&preview=1 as a signed-out visitor, once at
 1440x900 and once on a 390x844 phone, waits until the graph and its pictures are
-drawn, and writes <folder>/desktop.html and <folder>/phone.html. The Cloud
-frontend serves them at /snapshots/<share id>/desktop.html and phone.html from
+drawn, and writes <folder>/desktop.html and <folder>/phone.html. It writes
+nothing when either page did not load the share's own graph. The Cloud frontend
+serves them at /snapshots/<share id>/desktop.html and phone.html from
 snapshots/<share id>/ in its bucket.
 
 --upload copies both files to gs://<frontend bucket>/snapshots/<share id>/ with
@@ -473,6 +474,65 @@ export function buildSnapshotHtml(captured: CapturedDocument): string {
   ].join('')
 }
 
+function workflowNodes(shared: unknown): unknown {
+  if (typeof shared !== 'object' || shared === null) return undefined
+  if (!('workflow_json' in shared)) return undefined
+  const workflow = shared.workflow_json
+  if (typeof workflow !== 'object' || workflow === null) return undefined
+  return 'nodes' in workflow ? workflow.nodes : undefined
+}
+
+function nodeKeys(nodes: unknown): string[] {
+  if (!Array.isArray(nodes)) return []
+  return nodes
+    .flatMap((node: unknown) => {
+      if (typeof node !== 'object' || node === null) return []
+      if (!('id' in node) || !('type' in node)) return []
+      const { id, type } = node
+      if (typeof type !== 'string') return []
+      if (typeof id !== 'number' && typeof id !== 'string') return []
+      return [`${id}:${type}`]
+    })
+    .sort()
+}
+
+export function isSharedGraph(shared: unknown, loadedNodes: unknown): boolean {
+  const expected = nodeKeys(workflowNodes(shared))
+  const loaded = nodeKeys(loadedNodes)
+  return (
+    expected.length > 0 &&
+    expected.length === loaded.length &&
+    expected.every((key, index) => key === loaded[index])
+  )
+}
+
+function recordShareReads(page: Page, shareId: string): Promise<unknown>[] {
+  const path = `/api/signed_out/shares/${shareId}`
+  const reads: Promise<unknown>[] = []
+  page.on('response', (response) => {
+    if (!response.ok() || new URL(response.url()).pathname !== path) return
+    reads.push(response.json().catch(() => undefined))
+  })
+  return reads
+}
+
+async function confirmSharedGraph(
+  page: Page,
+  reads: Promise<unknown>[],
+  label: string
+) {
+  const shared = (await Promise.all(reads)).find((read) => read !== undefined)
+  if (shared === undefined)
+    throw new Error(`${label}: the server never admitted the share`)
+  const loaded: unknown = await page.evaluate(
+    '(window.app?.graph?.nodes ?? []).map((node) => ({ id: node.id, type: node.type }))'
+  )
+  if (!isSharedGraph(shared, loaded))
+    throw new Error(
+      `${label}: the page did not load the share's own graph, so nothing was saved`
+    )
+}
+
 async function waitUntilSettled(page: Page) {
   const start = Date.now()
   let quietSince = start
@@ -582,6 +642,7 @@ async function captureSize(
       route.fulfill({ status: 404, body: '' })
     )
     const page = context.pages()[0] ?? (await context.newPage())
+    const shareReads = recordShareReads(page, options.shareId)
     const url = new URL(options.baseUrl)
     url.searchParams.set('share', options.shareId)
     url.searchParams.set('preview', '1')
@@ -591,13 +652,7 @@ async function captureSize(
       undefined,
       { timeout: LOAD_TIMEOUT_MS }
     )
-    const signedOutView = page
-      .getByTestId('signed-out-preview-banner')
-      .or(page.getByTestId('linear-mobile'))
-    if (!(await signedOutView.first().isVisible()))
-      throw new Error(
-        `${size.name}: the share did not open in the signed-out view`
-      )
+    await confirmSharedGraph(page, shareReads, size.name)
     if (!size.mobile) await page.mouse.move(size.width - 2, size.height - 2)
     await waitUntilSettled(page)
     await page.evaluate('globalThis.__name ??= (target) => target')
@@ -644,19 +699,23 @@ async function main() {
   const browser = options.profile
     ? undefined
     : await chromium.launch({ headless: true })
-  const paths: string[] = []
+  const pages: { path: string; html: string }[] = []
   try {
-    for (const size of SIZES) {
-      const html = await captureSize(options, size, browser)
-      const path = join(options.outDir, `${size.name}.html`)
-      await writeFile(path, html)
-      paths.push(path)
-      process.stdout.write(
-        `${path}: ${Buffer.byteLength(html)} bytes, ${gzipSync(html).length} gzipped\n`
-      )
-    }
+    for (const size of SIZES)
+      pages.push({
+        path: join(options.outDir, `${size.name}.html`),
+        html: await captureSize(options, size, browser)
+      })
   } finally {
     await browser?.close()
+  }
+  const paths: string[] = []
+  for (const { path, html } of pages) {
+    await writeFile(path, html)
+    paths.push(path)
+    process.stdout.write(
+      `${path}: ${Buffer.byteLength(html)} bytes, ${gzipSync(html).length} gzipped\n`
+    )
   }
   if (!options.upload) return
   for (const path of paths) await upload(path, options.upload, options.shareId)
