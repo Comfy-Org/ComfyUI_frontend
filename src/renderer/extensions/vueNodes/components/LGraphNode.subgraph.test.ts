@@ -23,6 +23,7 @@ import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 const SUBGRAPH_ID = '00000000-0000-4000-8000-000000000002'
 const mockApp: {
   rootGraph?: Partial<LGraph>
+  rootGraphOrUndefined?: Partial<LGraph>
   nodeOutputs: Record<string, never>
   nodePreviewImages: Record<string, never>
 } = vi.hoisted(() => ({ nodeOutputs: {}, nodePreviewImages: {} }))
@@ -59,11 +60,12 @@ describe('Vue Node - Subgraph Functionality', () => {
 
   // Helper to setup common mocks
   const setupMocks = async (isSubgraph = true, hasGraph = true) => {
-    if (hasGraph) mockApp.rootGraph = rootGraph
-    else mockApp.rootGraph = undefined
+    mockApp.rootGraph = hasGraph ? rootGraph : undefined
+    mockApp.rootGraphOrUndefined = mockApp.rootGraph
 
     vi.mocked(getNodeByLocatorId).mockReturnValue({
-      isSubgraphNode: (): this is SubgraphNode => isSubgraph
+      isSubgraphNode: (): this is SubgraphNode => isSubgraph,
+      computeSize: (): [number, number] => [140, 26]
     } as LGLGraphNode)
   }
 

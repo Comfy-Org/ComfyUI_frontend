@@ -3,12 +3,17 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import {
+  mockDeprecatedNodeReplacements,
   mockDynamicInputReplacements,
   mockNodeReplacements,
   mockNodeReplacementsSingle
 } from '@e2e/fixtures/data/nodeReplacements'
-import { loadWorkflowAndOpenErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
+  loadWorkflowAndOpenErrorsTab,
+  openErrorsTab
+} from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import {
+  getDeprecatedNodesGroup,
   getSwapNodesGroup,
   setupNodeReplacement
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
@@ -97,6 +102,39 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
     })
   })
 
+  test.describe('Deprecated node replacement', () => {
+    test.beforeEach(async ({ comfyPage }) => {
+      await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
+      await comfyPage.workflow.loadWorkflow('nodes/deprecated_image_batch')
+    })
+
+    test('Offers installed deprecated nodes for replacement without reporting an error', async ({
+      comfyPage
+    }) => {
+      await expect(
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+      ).toBeHidden()
+      await openErrorsTab(comfyPage)
+
+      const deprecatedGroup = getDeprecatedNodesGroup(comfyPage.page)
+      await expect(deprecatedGroup).toContainText('ImageBatch')
+      await deprecatedGroup
+        .getByRole('button', { name: 'Replace All', exact: true })
+        .click()
+      await expect(deprecatedGroup).toBeHidden()
+
+      const prompt = await comfyPage.workflow.getExportedWorkflow({ api: true })
+      expect(prompt['2']).toMatchObject({
+        class_type: 'BatchImagesNode',
+        inputs: { 'images.image0': ['1', 0], 'images.image1': ['6', 0] }
+      })
+      expect(prompt['4']).toMatchObject({
+        class_type: 'SaveImage',
+        inputs: { images: ['2', 0] }
+      })
+    })
+  })
+
   for (const mode of renderModes) {
     test.describe(
       `(${mode.name})`,
@@ -164,6 +202,9 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
           test('Replace Node replaces a single group in-place', async ({
             comfyPage
           }) => {
+            const before = await comfyPage.canvasOps.getNodeGeometry(
+              toNodeId(1)
+            )
             const swapGroup = getSwapNodesGroup(comfyPage.page)
             await swapGroup
               .getByRole('button', { name: /replace node/i })
@@ -185,6 +226,8 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
               ksampler?.id,
               'Replaced node should keep the original id'
             ).toBe(1)
+            expect(ksampler?.pos).toEqual(before.pos)
+            expect(ksampler?.size).toEqual(before.size)
 
             const linkFromReplacedToDecode = workflow.links?.find(
               (l) => l[1] === 1 && l[3] === 2

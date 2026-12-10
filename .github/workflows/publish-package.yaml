@@ -17,6 +17,10 @@ on:
         required: true
         default: next
         type: string
+      sha:
+        description: 'Commit on main to publish (defaults to the dispatched ref)'
+        required: false
+        type: string
   workflow_call:
     inputs:
       package:
@@ -29,9 +33,7 @@ on:
         required: false
         type: string
         default: next
-      # Only an in-repo caller sets this. The dispatch path has no ref input
-      # on purpose: it publishes the ref it was dispatched on, so nobody who
-      # can press the button hands NPM_TOKEN an arbitrary commit.
+      # Only an in-repo caller sets this.
       ref:
         required: false
         type: string
@@ -41,9 +43,6 @@ on:
           'true' when this run uploaded a tarball, 'false' when the version
           was already on npm and the publish step was skipped.
         value: ${{ jobs.publish_package.outputs.published }}
-    secrets:
-      NPM_TOKEN:
-        required: true
 
 concurrency:
   group: publish-package-${{ inputs.package }}
@@ -87,10 +86,25 @@ jobs:
         id: resolve_ref
         env:
           REF: ${{ inputs.ref }}
+          SHA: ${{ inputs.sha }}
           DEFAULT_REF: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
+          if [ -n "$SHA" ]; then
+            if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error title=Invalid sha::'$SHA' is not a full commit SHA." >&2
+              exit 1
+            fi
+            STATUS=$(gh api "repos/$REPO/compare/$SHA...main" --jq .status)
+            if [ "$STATUS" != identical ] && [ "$STATUS" != ahead ]; then
+              echo "::error title=Commit not on main::$SHA is not on main ($STATUS)." >&2
+              exit 1
+            fi
+            REF="$SHA"
+          fi
           if [ -z "$REF" ]; then
             REF="$DEFAULT_REF"
           fi
@@ -114,8 +128,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          cache: 'pnpm'
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
@@ -170,6 +183,27 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Wait for workspace dependencies on npm
+        env:
+          DIRECTORY: ${{ steps.resolve.outputs.directory }}
+          NAME: ${{ steps.pkg.outputs.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEPS=$(jq -r '[.dependencies // {}, .peerDependencies // {}] | add | to_entries[] | select(.value | startswith("workspace:")) | .key' "$DIRECTORY/package.json")
+          for DEP in $DEPS; do
+            DEP_VERSION=$(jq -r .version "packages/${DEP#@comfyorg/}/package.json")
+            for _ in $(seq 1 60); do
+              if [ -n "$(npm view "$DEP@$DEP_VERSION" version 2>/dev/null || true)" ]; then
+                echo "$DEP@$DEP_VERSION is on npm."
+                continue 2
+              fi
+              sleep 30
+            done
+            echo "::error title=Dependency not published::$DEP@$DEP_VERSION is not on npm after 30 minutes; not publishing $NAME."
+            exit 1
+          done
+
       - name: Build package
         env:
           NAME: ${{ steps.pkg.outputs.name }}
@@ -209,12 +243,23 @@ jobs:
           NAME: ${{ steps.pkg.outputs.name }}
           VERSION: ${{ steps.pkg.outputs.version }}
           DIST_TAG: ${{ inputs.dist_tag }}
-        run: pnpm exec tsx scripts/cicd/resolve-npm-dist-tag.ts
+        run: pnpm exec tsx "$(git ls-files -- tools/ci/src/cicd/resolve-npm-dist-tag.ts scripts/cicd/resolve-npm-dist-tag.ts)"
+
+      - name: Pack package
+        if: steps.check_npm.outputs.exists == 'false'
+        working-directory: ${{ steps.resolve.outputs.directory }}
+        run: pnpm pack --ignore-scripts --out "$RUNNER_TEMP/package.tgz"
+
+      - name: Set up Node.js for npm Trusted Publishing
+        if: steps.check_npm.outputs.exists == 'false'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Publish package
         if: steps.check_npm.outputs.exists == 'false'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DIST_TAG: ${{ steps.dist_tag.outputs.tag }}
-        run: pnpm publish --access public --tag "$DIST_TAG" --no-git-checks --ignore-scripts --provenance
-        working-directory: ${{ steps.resolve.outputs.directory }}
+        run: npm publish "$RUNNER_TEMP/package.tgz" --access public --tag "$DIST_TAG" --ignore-scripts --loglevel=verbose

@@ -10,13 +10,15 @@
       />
       <CollapseToggleButton
         v-model="isAllCollapsed"
+        :expand-label="$t('g.expandAll')"
+        :collapse-label="$t('g.collapseAll')"
         :show="!isSearching && allErrorGroups.length > 1"
       />
     </div>
 
     <div class="min-w-0 flex-1 overflow-y-auto bg-background p-3">
       <div
-        v-if="filteredGroups.length === 0"
+        v-if="hasNoResults"
         role="status"
         class="px-1 pt-5 pb-15 text-center text-sm text-muted-foreground"
       >
@@ -27,10 +29,13 @@
         }}
       </div>
 
-      <div v-else class="overflow-hidden rounded-lg border border-secondary">
+      <div
+        v-else-if="filteredGroups.length > 0"
+        class="overflow-hidden rounded-lg border border-secondary"
+      >
         <!-- Errors summary hero -->
         <div data-testid="errors-summary-hero" class="bg-foreground/5">
-          <div role="status" class="flex items-center gap-2 p-2">
+          <div role="status" class="flex flex-col gap-1 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
               {{
                 t('rightSidePanel.severityCountsStatus', {
@@ -39,29 +44,67 @@
                 })
               }}
             </span>
-            <span
-              :class="
-                cn(
-                  'flex h-12 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
-                  hero.countClass
-                )
-              "
-            >
-              {{ hero.count }}
-            </span>
-            <span aria-hidden="true" class="h-9 w-px shrink-0 bg-border" />
-            <div class="flex min-w-0 flex-1 flex-col gap-1 px-2 text-xs/tight">
-              <span class="font-semibold">
+            <div class="flex items-center gap-2">
+              <span
+                :class="
+                  cn(
+                    'flex h-9 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
+                    hero.countClass
+                  )
+                "
+              >
+                {{ hero.count }}
+              </span>
+              <span aria-hidden="true" class="h-6 w-px shrink-0 bg-border" />
+              <span
+                data-testid="errors-summary-title"
+                class="min-w-0 flex-1 px-1 text-xs/tight font-semibold"
+              >
                 {{ hero.title }}
               </span>
-              <span class="text-muted-foreground">
-                {{ hero.description }}
-              </span>
+              <Button
+                v-if="canAskAgent && !showsCustomDeploymentActions"
+                variant="outline"
+                size="sm"
+                class="shrink-0"
+                data-testid="error-card-ask-agent"
+                :aria-label="askAgentLabel"
+                @click="handleAskAgent"
+              >
+                {{ t('rightSidePanel.askAgent') }}
+              </Button>
             </div>
+            <p
+              data-testid="errors-summary-description"
+              class="m-0 text-xs/tight text-pretty text-muted-foreground"
+            >
+              {{ hero.description }}
+            </p>
+          </div>
+          <div
+            v-if="showsCustomDeploymentActions"
+            data-testid="errors-summary-custom-deployment"
+            class="flex flex-wrap items-center gap-2 px-2 pb-2"
+          >
+            <RunningBuildLink
+              v-if="firstBuild"
+              :build="firstBuild"
+              surface="errors-summary"
+              class="w-auto min-w-0 flex-1"
+            />
+            <Button
+              v-else
+              variant="inverted"
+              size="md"
+              class="flex-1"
+              @click="customDeploymentSetup?.setUp()"
+            >
+              {{ t('rightSidePanel.setUpCustomDeployment') }}
+            </Button>
             <Button
               v-if="canAskAgent"
               variant="outline"
-              size="sm"
+              size="md"
               class="shrink-0"
               data-testid="error-card-ask-agent"
               :aria-label="askAgentLabel"
@@ -402,6 +445,14 @@
           </ErrorCardSection>
         </TransitionGroup>
       </div>
+
+      <DeprecatedNodesSection
+        :groups="deprecatedNodeGroups"
+        :highlighted-node-ids="selectionMatchedAssetNodeIds"
+        :collapse="isSectionCollapsed(DEPRECATED_NODES_KEY)"
+        @update:collapse="setSectionCollapsed(DEPRECATED_NODES_KEY, $event)"
+        @locate-node="handleLocateAssetNode"
+      />
     </div>
   </div>
 </template>
@@ -421,10 +472,10 @@ import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
+import { useErrorsTabRequestStore } from './errorsTabRequestStore'
 import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
 
-import CollapseToggleButton from '@/components/rightSidePanel/layout/CollapseToggleButton.vue'
+import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
 import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import ErrorCardSection from './ErrorCardSection.vue'
@@ -432,6 +483,7 @@ import ErrorNodeCard from './ErrorNodeCard.vue'
 import LocateNodeButton from './LocateNodeButton.vue'
 import MissingNodeCard from './MissingNodeCard.vue'
 import SwapNodesCard from '@/platform/workflowErrors/nodeReplacement/components/SwapNodesCard.vue'
+import DeprecatedNodesSection from '@/platform/workflowErrors/nodeReplacement/components/DeprecatedNodesSection.vue'
 import MissingModelCard from '@/platform/workflowErrors/missingModel/components/MissingModelCard.vue'
 import MissingMediaCard from '@/platform/workflowErrors/missingMedia/components/MissingMediaCard.vue'
 import { isCloud } from '@/platform/distribution/types'
@@ -440,14 +492,23 @@ import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
-import { useBootDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
+import RunningBuildLink from './RunningBuildLink.vue'
+import { useBuildInstall } from './useBuildInstall'
+import { useRunningBuild } from './useRunningBuild'
+import {
+  useBootBuildName,
+  useBootDeploymentLabel
+} from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCustomDeploymentSetup'
 import {
   buildAllErrorContext,
   buildGroupErrorContext
 } from './buildAgentErrorContext'
 import { useErrorGroups } from './useErrorGroups'
 import type { SwapNodeGroup } from './useErrorGroups'
+import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
+
 import type { ErrorGroup, ErrorGroupSeverity } from './types'
 import { isExecutionItemListGroup } from './executionItemList'
 import { selectionEmphasisClass } from './selectionEmphasis'
@@ -506,7 +567,7 @@ const SEVERITY_CHIP_CLASS = {
 
 const { t } = useI18n()
 const { copyToClipboard } = useCopyToClipboard()
-const rightSidePanelStore = useRightSidePanelStore()
+const errorsTabRequestStore = useErrorsTabRequestStore()
 const missingModelStore = useMissingModelStore()
 const manager = useWorkflowErrorManager()
 const { shouldShowManagerButtons, shouldShowInstallButton } =
@@ -516,6 +577,7 @@ const { missingNodePacks } = manager.useMissingNodes()
 const { isInstalling: isInstallingAll, installAllPacks: installAll } =
   manager.usePackInstall(() => missingNodePacks.value)
 const { replaceGroup, replaceAllGroups } = useNodeReplacement()
+const DEPRECATED_NODES_KEY = 'deprecated_nodes'
 const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 
 const searchQuery = ref('')
@@ -588,6 +650,7 @@ const {
   missingModelGroups,
   missingMediaGroups,
   swapNodeGroups,
+  deprecatedNodeGroups,
   hasSelection,
   selectedNodeCount,
   selectedNodeTitle,
@@ -597,6 +660,11 @@ const {
   selectionErrorCount,
   errorNodeCount
 } = useErrorGroups(searchQuery, () => selectedItems)
+
+const hasNoResults = computed(
+  () =>
+    filteredGroups.value.length === 0 && deprecatedNodeGroups.value.length === 0
+)
 
 const errorCount = computed(() =>
   filteredGroups.value
@@ -620,6 +688,7 @@ const { bootDeployment, changeSinceBoot } = storeToRefs(
   useDeploymentPickStore()
 )
 const bootDeploymentLabel = useBootDeploymentLabel()
+const bootBuildName = useBootBuildName()
 const runsOnDeployment = computed(() => isCloud && !!bootDeployment.value)
 const buildDeployment = computed(() => {
   if (!runsOnDeployment.value || !bootDeployment.value) return undefined
@@ -635,6 +704,42 @@ const buildFixesAllSetup = computed(
     filteredGroups.value.every(
       (group) =>
         group.severity !== 'missing' || BUILD_FIXABLE_TYPES.has(group.type)
+    )
+)
+
+const { installsModelsInFrame } = useBuildInstall(
+  missingPackGroups,
+  missingModelGroups
+)
+
+const customDeploymentSetup = isCloud ? useCustomDeploymentSetup() : null
+const offersCustomDeployment = computed(
+  () =>
+    (customDeploymentSetup?.offered.value ?? false) &&
+    filteredGroups.value.some((group) => group.type === 'missing_node')
+)
+const runningFirstBuild = useRunningBuild(
+  (build, followed) =>
+    isCloud &&
+    bootDeployment.value === null &&
+    build.kind === 'new' &&
+    !build.adopted &&
+    (followed || build.deploymentId !== '')
+)
+const firstBuild = computed(() =>
+  filteredGroups.value.some((group) => group.type === 'missing_node')
+    ? runningFirstBuild.value
+    : null
+)
+const showsCustomDeploymentActions = computed(
+  () => offersCustomDeployment.value || firstBuild.value !== null
+)
+const customDeploymentFixesAllSetup = computed(
+  () =>
+    offersCustomDeployment.value &&
+    (customDeploymentSetup?.coversEveryMissingNode.value ?? false) &&
+    allErrorGroups.value.every(
+      (group) => group.severity !== 'missing' || group.type === 'missing_node'
     )
 )
 
@@ -755,6 +860,36 @@ watch(selectionEmphasisSignature, () => {
   if (selectionHasHiddenSeverity) severityFilter.value = null
 })
 
+function setupDescription(): string {
+  if (buildFixesAllSetup.value && installsModelsInFrame.value)
+    return bootBuildName.value
+      ? t(
+          'rightSidePanel.addModelsToBuild',
+          { build: bootBuildName.value },
+          { escapeParameter: false }
+        )
+      : t(
+          'rightSidePanel.addModelsToDeploymentBuild',
+          { deployment: bootDeploymentLabel.value },
+          { escapeParameter: false }
+        )
+  if (buildFixesAllSetup.value && bootBuildName.value)
+    return t(
+      'rightSidePanel.addToBuild',
+      { build: bootBuildName.value },
+      { escapeParameter: false }
+    )
+  if (buildFixesAllSetup.value)
+    return t(
+      'rightSidePanel.addToDeploymentBuild',
+      { deployment: bootDeploymentLabel.value },
+      { escapeParameter: false }
+    )
+  if (customDeploymentFixesAllSetup.value)
+    return t('rightSidePanel.cloudLacksCustomNodes')
+  return t('rightSidePanel.finishSetupBeforeRun')
+}
+
 const hero = computed(() => {
   if (hasMixedSeverity.value) {
     const total = errorCount.value + missingCount.value
@@ -770,13 +905,7 @@ const hero = computed(() => {
       count: missingCount.value,
       countClass: 'text-warning',
       title: t('rightSidePanel.setupRequired'),
-      description: buildFixesAllSetup.value
-        ? t(
-            'rightSidePanel.addToDeploymentBuild',
-            { deployment: bootDeploymentLabel.value },
-            { escapeParameter: false }
-          )
-        : t('rightSidePanel.finishSetupBeforeRun')
+      description: setupDescription()
     }
   }
   return {
@@ -918,14 +1047,8 @@ function setSectionCollapsed(groupKey: string, collapsed: boolean) {
   collapseState[groupKey] = collapsed
 }
 
-/**
- * When an external trigger (e.g. "See Error" button in SectionWidgets)
- * sets focusedErrorNodeId, expand only the group containing the target
- * node and collapse all others so the user sees the relevant errors
- * immediately.
- */
 watch(
-  () => rightSidePanelStore.focusedErrorNodeId,
+  () => errorsTabRequestStore.focusedNodeId,
   (graphNodeId) => {
     if (!graphNodeId) return
     const prefix = `${graphNodeId}:`
@@ -939,7 +1062,7 @@ watch(
       )
       setSectionCollapsed(group.groupKey, !hasMatch)
     }
-    rightSidePanelStore.focusedErrorNodeId = null
+    errorsTabRequestStore.clearFocusedNode()
   },
   { immediate: true }
 )
@@ -964,11 +1087,11 @@ function openClosedErrorDetails(groupKeys: readonly string[]) {
 }
 
 watch(
-  () => rightSidePanelStore.errorDetailsRequest,
+  () => errorsTabRequestStore.detailsRequest,
   (request) => {
     if (!request) return
     openClosedErrorDetails(request)
-    rightSidePanelStore.errorDetailsRequest = null
+    errorsTabRequestStore.clearDetailsRequest()
   },
   { immediate: true }
 )
@@ -1027,12 +1150,23 @@ watch(
   { immediate: true }
 )
 
+function cardsOf(groups: readonly ErrorGroup[]) {
+  return groups.flatMap((group) =>
+    group.type === 'execution' ? group.cards : []
+  )
+}
+
+function reportFor(groups: readonly ErrorGroup[]) {
+  return { report: () => buildErrorReportForHandoff(cardsOf(groups)) }
+}
+
 function handleAskAgent() {
   const groups = filteredGroups.value
   if (groups.length === 0) return
   if (groups.length === 1) {
     askAgentAboutIssues(
-      buildGroupErrorContext(groups[0], missingGroupContext.value)
+      buildGroupErrorContext(groups[0], missingGroupContext.value),
+      reportFor(groups)
     )
     return
   }
@@ -1040,13 +1174,14 @@ function handleAskAgent() {
     buildAllErrorContext(groups, missingGroupContext.value, {
       label: hero.value.title,
       scope: 'card'
-    })
+    }),
+    reportFor(groups)
   )
 }
 
 function askAboutAllIssues() {
   if (allIssuesContext.value.count === 0) return
-  askAgentAboutIssues(allIssuesContext.value)
+  askAgentAboutIssues(allIssuesContext.value, reportFor(allErrorGroups.value))
 }
 
 defineExpose({ askAboutAllIssues })

@@ -83,25 +83,68 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       // Search first to keep the result set under the 64-item cap.
       await searchBoxV2.input.fill('Load')
       await expect(searchBoxV2.results.first()).toBeVisible()
-      const unfilteredCount = await searchBoxV2.results.count()
+      const unfilteredCount = await searchBoxV2.getOptionCount()
 
       await test.step('Apply Input/MODEL filter', async () => {
         await searchBoxV2.applyTypeFilter('input', 'MODEL')
         await expect(searchBoxV2.filterChips).toHaveCount(1)
         await expect
-          .poll(() => searchBoxV2.results.count())
+          .poll(() => searchBoxV2.getOptionCount())
           .not.toBe(unfilteredCount)
       })
 
       await test.step('Remove the filter chip', async () => {
         await searchBoxV2.removeFilterChip()
         await expect(searchBoxV2.filterChips).toHaveCount(0)
-        await expect(searchBoxV2.results).toHaveCount(unfilteredCount)
+        await expect
+          .poll(() => searchBoxV2.getOptionCount())
+          .toBe(unfilteredCount)
       })
     })
   })
 
   test.describe('Link release', () => {
+    test('Keyboard selection places the ghost at the wire drop without further pointer movement', async ({
+      comfyPage
+    }) => {
+      const { page, searchBoxV2 } = comfyPage
+      await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
+      const sampler = await comfyPage.nodeOps.getNodeRefById(3)
+      const output = await sampler.getOutput(0)
+      const dropPosition = { x: 600, y: 350 }
+
+      await test.step('Drop a wire and select using only the keyboard', async () => {
+        await comfyPage.canvasOps.dragAndDrop(
+          await output.getPosition(),
+          dropPosition
+        )
+        await expect(searchBoxV2.input).toBeVisible()
+        await searchBoxV2.input.pressSequentially('VAE Decode')
+        await expect(searchBoxV2.results.first()).toContainText('VAE Decode')
+        await searchBoxV2.input.press('Enter')
+        await expect(searchBoxV2.dialog).toBeHidden()
+      })
+
+      await test.step('The ghost starts beneath the release point', async () => {
+        await expect
+          .poll(() =>
+            page.evaluate((position) => {
+              const app = window.app!
+              const node = app.graph.nodes.find(
+                ({ id }) => id === app.canvas.state.ghostNodeId
+              )
+              if (!node) return Infinity
+              const [x, y] = app.canvasPosToClientPos([
+                node.pos[0] + node.size[0] / 2,
+                node.pos[1] - 10
+              ])
+              return Math.hypot(x - position.x, y - position.y)
+            }, dropPosition)
+          )
+          .toBeLessThan(2)
+      })
+    })
+
     test('Link release opens search with pre-applied type filter', async ({
       comfyPage
     }) => {
@@ -156,12 +199,12 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
 
       await searchBoxV2.input.fill('Load')
       await expect(searchBoxV2.results.first()).toBeVisible()
-      const unfilteredCount = await searchBoxV2.results.count()
+      const unfilteredCount = await searchBoxV2.getOptionCount()
 
       await searchBoxV2.applyTypeFilter('output', 'IMAGE')
       await expect(searchBoxV2.filterChips).toHaveCount(1)
       await expect
-        .poll(() => searchBoxV2.results.count())
+        .poll(() => searchBoxV2.getOptionCount())
         .not.toBe(unfilteredCount)
     })
 
@@ -175,12 +218,12 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await searchBoxV2.applyTypeFilter('input', 'MODEL')
       await expect(searchBoxV2.filterChips).toHaveCount(1)
       await expect(searchBoxV2.results.first()).toBeVisible()
-      const singleFilterCount = await searchBoxV2.results.count()
+      const singleFilterCount = await searchBoxV2.getOptionCount()
 
       await searchBoxV2.applyTypeFilter('output', 'LATENT')
       await expect(searchBoxV2.filterChips).toHaveCount(2)
       await expect
-        .poll(() => searchBoxV2.results.count())
+        .poll(() => searchBoxV2.getOptionCount())
         .toBeLessThan(singleFilterCount)
     })
 
@@ -192,13 +235,13 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await searchBoxV2.open()
       await searchBoxV2.input.fill('Sampler')
       await expect(searchBoxV2.results.first()).toBeVisible()
-      const unfilteredCount = await searchBoxV2.results.count()
+      const unfilteredCount = await searchBoxV2.getOptionCount()
 
       await searchBoxV2.rootCategoryButton('comfy').click()
       await expect
-        .poll(() => searchBoxV2.results.count())
+        .poll(() => searchBoxV2.getOptionCount())
         .toBeLessThan(unfilteredCount)
-      await expect.poll(() => searchBoxV2.results.count()).toBeGreaterThan(0)
+      await expect.poll(() => searchBoxV2.getOptionCount()).toBeGreaterThan(0)
     })
 
     test('Root filter + category selection', async ({ comfyPage }) => {
@@ -208,12 +251,12 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
 
       await searchBoxV2.rootCategoryButton('comfy').click()
       await expect(searchBoxV2.results.first()).toBeVisible()
-      const comfyCount = await searchBoxV2.results.count()
+      const comfyCount = await searchBoxV2.getOptionCount()
 
       // Under root filter, categories are prefixed (e.g. comfy/model).
       await searchBoxV2.categoryButton('comfy/model').click()
       await expect
-        .poll(() => searchBoxV2.results.count())
+        .poll(() => searchBoxV2.getOptionCount())
         .toBeLessThan(comfyCount)
     })
   })
@@ -247,14 +290,14 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await searchBoxV2.categoryButton('model').click()
       await searchBoxV2.categoryButton('model/sampling').click()
       await expect(searchBoxV2.results.first()).toBeVisible()
-      const parentCount = await searchBoxV2.results.count()
+      const parentCount = await searchBoxV2.getOptionCount()
 
       const subcategory = searchBoxV2.categoryButton('model/sampling/custom')
       await expect(subcategory).toBeVisible()
       await subcategory.click()
 
       await expect
-        .poll(() => searchBoxV2.results.count())
+        .poll(() => searchBoxV2.getOptionCount())
         .toBeLessThan(parentCount)
     })
 
@@ -263,16 +306,16 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
 
       await searchBoxV2.open()
       await expect(searchBoxV2.results.first()).toBeVisible()
-      const defaultCount = await searchBoxV2.results.count()
+      const defaultCount = await searchBoxV2.getOptionCount()
 
       await searchBoxV2.categoryButton('model').click()
       await searchBoxV2.categoryButton('model/sampling').click()
       await expect
-        .poll(() => searchBoxV2.results.count())
+        .poll(() => searchBoxV2.getOptionCount())
         .not.toBe(defaultCount)
 
       await searchBoxV2.categoryButton('most-relevant').click()
-      await expect(searchBoxV2.results).toHaveCount(defaultCount)
+      await expect.poll(() => searchBoxV2.getOptionCount()).toBe(defaultCount)
     })
 
     test(
@@ -309,9 +352,8 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
         )
         await expect(blueprintsChip).toBeVisible()
         await blueprintsChip.click()
+        await searchBoxV2.input.fill(blueprintName)
 
-        // Blueprints persist across tests on the same worker; filter by the
-        // unique name we just published rather than asserting the full list.
         await expect(
           searchBoxV2.results.filter({ hasText: blueprintName })
         ).toHaveCount(1)
@@ -322,7 +364,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
   test.describe('Search behavior', () => {
     test('Search narrows results progressively', async ({ comfyPage }) => {
       const { searchBoxV2 } = comfyPage
-      const getCount = () => searchBoxV2.results.count()
+      const getCount = () => searchBoxV2.getOptionCount()
 
       await searchBoxV2.open()
 

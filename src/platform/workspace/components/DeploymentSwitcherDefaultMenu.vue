@@ -33,9 +33,9 @@
       :align-offset="-5"
       :class="cn(switcherMenuWidthClass, switcherMenuMotionClass)"
     >
-      <DropdownMenuLabel class="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">
+      <MenuLabel class="px-2 pt-1.5 pb-1">
         {{ $t('deploymentSwitcher.membersStartOn') }}
-      </DropdownMenuLabel>
+      </MenuLabel>
       <DropdownMenuRadioGroup :model-value="checkedValue">
         <DeploymentSwitcherRow
           v-for="row in rows"
@@ -57,10 +57,11 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import { storeToRefs } from 'pinia'
-import { DropdownMenuLabel, DropdownMenuRadioGroup } from 'reka-ui'
+import { DropdownMenuRadioGroup } from 'reka-ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
 import MenuSub from '@comfyorg/design-system/menu/MenuSub'
 import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import MenuSubTrigger from '@comfyorg/design-system/menu/MenuSubTrigger'
@@ -77,8 +78,9 @@ import {
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
-const { disabled } = defineProps<{
+const { disabled, clearOnly = false } = defineProps<{
   disabled: boolean
+  clearOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -90,9 +92,18 @@ const { deployments, defaultDeploymentId, goneDefaultDeploymentId } =
   storeToRefs(useDeploymentPickStore())
 const { deploymentRowLabels, defaultTitle } = useDeploymentLabels()
 
+const offeredDeployments = computed(() =>
+  clearOnly
+    ? deployments.value.filter(
+        ({ deployment_id }) => deployment_id === defaultDeploymentId.value
+      )
+    : deployments.value
+)
 const rows = computed(() => [
   deploymentRowLabels(null),
-  ...deployments.value.map((deployment) => deploymentRowLabels(deployment))
+  ...offeredDeployments.value.map((deployment) =>
+    deploymentRowLabels(deployment)
+  )
 ])
 
 const defaultGone = computed(() => goneDefaultDeploymentId.value !== null)

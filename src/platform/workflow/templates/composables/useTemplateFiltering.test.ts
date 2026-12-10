@@ -19,12 +19,18 @@ let defaultRankingStore: ReturnType<typeof useTemplateRankingStore>
 
 let mockSystemStatsStore: ReturnType<typeof useSystemStatsStore>
 
+import {
+  trackSearchQuery,
+  useSearchQueryTracking
+} from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(
   import('@/platform/telemetry/searchQuery/useSearchQueryTracking'),
   () => ({
-    useSearchQueryTracking: vi.fn()
+    useSearchQueryTracking: vi.fn(),
+    trackSearchQuery: vi.fn()
   })
 )
 
@@ -45,7 +51,7 @@ describe('useTemplateFiltering', () => {
       'Comfy.Templates.SelectedRunsOn': [],
       'Comfy.Templates.SortBy': 'newest'
     }
-    vi.mocked(defaultSettingStore.set).mockResolvedValue(undefined)
+    vi.mocked(defaultSettingStore.set).mockResolvedValue({ status: 'saved' })
     vi.mocked(defaultRankingStore.computeDefaultScore).mockImplementation(
       (_date, _rank, usage = 0) => usage
     )
@@ -157,6 +163,185 @@ describe('useTemplateFiltering', () => {
     ])
   })
 
+  it('resets the browse sort to newest', async () => {
+    const { sortBy, resetFilters } = useTemplateFiltering(
+      ref<TemplateInfo[]>([])
+    )
+    sortBy.value = 'popular'
+
+    resetFilters()
+
+    expect(sortBy.value).toBe('newest')
+  })
+
+  it('applies a category sort without persisting it', async () => {
+    const { sortBy, sortSelection, categorySort } = useTemplateFiltering(
+      ref<TemplateInfo[]>([])
+    )
+    sortBy.value = 'newest'
+    await vi.runOnlyPendingTimersAsync()
+    vi.mocked(defaultSettingStore.set).mockClear()
+
+    categorySort.value = 'popular'
+    await nextTick()
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(sortSelection.value).toBe('popular')
+    expect(sortBy.value).toBe('newest')
+    expect(defaultSettingStore.set).not.toHaveBeenCalledWith(
+      'Comfy.Templates.SortBy',
+      expect.anything()
+    )
+
+    categorySort.value = null
+    expect(sortSelection.value).toBe('newest')
+  })
+
+  it('keeps the category sort when filters are reset', async () => {
+    const { sortSelection, categorySort, searchQuery, resetFilters } =
+      useTemplateFiltering(ref<TemplateInfo[]>([]))
+    categorySort.value = 'popular'
+    searchQuery.value = 'flux'
+    await nextTick()
+    sortSelection.value = 'newest'
+
+    resetFilters()
+    await nextTick()
+
+    expect(categorySort.value).toBe('popular')
+    expect(sortSelection.value).toBe('popular')
+  })
+
+  it('clears the category sort when the user picks a sort', () => {
+    const { sortBy, sortSelection, categorySort } = useTemplateFiltering(
+      ref<TemplateInfo[]>([])
+    )
+    categorySort.value = 'popular'
+
+    sortSelection.value = 'alphabetical'
+
+    expect(categorySort.value).toBeNull()
+    expect(sortBy.value).toBe('alphabetical')
+  })
+
+  it('does not track filter changes when returning to the default sort', async () => {
+    const { sortBy } = useTemplateFiltering(ref<TemplateInfo[]>([]))
+    sortBy.value = 'popular'
+    await nextTick()
+    await vi.runOnlyPendingTimersAsync()
+    vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
+
+    sortBy.value = 'newest'
+    await nextTick()
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(useTelemetry()?.trackTemplateFilterChanged).not.toHaveBeenCalled()
+  })
+
+  it('sends a catalog answer with its own inputs and counts', () => {
+    const { reportCatalogAnswer } = useTemplateFiltering(
+      ref<TemplateInfo[]>([])
+    )
+    vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
+
+    reportCatalogAnswer({
+      q: 'flux',
+      models: ['Flux'],
+      tags: [],
+      runsOn: [],
+      sort: 'popular',
+      total: 12,
+      scopeTotal: 741,
+      searchChanged: true
+    })
+
+    expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith(
+      'templates',
+      'flux',
+      12
+    )
+    expect(
+      useTelemetry()?.trackTemplateFilterChanged
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        search_query: 'flux',
+        selected_models: ['Flux'],
+        filtered_count: 12,
+        total_count: 741
+      })
+    )
+  })
+
+  it('sends no search event for a catalog answer to a filter-only change', () => {
+    const { reportCatalogAnswer } = useTemplateFiltering(
+      ref<TemplateInfo[]>([])
+    )
+
+    reportCatalogAnswer({
+      q: 'flux',
+      models: ['Flux'],
+      tags: [],
+      runsOn: [],
+      sort: 'popular',
+      total: 12,
+      scopeTotal: 741,
+      searchChanged: false
+    })
+
+    expect(trackSearchQuery).not.toHaveBeenCalled()
+  })
+
+  it('holds local events while the list is loading, then sends them once with the loaded counts', async () => {
+    const mode = ref<'send' | 'skip' | 'hold'>('hold')
+    const templates = ref<TemplateInfo[]>([])
+    const { selectedModels, searchQuery, flushHeld } = useTemplateFiltering(
+      templates,
+      { telemetryMode: () => mode.value }
+    )
+    const enabled = vi.mocked(useSearchQueryTracking).mock.calls.at(-1)?.[3]
+    vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
+
+    selectedModels.value = ['Flux']
+    searchQuery.value = 'flux'
+    await nextTick()
+    await vi.runOnlyPendingTimersAsync()
+    expect(enabled?.()).toBe(false)
+    expect(useTelemetry()?.trackTemplateFilterChanged).not.toHaveBeenCalled()
+
+    mode.value = 'send'
+    flushHeld()
+    flushHeld()
+
+    expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith(
+      'templates',
+      'flux',
+      0
+    )
+    expect(
+      useTelemetry()?.trackTemplateFilterChanged
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        selected_models: ['Flux'],
+        search_query: 'flux'
+      })
+    )
+  })
+
+  it('sends no local event while the catalog answers', async () => {
+    const { selectedModels, flushHeld } = useTemplateFiltering(
+      ref<TemplateInfo[]>([]),
+      { telemetryMode: () => 'skip' }
+    )
+    vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
+
+    selectedModels.value = ['Flux']
+    await nextTick()
+    await vi.runOnlyPendingTimersAsync()
+    flushHeld()
+
+    expect(useTelemetry()?.trackTemplateFilterChanged).not.toHaveBeenCalled()
+  })
+
   it('supports alphabetical, newest, and size-based sorting options', async () => {
     const templates = ref<TemplateInfo[]>([
       {
@@ -208,14 +393,6 @@ describe('useTemplateFiltering', () => {
       'alpha-starter',
       'beta-pro',
       'zeta-extended'
-    ])
-
-    sortBy.value = 'default'
-    await nextTick()
-    expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'zeta-extended',
-      'alpha-starter',
-      'beta-pro'
     ])
   })
 

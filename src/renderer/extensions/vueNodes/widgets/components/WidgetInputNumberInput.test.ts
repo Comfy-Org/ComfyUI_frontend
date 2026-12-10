@@ -5,10 +5,11 @@ import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 
 import en from '@/locales/en/main.json'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetInputNumberInput from './WidgetInputNumberInput.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { registerTestWidget } from './widgetTestUtils'
 
 const i18n = createI18n({
   legacy: false,
@@ -19,28 +20,23 @@ const i18n = createI18n({
 function createNumberInputWidget(
   value: number = 0,
   type: 'int' | 'float' = 'int',
-  options: SimplifiedWidget['options'] = {},
-  callback?: (value: number) => void
-): SimplifiedWidget<number> {
-  return createMockWidget<number>({
+  options: IWidgetOptions = {}
+): WidgetId {
+  return registerTestWidget({
     value,
     name: 'test_input_number',
     type,
-    options,
-    callback
+    options
   })
 }
 
-function renderComponent(
-  widget: SimplifiedWidget<number>,
-  modelValue: number | undefined
-) {
+function renderComponent(widgetId: WidgetId, modelValue: number | undefined) {
   return render(WidgetInputNumberInput, {
     global: {
       plugins: [i18n]
     },
     props: {
-      widget,
+      widgetId,
       modelValue
     }
   })
@@ -85,6 +81,52 @@ describe('WidgetInputNumberInput Value Binding', () => {
     expect(emitted()['update:modelValue']).toEqual([[123456789]])
   })
 
+  it("accepts the browser locale's decimal comma when the UI is English", async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE'])
+    const user = userEvent.setup()
+    const { emitted } = renderComponent(
+      createNumberInputWidget(0, 'float', { precision: 2 }),
+      0
+    )
+    const input = screen.getByRole('spinbutton')
+
+    await user.clear(input)
+    await user.type(input, '1,25{Enter}')
+
+    expect(emitted()['update:modelValue']).toEqual([[1.25]])
+  })
+
+  it.for([
+    { typed: '1.000', emitted: [[1000]] },
+    { typed: '1.000.000', emitted: [[1000000]] },
+    { typed: '.', emitted: undefined }
+  ])(
+    'commits grouped "$typed" in a German UI as $emitted',
+    async ({ typed, emitted: expected }) => {
+      const user = userEvent.setup()
+      const { emitted } = render(WidgetInputNumberInput, {
+        global: {
+          plugins: [
+            createI18n({ legacy: false, locale: 'de', messages: { de: en } })
+          ]
+        },
+        props: {
+          widgetId: createNumberInputWidget(5, 'int', {
+            useGrouping: true,
+            max: 10_000_000
+          }),
+          modelValue: 5
+        }
+      })
+      const input = screen.getByRole('spinbutton')
+
+      await user.clear(input)
+      await user.type(input, `${typed}{Enter}`)
+
+      expect(emitted()['update:modelValue']).toEqual(expected)
+    }
+  )
+
   it.for([
     { key: 'ArrowUp', expected: '124' },
     { key: 'ArrowDown', expected: '122' },
@@ -112,7 +154,7 @@ describe('WidgetInputNumberInput Value Binding', () => {
       value: 37,
       draft: '1000',
       commitKey: '',
-      expected: '1133'
+      expected: '1020'
     },
     {
       pointer: 'TouchA',
@@ -120,7 +162,7 @@ describe('WidgetInputNumberInput Value Binding', () => {
       value: 37,
       draft: '1000',
       commitKey: '',
-      expected: '1133'
+      expected: '1020'
     },
     {
       pointer: 'TouchA',
@@ -128,7 +170,7 @@ describe('WidgetInputNumberInput Value Binding', () => {
       value: 37,
       draft: '1000',
       commitKey: '{Enter}',
-      expected: '1133'
+      expected: '1020'
     },
     {
       pointer: 'TouchA',
@@ -144,7 +186,7 @@ describe('WidgetInputNumberInput Value Binding', () => {
       value: 18446744073709552000,
       draft: '1000',
       commitKey: '',
-      expected: '1133'
+      expected: '1020'
     }
   ])(
     'blocks $pointer scrubbing of "$draft" from $value until blur (key="$commitKey")',
@@ -155,11 +197,7 @@ describe('WidgetInputNumberInput Value Binding', () => {
         value
       )
       const input = screen.getByRole('spinbutton')
-      const row = screen.getByTestId('widget-number-row')
       const label = screen.getByText('test_input_number')
-      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(0, 0, 300, 24)
-      )
 
       await user.clear(input)
       await user.type(input, `${draft}${commitKey}`)
@@ -289,12 +327,48 @@ describe('WidgetInputNumberInput Value Binding', () => {
     }
   )
 
+  it.for([285, 570])(
+    'scrubs a large seed one step per CSS pixel on a %i px row',
+    async (width) => {
+      const user = userEvent.setup()
+      const seed = 1_000_000_000
+      const { rerender } = renderComponent(
+        registerTestWidget({
+          name: 'seed',
+          type: 'int',
+          value: seed,
+          options: { min: 0, max: 2 ** 64, step2: 1, precision: 0 }
+        }),
+        seed
+      )
+      await rerender({
+        'onUpdate:modelValue': (value: number) =>
+          rerender({ modelValue: value })
+      })
+      const row = screen.getByTestId('widget-number-row')
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, width, 24)
+      )
+
+      await user.pointer([
+        {
+          keys: '[MouseLeft>]',
+          target: row,
+          coords: { clientX: 20, clientY: 10 }
+        },
+        { target: row, coords: { clientX: 70, clientY: 10 } },
+        { keys: '[/MouseLeft]', target: row }
+      ])
+
+      expect(screen.getByRole('spinbutton')).toHaveValue('1000000050')
+    }
+  )
+
   it.for([
     {
       name: 'fragmented',
       start: 37,
       step: 2,
-      width: 300,
       max: 5000,
       moves: [30, 40, 50, 80],
       expected: 157
@@ -303,7 +377,6 @@ describe('WidgetInputNumberInput Value Binding', () => {
       name: 'return to origin',
       start: 37,
       step: 2,
-      width: 300,
       max: 5000,
       moves: [80, 20],
       expected: 37
@@ -312,34 +385,14 @@ describe('WidgetInputNumberInput Value Binding', () => {
       name: 'return after clamping',
       start: 37,
       step: 2,
-      width: 300,
       max: 50,
       moves: [620, 20],
       expected: 37
     },
     {
-      name: 'larger magnitude',
-      start: 3700,
-      step: 2,
-      width: 300,
-      max: 10000,
-      moves: [80],
-      expected: 5180
-    },
-    {
-      name: 'scaled row',
-      start: 3700,
-      step: 2,
-      width: 600,
-      max: 10000,
-      moves: [140],
-      expected: 5180
-    },
-    {
       name: 'zero',
       start: 0,
       step: 2,
-      width: 300,
       max: 5000,
       moves: [80],
       expected: 120
@@ -348,7 +401,6 @@ describe('WidgetInputNumberInput Value Binding', () => {
       name: 'fractional',
       start: -0.75,
       step: 0.05,
-      width: 300,
       max: 5000,
       moves: [80],
       expected: 2.25
@@ -373,7 +425,7 @@ describe('WidgetInputNumberInput Value Binding', () => {
     }
   ])(
     'keeps scrubbing position-based for $name',
-    async ({ start, step, width, max, moves, expected }) => {
+    async ({ start, step, max, moves, expected }) => {
       const user = userEvent.setup()
       await renderControlledComponent(
         createNumberInputWidget(start, 'float', {
@@ -384,9 +436,6 @@ describe('WidgetInputNumberInput Value Binding', () => {
         start
       )
       const row = screen.getByTestId('widget-number-row')
-      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(0, 0, width, 24)
-      )
 
       await user.pointer([
         {

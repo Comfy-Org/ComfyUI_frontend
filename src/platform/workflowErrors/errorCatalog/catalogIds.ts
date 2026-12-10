@@ -14,8 +14,16 @@ export const INVALID_CLIP_INPUT_CATALOG_ID = 'invalid_clip_input'
 export const INVALID_PROMPT_CATALOG_ID = 'invalid_prompt'
 export const INVALID_WORKFLOW_REQUEST_CATALOG_ID = 'invalid_workflow_request'
 export const INSUFFICIENT_CREDITS_CATALOG_ID = 'insufficient_credits'
+export const PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID =
+  'personal_wallet_insufficient_credits'
 export const WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID =
   'workspace_insufficient_credits'
+export const BUDGET_EXCEEDED_CATALOG_ID = 'budget_exceeded'
+export const BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID = 'budget_exceeded_workspace'
+export const BUDGET_EXCEEDED_USER_CATALOG_ID = 'budget_exceeded_user'
+export const BUDGET_EXCEEDED_API_KEY_CATALOG_ID = 'budget_exceeded_apiKey'
+export const BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID =
+  'budget_exceeded_deployment'
 export const SUBSCRIPTION_REQUIRED_CATALOG_ID = 'subscription_required'
 export const SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID =
   'subscription_upgrade_required'

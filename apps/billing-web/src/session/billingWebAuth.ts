@@ -16,7 +16,11 @@ import type { WebSessionMode } from '@comfyorg/account-core/billing'
 
 import type { SignInPort } from '@/auth/useSignInController'
 import { sessionClientPort } from '@/auth/useSignInController'
-import { provideWebSessionCloudRead } from '@/config/checkoutUi'
+import {
+  provideHandoffCheckoutUiRead,
+  provideHandoffTopupHostedMethodsRead,
+  provideWebSessionCloudRead
+} from '@/config/checkoutUi'
 import { CLOUD_BASE_URL } from '@/config/env'
 import { resolveBillingWebIdentity } from '@/config/firebase'
 import { readBillingWebUnifiedWebSession } from '@/config/unifiedWebSession'
@@ -28,12 +32,13 @@ import {
   liveHandoffSession,
   sessionTabStorage
 } from '@/handoff/handoffTab'
-import type { BillingWebSessionPhase } from '@/router'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import type { BillingWebClient } from '@/session/billingWebClient'
 import {
   createBillingWebClient,
   createHandoffBillingClient,
-  createWebSessionBillingClient
+  createWebSessionBillingClient,
+  disposeBillingWebClient
 } from '@/session/billingWebClient'
 import {
   billingWebSessionClient,
@@ -202,6 +207,28 @@ provideWebSessionCloudRead(() => {
       read: (url, init) => unifiedSession().sessionGet(url, init)
     }
   )
+})
+
+provideHandoffCheckoutUiRead(async () => {
+  const client = createModeBillingClient()
+  try {
+    const read = await client.capabilities.read()
+    return read.status === 'ok' ? read.value.billingWebCheckoutUi : undefined
+  } finally {
+    disposeBillingWebClient(client)
+  }
+})
+
+provideHandoffTopupHostedMethodsRead(async () => {
+  const client = createModeBillingClient()
+  try {
+    const read = await client.capabilities.read()
+    return read.status === 'ok'
+      ? read.value.billingWebTopupHostedMethods
+      : undefined
+  } finally {
+    disposeBillingWebClient(client)
+  }
 })
 
 export function createModeBillingClient(): BillingWebClient {

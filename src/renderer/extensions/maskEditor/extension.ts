@@ -1,13 +1,14 @@
 import _ from 'es-toolkit/compat'
 import { once } from 'es-toolkit'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 
-import { app, ComfyApp } from '@/scripts/app'
+import { ComfyApp } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import { useCanvasTransform } from '@comfyorg/mask-editor/useCanvasTransform'
-import { markCoreMediaMenuCallback } from '@/utils/coreMediaMenuActionUtils'
 import { isImageNode } from '@/utils/litegraphUtil'
 import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import type { ComfyExtension } from '@/types/comfy'
@@ -88,7 +89,7 @@ export const maskEditorExtension: ComfyExtension = {
       icon: 'icon-[lucide--pencil]',
       label: 'Open Mask Editor for Selected Node',
       function: () => {
-        const selectedNodes = selectedCanvasNodes(app.canvas)
+        const selectedNodes = selectedCanvasNodes(useApp().canvas)
         if (selectedNodes.length !== 1) return
 
         const [selectedNode] = selectedNodes
@@ -159,13 +160,14 @@ export const maskEditorExtension: ComfyExtension = {
     const original = nodeType.prototype.getExtraMenuOptions
     nodeType.prototype.getExtraMenuOptions = function (canvas, options) {
       const extra = original?.call(this, canvas, options) ?? []
+      if (getNodeMenuSource(canvas)) return extra
       if (ComfyApp.clipspace_return_node || !isImageNode(this)) return extra
 
       options.push({
         content: 'Open in MaskEditor | Image Canvas',
-        callback: markCoreMediaMenuCallback(() => {
+        callback: () => {
           useMaskEditor().openMaskEditor(this)
-        }, 'preview')
+        }
       })
       return extra
     }

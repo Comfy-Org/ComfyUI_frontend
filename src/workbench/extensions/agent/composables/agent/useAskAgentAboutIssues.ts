@@ -6,6 +6,9 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AskAgentOptions } from '@/platform/workflowErrors/askAgentPort'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
 export function useAskAgentAboutIssues() {
   const panelStore = useAgentPanelStore()
@@ -15,32 +18,51 @@ export function useAskAgentAboutIssues() {
   const canAskAgent = computed(() => panelStore.enabled)
 
   async function askAgentAboutIssues(
-    context: AgentErrorContext
+    context: AgentErrorContext,
+    { beforeAttach, report }: AskAgentOptions = {}
   ): Promise<void> {
     if (!panelStore.enabled) return
-    const origin = workflowStore.activeWorkflow
-    const request: AgentErrorContext = {
+    const requestIn = (origin: ComfyWorkflow | null): AgentErrorContext => ({
+      entryPoint: 'workflow_issues',
       ...context,
       workflowName: context.workflowName ?? origin?.filename,
-      workflowPath: origin?.path
-    }
+      workflowPath: origin?.path ?? null
+    })
+    const request = requestIn(workflowStore.activeWorkflow)
 
-    const attach = (): void => {
+    const attachRequest = (attached: AgentErrorContext): void => {
       if (!panelStore.enabled) return
       panelStore.view = { screen: 'chat' }
-      panelStore.open('error_context')
-      if (!origin && workflowStore.activeWorkflow) return
-      panelStore.pendingErrorContext = request
+      panelStore.open(entryPointPanelSource(attached.entryPoint))
+      panelStore.pendingErrorContext = attached
+      panelStore.pendingErrorReport = report ?? null
+    }
+
+    const attach = async (): Promise<void> => {
+      if (!beforeAttach) return attachRequest(request)
+      if (!(await beforeAttach())) return
+      attachRequest(requestIn(workflowStore.activeWorkflow))
+    }
+
+    const attachReportingFailure = (): void => {
+      attach().catch((error: unknown) =>
+        reportError(error, {
+          surface: 'agent',
+          errorType: 'agent_ask_attach_failure'
+        })
+      )
     }
 
     if (panelStore.isVisible) {
-      attach()
+      await attach()
       return
     }
 
     panelStore.suppressRestoredOpen()
     try {
-      await withConsent('button_click', attach)
+      await withConsent('button_click', attachReportingFailure, {
+        errorContext: beforeAttach ? undefined : request
+      })
     } catch (error) {
       reportError(error, {
         surface: 'agent',

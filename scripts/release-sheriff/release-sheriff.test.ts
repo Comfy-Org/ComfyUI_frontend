@@ -10,10 +10,10 @@ import type { PullRequestSummary } from './release-sheriff'
 import {
   assigneeAccepted,
   isSheriffPr,
-  loadSheriffConfig,
-  parseSheriffConfig,
+  loadBackupReviewer,
   planActions,
   runAssignment,
+  selectBackupReviewer,
   singleLine
 } from './release-sheriff'
 
@@ -33,101 +33,19 @@ function pr(overrides: Partial<PullRequestSummary> = {}): PullRequestSummary {
   }
 }
 
-describe('parseSheriffConfig', () => {
-  it('reads the sheriff and the backup reviewer, trimming each', () => {
-    expect(
-      parseSheriffConfig(
-        '{"sheriff":" thedatalife ","backupReviewer":"christian-byrne"}'
-      )
-    ).toEqual({
-      config: { sheriff: 'thedatalife', backupReviewer: 'christian-byrne' },
-      error: null
-    })
+describe('selectBackupReviewer', () => {
+  it('uses the configured backup when they are not the active sheriff', () => {
+    expect(selectBackupReviewer('alex', 'christian', 'sam')).toBe('christian')
   })
 
-  it('ignores unknown fields so the file can carry its own documentation', () => {
-    expect(
-      parseSheriffConfig(
-        '{"_comment":["why this exists"],"sheriff":"a","backupReviewer":"b"}'
-      ).config
-    ).toEqual({ sheriff: 'a', backupReviewer: 'b' })
+  it('uses the next sheriff when the configured backup is on duty', () => {
+    expect(selectBackupReviewer('christian', 'Christian', 'sam')).toBe('sam')
   })
 
-  const malformed: [label: string, raw: string, expected: RegExp][] = [
-    ['text that is not JSON', 'not json', /not valid JSON/],
-    ['a JSON array', '[]', /not a JSON object/],
-    ['null', 'null', /not a JSON object/],
-    ['a missing sheriff', '{"backupReviewer":"b"}', /no usable "sheriff"/],
-    [
-      'a blank sheriff',
-      '{"sheriff":" ","backupReviewer":"b"}',
-      /no usable "sheriff"/
-    ],
-    ['a missing backup', '{"sheriff":"a"}', /no usable "backupReviewer"/],
-    [
-      'a sheriff login with a space',
-      '{"sheriff":"the data life","backupReviewer":"b"}',
-      /"the data life" is not a GitHub username/
-    ],
-    [
-      'a backup login with a space',
-      '{"sheriff":"a","backupReviewer":"christian byrne"}',
-      /"christian byrne" is not a GitHub username/
-    ],
-    [
-      'a login starting with a hyphen',
-      '{"sheriff":"-nope","backupReviewer":"b"}',
-      /not a GitHub username/
-    ],
-    [
-      'a login ending with a hyphen',
-      '{"sheriff":"nope-","backupReviewer":"b"}',
-      /not a GitHub username/
-    ],
-    [
-      'a login with consecutive hyphens',
-      '{"sheriff":"no--pe","backupReviewer":"b"}',
-      /not a GitHub username/
-    ],
-    [
-      'a login over 39 characters',
-      `{"sheriff":"${'a'.repeat(40)}","backupReviewer":"b"}`,
-      /not a GitHub username/
-    ],
-    [
-      'a blank backup',
-      '{"sheriff":"a","backupReviewer":""}',
-      /no usable "backupReviewer"/
-    ]
-  ]
-
-  it.for(malformed)('rejects %s', ([, raw, expected]) => {
-    const { config, error } = parseSheriffConfig(raw)
-
-    expect(config).toBeNull()
-    expect(error).toMatch(expected)
-  })
-
-  it('accepts the hyphenated and 39-character logins GitHub allows', () => {
-    const longest = 'a'.repeat(39)
-
-    expect(
-      parseSheriffConfig(
-        `{"sheriff":"christian-byrne","backupReviewer":"${longest}"}`
-      )
-    ).toEqual({
-      config: { sheriff: 'christian-byrne', backupReviewer: longest },
-      error: null
-    })
-  })
-
-  it('rejects a backup reviewer who is the sheriff, ignoring case', () => {
-    const { config, error } = parseSheriffConfig(
-      '{"sheriff":"thedatalife","backupReviewer":"TheDataLife"}'
+  it('rejects a self-review when the rotation has no distinct next sheriff', () => {
+    expect(() => selectBackupReviewer('alex', 'Alex', 'ALEX')).toThrow(
+      /different backupReviewer/
     )
-
-    expect(config).toBeNull()
-    expect(error).toMatch(/same login as both "sheriff" and "backupReviewer"/)
   })
 })
 
@@ -263,17 +181,8 @@ describe('singleLine', () => {
   })
 })
 
-describe('the shipped .github/release-sheriff.json', () => {
-  // parseSheriffConfig is exercised on inline literals above, so all of it
-  // still passes with a typo in the file the workflow actually reads. This is
-  // the gate the file's own comment promises: a PR that blanks a login or
-  // names one person as both sheriff and backup fails here.
-  it('parses, so a bad edit fails the PR that writes it', () => {
-    const { config, error } = loadSheriffConfig()
-
-    expect(error).toBeNull()
-    expect(config).not.toBeNull()
-  })
+it('loads a valid backup reviewer from the shipped configuration', () => {
+  expect(loadBackupReviewer()).toMatch(/^[a-zA-Z0-9-]+$/)
 })
 
 describe('isSheriffPr', () => {

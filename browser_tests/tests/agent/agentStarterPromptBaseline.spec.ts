@@ -22,42 +22,44 @@ test.describe('Agent starter prompt baseline', { tag: '@cloud' }, () => {
 
   test('renders and attributes the winning static prompt without the retired flag', async ({
     agentPanel,
-    hostTelemetry
+    hostTelemetryWithoutBuildStamp
   }) => {
     const prompt = enMessages.agent.suggestedPrompts.treatment.cloud[0]
 
     await agentPanel.open()
-    await agentPanel.selectWorkflow()
     await agentPanel.root.getByRole('button', { name: prompt }).click()
     await expect(agentPanel.composer).toHaveText(prompt)
     await agentPanel.sendButton.click()
 
     await expect
       .poll(() =>
-        hostTelemetry.find(
+        hostTelemetryWithoutBuildStamp.find(
           ({ event }) => event === 'app:agent_starter_prompt_clicked'
         )
       )
       .toBeDefined()
-    const clickEvent = hostTelemetry.find(
+    const clickEvent = hostTelemetryWithoutBuildStamp.find(
       ({ event }) => event === 'app:agent_starter_prompt_clicked'
     )
     expect(clickEvent?.properties).not.toHaveProperty(
       '$feature/agent-starter-prompt-set'
     )
     expect(
-      hostTelemetry.find(
+      hostTelemetryWithoutBuildStamp.find(
         ({ event }) => event === 'app:agent_starter_prompt_exposure'
       )
     ).toBeUndefined()
     await expect
       .poll(() =>
-        hostTelemetry.find(({ event }) => event === 'app:agent_message_sent')
+        hostTelemetryWithoutBuildStamp.find(
+          ({ event }) => event === 'app:agent_message_sent'
+        )
       )
       .toBeDefined()
     expect(
-      hostTelemetry.find(({ event }) => event === 'app:agent_message_sent')
-        ?.properties
+      hostTelemetryWithoutBuildStamp.find(
+        ({ event }) => event === 'app:agent_message_sent'
+      )?.properties
     ).not.toHaveProperty('$feature/agent-starter-prompt-set')
   })
 })

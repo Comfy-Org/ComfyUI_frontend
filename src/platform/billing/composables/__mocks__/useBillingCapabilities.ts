@@ -14,12 +14,18 @@ import type { useBillingCapabilities as realUseBillingCapabilities } from '@/pla
 
 const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   canTopUp: computed(() => true),
+  canViewWorkspaceUsage: computed(() =>
+    receiveServerFact('can_view_workspace_usage', true)
+  ),
   topUpDenial: computed(() => undefined),
   canManageBilling: computed(() =>
     receiveServerFact('can_manage_billing', true)
   ),
   canSubscribeSelfServe: computed(() => false),
   canOpenPlans: computed(() => receiveServerFact('can_open_plans', false)),
+  openPlansDenial: computed(() =>
+    receiveServerFact('denied_reasons.can_open_plans', undefined)
+  ),
   canCancel: computed(() => false),
   canReactivate: computed(() => false),
   canRevertScheduledChange: computed(() =>
@@ -56,11 +62,15 @@ const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   canViewAutoTopUpMemberNotice: computed(() =>
     receiveServerFact('can_view_auto_top_up_member_notice', false)
   ),
+  canViewProjectsOwnerNotice: computed(() =>
+    receiveServerFact('can_view_projects_owner_notice', false)
+  ),
   autoTopUpEnabled: computed(() =>
     receiveServerFact('auto_top_up_enabled', false)
   ),
   autoTopUpSetup: computed(() => null),
   autoTopUpMemberView: autoTopUpMemberViewFact(null),
+  canSetBudgets: computed(() => receiveServerFact('can_set_budgets', false)),
   canRunWorkflows: computed(() => false),
   planKind: computed(() => receiveServerFact('plan_kind', null)),
   paymentRecoveryAvailable: computed(() =>
@@ -84,6 +94,10 @@ const capabilities = { ...defaults }
 
 export function canManageBillingFact(granted: boolean) {
   return computed(() => receiveServerFact('can_manage_billing', granted))
+}
+
+export function canOpenPlansFact(granted: boolean) {
+  return computed(() => receiveServerFact('can_open_plans', granted))
 }
 
 export function canManageAutoTopUpFact(granted: boolean) {
