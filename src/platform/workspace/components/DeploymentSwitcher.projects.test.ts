@@ -427,8 +427,8 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
     expect(useDeploymentPickStore().sharedCloudAllowed).toBe(false)
     expect(
-        await screen.findByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
-      ).toBeInTheDocument()
+      await screen.findByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+    ).toBeInTheDocument()
     expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
   })
 
