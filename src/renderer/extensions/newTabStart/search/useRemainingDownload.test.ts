@@ -26,11 +26,20 @@ vi.mock(import('@/platform/workflow/templates/utils/templateModelRequirements'))
 vi.mock(import('@/platform/workflow/templates/utils/templateModelSetup'))
 vi.mock(import('@/utils/envUtil'))
 
-function flushPromises(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve))
-}
-
+const flushPromises = () => new Promise<void>((resolve) => setTimeout(resolve))
 const GIB = 1024 ** 3
+const MODEL: ModelFile = {
+  name: 'model.safetensors',
+  directory: 'checkpoints',
+  url: 'https://example.com/model.safetensors'
+}
+const template = (name: string): TemplateInfo => ({
+  name,
+  description: '',
+  mediaType: 'image',
+  mediaSubtype: 'webp'
+})
+
 type TestingModelStore = Omit<ReturnType<typeof useModelStore>, 'models'> & {
   models: ComfyModelDef[]
 }
@@ -38,16 +47,7 @@ type TestingModelStore = Omit<ReturnType<typeof useModelStore>, 'models'> & {
 let modelStore: TestingModelStore
 const fetchMock = vi.mocked(fetch)
 let remaining = GIB
-const MODEL: ModelFile = {
-  name: 'model.safetensors',
-  directory: 'checkpoints',
-  url: 'https://example.com/model.safetensors'
-}
 let availability: ResolvedTemplateModelAvailability[] = []
-
-function template(name: string): TemplateInfo {
-  return { name, description: '', mediaType: 'image', mediaSubtype: 'webp' }
-}
 
 beforeEach(() => {
   fetchMock.mockResolvedValue(Response.json({ nodes: [] }))
@@ -92,88 +92,81 @@ describe('useRemainingDownload', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
-  it('reports a failed template fetch and hides the detail', async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
-
-    const bytes = useRemainingDownload(() => template('missing-template'))
-    await flushPromises()
-
-    expect(bytes.value).toBeUndefined()
-    expect(reportError).toHaveBeenCalledOnce()
-    expect(reportError).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        errorType: 'error_loading_template_requirements',
-        sentryMode: 'once_per_page'
-      })
-    )
-  })
-
-  it('reports a template that does not parse and hides the detail', async () => {
-    fetchMock.mockResolvedValue(new Response('not json'))
-
-    const bytes = useRemainingDownload(() => template('broken-template'))
-    await flushPromises()
-
-    expect(bytes.value).toBeUndefined()
-    expect(reportError).toHaveBeenCalledOnce()
-  })
-
-  it('reports a non-workflow template payload and retries on a later attempt', async () => {
-    fetchMock
-      .mockResolvedValueOnce(Response.json(null))
-      .mockResolvedValueOnce(Response.json({ nodes: [] }))
-
-    const first = useRemainingDownload(() => template('null-template'))
-    await flushPromises()
-
-    expect(first.value).toBeUndefined()
-    expect(extractTemplateModelRequirementDetails).not.toHaveBeenCalled()
-    expect(reportError).toHaveBeenCalledOnce()
-    expect(reportError).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        errorType: 'error_loading_template_requirements',
-        tags: { reason: 'parse' }
-      })
-    )
-
-    const second = useRemainingDownload(() => template('null-template'))
-    await flushPromises()
-
-    expect(second.value).toBe(GIB)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-  })
-
-  it('reports a requirement extraction failure without caching the rejection', async () => {
-    fetchMock
-      .mockResolvedValueOnce(Response.json({ nodes: [] }))
-      .mockResolvedValueOnce(Response.json({ nodes: [] }))
-    vi.mocked(extractTemplateModelRequirementDetails).mockImplementationOnce(
-      () => {
-        throw new TypeError('bad workflow')
+  it.for([
+    {
+      name: 'HTTP error',
+      templateName: 'missing-template',
+      reason: 'http',
+      errorClass: Error,
+      retry: false,
+      setup: () =>
+        fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
+    },
+    {
+      name: 'non-JSON body',
+      templateName: 'broken-template',
+      reason: 'parse',
+      errorClass: Error,
+      retry: false,
+      setup: () => fetchMock.mockResolvedValue(new Response('not json'))
+    },
+    {
+      name: 'non-workflow payload',
+      templateName: 'null-template',
+      reason: 'parse',
+      errorClass: Error,
+      retry: true,
+      skipExtract: true,
+      setup: () =>
+        fetchMock
+          .mockResolvedValueOnce(Response.json(null))
+          .mockResolvedValueOnce(Response.json({ nodes: [] }))
+    },
+    {
+      name: 'requirement extraction throw',
+      templateName: 'extraction-failure',
+      reason: 'parse',
+      errorClass: TypeError,
+      retry: true,
+      setup: () => {
+        fetchMock
+          .mockResolvedValueOnce(Response.json({ nodes: [] }))
+          .mockResolvedValueOnce(Response.json({ nodes: [] }))
+        vi.mocked(
+          extractTemplateModelRequirementDetails
+        ).mockImplementationOnce(() => {
+          throw new TypeError('bad workflow')
+        })
       }
-    )
+    }
+  ])(
+    'reports $name, hides the detail, and clears the cache for retries',
+    async ({ templateName, reason, errorClass, retry, skipExtract, setup }) => {
+      setup()
 
-    const first = useRemainingDownload(() => template('extraction-failure'))
-    await flushPromises()
+      const first = useRemainingDownload(() => template(templateName))
+      await flushPromises()
 
-    expect(first.value).toBeUndefined()
-    expect(reportError).toHaveBeenCalledOnce()
-    expect(reportError).toHaveBeenCalledWith(
-      expect.any(TypeError),
-      expect.objectContaining({
-        errorType: 'error_loading_template_requirements',
-        tags: { reason: 'parse' }
-      })
-    )
+      expect(first.value).toBeUndefined()
+      if (skipExtract)
+        expect(extractTemplateModelRequirementDetails).not.toHaveBeenCalled()
+      expect(reportError).toHaveBeenCalledOnce()
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(errorClass),
+        expect.objectContaining({
+          errorType: 'error_loading_template_requirements',
+          sentryMode: 'once_per_page',
+          tags: { reason }
+        })
+      )
 
-    const second = useRemainingDownload(() => template('extraction-failure'))
-    await flushPromises()
-
-    expect(second.value).toBe(GIB)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-  })
+      if (!retry) return
+      const second = useRemainingDownload(() => template(templateName))
+      await flushPromises()
+      expect(second.value).toBe(GIB)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    }
+  )
 
   it('skips the model metadata lookup when every model is installed', async () => {
     availability = [{ model: MODEL, status: 'installed' }]

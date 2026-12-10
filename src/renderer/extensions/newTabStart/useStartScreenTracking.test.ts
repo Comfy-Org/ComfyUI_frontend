@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useTelemetry } from '@comfyorg/telemetry'
+import type {
+  NewTabAction,
+  NewTabActionDetails
+} from '@comfyorg/telemetry/types'
 
 import { useStartScreenTracking } from './useStartScreenTracking'
 
@@ -16,82 +20,65 @@ beforeEach(() => {
 })
 
 const tab = { path: 'workflows/Unsaved Workflow.json' }
-
-function actions(): string[] {
-  return telemetry.trackNewTabAction.mock.calls.map(([meta]) => meta.action)
-}
+const actions = () =>
+  telemetry.trackNewTabAction.mock.calls.map(([meta]) => meta.action)
 
 describe('useStartScreenTracking', () => {
-  it('says on every event whether the Recent list had rows', () => {
+  it('attaches live has_recents and tracks per-tab returns', () => {
     let hasRecents = false
     const tracking = useStartScreenTracking({ hasRecents: () => hasRecents })
+    const otherTab = { path: 'workflows/Unsaved Workflow (2).json' }
 
     tracking.shown(tab)
     hasRecents = true
+    tracking.shown(otherTab)
+    tracking.shown(tab)
     tracking.action('templates')
 
-    expect(telemetry.trackNewTabScreenShown).toHaveBeenCalledWith({
-      has_recents: false,
-      is_return: false
-    })
+    expect(telemetry.trackNewTabScreenShown.mock.calls).toEqual([
+      [{ has_recents: false, is_return: false }],
+      [{ has_recents: true, is_return: false }],
+      [{ has_recents: true, is_return: true }]
+    ])
     expect(telemetry.trackNewTabAction).toHaveBeenCalledWith({
       action: 'templates',
       has_recents: true
     })
   })
 
-  it('says whether agent consent came before the Ask agent click', () => {
-    const tracking = useStartScreenTracking({ hasRecents: () => true })
-
-    tracking.action('agent_sent', { already_consented: false })
+  it.for<{ action: NewTabAction; details: NewTabActionDetails }>([
+    { action: 'agent_sent', details: { already_consented: false } },
+    { action: 'recent', details: { position: 2, is_open_tab: true } }
+  ])('forwards action details for $action', ({ action, details }) => {
+    useStartScreenTracking({ hasRecents: () => true }).action(action, details)
 
     expect(telemetry.trackNewTabAction).toHaveBeenCalledWith({
-      action: 'agent_sent',
-      already_consented: false,
+      action,
+      ...details,
       has_recents: true
     })
   })
 
-  it('adds the details of a pick', () => {
+  it('tracks search_opened once per session and abandons on clear or close, never when idle', () => {
     const tracking = useStartScreenTracking({ hasRecents: () => true })
 
-    tracking.action('recent', { position: 2, is_open_tab: true })
-
-    expect(telemetry.trackNewTabAction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'recent',
-        position: 2,
-        is_open_tab: true
-      })
-    )
-  })
-
-  it('opens a search on the first keystroke only', () => {
-    const tracking = useStartScreenTracking({ hasRecents: () => true })
+    tracking.closed()
+    expect(actions()).toEqual([])
 
     tracking.searchInput('f')
     tracking.searchInput('fl')
     tracking.searchInput('flux')
-
-    expect(actions()).toEqual(['search_opened'])
-  })
-
-  it('abandons a search when the query is cleared', () => {
-    const tracking = useStartScreenTracking({ hasRecents: () => true })
-
-    tracking.searchInput('flux')
     tracking.searchInput('')
-
     expect(actions()).toEqual(['search_opened', 'search_abandoned'])
-  })
 
-  it('abandons a search when the screen closes with a query', () => {
-    const tracking = useStartScreenTracking({ hasRecents: () => true })
-
-    tracking.searchInput('flux')
+    tracking.searchInput('wan')
     tracking.closed()
-
-    expect(actions()).toEqual(['search_opened', 'search_abandoned'])
+    expect(actions()).toEqual([
+      'search_opened',
+      'search_abandoned',
+      'search_opened',
+      'search_abandoned'
+    ])
   })
 
   it.for([
@@ -108,28 +95,5 @@ describe('useStartScreenTracking', () => {
     tracking.closed()
 
     expect(actions()).toEqual(['search_opened', picked])
-  })
-
-  it('does nothing on close when no search was open', () => {
-    const tracking = useStartScreenTracking({ hasRecents: () => true })
-
-    tracking.closed()
-
-    expect(telemetry.trackNewTabAction).not.toHaveBeenCalled()
-  })
-
-  it('marks a later showing on the same tab as a return, and a new tab as new', () => {
-    const tracking = useStartScreenTracking({ hasRecents: () => true })
-    const otherTab = { path: 'workflows/Unsaved Workflow (2).json' }
-
-    tracking.shown(tab)
-    tracking.shown(otherTab)
-    tracking.shown(tab)
-
-    expect(
-      telemetry.trackNewTabScreenShown.mock.calls.map(
-        ([meta]) => meta.is_return
-      )
-    ).toEqual([false, false, true])
   })
 })

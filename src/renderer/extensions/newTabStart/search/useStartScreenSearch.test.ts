@@ -6,29 +6,25 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
 import type { RecentRow } from './recentWorkflows'
 import { useStartScreenSearch, useSteadyLoading } from './useStartScreenSearch'
 
-function template(name: string, title: string, extra = {}) {
-  return {
-    name,
-    title,
-    description: '',
-    mediaType: 'image',
-    mediaSubtype: 'webp',
-    sourceModule: 'default',
-    ...extra
-  }
-}
+const template = (name: string, title: string, extra = {}) => ({
+  name,
+  title,
+  description: '',
+  mediaType: 'image',
+  mediaSubtype: 'webp',
+  sourceModule: 'default',
+  ...extra
+})
 
-function recent(path: string, editedAt = 0): RecentRow {
-  return {
-    key: path,
-    name: path,
-    path,
-    editedAt,
-    open: false,
-    unsaved: false,
-    workflow: {} as RecentRow['workflow']
-  }
-}
+const recent = (path: string, editedAt = 0): RecentRow => ({
+  key: path,
+  name: path,
+  path,
+  editedAt,
+  open: false,
+  unsaved: false,
+  workflow: {} as RecentRow['workflow']
+})
 
 function setup({
   recentRows = ref<RecentRow[]>([]),
@@ -60,14 +56,19 @@ beforeEach(() => {
 })
 
 describe('useStartScreenSearch', () => {
-  it('still offers recent work and the agent when the template catalog load ends without a catalog', async () => {
+  it('loads the template catalog only once active, and still serves recents and agent if the catalog stays empty', async () => {
     const store = useWorkflowTemplatesStore()
     store.isLoaded = false
+    const active = ref(false)
     const { query, search } = setup({
-      recentRows: ref([recent('workflows/street-night.json')])
+      recentRows: ref([recent('workflows/street-night.json')]),
+      active
     })
+    expect(store.loadWorkflowTemplates).not.toHaveBeenCalled()
+
+    active.value = true
     await vi.waitFor(() =>
-      expect(store.loadWorkflowTemplates).toHaveBeenCalled()
+      expect(store.loadWorkflowTemplates).toHaveBeenCalledOnce()
     )
     await new Promise((resolve) => setTimeout(resolve))
 
@@ -76,54 +77,27 @@ describe('useStartScreenSearch', () => {
 
     expect(search.isPending.value).toBe(false)
     expect(search.isShown.value).toBe(true)
-    const kinds = search.results.value.targets.map((target) => target.kind)
-    expect(kinds).toContain('recent')
-    expect(kinds).toContain('agent')
+    expect(search.results.value.targets.map((target) => target.kind)).toEqual(
+      expect.arrayContaining(['recent', 'agent'])
+    )
   })
 
-  it('loads the template catalog only once the screen is shown', async () => {
-    const store = useWorkflowTemplatesStore()
-    store.isLoaded = false
-    const active = ref(false)
-    setup({ active })
-
-    expect(store.loadWorkflowTemplates).not.toHaveBeenCalled()
-
-    active.value = true
-    await nextTick()
-
-    expect(store.loadWorkflowTemplates).toHaveBeenCalledOnce()
-  })
-
-  it('shows nothing until the first keystroke', () => {
-    const { search } = setup()
-
+  it('starts hidden, groups recent and non-app templates with agent last, and supports wrapping navigation', async () => {
+    const recentRows = ref([recent('workflows/street-night.json')])
+    const { query, search } = setup({ recentRows })
     expect(search.isShown.value).toBe(false)
     expect(search.results.value.targets).toEqual([])
-  })
-
-  it('groups matching recent workflows and non-app templates with the agent last', async () => {
-    const { query, search } = setup({
-      recentRows: ref([recent('workflows/street-night.json')])
-    })
 
     query.value = 'street'
     await nextTick()
 
-    const { recent: recentRows, templates, targets } = search.results.value
-    expect(recentRows.map((row) => row.path)).toEqual([
+    expect(search.results.value.recent.map((row) => row.path)).toEqual([
       'workflows/street-night.json'
     ])
-    expect(templates.map((t) => t.name)).toEqual(['flux_street'])
-    expect(targets.at(-1)).toEqual({ kind: 'agent' })
-  })
-
-  it('moves one highlight with the keyboard and pointer, wrapping round', async () => {
-    const { query, search } = setup({
-      recentRows: ref([recent('workflows/street-night.json')])
-    })
-    query.value = 'street'
-    await nextTick()
+    expect(search.results.value.templates.map((t) => t.name)).toEqual([
+      'flux_street'
+    ])
+    expect(search.results.value.targets.at(-1)).toEqual({ kind: 'agent' })
 
     expect(search.activeTarget.value?.kind).toBe('recent')
     search.move(1)
@@ -135,16 +109,8 @@ describe('useStartScreenSearch', () => {
 
     search.highlight({ kind: 'agent' })
     expect(search.activeTarget.value).toEqual({ kind: 'agent' })
-  })
 
-  it('resets the highlight to the first row when results or query change', async () => {
-    const recentRows = ref<RecentRow[]>([])
-    const { query, search } = setup({ recentRows })
-    query.value = 'street'
-    await nextTick()
-    search.move(1)
-
-    recentRows.value = [recent('workflows/street-night.json')]
+    recentRows.value = [recent('workflows/street-day.json')]
     await nextTick()
     expect(search.activeTarget.value?.kind).toBe('recent')
 
@@ -195,10 +161,8 @@ describe('useSteadyLoading', () => {
 
   it('leaves no timer behind when its scope ends mid-delay', async () => {
     const { shown, stop } = setupSteady(true)
-
     stop()
     await vi.advanceTimersByTimeAsync(500)
-
     expect(shown.value).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
   })

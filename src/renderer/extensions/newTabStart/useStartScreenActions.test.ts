@@ -11,23 +11,15 @@ import type {
   PreparedWorkflowTemplate,
   useTemplateWorkflows
 } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
-
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 
 import { useStartScreenActions } from './useStartScreenActions'
 
 type TemplateWorkflows = ReturnType<typeof useTemplateWorkflows>
 type TemplateDialog = ReturnType<typeof useWorkflowTemplateSelectorDialog>
-type TemplateWorkflowsMock = Pick<
-  TemplateWorkflows,
-  | 'loadWorkflowTemplate'
-  | 'prepareWorkflowTemplate'
-  | 'openPreparedWorkflowTemplate'
-  | 'discardPreparedWorkflowTemplate'
-  | 'loadingTemplateId'
->
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true),
@@ -59,17 +51,14 @@ vi.mock(
     })
   })
 )
-vi.mock<{ useTemplateWorkflows: () => TemplateWorkflowsMock }>(
+vi.mock(
   import('@/platform/workflow/templates/composables/useTemplateWorkflows'),
   () => ({
     useTemplateWorkflows: () => ({
       loadWorkflowTemplate: mocks.loadWorkflowTemplate,
       prepareWorkflowTemplate: mocks.prepareWorkflowTemplate,
-      openPreparedWorkflowTemplate: vi.fn<
-        TemplateWorkflows['openPreparedWorkflowTemplate']
-      >(async () => 'loaded'),
-      discardPreparedWorkflowTemplate:
-        vi.fn<TemplateWorkflows['discardPreparedWorkflowTemplate']>(),
+      openPreparedWorkflowTemplate: vi.fn(async () => 'loaded' as const),
+      discardPreparedWorkflowTemplate: vi.fn(),
       loadingTemplateId: computed(() => null)
     })
   })
@@ -110,8 +99,10 @@ function setup() {
   const startTab = openTab('workflows/Unsaved Workflow.json')
   useWorkflowStore().activeWorkflow = startTab as LoadedComfyWorkflow
   useNewTabStartStore().offer(startTab)
-  const actions = effectScope().run(() => useStartScreenActions())!
-  return { actions, startTab }
+  return {
+    actions: effectScope().run(() => useStartScreenActions())!,
+    startTab
+  }
 }
 
 beforeEach(() => {
@@ -120,45 +111,44 @@ beforeEach(() => {
 })
 
 describe('useStartScreenActions', () => {
-  it('sends the prompt to the agent panel and leaves the start screen', async () => {
+  const attachment = {} as ComposerAttachment
+
+  it.for<{
+    name: string
+    draft: AgentPromptDraft
+    sent: AgentPromptDraft | null
+  }>([
+    {
+      name: 'trims and sends a text prompt',
+      draft: { text: '  a knitted octopus  ', attachments: [] },
+      sent: { text: 'a knitted octopus', attachments: [] }
+    },
+    {
+      name: 'sends an attachment-only draft',
+      draft: { text: '', attachments: [attachment] },
+      sent: { text: '', attachments: [attachment] }
+    },
+    {
+      name: 'ignores an empty draft',
+      draft: { text: '  ', attachments: [] },
+      sent: null
+    }
+  ])('$name', async ({ draft, sent }) => {
     const { actions, startTab } = setup()
 
-    await expect(
-      actions.askAgent({ text: '  a knitted octopus  ', attachments: [] })
-    ).resolves.toBe(true)
+    await expect(actions.askAgent(draft)).resolves.toBe(sent !== null)
 
-    expect(mocks.open).toHaveBeenCalledWith(
-      { text: 'a knitted octopus', attachments: [] },
-      expect.any(Function),
-      'send'
-    )
-    expect(useNewTabStartStore().isOffered(startTab)).toBe(false)
-  })
-
-  it('sends a draft with only an attachment', async () => {
-    const { actions } = setup()
-    const attachments = [{} as ComposerAttachment]
-
-    await expect(actions.askAgent({ text: '', attachments })).resolves.toBe(
-      true
-    )
-
-    expect(mocks.open).toHaveBeenCalledWith(
-      { text: '', attachments },
-      expect.any(Function),
-      'send'
-    )
-  })
-
-  it('sends nothing for an empty draft', async () => {
-    const { actions, startTab } = setup()
-
-    await expect(
-      actions.askAgent({ text: '  ', attachments: [] })
-    ).resolves.toBe(false)
-
-    expect(mocks.open).not.toHaveBeenCalled()
-    expect(useNewTabStartStore().isOffered(startTab)).toBe(true)
+    if (sent) {
+      expect(mocks.open).toHaveBeenCalledWith(
+        sent,
+        expect.any(Function),
+        'send'
+      )
+      expect(useNewTabStartStore().isOffered(startTab)).toBe(false)
+    } else {
+      expect(mocks.open).not.toHaveBeenCalled()
+      expect(useNewTabStartStore().isOffered(startTab)).toBe(true)
+    }
   })
 
   it('only wants the send while the start tab is still active', async () => {
@@ -168,7 +158,6 @@ describe('useStartScreenActions', () => {
 
     expect(isStillWanted()).toBe(true)
     useWorkflowStore().activeWorkflow = null
-
     expect(isStillWanted()).toBe(false)
   })
 
@@ -219,11 +208,10 @@ describe('useStartScreenActions', () => {
     const { actions, startTab } = setup()
 
     actions.browseTemplates()
-    const options = mocks.showDialog.mock.lastCall?.[1]
     useWorkflowStore().activeWorkflow = openTab(
       'workflows/flux.json'
     ) as LoadedComfyWorkflow
-    options?.afterClose?.()
+    mocks.showDialog.mock.lastCall?.[1]?.afterClose?.()
     await vi.waitFor(() =>
       expect(useWorkflowService().closeWorkflow).toHaveBeenCalledWith(
         startTab,

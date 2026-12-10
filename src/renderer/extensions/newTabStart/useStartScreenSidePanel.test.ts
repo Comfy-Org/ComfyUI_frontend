@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as VueUse from '@vueuse/core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 
 import { useLitegraphService } from '@/services/litegraphService'
@@ -28,24 +28,21 @@ function runFrames(): void {
   }
 }
 
-function mountPanel(): HTMLElement {
+let activeScope: ReturnType<typeof effectScope> | undefined
+
+function setup() {
   const panel = document.createElement('div')
   panel.id = 'last-side-panel'
   panel.getAnimations = () => []
   document.body.append(panel)
-  return panel
-}
-
-function setup() {
-  const panel = mountPanel()
-  const scope = effectScope()
-  scope.run(() =>
+  activeScope = effectScope()
+  activeScope.run(() =>
     useStartScreenSidePanel({
       panelOpen: ref(true),
       panelElementId: () => 'last-side-panel'
     })
   )
-  return { panel, stop: () => scope.stop() }
+  return { panel, stop: () => activeScope?.stop() }
 }
 
 async function showScreen(shown: boolean): Promise<void> {
@@ -72,55 +69,46 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  activeScope?.stop()
+  activeScope = undefined
   useStartScreenShown().markStartScreen(screenId, false)
   document.body.replaceChildren()
 })
 
 describe('useStartScreenSidePanel', () => {
-  it('fits the graph when the panel returns, even if the dialog closes before the frame', async () => {
-    setup()
-    await showScreen(true)
-    fitWhenSidePanelReturns(true)
-
-    await showScreen(false)
-    fitWhenSidePanelReturns(false)
-    runFrames()
-
-    expect(fitView).toHaveBeenCalledOnce()
-  })
-
-  it('shows the panel again once it is back', async () => {
+  it('conceals the panel until layout settles, then reveals it and fits the graph even if fit is cleared before the frame', async () => {
     const { panel } = setup()
     await showScreen(true)
+    fitWhenSidePanelReturns(true)
 
     await showScreen(false)
     expect(panel.style.visibility).toBe('hidden')
+    fitWhenSidePanelReturns(false)
     runFrames()
 
     expect(panel.style.visibility).toBe('')
+    expect(fitView).toHaveBeenCalledOnce()
   })
 
-  it('does not leave the panel invisible when the screen shows again before the panel returns', async () => {
-    const { panel } = setup()
-    await showScreen(true)
-    fitWhenSidePanelReturns(true)
-    await showScreen(false)
+  it.for([
+    { name: 'the screen shows again', interrupt: () => showScreen(true) },
+    {
+      name: 'the scope is torn down',
+      interrupt: async (stop: () => void) => stop()
+    }
+  ])(
+    'reveals the panel and skips fitView if interrupted when $name before frames finish',
+    async ({ interrupt }) => {
+      const { panel, stop } = setup()
+      await showScreen(true)
+      fitWhenSidePanelReturns(true)
+      await showScreen(false)
 
-    await showScreen(true)
-    runFrames()
+      await interrupt(stop)
+      runFrames()
 
-    expect(panel.style.visibility).toBe('')
-    expect(fitView).not.toHaveBeenCalled()
-  })
-
-  it('does not leave the panel invisible when it is torn down before the panel returns', async () => {
-    const { panel, stop } = setup()
-    await showScreen(true)
-    await showScreen(false)
-
-    stop()
-    runFrames()
-
-    expect(panel.style.visibility).toBe('')
-  })
+      expect(panel.style.visibility).toBe('')
+      expect(fitView).not.toHaveBeenCalled()
+    }
+  )
 })
