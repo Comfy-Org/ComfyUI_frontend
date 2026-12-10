@@ -2735,6 +2735,26 @@ describe('swapping a node with a combo', () => {
     }
   )
 
+  it('lists a value in the stand-in’s combo of the same name', () => {
+    const { graph, source, target } = setUpComboSwap(comboPackSwap)
+    const other = source.addWidget('combo', 'other', 'b.mp4', () => {}, {
+      values: ['b.mp4']
+    })
+    target.addWidget('combo', 'other', 'b.mp4', () => {}, {
+      values: ['b.mp4']
+    })
+    assert(isComboWidget(other), 'The source node has no other combo')
+    addToComboValues(other, 'uploaded.mp4')
+    other.value = 'uploaded.mp4'
+
+    swapInstalled(source)
+
+    expect(graph.getNodeById(source.id)?.widgets?.[1].options.values).toEqual([
+      'b.mp4',
+      'uploaded.mp4'
+    ])
+  })
+
   it('leaves the target’s combo list alone in a swap that is not a pack swap', () => {
     const equivalent: NodeReplacement = {
       ...comboPackSwap,
