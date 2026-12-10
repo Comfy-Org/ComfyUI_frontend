@@ -1363,6 +1363,8 @@ describe('historical workflow restoration', () => {
       const { selection, panel, serverDrafts } = setup()
       serverDrafts.set('wf-draft', {
         version: 0.4,
+        last_node_id: 1,
+        last_link_id: 0,
         nodes: [{ id: 1, type: 'KSampler', pos: [0, 0], size: [200, 100] }],
         links: []
       })

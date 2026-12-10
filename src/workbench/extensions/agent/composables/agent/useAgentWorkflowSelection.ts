@@ -2,11 +2,14 @@ import { until } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { z } from 'zod'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   validateComfyWorkflow,
-  zLegacyLoadableWorkflow
+  zComfyNode,
+  zComfyWorkflow,
+  zComfyWorkflow1
 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -103,6 +106,19 @@ interface WorkflowSelectionOptions {
     source: Extract<AgentWorkflowBindSource, 'restored'>
   ) => void
 }
+
+const zSparseAgentNode = zComfyNode.extend({
+  flags: zComfyNode.shape.flags.default({}),
+  order: zComfyNode.shape.order.default(0),
+  mode: zComfyNode.shape.mode.default(0),
+  properties: zComfyNode.shape.properties.default({})
+})
+const zSparseAgentWorkflow = zComfyWorkflow.extend({
+  nodes: z.array(zSparseAgentNode)
+})
+const zSparseAgentWorkflow1 = zComfyWorkflow1.extend({
+  nodes: z.array(zSparseAgentNode)
+})
 
 export function useAgentWorkflowSelection({
   resolver,
@@ -541,14 +557,17 @@ export function useAgentWorkflowSelection({
       schemaMismatch = detail
     })
     if (strict) return strict
-    if (zLegacyLoadableWorkflow.safeParse(content).success) {
+    const sparse = (
+      content.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
+    ).safeParse(content)
+    if (sparse.success) {
       reportError(new Error('The server copy of the chat workflow is sparse'), {
         surface: 'agent',
         errorType: 'agent_workflow_rebuild_sparse',
         level: 'warning',
         context: { workflowId, validationError: schemaMismatch }
       })
-      return content as ComfyWorkflowJSON
+      return sparse.data
     }
     reportError(new Error('The server copy of the chat workflow is invalid'), {
       surface: 'agent',
