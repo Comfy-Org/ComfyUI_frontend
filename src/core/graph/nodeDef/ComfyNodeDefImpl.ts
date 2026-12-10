@@ -18,14 +18,10 @@ import type {
   PriceBadge
 } from '@comfyorg/object-info-parser'
 import { NODE_TO_ESSENTIALS_CATEGORY } from '@/constants/essentialsNodes'
-import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import { CORE_NODE_MODULES, getNodeSource } from '@/types/nodeSource'
 import type { NodeSource } from '@/types/nodeSource'
-import type { RankedSearchable, SearchAuxScore } from '@/utils/rankedSearch'
 
-export class ComfyNodeDefImpl
-  implements ComfyNodeDefV1, ComfyNodeDefV2, RankedSearchable
-{
+export class ComfyNodeDefImpl implements ComfyNodeDefV1, ComfyNodeDefV2 {
   // ComfyNodeDef fields (V1)
   readonly name: string
   /**
@@ -216,12 +212,6 @@ export class ComfyNodeDefImpl
 
   get isDummyFolder(): boolean {
     return this.name === ''
-  }
-
-  postProcessSearchScores(scores: SearchAuxScore): SearchAuxScore {
-    const nodeFrequencyStore = useNodeFrequencyStore()
-    const nodeFrequency = nodeFrequencyStore.getNodeFrequencyByName(this.name)
-    return [scores[0], -nodeFrequency, ...scores.slice(1)]
   }
 
   get nodeLifeCycleBadgeText(): string {

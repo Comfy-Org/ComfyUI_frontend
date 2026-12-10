@@ -1,4 +1,5 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import type { OptionFilterWithValue } from '@/utils/rankedSearch'
 import { OptionFilter, RankedSearch } from '@/utils/rankedSearch'
 
@@ -13,7 +14,11 @@ export class NodeSearchService {
     this.nodeSearch = new RankedSearch(data, {
       keys: ['name', 'display_name', 'search_aliases'],
       advancedScoring: true,
-      approximate: true
+      approximate: true,
+      tieBreaker: () => {
+        const frequencies = useNodeFrequencyStore().nodeFrequencyLookup
+        return (node) => -(frequencies[node.name] ?? 0)
+      }
     })
 
     this.inputTypeFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
@@ -55,7 +60,10 @@ export class NodeSearchService {
   ): ComfyNodeDefImpl[] {
     const { matchWildcards = true } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = this.nodeSearch.search(query)
+    const matchedNodes = this.nodeSearch.search(
+      query,
+      filters.length ? undefined : options?.limit
+    )
 
     const results = matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {
