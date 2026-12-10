@@ -1,4 +1,5 @@
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
+import { shallowRef } from 'vue'
 
 const consumedKey = 'workspaceRunEntryConsumed'
 const deploymentKey = 'workspaceRunEntryDeployment'
@@ -71,12 +72,15 @@ function readWorkspaceLaunch(
 }
 
 export function createWorkspaceRunEntry() {
-  let entry: Entry = { kind: 'initial' }
+  const entry = shallowRef<Entry>({ kind: 'initial' })
 
   return {
+    get isPending(): boolean {
+      return entry.value.kind === 'pending'
+    },
     capture(url: URL, history?: EntryHistory): void {
-      if (entry.kind !== 'initial') return
-      entry = { kind: 'closed' }
+      if (entry.value.kind !== 'initial') return
+      entry.value = { kind: 'closed' }
       const state = readHistoryState(history)
       if (state[consumedKey] === true) return
       const launch = readWorkspaceLaunch(url)
@@ -84,14 +88,13 @@ export function createWorkspaceRunEntry() {
       const previousDeployment = state[deploymentKey]
       if (launch.deployment === null && typeof previousDeployment === 'string')
         launch.deployment = previousDeployment
-      // The link loader removes deployment from the URL before it can reload.
       if (
         history &&
         launch.deployment !== null &&
         launch.deployment !== previousDeployment
       )
         writeHistoryState(history, { [deploymentKey]: launch.deployment })
-      entry = launch
+      entry.value = launch
     },
     bind({
       workflowId,
@@ -100,13 +103,13 @@ export function createWorkspaceRunEntry() {
       loadedTemplateId,
       activeDeploymentId
     }: EditorStartup): boolean {
-      if (entry.kind === 'abandoned') {
-        entry = { kind: 'closed' }
+      if (entry.value.kind === 'abandoned') {
+        entry.value = { kind: 'closed' }
         return true
       }
-      if (entry.kind !== 'pending') return false
-      const { template, deployment } = entry
-      entry = { kind: 'closed' }
+      if (entry.value.kind !== 'pending') return false
+      const { template, deployment } = entry.value
+      entry.value = { kind: 'closed' }
       const expectedDeployment = deployment === 'standard' ? null : deployment
       if (
         deploymentConfirmed &&
@@ -114,31 +117,31 @@ export function createWorkspaceRunEntry() {
         (template === null || loadedTemplateId === template) &&
         (deployment === null || activeDeploymentId === expectedDeployment)
       ) {
-        entry = { kind: 'bound', workflowId, graphGeneration }
+        entry.value = { kind: 'bound', workflowId, graphGeneration }
       }
       return true
     },
     leaveWorkflow(workflowId: string | undefined): void {
-      if (entry.kind === 'bound' && entry.workflowId !== workflowId)
-        entry = { kind: 'closed' }
+      if (entry.value.kind === 'bound' && entry.value.workflowId !== workflowId)
+        entry.value = { kind: 'closed' }
     },
     leaveRoute(): void {
-      if (entry.kind === 'bound') entry = { kind: 'closed' }
+      if (entry.value.kind === 'bound') entry.value = { kind: 'closed' }
     },
     close(): void {
-      entry = { kind: 'closed' }
+      entry.value = { kind: 'closed' }
     },
     forRun(
       workflowId: string | undefined,
       graphGeneration: number
     ): 'workspace_web' | undefined {
-      if (entry.kind === 'pending') entry = { kind: 'abandoned' }
-      if (entry.kind !== 'bound') return
+      if (entry.value.kind === 'pending') entry.value = { kind: 'abandoned' }
+      if (entry.value.kind !== 'bound') return
       const matches =
-        entry.workflowId === workflowId &&
-        entry.graphGeneration === graphGeneration
+        entry.value.workflowId === workflowId &&
+        entry.value.graphGeneration === graphGeneration
       if (matches) return 'workspace_web'
-      entry = { kind: 'closed' }
+      entry.value = { kind: 'closed' }
     }
   }
 }

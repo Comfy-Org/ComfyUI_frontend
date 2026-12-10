@@ -1067,6 +1067,56 @@ describe('deployment model options at startup', () => {
     }
   )
 
+  it.for([
+    {
+      bootTarget: 'linked',
+      loaderSwitchesTab: false,
+      expected: 'workspace_web'
+    },
+    { bootTarget: 'fallback', loaderSwitchesTab: false, expected: undefined },
+    { bootTarget: 'linked', loaderSwitchesTab: true, expected: undefined }
+  ])(
+    'binds attribution only to the startup workflow and boot deployment ($bootTarget, switched: $loaderSwitchesTab)',
+    async ({ bootTarget, loaderSwitchesTab, expected }) => {
+      const entry = createWorkspaceRunEntry()
+      entry.capture(
+        new URL(
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=linked'
+        )
+      )
+      vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
+      const previousState: unknown = window.history.state
+      const previousCanvas = app.canvas.canvas
+      onTestFinished(() => {
+        window.history.replaceState(previousState, '')
+        app.canvas.canvas = previousCanvas
+      })
+
+      const workflowStore = useWorkflowStore()
+      const graph = new LGraph()
+      vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
+        app.canvas.canvas = canvas
+        setRootGraph(graph)
+        workflowStore.activeWorkflow = fromPartial({
+          instanceId: 'startup-workflow'
+        })
+      })
+      const pickStore = useDeploymentPickStore()
+      pickStore.bootDeployment = fromPartial({ deployment_id: bootTarget })
+      vi.spyOn(pickStore, 'pickedDeploymentId', 'get').mockReturnValue('linked')
+      mocks.runUrlActionLoaders.mockImplementationOnce(async () => {
+        if (loaderSwitchesTab)
+          workflowStore.activeWorkflow = fromPartial({ instanceId: 'another' })
+      })
+
+      await mountGraphCanvas()
+
+      expect(entry.forRun(workflowStore.activeWorkflow?.instanceId, 0)).toBe(
+        expected
+      )
+    }
+  )
+
   it('waits for the deployment before constructing workflow widgets', async () => {
     let finishListing = () => {}
     const listing = new Promise<void>((resolve) => {

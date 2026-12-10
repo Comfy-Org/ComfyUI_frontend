@@ -629,7 +629,10 @@ function finishStartup(
   outcome: 'completed' | 'failed',
   terminal?: { error: unknown }
 ) {
+  if (disposed) return
+  workflowStore.markTabsRestored()
   if (activeStartup !== startupOwner) return
+  if (isCloud && outcome === 'failed') workspaceRunEntry.close()
   activeStartup = undefined
   workspaceStore.spinner = false
   bootstrapTracer.complete(outcome, terminal)
@@ -645,25 +648,48 @@ function showDeploymentLookupToast() {
   })
 }
 
+function ownsWorkspaceRunEntry() {
+  return isCloud && !disposed && comfyApp.canvas?.canvas === canvasRef.value
+}
+
 function finishWorkspaceRunEntry(
-  reloading: boolean | undefined,
+  startup: { workflowId?: string; graphGeneration: number },
   deploymentConfirmed: boolean,
   loadedTemplateId?: string
 ) {
-  if (
-    isCloud &&
-    !reloading &&
-    !disposed &&
-    comfyApp.canvas?.canvas === canvasRef.value
-  ) {
-    const settledWorkspaceEntry = workspaceRunEntry.bind({
-      workflowId: workflowStore.activeWorkflow?.instanceId,
-      deploymentConfirmed,
-      graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph),
-      loadedTemplateId,
-      activeDeploymentId: useDeploymentPickStore().pickedDeploymentId
-    })
-    if (settledWorkspaceEntry) markWorkspaceRunEntryConsumed(window.history)
+  if (!ownsWorkspaceRunEntry()) return
+  const workflowId = workflowStore.activeWorkflow?.instanceId
+  const graphGeneration = getGraphLoadGeneration(comfyApp.rootGraph)
+  const sameWorkflow =
+    workflowId === startup.workflowId &&
+    graphGeneration === startup.graphGeneration
+  const { bootDeployment } = useDeploymentPickStore()
+  const settledWorkspaceEntry = workspaceRunEntry.bind({
+    workflowId: sameWorkflow ? workflowId : undefined,
+    deploymentConfirmed,
+    graphGeneration,
+    loadedTemplateId,
+    activeDeploymentId:
+      bootDeployment === null ? null : bootDeployment?.deployment_id
+  })
+  if (settledWorkspaceEntry) markWorkspaceRunEntryConsumed(window.history)
+}
+
+async function loadStartupLinks(
+  startup: { workflowId?: string; graphGeneration: number },
+  deploymentConfirmed: boolean,
+  loadedTemplateId?: string
+) {
+  try {
+    const sharedStatus =
+      await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
+    const reloading = await runUrlActionLoaders()
+    if (!reloading)
+      finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
+    return sharedStatus
+  } finally {
+    if (ownsWorkspaceRunEntry() && workspaceRunEntry.isPending)
+      workspaceRunEntry.close()
   }
 }
 
@@ -675,6 +701,7 @@ onMounted(async () => {
   let startupOutcome: StartupOutcome | undefined
   let urlTemplateId: string | undefined
   let deploymentConfirmed: boolean
+  let startupWorkflow: { workflowId?: string; graphGeneration: number }
   let bootstrapOutcome: 'completed' | 'failed' = 'failed'
   let startupError: { error: unknown } | undefined
   try {
@@ -751,21 +778,22 @@ onMounted(async () => {
         await useWorkflowService().loadDefaultWorkflow()
       await useFirstRunEntry().handleStartupOutcome(startupOutcome)
     })
+    startupWorkflow = {
+      workflowId: workflowStore.activeWorkflow?.instanceId,
+      graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph)
+    }
     bootstrapOutcome = 'completed'
   } catch (error) {
     startupError = { error }
     throw error
   } finally {
-    if (!disposed) {
-      workflowStore.markTabsRestored()
-      finishStartup(bootstrapOutcome, startupError)
-    }
+    finishStartup(bootstrapOutcome, startupError)
   }
-  const sharedStatus =
-    await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
-
-  const reloading = await runUrlActionLoaders()
-  finishWorkspaceRunEntry(reloading, deploymentConfirmed, urlTemplateId)
+  const sharedStatus = await loadStartupLinks(
+    startupWorkflow,
+    deploymentConfirmed,
+    urlTemplateId
+  )
 
   const { useReleaseStore } =
     await import('@/platform/updates/common/releaseStore')
@@ -789,8 +817,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
-  if (isCloud && comfyApp.canvas?.canvas === canvasRef.value)
-    workspaceRunEntry.close()
+  if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()
 })
 
 onUnmounted(() => {

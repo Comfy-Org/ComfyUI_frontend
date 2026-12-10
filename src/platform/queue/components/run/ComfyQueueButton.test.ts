@@ -13,6 +13,10 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import {
+  createWorkspaceRunEntry,
+  workspaceRunEntry
+} from '@/platform/telemetry/workspaceRunEntry'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
@@ -102,6 +106,36 @@ function createTask(id: string, status: JobStatus): TaskItemImpl {
 function getQueueButtonIcon() {
   return screen.getByTestId('queue-button-icon')
 }
+
+it('enables Run after the Workspace launch workflow settles', async () => {
+  const entry = createWorkspaceRunEntry()
+  entry.capture(
+    new URL(
+      'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+    )
+  )
+  vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
+    () => entry.isPending
+  )
+  const { user } = renderQueueButton()
+  const commands = useCommandStore()
+  const run = screen.getByTestId('queue-button')
+
+  expect(run).toBeDisabled()
+  await user.click(run)
+  expect(commands.execute).not.toHaveBeenCalled()
+
+  entry.bind({
+    workflowId: 'startup-workflow',
+    graphGeneration: 0,
+    deploymentConfirmed: true
+  })
+  await nextTick()
+
+  expect(run).toBeEnabled()
+  await user.click(run)
+  expect(commands.execute).toHaveBeenCalledOnce()
+})
 
 const missingModelCandidate: MissingModelCandidate = {
   nodeId: '1',
