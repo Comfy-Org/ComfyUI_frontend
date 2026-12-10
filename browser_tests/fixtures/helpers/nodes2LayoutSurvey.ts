@@ -1036,18 +1036,40 @@ export async function surveyRenderer(
   classicFor: (index: number) => NodeMeasure | undefined = () => undefined
 ) {
   await comfyPage.vueNodes.setEnabled(renderer === 'nodes2')
+  const timingFile = surveyTimingFile(pack)
+  fs.mkdirSync(path.dirname(timingFile), { recursive: true })
   const passes: { measure: NodeMeasure; probes: ProbeOutcome[] }[] = []
-  for (const [index, type] of types.entries())
-    passes.push(
-      await collectSurveyType(
-        comfyPage,
-        type,
-        `layout/img/${pack}/${index}.${renderer}.png`,
-        (measure) => targetsFor(index, measure),
-        classicFor(index)
-      )
+  for (const [index, type] of types.entries()) {
+    const pass = await collectSurveyType(
+      comfyPage,
+      type,
+      `layout/img/${pack}/${index}.${renderer}.png`,
+      (measure) => targetsFor(index, measure),
+      classicFor(index)
     )
+    const timing: SurveyTiming = {
+      type,
+      renderer,
+      elapsedMs: pass.measure.elapsedMs
+    }
+    fs.appendFileSync(timingFile, `${JSON.stringify(timing)}\n`)
+    passes.push(pass)
+  }
   return passes
+}
+
+interface SurveyTiming {
+  type: string
+  renderer: SurveyRenderer
+  elapsedMs?: ElapsedMs
+}
+
+/**
+ * One line per surveyed node and renderer, appended as soon as it is surveyed,
+ * so a pack that times out still leaves its timings.
+ */
+export function surveyTimingFile(pack: string) {
+  return path.join(REPORT_DIR, 'layout', 'timing', `${pack}.jsonl`)
 }
 
 export function writeLayoutData(data: LayoutData) {
