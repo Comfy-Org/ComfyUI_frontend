@@ -1233,61 +1233,65 @@ describe('deployment model options at startup', () => {
     }
   )
 
+  function arrangeLinkedTemplate(bootTarget: string) {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(
+      new URL(
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=destination&template=linked'
+      )
+    )
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasLinkedTemplateNavigation',
+      'get'
+    ).mockReturnValue(true)
+    vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
+      entry.canLoadLinkedTemplate
+    )
+    const store = useDeploymentPickStore()
+    store.bootDeployment = fromPartial({
+      deployment_id: bootTarget,
+      release_id: 'old-release'
+    })
+    return store
+  }
+
   it.for([
-    { bootTarget: 'outgoing', reloading: true, opensTemplate: false },
-    { bootTarget: 'destination', reloading: false, opensTemplate: true },
-    {
-      bootTarget: 'destination',
-      reloading: false,
-      opensTemplate: false,
-      releaseChanged: true
-    }
+    { bootTarget: 'outgoing', reloading: true, templateCalls: 0 },
+    { bootTarget: 'destination', reloading: false, templateCalls: 1 }
   ])(
-    'only opens the linked template in the destination editor ($bootTarget, release changed: $releaseChanged)',
-    async ({ bootTarget, reloading, opensTemplate, releaseChanged }) => {
-      const entry = createWorkspaceRunEntry()
-      entry.capture(
-        new URL(
-          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=destination&template=linked'
-        )
-      )
-      vi.spyOn(
-        workspaceRunEntry,
-        'hasLinkedTemplateNavigation',
-        'get'
-      ).mockReturnValue(true)
-      vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
-        entry.canLoadLinkedTemplate
-      )
-      const store = useDeploymentPickStore()
-      store.bootDeployment = fromPartial({
-        deployment_id: bootTarget,
-        release_id: 'old-release'
-      })
-      if (releaseChanged) {
-        store.state = fromPartial({
-          phase: 'ready',
-          pickedDeploymentId: bootTarget,
-          deployments: [
-            fromPartial({
-              deployment_id: bootTarget,
-              release_id: 'new-release'
-            })
-          ]
-        })
-      }
+    'only opens the linked template in the destination editor ($bootTarget)',
+    async ({ bootTarget, reloading, templateCalls }) => {
+      arrangeLinkedTemplate(bootTarget)
       mocks.runUrlActionLoaders.mockResolvedValueOnce(reloading)
 
       await mountGraphCanvas()
 
       expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
-        opensTemplate ? 1 : 0
+        templateCalls
       )
-      expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
-        reloading || releaseChanged ? 0 : 1
-      )
+      expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(templateCalls)
     }
   )
+
+  it('keeps the template pending when the booted release differs from the listing', async () => {
+    const store = arrangeLinkedTemplate('destination')
+    store.state = fromPartial({
+      phase: 'ready',
+      pickedDeploymentId: 'destination',
+      deployments: [
+        fromPartial({
+          deployment_id: 'destination',
+          release_id: 'new-release'
+        })
+      ]
+    })
+
+    await mountGraphCanvas()
+
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+    expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
+  })
 
   it('retains the linked template when the deployment release changes during download', async () => {
     vi.spyOn(
@@ -1439,84 +1443,119 @@ describe('deployment model options at startup', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it.for(['before', 'after', 'stay', 'destination-changed'] as const)(
-    'keeps a deferred deployment tied to its launch when the outcome is %s',
-    async (when) => {
-      const entry = createWorkspaceRunEntry()
-      entry.capture(
-        new URL(
-          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
-        )
+  function arrangeDeferredTemplate() {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(
+      new URL(
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
       )
-      vi.spyOn(
-        workspaceRunEntry,
-        'hasLinkedTemplateNavigation',
-        'get'
-      ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
-      vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
-        () => entry.isPending
-      )
-      vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
-        entry.trackStartupWorkflow
-      )
-      vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
-        entry.leaveWorkflow
-      )
-      vi.spyOn(workspaceRunEntry, 'close').mockImplementation(entry.close)
-      const previousState: unknown = window.history.state
-      const previousCanvas = app.canvas.canvas
-      onTestFinished(() => {
-        window.history.replaceState(previousState, '')
-        app.canvas.canvas = previousCanvas
-      })
-      const workflows = useWorkflowStore()
-      vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
-        app.canvas.canvas = canvas
-        setRootGraph(new LGraph())
-        workflows.activeWorkflow = fromPartial({ instanceId: 'fallback' })
-      })
-      vi.mocked(hasDeploymentLink).mockReturnValue(true)
-      vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-        new Promise<void>(() => {})
-      )
-      const reload = vi.fn()
-      mocks.runEarlyUrlActionTargets.mockImplementationOnce(
-        async (isCurrent: () => boolean) => {
-          if (when === 'destination-changed') {
-            mocks.isLinkedTemplateRouteCurrent.mockReturnValue(false)
-            onTestFinished(() => {
-              mocks.isLinkedTemplateRouteCurrent.mockReturnValue(true)
-            })
-          }
-          if (when === 'stay' || when === 'destination-changed') {
-            if (!isCurrent()) return false
-            reload()
-            return true
-          }
-          mocks.hasRetryableDeploymentLink.mockReturnValue(true)
-          return false
-        }
-      )
-      const leaveFallback = () => {
-        const fallback = workflows.activeWorkflow
-        workflows.activeWorkflow = fromPartial({ instanceId: 'another' })
-        workflows.activeWorkflow = fallback
-      }
-      mocks.runUrlActionLoaders.mockImplementationOnce(async () => {
-        if (when === 'before') leaveFallback()
-      })
-
-      await mountGraphCanvas()
-      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
-      if (when === 'after' || when === 'stay') leaveFallback()
-
-      expect(reload).toHaveBeenCalledTimes(when === 'stay' ? 1 : 0)
-      expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledTimes(
-        when === 'destination-changed' ? 0 : 1
-      )
-      expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+    )
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasLinkedTemplateNavigation',
+      'get'
+    ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
+    vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
+      () => entry.isPending
+    )
+    vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
+      entry.trackStartupWorkflow
+    )
+    vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
+      entry.leaveWorkflow
+    )
+    vi.spyOn(workspaceRunEntry, 'close').mockImplementation(entry.close)
+    const previousState: unknown = window.history.state
+    const previousCanvas = app.canvas.canvas
+    onTestFinished(() => {
+      window.history.replaceState(previousState, '')
+      app.canvas.canvas = previousCanvas
+    })
+    const workflows = useWorkflowStore()
+    vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
+      app.canvas.canvas = canvas
+      setRootGraph(new LGraph())
+      workflows.activeWorkflow = fromPartial({ instanceId: 'fallback' })
+    })
+    vi.mocked(hasDeploymentLink).mockReturnValue(true)
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise<void>(() => {})
+    )
+    return () => {
+      const fallback = workflows.activeWorkflow
+      workflows.activeWorkflow = fromPartial({ instanceId: 'another' })
+      workflows.activeWorkflow = fallback
     }
-  )
+  }
+
+  function timeOutDeploymentSelection() {
+    mocks.runEarlyUrlActionTargets.mockImplementationOnce(async () => {
+      mocks.hasRetryableDeploymentLink.mockReturnValue(true)
+      return false
+    })
+  }
+
+  async function mountAfterDeploymentWait() {
+    await mountGraphCanvas()
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+  }
+
+  it('clears the timed-out retry when the fallback tab is left during URL loading', async () => {
+    const leaveFallback = arrangeDeferredTemplate()
+    timeOutDeploymentSelection()
+    mocks.runUrlActionLoaders.mockImplementationOnce(async () => {
+      leaveFallback()
+    })
+
+    await mountAfterDeploymentWait()
+
+    expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+  })
+
+  it('clears the timed-out retry when the fallback tab is left after URL loading', async () => {
+    const leaveFallback = arrangeDeferredTemplate()
+    timeOutDeploymentSelection()
+
+    await mountAfterDeploymentWait()
+    leaveFallback()
+
+    expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+  })
+
+  it('clears the retry when the browser stays after a reload request and the fallback tab is left', async () => {
+    const leaveFallback = arrangeDeferredTemplate()
+    mocks.runEarlyUrlActionTargets.mockResolvedValueOnce(true)
+
+    await mountAfterDeploymentWait()
+    leaveFallback()
+
+    expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+  })
+
+  it('cancels the deferred pick when the launch destination changes', async () => {
+    arrangeDeferredTemplate()
+    const observedOwnership = vi.fn()
+    mocks.runEarlyUrlActionTargets.mockImplementationOnce(
+      async (isCurrent: () => boolean) => {
+        mocks.isLinkedTemplateRouteCurrent.mockReturnValue(false)
+        onTestFinished(() => {
+          mocks.isLinkedTemplateRouteCurrent.mockReturnValue(true)
+        })
+        const current = isCurrent()
+        observedOwnership(current)
+        return current
+      }
+    )
+
+    await mountAfterDeploymentWait()
+
+    expect(observedOwnership).toHaveBeenCalledExactlyOnceWith(false)
+    expect(mocks.clearLinkedTemplateRetry).not.toHaveBeenCalled()
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+  })
 
   it('keeps a linked template when a deployment selection times out after discovery', async () => {
     vi.spyOn(
