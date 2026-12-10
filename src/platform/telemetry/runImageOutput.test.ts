@@ -79,6 +79,38 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it.for(['cache first', 'replay first'] as const)(
+    'reports visible when the fresh cache evidence arrives before display (%s)',
+    (order) => {
+      const { tracker, emit, attempt } = setup()
+      const recovered = { ...image }
+      attempt.beginSubmission(['1'])
+      attempt.accept('own')
+      if (order === 'cache first') tracker.recordCachedNodes('own', [])
+      tracker.recordOutput('own', 1, { images: [recovered] }, 'replay')
+      if (order === 'replay first') tracker.recordCachedNodes('own', [])
+      tracker.observeVisibleImage(recovered)
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'visible' })
+      )
+    }
+  )
+
+  it('ignores a visible replayed image when a delayed cache frame identifies it as cached', () => {
+    const { tracker, emit, attempt } = setup()
+    const recovered = { ...image }
+    attempt.beginSubmission(['1'])
+    attempt.accept('own')
+    tracker.recordOutput('own', 1, { images: [recovered] }, 'replay')
+    tracker.recordCachedNodes('own', ['1'])
+    tracker.observeVisibleImage(recovered)
+    expect(emit).toHaveBeenCalledTimes(1)
+    tracker.observeExecutionCompleted('own')
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'cache_only' })
+    )
+  })
+
   it('ignores temporary previews, stale images and persistence metadata alone', () => {
     const { tracker, emit, attempt } = setup()
     const preview: ResultItem = { ...image, type: 'temp' }
