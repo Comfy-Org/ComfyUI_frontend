@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
@@ -88,6 +88,47 @@ describe('DeploySetupCard', () => {
     await saving
 
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it("ignores another click while the save runs and opens the tab with the first click's hand-off id", async () => {
+    const { open, saving, finishSave } = await clickPlatformDuringSave()
+    const link = screen.getByRole('link', { name: 'Deploy on Platform' })
+    const [[{ correlation_id: clickedId }]] = vi.mocked(
+      useTelemetry()!.trackUiButtonClicked
+    ).mock.calls
+
+    await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
+    await new Promise((resolve) => setTimeout(resolve))
+    finishSave()
+    await saving
+
+    expect(handoff.saveActiveWorkflow).toHaveBeenCalledOnce()
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledOnce()
+    const tab = open.mock.results[0].value as Window
+    const opened = within(tab.document.body).getByRole('link', {
+      hidden: true
+    })
+    expect(
+      new URL(opened.getAttribute('href')!).searchParams.get('correlation_id')
+    ).toBe(clickedId)
+  })
+
+  it('gives the next click a new hand-off id when the save fails', async () => {
+    handoff.needsSave.mockReturnValue(true)
+    handoff.saveActiveWorkflow.mockResolvedValue(false)
+    renderCard()
+    const link = screen.getByRole('link', { name: 'Deploy on Platform' })
+    const firstId = new URL(link.getAttribute('href')!).searchParams.get(
+      'correlation_id'
+    )
+
+    await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
+
+    await vi.waitFor(() =>
+      expect(
+        new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
+      ).not.toBe(firstId)
+    )
   })
 
   it('opens the Deploy page on the platform, set for custom nodes on Comfy Cloud, in a new tab that sends no referrer from a local build', () => {

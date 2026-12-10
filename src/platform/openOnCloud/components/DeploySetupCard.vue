@@ -162,13 +162,14 @@ const buildPoints = [
   t('openOnCloud.deploySetupDialog.pointPricing')
 ]
 const correlationId = ref(createJourneyId())
-const platformUrl = computed(() =>
-  platformSurfaceLink(
+function platformUrlFor(id: string): string {
+  return platformSurfaceLink(
     '/profile/deploy?onboarding=custom_comfy_cloud',
     'deploy-setup-card',
-    correlationId.value
+    id
   )
-)
+}
+const platformUrl = computed(() => platformUrlFor(correlationId.value))
 
 function trackPlatformClick(id: string) {
   useTelemetry()?.trackUiButtonClicked({
@@ -192,23 +193,29 @@ onScopeDispose(() => {
   isActive = false
 })
 
-function openSavedPlatform(): boolean {
+function openSavedPlatform(url: string): boolean {
   if (handsPopupsToSystemBrowser()) {
-    window.open(platformUrl.value, '_blank', platformLinkWindowFeatures())
+    window.open(url, '_blank', platformLinkWindowFeatures())
     return true
   }
   const tab = window.open('', '_blank')
   if (!tab) return false
   tab.opener = null
   const link = tab.document.createElement('a')
-  link.href = platformUrl.value
+  link.href = url
   link.rel = platformLinkRel()
   tab.document.body.append(link)
   link.click()
   return true
 }
 
+let saving = false
+
 async function openPlatform(event: MouseEvent, closes = true) {
+  if (saving) {
+    event.preventDefault()
+    return
+  }
   const id = correlationId.value
   trackPlatformClick(id)
   if (!needsSave()) {
@@ -217,9 +224,16 @@ async function openPlatform(event: MouseEvent, closes = true) {
     return
   }
   event.preventDefault()
-  if (!(await saveActiveWorkflow()) || !isActive) return
-  const opened = openSavedPlatform()
+  saving = true
+  let saved: boolean
+  try {
+    saved = await saveActiveWorkflow()
+  } finally {
+    saving = false
+  }
   startNextHandoff()
+  if (!saved || !isActive) return
+  const opened = openSavedPlatform(platformUrlFor(id))
   if (!opened) {
     useTelemetry()?.trackRunOnCloudEvent({
       name: 'app:run_on_cloud_platform_tab_blocked',

@@ -145,11 +145,13 @@ describe('Run on Cloud dialog', () => {
 
   describe('when it closes', () => {
     const CardThatOpens = defineComponent({
-      emits: ['done'],
+      emits: ['done', 'dismiss'],
       setup:
         (_, { emit }) =>
-        () =>
-          h('button', { onClick: () => emit('done') }, 'Open')
+        () => [
+          h('button', { onClick: () => emit('done') }, 'Open'),
+          h('button', { onClick: () => emit('dismiss') }, 'Close')
+        ]
     })
 
     function closedEvent() {
@@ -193,6 +195,45 @@ describe('Run on Cloud dialog', () => {
 
     it('reports a close with no action', async () => {
       const view = await renderAnswered()
+
+      view.unmount()
+
+      expect(closedEvent()).toEqual([
+        {
+          name: 'app:run_on_cloud_dialog_closed',
+          properties: {
+            source: 'cloud_button',
+            state: 'ready',
+            outcome: 'closed'
+          }
+        }
+      ])
+    })
+
+    it('reports that the user closed it from the card', async () => {
+      const view = await renderAnswered()
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Close' }))
+
+      view.unmount()
+
+      expect(closedEvent()).toEqual([
+        {
+          name: 'app:run_on_cloud_dialog_closed',
+          properties: {
+            source: 'cloud_button',
+            state: 'ready',
+            outcome: 'dismissed'
+          }
+        }
+      ])
+    })
+
+    it('reports the screen it showed when the check resets before it closes', async () => {
+      const view = await renderAnswered()
+      useCloudWorkflowCheckStore().invalidate()
+      await nextTick()
 
       view.unmount()
 

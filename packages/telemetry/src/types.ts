@@ -853,15 +853,15 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_CLOSED
       readonly properties: {
         readonly source: 'cloud_button'
-        /** What the dialog showed when it closed; `consent` is the ask before the check. */
+        /** The last screen the dialog showed before it closed; `consent` is the ask before the check. */
         readonly state:
           | 'consent'
           | 'checking'
           | 'ready'
           | 'deploy_setup'
           | 'missing_models'
-        /** `done` when a card opened Cloud, Platform or an agent and closed itself; `closed` for every other close. */
-        readonly outcome: 'done' | 'closed'
+        /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
+        readonly outcome: 'done' | 'dismissed' | 'closed'
       }
     }
   | {

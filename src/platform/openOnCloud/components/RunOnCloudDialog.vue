@@ -4,7 +4,7 @@
     :models="state.models"
     :signed-in="isLoggedIn"
     :recovering="!!uploadModels"
-    @dismiss="emit('dismiss')"
+    @dismiss="dismiss"
     @sign-in="emit('signInToUpload')"
   />
   <DeploySetupCard
@@ -13,7 +13,7 @@
     :missing="missingRows"
     :body="$t('openOnCloud.deploySetupDialog.missingBody')"
     @done="finish"
-    @dismiss="emit('dismiss')"
+    @dismiss="dismiss"
   />
   <RunOnCloudCard
     v-else-if="state.kind === 'ready' || !uploadBatch"
@@ -26,7 +26,7 @@
     :checking="state.kind === 'checking' && (!requestCheck || checkRequested)"
     @check="startCheck"
     @done="finish"
-    @dismiss="emit('dismiss')"
+    @dismiss="dismiss"
   />
 </template>
 
@@ -148,10 +148,13 @@ function dialogShownEvent(
   }
 }
 
+let lastShown: Exclude<RunOnCloudModalState['kind'], 'checking'> | undefined
+
 watch(
   state,
   (shown) => {
     if (shown.kind === 'checking') return
+    lastShown = shown.kind
     useTelemetry()?.trackRunOnCloudEvent(dialogShownEvent(shown))
   },
   { immediate: true }
@@ -172,8 +175,7 @@ const SHOWN_STATE = {
 >
 
 function closedState(): ClosedProperties['state'] {
-  const shown = state.value
-  if (shown.kind !== 'checking') return SHOWN_STATE[shown.kind]
+  if (lastShown) return SHOWN_STATE[lastShown]
   return requestCheck && !uploadBatch && !checkRequested.value
     ? 'consent'
     : 'checking'
@@ -184,6 +186,11 @@ let outcome: ClosedProperties['outcome'] = 'closed'
 function finish() {
   outcome = 'done'
   emit('done')
+}
+
+function dismiss() {
+  outcome = 'dismissed'
+  emit('dismiss')
 }
 
 onBeforeUnmount(() => {
