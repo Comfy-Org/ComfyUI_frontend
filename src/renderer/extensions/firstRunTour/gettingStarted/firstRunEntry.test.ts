@@ -950,16 +950,13 @@ describe('useFirstRunEntry', () => {
   })
 
   describe('what it reports when the screen closes', () => {
-    const trackDismissed = () =>
-      vi.mocked(useTelemetry()!.trackFirstRunScreenDismissed)
-
     it('reports nothing for a screen that is merely up', async () => {
       const entry = useFirstRunEntry()
 
       await entry.handleStartupOutcome('fresh')
 
       expect(
-        trackDismissed(),
+        useTelemetry()?.trackFirstRunScreenDismissed,
         'a standing screen reported per render would make the count a function of session length rather than of closes'
       ).not.toHaveBeenCalled()
     })
@@ -970,7 +967,9 @@ describe('useFirstRunEntry', () => {
 
       await entry.dismissGettingStarted('escape')
 
-      expect(trackDismissed()).toHaveBeenCalledExactlyOnceWith({
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed
+      ).toHaveBeenCalledExactlyOnceWith({
         method: 'escape',
         visible_duration_ms: expect.any(Number)
       })
@@ -983,7 +982,7 @@ describe('useFirstRunEntry', () => {
       await entry.dismissIntoFirstRunTour('template-a')
 
       expect(
-        trackDismissed(),
+        useTelemetry()?.trackFirstRunScreenDismissed,
         'a pick closes the screen into the tour, which is not the same exit as a dismissal that leaves the canvas clear'
       ).toHaveBeenCalledExactlyOnceWith({
         method: 'template_selected',
@@ -1000,7 +999,7 @@ describe('useFirstRunEntry', () => {
       await entry.dismissGettingStarted('escape')
 
       expect(
-        trackDismissed(),
+        useTelemetry()?.trackFirstRunScreenDismissed,
         'this event is the denominator for the consent card held behind the screen, so a second report of the same close would inflate it'
       ).toHaveBeenCalledExactlyOnceWith({
         method: 'start_blank',
@@ -1016,7 +1015,7 @@ describe('useFirstRunEntry', () => {
 
       expect(entry.gettingStartedVisible.value).toBe(false)
       expect(
-        trackDismissed(),
+        useTelemetry()?.trackFirstRunScreenDismissed,
         'an account switch closing the screen is not a dismissal and must not be counted as one'
       ).toHaveBeenCalledExactlyOnceWith({
         method: 'user_changed',
@@ -1031,7 +1030,9 @@ describe('useFirstRunEntry', () => {
 
       await entry.dismissGettingStarted('start_blank')
 
-      expect(trackDismissed()).toHaveBeenCalledExactlyOnceWith({
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed
+      ).toHaveBeenCalledExactlyOnceWith({
         method: 'start_blank',
         visible_duration_ms: 4200
       })
@@ -1043,7 +1044,7 @@ describe('useFirstRunEntry', () => {
       await entry.dismissGettingStarted('start_blank')
 
       expect(
-        trackDismissed(),
+        useTelemetry()?.trackFirstRunScreenDismissed,
         'nothing was on screen to close, so there is no close to report'
       ).not.toHaveBeenCalled()
     })
