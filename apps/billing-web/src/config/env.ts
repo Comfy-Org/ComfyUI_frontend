@@ -30,10 +30,14 @@ export function resolveBillingWebEnv(value: unknown): BillingWebEnv {
   return BILLING_WEB_ENVS.find((env) => env === value) ?? 'test'
 }
 
+const SB122_BILLING_HOST = 'sb122-tax-billing.comfy.org'
+const SB122_CLOUD_ORIGIN = 'https://sb122-tax.testenvs.comfy.org'
+
 const HOST_ENVS: Record<string, BillingWebEnv> = {
   'billing.comfy.org': 'production',
   'stagingbilling.comfy.org': 'staging',
-  'testbilling.comfy.org': 'test'
+  'testbilling.comfy.org': 'test',
+  [SB122_BILLING_HOST]: 'test'
 }
 
 /** Exact hostnames only: a suffix or substring match would let a lookalike domain claim production. */
@@ -67,14 +71,17 @@ export function resolveDeployedBillingWebEnv(
   explicitValue: unknown,
   hostname: string | undefined
 ): BillingWebEnv {
+  if (hostname === SB122_BILLING_HOST) return 'test'
   const explicit = BILLING_WEB_ENVS.find((env) => env === explicitValue)
   return (
     explicit ?? resolveHostEnv(hostname) ?? resolveBillingWebEnv(explicitValue)
   )
 }
 
-export function cloudBaseUrlFor(env: BillingWebEnv): string {
-  return CLOUD_BASE_URLS[env]
+export function cloudBaseUrlFor(env: BillingWebEnv, hostname?: string): string {
+  return hostname === SB122_BILLING_HOST
+    ? SB122_CLOUD_ORIGIN
+    : CLOUD_BASE_URLS[env]
 }
 
 const PLATFORM_BASE_URLS: Record<BillingWebEnv, string> = {
@@ -90,13 +97,15 @@ function readString(source: EnvSource, name: string): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
+const hostname = currentHostname()
+
 /** The family named in the contract's own vocabulary, where the names coincide. */
 export const BILLING_WEB_ENV: BillingEnvironment = resolveDeployedBillingWebEnv(
   readString(import.meta.env, 'VITE_BILLING_ENV'),
-  currentHostname()
+  hostname
 )
 
-export const CLOUD_BASE_URL = cloudBaseUrlFor(BILLING_WEB_ENV)
+export const CLOUD_BASE_URL = cloudBaseUrlFor(BILLING_WEB_ENV, hostname)
 
 export const PLATFORM_BASE_URL = PLATFORM_BASE_URLS[BILLING_WEB_ENV]
 
@@ -106,10 +115,10 @@ export const PLATFORM_BASE_URL = PLATFORM_BASE_URLS[BILLING_WEB_ENV]
  * lifecycle's hosted continuation resumes an operation that already exists; it
  * is not a way to open one.
  */
-export const STRIPE_PUBLISHABLE_KEY = readString(
-  import.meta.env,
-  'VITE_STRIPE_PUBLISHABLE_KEY'
-)
+export const STRIPE_PUBLISHABLE_KEY =
+  hostname === SB122_BILLING_HOST
+    ? undefined
+    : readString(import.meta.env, 'VITE_STRIPE_PUBLISHABLE_KEY')
 
 /** Password recovery stays a single flow, owned by the Cloud app's own page. */
 export const CLOUD_FORGOT_PASSWORD_URL = `${CLOUD_BASE_URL}/cloud/forgot-password`

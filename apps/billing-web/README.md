@@ -332,6 +332,14 @@ the hosted app reaches feature parity.
 
 ## Vercel previews
 
+The SB 122 checkout preview uses the dedicated alias
+`sb122-tax-billing.comfy.org` on a non-production billing-web deployment. Add
+the alias to the dev Firebase project's authorized domains for browser sign-in.
+The alias points checkout and handoff requests to
+`https://sb122-tax.testenvs.comfy.org` and reads the Stripe publishable key from
+that backend's `/api/features`. The Cloud preview must have its sandbox
+credentials mounted before using the alias.
+
 The Vercel project is `billing-web` under the `comfyui` team, so every
 deployment answers on `billing-web-<hash>-comfyui.vercel.app` and every branch
 on `billing-web-git-<branch>-comfyui.vercel.app`; CI also aliases each pull
