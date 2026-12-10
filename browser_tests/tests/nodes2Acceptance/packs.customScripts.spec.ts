@@ -3,6 +3,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   MAGENTA,
   PACK_RENDERERS,
@@ -148,6 +149,7 @@ for (const renderer of PACK_RENDERERS) {
           errorsPanel,
           'the Errors panel lists the failed Preset Text'
         ).toContainText(PREPARE_FAILED)
+        await new PropertiesPanel(comfyPage.page).close()
 
         if (comfyPage.isVueNodes) {
           await expect(
