@@ -50,6 +50,30 @@ it('probes', async () => {
 it.each([[a ? 1 : 2]])('row %s', (n) => { expect(n).toBe(1) })
 test.skip(({ browserName }) => browserName === 'webkit' ? true : false, 'r')
 it.runIf(a ? b : c)('gated', () => {})
+test.fail(() => (a ? true : false), 'r')
+`
+    },
+    {
+      name: 'an extend of something other than a test',
+      code: `
+const schema = zBase.extend({})
+schema('x', () => { if (a) {} })
+`
+    },
+    {
+      name: 'a parameter that shadows a fixture name',
+      code: `
+const custom = test.extend({})
+function helper(custom) {
+  custom('label', () => { if (ready) work() })
+}
+`
+    },
+    {
+      name: 'a member destructured from a fixture',
+      code: `
+const { describe: suite } = test.extend({})
+suite('group', () => { if (flag) work() })
 `
     }
   ],
@@ -95,6 +119,16 @@ test('e', async () => {
 })
 it.runIf(enabled)('f', () => { if (a) {} })
 test.skipIf(disabled)('g', () => { for (const x of xs) {} })
+test.fail('h', () => { while (a) {} })
+const withOpener = test.extend({})
+withOpener('i', async () => {
+  await withOpener.step('s', () => { switch (a) {} })
+})
+function register() {
+  custom('j', () => { do {} while (a) })
+}
+const custom = withOpener.extend({})
+register()
 `,
       errors: [
         error('if'),
@@ -103,7 +137,10 @@ test.skipIf(disabled)('g', () => { for (const x of xs) {} })
         error('if'),
         error('if'),
         error('if'),
-        error('for-of')
+        error('for-of'),
+        error('while'),
+        error('switch'),
+        error('do-while')
       ]
     }
   ]

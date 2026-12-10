@@ -874,6 +874,26 @@ describe('CreditsTile', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('holds the balance behind a skeleton until the capability is known', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      ),
+      hasResolvedCapabilities: computed(() => false)
+    })
+    activeProSubscription()
+    renderTile()
+
+    expect(
+      screen.queryByTestId('credits-total-unavailable')
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    ).not.toBeInTheDocument()
+  })
+
   it('shows a hidden member no credit figures on an inactive plan', () => {
     Object.assign(useBillingCapabilities(), {
       canViewWorkspaceUsage: computed(() =>

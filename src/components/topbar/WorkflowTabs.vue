@@ -72,6 +72,7 @@
       :active-workflow="workflowStore.activeWorkflow"
     />
     <Button
+      v-if="can('project.workflow', 'write_own')"
       :tooltip="$t('sideToolbar.newBlankWorkflow')"
       class="new-blank-workflow-button no-drag shrink-0 self-center"
       variant="muted-textonly"
@@ -107,6 +108,7 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 
 import WorkflowOverflowMenu from './WorkflowOverflowMenu.vue'
@@ -124,6 +126,7 @@ const workspaceStore = useWorkspaceStore()
 const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
 const commandStore = useCommandStore()
+const { can } = useProjectPermissions()
 
 useWorkflowStatusDismissal()
 

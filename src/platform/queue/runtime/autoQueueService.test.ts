@@ -22,6 +22,10 @@ vi.mock(import('@/scripts/app'))
 import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
 function setupAndGetAutoQueueGraphChangedListener() {
   onTestFinished(setupAutoQueueHandler())
@@ -189,6 +193,41 @@ describe('setupAutoQueueHandler', () => {
     const listener = setupAndGetAutoQueueGraphChangedListener()
 
     listener(new Event('autoQueueGraphChanged'))
+
+    expect(app.queuePrompt).toHaveBeenCalledOnce()
+  })
+
+  it('skips auto-queue when project.queue write_own is denied without changing the saved mode', async () => {
+    onTestFinished(() => setSelectedProjectId(undefined))
+    vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+      listProjectsByRole.viewer
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+
+    const listener = setupAndGetAutoQueueGraphChangedListener()
+    const queueSettingsStore = useQueueSettingsStore()
+    const queueCountStore = useQueuePendingTaskCountStore()
+
+    listener(new Event('autoQueueGraphChanged'))
+    expect(app.queuePrompt).not.toHaveBeenCalled()
+    expect(queueSettingsStore.mode).toBe('change')
+
+    queueSettingsStore.mode = 'instant-running'
+    queueCountStore.count = 1
+    await nextTick()
+    queueCountStore.count = 0
+    await nextTick()
+
+    expect(app.queuePrompt).not.toHaveBeenCalled()
+    expect(queueSettingsStore.mode).toBe('instant-running')
+
+    projectsStore.select('proj-default')
+    queueCountStore.count = 1
+    await nextTick()
+    queueCountStore.count = 0
+    await nextTick()
 
     expect(app.queuePrompt).toHaveBeenCalledOnce()
   })

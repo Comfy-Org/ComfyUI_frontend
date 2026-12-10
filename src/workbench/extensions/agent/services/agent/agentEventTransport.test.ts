@@ -784,6 +784,119 @@ describe('agentEventTransport text and tool parts', () => {
     expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
   })
 
+  it('publishes snapshots when re-sent running frames update only download progress', () => {
+    const frame = (data: Record<string, unknown>) =>
+      zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'bash',
+          download: 'flux1-dev.safetensors',
+          status: 'running',
+          message_id: 'm',
+          thread_id: 't',
+          ...data
+        }
+      })
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(frame({}))
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    transport.ingest(frame({ download_bytes: 1024 }))
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(toolParts(emit.mock.calls[1][0])[0]).toMatchObject({
+      downloadBytes: 1024
+    })
+    expect(
+      toolParts(emit.mock.calls[1][0])[0].downloadTotalBytes
+    ).toBeUndefined()
+
+    transport.ingest(
+      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+    )
+    expect(emit).toHaveBeenCalledTimes(3)
+    expect(toolParts(emit.mock.calls[2][0])[0]).toMatchObject({
+      downloadBytes: 1024,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(
+      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+    )
+    expect(emit).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps a size-only frame until progress reports that the size is unknown', () => {
+    const frame = (data: Record<string, unknown>) =>
+      zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'bash',
+          status: 'running',
+          message_id: 'm',
+          thread_id: 't',
+          ...data
+        }
+      })
+    const message = createAssistantMessage(T)
+    const transport = createAgentEventTransport(message, vi.fn())
+
+    transport.ingest(frame({ download_total_bytes: 4096 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadTotalBytes: 4096 })
+    expect(toolParts(message)[0].downloadBytes).toBeUndefined()
+
+    transport.ingest(
+      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+    )
+    transport.ingest(frame({ download: 'a.safetensors' }))
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 1024,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(frame({ download_bytes: 2048 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadBytes: 2048 })
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(frame({ download_total_bytes: 4096 }))
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 2048,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(frame({ download: 'a.safetensors', download_bytes: 1 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadBytes: 1 })
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(frame({ download_total_bytes: 4096 }))
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 1,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(frame({ download: 'b.safetensors' }))
+    expect(toolParts(message)[0]).toMatchObject({ download: 'b.safetensors' })
+    expect(toolParts(message)[0].downloadBytes).toBeUndefined()
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(
+      frame({
+        download: 'c.safetensors',
+        download_bytes: 512,
+        download_total_bytes: 2048
+      })
+    )
+    expect(toolParts(message)[0]).toMatchObject({
+      download: 'c.safetensors',
+      downloadBytes: 512,
+      downloadTotalBytes: 2048
+    })
+  })
+
   it('ignores a malformed download size instead of dropping the frame', () => {
     const event = zAgentWsEvent.parse({
       type: 'agent_tool_call',
@@ -2671,5 +2784,355 @@ describe('agent_extension_changed', () => {
       { type: 'thinking', text: 'Finding the pack.', state: 'done' },
       { type: 'extensionChange', action: 'enabled' }
     ])
+  })
+})
+
+describe('agent_turn_status', () => {
+  function turnStatus(
+    overrides: Partial<{
+      phase: 'wait' | 'pause' | 'fail'
+      reason: string
+      position: number
+      wait_seconds: number
+      limit: number
+    }> = {}
+  ): AgentChatEvent {
+    return {
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        thread_id: 't',
+        message_id: 'm',
+        ...overrides
+      }
+    }
+  }
+
+  it('records waitHint on wait frames and suppresses duplicate emits', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 4 }))
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 4 }))
+
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit.mock.calls[0][0].waitHint).toEqual({
+      messageId: 'm',
+      reason: 'turn_user_full',
+      position: 0,
+      limit: 4,
+      episode: 1
+    })
+  })
+
+  it('keeps the same wait episode across continuous wait updates and advances it after work resumes', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_queue_position', position: 2 }))
+    transport.ingest(turnStatus({ reason: 'turn_user_full', position: 0 }))
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual({
+      messageId: 'm',
+      reason: 'turn_user_full',
+      position: 0,
+      episode: 1
+    })
+
+    transport.ingest(thinking('Planning edits'))
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toBeUndefined()
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', position: 0 }))
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual({
+      messageId: 'm',
+      reason: 'turn_user_full',
+      position: 0,
+      episode: 2
+    })
+  })
+
+  it.for([
+    {
+      name: 'pause status',
+      event: () => turnStatus({ phase: 'pause', reason: 'no_funds' })
+    },
+    {
+      name: 'fail status',
+      event: () => turnStatus({ phase: 'fail', reason: 'paused_expired' })
+    },
+    { name: 'thinking event', event: () => thinking('Starting') },
+    { name: 'text delta', event: () => delta('Hello') },
+    {
+      name: 'extension change',
+      event: (): AgentChatEvent => ({
+        type: 'agent_extension_changed',
+        data: {
+          thread_id: 't',
+          message_id: 'm',
+          action: 'enabled',
+          pack: 'comfy-cushions',
+          agent_created: false,
+          restart_required: false
+        }
+      })
+    }
+  ])('clears waitHint when $name arrives', ({ event }) => {
+    const message = drive([turnStatus({ reason: 'turn_user_full' }), event()])
+
+    expect(message.waitHint).toBeUndefined()
+  })
+
+  function restoredRound(): AssistantMessage {
+    const streamingRow: AgentMessages[number] = {
+      id: 'row-1',
+      thread_id: 'thread-1',
+      seq: 1,
+      role: 'assistant',
+      status: 'streaming',
+      turn_id: 't1',
+      content: {
+        text: '',
+        thinking: [{ text: 'Round one.', tool_call_id: 'call-1' }],
+        tool_calls: [
+          {
+            id: 'audit-row-1',
+            tool_call_id: 'call-1',
+            tool_name: 'add_node',
+            status: 'success'
+          }
+        ]
+      }
+    }
+    return normalizeAgentTranscript([streamingRow]).messages[0]
+  }
+
+  it('keeps a live wait when a restored round replays its thinking frame', () => {
+    const message = restoredRound()
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls[0][0].waitHint
+
+    transport.ingest(thinking('Round one.', 'call-1'))
+
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+    expect(thinkingTexts(message)).toEqual(['Round one.'])
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+  })
+
+  it('publishes a restored-round draft withdrawal without ending the wait episode', () => {
+    const message = restoredRound()
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(thinkingDraft('Round on'))
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls.at(-1)?.[0].waitHint
+    const callsBeforeReplay = emit.mock.calls.length
+
+    transport.ingest(thinking('Round one.', 'call-1'))
+
+    expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual(waited)
+    expect(thinkingTexts(message)).toEqual(['Round one.'])
+    expect(message.thinking).toBe(false)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    expect(message.waitHint).toEqual(waited)
+    expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
+  })
+
+  it('keeps a live wait when a completed tool frame is replayed', () => {
+    const message = restoredRound()
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls[0][0].waitHint
+
+    transport.ingest(toolCall('add_node', 'success', 'call-1'))
+    transport.ingest(toolCall('add_node', 'running', 'call-1'))
+
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+  })
+
+  it('publishes a draft withdrawal on a replayed completed tool frame without ending the wait episode', () => {
+    const message = restoredRound()
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(thinkingDraft('Round on'))
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls.at(-1)?.[0].waitHint
+    const callsBeforeReplay = emit.mock.calls.length
+
+    transport.ingest(toolCall('add_node', 'success', 'call-1'))
+
+    expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual(waited)
+    expect(message.thinking).toBe(false)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    expect(message.waitHint).toEqual(waited)
+    expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
+  })
+
+  it('clears waitHint when a new tool starts or a restored running tool settles', () => {
+    const withNewTool = drive([
+      turnStatus({ reason: 'turn_user_full' }),
+      toolCall('add_node', 'running', 'call-new')
+    ])
+    expect(withNewTool.waitHint).toBeUndefined()
+
+    const restoredRunning = createAssistantMessage(T)
+    restoredRunning.parts.push({
+      type: 'tool',
+      callId: 'call-running',
+      name: 'add_node',
+      state: 'streaming'
+    })
+    const transport = createAgentEventTransport(restoredRunning, vi.fn())
+    transport.ingest(turnStatus({ reason: 'turn_user_full' }))
+    transport.ingest(toolCall('add_node', 'success', 'call-running'))
+    expect(restoredRunning.waitHint).toBeUndefined()
+  })
+
+  it('keeps a live wait when empty draft withdrawals arrive without an open draft', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls[0][0].waitHint
+
+    transport.ingest(draft(''))
+    transport.ingest(thinkingDraft(''))
+
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+  })
+
+  it.for(['pause', 'fail'] as const)(
+    'ignores %s status frames when no wait is active',
+    (phase) => {
+      const message = createAssistantMessage(T)
+      const emit = vi.fn<(m: AssistantMessage) => void>()
+      const transport = createAgentEventTransport(message, emit)
+
+      transport.ingest(turnStatus({ phase, reason: 'no_funds' }))
+
+      expect(emit).not.toHaveBeenCalled()
+      expect(message.waitHint).toBeUndefined()
+    }
+  )
+
+  it('clears waitHint when the turn settles', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'fleet_capacity' }))
+    transport.settle()
+
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toBeUndefined()
+    expect(emit.mock.calls.at(-1)?.[0].streaming).toBe(false)
+  })
+
+  it('starts waitHint.episode after a completed TurnWaitEpisodeSeed', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(
+      message,
+      emit,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { episode: 2, active: false }
+    )
+
+    expect(transport.waitEpisodeSeed()).toEqual({ episode: 2, active: false })
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
+
+    expect(emit.mock.calls[0][0].waitHint?.episode).toBe(3)
+    expect(transport.waitEpisodeSeed()).toEqual({ episode: 3, active: true })
+  })
+
+  it('reuses an active seeded episode on immediate wait replay or non-work frames, and advances after real work or pause', () => {
+    const replayMessage = createAssistantMessage(T)
+    const replayEmit = vi.fn<(m: AssistantMessage) => void>()
+    const replayTransport = createAgentEventTransport(
+      replayMessage,
+      replayEmit,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { episode: 1, active: true }
+    )
+    expect(replayTransport.waitEpisodeSeed()).toEqual({
+      episode: 1,
+      active: true
+    })
+    replayTransport.ingest(thinkingDraft(''))
+    expect(replayTransport.waitEpisodeSeed()).toEqual({
+      episode: 1,
+      active: true
+    })
+    replayTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
+    expect(replayEmit.mock.calls[0][0].waitHint?.episode).toBe(1)
+
+    const workMessage = createAssistantMessage(T)
+    const workEmit = vi.fn<(m: AssistantMessage) => void>()
+    const workTransport = createAgentEventTransport(
+      workMessage,
+      workEmit,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { episode: 1, active: true }
+    )
+    workTransport.ingest(thinking('Inspecting graph'))
+    expect(workTransport.waitEpisodeSeed()).toEqual({
+      episode: 1,
+      active: false
+    })
+    workTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
+    expect(workEmit.mock.calls.at(-1)?.[0].waitHint?.episode).toBe(2)
+
+    const pauseMessage = createAssistantMessage(T)
+    const pauseEmit = vi.fn<(m: AssistantMessage) => void>()
+    const pauseTransport = createAgentEventTransport(
+      pauseMessage,
+      pauseEmit,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { episode: 1, active: true }
+    )
+    pauseTransport.ingest(turnStatus({ phase: 'pause', reason: 'no_funds' }))
+    expect(pauseEmit).not.toHaveBeenCalled()
+    expect(pauseTransport.waitEpisodeSeed()).toEqual({
+      episode: 1,
+      active: false
+    })
+    pauseTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
+    expect(pauseEmit.mock.calls[0][0].waitHint?.episode).toBe(2)
   })
 })

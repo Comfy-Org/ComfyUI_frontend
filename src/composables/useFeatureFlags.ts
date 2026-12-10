@@ -416,14 +416,24 @@ export function useFeatureFlags() {
         false
       )
     },
-    get projectsEnabled() {
+    get assetsEnabled() {
+      const cloudAssets = isCloud ? (remoteConfig().assets ?? true) : undefined
+      return resolveFlag('assets', cloudAssets, false)
+    },
+    get assetManagementEnabled(): boolean {
       return resolveStrictBooleanFlag(
-        ServerFeatureFlag.PROJECTS_ENABLED,
+        ServerFeatureFlag.ASSET_MANAGEMENT,
         undefined
       )
     },
-    get assetsEnabled() {
-      return isCloud || resolveFlag('assets', undefined, false)
+    get assetFoldersEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_FOLDERS,
+        undefined
+      )
+    },
+    get assetSearchEnabled(): boolean {
+      return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
@@ -503,10 +513,12 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.V1_PAYMENT_RECOVERY]: flags.v1PaymentRecovery,
       [ServerFeatureFlag.SIGNUP_TURNSTILE]: flags.signupTurnstileMode,
       [ServerFeatureFlag.SUPPORTS_MODEL_TYPE_TAGS]: flags.supportsModelTypeTags,
-      [ServerFeatureFlag.PROJECTS_ENABLED]: flags.projectsEnabled,
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,
+      [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
+      [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
+      [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
       assets: flags.assetsEnabled
     }
 

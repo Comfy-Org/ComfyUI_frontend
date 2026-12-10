@@ -35,6 +35,7 @@ const IMAGE_ASSET: Asset = {
   id: 'list-image-asset-001',
   name: 'output_list-001.png',
   tags: ['output'],
+  can_modify: true,
   mime_type: 'image/png',
   preview_url: `/api/view?filename=${PREVIEW_FILENAME}&type=output`,
   created_at: new Date().toISOString(),

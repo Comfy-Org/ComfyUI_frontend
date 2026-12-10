@@ -324,6 +324,11 @@
       "count": 3
     }
   },
+  "browser_tests/tests/agent/agentSubgraphInteriorDelete.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/agent/agentTemplatePlacement.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -357,6 +362,11 @@
   "browser_tests/tests/appModeWidgetValues.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
+    }
+  },
+  "browser_tests/tests/billing/batchRefusedPartway.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "browser_tests/tests/bottomPanelShortcuts.spec.ts": {
@@ -600,7 +610,17 @@
       "count": 1
     }
   },
+  "browser_tests/tests/primitiveNode.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/propertiesPanel/errorsTabMissingMediaRuntime.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "browser_tests/tests/queue/queueOverlay.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -655,6 +675,11 @@
       "count": 1
     }
   },
+  "browser_tests/tests/subgraph/subgraphLifecycle.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
   "browser_tests/tests/subgraph/subgraphLinkIdentity.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -677,7 +702,7 @@
   },
   "browser_tests/tests/subgraph/subgraphSerialization.spec.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 3
+      "count": 4
     }
   },
   "browser_tests/tests/subgraph/subgraphSlots.spec.ts": {
@@ -696,11 +721,6 @@
     }
   },
   "browser_tests/tests/templates.spec.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/templates/templateLoadUndoIsolation.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -731,6 +751,11 @@
     }
   },
   "browser_tests/tests/vueNodes/interactions/node/growableRegions.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "browser_tests/tests/vueNodes/interactions/node/rename.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -783,6 +808,11 @@
       "count": 1
     }
   },
+  "browser_tests/tests/workflow/changeTracking/ecsUndoRedo.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
   "browser_tests/tests/workflow/imagePreviewWorkflowScope.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -791,6 +821,11 @@
   "browser_tests/tests/workflowPersistence.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 11
+    }
+  },
+  "browser_tests/tests/workspace/deploymentStartBudgetRefusal.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "browser_tests/tests/workspaceSwitcher.spec.ts": {
@@ -911,6 +946,11 @@
       "count": 2
     }
   },
+  "packages/account-core/src/core/webSessionIdentity.lifecycle.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
   "packages/account-core/src/core/webSessionIdentity.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -1000,6 +1040,11 @@
     }
   },
   "packages/design-system/src/components/dialog/DialogPortal.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/design-system/src/components/media/ImageCompareDialog.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -1256,6 +1301,14 @@
       "count": 4
     }
   },
+  "src/components/actionbar/ComfyActionbar.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    },
+    "vitest/no-conditional-expect": {
+      "count": 2
+    }
+  },
   "src/components/boundingbox/WidgetBoundingBox.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -1311,6 +1364,11 @@
       "count": 2
     }
   },
+  "src/components/graph/SelectionToolbox.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/components/graph/widgets/DomWidget.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -1346,9 +1404,9 @@
       "count": 1
     }
   },
-  "src/components/sidebar/tabs/BaseWorkflowsSidebarTab.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 2
+  "src/components/sidebar/tabs/AppsSidebarTab.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "src/components/sidebar/tabs/ModelLibrarySidebarTab.test.ts": {
@@ -1458,6 +1516,11 @@
   "src/composables/useWaveAudioPlayer.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
+    }
+  },
+  "src/composables/useWorkflowActionsMenu.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 5
     }
   },
   "src/composables/video/useVideoFilmstrip.ts": {
@@ -2187,6 +2250,11 @@
       "count": 2
     }
   },
+  "src/platform/assets/components/AssetCard.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/assets/components/MediaAssetFilterMenu.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -2356,7 +2424,10 @@
   },
   "src/platform/auth/webSessionFlagOn.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 8
+      "count": 15
+    },
+    "vitest/no-conditional-expect": {
+      "count": 7
     }
   },
   "src/platform/auth/workspace/legacyWorkspaceTokenRail.test.ts": {
@@ -2492,7 +2563,7 @@
   },
   "src/platform/billing/composables/useBillingCapabilities.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 3
+      "count": 4
     },
     "vitest/no-conditional-expect": {
       "count": 2
@@ -2731,10 +2802,10 @@
   },
   "src/platform/cloud/onboarding/CloudLoginView.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
+      "count": 2
     },
     "vitest/no-conditional-expect": {
-      "count": 2
+      "count": 5
     }
   },
   "src/platform/cloud/onboarding/CloudSignupView.test.ts": {
@@ -2891,9 +2962,22 @@
       "count": 4
     }
   },
+  "src/platform/messaging/pushedSlot.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "src/platform/messaging/whatsNewDelivery.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/onboarding/onboardingTourStore.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 6
+      "count": 11
     }
   },
   "src/platform/onboarding/tourState.test.ts": {
@@ -2924,9 +3008,29 @@
       "count": 1
     }
   },
+  "src/platform/openOnCloud/localOpenOnCloudRollout.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/openOnCloud/stores/localModelUploadStore.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
+    }
+  },
+  "src/platform/queue/components/QueueControls.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/queue/components/QueueOverlayHeader.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/queue/composables/useJobMenu.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "src/platform/queue/services/jobOutputCache.test.ts": {
@@ -2934,6 +3038,11 @@
       "count": 1
     },
     "comfy/prefer-array-containing": {
+      "count": 1
+    }
+  },
+  "src/platform/queue/sidebar/JobHistorySidebarTab.test.ts": {
+    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },
@@ -3072,6 +3181,11 @@
       "count": 2
     }
   },
+  "src/platform/telemetry/providers/cloud/PostHogTelemetryProvider.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/telemetry/providers/host/HostTelemetrySink.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
@@ -3165,7 +3279,7 @@
   },
   "src/platform/workflow/sharing/components/publish/ComfyHubPublishDialog.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 3
+      "count": 4
     }
   },
   "src/platform/workflow/sharing/composables/useComfyHubProfileGate.ts": {
@@ -3211,6 +3325,11 @@
       "count": 2
     }
   },
+  "src/platform/workflow/templates/composables/catalogTemplateRecovery.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/workflow/templates/composables/useCatalogTemplateSource.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -3228,7 +3347,7 @@
   },
   "src/platform/workflow/templates/composables/useTemplateQuery.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 9
+      "count": 10
     },
     "vitest/no-conditional-expect": {
       "count": 2
@@ -3246,7 +3365,7 @@
   },
   "src/platform/workflow/templates/repositories/catalogTemplateSource.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
+      "count": 2
     }
   },
   "src/platform/workflow/templates/services/templateInputService.test.ts": {
@@ -3396,7 +3515,7 @@
   },
   "src/platform/workspace/components/DeploymentSwitcher.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 7
+      "count": 9
     },
     "vitest/no-conditional-expect": {
       "count": 2
@@ -3467,7 +3586,22 @@
       "count": 1
     }
   },
+  "src/platform/workspace/projects/ProjectSwitcherMenu.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/workspace/projects/projectWorkflowsStore.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 12
+    }
+  },
   "src/platform/workspace/runNeedsCustomBuild.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/workspace/stores/deploymentStartStore.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -3605,6 +3739,11 @@
       "count": 1
     }
   },
+  "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/renderer/extensions/layerEditor/components/LayerEditorContent.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 2
@@ -3643,6 +3782,40 @@
   "src/renderer/extensions/minimap/composables/useMinimapGraph.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
+    }
+  },
+  "src/renderer/extensions/newTabStart/StartScreenChips.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/newTabStart/StartScreenComposer.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 4
+    }
+  },
+  "src/renderer/extensions/newTabStart/StartScreenSearchBox.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/newTabStart/search/useRemainingDownload.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/newTabStart/useStartScreenActions.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 5
     }
   },
   "src/renderer/extensions/painter/components/WidgetPainter.test.ts": {
@@ -4038,12 +4211,17 @@
   },
   "src/stores/executionStore.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 8
+      "count": 9
     }
   },
   "src/stores/linkStore.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
+    }
+  },
+  "src/stores/menuItemStore.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 8
     }
   },
   "src/stores/modelStore.ts": {
@@ -4213,18 +4391,13 @@
   },
   "src/workbench/extensions/agent/AgentPanelRoot.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 72
+      "count": 74
     },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 4
     },
     "vitest/no-conditional-expect": {
       "count": 60
-    }
-  },
-  "src/workbench/extensions/agent/AgentPanelRoot.vue": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/workbench/extensions/agent/components/agent/AgentConsentCard.test.ts": {
@@ -4234,7 +4407,7 @@
   },
   "src/workbench/extensions/agent/components/agent/AgentPanel.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 4
+      "count": 5
     }
   },
   "src/workbench/extensions/agent/components/agent/Composer.test.ts": {
@@ -4321,6 +4494,11 @@
       "count": 1
     }
   },
+  "src/workbench/extensions/agent/composables/agent/useAgentDraftReconciliation.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
   "src/workbench/extensions/agent/composables/agent/useAgentDraftSubmission.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 5
@@ -4350,6 +4528,11 @@
       "count": 1
     }
   },
+  "src/workbench/extensions/agent/composables/agent/useAgentSubmissionPrerequisites.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 11
@@ -4371,6 +4554,11 @@
   "src/workbench/extensions/agent/composables/agent/useOnboarding.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
+    }
+  },
+  "src/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "src/workbench/extensions/agent/crdt/CrdtDevPanel.test.ts": {
@@ -4515,10 +4703,10 @@
   },
   "src/workbench/extensions/agent/schemas/agentApiSchema.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 5
+      "count": 6
     },
     "vitest/no-conditional-expect": {
-      "count": 2
+      "count": 5
     }
   },
   "src/workbench/extensions/agent/services/agent/agentAuth.test.ts": {
@@ -4548,7 +4736,7 @@
   },
   "src/workbench/extensions/agent/services/agent/agentRestClient.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 7
+      "count": 14
     },
     "vitest/no-conditional-expect": {
       "count": 2
@@ -4649,6 +4837,16 @@
   "src/workbench/extensions/agent/utils/agentEntryPoints.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
+    }
+  },
+  "src/workbench/extensions/agent/utils/commitPendingCanvasPlacement.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/workbench/extensions/agent/utils/compareTelemetry.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "src/workbench/extensions/crdtDiagnostics.test.ts": {

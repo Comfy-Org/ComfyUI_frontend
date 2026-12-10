@@ -102,6 +102,11 @@
       "count": 2
     }
   },
+  "src/core/webSessionIdentity.lifecycle.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
   "src/core/webSessionIdentity.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1

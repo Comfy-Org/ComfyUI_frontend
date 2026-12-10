@@ -22,7 +22,10 @@
     />
 
     <HeldJobsCard
-      v-if="flags.workspaceBudgetsHardCapsEnabled"
+      v-if="
+        flags.workspaceBudgetsHardCapsEnabled &&
+        can('project.queue', 'write_own')
+      "
       :held-job-ids="heldJobs.map((job) => job.id)"
       :can-resume-all="resumableJobIds.length > 0"
       :result="lastResult"
@@ -46,7 +49,10 @@
       <HeldJobSelectionBar
         v-if="isSelectionBarShown"
         :count="selectedHeldIds.length"
-        :can-resume="selectedResumableJobIds.length > 0"
+        :can-resume="
+          can('project.queue', 'write_own') &&
+          selectedResumableJobIds.length > 0
+        "
         @deselect="selectedHeldJobIds = []"
         @resume="resumeSelected"
         @cancel="cancelSelected"
@@ -75,6 +81,7 @@ import {
 } from '@/platform/queue/components/heldJobsTelemetry'
 import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
@@ -107,6 +114,7 @@ const emit = defineEmits<{
 }>()
 
 const { flags } = useFeatureFlags()
+const { can, canCancelQueue } = useProjectPermissions()
 const { resumeJobs, cancelJobs, lastResult, clearResult } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
 const heldJobs = computed(() =>
@@ -126,7 +134,9 @@ const resumableJobIds = computed(() =>
 const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
 const isSelectionBarShown = computed(
   () =>
-    flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.value.length > 0
+    flags.workspaceBudgetsHardCapsEnabled &&
+    selectedHeldIds.value.length > 0 &&
+    canCancelQueue()
 )
 const selectedResumableJobIds = computed(() =>
   selectedAmong(heldJobs.value.filter((job) => job.canResume))

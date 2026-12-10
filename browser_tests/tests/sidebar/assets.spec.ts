@@ -94,6 +94,7 @@ function makeCloudAsset(
     job_id: jobId,
     mime_type: 'image/png',
     tags: ['output'],
+    can_modify: true,
     preview_url: `/api/view?filename=${name}&type=output`,
     created_at: createdAt,
     updated_at: createdAt
