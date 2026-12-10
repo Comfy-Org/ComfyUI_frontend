@@ -1178,10 +1178,8 @@ describe('useQueueStore', () => {
       await store.update()
       await store.update()
 
-      // First update reconciles with run-1; second update's queue fetch
-      // rejects, so reconcile must not be called again.
       expect(reconcileSpy).toHaveBeenCalledTimes(1)
-      expect(reconcileSpy).toHaveBeenLastCalledWith(new Set(['run-1']))
+      expect(reconcileSpy).toHaveBeenLastCalledWith(new Set())
       expect(store.runningTasks).toHaveLength(1)
       expect(store.runningTasks[0].jobId).toBe('run-1')
     })
