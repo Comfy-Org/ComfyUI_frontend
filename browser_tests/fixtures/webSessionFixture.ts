@@ -155,10 +155,6 @@ export const webSessionTest = comfyPageFixture.extend<WebSessionFixtures>({
 
     await context.addCookies([{ ...WEB_SESSION_COOKIE, url: APP_URL }])
 
-    try {
-      await use(page)
-    } finally {
-      await page.unrouteAll({ behavior: 'ignoreErrors' })
-    }
+    await use(page)
   }
 })

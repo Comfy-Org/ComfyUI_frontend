@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, BrowserContext } from '@playwright/test'
 import { expect, test as base } from '@playwright/test'
 import { config as dotenvConfig } from 'dotenv'
 
@@ -56,6 +56,13 @@ function guardApiRequests(
   return () => {
     request.fetch = fetch
   }
+}
+
+async function dropRoutesInFlight(context: BrowserContext) {
+  for (const page of context.pages())
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.route('**/*', (route) => route.abort('blockedbyclient'))
 }
 
 export const networkIsolationFixture = base.extend<{
@@ -177,6 +184,7 @@ export const networkIsolationFixture = base.extend<{
     )
     if (liveNetworkOrigins.length > 0) {
       await use(context)
+      await dropRoutesInFlight(context)
       restore()
       return
     }
@@ -243,6 +251,7 @@ export const networkIsolationFixture = base.extend<{
       await mockDeploymentRolloutRefusal(context)
     }
     await use(context)
+    await dropRoutesInFlight(context)
     endLiveCloudBillingRouting?.()
     restore()
   },
