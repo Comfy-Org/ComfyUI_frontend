@@ -55,6 +55,15 @@ function customComboIndex({ widget }: PreviewContext): PreviewValue {
   return { kind: 'value', value: options.indexOf(widget('choice')) }
 }
 
+function boundingBox({ widget }: PreviewContext): PreviewValue | undefined {
+  const box = Object.fromEntries(
+    ['x', 'y', 'width', 'height'].map((name) => [name, widget(name)])
+  )
+  return Object.values(box).every((value) => typeof value === 'number')
+    ? { kind: 'value', value: box }
+    : undefined
+}
+
 function rgbInt({ widget }: PreviewContext): PreviewValue | undefined {
   const color = widget('color')
   return typeof color === 'string' &&
@@ -86,7 +95,7 @@ const previewFunctions: ReadonlyMap<
   ['PrimitiveFloat', { FLOAT: widgetAsValue('value') }],
   ['PrimitiveInt', { INT: widgetAsValue('value') }],
   ['PrimitiveBoolean', { BOOLEAN: widgetAsValue('value') }],
-  ['CurveEditor', { curve: widgetAsValue('curve') }],
+  ['PrimitiveBoundingBox', { BOUNDING_BOX: boundingBox }],
   ['CustomCombo', { STRING: widgetAsValue('choice'), INDEX: customComboIndex }],
   ['ColorToRGBInt', { rgb_int: rgbInt }],
   ['ImageCrop', { IMAGE: imageFilter('crop', ['x', 'y', 'width', 'height']) }],
@@ -117,6 +126,18 @@ export function previewFunctionFor(
   outputName: string
 ): PreviewFunction | undefined {
   return previewFunctions.get(nodeType)?.[outputName]
+}
+
+/** An unregistered output publishes the widget it is named after, else the only widget of a single-output node. */
+export function widgetOutputFunction(
+  outputName: string,
+  widgetNames: readonly string[],
+  outputCount: number
+): PreviewFunction | undefined {
+  if (widgetNames.includes(outputName)) return widgetAsValue(outputName)
+  return outputCount === 1 && widgetNames.length === 1
+    ? widgetAsValue(widgetNames[0])
+    : undefined
 }
 
 /** The image a recipe starts from: a filter's source, or a composite's base. */

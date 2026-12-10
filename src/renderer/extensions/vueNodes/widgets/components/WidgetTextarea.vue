@@ -51,7 +51,7 @@
           />
         </Button>
         <Button
-          v-if="!widgetLinkedUpstream(widgetId)"
+          v-if="!widgetInputLinked(widgetId)"
           variant="textonly"
           size="icon-sm"
           :class="actionButtonClass"
@@ -99,7 +99,7 @@ import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialo
 import {
   useWidgetBorderStyle,
   widgetLabel,
-  widgetLinkedUpstream,
+  widgetInputLinked,
   widgetName,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'

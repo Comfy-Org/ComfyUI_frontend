@@ -206,10 +206,13 @@ write sends every host back to the locator entry, and a later execution
 cannot revive what ran before it.
 
 A `value` preview is a widget value carried along a link. Primitive float,
-int, and boolean nodes, the curve editor, the custom combo's choice and its
-index among the options, and the colour-to-RGB node register one, so a
-consumer reads the value an input receives with `inputValue(input)`: its
-source's `value` preview when linked, else the input's own widget.
+int, boolean, and bounding box nodes, the custom combo's choice and its index
+among the options, and the colour-to-RGB node register one. An output with no
+registration publishes the widget it is named after, such as the curve
+editor's `curve`, else the only widget of a node with one output, which covers
+most custom value nodes. A consumer reads the value an input receives with
+`inputValue(input)`: its source's `value` preview when linked, else the widget
+of the outermost host input the input is promoted to, else its own widget.
 
 `outputPreview` is cached per output slot the same way. A consumer reads
 `outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, image
@@ -217,9 +220,10 @@ compare, Preview Image, and the camera angle subject image read through this
 path, and `resolveInputSourceNode` is deleted. The GLSL preview reads its
 uniforms with `inputValue` and renders each image input's preview on a canvas
 it binds as a texture, so a shader sees unrun filters upstream and a shader
-inside a subgraph reads the host it is shown on. Video and the curve and range
-widgets still walk links themselves; each moves over with the recipe kind it
-needs.
+inside a subgraph reads the host it is shown on. The curve, range, and image
+crop widgets show the value their linked input receives the same way, and
+`useUpstreamValue` is deleted. Video still walks links itself and moves over
+with a video recipe kind.
 
 ## Alternatives considered
 
