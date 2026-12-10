@@ -167,10 +167,31 @@ const namedRecovery = ref<'checking' | 'failed' | 'done'>(
   entry.value?.operationId === undefined ? 'done' : 'checking'
 )
 
+const awaitingRecoveredOperation = ref<string>()
+
+function recoveryHasNotReachedCheckout(
+  operation: BillingOperationState | undefined
+) {
+  if (operation?.phase !== 'pending') return false
+  const observed = checkout.operation.value
+  return observed?.id !== operation.id || observed.phase !== 'pending'
+}
+
 function resolveUncertainCancellation(id: string | undefined) {
   if (!id || uncertainCancellationId.value !== id) return
   uncertainCancellationId.value = undefined
   cancelPaymentError.value = undefined
+}
+
+function applySignupRecovery(
+  operation: BillingOperationState | undefined,
+  uncertainId: string | undefined
+) {
+  awaitingRecoveredOperation.value = recoveryHasNotReachedCheckout(operation)
+    ? operation?.id
+    : undefined
+  if (!awaitingRecoveredOperation.value && operation?.phase !== 'timed_out')
+    resolveUncertainCancellation(uncertainId)
 }
 
 async function recoverSignup() {
@@ -187,8 +208,7 @@ async function recoverSignup() {
         : { ...named, includeSettled: true, preferWorkspacePending: true }
     )
     .catch(() => ({ status: 'error' as const }))
-  if (result.status === 'ok' && result.value?.phase !== 'timed_out')
-    resolveUncertainCancellation(uncertainId)
+  if (result.status === 'ok') applySignupRecovery(result.value, uncertainId)
   namedRecovery.value =
     named.operation !== undefined && result.status === 'error'
       ? 'failed'
@@ -399,6 +419,7 @@ const CANCEL_READS = 10
 watch(billedWorkspace, () => {
   cancelingOperationId.value = undefined
   uncertainCancellationId.value = undefined
+  awaitingRecoveredOperation.value = undefined
 })
 onScopeDispose(() => {
   cancelingOperationId.value = undefined
@@ -508,6 +529,13 @@ function observeCancellation(operation: BillingOperationState) {
 
 watch(checkout.operation, (operation) => {
   if (!operation) return
+  if (
+    operation.id === awaitingRecoveredOperation.value &&
+    operation.phase !== 'timed_out'
+  ) {
+    awaitingRecoveredOperation.value = undefined
+    resolveUncertainCancellation(uncertainCancellationId.value)
+  }
   journey.operationIssued(operation.id)
   if (observeCancellation(operation)) return
   switch (operation.phase) {
@@ -650,6 +678,7 @@ const paying = computed(
     namedRecovery.value !== 'done' ||
     cancelingPayment.value ||
     uncertainCancellationId.value !== undefined ||
+    awaitingRecoveredOperation.value !== undefined ||
     (checkout.submitting.value && !pendingOperation.value) ||
     (operationHoldsConfirm.value && !succeeded.value)
 )
@@ -668,7 +697,8 @@ const canRetryRecovery = computed(
   () =>
     namedRecovery.value !== 'checking' &&
     (namedRecovery.value === 'failed' ||
-      uncertainCancellationId.value !== undefined)
+      uncertainCancellationId.value !== undefined ||
+      awaitingRecoveredOperation.value !== undefined)
 )
 
 const heldDecline = computed(
@@ -679,7 +709,8 @@ const signupSupportUrl = computed(() => {
   const id =
     reconciliationOperationId.value ??
     cancelingOperationId.value ??
-    uncertainCancellationId.value
+    uncertainCancellationId.value ??
+    awaitingRecoveredOperation.value
   if (id) return supportLinkWithCode(id)
   if (namedRecovery.value === 'failed')
     return supportLinkWithCode(entry.value?.operationId)

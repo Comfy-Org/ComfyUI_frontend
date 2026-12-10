@@ -38,6 +38,7 @@ function createBillingContextMock(): BillingContext {
     getMaxSeats: vi.fn(() => 1),
     initialize: vi.fn(async () => {}),
     fetchStatus: vi.fn(async () => {}),
+    fetchStatusFresh: vi.fn(async () => true),
     fetchBalance: vi.fn(async () => {}),
     subscribe: vi.fn(async () => {}),
     previewSubscribe: vi.fn(async () => null),

@@ -104,6 +104,8 @@ vi.mock(
         retryUrl: computed(() => undefined),
         canCancel: computed(() => false),
         isCanceling: computed(() => false),
+        canRecheckCancellation: computed(() => false),
+        recheckCancellation: vi.fn(async () => {}),
         cancelPayment: vi.fn(),
         isOpeningPayment: ref(false),
         finishPayment: mockFinishPayment,

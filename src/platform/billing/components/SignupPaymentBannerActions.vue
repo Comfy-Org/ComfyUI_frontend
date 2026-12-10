@@ -10,6 +10,12 @@
     {{ t('subscription.signupPaymentRecovery.tryAnotherPaymentMethod') }}
   </Button>
   <Button
+    v-if="recovery.canRecheckCancellation.value"
+    @click="recovery.recheckCancellation"
+  >
+    {{ t('g.refresh') }}
+  </Button>
+  <Button
     v-if="recovery.canCancel.value || recovery.isCanceling.value"
     :disabled="recovery.isCanceling.value"
     @click="recovery.cancelPayment"

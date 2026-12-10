@@ -238,6 +238,33 @@ describe('CheckoutView', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('keeps Pay disabled until checkout observes a recovered pending payment', async () => {
+    const fake = await renderCheckout(`${CHECKOUT_PATH}&operation=op_recover`, {
+      recover: { status: 'error', code: 'REQUEST_FAILED' }
+    })
+
+    const pay = await screen.findByRole('button', { name: 'Pay and subscribe' })
+    const operation = serverPhasePendingOperation(
+      'awaiting_payment_method',
+      'op_recover'
+    )
+    fake.recover.mockResolvedValueOnce({ status: 'ok', value: operation })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+    expect(pay).toHaveAttribute('aria-busy', 'true')
+    reportConfirm('ctoken_1')
+    expect(fake.subscribe).not.toHaveBeenCalled()
+
+    fake.publishOperation(operation)
+    expect(
+      await screen.findByRole('button', { name: 'Complete your payment' })
+    ).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+  })
+
   it('offers support when the declined signup is still pending and cannot be canceled', async () => {
     await renderCheckout(
       CHECKOUT_PATH,

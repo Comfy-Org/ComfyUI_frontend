@@ -37,6 +37,14 @@
       {{ t('subscription.signupPaymentRecovery.finishPayment') }}
     </button>
     <button
+      v-if="canRecheckCancellation"
+      type="button"
+      class="font-inter font-bold text-background hover:opacity-80"
+      @click="recheckCancellation"
+    >
+      {{ t('g.refresh') }}
+    </button>
+    <button
       v-if="canCancel || isCanceling"
       type="button"
       :disabled="isCanceling"
@@ -71,6 +79,8 @@ const {
   recoveryPaymentPage,
   canCancel,
   isCanceling,
+  canRecheckCancellation,
+  recheckCancellation,
   isOpeningPayment,
   finishPayment,
   cancelPayment,
