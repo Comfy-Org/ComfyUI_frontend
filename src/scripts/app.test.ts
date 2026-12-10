@@ -846,7 +846,9 @@ describe('ComfyApp', () => {
           missing_node_packs: [],
           open_source: 'file_drop',
           file_kind: 'video',
-          alt_held: false
+          alt_held: false,
+          frontend_version: __COMFYUI_FRONTEND_VERSION__,
+          frontend_commit: __COMFYUI_FRONTEND_COMMIT__
         }
       )
     })

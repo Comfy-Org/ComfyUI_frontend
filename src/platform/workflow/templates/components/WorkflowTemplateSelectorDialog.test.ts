@@ -32,6 +32,8 @@ vi.mock(
         sourceMocks.source = 'static'
       },
       resumeCatalog: () => sourceMocks.source === 'catalog',
+      retryCatalog: () => {},
+      attempt: () => 0,
       endpointUrl: '/api/v1/catalog/templates',
       usageSource: 'comfy-cloud'
     })

@@ -1,6 +1,7 @@
 <template>
   <div class="flex flex-col gap-12 pt-7 pb-6" data-testid="billing-tab">
     <WorkspaceHeaderMenu />
+    <BillingProjectsOwnerNotice />
     <BillingBanner
       v-if="isPaused"
       :view="pausedView(capabilities.canManageBilling.value)"
@@ -167,7 +168,10 @@
     </section>
 
     <div class="flex flex-col gap-6">
-      <BillingPlatformHandoffCard :audience="handoffAudience" />
+      <BillingPlatformHandoffCard
+        :audience="handoffAudience"
+        :member-usage-visible="capabilities.canViewWorkspaceUsage.value"
+      />
 
       <footer class="flex items-center gap-4" data-testid="billing-footer">
         <Button
@@ -218,6 +222,7 @@ import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/
 import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
 import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
 import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
+import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
 import {
   addCreditsAvailability,
   addCreditsEmphasis,

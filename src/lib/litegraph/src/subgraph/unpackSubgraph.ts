@@ -312,11 +312,14 @@ function positionsOf(items: readonly UnpackedItem[]): Point[] {
   return items.map(({ pos }) => [pos[0], pos[1]])
 }
 
-/** Runs `correct` once every listed node has mounted at its rendered size. */
+/**
+ * Runs `correct` once every listed node has mounted at its rendered size.
+ * `correct` returns whether it moved the contents.
+ */
 export type OnceUnpackedNodesMounted = (
   graph: LGraph,
   nodeIds: readonly NodeId[],
-  correct: () => void
+  correct: () => boolean
 ) => void
 
 /**
@@ -335,7 +338,9 @@ export function settleUnpackedContents(
   if (nodeIds.length === 0) return
   const placed = positionsOf(contents.items)
   onceMounted(contents.graph, nodeIds, () => {
-    if (isEqual(positionsOf(contents.items), placed)) moveClear(contents, moved)
+    if (!isEqual(positionsOf(contents.items), placed)) return false
+    const corrected = moveClear(contents, moved)
+    return corrected[0] !== moved[0] || corrected[1] !== moved[1]
   })
 }
 
