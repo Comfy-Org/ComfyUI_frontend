@@ -220,21 +220,29 @@ describe('SearchAutocomplete', () => {
     await waitFor(() => expect(onHighlight).toHaveBeenCalledWith('foo'))
   })
 
-  it('keeps an empty-query list closed when suggestions arrive while focus is elsewhere', async () => {
-    const { rerender } = render(SearchAutocomplete, {
-      props: {
-        modelValue: '',
-        suggestions: [],
-        openOnFocus: true,
-        accessibleLabel: 'Search',
-        clearLabel: 'Clear'
-      }
-    })
+  it.for([
+    { mode: 'single', selectedKeys: undefined, opens: true },
+    { mode: 'multiple', selectedKeys: [], opens: false }
+  ])(
+    'in $mode mode, opens an empty-query list when suggestions arrive while focus is elsewhere: $opens',
+    async ({ selectedKeys, opens }) => {
+      const { rerender } = render(SearchAutocomplete, {
+        props: {
+          modelValue: '',
+          suggestions: [],
+          selectedKeys,
+          openOnFocus: true,
+          accessibleLabel: 'Search',
+          clearLabel: 'Clear'
+        }
+      })
 
-    await rerender({ suggestions: ['foo', 'bar'] })
+      await rerender({ suggestions: ['foo', 'bar'] })
 
-    expect(screen.queryByRole('option')).not.toBeInTheDocument()
-  })
+      if (opens) expect(await screen.findAllByRole('option')).toHaveLength(2)
+      else expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    }
+  )
 
   it('does not treat a matching query as a selected suggestion', async () => {
     const user = userEvent.setup()
