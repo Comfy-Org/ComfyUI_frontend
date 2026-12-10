@@ -50,10 +50,7 @@ function isPersistedImage(image: unknown): image is object {
 }
 
 export function createRunImageOutputTracker() {
-  const images = new WeakMap<
-    object,
-    { promptId: string; outcome: ImageOutcome }
-  >()
+  const images = new WeakMap<object, { promptId: string; nodeId: string }>()
   const accepted = new Map<string, (observation: Observation) => void>()
   const early = new Map<string, Observation>()
   const cachedNodes = new Map<string, Set<string>>()
@@ -191,9 +188,9 @@ export function createRunImageOutputTracker() {
     source: 'live' | 'replay' = 'live'
   ): void {
     const cached = cachedNodes.get(promptId)
-    if (cached?.has(String(node))) return
+    const nodeId = String(node)
+    if (cached?.has(nodeId)) return
     if (!cached && (source !== 'replay' || !accepted.has(promptId))) return
-    const outcome = cached ? 'visible' : 'freshness_unknown'
     if (
       !output ||
       typeof output !== 'object' ||
@@ -207,7 +204,7 @@ export function createRunImageOutputTracker() {
       if (cached) freshOutputPrompts.add(promptId)
       const raw = toRaw(image)
       if (images.get(raw)?.promptId !== promptId)
-        images.set(raw, { promptId, outcome })
+        images.set(raw, { promptId, nodeId })
     }
   }
 
@@ -273,7 +270,10 @@ export function createRunImageOutputTracker() {
 
   function observeVisibleImage(image: ResultItem): void {
     const origin = images.get(toRaw(image))
-    if (origin) observe(origin.promptId, origin.outcome)
+    if (!origin) return
+    const cached = cachedNodes.get(origin.promptId)
+    if (cached?.has(origin.nodeId)) return
+    observe(origin.promptId, cached ? 'visible' : 'freshness_unknown')
   }
 
   function observeExecutionCompleted(promptId: string): void {
