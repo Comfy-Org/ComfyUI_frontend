@@ -858,11 +858,7 @@ export class ComfyApp implements IComfyApp {
     })
 
     api.addEventListener('executed', ({ detail }) => {
-      runImageOutput.recordOutput(
-        detail.prompt_id,
-        detail.node,
-        detail.output.images
-      )
+      runImageOutput.recordOutput(detail.prompt_id, detail.node, detail.output)
       const executionStore = useExecutionStore()
       const isActive = executionStore.rememberStampAndCheckOutputOwner(
         detail.prompt_id,

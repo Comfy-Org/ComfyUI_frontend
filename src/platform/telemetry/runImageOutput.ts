@@ -36,8 +36,20 @@ export function canObserveVisibleRunImage(): boolean {
   )
 }
 
+function isPersistedImage(image: unknown): image is object {
+  return (
+    typeof image === 'object' &&
+    image !== null &&
+    'type' in image &&
+    image.type === 'output' &&
+    'filename' in image &&
+    typeof image.filename === 'string' &&
+    image.filename.length > 0
+  )
+}
+
 export function createRunImageOutputTracker() {
-  const images = new WeakMap<ResultItem, string>()
+  const images = new WeakMap<object, string>()
   const accepted = new Map<string, (observation: Observation) => void>()
   const early = new Map<string, Observation>()
   const cachedNodes = new Map<string, Set<string>>()
@@ -162,12 +174,20 @@ export function createRunImageOutputTracker() {
   function recordOutput(
     promptId: string,
     node: string | number,
-    outputImages?: ResultItem[]
+    output: unknown
   ): void {
     const cached = cachedNodes.get(promptId)
     if (!cached || cached.has(String(node))) return
-    for (const image of outputImages ?? []) {
-      if (image.type !== 'output' || !image.filename) continue
+    if (
+      !output ||
+      typeof output !== 'object' ||
+      !('images' in output) ||
+      !Array.isArray(output.images)
+    )
+      return
+    const outputImages: readonly unknown[] = output.images
+    for (const image of outputImages) {
+      if (!isPersistedImage(image)) continue
       freshOutputPrompts.add(promptId)
       images.set(toRaw(image), promptId)
     }
@@ -178,8 +198,8 @@ export function createRunImageOutputTracker() {
     mirrorImages: readonly ResultItem[] | undefined
   ): void {
     if (
-      !sourceImages ||
-      !mirrorImages ||
+      !Array.isArray(sourceImages) ||
+      !Array.isArray(mirrorImages) ||
       (!accepted.size && !pendingSubmissions)
     )
       return
