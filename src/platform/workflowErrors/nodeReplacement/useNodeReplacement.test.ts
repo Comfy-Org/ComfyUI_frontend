@@ -694,6 +694,33 @@ describe('useNodeReplacement', () => {
       expect(useToast().error).not.toHaveBeenCalled()
     })
 
+    it('keeps a link on a runtime input the stand-in removes whenever it is unconnected', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(
+        ({ source, target }) => {
+          source.addInput('extra', 'STRING')
+          target.onConnectionsChange = function () {
+            const extra = this.inputs.findIndex(({ name }) => name === 'extra')
+            if (extra !== -1 && !this.isInputConnected(extra))
+              this.removeInput(extra)
+          }
+        }
+      )
+      const upstream = new LGraphNode('Upstream')
+      upstream.addOutput('STRING', 'STRING')
+      graph.add(upstream)
+      const link = upstream.connect(0, source, 'extra')
+      assert.exists(link)
+
+      swap()
+
+      const swapped = graph.getNodeById(source.id)
+      expect(swapped?.type).toBe('mxSlider (Compat)')
+      expect(
+        swapped?.inputs.find((input) => input.name === 'extra')?.link
+      ).toBe(link.id)
+      expect(useToast().error).not.toHaveBeenCalled()
+    })
+
     describe('a node whose configure adds a widget per saved row', () => {
       const savedRows: LoraRow[] = [
         { on: true, lora: 'detail.safetensors', strength: 0.8 },
