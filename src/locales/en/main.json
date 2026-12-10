@@ -4858,8 +4858,7 @@
       "missingBody": "A Build brings your custom nodes and models, so this workflow just runs.",
       "pointNodes": "Bring your custom nodes and models",
       "pointGpu": "Run on powerful cloud GPUs",
-      "pointPricing": "Pay only while your GPU workers are up, plus storage",
-      "platformTabBlocked": "Workflow saved. Click Deploy on Platform again to continue."
+      "pointPricing": "Pay only while your GPU workers are up, plus storage"
     },
     "openedFromLocal": "Opened from ComfyUI on your computer",
     "openedFromLocalDetail": "Comfy Cloud has every node and model this workflow uses. Press Run when you're ready.",
