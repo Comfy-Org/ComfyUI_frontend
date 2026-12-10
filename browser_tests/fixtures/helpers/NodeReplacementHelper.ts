@@ -76,3 +76,36 @@ export function getSwapNodesGroup(page: Page): Locator {
 export function getDeprecatedNodesGroup(page: Page): Locator {
   return page.getByTestId(TestIds.dialogs.deprecatedNodesGroup)
 }
+
+const NODE_CLASS_WIDGET_TEST_ID = 'node-class-widget'
+
+/**
+ * Gives every node of `classes` a DOM widget named `nodeClass` that shows its
+ * class, and hides the outputs of `outputsHiddenOn`, for nodes created later.
+ */
+export async function registerNodeClassWidget(
+  comfyPage: ComfyPage,
+  classes: string[],
+  outputsHiddenOn: string
+): Promise<void> {
+  await comfyPage.page.evaluate(
+    ({ classes, outputsHiddenOn, testId }) => {
+      window.app!.registerExtension({
+        name: 'test.nodeReplacement.nodeClassWidget',
+        nodeCreated(node) {
+          if (!node.comfyClass || !classes.includes(node.comfyClass)) return
+          if (node.comfyClass === outputsHiddenOn) node.hideOutputImages = true
+          const element = document.createElement('div')
+          element.dataset.testid = testId
+          element.textContent = node.comfyClass
+          node.addDOMWidget('nodeClass', 'nodeClass', element)
+        }
+      })
+    },
+    { classes, outputsHiddenOn, testId: NODE_CLASS_WIDGET_TEST_ID }
+  )
+}
+
+export function getNodeClassWidget(vueNode: Locator): Locator {
+  return vueNode.getByTestId(NODE_CLASS_WIDGET_TEST_ID)
+}

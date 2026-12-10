@@ -5795,7 +5795,8 @@ describe('AgentPanelRoot attach flow', () => {
         project_context: 'agent_composer',
         upload_failure_cause: 'http_500',
         file_type: 'image/png',
-        file_size_bytes: 1
+        file_size_bytes: 1,
+        upload_error_detail: 'disk full'
       }
     })
     const serializedReport = JSON.stringify(vi.mocked(reportError).mock.calls)
