@@ -47,7 +47,7 @@ describe('SubgraphEdgeCases - Recursion Detection', () => {
     }).not.toThrow()
   })
 
-  it('should respect MAX_NESTED_SUBGRAPHS constant', () => {
+  it('should define MAX_NESTED_SUBGRAPHS, which nesting does not yet enforce', () => {
     expect(Subgraph.MAX_NESTED_SUBGRAPHS).toBeDefined()
     expect(typeof Subgraph.MAX_NESTED_SUBGRAPHS).toBe('number')
     expect(Subgraph.MAX_NESTED_SUBGRAPHS).toBeGreaterThan(0)
@@ -122,7 +122,7 @@ describe('SubgraphEdgeCases - Invalid States', () => {
     expect(subgraph.outputs).toHaveLength(1)
   })
 
-  it('should handle empty string names', () => {
+  it('should currently allow empty string names', () => {
     const subgraph = createTestSubgraph()
 
     expect(() => {
@@ -151,7 +151,7 @@ describe('SubgraphEdgeCases - Invalid States', () => {
     expect(subgraph.outputs).toHaveLength(1)
   })
 
-  it('should handle duplicate slot names', () => {
+  it('should currently allow duplicate slot names', () => {
     const subgraph = createTestSubgraph()
 
     subgraph.addInput('duplicate', 'number')

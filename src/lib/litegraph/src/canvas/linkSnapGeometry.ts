@@ -112,8 +112,8 @@ export function bezierHead(
 
 export function bezierTail(
   [p0, p1, p2, p3]: CubicBezier,
-  t: number
+  tFromEnd: number
 ): CubicBezier {
-  const [q0, q1, q2, q3] = bezierHead([p3, p2, p1, p0], t)
+  const [q0, q1, q2, q3] = bezierHead([p3, p2, p1, p0], tFromEnd)
   return [q3, q2, q1, q0]
 }

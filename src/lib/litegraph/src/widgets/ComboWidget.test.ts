@@ -435,7 +435,10 @@ describe('ComboWidget', () => {
         node,
         canvas: mockCanvas
       })
-      expect(mockCanvas.last_mouseclick).toBe(0)
+      expect(
+        mockCanvas.last_mouseclick,
+        'reset so the next click is not read as a double click'
+      ).toBe(0)
     })
 
     it('should decrement value to previous in list', () => {
@@ -588,7 +591,10 @@ describe('ComboWidget', () => {
       const decrementSpy = vi.spyOn(widget, 'decrementValue')
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
-      expect(decrementSpy).toHaveBeenCalledWith({
+      expect(
+        decrementSpy,
+        'canvasX 60 is 10px into the node, inside the 40px left-arrow zone'
+      ).toHaveBeenCalledWith({
         e: mockEvent,
         node,
         canvas: mockCanvas
@@ -1282,7 +1288,10 @@ describe('ComboWidget', () => {
 
         capturedCallback?.(hash2)
 
-        expect(setValueSpy).toHaveBeenCalledWith(hash2, {
+        expect(
+          setValueSpy,
+          'picking the second sunset.png sets its own hash, not the first'
+        ).toHaveBeenCalledWith(hash2, {
           e: mockEvent,
           node,
           canvas: mockCanvas

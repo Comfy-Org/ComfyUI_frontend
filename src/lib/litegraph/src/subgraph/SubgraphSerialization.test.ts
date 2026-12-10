@@ -87,7 +87,10 @@ describe('SubgraphSerialization - Basic Serialization', () => {
 
     expect(restored.id).toBe(original.id)
     expect(restored.name).toBe(original.name)
-    expect(restored.inputs.length).toBe(2)
+    expect(
+      restored.inputs.length,
+      'only the added inputs; nodeCount adds nodes, not inputs'
+    ).toBe(2)
     expect(restored.outputs.length).toBe(1)
 
     expect(restored.inputs[0].name).toBe('in1')
@@ -181,7 +184,10 @@ describe('SubgraphSerialization - Complex Serialization', () => {
 
     expect(childExported).toHaveProperty('name', 'Child')
     expect(parentExported).toHaveProperty('name', 'Parent')
-    expect(parentExported.nodes.length).toBe(2)
+    expect(
+      parentExported.nodes.length,
+      'the parent original node plus the child subgraph instance'
+    ).toBe(2)
 
     const restoredChild = new Subgraph(new LGraph(), childExported)
     const restoredParent = new Subgraph(new LGraph(), parentExported)

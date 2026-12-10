@@ -173,7 +173,10 @@ export function collapseLinkBadgeStacks(host: object): boolean {
   const expanded = expandedStacksByHost.get(host)
   expandedStacksByHost.delete(host)
   const drawn = drawnStackKeysByHost.get(host)
-  return [...(expanded ?? [])].some((stackKey) => drawn?.has(stackKey))
+  const collapsedAStackOnScreen = [...(expanded ?? [])].some((stackKey) =>
+    drawn?.has(stackKey)
+  )
+  return collapsedAStackOnScreen
 }
 
 function linkTypeText(type: LLink['type']): string {

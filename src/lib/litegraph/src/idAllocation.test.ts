@@ -114,8 +114,11 @@ describe('idAllocation', () => {
     const id = BigInt(mintNodeId(state, 'crdt-disjoint', new Set()))
 
     expect(state.lastNodeId).toBe(5)
-    expect((id >> 40n) & 1n).toBe(0n)
-    expect((id >> 41n) & 1n).toBe(1n)
+    expect(
+      (id >> 40n) & 1n,
+      "bit 40 clear: never the agent's 2**40 | random52 range"
+    ).toBe(0n)
+    expect((id >> 41n) & 1n, 'bit 41 set: the disjoint floor').toBe(1n)
   })
 
   it('observes higher ids and ignores lower ids', () => {
@@ -378,8 +381,8 @@ describe('idAllocation', () => {
 
   describe('matchesReservedBitConvention', () => {
     it('does not throw, and reports no match, for a fractional numeral that coerces to a value carrying neither reserved bit', () => {
-      const violatingFloor = AGENT_RESERVED_BIT << 2n
-      const id = toNodeId(`${violatingFloor.toString()}.0001`)
+      const bit42WithNeitherReservedBit = AGENT_RESERVED_BIT << 2n
+      const id = toNodeId(`${bit42WithNeitherReservedBit.toString()}.0001`)
 
       expect(() => matchesReservedBitConvention(id)).not.toThrow()
       expect(matchesReservedBitConvention(id)).toBe(false)

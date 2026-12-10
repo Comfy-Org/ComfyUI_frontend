@@ -366,21 +366,25 @@ describe('Rectangle', () => {
     )
 
     test.for([
-      [new Rectangle(15, 15, 10, 10), true],
-      [new Rectangle(0, 0, 15, 15), true],
-      [new Rectangle(20, 0, 15, 15), true],
-      [new Rectangle(0, 20, 15, 15), true],
-      [new Rectangle(20, 20, 15, 15), true],
-      [new Rectangle(15, 5, 10, 30), true],
-      [new Rectangle(5, 15, 30, 10), true],
-      [new Rectangle(30, 10, 10, 10), false],
-      [new Rectangle(0, 10, 10, 10), false],
-      [new Rectangle(10, 30, 10, 10), false],
-      [new Rectangle(10, 0, 10, 10), false],
-      [new Rectangle(100, 100, 5, 5), false],
-      [new Rectangle(0, 0, 5, 5), false],
-      [new Rectangle(0, 0, 100, 100), true]
-    ] as const)('should return %s for overlap with %s', ([rect2, expected]) => {
+      ['rect2 inside rect', true, new Rectangle(15, 15, 10, 10)],
+      ['rect2 over the top-left corner', true, new Rectangle(0, 0, 15, 15)],
+      ['rect2 over the top-right corner', true, new Rectangle(20, 0, 15, 15)],
+      ['rect2 over the bottom-left corner', true, new Rectangle(0, 20, 15, 15)],
+      [
+        'rect2 over the bottom-right corner',
+        true,
+        new Rectangle(20, 20, 15, 15)
+      ],
+      ['rect2 crossing vertically', true, new Rectangle(15, 5, 10, 30)],
+      ['rect2 crossing horizontally', true, new Rectangle(5, 15, 30, 10)],
+      ['rect2 touching the right edge', false, new Rectangle(30, 10, 10, 10)],
+      ['rect2 touching the left edge', false, new Rectangle(0, 10, 10, 10)],
+      ['rect2 touching the bottom edge', false, new Rectangle(10, 30, 10, 10)],
+      ['rect2 touching the top edge', false, new Rectangle(10, 0, 10, 10)],
+      ['rect2 far away', false, new Rectangle(100, 100, 5, 5)],
+      ['rect2 outside the top-left', false, new Rectangle(0, 0, 5, 5)],
+      ['rect inside rect2', true, new Rectangle(0, 0, 100, 100)]
+    ] as const)('%s: overlaps is %s', ([, expected, rect2]) => {
       const rect = new Rectangle(10, 10, 20, 20)
 
       expect(rect.overlaps(rect2)).toBe(expected)
@@ -497,30 +501,46 @@ describe('Rectangle', () => {
   describe('debug drawing', () => {
     test('should call canvas context methods', () => {
       const rect = new Rectangle(10, 20, 30, 40)
-      const mockCtx = {
+      const strokeStylesWhileStroking: unknown[] = []
+      const mockCtx: CanvasRenderingContext2D = {
         strokeStyle: 'black',
         lineWidth: 1,
         beginPath: vi.fn(),
-        strokeRect: vi.fn()
+        strokeRect: vi.fn(() => {
+          strokeStylesWhileStroking.push(mockCtx.strokeStyle)
+        })
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
       rect._drawDebug(mockCtx, 'blue')
 
+      expect(strokeStylesWhileStroking, 'colour set while stroking').toEqual([
+        'blue'
+      ])
+
       expect(mockCtx.beginPath).toHaveBeenCalledOnce()
       expect(mockCtx.strokeRect).toHaveBeenCalledWith(10, 20, 30, 40)
-      expect(mockCtx.strokeStyle).toBe('black')
-      expect(mockCtx.lineWidth).toBe(1)
+      expect(mockCtx.strokeStyle, 'strokeStyle restored after drawing').toBe(
+        'black'
+      )
+      expect(mockCtx.lineWidth, 'lineWidth restored after drawing').toBe(1)
     })
 
     test('should use default color if not provided', () => {
       const rect = new Rectangle(1, 2, 3, 4)
-      const mockCtx = {
+      const strokeStylesWhileStroking: unknown[] = []
+      const mockCtx: CanvasRenderingContext2D = {
         strokeStyle: 'black',
         lineWidth: 1,
         beginPath: vi.fn(),
-        strokeRect: vi.fn()
+        strokeRect: vi.fn(() => {
+          strokeStylesWhileStroking.push(mockCtx.strokeStyle)
+        })
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
       rect._drawDebug(mockCtx)
+      expect(
+        strokeStylesWhileStroking,
+        'default colour while stroking'
+      ).toEqual(['red'])
       expect(mockCtx.strokeRect).toHaveBeenCalledWith(1, 2, 3, 4)
       expect(mockCtx.strokeStyle).toBe('black')
     })

@@ -585,7 +585,7 @@ describe('drawConnections', () => {
     expect([...canvas.renderedPaths]).toEqual([subgraphLink])
     expect(canvas.renderedPaths).not.toContain(rootLink)
   })
-  it('positions widget-input slots when display name differs from slot.widget.name', () => {
+  it('positions widget-input slots by the bound _widget, not the name map, when display name differs from slot.widget.name', () => {
     const sourceNode = new LGraphNode('Source')
     sourceNode.pos = [0, 100]
     sourceNode.size = [150, 60]

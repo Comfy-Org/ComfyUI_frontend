@@ -86,7 +86,7 @@ describe('normalizeSubgraphDefinitionIds', () => {
     expect(result.subgraphs[1].nodes[0].type).toBe(normalizedId)
   })
 
-  it('recursively normalizes a subgraph-within-subgraph definition and hoists it to the flat result', () => {
+  it('recursively normalizes a subgraph-within-subgraph definition, as an external tool or older export embeds it, and hoists it to the flat result', () => {
     const nestedChild = makeSubgraph('legacy-nested-id')
     const parent = makeSubgraph('parent', ['legacy-nested-id'])
     parent.definitions = { subgraphs: [nestedChild] }
@@ -104,7 +104,10 @@ describe('normalizeSubgraphDefinitionIds', () => {
     expect(normalizedParent.nodes).toHaveLength(1)
     expect(normalizedParent.nodes[0].type).toBe(normalizedChild.id)
 
-    expect(normalizedParent.definitions?.subgraphs).toBeUndefined()
+    expect(
+      normalizedParent.definitions?.subgraphs,
+      'callers read the flat top-level result, not nested definitions'
+    ).toBeUndefined()
   })
 
   it('normalizes multiple levels of subgraph-within-subgraph nesting', () => {
@@ -178,7 +181,10 @@ describe('normalizeSubgraphDefinitionIds', () => {
     expect(siblingIds).not.toContain('legacy-sibling-a')
     expect(siblingIds).not.toContain('legacy-sibling-b')
     expect(siblingIds).not.toContain('legacy-sibling-c')
-    expect(normalizedParent.nodes.map((node) => node.type)).toEqual(siblingIds)
+    expect(
+      normalizedParent.nodes.map((node) => node.type),
+      "the parent's nodes reference all three siblings, not just the first"
+    ).toEqual(siblingIds)
   })
 })
 

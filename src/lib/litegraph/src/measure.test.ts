@@ -190,8 +190,14 @@ test('createBounds correctly creates bounding box', ({ expect }) => {
 test('isInsideRectangle handles edge cases differently from isInRectangle', ({
   expect
 }) => {
-  expect(isInsideRectangle(0, 5, 0, 0, 10, 10)).toBe(false)
-  expect(isInsideRectangle(5, 0, 0, 0, 10, 10)).toBe(false)
+  expect(
+    isInsideRectangle(0, 5, 0, 0, 10, 10),
+    'a point on the left edge is not inside'
+  ).toBe(false)
+  expect(
+    isInsideRectangle(5, 0, 0, 0, 10, 10),
+    'a point on the top edge is not inside'
+  ).toBe(false)
 
   expect(isInsideRectangle(0.1, 5, 0, 0, 10, 10)).toBe(true)
   expect(isInsideRectangle(5, 0.1, 0, 0, 10, 10)).toBe(true)
@@ -282,11 +288,17 @@ test('getOrientation correctly determines point position relative to line', ({
   const lineStart: Point = [0, 0]
   const lineEnd: Point = [10, 10]
 
-  expect(getOrientation(lineStart, lineEnd, 0, 10)).toBeLessThan(0)
+  expect(
+    getOrientation(lineStart, lineEnd, 0, 10),
+    'point left of the line'
+  ).toBeLessThan(0)
 
-  expect(getOrientation(lineStart, lineEnd, 10, 0)).toBeGreaterThan(0)
+  expect(
+    getOrientation(lineStart, lineEnd, 10, 0),
+    'point right of the line'
+  ).toBeGreaterThan(0)
 
-  expect(getOrientation(lineStart, lineEnd, 5, 5)).toBe(0)
+  expect(getOrientation(lineStart, lineEnd, 5, 5), 'point on the line').toBe(0)
 
   const hLineEnd: Point = [10, 0]
   expect(
@@ -316,15 +328,15 @@ test('isInRect correctly identifies if point coordinates are inside rectangle', 
 
   expect(isInRect(5, 5, rect)).toBe(true)
 
-  expect(isInRect(0, 5, rect)).toBe(true)
-  expect(isInRect(5, 0, rect)).toBe(true)
-  expect(isInRect(10, 5, rect)).toBe(false)
-  expect(isInRect(5, 10, rect)).toBe(false)
+  expect(isInRect(0, 5, rect), 'left edge is inclusive').toBe(true)
+  expect(isInRect(5, 0, rect), 'top edge is inclusive').toBe(true)
+  expect(isInRect(10, 5, rect), 'right edge is exclusive').toBe(false)
+  expect(isInRect(5, 10, rect), 'bottom edge is exclusive').toBe(false)
 
-  expect(isInRect(0, 0, rect)).toBe(true)
-  expect(isInRect(10, 0, rect)).toBe(false)
-  expect(isInRect(0, 10, rect)).toBe(false)
-  expect(isInRect(10, 10, rect)).toBe(false)
+  expect(isInRect(0, 0, rect), 'top-left corner').toBe(true)
+  expect(isInRect(10, 0, rect), 'top-right corner').toBe(false)
+  expect(isInRect(0, 10, rect), 'bottom-left corner').toBe(false)
+  expect(isInRect(10, 10, rect), 'bottom-right corner').toBe(false)
 
   expect(isInRect(-1, 5, rect)).toBe(false)
   expect(isInRect(11, 5, rect)).toBe(false)

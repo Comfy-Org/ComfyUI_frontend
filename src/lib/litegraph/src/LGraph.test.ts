@@ -461,7 +461,11 @@ describe('LGraph', () => {
     emptySubgraph.add(node)
 
     emptySubgraph.inputNode.pos = [0, 0]
-    const reroute = new Reroute(toRerouteId(1), emptySubgraph, [0, 20])
+    const firstSlotAlignmentOffsetY = 20
+    const reroute = new Reroute(toRerouteId(1), emptySubgraph, [
+      0,
+      firstSlotAlignmentOffsetY
+    ])
 
     node.snapToGrid(10)
     reroute.snapToGrid(10)
@@ -2066,7 +2070,8 @@ describe('Subgraph Unpacking', () => {
 
     const unpacked = rootGraph.groups.find((g) => g.title === 'inner')!
     expect(
-      layoutStore.getGroupLayout(rootGraph.id, unpacked.id)?.position
+      layoutStore.getGroupLayout(rootGraph.id, unpacked.id)?.position,
+      'unpacking centres the subgraph contents on the wrapper node, moving the group from [10, 20]'
     ).toEqual({
       x: 100,
       y: 75
@@ -2094,7 +2099,10 @@ describe('Subgraph Unpacking', () => {
 
     const unpackedGroup = rootGraph.groups.find((g) => g.title === 'shared')!
     unpackedGroup.move(50, 50)
-    expect([...retainedGroup.pos]).toEqual([10, 20])
+    expect(
+      [...retainedGroup.pos],
+      "the unpacked copy must not share the retained definition's layout entry"
+    ).toEqual([10, 20])
 
     const serialized = rootGraph.serialize()
     const definitionIds =
@@ -2125,9 +2133,15 @@ describe('Subgraph Unpacking', () => {
       )!
       const mintedId = BigInt(unpacked.id)
 
-      expect((mintedId >> 40n) & 1n).toBe(0n)
+      expect(
+        (mintedId >> 40n) & 1n,
+        "graph.add mints in 'crdt-disjoint' mode for a doc-bound root, so the id avoids the agent's reserved bit"
+      ).toBe(0n)
       expect((mintedId >> 41n) & 1n).toBe(1n)
-      expect(rootGraph.state.lastNodeId).toBe(lastNodeIdBefore)
+      expect(
+        rootGraph.state.lastNodeId,
+        "'crdt-disjoint' mode never touches the sequential counter"
+      ).toBe(lastNodeIdBefore)
     } finally {
       unbindRootGraph()
     }

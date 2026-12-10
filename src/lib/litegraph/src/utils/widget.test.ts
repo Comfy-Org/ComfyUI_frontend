@@ -18,7 +18,7 @@ describe('getWidgetStep', () => {
     expect(getWidgetStep(options)).toBe(0.5)
   })
 
-  test('should calculate from step when step2 is not available', () => {
+  test('should calculate from step scaled by 0.1 when step2 is not available', () => {
     const options: IWidgetOptions = {
       step: 20
     }
@@ -26,12 +26,12 @@ describe('getWidgetStep', () => {
     expect(getWidgetStep(options)).toBe(2)
   })
 
-  test('should use default step value of 10 when neither step2 nor step is provided', () => {
+  test('should use default step value of 10, scaled by 0.1 to 1, when neither step2 nor step is provided', () => {
     const options: IWidgetOptions = {}
 
     expect(getWidgetStep(options)).toBe(1)
   })
-  test('should handle zero values correctly', () => {
+  test('should treat a zero step2 or step as not allowed and fall back', () => {
     const optionsWithZeroStep2: IWidgetOptions = {
       step2: 0,
       step: 20

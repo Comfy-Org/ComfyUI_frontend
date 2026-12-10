@@ -121,7 +121,9 @@ export function getBoundaryLinks(
       const node = item
 
       for (const [inputIndex] of node.inputs.entries()) {
-        addFloatingLinks(slotFloatingLinks(graph, 'input', node.id, inputIndex))
+        addBoundaryCrossingFloatingLinks(
+          slotFloatingLinks(graph, 'input', node.id, inputIndex)
+        )
 
         const linkId = inputLinkId(graph, node.id, inputIndex)
         if (linkId === undefined) continue
@@ -145,7 +147,7 @@ export function getBoundaryLinks(
       }
 
       for (const [outputIndex] of node.outputs.entries()) {
-        addFloatingLinks(
+        addBoundaryCrossingFloatingLinks(
           slotFloatingLinks(graph, 'output', node.id, outputIndex)
         )
 
@@ -193,7 +195,7 @@ export function getBoundaryLinks(
     boundaryOutputLinks
   }
 
-  function addFloatingLinks(floatingLinks: LLink[]): void {
+  function addBoundaryCrossingFloatingLinks(floatingLinks: LLink[]): void {
     for (const link of floatingLinks) {
       const crossesBoundary = LLink.getReroutes(graph, link).some(
         (reroute) => !items.has(reroute)
@@ -241,13 +243,20 @@ export function findUnresolvableSubgraphLink(
   }
 }
 
+function ownGroupForCorruptConnection(): object {
+  return {}
+}
+
 export function groupResolvedByOutput(
   resolvedConnections: ResolvedConnection[]
 ): Map<SubgraphIO | INodeOutputSlot | object, ResolvedConnection[]> {
   const groupedByOutput: ReturnType<typeof groupResolvedByOutput> = new Map()
 
   for (const resolved of resolvedConnections) {
-    const groupBy = resolved.subgraphInput ?? resolved.output ?? {}
+    const groupBy =
+      resolved.subgraphInput ??
+      resolved.output ??
+      ownGroupForCorruptConnection()
     const group = groupedByOutput.get(groupBy)
     if (group) {
       group.push(resolved)
@@ -602,8 +611,9 @@ export function sortInputsWhenRelinked(input: SubgraphInput): void {
     'input-connected',
     (event) => {
       const widgets = input.getConnectedWidgets()
-      if (widgets.length !== 1 || widgets[0] !== event.detail.widget)
-        return sort()
+      const linkGaveFirstWidget =
+        widgets.length === 1 && widgets[0] === event.detail.widget
+      if (!linkGaveFirstWidget) return sort()
       const at = subgraph.inputs.indexOf(input)
       reorderSubgraphInputs(subgraph, [
         ...[...subgraph.inputs.keys()].filter((index) => index !== at),

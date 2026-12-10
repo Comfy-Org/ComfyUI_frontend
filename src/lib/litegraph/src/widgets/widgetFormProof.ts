@@ -45,7 +45,7 @@ function preconditionRefusal(
 function provenValues(
   widgets: readonly WidgetForFormProof[] | undefined,
   serialised: { widgets_values?: unknown },
-  producedValues: unknown,
+  valuesBuiltBeforeExtensionHook: unknown,
   options: WidgetFormOptions
 ): { values: unknown[] } | { refusal: WidgetFormRefusal } {
   if (!widgets?.length || !options.serializeWidgets) {
@@ -54,7 +54,10 @@ function provenValues(
 
   const values = serialised.widgets_values
   if (values === undefined) return { refusal: 'values_missing' }
-  if (producedValues === undefined || values !== producedValues) {
+  if (
+    valuesBuiltBeforeExtensionHook === undefined ||
+    values !== valuesBuiltBeforeExtensionHook
+  ) {
     return {
       refusal: Array.isArray(values)
         ? 'values_replaced'
@@ -85,13 +88,18 @@ function addressableOrder(
 export function proveWidgetForm(
   widgets: readonly WidgetForFormProof[] | undefined,
   serialised: { widgets_values?: unknown },
-  producedValues: unknown,
+  valuesBuiltBeforeExtensionHook: unknown,
   options: WidgetFormOptions
 ): WidgetFormProof {
   const precondition = preconditionRefusal(options)
   if (precondition !== null) return refuse(precondition)
 
-  const proven = provenValues(widgets, serialised, producedValues, options)
+  const proven = provenValues(
+    widgets,
+    serialised,
+    valuesBuiltBeforeExtensionHook,
+    options
+  )
   if ('refusal' in proven) return refuse(proven.refusal)
 
   const serializing = serializingWidgets(widgets ?? [])

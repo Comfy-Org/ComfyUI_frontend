@@ -57,30 +57,30 @@ function queryVisibleLinkCentreAtPoint(
 
 export function getCanvasContextMenuTarget(
   canvas: LGraphCanvas,
-  x: number,
-  y: number
+  canvasX: number,
+  canvasY: number
 ): CanvasContextMenuTarget {
   const { graph } = canvas
   if (!graph) return {}
-  const group = graph.getGroupOnPos(x, y)
+  const group = graph.getGroupOnPos(canvasX, canvasY)
   if (canvas.links_render_mode === LinkRenderType.HIDDEN_LINK) return { group }
 
   const reroute = findRerouteAtPoint(
     graph,
-    x,
-    y,
+    canvasX,
+    canvasY,
     canvas._visibleReroutes,
     canvas.renderedPaths
   )
   if (reroute) return { reroute, group }
 
-  const stack = queryHiddenLinkStackAtPoint(canvas, graph, x, y)
+  const stack = queryHiddenLinkStackAtPoint(canvas, graph, canvasX, canvasY)
   if (stack) return { stack, group }
 
-  const badgeLink = queryHiddenLinkBadgeAtPoint(canvas, graph, x, y)
+  const badgeLink = queryHiddenLinkBadgeAtPoint(canvas, graph, canvasX, canvasY)
   if (badgeLink) return { link: badgeLink, group }
 
-  const hit = queryVisibleLinkCentreAtPoint(canvas, x, y)
+  const hit = queryVisibleLinkCentreAtPoint(canvas, canvasX, canvasY)
   if (hit) return { linkSegment: hit.segment, link: hit.link, group }
 
   return { group }

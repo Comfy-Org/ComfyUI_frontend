@@ -129,7 +129,8 @@ export class MovingOutputLink extends MovingLinkBase {
     if (!graph) return
     const scope = graphScopeOf(graph)
 
-    const floatingTerminus = reroute.floating?.slotType === 'output'
+    const wasFloatingTerminusBeforeConnect =
+      reroute.floating?.slotType === 'output'
 
     if (fromReroute) {
       fromReroute.parentId = reroute.id
@@ -144,7 +145,7 @@ export class MovingOutputLink extends MovingLinkBase {
     )
     transferLinkPresentation(scope, this.presentation, newLink?.id)
 
-    if (floatingTerminus) reroute.removeAllFloatingLinks()
+    if (wasFloatingTerminusBeforeConnect) reroute.removeAllFloatingLinks()
 
     events.dispatch('output-moved', this)
   }

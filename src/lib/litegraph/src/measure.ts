@@ -133,8 +133,8 @@ export function rotateLink(
   from: LinkDirection,
   to: LinkDirection
 ): void {
-  let x: number
-  let y: number
+  let leftX: number
+  let leftY: number
 
   switch (from) {
     case to:
@@ -144,20 +144,20 @@ export function rotateLink(
       return
 
     case LinkDirection.LEFT:
-      x = offset[0]
-      y = offset[1]
+      leftX = offset[0]
+      leftY = offset[1]
       break
     case LinkDirection.RIGHT:
-      x = -offset[0]
-      y = -offset[1]
+      leftX = -offset[0]
+      leftY = -offset[1]
       break
     case LinkDirection.UP:
-      x = -offset[1]
-      y = offset[0]
+      leftX = -offset[1]
+      leftY = offset[0]
       break
     case LinkDirection.DOWN:
-      x = offset[1]
-      y = -offset[0]
+      leftX = offset[1]
+      leftY = -offset[0]
       break
   }
 
@@ -167,24 +167,25 @@ export function rotateLink(
       return
 
     case LinkDirection.LEFT:
-      offset[0] = x
-      offset[1] = y
+      offset[0] = leftX
+      offset[1] = leftY
       break
     case LinkDirection.RIGHT:
-      offset[0] = -x
-      offset[1] = -y
+      offset[0] = -leftX
+      offset[1] = -leftY
       break
     case LinkDirection.UP:
-      offset[0] = y
-      offset[1] = -x
+      offset[0] = leftY
+      offset[1] = -leftX
       break
     case LinkDirection.DOWN:
-      offset[0] = -y
-      offset[1] = x
+      offset[0] = -leftY
+      offset[1] = leftX
       break
   }
 }
 
+/** @returns 0 when collinear, negative when the point is left of lineStart -> lineEnd, positive when right. */
 export function getOrientation(
   lineStart: Readonly<Point>,
   lineEnd: Readonly<Point>,

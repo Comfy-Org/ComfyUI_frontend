@@ -8,6 +8,14 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 
+const GAP_BETWEEN_TITLE_BUTTONS = 2
+const DEFAULT_TITLE_BUTTON_HEIGHT = 20
+
+function buttonYCentredInTitleBar(): number {
+  const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
+  return -titleHeight + (titleHeight - DEFAULT_TITLE_BUTTON_HEIGHT) / 2
+}
+
 describe('LGraphCanvas Title Button Rendering', () => {
   let canvas: LGraphCanvas
   let ctx: CanvasRenderingContext2D
@@ -136,10 +144,14 @@ describe('LGraphCanvas Title Button Rendering', () => {
       expect(draw1).toHaveBeenCalled()
       expect(draw2).toHaveBeenCalled()
 
-      const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-      const buttonY = -titleHeight + (titleHeight - 20) / 2
-      expect(draw1).toHaveBeenCalledWith(ctx, 180, buttonY)
-      expect(draw2).toHaveBeenCalledWith(ctx, 153, buttonY)
+      const buttonY = buttonYCentredInTitleBar()
+      const rightmostX = node.size[0] - 20
+      expect(draw1).toHaveBeenCalledWith(ctx, rightmostX, buttonY)
+      expect(draw2).toHaveBeenCalledWith(
+        ctx,
+        rightmostX - GAP_BETWEEN_TITLE_BUTTONS - 25,
+        buttonY
+      )
     })
 
     it('should skip invisible title buttons', () => {
@@ -163,6 +175,10 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
+      expect(
+        invisibleButton.visible,
+        'a title button with empty text is invisible'
+      ).toBe(false)
       expect(getWidthVisible).toHaveBeenCalledWith(ctx)
       expect(getWidthInvisible).not.toHaveBeenCalled()
 
@@ -193,12 +209,13 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-
-      const buttonY = -titleHeight + (titleHeight - 20) / 2
-      expect(drawSpies[0]).toHaveBeenCalledWith(ctx, 185, buttonY)
-      expect(drawSpies[1]).toHaveBeenCalledWith(ctx, 168, buttonY)
-      expect(drawSpies[2]).toHaveBeenCalledWith(ctx, 151, buttonY)
+      const buttonY = buttonYCentredInTitleBar()
+      const firstX = node.size[0] - 15
+      const secondX = firstX - GAP_BETWEEN_TITLE_BUTTONS - 15
+      const thirdX = secondX - GAP_BETWEEN_TITLE_BUTTONS - 15
+      expect(drawSpies[0]).toHaveBeenCalledWith(ctx, firstX, buttonY)
+      expect(drawSpies[1]).toHaveBeenCalledWith(ctx, secondX, buttonY)
+      expect(drawSpies[2]).toHaveBeenCalledWith(ctx, thirdX, buttonY)
     })
 
     it('should render buttons in low quality mode', () => {
@@ -212,9 +229,11 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      const buttonY =
-        -LiteGraph.NODE_TITLE_HEIGHT + (LiteGraph.NODE_TITLE_HEIGHT - 20) / 2
-      expect(drawSpy).toHaveBeenCalledWith(ctx, 180, buttonY)
+      expect(drawSpy).toHaveBeenCalledWith(
+        ctx,
+        node.size[0] - 20,
+        buttonYCentredInTitleBar()
+      )
     })
 
     it('should handle buttons with different widths', () => {
@@ -236,12 +255,15 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
+      const buttonY = buttonYCentredInTitleBar()
+      const smallX = node.size[0] - 15
+      expect(drawSmall).toHaveBeenCalledWith(ctx, smallX, buttonY)
 
-      const buttonY = -titleHeight + (titleHeight - 20) / 2
-      expect(drawSmall).toHaveBeenCalledWith(ctx, 185, buttonY)
-
-      expect(drawLarge).toHaveBeenCalledWith(ctx, 133, buttonY)
+      expect(drawLarge).toHaveBeenCalledWith(
+        ctx,
+        smallX - GAP_BETWEEN_TITLE_BUTTONS - 50,
+        buttonY
+      )
     })
   })
 
@@ -259,9 +281,11 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       canvas.drawNode(node, ctx)
 
-      const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-      const buttonY = -titleHeight + (titleHeight - 20) / 2
-      expect(drawSpy).toHaveBeenCalledWith(ctx, 280, buttonY)
+      expect(drawSpy).toHaveBeenCalledWith(
+        ctx,
+        300 - 20,
+        buttonYCentredInTitleBar()
+      )
     })
 
     it('should NOT render buttons on collapsed nodes', () => {

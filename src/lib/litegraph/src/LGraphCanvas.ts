@@ -398,6 +398,9 @@ function reportKeyboardCallbackFailure(
   })
 }
 
+const LINK_TOOLTIP_MAX_CHARS = 30
+const FIRST_SLOT_DEFAULT_NODE_TYPE = 'AUTO'
+
 const temp = new Rectangle()
 const temp_vec2: Point = [0, 0]
 const tmp_area = new Rectangle()
@@ -554,6 +557,24 @@ function promptRenameLinkStack(
     event,
     (label) => collapseRenamedLinkBadgeStack(canvas, stackKey, label)
   )
+}
+
+function workAroundChromium129RoundedGradientCorners(
+  ctx: CanvasRenderingContext2D,
+  radius: number
+): void {
+  ctx.setLineDash([radius, radius * 0.001])
+}
+
+function syncSlotLayoutForHitTesting(node: LGraphNode): void {
+  node._setConcreteSlots()
+  if (!node.collapsed) node.arrange()
+}
+
+function applyLegacyOnDrawForegroundStrokeStyle(
+  ctx: CanvasRenderingContext2D
+): void {
+  ctx.strokeStyle = LiteGraph.NODE_BOX_OUTLINE_COLOR
 }
 
 function countDownTriggerHighlightFrames(node: LGraphNode): void {
@@ -821,17 +842,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _isLowQuality: boolean = false
 
   private updateLowQualityThreshold(): void {
-    if (this._min_font_size_for_lod === 0) {
+    if (this._minFontSizePxForLod === 0) {
       this._lowQualityZoomThreshold = 0
       this._isLowQuality = false
       return
     }
 
     const baseFontSize = LiteGraph.NODE_TEXT_SIZE
-    const dprAdjustment = Math.sqrt(this.dpr)
+    const sublinearDprReadabilityGain = Math.sqrt(this.dpr)
 
     this._lowQualityZoomThreshold =
-      this._min_font_size_for_lod / (baseFontSize * dprAdjustment)
+      this._minFontSizePxForLod / (baseFontSize * sublinearDprReadabilityGain)
 
     this._isLowQuality = this.ds.scale < this._lowQualityZoomThreshold
   }
@@ -856,6 +877,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   readonly ds: DragAndScale
   readonly pointer: CanvasPointer
   zoom_modify_alpha: boolean
+  /** In range (1.01, 2.5). Less than 1 inverts the zoom direction. */
   zoom_speed: number
   auto_pan_speed: number
   node_title_color: string
@@ -892,6 +914,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   allow_dragcanvas: boolean
   allow_dragnodes: boolean
   allow_interaction: boolean
+  /** Selects multiple nodes without pressing modifier keys. */
   multi_select: boolean
   groupSelectChildren: boolean
   allow_searchbox: boolean
@@ -899,6 +922,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   align_to_grid: boolean
   drag_mode: boolean
   dragging_rectangle: Rect | null
+  /** When set, the add-node menu lists only node types whose `filter` matches it. */
   filter?: string | null
   set_canvas_dirty_on_mouse_event: boolean
   always_render_background: boolean
@@ -915,15 +939,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /** Shape of the markers shown at the midpoint of links.  Default: Circle */
   linkMarkerShape: LinkMarkerShape = LinkMarkerShape.Circle
   links_render_mode: number
-  private _min_font_size_for_lod: number = 8
+  private _minFontSizePxForLod: number = 8
 
   get min_font_size_for_lod(): number {
-    return this._min_font_size_for_lod
+    return this._minFontSizePxForLod
   }
 
   set min_font_size_for_lod(value: number) {
-    if (this._min_font_size_for_lod !== value) {
-      this._min_font_size_for_lod = value
+    if (this._minFontSizePxForLod !== value) {
+      this._minFontSizePxForLod = value
       this.updateLowQualityThreshold()
     }
   }
@@ -1110,11 +1134,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return this.graph
   }
 
-  canvas: HTMLCanvasElement & ICustomEventTarget<LGraphCanvasEventMap>
-  bgcanvas: HTMLCanvasElement
+  canvas!: HTMLCanvasElement & ICustomEventTarget<LGraphCanvasEventMap>
+  bgcanvas!: HTMLCanvasElement
   overlayCanvas: HTMLCanvasElement | null = null
   overlayCtx: CanvasRenderingContext2D | null = null
-  ctx: CanvasRenderingContext2D
+  ctx!: CanvasRenderingContext2D
   _events_binded?: boolean
   _mousedown_callback?(e: PointerEvent): void
   _mousewheel_callback?(e: WheelEvent): void
@@ -1274,7 +1298,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     // @deprecated
     this.linkConnector.events.addEventListener('reset', () => {
       this._updateSubgraphInputDragType(undefined)
-      if (this.state.ghostNodeId == null) {
+      const ghostPlacementOwnsAutoPan = this.state.ghostNodeId != null
+      if (!ghostPlacementOwnsAutoPan) {
         this._autoPan?.stop()
         this._autoPan = null
       }
@@ -1402,10 +1427,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this.graph = graph
     graph.attachCanvas(this)
-
-    this.canvas = undefined!
-    this.bgcanvas = undefined!
-    this.ctx = undefined!
 
     this.setCanvas(canvas, options.skip_events)
     this.clear()
@@ -2179,6 +2200,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /**
    * Calls bindEvents to add input event listeners, and (re)creates the background canvas.
    * @param canvas The canvas element to assign, or its HTML element ID.
+   * @param skip_events If true, events on the previous canvas will not be removed.  Has no effect on the first invocation.
    */
   setCanvas(canvas: string | HTMLCanvasElement, skip_events?: boolean) {
     const element = this._validateCanvas(canvas)
@@ -2190,7 +2212,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this._setCursor = createCursorCache(element)
 
-    element.className += ' lgraphcanvas'
+    element.classList.add('lgraphcanvas')
     Object.defineProperty(element, 'data', {
       value: this,
       writable: true,
@@ -3316,7 +3338,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             nodeTo: !mClikSlot_isOut ? node : null,
             slotTo: !mClikSlot_isOut ? mClikSlot_index : null,
             position: posRef,
-            nodeType: 'AUTO',
+            nodeType: FIRST_SLOT_DEFAULT_NODE_TYPE,
             posAdd: [!mClikSlot_isOut ? -30 : 30, -alphaPosY * 130],
             posSizeFix: [!mClikSlot_isOut ? -1 : 0, 0]
           })
@@ -4324,6 +4346,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /**
    * @param sticky Prevents deselecting individual nodes (as used by aux/right-click)
+   * @remarks
+   * Accessibility: anyone using {@link multi_select} always deselects when clicking empty space.
    */
   processSelect<TPositionable extends Positionable = LGraphNode>(
     item: TPositionable | null | undefined,
@@ -4563,6 +4587,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return this.ds.convertCanvasToOffset(pos, out)
   }
 
+  /** Converts event client coordinates to graph coordinates. */
   convertEventToCanvasOffset(e: MouseEvent): Point {
     const rect = this.canvas.getBoundingClientRect()
     return this.convertCanvasToOffset([
@@ -4859,7 +4884,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!linkConnector.isConnecting) return
 
     const { renderLinks } = linkConnector
-    const highlightPos = this._getHighlightPosition()
+    const highlightPos = this._getHighlightPositionInGraphSpace()
     ctx.lineWidth = this.connections_width
 
     for (const renderLink of renderLinks) {
@@ -4939,7 +4964,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     octx.restore()
   }
 
-  private _getHighlightPosition(): Readonly<Point> {
+  private _getHighlightPositionInGraphSpace(): Readonly<Point> {
     return LiteGraph.snaps_for_comfy
       ? (this.linkConnector.state.snapLinksPos ??
           this._highlight_pos ??
@@ -5013,7 +5038,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     linearGradient.addColorStop(start + 0.67 * inverter, '#ddeeff33')
     linearGradient.addColorStop(start + inverter, '#ffcc0055')
 
-    ctx.setLineDash([radius, radius * 0.001])
+    workAroundChromium129RoundedGradientCorners(ctx, radius)
 
     ctx.lineWidth = 1
     ctx.strokeStyle = linearGradient
@@ -5027,11 +5052,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         pos: [nodeX, nodeY]
       } = node
       const height = LiteGraph.NODE_WIDGET_HEIGHT
-      if (
+      const isLikelyDomWidgetTextBox =
         overWidget.type.startsWith('custom') &&
         computedHeight != null &&
         computedHeight > height * 2
-      ) {
+      if (isLikelyDomWidgetTextBox) {
         ctx.rect(
           nodeX + 9,
           nodeY + overWidget.y + 9,
@@ -5129,10 +5154,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.current_node = node
 
     if (LiteGraph.vueNodesMode) {
-      node._setConcreteSlots()
-      if (!node.collapsed) {
-        node.arrange()
-      }
+      syncSlotLayoutForHitTesting(node)
       return
     }
 
@@ -5211,7 +5233,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     ctx.shadowColor = 'transparent'
 
-    ctx.strokeStyle = LiteGraph.NODE_BOX_OUTLINE_COLOR
+    applyLegacyOnDrawForegroundStrokeStyle(ctx)
 
     node.onDrawForeground?.(ctx, this, this.canvas)
 
@@ -5254,8 +5276,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (this.linkMarkerShape === LinkMarkerShape.Arrow) {
       const transform = ctx.getTransform()
       ctx.translate(pos[0], pos[1])
-      if (Number.isFinite(link._centreAngle))
-        ctx.rotate(link._centreAngle as number)
+      const angle = link._centreAngle
+      if (typeof angle === 'number' && Number.isFinite(angle)) ctx.rotate(angle)
       ctx.moveTo(-2, -3)
       ctx.lineTo(4, 0)
       ctx.lineTo(-2, 3)
@@ -5280,7 +5302,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     else if (data.toToolTip) text = data.toToolTip()
     else text = `[${data.constructor.name}]`
 
-    text = text.substring(0, 30)
+    text = text.substring(0, LINK_TOOLTIP_MAX_CHARS)
 
     ctx.font = '14px Courier New'
     const w = cachedMeasureText(ctx, text) + 20
@@ -5658,7 +5680,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         const [originX, originY] = link.disconnectOrigin
         const radius = 35
-        const to = this._getHighlightPosition()
+        const to = this._getHighlightPositionInGraphSpace()
         const distSquared = (originX - to[0]) ** 2 + (originY - to[1]) ** 2
 
         ctx.save()
@@ -6369,7 +6391,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
               (typeof slotDefault === 'string'
                 ? slotDefault
                 : slotDefault.node) ||
-            opts.nodeType == 'AUTO'
+            opts.nodeType == FIRST_SLOT_DEFAULT_NODE_TYPE
           ) {
             nodeNewType = slotDefault
             break
@@ -6380,7 +6402,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           (typeof slotDefaults === 'string'
             ? slotDefaults
             : slotDefaults.node) ||
-        opts.nodeType == 'AUTO'
+        opts.nodeType == FIRST_SLOT_DEFAULT_NODE_TYPE
       ) {
         nodeNewType = slotDefaults
       }
@@ -6506,7 +6528,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
       const { name } = slotX
       iSlotConn = nodeX.slots.findIndex((s) => s.name === name)
-      if (iSlotConn !== -1) {
+      const isSubgraphNodeEmptySlot = iSlotConn === -1
+      if (!isSubgraphNodeEmptySlot) {
         slotX = nodeX.slots[iSlotConn]
       }
     } else {
@@ -7617,7 +7640,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       } else if (type == 'string' || type == 'number') {
         value_element.setAttribute('contenteditable', 'true')
         value_element.addEventListener('keydown', function (e) {
-          if (e.code == 'Enter' && (type != 'string' || !e.shiftKey)) {
+          const isMultilineStringNewline = type == 'string' && e.shiftKey
+          if (e.code == 'Enter' && !isMultilineStringNewline) {
             e.preventDefault()
             this.blur()
           }

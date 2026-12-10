@@ -8,6 +8,13 @@ import type {
 import { isInRectangle } from '@/lib/litegraph/src/measure'
 import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 
+const INPUT_ICON_WIDTH = 20
+const APPROXIMATE_CHAR_WIDTH = 7
+
+function approximateInputHitWidth(nameLength: number): number {
+  return INPUT_ICON_WIDTH + (nameLength || 3) * APPROXIMATE_CHAR_WIDTH
+}
+
 export function getNodeInputOnPos(
   node: LGraphNode,
   x: number,
@@ -21,7 +28,7 @@ export function getNodeInputOnPos(
 
     const nameLength =
       input.label?.length ?? input.localized_name?.length ?? input.name.length
-    const width = 20 + (nameLength || 3) * 7
+    const width = approximateInputHitWidth(nameLength)
 
     if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, width, 20)) {
       return { index, input, pos }

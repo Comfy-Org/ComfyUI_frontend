@@ -295,7 +295,8 @@ describe('Reroute ↔ rerouteStore integration', () => {
     expect(reroute.snapToGrid(10)).toBe(true)
 
     expect(
-      layoutStore.getRerouteLayout(graph.rootGraph.id, reroute.id)?.position
+      layoutStore.getRerouteLayout(graph.rootGraph.id, reroute.id)?.position,
+      'y snaps around a NODE_SLOT_HEIGHT * 0.7 offset, so 17 lands on 14'
     ).toEqual({
       x: 10,
       y: 14
@@ -508,7 +509,8 @@ describe('Reroute position lives only in layoutStore', () => {
 
     reroute.snapToGrid(10)
     expect(
-      layoutStore.getRerouteLayout(graph.rootGraph.id, reroute.id)?.position
+      layoutStore.getRerouteLayout(graph.rootGraph.id, reroute.id)?.position,
+      'y snaps around a NODE_SLOT_HEIGHT * 0.7 offset, so 17 lands on 14'
     ).toEqual({
       x: 20,
       y: 14

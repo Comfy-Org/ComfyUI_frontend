@@ -4,6 +4,10 @@ import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 
 const HappyDomWheelEvent = WheelEvent
 
+function remainderWithoutNegativeZero(value: number, base: number) {
+  return Math.abs(value) % base
+}
+
 class WheelEventWithModifiers extends HappyDomWheelEvent {
   override readonly ctrlKey: boolean
 
@@ -54,7 +58,10 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
         pointer.isTrackpadGesture(event)
         expect(pointer.detectedDevice).toBe('trackpad')
-        expect(pointer.lastWheelEventTime).toBe(0)
+        expect(
+          pointer.lastWheelEventTime,
+          'records performance.now() at the event'
+        ).toBe(0)
       })
 
       it('should switch to trackpad if first event is pinch-to-zoom with deltaY = 9.999', () => {
@@ -420,7 +427,8 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         expect(pointer.detectedDevice).toBe('mouse')
       })
 
-      vi.spyOn(performance, 'now').mockReturnValue(800)
+      const lastTrackpadEventMs = trackpadEvents.length * 100
+      vi.spyOn(performance, 'now').mockReturnValue(lastTrackpadEventMs + 500)
       const switchEvent = new WheelEvent('wheel', { deltaY: 5, deltaX: 3 })
       pointer.isTrackpadGesture(switchEvent)
       expect(pointer.detectedDevice).toBe('trackpad')
@@ -446,7 +454,10 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       pointer.isTrackpadGesture(event)
       expect(pointer.bufferedLinuxEvent).toBe(event)
       expect(pointer.bufferedLinuxEventTime).toBe(500)
-      expect(pointer.detectedDevice).toBe('trackpad')
+      expect(
+        pointer.detectedDevice,
+        'a buffered Linux event does not switch the device before its follow-up'
+      ).toBe('trackpad')
 
       expect(setTimeoutSpy).toHaveBeenCalledTimes(1)
       expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 10)
@@ -721,9 +732,10 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
     it('should not create timers for regular wheel events', () => {
       const setTimeoutSpy = vi.spyOn(global, 'setTimeout')
       pointer.detectedDevice = 'mouse'
+      const frameIntervalAt60FpsMs = 16
 
       for (let i = 0; i < 100; i++) {
-        vi.spyOn(performance, 'now').mockReturnValue(i * 16)
+        vi.spyOn(performance, 'now').mockReturnValue(i * frameIntervalAt60FpsMs)
         const event = new WheelEvent('wheel', {
           deltaY: 120,
           deltaX: 0
@@ -807,7 +819,10 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       }
 
       const finalProps = Object.keys(pointer).length
-      expect(finalProps - initialProps).toBeLessThanOrEqual(5)
+      expect(
+        finalProps - initialProps,
+        'wheel tracking adds only a few timestamp fields'
+      ).toBeLessThanOrEqual(5)
 
       expect(typeof pointer.lastWheelEventTime).toBe('number')
       expect(typeof pointer.bufferedLinuxEventTime).toBe('number')
@@ -816,8 +831,9 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
     it('should handle rapid mode switching efficiently', () => {
       const setTimeoutSpy = vi.spyOn(global, 'setTimeout')
 
+      const cycleLongerThanCooldownMs = 600
       for (let i = 0; i < 100; i++) {
-        const baseTime = i * 600
+        const baseTime = i * cycleLongerThanCooldownMs
 
         vi.spyOn(performance, 'now').mockReturnValue(baseTime)
         pointer.isTrackpadGesture(
@@ -871,7 +887,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       expect(pointer.detectedDevice).toBe('trackpad')
     })
 
-    it('should correctly identify pinch-to-zoom with ctrlKey', () => {
+    it('should stay in mouse mode on a first pinch-to-zoom with deltaY above 10', () => {
       const event = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 250.5,
@@ -1075,13 +1091,13 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const base10Values = [10, 20, 30, 40, 50, -10, -20, -30]
         base10Values.forEach((deltaY) => {
           expect(Number.isInteger(deltaY)).toBe(true)
-          expect(Math.abs(deltaY) % 10).toBe(0)
+          expect(remainderWithoutNegativeZero(deltaY, 10)).toBe(0)
         })
 
         const base15Values = [15, 30, 45, 60, -15, -30, -45]
         base15Values.forEach((deltaY) => {
           expect(Number.isInteger(deltaY)).toBe(true)
-          expect(Math.abs(deltaY) % 15).toBe(0)
+          expect(remainderWithoutNegativeZero(deltaY, 15)).toBe(0)
         })
       })
     })

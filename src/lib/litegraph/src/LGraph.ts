@@ -926,9 +926,8 @@ export class LGraph
       }
     }
 
-    for (const i in pendingNodes) {
-      ordered.push(pendingNodes[i])
-    }
+    const nodesInCycles = Object.values(pendingNodes)
+    ordered.push(...nodesInCycles)
 
     if (ordered.length != this._nodes.length && LiteGraph.debug)
       console.warn('something went wrong, nodes missing')
@@ -1694,15 +1693,15 @@ export class LGraph
 
       const floatingReroutes = LLink.getReroutes(this, link)
       const lastReroute = floatingReroutes.at(-1)
-      const secondLastReroute = floatingReroutes.at(-2)
+      const parentReroute = floatingReroutes.at(-2)
 
       if (reroute !== lastReroute) {
         continue
-      } else if (secondLastReroute?.totalLinks !== 1) {
+      } else if (parentReroute?.totalLinks !== 1) {
         this.removeFloatingLink(link)
       } else if (link.parentId === id) {
         link.parentId = parentId
-        secondLastReroute.floating = reroute.floating
+        parentReroute.floating = reroute.floating
       }
     }
 
@@ -1972,10 +1971,8 @@ export class LGraph
       subgraphNode.size[1]
     )
     alignToContainer(centred, Alignment.Centre | Alignment.Middle, boundingRect)
-    subgraphNode.setPos(
-      centred[0],
-      centred[1] + LiteGraph.NODE_TITLE_HEIGHT / 2
-    )
+    const titleHeightInBoundsButNotPos = LiteGraph.NODE_TITLE_HEIGHT / 2
+    subgraphNode.setPos(centred[0], centred[1] + titleHeightInBoundsButNotPos)
 
     this.add(subgraphNode)
 
@@ -2385,11 +2382,9 @@ export class LGraph
         continue
       }
       transferLinkPresentation(scope, newLink, created.id)
-      const linkIds = linkIdMap.get(newLink.id) ?? []
-      linkIds.push(created.id)
-      if (!linkIdMap.has(newLink.id)) {
-        linkIdMap.set(newLink.id, linkIds)
-      }
+      const linkIds = linkIdMap.get(newLink.id)
+      if (linkIds) linkIds.push(created.id)
+      else linkIdMap.set(newLink.id, [created.id])
       newLink.id = created.id
     }
     const rerouteIdMap = new Map<RerouteId, RerouteId>()
@@ -2571,13 +2566,13 @@ export class LGraph
         }
 
         let reroutes: SerialisableReroute[] | undefined
-        const addedLinkIds: LinkId[] = []
+        const payloadLinkIds: LinkId[] = []
         if (data.version === 0.4) {
           const { extra } = data
           if (Array.isArray(data.links)) {
             for (const linkData of data.links) {
               const link = LLink.createFromArray(linkData)
-              if (this._addLink(link)) addedLinkIds.push(link.id)
+              if (this._addLink(link)) payloadLinkIds.push(link.id)
             }
           }
 
@@ -2625,7 +2620,7 @@ export class LGraph
             for (const linkData of data.links) {
               const link = LLink.create(linkData)
               if (this._addLink(link)) {
-                addedLinkIds.push(link.id)
+                payloadLinkIds.push(link.id)
                 useLinkPresentationStore().patch(graphScopeOf(this), link.id, {
                   hidden: linkData.hidden,
                   label: linkData.label
@@ -2683,7 +2678,7 @@ export class LGraph
           Pick<ISerialisedNode, 'id' | 'inputs'>
         >()
 
-        const remintedIds = new Map<NodeId, NodeId>()
+        const remintedIdByRequestedId = new Map<NodeId, NodeId>()
 
         this._nodes = []
         if (effectiveNodesData) {
@@ -2709,7 +2704,7 @@ export class LGraph
             this.add(node, true)
             if (node.id !== requestedId) {
               recordUnambiguousRemint(
-                remintedIds,
+                remintedIdByRequestedId,
                 requestedIdCounts,
                 requestedId,
                 node.id
@@ -2722,12 +2717,15 @@ export class LGraph
             })
           }
 
-          if (remintedIds.size > 0) {
+          if (remintedIdByRequestedId.size > 0) {
             const endpointUpdates: EndpointUpdate[] = []
-            for (const linkId of addedLinkIds) {
+            for (const linkId of payloadLinkIds) {
               const link = this.links.get(linkId)
               if (!link) continue
-              const patch = getRemintedEndpointPatch(link, remintedIds)
+              const patch = getRemintedEndpointPatch(
+                link,
+                remintedIdByRequestedId
+              )
               if (patch) endpointUpdates.push({ topology: link._state, patch })
             }
             if (endpointUpdates.length > 0) {
@@ -2763,7 +2761,10 @@ export class LGraph
         if (Array.isArray(data.floatingLinks)) {
           for (const linkData of data.floatingLinks) {
             const floatingLink = LLink.create(linkData)
-            const patch = getRemintedEndpointPatch(floatingLink, remintedIds)
+            const patch = getRemintedEndpointPatch(
+              floatingLink,
+              remintedIdByRequestedId
+            )
             if (patch) Object.assign(floatingLink._state, patch)
             if (
               this.links.has(floatingLink.id) ||

@@ -139,6 +139,9 @@ describe('diffNamedValuesShadow', () => {
     const legacy = computeLegacyWidgetShadow(widgets, [5, 7])
 
     const result = diffNamedValuesShadow({ scale: 7 }, legacy)
-    expect(result).toEqual({ mismatchWidgetCount: 1, checkedWidgetCount: 2 })
+    expect(
+      result,
+      'the named map holds one value per name and loses the first legacy value of 5; comparing each widget instance surfaces it'
+    ).toEqual({ mismatchWidgetCount: 1, checkedWidgetCount: 2 })
   })
 })

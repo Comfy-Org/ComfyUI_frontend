@@ -88,9 +88,12 @@ export class CurveEditor {
     ctx.restore()
   }
 
-  onMouseDown(localpos: Point, graphcanvas: LGraphCanvas): boolean | undefined {
+  onMouseDown(
+    editorPos: Point,
+    graphcanvas: LGraphCanvas
+  ): boolean | undefined {
     const points = this.points
-    if (localpos[1] < 0) return
+    if (editorPos[1] < 0) return
 
     if (this.size == null) {
       console.error('CurveEditor.size was null or undefined.')
@@ -98,8 +101,8 @@ export class CurveEditor {
     }
     const w = this.size[0] - this.margin * 2
     const h = this.size[1] - this.margin * 2
-    const x = localpos[0] - this.margin
-    const y = localpos[1] - this.margin
+    const x = editorPos[0] - this.margin
+    const y = editorPos[1] - this.margin
     const pos: Point = [x, y]
     const max_dist = 30 / graphcanvas.ds.scale
     this.selected = this.getCloserPoint(pos, max_dist)
@@ -115,7 +118,7 @@ export class CurveEditor {
     if (this.selected != -1) return true
   }
 
-  onMouseMove(localpos: Point, graphcanvas: LGraphCanvas): void {
+  onMouseMove(editorPos: Point, graphcanvas: LGraphCanvas): void {
     const points = this.points
 
     const s = this.selected
@@ -125,11 +128,11 @@ export class CurveEditor {
       console.error('CurveEditor.size was null or undefined.')
       return
     }
-    const x = (localpos[0] - this.margin) / (this.size[0] - this.margin * 2)
-    const y = (localpos[1] - this.margin) / (this.size[1] - this.margin * 2)
+    const x = (editorPos[0] - this.margin) / (this.size[0] - this.margin * 2)
+    const y = (editorPos[1] - this.margin) / (this.size[1] - this.margin * 2)
     const curvepos: Point = [
-      localpos[0] - this.margin,
-      localpos[1] - this.margin
+      editorPos[0] - this.margin,
+      editorPos[1] - this.margin
     ]
     const max_dist = 30 / graphcanvas.ds.scale
     this._nearest = this.getCloserPoint(curvepos, max_dist)
@@ -137,10 +140,10 @@ export class CurveEditor {
     const is_edge_point = s == 0 || s == points.length - 1
     if (
       !is_edge_point &&
-      (localpos[0] < -10 ||
-        localpos[0] > this.size[0] + 10 ||
-        localpos[1] < -10 ||
-        localpos[1] > this.size[1] + 10)
+      (editorPos[0] < -10 ||
+        editorPos[0] > this.size[0] + 10 ||
+        editorPos[1] < -10 ||
+        editorPos[1] > this.size[1] + 10)
     ) {
       points.splice(s, 1)
       this.selected = -1

@@ -14,6 +14,8 @@ import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 
+const SIZE_MODIFIER_UNIT = 20
+
 export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
   override computeLayoutSize(): WidgetLayoutSize {
     return {
@@ -41,7 +43,10 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
       this.options
     const effective_height = this.computedHeight || this.height
     const size_modifier =
-      Math.min(this.computedHeight || this.height, this.width || 20) / 20
+      Math.min(
+        this.computedHeight || this.height,
+        this.width || SIZE_MODIFIER_UNIT
+      ) / SIZE_MODIFIER_UNIT
     const arc_center = { x: width / 2, y: effective_height / 2 + y }
     ctx.lineWidth =
       (Math.min(width, effective_height) - margin * size_modifier) / 6
@@ -199,9 +204,9 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     }
 
     const use_y = Math.abs(e.movementY) > Math.abs(e.movementX)
-    const delta = use_y ? -e.movementY : e.movementX
+    const upOrRightMovement = use_y ? -e.movementY : e.movementX
     const drag_threshold = 15
-    this.current_drag_offset += delta
+    this.current_drag_offset += upOrRightMovement
     let adjustment = 0
     if (this.current_drag_offset > drag_threshold) {
       adjustment += 1

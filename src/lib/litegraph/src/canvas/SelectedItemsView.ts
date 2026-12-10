@@ -7,6 +7,11 @@ import {
 
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
+/**
+ * Snapshot of the selection store. `add`, `delete` and `clear` dispatch
+ * selection commands without editing the snapshot; read
+ * `canvas.selectedItems` again to see the result.
+ */
 export class SelectedItemsView extends Set<Positionable> {
   constructor(
     items: Iterable<Positionable>,

@@ -36,8 +36,14 @@ describe('getDraggedItems', () => {
 
     group.recomputeInsideNodes()
 
-    expect(group.children.has(nodeA)).toBe(true)
-    expect(group.children.has(nodeB)).toBe(true)
+    expect(
+      group.children.has(nodeA),
+      'nodes are nested by bounding-box centre, so the fixture sizes them; an empty group would make the modifier tests pass vacuously'
+    ).toBe(true)
+    expect(
+      group.children.has(nodeB),
+      'nodes are nested by bounding-box centre, so the fixture sizes them; an empty group would make the modifier tests pass vacuously'
+    ).toBe(true)
 
     selected = new Set<Positionable>([group])
   })
