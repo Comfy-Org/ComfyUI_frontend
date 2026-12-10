@@ -75,6 +75,7 @@ function trackedTab(): BillingTab & { opened: string[]; closed: boolean } {
 
 function serveRecovery(served: boolean) {
   const context = useBillingContext()
+  context.fetchStatusFresh = vi.fn(async () => true)
   context.subscriptionPaymentRecovery = computed(() =>
     served ? { billing_op_id: SIGNUP_OP, reason: 'payment_required' } : null
   )
