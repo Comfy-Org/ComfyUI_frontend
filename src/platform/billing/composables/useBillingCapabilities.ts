@@ -245,6 +245,12 @@ function useBillingCapabilitiesInternal() {
       capabilities.value?.can_view_auto_top_up_member_notice ?? false
     )
   )
+  const canViewProjectsOwnerNotice = computed(() =>
+    receiveServerFact(
+      'can_view_projects_owner_notice',
+      capabilities.value?.can_view_projects_owner_notice === true
+    )
+  )
   const autoTopUpEnabled = computed(() =>
     receiveServerFact(
       'auto_top_up_enabled',
@@ -683,6 +689,7 @@ function useBillingCapabilitiesInternal() {
     canManageAutoTopUp,
     canViewAutoTopUpCard,
     canViewAutoTopUpMemberNotice,
+    canViewProjectsOwnerNotice,
     autoTopUpEnabled,
     autoTopUpSetup,
     autoTopUpMemberView,

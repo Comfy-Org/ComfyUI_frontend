@@ -152,7 +152,11 @@
                 @click="commandStore.execute(command.id)"
               />
               <AskAgentButton v-if="canAskAgent" @click="openAgentComposer" />
-              <ExecuteButton v-if="hasOutputNodesSelected" />
+              <ExecuteButton
+                v-if="
+                  hasOutputNodesSelected && can('project.queue', 'write_own')
+                "
+              />
               <ToolboxButton
                 :label="$t('g.moreOptions')"
                 icon="icon-[lucide--more-vertical]"
@@ -199,6 +203,7 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import {
@@ -216,6 +221,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 
 const commandStore = useCommandStore()
+const { can } = useProjectPermissions()
 const canvasStore = useCanvasStore()
 const extensionService = useExtensionService()
 const canvasInteractions = useCanvasInteractions()

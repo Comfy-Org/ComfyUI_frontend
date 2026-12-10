@@ -26,7 +26,7 @@ import {
   trackSearchQuery,
   useSearchQueryTracking
 } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { useTemplateRankingStore } from '@/platform/workflow/templates/stores/templateRankingStore'
@@ -36,6 +36,8 @@ import type { CatalogAnswer } from '@/platform/workflow/templates/composables/us
 export type LocalTelemetryMode = 'send' | 'skip' | 'hold'
 
 const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
+
+export { isTemplateVisibleForDistributions }
 
 export function useTemplateFiltering<T extends TemplateInfo>(
   templates: Ref<T[]> | T[],
@@ -64,26 +66,9 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     return Array.isArray(templateData) ? templateData : []
   })
 
-  const distributions = computed<TemplateIncludeOnDistributionEnum[]>(() => {
-    switch (__DISTRIBUTION__) {
-      case 'cloud':
-        return [TemplateIncludeOnDistributionEnum.Cloud]
-      case 'localhost':
-        return [TemplateIncludeOnDistributionEnum.Local]
-      case 'desktop':
-      default:
-        if (systemStatsStore.systemStats?.system.os === 'darwin') {
-          return [
-            TemplateIncludeOnDistributionEnum.Desktop,
-            TemplateIncludeOnDistributionEnum.Mac
-          ]
-        }
-        return [
-          TemplateIncludeOnDistributionEnum.Desktop,
-          TemplateIncludeOnDistributionEnum.Windows
-        ]
-    }
-  })
+  const distributions = computed(() =>
+    templateDistributions(() => systemStatsStore.systemStats?.system.os)
+  )
 
   const visibleTemplates = computed(() => {
     return templatesArray.value.filter((t) =>
