@@ -29,10 +29,6 @@ const FIELD_FORMATTERS: Partial<
   heapUsedBytes: (m) => `heap ${(m.heapUsedBytes / 1024 / 1024).toFixed(1)}MB`
 }
 
-/**
- * Log a perf measurement to the console in a consistent format.
- * Fields are formatted automatically based on their type.
- */
 export function logMeasurement(
   label: string,
   m: PerfMeasurement,
@@ -43,7 +39,7 @@ export function logMeasurement(
     if (formatter) return formatter(m)
     return `${f}=${m[f]}`
   })
-  // oxlint-disable-next-line no-console -- perf reporter intentionally logs to stdout
+  // oxlint-disable-next-line no-console
   console.log(`${label}: ${parts.join(', ')}`)
 }
 

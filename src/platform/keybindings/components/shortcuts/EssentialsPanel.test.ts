@@ -8,7 +8,6 @@ beforeEach(() => {
   useCommandStore().registerCommands(mockCommands)
 })
 
-// Mock ShortcutsList component
 vi.mock<unknown>(
   import('@/platform/keybindings/components/shortcuts/ShortcutsList.vue'),
   () => ({
@@ -21,7 +20,6 @@ vi.mock<unknown>(
   })
 )
 
-// Mock command store
 const mockCommands: ComfyCommandImpl[] = [
   {
     id: 'Workflow.New',

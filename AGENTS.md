@@ -204,7 +204,7 @@ CI runs everything.
 3. Use vue-i18n in composition API for any string literals. Place new translation entries in src/locales/en/main.json. Use the plurals system in i18n instead of hardcoding pluralization in templates.
 4. PrimeVue has been removed. Its imports are permanently banned; use components from `@comfyorg/design-system`.
 5. Add tests for changed behavioral contracts or reproduced bugs when existing tests do not cover them. Behavior-preserving refactors need no new tests. Follow `docs/guidance/testing-principles.md` before proposing or writing tests.
-6. Do not write code comments. Make the code say it with names, extracted functions, types, and tests. The only permitted comment is curt JSDoc on an exported API (see Common Pitfalls)
+6. Do not write code comments. Make the code say it with names, extracted functions, types, and tests. Only machine instructions are allowed (see Common Pitfalls)
 7. Whenever a new piece of code is written, the author should ask themselves 'is there a simpler way to introduce the same functionality?'. If the answer is yes, the simpler course should be chosen
 8. Avoid mutable state, prefer immutability and assignment at point of declaration
 9. Favor pure functions (especially testable ones)
@@ -276,13 +276,21 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as 
 - NEVER circumvent quality checks
 - NEVER add code comments. No `//` lines, no `/* */` blocks, no Vue or HTML
   `<!-- -->` comments, in source, tests, or stories.
-  - The only exception is JSDoc on an exported API. It states the contract in
-    one or two lines. It does not narrate the implementation, give a history or
-    rationale, list the alternatives, or repeat what the name and type already
-    say. Longer JSDoc is a violation.
-  - Tool directives (`eslint-disable-next-line`, `@ts-expect-error`,
-    `fallow-ignore`, `@vitest-environment`) are machine instructions, and the
-    suppression rules above govern them. Never append a prose reason to one.
+  - That includes JSDoc, except on an exported symbol in a file the
+    `@comfyorg/comfyui-frontend-types` entry reaches. Extension authors read
+    that JSDoc, so `comfy/no-comments` exempts it; keep it only for a contract
+    the name and type cannot show, and keep `@deprecated` replacement pointers
+    and `@internal` there (see ADR DEVEX-LINT-0132).
+  - The other exception is a machine instruction with no prose after it:
+    `oxlint-disable-next-line`, `@ts-expect-error`, `fallow-ignore`,
+    `@vitest-environment`, `@deprecated`, `// falls through`, and the others
+    `comfy/no-comments` accepts. The suppression rules above govern them.
+    A licence that must ship with copied code stays as a `/*!` comment;
+    attribution goes in `THIRD_PARTY_NOTICES.md`.
+  - `comfy/no-comments` (oxlint) and `template-comments/no-template-comments`
+    (ESLint) enforce this. The other comments that remain are counted in
+    `oxlint-suppressions.json`; never raise those counts. Use the
+    `delete-comment` skill to purge an area.
   - Rationale, history, ticket links, workarounds, TODOs, and "why" belong in
     the commit message, the PR description, an issue, or an ADR. They never go
     in a code comment.

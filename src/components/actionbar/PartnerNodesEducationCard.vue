@@ -270,8 +270,6 @@ const isVisible = computed(
     isForRequestedWorkflow.value
 )
 
-// Retire the one-off request as soon as its workflow is no longer active, so it
-// neither shows on the wrong workflow nor resurfaces on returning to its own.
 watch(
   () => isCardRequested.value && !isForRequestedWorkflow.value,
   (stale) => {

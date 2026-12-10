@@ -42,7 +42,6 @@ const setPixel = (
   data[index + 3] = alpha
 }
 
-// Color comparison utilities
 const rgbToHSL = (
   r: number,
   g: number,

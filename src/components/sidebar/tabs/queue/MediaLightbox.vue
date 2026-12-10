@@ -12,7 +12,6 @@
       @mouseup="onMaskMouseUp"
       @keydown.stop="handleKeyDown"
     >
-      <!-- Close Button -->
       <Button
         variant="secondary"
         size="icon-lg"
@@ -23,7 +22,6 @@
         <i class="icon-[lucide--x] size-5" />
       </Button>
 
-      <!-- Previous Button -->
       <Button
         v-if="hasMultiple"
         variant="secondary"
@@ -35,7 +33,6 @@
         <i class="icon-[lucide--chevron-left] size-6" />
       </Button>
 
-      <!-- Content -->
       <div class="flex max-h-full max-w-full items-center justify-center">
         <template v-if="activeItem">
           <KeepAlive :max="RETAINED_VIDEO_COUNT" include="ResultVideo">
@@ -65,7 +62,6 @@
         </template>
       </div>
 
-      <!-- Next Button -->
       <Button
         v-if="hasMultiple"
         variant="secondary"
@@ -108,7 +104,6 @@ const props = defineProps<{
   autoplayVideo?: boolean
 }>()
 
-/* Keeps the active video plus its neighbors buffered across gallery moves. */
 const RETAINED_VIDEO_COUNT = 3
 
 const galleryVisible = ref(false)

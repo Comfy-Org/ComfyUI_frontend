@@ -9,7 +9,6 @@
       )
     "
   >
-    <!-- Virtual top menu for native window (drag handle) -->
     <div
       v-show="isNativeWindow()"
       ref="topMenuRef"

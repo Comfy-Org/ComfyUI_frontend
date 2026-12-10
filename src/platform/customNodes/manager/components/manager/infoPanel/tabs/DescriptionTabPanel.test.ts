@@ -181,8 +181,6 @@ describe('DescriptionTabPanel', () => {
         })
       })
 
-      // A license `text` field is always rendered as plain text (never a
-      // link), so this only proves the plain-text fallback still renders.
       const licenseText = screen.getByText('javascript:alert(1)')
       expect(licenseText).toBeInTheDocument()
       expect(licenseText.tagName).toBe('SPAN')

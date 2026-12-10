@@ -14,32 +14,8 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-// Story 33 of qa/user-story-test-matrix.md (in-app-agent-program):
-// "Agent refuses the tab I am looking at: 'no workflow selected'. Fresh or
-// freshly-subscribed tab; also 'workflow not found or access denied' after
-// selecting the tab and refreshing. Second message onward works."
-// Sources: regr-32 (PM-1429, PM-1430, PM-1432, PM-1433, PM-1634, PR 18278),
-// slack-35, linear-27. No pin as of the matrix.
-//
-// "Second message onward works" is the tell: the tab is fine, the *first*
-// turn's description of it is not. A tab the user has never saved has no
-// cloud workflow id, so the turn has to say "there IS a tab selected, it just
-// has no id yet" -- `current_tab_unbound`, whose contract in
-// agentRestClient.ts reads: "Tells the server this is a selected-but-unbound
-// tab rather than no tab at all, so it mints a workflow for it instead of
-// falling back to the thread's previous one and presenting the turn to the
-// model as having no workflow selected." Send it without the draft and the
-// mint starts empty, which reads to the user as the same refusal.
-//
-// agentNewChatTargetWorkflow.spec.ts already pins the picker retargeting to
-// the fresh tab (PM-1415). It stops before the message is sent, so what the
-// first turn on that tab actually claims about it is unpinned; that is what
-// this adds. Lands green: a regression guard, not a live repro.
-
 const test = mergeTests(agentTest, workflowSelectionTest)
 
-// The draft's content is typed as an opaque workflow document at the API
-// boundary; this names only the field this story is about.
 const zDraftContent = z
   .object({
     nodes: z.array(
@@ -54,7 +30,6 @@ test.describe(
   'The first Agent turn on a tab the user has never saved',
   { tag: ['@cloud', '@agent'] },
   () => {
-    // Real node definitions, so the node the user adds is a real one.
     test.use({ nodeDefinitions: agentReplayNodeDefs })
 
     test('names the tab as selected-but-unbound and carries its canvas', async ({
@@ -64,9 +39,6 @@ test.describe(
       test.setTimeout(30_000)
 
       const posted: AgentPostMessageRequest[] = []
-      // Registered from the test body so it resolves ahead of the selection
-      // fixture's thread-list route, which would otherwise answer the POST
-      // with a list instead of an accepted turn.
       await page.route('**/api/agent/threads/*/messages', (route: Route) => {
         const request = route.request()
         if (request.method() !== 'POST') return route.fallback()
@@ -103,8 +75,6 @@ test.describe(
           .click()
       })
 
-      // The user puts something on the new tab before asking about it: the
-      // ordinary createNode + graph.add every add path goes through.
       const addedId = await page.evaluate(() => {
         const node = window.LiteGraph!.createNode('KSampler')
         if (!node) throw new Error('KSampler is not a registered node type')
@@ -113,7 +83,6 @@ test.describe(
         return String(node.id)
       })
 
-      // What the user can point at on the tab they are looking at.
       const onScreenNodeIds = await page.evaluate(() =>
         window.app!.graph.nodes.map((node) => String(node.id)).toSorted()
       )

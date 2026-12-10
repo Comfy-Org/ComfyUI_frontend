@@ -221,7 +221,6 @@ function addViewportWidget(
   return { widget }
 }
 
-/** Widget constructors for the 3D node types, available before the 3D extensions load. */
 export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
   LOAD_3D(node) {
     const { comfyClass } = node.constructor

@@ -125,12 +125,6 @@ function readSizeOwnership(
   return ownership
 }
 
-/**
- * Pins the canvas's logical CSS size, unless something else already owns it.
- *
- * @returns whether deciding that discarded the canvas bitmap. A caller that
- * skips work when nothing resized must still repaint when this is true.
- */
 function applyLogicalCanvasStyle(
   canvas: HTMLCanvasElement,
   width: number,
@@ -176,8 +170,6 @@ function measureViewport(
   cssHeight: number,
   rawDpr: number
 ): CanvasViewport {
-  // Keep at least one backing pixel per CSS pixel. DPR values below one are
-  // valid browser inputs, but using them directly makes the canvas blurry.
   const dpr = normalizeDpr(rawDpr)
   return Object.freeze({
     cssWidth,

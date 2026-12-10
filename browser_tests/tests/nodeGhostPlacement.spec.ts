@@ -147,7 +147,6 @@ for (const mode of ['litegraph', 'vue'] as const) {
       test('moving ghost onto existing node and clicking places correctly', async ({
         comfyPage
       }) => {
-        // Get existing KSampler node from the default workflow
         const [ksamplerRef] =
           await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
         const ksamplerPos = await ksamplerRef.getPosition()
@@ -155,7 +154,6 @@ for (const mode of ['litegraph', 'vue'] as const) {
         const targetX = Math.round(ksamplerPos.x + ksamplerSize.width / 2)
         const targetY = Math.round(ksamplerPos.y + ksamplerSize.height / 2)
 
-        // Start ghost placement away from the existing node
         const startX = 50
         const startY = 50
         await comfyPage.page.mouse.move(startX, startY, { steps: 20 })
@@ -168,27 +166,22 @@ for (const mode of ['litegraph', 'vue'] as const) {
         )
         await comfyPage.nextFrame()
 
-        // Move ghost onto the existing node
         await comfyPage.page.mouse.move(targetX, targetY, { steps: 20 })
         await comfyPage.nextFrame()
 
-        // Click to finalize — on top of the existing node
         await comfyPage.page.mouse.click(targetX, targetY)
         await comfyPage.nextFrame()
 
-        // Ghost should be placed (no longer ghost)
         const ghostResult = await getNodeById(comfyPage, ghostRef.id)
         expect(ghostResult).not.toBeNull()
         expect(ghostResult!.ghost).toBe(false)
 
-        // Ghost node should have moved from its start position toward where we clicked
         const ghostPos = await ghostRef.getPosition()
         expect(
           Math.abs(ghostPos.x - startX) > 20 ||
             Math.abs(ghostPos.y - startY) > 20
         ).toBe(true)
 
-        // Existing node should NOT be selected
         const selectedIds = await comfyPage.nodeOps.getSelectedNodeIds()
         expect(selectedIds).not.toContain(ksamplerRef.id)
       })
@@ -202,7 +195,6 @@ for (const mode of ['litegraph', 'vue'] as const) {
             'default'
           )
 
-          // Convert a node to a subgraph and publish it as a blueprint
           const nodeRef = await comfyPage.nodeOps.getNodeRefById('3')
           await nodeRef.click('title')
           await comfyPage.nextFrame()
@@ -228,18 +220,15 @@ for (const mode of ['litegraph', 'vue'] as const) {
 
           const nodeCountBefore = await comfyPage.nodeOps.getGraphNodesCount()
 
-          // Open v2 search box and search for the published blueprint
           const { searchBoxV2 } = comfyPage
           await searchBoxV2.open()
 
           await searchBoxV2.input.fill(blueprintName)
           await expect(searchBoxV2.results.first()).toBeVisible()
 
-          // Click the result to add the node (v2 search box uses ghost mode)
           await searchBoxV2.results.first().click()
           await comfyPage.nextFrame()
 
-          // A new node should exist on the graph in ghost mode
           const nodeCountAfter = await comfyPage.nodeOps.getGraphNodesCount()
           expect(nodeCountAfter).toBe(nodeCountBefore + 1)
 
@@ -252,7 +241,6 @@ for (const mode of ['litegraph', 'vue'] as const) {
           expect(ghostState).not.toBeNull()
           expect(ghostState!.ghost).toBe(true)
 
-          // Wait for search box to close, then click to confirm placement
           await expect(searchBoxV2.input).toBeHidden()
           await comfyPage.nextFrame()
           const viewport = comfyPage.page.viewportSize()!

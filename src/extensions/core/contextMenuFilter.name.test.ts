@@ -7,18 +7,12 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 
-/**
- * Test that demonstrates the extension name appearing in deprecation warnings
- */
 describe('Context Menu Extension Name in Warnings', () => {
   it('should include extension name in deprecation warning', () => {
-    // Install compatibility layer
     legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
-    // Simulate what happens during extension setup
     legacyMenuCompat.setCurrentExtension('MyCustomExtension')
 
-    // Extension monkey-patches the method
     const original = LGraphCanvas.prototype.getCanvasMenuOptions
     LGraphCanvas.prototype.getCanvasMenuOptions =
       function (): (IContextMenuValue | null)[] {
@@ -27,10 +21,8 @@ describe('Context Menu Extension Name in Warnings', () => {
         return items
       }
 
-    // Clear extension (happens after setup completes)
     legacyMenuCompat.setCurrentExtension(null)
 
-    // Verify the warning includes the extension name
     expect(console.warn).toHaveBeenCalled()
     const warningMessage = vi.mocked(console.warn).mock.calls[0][0]
 
@@ -42,13 +34,10 @@ describe('Context Menu Extension Name in Warnings', () => {
   })
 
   it('should include extension name for node menu patches', () => {
-    // Install compatibility layer
     legacyMenuCompat.install(LGraphCanvas.prototype, 'getNodeMenuOptions')
 
-    // Simulate what happens during extension setup
     legacyMenuCompat.setCurrentExtension('AnotherExtension')
 
-    // Extension monkey-patches the method
     const original = LGraphCanvas.prototype.getNodeMenuOptions
     LGraphCanvas.prototype.getNodeMenuOptions = function (node: LGraphNode) {
       const items = original.call(this, node)
@@ -56,10 +45,8 @@ describe('Context Menu Extension Name in Warnings', () => {
       return items
     }
 
-    // Clear extension (happens after setup completes)
     legacyMenuCompat.setCurrentExtension(null)
 
-    // Verify the warning includes extension info
     expect(console.warn).toHaveBeenCalled()
     const warningMessage = vi.mocked(console.warn).mock.calls[0][0]
 

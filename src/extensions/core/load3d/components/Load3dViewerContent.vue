@@ -131,7 +131,6 @@ const mutationObserver = ref<MutationObserver | null>(null)
 
 const isStandaloneMode = !props.node && props.modelUrl
 
-// Use sync version since useLoad3dViewer is already imported (module is loaded)
 const viewer = props.node
   ? useLoad3dService().getOrCreateViewerSync(toRaw(props.node), useLoad3dViewer)
   : useLoad3dViewer()
@@ -193,7 +192,5 @@ onBeforeUnmount(() => {
     mutationObserver.value.disconnect()
     mutationObserver.value = null
   }
-
-  // we will manually cleanup the viewer in dialog close handler
 })
 </script>

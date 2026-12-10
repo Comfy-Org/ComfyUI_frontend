@@ -7,11 +7,6 @@ export const REFERENCE_NODE_ID = 101
 export const FIRST_REFERENCE_INPUT = 'model.reference_images.image_1'
 export const SEED_INPUT = 'seed'
 
-/**
- * An image source, an int source, and the reference node the agent builds for
- * a MiniMax-style template. The reference node is saved with a single grown
- * image input, so reopening it grows the next one and moves every later slot.
- */
 export const referenceGraphOps: RecordedGraphOperation[] = [
   {
     op: 'add_node',

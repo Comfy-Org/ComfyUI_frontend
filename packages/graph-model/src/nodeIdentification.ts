@@ -51,7 +51,6 @@ export type NodeLocatorId = string & { readonly __brand: 'NodeLocatorId' }
 
 /**
  * An execution identifier representing a node's position in nested subgraphs.
- * Also known as ExecutionId in some contexts.
  *
  * Format: Colon-separated path of node IDs
  * Example: "123:456:789" (node 789 in subgraph 456 in subgraph 123)
@@ -77,25 +76,14 @@ function nodeExecutionIdFromString(value: string): NodeExecutionId | null {
     : null
 }
 
-/**
- * Type guard to check if a value is a NodeLocatorId
- */
 export function isNodeLocatorId(value: unknown): value is NodeLocatorId {
   return typeof value === 'string' && parseNodeLocatorId(value) !== null
 }
 
-/**
- * Type guard to check if a value is a NodeExecutionId
- */
 export function isNodeExecutionId(value: unknown): value is NodeExecutionId {
   return typeof value === 'string' && nodeExecutionIdFromString(value) !== null
 }
 
-/**
- * Parse a NodeLocatorId into its components
- * @param id The NodeLocatorId to parse
- * @returns The subgraph UUID and local node ID, or null if invalid
- */
 export function parseNodeLocatorId(id: string): ParsedNodeLocatorId | null {
   if (id.startsWith(ENCODED_ROOT_LOCATOR_PREFIX)) {
     const localNodeId = decodeNodeId(
@@ -129,9 +117,7 @@ export function parseNodeLocatorId(id: string): ParsedNodeLocatorId | null {
 }
 
 /**
- * Create a NodeLocatorId from components
  * @param subgraphUuid The UUID of the immediate containing subgraph
- * @param localNodeId The local node ID within that subgraph
  * @returns A locator that encodes local IDs that are not plain segments, or
  * `null` when the containing subgraph ID is not a UUID
  */
@@ -159,8 +145,6 @@ export function createNodeLocatorId(
 }
 
 /**
- * Parse a NodeExecutionId into its component node IDs
- * @param id The NodeExecutionId to parse
  * @returns Array of node IDs from root to target, or null if not an execution ID
  */
 export function parseNodeExecutionId(id: string): NodeId[] | null {
@@ -171,7 +155,6 @@ export function parseNodeExecutionId(id: string): NodeId[] | null {
 }
 
 /**
- * Create a NodeExecutionId from an array of node IDs
  * @param nodeIds Array of node IDs from root to target
  * @returns A properly formatted NodeExecutionId, or null when any segment is invalid
  */
@@ -192,21 +175,6 @@ export function createNodeExecutionId(
     : null
 }
 
-/**
- * Create a `NodeExecutionId` for a single, already-local node id, tolerating
- * a colon inside it.
- *
- * `createNodeExecutionId` treats every array element as one path SEGMENT and
- * rejects a colon inside any of them, because colon is the separator between
- * segments once they are joined. That is the right contract for a real
- * multi-segment path, but it is too strict for the single-id, no-ancestor
- * case some callers hit: a node materialized at the root graph can have a
- * raw id that itself contains colons for reasons that have nothing to do
- * with subgraph-path encoding (comfy-multi-player's `insert_workflow`
- * remapped ids, e.g. `insert:<opId>:root:node:<originalId>`, PM-1580).
- * There is no ancestor segment to disambiguate such an id from, so nothing
- * is lost by keeping it whole rather than rejecting it outright.
- */
 export function createLeafNodeExecutionId(
   nodeId: SerializedNodeId
 ): NodeExecutionId | null {
@@ -240,11 +208,6 @@ export function appendNodeExecutionId(
   return createNodeExecutionId([...parentNodeIds, childNodeId])
 }
 
-/**
- * Returns all ancestor execution IDs for a given execution ID, including itself.
- *
- * Example: "65:70:63" → ["65", "65:70", "65:70:63"]
- */
 export function getAncestorExecutionIds(
   executionId: string
 ): NodeExecutionId[] {
@@ -256,21 +219,10 @@ export function getAncestorExecutionIds(
     .filter((id): id is NodeExecutionId => id !== null)
 }
 
-/**
- * Returns all ancestor execution IDs for a given execution ID, excluding itself.
- *
- * Example: "65:70:63" → ["65", "65:70"]
- */
 export function getParentExecutionIds(executionId: string): NodeExecutionId[] {
   return getAncestorExecutionIds(executionId).slice(0, -1)
 }
 
-/**
- * Compare two NodeExecutionIds for ascending numeric sort order.
- * Splits each ID by ":" and compares segments numerically left to right.
- *
- * Example order: "1" < "1:20" < "2" < "10:11:12"
- */
 export function compareExecutionId(
   a: string | undefined,
   b: string | undefined

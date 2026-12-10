@@ -85,7 +85,6 @@ type NamingRules = {
 
 type Exception = { owner: string; sunset: string; reason: string }
 
-/** `events` maps `Source.KEY` to name; `exceptions` lists frozen off-pattern names. */
 export type Baseline = {
   rules: NamingRules
   events: Record<string, string>
@@ -96,7 +95,6 @@ type Registry = Record<string, string>
 
 const own = Object.hasOwn
 
-/** Names billing-web builds as `billing.${operation}.${stage}`, which no runtime constant lists. */
 export const BILLING_WEB_TEMPLATE_EVENTS = {
   webEntryReceived: 'billing.web_entry.received',
   webEntryRejected: 'billing.web_entry.rejected',
@@ -124,7 +122,6 @@ export async function loadRegistrySources() {
   }
 }
 
-/** Every event name the app can send, keyed `Source.KEY`. */
 export async function loadRegistry(): Promise<Registry> {
   const sources = await loadRegistrySources()
   return Object.fromEntries(
@@ -219,7 +216,6 @@ export function expiredExceptions(baseline: Baseline, today: string): string[] {
     )
 }
 
-/** Changes between two baselines that need the `posthog-event-change` label. */
 export function compareBaselines(base: Baseline, head: Baseline): string[] {
   const changes = Object.entries(base.events).flatMap(([key, name]) => {
     if (!own(head.events, key)) return [`removed ${key} (${name})`]

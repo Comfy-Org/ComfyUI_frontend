@@ -10,7 +10,6 @@ import type {
 import type { BillingClient } from './billingClient'
 import { useBillingClient } from './billingClient'
 
-/** One operation by id, or whichever of a kind the lifecycle observed last. */
 export type BillingOperationSelector =
   | { readonly id: string }
   | { readonly kind: BillingOperationKind }
@@ -35,10 +34,6 @@ function newer(
   )
 }
 
-/**
- * A reactive view of one lifecycle operation. Subscribes once and lets go
- * with the scope that called it.
- */
 export function useBillingOperation(
   selector: MaybeRefOrGetter<BillingOperationSelector | undefined>,
   client?: Pick<BillingClient, 'lifecycle'>

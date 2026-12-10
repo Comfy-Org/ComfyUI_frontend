@@ -257,7 +257,6 @@ const zInputSpec = z.union([
   zCustomInputSpec
 ])
 
-// Output specs
 const zOutputSpec = z.object({
   index: z.number(),
   name: z.string(),
@@ -267,7 +266,6 @@ const zOutputSpec = z.object({
   tooltip: z.string().optional()
 })
 
-// Main node definition schema
 export const zComfyNodeDef = z.object({
   inputs: z.record(z.string(), zInputSpec),
   outputs: z.array(zOutputSpec),
@@ -286,7 +284,6 @@ export const zComfyNodeDef = z.object({
   api_node: z.boolean().optional()
 })
 
-// Export types
 type IntInputSpec = z.infer<typeof zIntInputSpec>
 type FloatInputSpec = z.infer<typeof zFloatInputSpec>
 type BooleanInputSpec = z.infer<typeof zBooleanInputSpec>

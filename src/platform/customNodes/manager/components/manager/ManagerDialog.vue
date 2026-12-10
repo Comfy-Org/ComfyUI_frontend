@@ -1,6 +1,4 @@
 <template>
-  <!-- `manager-dialog` carries no styles; PackVersionBadge scopes its popover
-       to it via closest(). Removing it silently widens that boundary. -->
   <BaseModalLayout
     v-model:right-panel-open="isRightPanelOpen"
     :labels="modalLayoutLabels"
@@ -56,7 +54,6 @@
     </template>
 
     <template #contentFilter>
-      <!-- Conflict Warning Banner -->
       <div
         v-if="shouldShowManagerBanner"
         class="relative mx-6 mt-3 mb-4 flex items-center gap-6 rounded-lg bg-yellow-500/20 p-4"
@@ -94,7 +91,6 @@
         {{ $t('manager.legacyManagerSearchTip') }}
       </Message>
 
-      <!-- Sort Options -->
       <div v-if="isSortable" class="flex justify-end px-6 pb-4">
         <AppSingleSelect
           v-model="sortField"
@@ -261,7 +257,6 @@ const {
   dismissRedDotNotification
 } = conflictAcknowledgment
 
-// Missing nodes composable
 const {
   missingNodePacks,
   unresolvedNodeNames,
@@ -269,19 +264,16 @@ const {
   error: missingError
 } = useMissingNodes()
 
-// Update available nodes composable
 const {
   hasUpdateAvailable,
   enabledUpdateAvailableNodePacks,
   hasDisabledUpdatePacks
 } = useUpdateAvailableNodes()
 
-// Get the current workflow name for the nav item
 const workflowName = computed(
   () => workflowStore.activeWorkflow?.filename ?? t('manager.inWorkflow')
 )
 
-// Navigation items for LeftSidePanel
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => [
   {
     id: ManagerTab.All,
@@ -346,7 +338,6 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => [
 const initialTabId = initialTab ?? initialState.selectedTabId ?? ManagerTab.All
 const selectedNavId = ref<string | null>(initialTabId)
 
-// Helper to find a nav item by id in the nested structure
 const findNavItemById = (
   items: (NavItemData | NavGroupData)[],
   id: string | null
@@ -602,7 +593,6 @@ watch(
   }
 )
 
-// Auto-select the pack matching initialPackId once
 if (initialPackId) {
   until(resultsWithKeys)
     .toMatch((packs) => packs.some((p) => p.id === initialPackId))

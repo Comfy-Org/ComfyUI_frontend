@@ -59,7 +59,6 @@ function translateMenuLabel(content: string, options: IContextMenuOptions) {
   return label
 }
 
-/** Translates litegraph menus and adds extension menu items through the graph menu hooks. */
 export const useContextMenuTranslation = () => {
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 

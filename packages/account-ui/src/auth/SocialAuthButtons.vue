@@ -39,13 +39,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The two social sign-in buttons, shared so both hosts present the same
- * providers the same way. Purely presentational: labels are host-translated,
- * the look comes through `buttonClass` and `labelClass` (each host styles
- * with its own design system), and the click handling — popup, provisioning —
- * stays with the host via the emits.
- */
 const {
   googleLabel,
   githubLabel,

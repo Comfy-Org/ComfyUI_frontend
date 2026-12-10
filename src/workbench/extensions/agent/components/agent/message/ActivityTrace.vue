@@ -20,7 +20,6 @@ import {
 
 const { parts, live = false } = defineProps<{
   parts: readonly ActivityPart[]
-  /** The turn is still running, so a newly mounted row is a real arrival. */
   live?: boolean
 }>()
 
@@ -52,11 +51,6 @@ function skillLabel(
   return t('agent.toolOutcomeUnknown', { tool: activeLabel })
 }
 
-/**
- * The running label with what the CLI reports received: a whole percent once
- * the size is known and at least 1% has arrived, else the size received so
- * far, so the row never reads "0%".
- */
 function downloadProgressLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
   file: string

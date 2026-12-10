@@ -4,7 +4,6 @@ import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
-/** The same commit resolution as the Cloud app's build, so RUM versions line up. */
 function frontendCommit(): string {
   if (process.env.FRONTEND_COMMIT_HASH) return process.env.FRONTEND_COMMIT_HASH
   try {

@@ -42,7 +42,6 @@ function normalizeElectronDownloadState({
     : download
 }
 
-/** Electron downloads store handler */
 export const useElectronDownloadStore = defineStore('downloads', () => {
   const downloads = ref<ElectronDownload[]>([])
   const DownloadManager = isDesktop ? electronAPI().DownloadManager : undefined
@@ -54,8 +53,6 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
 
   function notifyProgressListeners(download: ElectronDownload) {
     for (const listener of progressListeners) {
-      // Isolated so one throwing subscriber cannot stop the others, or
-      // abandon a replay partway through.
       try {
         listener(download)
       } catch (error) {
@@ -85,7 +82,6 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
     }
   }
 
-  /** `defer` may hold an event back; returning true means it took ownership. */
   function installProgressListener(
     defer?: (download: ElectronDownload) => boolean
   ) {
@@ -101,9 +97,6 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
   async function initialize() {
     if (!isDesktop || !DownloadManager) return
 
-    // Listen immediately so no live event is missed, but hold them back until
-    // the snapshot has been applied: the snapshot describes an older moment,
-    // so replaying afterwards is what keeps a download from moving backwards.
     const live = new Map<string, ElectronDownload>()
     let restored = false
     installProgressListener((download) => {
@@ -124,9 +117,7 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
           downloads.value.push(normalizedDownload)
         }
       }
-    } catch {
-      // A missing snapshot must not keep live progress from being observed.
-    }
+    } catch {}
 
     restored = true
     for (const download of live.values()) applyProgress(download)

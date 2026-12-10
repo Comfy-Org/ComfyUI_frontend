@@ -38,12 +38,10 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 
-/** The row this browser runs on. */
 export const Checked: Story = {
   parameters: { checked: true }
 }
 
-/** A Build name too long for its column; hovering spells it out. */
 export const LongBuildName: Story = {
   args: {
     title: 'Wan 2.2 image-to-video with ControlNet depth and face restore',
@@ -52,14 +50,12 @@ export const LongBuildName: Story = {
   }
 }
 
-/** A deployment that cannot run the open workflow; hovering names the nodes. */
 export const MissingNodes: Story = {
   args: {
     note: 'Studio Build · production cannot run this workflow. It is missing Power Lora Loader (rgthree) and Image Saver.'
   }
 }
 
-/** Every status side by side, in the same columns. */
 export const Statuses: Story = {
   render: (args) => ({
     components: { DeploymentSwitcherRow },

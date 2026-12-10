@@ -68,12 +68,10 @@ describe('systemCompatibility', () => {
     it('should handle various OS string formats', () => {
       const supported: RegistryOS[] = ['Windows']
 
-      // Test Windows variations
       expect(checkOSCompatibility(supported, 'win32')).toBeNull()
       expect(checkOSCompatibility(supported, 'windows')).toBeNull()
       expect(checkOSCompatibility(supported, 'Windows_NT')).toBeNull()
 
-      // Test macOS variations
       const macSupported: RegistryOS[] = ['macOS']
       expect(checkOSCompatibility(macSupported, 'darwin')).toBeNull()
       expect(checkOSCompatibility(macSupported, 'Darwin')).toBeNull()
@@ -165,17 +163,14 @@ describe('systemCompatibility', () => {
     it('should handle case-insensitive device types', () => {
       const supported: RegistryAccelerator[] = ['CUDA']
 
-      // CUDA variations
       expect(checkAcceleratorCompatibility(supported, 'cuda')).toBeNull()
       expect(checkAcceleratorCompatibility(supported, 'CUDA')).toBeNull()
       expect(checkAcceleratorCompatibility(supported, 'Cuda')).toBeNull()
 
-      // Metal variations
       const metalSupported: RegistryAccelerator[] = ['Metal']
       expect(checkAcceleratorCompatibility(metalSupported, 'mps')).toBeNull()
       expect(checkAcceleratorCompatibility(metalSupported, 'MPS')).toBeNull()
 
-      // ROCm variations
       const rocmSupported: RegistryAccelerator[] = ['ROCm']
       expect(checkAcceleratorCompatibility(rocmSupported, 'rocm')).toBeNull()
       expect(checkAcceleratorCompatibility(rocmSupported, 'ROCM')).toBeNull()
@@ -252,7 +247,6 @@ describe('systemCompatibility', () => {
         'Linux',
         'macos'
       ])
-      // Only exact matches are valid
       expect(result).toEqual(['Windows', 'Linux'])
     })
 

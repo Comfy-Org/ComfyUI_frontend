@@ -94,8 +94,6 @@ describe('ResultView', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }))
 
-    // The product, the return target and the plan have to survive the hop, or
-    // the customer lands on a checkout that cannot quote anything.
     expect(router.currentRoute.value.fullPath).toBe(
       `/v1/checkout?${RESULT_QUERY}&plan=creator_monthly`
     )

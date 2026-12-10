@@ -9,8 +9,6 @@ import { TestIds } from '@e2e/fixtures/selectors'
 
 const test = mergeTests(agentConversationTest, assetApiFixture)
 
-// @comfyorg/comfy-multi-player: the recorded second turn changes the graph
-// while transport is disconnected. Keeping the first graph cannot pass.
 test.describe(
   'Multiplayer document catch-up',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
@@ -72,8 +70,6 @@ test.describe(
         await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
         await page.reload()
         await waitForCloudApp(page)
-        // Startup restores tabs after extensionManager exists. Import only once
-        // that restoration is finished, otherwise it can overwrite the new graph.
         const loadingOverlay = page.getByTestId(TestIds.app.loadingOverlay)
         await loadingOverlay.waitFor({ state: 'attached' })
         await loadingOverlay.waitFor({ state: 'hidden' })

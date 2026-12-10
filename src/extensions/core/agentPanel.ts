@@ -315,8 +315,6 @@ export function registerAgentPanelExtension(): void {
           },
           {
             canShow: () => {
-              // The panel can be closed while this offer waits on consent.
-              // Later passes are retries of a card the user already saw.
               if (!cardShown && startupOfferAnswered()) {
                 reportOfferExit('activation_window_complete', 'offer')
                 return false

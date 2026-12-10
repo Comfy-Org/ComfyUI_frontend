@@ -342,7 +342,6 @@ describe('useFirstRunEntry', () => {
     ).toHaveBeenCalledWith('Comfy.TutorialCompleted', true)
   })
 
-  /** Both shapes of URL a first-run boot can arrive on. */
   const urlArrivals = [
     ['a template link', 'image_z_image_turbo', undefined],
     ['a share link', undefined, 'loaded']
@@ -397,7 +396,6 @@ describe('useFirstRunEntry', () => {
     expect(mocks.beginTour).not.toHaveBeenCalled()
 
     mocks.isDesktopWidth = true
-    // What `checkIsNewUser()` reads on the next launch.
     mocks.isNewUser =
       !useSettingStore().settingValues['Comfy.TutorialCompleted']
     sharedComposable.reset()
@@ -539,11 +537,6 @@ describe('useFirstRunEntry', () => {
     })
   })
 
-  /**
-   * A `url-intent` boot only settles once `handleUrlWorkflow` has seen what the
-   * link loaded, so the invariant is asserted over the pair of handlers that
-   * GraphCanvas awaits in turn, not over the first one alone.
-   */
   const startups: [StartupOutcome, (entry: FirstRunEntry) => Promise<void>][] =
     [
       ['fresh', async () => {}],

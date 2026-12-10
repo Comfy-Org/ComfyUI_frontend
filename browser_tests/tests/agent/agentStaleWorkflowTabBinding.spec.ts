@@ -32,18 +32,6 @@ const THREAD_ID = '6f4b1e2a-7c3d-4e5f-8a9b-0c1d2e3f4a5b'
 const TURN_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 const EARLIER_REQUEST = 'Earlier request'
 
-// A browser tab closed without the SPA's own cleanup never runs
-// agentWorkflowTabBindingStore's unbind(), so its persisted record still names
-// the abandoned tab's workflow under the default path every unsaved tab
-// reuses, and the thread pointer survives beside it. On the next boot the
-// thread hydrates and names that workflow. The binding store must refuse to
-// hand that workflow to the brand-new default-path tab (its document id is not
-// the abandoned one), so the next turn is not posted as that workflow and the
-// CRDT follower never pulls its real content onto the fresh canvas.
-//
-// See agentWorkflowTabBindingStore.test.ts and AgentPanelRoot.test.ts ("does
-// not restore an abandoned tab binding onto a brand-new default-path tab") for
-// narrower, backend-free coverage of the same chain.
 test.describe(
   'Agent stale workflow tab binding',
   { tag: ['@cloud', '@agent'] },

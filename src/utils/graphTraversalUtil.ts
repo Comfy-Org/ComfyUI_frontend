@@ -34,11 +34,6 @@ export function isSubgraphNode(node: RuntimeGraphNode): node is SubgraphNode {
   return node.isSubgraphNode?.call(node) ?? false
 }
 
-/**
- * The containing subgraph's id, or `null` when the node belongs to the root
- * graph. Locator/execution ids key root nodes by bare id, so a root-owned node —
- * or one whose root graph is not yet known — must map to `null`.
- */
 export function subgraphIdFromState(
   state: Pick<NodeState, 'graphId'>,
   rootGraphId: UUID | undefined
@@ -46,9 +41,6 @@ export function subgraphIdFromState(
   return rootGraphId && state.graphId !== rootGraphId ? state.graphId : null
 }
 
-/**
- * The locator id for a node described by its shell state.
- */
 export function locatorIdFromState(
   state: Pick<NodeState, 'id' | 'graphId'>,
   rootGraphId: UUID | undefined
@@ -73,23 +65,11 @@ function createExecutionIdFromPath(
   return createNodeExecutionId([...parentNodeIds, nodeId])
 }
 
-/**
- * Parses an execution ID into its component parts.
- *
- * @param executionId - The execution ID (e.g., "123:456:789" or "789")
- * @returns Array of node IDs in the path, or null if invalid
- */
 export function parseExecutionId(executionId: string): string[] | null {
   if (!executionId || typeof executionId !== 'string') return null
   return executionId.split(':').filter((part) => part.length > 0)
 }
 
-/**
- * Extracts the local node ID from an execution ID.
- *
- * @param executionId - The execution ID (e.g., "123:456:789" or "789")
- * @returns The local node ID or null if invalid
- */
 export function getLocalNodeIdFromExecutionId(
   executionId: string
 ): string | null {
@@ -97,23 +77,11 @@ export function getLocalNodeIdFromExecutionId(
   return parts ? parts[parts.length - 1] : null
 }
 
-/**
- * Extracts the subgraph path from an execution ID.
- *
- * @param executionId - The execution ID (e.g., "123:456:789" or "789")
- * @returns Array of subgraph node IDs (excluding the final node ID), or empty array
- */
 export function getSubgraphPathFromExecutionId(executionId: string): string[] {
   const parts = parseExecutionId(executionId)
   return parts ? parts.slice(0, -1) : []
 }
 
-/**
- * Visits each node in a graph (non-recursive, single level).
- *
- * @param graph - The graph to visit nodes from
- * @param visitor - Function called for each node
- */
 export function visitGraphNodes(
   graph: LGraph | Subgraph,
   visitor: (node: LGraphNode) => void
@@ -123,13 +91,6 @@ export function visitGraphNodes(
   }
 }
 
-/**
- * Traverses a path of subgraphs to reach a target graph.
- *
- * @param startGraph - The graph to start from
- * @param path - Array of subgraph node IDs to traverse
- * @returns The target graph or null if path is invalid
- */
 export function traverseSubgraphPath(
   startGraph: LGraph | Subgraph,
   path: string[]
@@ -148,13 +109,6 @@ export function traverseSubgraphPath(
   return currentGraph
 }
 
-/**
- * Traverses all nodes in a graph hierarchy (including subgraphs) and invokes
- * a callback on each node that has the specified property.
- *
- * @param graph - The root graph to start traversal from
- * @param callbackProperty - The name of the callback property to invoke on each node
- */
 export function triggerCallbackOnAllNodes(
   graph: LGraph | Subgraph,
   callbackProperty: keyof LGraphNode
@@ -167,14 +121,6 @@ export function triggerCallbackOnAllNodes(
   })
 }
 
-/**
- * Maps a function over all nodes in a graph hierarchy (including subgraphs).
- * This is a pure functional traversal that doesn't mutate the graph.
- *
- * @param graph - The root graph to traverse
- * @param mapFn - Function to apply to each node
- * @returns Array of mapped results (excluding undefined values)
- */
 export function mapAllNodes<T>(
   graph: LGraph | Subgraph,
   mapFn: (node: LGraphNode) => T | undefined
@@ -207,15 +153,6 @@ function mapAllNodesWithVisited<T>(
   return results
 }
 
-/**
- * Maps a function over each unique node in a graph hierarchy. Subgraph
- * instances share their definition's nodes, so unlike {@link mapAllNodes}
- * each subgraph definition is visited once and cyclic subgraphs terminate.
- *
- * @param graph - The root graph to traverse
- * @param mapFn - Function to apply to each node
- * @returns Array of mapped results (excluding undefined values)
- */
 export function mapUniqueNodes<T>(
   graph: LGraph | Subgraph,
   mapFn: (node: LGraphNode) => T | undefined
@@ -248,13 +185,6 @@ function mapUnvisitedNodes<T>(
   return results
 }
 
-/**
- * Executes a side-effect function on all nodes in a graph hierarchy.
- * This is for operations that modify nodes or perform side effects.
- *
- * @param graph - The root graph to traverse
- * @param fn - Function to execute on each node
- */
 export function forEachNode(
   graph: LGraph | Subgraph,
   fn: (node: LGraphNode) => void
@@ -281,13 +211,6 @@ function forEachNodeWithVisited(
   visited.delete(graph)
 }
 
-/**
- * Collects all nodes in a graph hierarchy (including subgraphs) into a flat array.
- *
- * @param graph - The root graph to collect nodes from
- * @param filter - Optional filter function to include only specific nodes
- * @returns Array of all nodes in the graph hierarchy
- */
 export function collectAllNodes(
   graph: LGraph | Subgraph,
   filter?: (node: LGraphNode) => boolean
@@ -300,13 +223,6 @@ export function collectAllNodes(
   })
 }
 
-/**
- * Finds a node by ID anywhere in the graph hierarchy.
- *
- * @param graph - The root graph to search
- * @param nodeId - The ID of the node to find
- * @returns The node if found, null otherwise
- */
 export function findNodeInHierarchy(
   graph: LGraph | Subgraph,
   nodeId: string | number
@@ -314,11 +230,9 @@ export function findNodeInHierarchy(
   const localNodeId = parseNodeId(nodeId)
   if (!localNodeId) return null
 
-  // Check current graph
   const node = graph.getNodeById(localNodeId)
   if (node) return node
 
-  // Search in subgraphs
   for (const node of graph.nodes) {
     if (isSubgraphNode(node)) {
       const found = findNodeInHierarchy(node.subgraph, nodeId)
@@ -329,23 +243,14 @@ export function findNodeInHierarchy(
   return null
 }
 
-/**
- * Find a subgraph by its UUID anywhere in the graph hierarchy.
- *
- * @param graph - The root graph to search
- * @param targetUuid - The UUID of the subgraph to find
- * @returns The subgraph if found, null otherwise
- */
 export function findSubgraphByUuid(
   graph: LGraph | Subgraph,
   targetUuid: string
 ): Subgraph | null {
-  // Fast O(1) lookup via the root graph's centralized subgraph registry.
   if ('subgraphs' in graph && graph.subgraphs instanceof Map) {
     return graph.subgraphs.get(targetUuid) ?? null
   }
 
-  // Fallback: recursive traversal for non-root graphs without the registry.
   for (const node of graph.nodes) {
     if (isSubgraphNode(node)) {
       if (node.subgraph.id === targetUuid) {
@@ -358,12 +263,6 @@ export function findSubgraphByUuid(
   return null
 }
 
-/**
- * Iteratively finds the path of subgraph IDs to a target subgraph.
- * @param rootGraph The graph to start searching from.
- * @param targetId The ID of the subgraph to find.
- * @returns An array of subgraph IDs representing the path, or `null` if not found.
- */
 export function findSubgraphPathById(
   rootGraph: LGraph,
   targetId: string
@@ -375,7 +274,6 @@ export function findSubgraphPathById(
   while (stack.length > 0) {
     const { graph, path } = stack.pop()!
 
-    // Check if graph exists and has _nodes property
     for (const node of graph._nodes) {
       if (isSubgraphNode(node)) {
         const newPath = [...path, node.subgraph.id]
@@ -390,16 +288,6 @@ export function findSubgraphPathById(
   return null
 }
 
-/**
- * Iteratively finds the path of subgraph NODE ids (not subgraph UUIDs) to a
- * target subgraph - the address form node-scoped consumers need (e.g. the
- * agent write leg's interior `set_widget`, whose wire `path` is a resolved
- * node-id chain).
- * @param rootGraph The graph to start searching from.
- * @param targetUuid The UUID of the subgraph to find.
- * @returns Subgraph-node ids from the root down to the node whose definition
- * is the target, or `null` if not found.
- */
 export function findSubgraphNodePathById(
   rootGraph: LGraph,
   targetUuid: string
@@ -424,15 +312,6 @@ export function findSubgraphNodePathById(
   return null
 }
 
-/**
- * Gets the root parent node associated with a hierarchical execution ID.
- * Both Group Nodes and Subgraph Nodes use hierarchical IDs (e.g. "rootId:childId:...").
- * The root parent is always located in the rootGraph.
- *
- * @param rootGraph - The root graph to search from
- * @param executionId - The execution ID (e.g., "123:456")
- * @returns The root parent node if found, null otherwise
- */
 export function getRootParentNode(
   rootGraph: LGraph,
   executionId: string
@@ -447,14 +326,6 @@ export function getRootParentNode(
   return rootGraph.getNodeById(localParentId) || null
 }
 
-/**
- * Get a node by its execution ID from anywhere in the graph hierarchy.
- * Execution IDs use hierarchical format like "123:456:789" for nested nodes.
- *
- * @param rootGraph - The root graph to search from
- * @param executionId - The execution ID (e.g., "123:456:789" or "789")
- * @returns The node if found, null otherwise
- */
 export function getNodeByExecutionId(
   rootGraph: LGraph,
   executionId: string
@@ -490,16 +361,6 @@ function resolveExecutionNode(
   return node ? { graph, node } : null
 }
 
-/**
- * Returns the execution ID for a node relative to the root graph.
- *
- * Root-level nodes return their ID directly (e.g. "42").
- * Nodes inside subgraphs return a colon-separated chain (e.g. "65:70:63").
- *
- * @param rootGraph - The root graph to resolve from
- * @param node - The node whose execution ID to compute
- * @returns The execution ID string, or null if the node has no graph
- */
 export function getExecutionIdByNode(
   rootGraph: LGraph,
   node: LGraphNode
@@ -516,20 +377,6 @@ export function getExecutionIdByNode(
   return createExecutionIdFromPath(parentPath, node.id)
 }
 
-/**
- * True when every ancestor container in the execution path is active
- * (not muted, not bypassed). Self is not checked — caller is expected to
- * have already verified the target node's own mode.
- *
- * For root-level nodes (single-segment execution ID) there are no
- * ancestors and the result is always true.
- *
- * Use after an initial full-graph scan to suppress missing-asset entries
- * whose enclosing subgraph is muted/bypassed. At scan time only each
- * node's own mode is checked; ancestor context is applied here so the
- * effect cascades to interior nodes without requiring every scanner to
- * carry the ancestor flag.
- */
 export function isAncestorPathActive(
   rootGraph: LGraph | null | undefined,
   executionId: string
@@ -589,15 +436,6 @@ export function isCandidateScopeActive(
   return executionId == null || isExecutionPathActive(rootGraph, executionId)
 }
 
-/**
- * Predicate used after async verification resolves: a missing-asset
- * candidate is surfaceable when it is confirmed missing and its
- * enclosing subgraph is still active. Null `nodeId` (workflow-level
- * models) bypasses the ancestor check since it has no scope to
- * validate. Shared by the missing-model pipeline post-filter and its
- * async-resolution call site; missing media resolves scope through the
- * promoted-widget-aware `isMissingMediaCandidateActive` instead.
- */
 export function isMissingCandidateActive(
   rootGraph: LGraph | null | undefined,
   candidate: {
@@ -611,17 +449,6 @@ export function isMissingCandidateActive(
   return isCandidateScopeActive(rootGraph, candidate)
 }
 
-/**
- * Returns the execution ID for a node identified by its (graph, nodeId) pair.
- *
- * Unlike {@link getExecutionIdByNode}, this does not rely on `node.graph`.
- * Use this when the node reference may be detached (e.g. inside
- * `onNodeRemoved`, which LiteGraph fires after clearing `node.graph`).
- *
- * @param rootGraph - The root graph to resolve from
- * @param graph     - The graph the node currently lives in (or lived in)
- * @param nodeId    - The local node ID within `graph`
- */
 export function getExecutionIdForNodeInGraph(
   rootGraph: LGraph,
   graph: LGraph | Subgraph,
@@ -639,12 +466,6 @@ export function getExecutionIdForNodeInGraph(
   return createExecutionIdFromPath(parentPath, localNodeId) ?? localExecutionId
 }
 
-/**
- * Returns the execution ID for a node described by its shell state, without
- * requiring a pre-existing {@link LGraphNode} reference. Subgraph nodes return
- * the full colon-separated path (e.g. `"65:70:63"`). Falls back to the local id
- * if the node cannot be resolved.
- */
 export function executionIdFromState(
   rootGraph: LGraph,
   state: Pick<NodeState, 'id' | 'graphId'>
@@ -652,11 +473,6 @@ export function executionIdFromState(
   const localNodeId = parseNodeId(state.id)
   if (!localNodeId) return null
 
-  // A root-owned node has no ancestor path to encode, so its raw id can be
-  // kept whole even when it contains a colon that isn't a subgraph-scope
-  // prefix (comfy-multi-player's insert_workflow remapped ids, PM-1580) —
-  // see `createLeafNodeExecutionId`. A node that IS meant to live inside a
-  // subgraph still goes through the strict, segment-splitting path.
   const fallback = subgraphIdFromState(state, rootGraph.id)
     ? createNodeExecutionId([localNodeId])
     : createLeafNodeExecutionId(localNodeId)
@@ -679,15 +495,6 @@ export function getNodeByState(
   return graph?.getNodeById(state.id) ?? null
 }
 
-/**
- * Get a node by its locator ID from anywhere in the graph hierarchy.
- * For subgraph nodes, the format is `<subgraph-definition-uuid>:<node-id>` where
- * the node ID is a sequential integer, not a UUID.
- *
- * @param rootGraph - The root graph to search from
- * @param locatorId - The locator ID (e.g., "a1b2c3d4-e5f6-7890-abcd-ef1234567890:123" or "123")
- * @returns The node if found, null otherwise
- */
 export function getNodeByLocatorId(
   rootGraph: LGraph,
   locatorId: string
@@ -700,26 +507,16 @@ export function getNodeByLocatorId(
 
   const { subgraphUuid, localNodeId } = parsedIds
 
-  // If no subgraph UUID, it's in the root graph
   if (!subgraphUuid) {
     return rootGraph.getNodeById(localNodeId) || null
   }
 
-  // Find the subgraph with the matching UUID
   const targetSubgraph = findSubgraphByUuid(rootGraph, subgraphUuid)
   if (!targetSubgraph) return null
 
   return targetSubgraph.getNodeById(localNodeId) || null
 }
 
-/**
- * Convert execution context node IDs to NodeLocatorIds.
- * Uses traverseSubgraphPath to resolve the subgraph chain.
- *
- * @param rootGraph - The root graph to resolve against
- * @param nodeId - The node ID from execution context (could be execution ID like "123:456:789")
- * @returns The NodeLocatorId, or undefined if resolution fails
- */
 export function executionIdToNodeLocatorId(
   rootGraph: LGraph | undefined,
   nodeId: string | number
@@ -727,7 +524,6 @@ export function executionIdToNodeLocatorId(
   const nodeIdStr = String(nodeId)
 
   if (!nodeIdStr.includes(':')) {
-    // It's a top-level node ID
     const localNodeId = parseNodeId(nodeIdStr)
     if (!localNodeId) return undefined
 
@@ -742,12 +538,6 @@ export function executionIdToNodeLocatorId(
   return createNodeLocatorId(subgraphUuid, resolved.node.id)
 }
 
-/**
- * Finds the root graph from any graph in the hierarchy.
- *
- * @param graph - Any graph or subgraph in the hierarchy
- * @returns The root graph
- */
 export function getRootGraph(graph: LGraph | Subgraph): LGraph | Subgraph {
   let current: LGraph | Subgraph = graph
   while ('rootGraph' in current) {
@@ -756,14 +546,6 @@ export function getRootGraph(graph: LGraph | Subgraph): LGraph | Subgraph {
   return current
 }
 
-/**
- * Applies a function to all nodes whose type matches a subgraph ID.
- * Operates on the entire graph hierarchy starting from the root.
- *
- * @param rootGraph - The root graph to search in
- * @param subgraphId - The ID/type of the subgraph to match nodes against
- * @param fn - Function to apply to each matching node
- */
 export function forEachSubgraphNode(
   rootGraph: LGraph | Subgraph | null | undefined,
   subgraphId: string | null | undefined,
@@ -778,15 +560,6 @@ export function forEachSubgraphNode(
   })
 }
 
-/**
- * Maps a function over all nodes whose type matches a subgraph ID.
- * Operates on the entire graph hierarchy starting from the root.
- *
- * @param rootGraph - The root graph to search in
- * @param subgraphId - The ID/type of the subgraph to match nodes against
- * @param mapFn - Function to apply to each matching node
- * @returns Array of mapped results
- */
 export function mapSubgraphNodes<T>(
   rootGraph: LGraph | Subgraph | null | undefined,
   subgraphId: string | null | undefined,
@@ -802,36 +575,16 @@ export function mapSubgraphNodes<T>(
   })
 }
 
-/**
- * Gets all non-IO nodes from a subgraph (excludes SubgraphInputNode and SubgraphOutputNode).
- * These are the user-created nodes that can be safely removed when clearing a subgraph.
- *
- * @param subgraph - The subgraph to get non-IO nodes from
- * @returns Array of non-IO nodes (user-created nodes)
- */
 export function getAllNonIoNodesInSubgraph(subgraph: Subgraph): LGraphNode[] {
   return subgraph.nodes.filter((node) => !isSubgraphIoNode(node))
 }
 
-/**
- * Options for traverseNodesDepthFirst function
- */
 interface TraverseNodesOptions<T> {
-  /** Function called for each node during traversal */
   visitor?: (node: LGraphNode, context: T) => T
-  /** Initial context value */
   initialContext?: T
-  /** Whether to traverse into subgraph nodes (default: true) */
   expandSubgraphs?: boolean
 }
 
-/**
- * Performs depth-first traversal of nodes and their subgraphs.
- * Generic visitor pattern that can be used for various node processing tasks.
- *
- * @param nodes - Starting nodes for traversal
- * @param options - Optional traversal configuration
- */
 export function traverseNodesDepthFirst<T = void>(
   nodes: LGraphNode[],
   options?: TraverseNodesOptions<T>
@@ -845,22 +598,16 @@ export function traverseNodesDepthFirst<T = void>(
   type StackItem = { node: LGraphNode; context: T }
   const stack: StackItem[] = []
 
-  // Initialize stack with starting nodes
   for (const node of nodes) {
     stack.push({ node, context: initialContext })
   }
 
-  // Process stack iteratively (DFS)
   while (stack.length > 0) {
     const { node, context } = stack.pop()!
 
-    // Visit node and get updated context for children
     const childContext = visitor(node, context)
 
-    // If it's a subgraph and we should expand, add children to stack
     if (expandSubgraphs && isSubgraphNode(node)) {
-      // Process children in reverse order to maintain left-to-right DFS processing
-      // when popping from stack (LIFO). Iterate backwards to avoid array reversal.
       const children = node.subgraph.nodes
       for (let i = children.length - 1; i >= 0; i--) {
         stack.push({ node: children[i], context: childContext })
@@ -869,15 +616,6 @@ export function traverseNodesDepthFirst<T = void>(
   }
 }
 
-/**
- * Reduces all nodes in a graph hierarchy to a single value using a reducer function.
- * Single-pass traversal for efficient aggregation.
- *
- * @param graph - The root graph to traverse
- * @param reducer - Function that reduces each node into the accumulator
- * @param initialValue - The initial accumulator value
- * @returns The final reduced value
- */
 export function reduceAllNodes<T>(
   graph: LGraph | Subgraph,
   reducer: (accumulator: T, node: LGraphNode) => T,
@@ -890,28 +628,13 @@ export function reduceAllNodes<T>(
   return result
 }
 
-/**
- * Options for collectFromNodes function
- */
 interface CollectFromNodesOptions<T, C> {
-  /** Function that returns data to collect for each node */
   collector?: (node: LGraphNode, context: C) => T | null
-  /** Function that builds context for child nodes */
   contextBuilder?: (node: LGraphNode, parentContext: C) => C
-  /** Initial context value */
   initialContext?: C
-  /** Whether to traverse into subgraph nodes (default: true) */
   expandSubgraphs?: boolean
 }
 
-/**
- * Collects nodes with custom data during depth-first traversal.
- * Generic collector that can gather any type of data per node.
- *
- * @param nodes - Starting nodes for traversal
- * @param options - Optional collection configuration
- * @returns Array of collected data
- */
 export function collectFromNodes<T = LGraphNode, C = void>(
   nodes: LGraphNode[],
   options?: CollectFromNodesOptions<T, C>
@@ -939,13 +662,6 @@ export function collectFromNodes<T = LGraphNode, C = void>(
   return results
 }
 
-/**
- * Collects execution IDs for selected nodes and all their descendants.
- * Uses the generic DFS traversal with optimized string building.
- *
- * @param selectedNodes - The selected nodes to process
- * @returns Array of execution IDs for selected nodes and all nodes within selected subgraphs
- */
 export function getExecutionIdsForSelectedNodes(
   selectedNodes: LGraphNode[],
   startGraph = selectedNodes[0]?.graph
@@ -973,15 +689,6 @@ export function getExecutionIdsForSelectedNodes(
   })
 }
 
-/**
- * Returns the set of local graph node IDs (as strings) for nodes that live in
- * `activeGraph` and whose execution ID appears in `executionIds`.
- *
- * @param rootGraph - The root graph used to resolve execution IDs
- * @param activeGraph - The currently-visible graph scope
- * @param executionIds - Set of execution IDs to look up
- * @returns Set of stringified local node IDs belonging to activeGraph
- */
 export function getActiveGraphNodeIds(
   rootGraph: LGraph,
   activeGraph: LGraph | Subgraph,

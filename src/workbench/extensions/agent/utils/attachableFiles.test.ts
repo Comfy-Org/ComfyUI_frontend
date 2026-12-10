@@ -9,8 +9,6 @@ import {
   isValidAgentAttachment
 } from './attachableFiles'
 
-/* Dragged files often carry no MIME (glb, md) or a generic one, so the
-   predicate must hold with an empty type. */
 function fileNamed(name: string): File {
   return new File(['x'], name, { type: '' })
 }

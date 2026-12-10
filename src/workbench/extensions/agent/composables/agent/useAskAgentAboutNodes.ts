@@ -11,10 +11,6 @@ import type {
   NodeAskInputMethod
 } from '@/workbench/extensions/agent/types/agentNodeAsk'
 
-/**
- * Sends a question about canvas nodes to the current chat in the agent panel,
- * opening the panel after consent when it is closed.
- */
 export function useAskAgentAboutNodes() {
   const panelStore = useAgentPanelStore()
   const workflowStore = useWorkflowStore()

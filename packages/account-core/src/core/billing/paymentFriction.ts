@@ -13,13 +13,6 @@ export type PaymentFrictionSignal =
       readonly declineReason?: BillingDeclineReason
     }
 
-/**
- * What one transition of a pending operation put in the customer's way: a
- * challenge first required under a client secret, this tab's verdict on it,
- * or a retryable decline with a reason the operation did not hold before.
- * The first decline the server reports for a challenge this tab already saw
- * fail is the same failure, so it is not reported twice.
- */
 export function paymentFrictionBetween(
   before: BillingOperationState | undefined,
   after: BillingOperationState

@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 import FormSelectButton from './FormSelectButton.vue'
 
 describe('FormSelectButton Core Component', () => {
-  // Type-safe helper for rendering component
   const renderComponent = (
     modelValue: string | null | undefined = null,
     options: unknown[] = [],
@@ -48,12 +47,9 @@ describe('FormSelectButton Core Component', () => {
       const div = container.querySelector('div')
       const buttons = screen.getAllByRole('button')
 
-      // Verify layout behavior: container exists and contains buttons
       expect(div).toBeInTheDocument()
       expect(buttons).toHaveLength(2)
 
-      // Verify buttons are arranged horizontally (not vertically stacked)
-      // This tests the layout logic rather than specific CSS classes
       buttons.forEach((button) => {
         expect(button).toBeInTheDocument()
         expect(button.tagName).toBe('BUTTON')
@@ -225,7 +221,7 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('md', options)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[1]).toHaveClass('bg-muted') // Medium
+      expect(buttons[1]).toHaveClass('bg-muted')
       expect(buttons[0]).not.toHaveClass('bg-muted')
       expect(buttons[2]).not.toHaveClass('bg-muted')
     })
@@ -356,7 +352,7 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('option1', options, { disabled: true })
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[0]).not.toHaveClass('bg-muted') // Selected styling disabled
+      expect(buttons[0]).not.toHaveClass('bg-muted')
       expect(buttons[0]).toHaveClass('opacity-50')
       expect(buttons[0]).toHaveClass('text-muted-foreground')
     })
@@ -388,7 +384,7 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('', options)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[0]).toHaveClass('bg-muted') // Empty string is selected
+      expect(buttons[0]).toHaveClass('bg-muted')
       expect(buttons[1]).not.toHaveClass('bg-muted')
     })
 
@@ -397,7 +393,7 @@ describe('FormSelectButton Core Component', () => {
       renderComponent('1', options)
 
       const buttons = screen.getAllByRole('button')
-      expect(buttons[0]).toHaveClass('bg-muted') // '1' matches number 1 as string
+      expect(buttons[0]).toHaveClass('bg-muted')
     })
   })
 
@@ -466,7 +462,7 @@ describe('FormSelectButton Core Component', () => {
 
       const buttons = screen.getAllByRole('button')
       expect(buttons[0]).toHaveClass('bg-muted')
-      expect(buttons[2]).toHaveClass('bg-muted') // Both duplicates selected
+      expect(buttons[2]).toHaveClass('bg-muted')
       expect(buttons[1]).not.toHaveClass('bg-muted')
     })
 
@@ -480,15 +476,15 @@ describe('FormSelectButton Core Component', () => {
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(3)
-      expect(buttons[1]).toHaveClass('bg-muted') // Number 123 as string
+      expect(buttons[1]).toHaveClass('bg-muted')
     })
 
     it('handles objects with missing properties gracefully', () => {
       const incompleteOptions = [
-        {}, // Empty object
-        { randomProp: 'value' }, // No standard props
-        { value: 'has_value' }, // No label
-        { label: 'has_label' } // No value
+        {},
+        { randomProp: 'value' },
+        { value: 'has_value' },
+        { label: 'has_label' }
       ]
       renderComponent('has_value', incompleteOptions)
 
@@ -506,7 +502,7 @@ describe('FormSelectButton Core Component', () => {
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(50)
-      expect(buttons[24]).toHaveClass('bg-muted') // Option 25 at index 24
+      expect(buttons[24]).toHaveClass('bg-muted')
     })
 
     it('fallback to index when all object properties are missing', () => {
@@ -518,7 +514,7 @@ describe('FormSelectButton Core Component', () => {
 
       const buttons = screen.getAllByRole('button')
       expect(buttons).toHaveLength(2)
-      expect(buttons[0]).toHaveClass('bg-muted') // Falls back to index 0
+      expect(buttons[0]).toHaveClass('bg-muted')
     })
   })
 

@@ -37,9 +37,6 @@ const terminalCreated = (
   { terminal: instance, useAutoSize }: ReturnType<typeof useTerminal>,
   root: Ref<HTMLElement | undefined>
 ) => {
-  // Auto-size terminal to fill container width.
-  // minCols: 80 ensures minimum width for colab environments.
-  // See https://github.com/comfyanonymous/ComfyUI/issues/6396
   useAutoSize({ root, autoRows: true, autoCols: true, minCols: 80 })
   terminal.value = instance
 }

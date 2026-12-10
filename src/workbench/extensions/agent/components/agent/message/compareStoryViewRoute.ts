@@ -70,10 +70,6 @@ function patchGlobals(): () => void {
   }
 }
 
-/**
- * Serves fixture files on `/view` while at least one story is mounted; the
- * globals are patched once and restored after the last cleanup, in any order.
- */
 export function installStoryViewRoute(
   files: Record<string, string>,
   lastModified: string

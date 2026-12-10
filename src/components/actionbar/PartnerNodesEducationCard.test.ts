@@ -83,7 +83,6 @@ function setActiveWorkflow(key: string) {
   useWorkflowStore().activeWorkflow = { key } as LoadedComfyWorkflow
 }
 
-/** Load a paid template: it becomes the active workflow and requests the card. */
 function loadPaidTemplate(workflowKey: string) {
   setActiveWorkflow(workflowKey)
   usePartnerNodesEducationStore().requestCard(workflowKey)

@@ -47,9 +47,7 @@ async function orbitDragFromCanvasCenter(
 }
 
 export class Preview3DPipelineContext {
-  /** Matches node ids in `browser_tests/assets/3d/preview3d_pipeline.json`. */
   static readonly loadNodeId = toNodeId(1)
-  /** Matches node ids in `browser_tests/assets/3d/preview3d_pipeline.json`. */
   static readonly previewNodeId = toNodeId(2)
 
   readonly load3d: Load3DHelper

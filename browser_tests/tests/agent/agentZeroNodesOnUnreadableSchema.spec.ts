@@ -18,45 +18,6 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-/**
- * Regression test for PM-1343: the in-app agent used to report a turn as
- * done while the canvas ended up with zero nodes.
- *
- * IF a doc's `meta.schema_version` ever becomes unreadable, the CRDT
- * follower's read-time schema gate (`assertReadableSchema`, KA-11) fails
- * closed. `LayoutFollowerBridge.onDocUpdate` used to latch that failure for
- * the ENTIRE document lineage — not just the one bad frame — so every later
- * same-lineage update, including a schema-version repair, was silently
- * dropped too, with no `doc_reset` ever following an ordinary tool call. The
- * agent's own turn still completed and reported success over the (unrelated)
- * chat channel, because nothing in that latch told the backend the browser
- * stopped projecting. Net effect: "agent says done" + "canvas has zero
- * nodes".
- *
- * `LayoutFollowerBridge` now re-checks the schema on every merged frame
- * instead of only the first, so a later same-lineage frame that restores a
- * readable `meta.schema_version` (the repair below) un-latches the gate, and
- * the `add_node` that follows it merges and projects normally.
- *
- * The trigger for the schema becoming unreadable in the first place is
- * unproven: tracing every doc-creation path in the `cloud` repo, all of them
- * go through the shared package's `mint()`, which unconditionally sets
- * `meta.schema_version` — there is no known code path that mints a doc
- * without one. Candidates for how it could still happen are a legacy row, a
- * stale `dochost` deploy, or a wire defect. This test simulates the missing
- * version with the test-only `corruptSchemaVersion()` helper below; it does
- * not reproduce a proven real-world trigger for that part.
- *
- * This spec drives the real agent panel against a fake doc host (`HostDoc`,
- * the same one `agentConversationFixture`/PM-1260's sibling repro use): the
- * first catch-up frame is corrupted to omit `meta.schema_version`, a
- * schema-version repair and an `add_node` tool call are then sent as their
- * own later frames on the same lineage, and the host applies that op to its
- * own authoritative document — and the node now reaches the live canvas the
- * user is looking at, because the repair frame un-latches the gate before the
- * `add_node` frame arrives.
- */
-
 const WORKFLOW_ID = 'a3f6a3d2-7e3b-4b8a-9c1e-6e2a1c9f0a12'
 const THREAD_ID = 'c9b6a9c0-9b1a-4b9b-8f0e-1a2b3c4d5e70'
 const MESSAGE_ID = '0c5b1e77-2d4a-4f9e-8b63-1a2c3d4e5002'

@@ -45,12 +45,6 @@ function appCanvas(): LGraphCanvas | undefined {
   return useApp().canvas
 }
 
-/**
- * Owns the composer's node references: tags staged from canvas picking or
- * the mention picker, the workflow they were captured in, the candidates the
- * mention picker offers, and the selection a send carries. The mounted panel
- * keeps DOM focus and the pointer/keyboard events that drive these commands.
- */
 export function useAgentNodeReferences({
   canvas: canvasStore,
   originWorkflow
@@ -295,7 +289,6 @@ export function useAgentNodeReferences({
     canvasSelectionFor,
     resolveSendSelection,
     consume,
-    /** Replaces staged tags without reporting them as user picks. */
     restore: (nodes: SelectedNode[]) =>
       withoutPickTelemetry(() => replace(nodes)),
     replace,

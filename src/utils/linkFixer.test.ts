@@ -347,7 +347,6 @@ describe('fixBadLinks ↔ linkStore integration', () => {
     graph.add(a)
     graph.add(b)
 
-    // Registered via the chokepoint; slot views derive from the store.
     const link = new LLink(toLinkId(9), '*', a.id, 0, b.id, 0)
     graph._addLink(link)
 

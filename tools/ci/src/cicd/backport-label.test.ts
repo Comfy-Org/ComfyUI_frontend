@@ -50,10 +50,6 @@ describe('isBackportBranchForBase', () => {
     ).toBe(true)
   })
 
-  // The slash-to-dash encoding mirrors the workflow's `tr '/' '-'` and is
-  // therefore non-injective by design: one backport head branch matches both a
-  // slashed base and its dashed twin. Pinned so a future "make it injective"
-  // change cannot silently stop matching the branches the workflow generates.
   it('matches both a slashed base and its dashed twin (mirrors the producer)', () => {
     expect(
       isBackportBranchForBase('backport-42-to-release-hotfix', 'release/hotfix')
@@ -115,7 +111,6 @@ describe('isBackportBranchForBase', () => {
   })
 
   it('rejects a prefixed branch that only mentions backport', () => {
-    // Real branches in this repo. A prefix must not turn them into backports.
     expect(
       isBackportBranchForBase(
         'glary/backport-resilient-partial-failure',
@@ -129,10 +124,6 @@ describe('isBackportBranchForBase', () => {
 })
 
 describe('planBackportLabels', () => {
-  // The four PRs from the incident: #13875 and #13971 both hit cherry-pick
-  // conflicts, so pr-backport.yaml never reached its `gh pr create --label
-  // "backport"` call and the backports were opened by hand with only the
-  // auto-applied size label.
   it('flags hand-created backport PRs that are missing the label', () => {
     expect(
       planBackportLabels([

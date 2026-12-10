@@ -126,7 +126,6 @@ export class WorkflowHelper {
       ).workflow.syncWorkflows()
     })
 
-    // Wait for Vue to re-render the workflow list
     await this.comfyPage.nextFrame()
   }
 
@@ -165,7 +164,6 @@ export class WorkflowHelper {
     )
   }
 
-  /** Waits for V2 draft index recency, not payload content freshness. */
   async waitForDraftIndexUpdatedSince(updatedSince: number) {
     await this.comfyPage.page.waitForFunction((indexUpdatedSince) => {
       for (let i = 0; i < window.localStorage.length; i++) {
@@ -183,16 +181,13 @@ export class WorkflowHelper {
           ) {
             return true
           }
-        } catch {
-          // Ignore malformed storage while waiting for persistence.
-        }
+        } catch {}
       }
 
       return false
     }, updatedSince)
   }
 
-  /** Drops every persisted workflow draft and its index entry. */
   async clearPersistedDrafts() {
     await this.comfyPage.page.evaluate(() => {
       const draftKeys = Object.keys(localStorage).filter(
@@ -204,12 +199,6 @@ export class WorkflowHelper {
     })
   }
 
-  /**
-   * Reloads the current page and waits for the app to initialize.
-   * Unlike ComfyPage.setup(), this preserves localStorage (drafts) and
-   * the URL hash (subgraph navigation state), so the app restores
-   * exactly where the user left off.
-   */
   async reloadAndWaitForApp() {
     await this.comfyPage.page.reload({ waitUntil: 'domcontentloaded' })
     await this.comfyPage.waitForAppReady()
@@ -235,10 +224,6 @@ export class WorkflowHelper {
     await this.loadGraphData(workflow)
   }
 
-  /**
-   * Opens an asset as an uploaded workflow file. `overrides` replaces fields
-   * of the nodes with those IDs, top-level workflow fields, and the file name.
-   */
   async loadWorkflow(workflowName: string, overrides: WorkflowOverrides = {}) {
     await this.comfyPage.workflowUploadInput.setInputFiles(
       Object.keys(overrides).length > 0
@@ -317,23 +302,19 @@ export class WorkflowHelper {
     workflowName: string,
     whenMissing: 'ignoreMissing' | 'throwIfMissing' = 'ignoreMissing'
   ) {
-    // Open workflows tab
     const { workflowsTab } = this.comfyPage.menu
     await workflowsTab.open()
 
-    // Action to take if workflow missing
     if (whenMissing === 'ignoreMissing') {
       const workflows = await workflowsTab.getTopLevelSavedWorkflowNames()
       if (!workflows.includes(workflowName)) return
     }
 
-    // Delete workflow
     await workflowsTab.getPersistedItem(workflowName).click({ button: 'right' })
     await this.comfyPage.contextMenu.clickMenuItem('Delete')
     await this.comfyPage.nextFrame()
     await this.comfyPage.confirmDialog.delete.click()
 
-    // Clear toast & close tab
     await this.comfyPage.toast.closeToasts(1)
     await workflowsTab.close()
   }
@@ -458,7 +439,6 @@ export class WorkflowHelper {
     await this.waitForWorkflowIdle()
   }
 
-  /** A saved workflow's tab, opened and confirmed unmodified with no `*` title. */
   async expectTabOpensAsSaved(tabName: string): Promise<void> {
     await this.switchToTab(tabName)
     await expect
@@ -468,23 +448,17 @@ export class WorkflowHelper {
     await expect.poll(() => this.comfyPage.page.title()).not.toMatch(/^\*/)
   }
 
-  /** Node ids on the live graph, read from LiteGraph rather than the DOM. */
   getGraphNodeIds(): Promise<string[]> {
     return this.comfyPage.page.evaluate(() =>
       window.app!.graph.nodes.map((node) => String(node.id))
     )
   }
 
-  /** A blank workflow tab, with an empty graph confirmed before returning. */
   async newBlankWorkflow(): Promise<void> {
     await this.comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
     await expect.poll(() => this.getGraphNodeIds()).toEqual([])
   }
 
-  /**
-   * Opens a new workflow tab, confirms it switched to an empty graph, then
-   * returns to the tab that was active beforehand.
-   */
   async openNewTabThenReturn(): Promise<void> {
     const { topbar } = this.comfyPage.menu
     const originalTabIndex = (await topbar.getTabNames()).length - 1

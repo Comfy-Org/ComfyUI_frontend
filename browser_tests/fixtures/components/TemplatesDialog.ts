@@ -40,10 +40,6 @@ export class TemplatesDialog {
     return this.root.getByRole('combobox', { name })
   }
 
-  /**
-   * Below the filter bar's container breakpoint the selects collapse behind a
-   * Filters toggle; open it so the model select is interactable in either layout.
-   */
   async openFilters(): Promise<void> {
     const toggle = this.mobileFiltersToggle
     if (

@@ -19,7 +19,6 @@ type HeldSubmission = NonNullable<
 export interface AgentSubmissionPrerequisitesOptions {
   sendGates: Pick<ReturnType<typeof useAgentSendGates>, 'hold' | 'end'>
   withConsent: ReturnType<typeof useAgentConsent>['withConsent']
-  /** True while the onboarding coach is deferred by App Mode. */
   coachDeferred: () => boolean
   panelVisible: () => boolean
   funds: {
@@ -31,11 +30,6 @@ export interface AgentSubmissionPrerequisitesOptions {
   }
 }
 
-/**
- * Owns the consent, sign-in and funds-recheck prerequisites a send passes
- * before its turn POST, and the post-await checks that withdraw a submission
- * whose hold, consent or identity changed while it waited.
- */
 export function useAgentSubmissionPrerequisites({
   sendGates,
   withConsent,
@@ -186,10 +180,6 @@ export function useAgentSubmissionPrerequisites({
     return sent
   }
 
-  /**
-   * On panel close, drops a submission still waiting on consent unless App
-   * Mode deferred the coach while the panel stays visible.
-   */
   function dropConsentHoldOnPanelClose(
     withdraw: (held: HeldSubmission) => void
   ): void {

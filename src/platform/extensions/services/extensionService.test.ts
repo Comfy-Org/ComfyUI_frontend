@@ -81,7 +81,6 @@ describe('invokeExtensionsAsync', () => {
   const HOOK = 'addCustomNodeDefs'
   const noop = () => {}
 
-  // Hooks here return arbitrary values, which the real hook types disallow
   type TestExtension = { name: string; [key: string]: unknown }
 
   function register(...extensions: TestExtension[]) {

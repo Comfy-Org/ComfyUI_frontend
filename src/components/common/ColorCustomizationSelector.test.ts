@@ -115,17 +115,13 @@ describe('ColorCustomizationSelector', () => {
     const onUpdate = vi.fn()
     const { user } = renderComponent({}, { 'onUpdate:modelValue': onUpdate })
 
-    // Custom is already selected by default (modelValue: null)
-    // Select Blue first, then switch to custom so onUpdate fires for Blue
     const buttons = getToggleButtons()
-    await user.click(buttons[0]) // Select Blue
+    await user.click(buttons[0])
     expect(onUpdate).toHaveBeenCalledWith('#0d6efd')
 
     onUpdate.mockClear()
-    await user.click(buttons[buttons.length - 1]) // Switch to custom
+    await user.click(buttons[buttons.length - 1])
 
-    // When switching to custom, the custom color value inherits from Blue
-    // and the watcher on customColorValue emits the update
     expect(onUpdate).toHaveBeenCalledWith('#0d6efd')
   })
 
@@ -135,16 +131,13 @@ describe('ColorCustomizationSelector', () => {
 
     const buttons = getToggleButtons()
 
-    // First select Blue
     await user.click(buttons[0])
     expect(onUpdate).toHaveBeenCalledWith('#0d6efd')
 
     onUpdate.mockClear()
 
-    // Then switch to custom — inherits the Blue color
     await user.click(buttons[buttons.length - 1])
 
-    // The customColorValue watcher fires with the inherited Blue value
     expect(onUpdate).toHaveBeenCalledWith('#0d6efd')
   })
 

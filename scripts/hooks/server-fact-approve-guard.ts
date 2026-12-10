@@ -59,7 +59,6 @@ const API_FIELD_FLAGS = new Set(['-f', '--raw-field', '-F', '--field'])
 
 const unescape = (text: string) => text.replace(/\\(.)/gs, '$1')
 
-/** Splits a shell command into simple commands of unquoted words; enough to spot a gh call. */
 function shellSegments(command: string): string[][] {
   const segments: string[][] = []
   let current: string[] = []
@@ -145,7 +144,6 @@ function apiApproval(
   return { pr: endpoint[2], repo: repo === '{owner}/{repo}' ? undefined : repo }
 }
 
-/** The PR a shell command approves, or undefined when it approves nothing. */
 export function classifyApproval(
   command: string,
   readInput: (file: string) => string
@@ -266,7 +264,6 @@ function viewPullRequest(approval: Approval, cwd: string) {
   return pullRequestSchema.parse(JSON.parse(json))
 }
 
-/** Network and git failures throw; runHook turns them into an allow with a warning. */
 export function decideApproval(
   event: HookEvent,
   lint: SnapshotLint = lintSnapshot

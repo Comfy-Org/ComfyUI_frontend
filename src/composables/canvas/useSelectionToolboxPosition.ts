@@ -26,7 +26,6 @@ import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { isLGraphGroup, isLGraphNode } from '@/utils/litegraphUtil'
 import { computeUnionBounds } from '@/utils/mathUtil'
 
-// Shared signals for auxiliary UI (e.g., MoreOptions) to coordinate hide/restore
 const moreOptionsOpen = ref(false)
 const forceCloseMoreOptionsSignal = ref(0)
 const restoreMoreOptionsSignal = ref(0)
@@ -297,7 +296,6 @@ export function useSelectionToolboxPosition(
   }
 }
 
-// External cleanup utility to be called when SelectionToolbox component unmounts
 function resetMoreOptionsState() {
   moreOptionsOpen.value = false
   moreOptionsRestorePending.value = false

@@ -11,7 +11,6 @@ type EndedPurchaseCode =
   | 'PURCHASE_EXPIRED'
   | 'PURCHASE_NOT_FOUND'
 
-/** Follow the purchase's latest attempt, stop on one this page can no longer pay, or fail the re-read when the purchase is unreadable. */
 export type PurchaseRecovery =
   | {
       readonly kind: 'follow'

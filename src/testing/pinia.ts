@@ -19,7 +19,7 @@ export function createDisposablePinia() {
 }
 
 export const test = base.extend<{ pinia: Pinia }>({
-  // oxlint-disable-next-line eslint/no-empty-pattern -- Vitest rejects fixture arguments without object destructuring.
+  // oxlint-disable-next-line eslint/no-empty-pattern
   pinia: async ({}, use) => {
     using owner = createDisposablePinia()
     await use(owner.pinia)

@@ -7,12 +7,6 @@ import { AgentNonValueWidgetRig } from '@e2e/fixtures/agentNonValueWidgetRig'
 import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 
-/**
- * `preview_text` reaches the minter through an `executed` frame, the node's
- * `onExecuted` hook, and its store-backed setter rather than the binary
- * `progress_text` path exercised by the sibling spec.
- */
-
 const PREVIEW_TYPE = 'PreviewAny'
 const PREVIEW_NODE_ID = 611
 const SAMPLER_TYPE = 'KSampler'
@@ -26,11 +20,6 @@ const PREVIEW_WIDGET = 'preview_text'
 const SEED_VALUE = 333333
 const EDITED_SEED_VALUE = 444444
 
-/**
- * `PreviewAny` as the backend declares it: one wildcard LINK input and no
- * widget inputs at all. That is what makes the host's available-name list
- * empty, and it is why `preview_text` can only ever be `unknown_widget`.
- */
 const previewNodeDef: ComfyNodeDef = {
   name: PREVIEW_TYPE,
   display_name: 'Preview Any',
@@ -147,22 +136,15 @@ test.describe(
       const { hostSocket } = rig
 
       await test.step('stream a text output into the preview widget', async () => {
-        // Through the node's own `onExecuted` hook.
         rig.startRun(JOB_ID)
         sendTextOutput(hostSocket, 'tensor([1, 2, 3])')
 
-        // The widget really was written, so this test cannot pass by never
-        // exercising the path at all.
         await expect
           .poll(() => rig.widgetValue(PREVIEW_NODE_ID, PREVIEW_WIDGET))
           .toBe('tensor([1, 2, 3])')
       })
 
       await test.step('commit a hand edit as the settlement barrier', async () => {
-        // `opSender` sends batches in order and the host judges them in
-        // order, so once this edit's verdict is in, anything the preview
-        // write minted ahead of it has already been judged and is already
-        // in `humanOpOutcomes()`.
         await rig.editSeed(EDITED_SEED_VALUE)
       })
 

@@ -93,7 +93,6 @@ describe('colorUtil conversions', () => {
       expect(rgbToHex({ r: 255, g: 0, b: 0 })).toBe('#ff0000')
       expect(rgbToHex({ r: 0, g: 255, b: 0 })).toBe('#00ff00')
       expect(rgbToHex({ r: 0, g: 0, b: 255 })).toBe('#0000ff')
-      // out-of-range should clamp
       expect(rgbToHex({ r: -10, g: 300, b: 16 })).toBe('#00ff10')
     })
 
@@ -246,12 +245,6 @@ describe('colorUtil conversions', () => {
       expect(hsva.a).toBe(53)
       expect(hsvaToHex(hsva)).toMatch(/^#ff0000/)
     })
-
-    // Note: a round-trip test for non-primary palette colors (e.g. #80c0ff)
-    // is intentionally NOT included here. The current conversion path drifts
-    // by 1 channel (hsbToRgb floors, rgbToHex rounds), so encoding that drift
-    // as a passing assertion would block fixing the underlying user-visible
-    // ColorPicker bug. Track the source-side fix separately.
   })
 
   describe('parseToRgb edge cases', () => {
@@ -263,7 +256,6 @@ describe('colorUtil conversions', () => {
     )
 
     it('parses 4-digit hex with alpha and ignores the alpha channel in RGB output', () => {
-      // #f008 == #ff0000 with 53% alpha; parseToRgb returns RGB only.
       expect(parseToRgb('#f008')).toEqual({ r: 255, g: 0, b: 0 })
     })
 
@@ -274,7 +266,6 @@ describe('colorUtil conversions', () => {
 
   describe('hsbToRgb normalization', () => {
     it('normalizes negative hue', () => {
-      // h = -120 should map to h = 240 (blue) when s and b are both 100.
       expect(hsbToRgb({ h: -120, s: 100, b: 100 })).toEqual({
         r: 0,
         g: 0,
@@ -403,9 +394,9 @@ describe('colorUtil - adjustColor', () => {
   })
 
   it('returns the original value for null or undefined inputs', () => {
-    // @ts-expect-error extensions may pass a nullish color; the contract type is string
+    // @ts-expect-error
     expect(adjustColor(null, { opacity: targetOpacity })).toBe(null)
-    // @ts-expect-error extensions may pass a nullish color; the contract type is string
+    // @ts-expect-error
     expect(adjustColor(undefined, { opacity: targetOpacity })).toBe(undefined)
   })
 

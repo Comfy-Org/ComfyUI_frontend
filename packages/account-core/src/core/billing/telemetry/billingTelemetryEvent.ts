@@ -26,7 +26,6 @@ import type { WebSessionBillingEvent } from './webSessionEvent'
 export type BillingClient = 'sdk' | 'legacy'
 
 export type BillingTelemetryEvent = {
-  /** The rail of the code that emitted the event; absent when the emitter does not know it. */
   billing_client?: BillingClient
 } & (
   | CapabilityReadBillingEvent

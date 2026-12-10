@@ -207,8 +207,6 @@ test.describe('Nested Subgraphs', { tag: ['@subgraph'] }, () => {
         }
       })
 
-      // Each promoted input must surface its own source value, so assert the
-      // name->value mapping rather than the first textbox in DOM order.
       const EXPECTED_VALUE_BY_INPUT: Record<string, RegExp> = {
         value: /Inner 1/,
         value_1: /Inner 2/,

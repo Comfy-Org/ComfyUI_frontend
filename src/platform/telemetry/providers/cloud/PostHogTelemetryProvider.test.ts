@@ -98,7 +98,6 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 import { PostHogTelemetryProvider } from './PostHogTelemetryProvider'
 
-/** A complete run-button payload; override only what a test cares about. */
 function runButtonProperties(
   overrides: Partial<RunButtonProperties> = {}
 ): RunButtonProperties {
@@ -313,7 +312,6 @@ describe('PostHogTelemetryProvider', () => {
         .calls[0][0]
       onResolved({ id: 'user-123' })
 
-      // Unresolved tier (null) does not set the property
       expect(tierPropertySets()).toHaveLength(0)
 
       hoisted.refs.tier.value = 'PRO'
@@ -1109,8 +1107,6 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
-    // Two executions rather than one: a provider that sampled the panel once
-    // and reused the answer would still satisfy the carry-over case below.
     it('samples the panel state afresh for each execution', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -2731,21 +2727,17 @@ describe('PostHogTelemetryProvider', () => {
       const result = runBeforeSend(event)
       assert.exists(result)
 
-      // event.properties — all four PII keys stripped, non-PII preserved
       expect(result.properties).not.toHaveProperty('email')
       expect(result.properties).not.toHaveProperty('prompt')
       expect(result.properties).not.toHaveProperty('user_email')
       expect(result.properties).not.toHaveProperty('$email')
       expect(result.properties).toHaveProperty('method', 'google')
 
-      // event.$set — PII stripped, non-PII preserved
-      // posthog.identify(id, { email }) lands here, not in properties
       expect(result.$set).not.toHaveProperty('email')
       expect(result.$set).not.toHaveProperty('user_email')
       expect(result.$set).not.toHaveProperty('$email')
       expect(result.$set).toHaveProperty('name', 'keep me')
 
-      // event.$set_once — PII stripped, non-PII preserved
       expect(result.$set_once).not.toHaveProperty('email')
       expect(result.$set_once).toHaveProperty('plan', 'free')
     })

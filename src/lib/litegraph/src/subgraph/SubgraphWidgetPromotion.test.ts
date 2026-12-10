@@ -263,7 +263,6 @@ describe('SubgraphWidgetPromotion', () => {
       })
       const slots = [...subgraph.inputNode.slots]
 
-      // Create nodes with different widget types
       const { node: numberNode } = createNodeWithWidget(
         'Number Node',
         'number',
@@ -282,7 +281,6 @@ describe('SubgraphWidgetPromotion', () => {
         'boolean'
       )
 
-      // Setup all nodes
       subgraph.add(numberNode)
       subgraph.add(stringNode)
       subgraph.add(toggleNode)
@@ -314,7 +312,6 @@ describe('SubgraphWidgetPromotion', () => {
       const { node } = createNodeWithWidget('Test Node')
       const subgraphNode = setupPromotedWidget(subgraph, node)
 
-      // Check event was fired
       const promotedEvents = eventCapture.getEventsByType('widget-promoted')
       expect(promotedEvents).toHaveLength(1)
       expect(promotedEvents[0].detail.widget).toBeDefined()
@@ -332,7 +329,6 @@ describe('SubgraphWidgetPromotion', () => {
       })
       const slots = [...subgraph.inputNode.slots]
 
-      // Create node with multiple widgets
       const multiWidgetNode = new LGraphNode('Multi Widget Node')
       const numInput = multiWidgetNode.addInput('num', 'number')
       const strInput = multiWidgetNode.addInput('str', 'string')
@@ -360,11 +356,9 @@ describe('SubgraphWidgetPromotion', () => {
       strInput.widget = { name: widget2.name }
       subgraph.add(multiWidgetNode)
 
-      // Connect both inputs
       slots[0].connect(multiWidgetNode.inputs[0], multiWidgetNode)
       slots[1].connect(multiWidgetNode.inputs[1], multiWidgetNode)
 
-      // Create SubgraphNode
       const subgraphNode = createTestSubgraphNode(subgraph)
 
       expect(subgraphNode.widgets).toHaveLength(
@@ -393,7 +387,6 @@ describe('SubgraphWidgetPromotion', () => {
         'widget-demoted'
       ])
 
-      // Remove the subgraph node
       subgraphNode.onRemoved()
 
       const demotedEvents = eventCapture.getEventsByType('widget-demoted')
@@ -411,10 +404,8 @@ describe('SubgraphWidgetPromotion', () => {
       const { node } = createNodeWithWidget('Test Node')
       subgraph.add(node)
 
-      // Don't connect - just create SubgraphNode
       const subgraphNode = createTestSubgraphNode(subgraph)
 
-      // No widgets should be promoted
       expect(subgraphNode.widgets).toHaveLength(
         promotedInputs(subgraphNode).length
       )
@@ -434,10 +425,6 @@ describe('SubgraphWidgetPromotion', () => {
 
       subgraph.inputNode.slots[0].disconnect()
 
-      // Demotion is deferred by a microtask so a same-tick reconnect (a
-      // rewire) can cancel it instead of dropping the widget for one tick;
-      // a genuine disconnect like this one still fully demotes once that
-      // microtask runs.
       await Promise.resolve()
 
       expect(subgraphNode.widgets).toHaveLength(
@@ -532,7 +519,6 @@ describe('SubgraphWidgetPromotion', () => {
       const subgraphNode = createTestSubgraphNode(subgraph)
       expect(promotedInputs(subgraphNode)).toHaveLength(1)
       expect(subgraph.inputNode.slots[0].linkIds).toHaveLength(2)
-      // linkIds resolve in connection order, so `first` seeds the store.
       expect(promotedWidgetStateByName(subgraphNode, 'value').value).toBe(13)
 
       const repromotions: IBaseWidget[] = []
@@ -540,27 +526,16 @@ describe('SubgraphWidgetPromotion', () => {
         repromotions.push(e.detail.widget)
       })
 
-      // Disconnect the interior widget that currently backs the promotion.
-      // The input must re-resolve to the remaining interior widget — observable
-      // as a repromotion event carrying that widget — not merely survive as a
-      // stale binding to the removed source.
       first.disconnectInput(0, true)
 
       expect(subgraph.inputNode.slots[0].linkIds).toHaveLength(1)
       expect(promotedInputs(subgraphNode)).toHaveLength(1)
       expect(subgraphNode.widgets).toHaveLength(1)
       expect(repromotions).toStrictEqual([secondWidget])
-      // Re-resolution deliberately keeps the store-backed value (see
-      // widgetValueStore.registerWidget): rebinding must not clobber the
-      // promoted value the user may have edited.
       expect(promotedWidgetStateByName(subgraphNode, 'value').value).toBe(13)
 
       second.disconnectInput(0, true)
 
-      // Demotion is deferred by a microtask (see the rewire-desync
-      // describe block below); this is a genuine disconnect with nothing
-      // left to re-resolve to, so it still fully demotes once that
-      // microtask runs.
       await Promise.resolve()
 
       expect(promotedInputs(subgraphNode)).toHaveLength(0)
@@ -575,9 +550,6 @@ describe('SubgraphWidgetPromotion', () => {
       const { node } = createNodeWithWidget('Test Node')
       const subgraphNode = setupPromotedWidget(subgraph, node)
 
-      // Canvas interaction wraps the projected widget in a transient concrete
-      // widget (toConcreteWidget), so the edit only reaches the store through
-      // the widget callback, not the projected widget's value setter.
       const hostWidget = subgraphNode.widgets[0]
       const concrete = new NumberWidget(fromAny(hostWidget), subgraphNode)
       const canvas = fromAny<LGraphCanvas, unknown>({ graph_mouse: [0, 0] })
@@ -668,7 +640,6 @@ describe('SubgraphWidgetPromotion', () => {
       subgraph.add(samplerNode)
       subgraph.inputNode.slots[1].connect(samplerNode.inputs[0], samplerNode)
 
-      // Add nodes without widget-connected inputs for the other slots
       const modelNode = new LGraphNode('ModelNode')
       modelNode.addInput('model', 'MODEL')
       subgraph.add(modelNode)
@@ -826,7 +797,6 @@ describe('SubgraphWidgetPromotion', () => {
       })
       const slots = [...subgraph.inputNode.slots]
 
-      // Create node with multiple widgets with different tooltips
       const multiWidgetNode = new LGraphNode('Multi Widget Node')
       const numInput = multiWidgetNode.addInput('num', 'number')
       const strInput = multiWidgetNode.addInput('str', 'string')
@@ -856,7 +826,6 @@ describe('SubgraphWidgetPromotion', () => {
       strInput.widget = { name: widget2.name }
       subgraph.add(multiWidgetNode)
 
-      // Connect both inputs
       slots[0].connect(multiWidgetNode.inputs[0], multiWidgetNode)
       slots[1].connect(multiWidgetNode.inputs[1], multiWidgetNode)
 
@@ -1850,17 +1819,6 @@ describe('SubgraphWidgetPromotion', () => {
   })
 })
 
-// PM-1328 / PM-1253 / PM-1254: wiring a new source into the interior link
-// behind one promoted widget (e.g. "prompt") was dropping/visually duplicating
-// the *other*, unrelated promoted widgets (e.g. width/height/seed) on the
-// same host node. Confirmed mechanism: SubgraphInputNode's
-// 'input-disconnected' handler (SubgraphNode.ts) used to demote the widget
-// synchronously while deferring the matching `widgetValueStore` cleanup to a
-// `queueMicrotask`, leaving `hostNode.widgets.length` and the store's tracked
-// id count for that node disagreeing for one tick -- exactly the window the
-// Vue widget grid (useProcessedWidgets) reads from two different sources to
-// render. The fix defers the demotion itself by a microtask, cancelled by a
-// same-tick reconnect, so a rewire never drops the widget at all.
 describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
   function makeInteriorNode(title: string, value: WidgetValue = 1) {
     const node = new LGraphNode(title)
@@ -1909,14 +1867,8 @@ describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
     const hostNode = createTestSubgraphNode(subgraph)
     expect(hostNode.widgets).toHaveLength(4)
 
-    // Rewire the interior link feeding the 'text' promoted widget onto a new
-    // source node, exactly as a user (or agent) dragging a new node onto
-    // that widget's socket does: the old link is removed before the new one
-    // lands.
     textNode.disconnectInput(0, true)
 
-    // The other, unrelated promoted widgets (seed/width/height) -- and the
-    // rewired one itself -- must never disappear mid-rewire.
     expect(hostNode.widgets).toHaveLength(4)
 
     slots[0].connect(replacementTextNode.inputs[0], replacementTextNode)
@@ -1927,17 +1879,6 @@ describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
   })
 })
 
-// Speculative lead for PM-1328's duplication (not the confirmed disappear
-// mechanism above): a promoted textarea's host widget is a DOMWidgetImpl
-// living in useDomWidgetStore, materialized by createPromotedHostWidget
-// (see multilineTextarea.ts, wired up the same way the app's real
-// SubgraphNode subclass does in litegraphService.ts). Every other promoted
-// widget is a plain store projection. The theory: if anything ever resolves
-// a store-projected row for an input that already has a DOM host attached,
-// the widget grid would render two rows for one input. `_projectPromotedWidget`
-// guards this with `if (input._widget) return input._widget`, so this test
-// exercises the guard across the real rebuild/rewire/configure sequence
-// rather than asserting the guard exists in isolation.
 describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () => {
   class DomHostSubgraphNode extends SubgraphNode {
     protected override createPromotedHostWidget(
@@ -2005,9 +1946,6 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     const textNode = makeTextareaInteriorNode('TextNode')
     subgraph.add(textNode)
 
-    // Settle the host node in its graph *before* the interior link resolves
-    // the promoted widget, matching how the real app always adds a
-    // SubgraphNode before its subgraph's own construction-time links fire.
     const hostNode = createSettledDomHostSubgraphNode(subgraph)
     subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
 

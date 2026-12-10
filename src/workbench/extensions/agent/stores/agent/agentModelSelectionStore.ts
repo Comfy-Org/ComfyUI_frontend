@@ -42,10 +42,6 @@ type SaveModelSelectionOutcome =
 
 const DEFAULT_CACHE_MS = 30_000
 
-/**
- * Users in mainland China start on the Fast option (product call, 2026-12-04):
- * a visible saved preference they can change, never a silent model swap.
- */
 const CHINA_DEFAULT_SELECTION_ID = 'fast'
 
 function isAbortError(error: unknown): boolean {
@@ -231,11 +227,6 @@ export const useAgentModelSelectionStore = defineStore(
       )
     }
 
-    /**
-     * Once per session, a caller with no saved choice who is in mainland
-     * China gets Fast saved as their preference, so the picker shows it.
-     * A saved or thread selection always wins.
-     */
     async function applyRegionDefault(): Promise<void> {
       if (regionDefaultChecked || state.value.phase !== 'ready') return
       if (state.value.threadId !== null) return
@@ -243,8 +234,6 @@ export const useAgentModelSelectionStore = defineStore(
       if (!needsRegionDefault()) return
       const revisionBeforeProbe = saveRevision
       const inChina = await isInChina().catch(() => false)
-      // A pick made while the probe ran wins, and a turn already sending
-      // started on the server default, so leave its thread alone.
       if (!inChina || saveRevision !== revisionBeforeProbe) return
       if (useAgentSendGateStore().isSending || !needsRegionDefault()) return
       await save(CHINA_DEFAULT_SELECTION_ID)
@@ -493,10 +482,6 @@ export const useAgentModelSelectionStore = defineStore(
       dispatch({ type: 'reset' })
     }
 
-    /**
-     * Returns the last confirmed selection without waiting on an in-flight
-     * `save` PUT; sends before the PUT resolves keep the prior selection.
-     */
     function turnModelSelectionForThread(
       targetThreadId: string | null
     ): AgentModelSelection | undefined {

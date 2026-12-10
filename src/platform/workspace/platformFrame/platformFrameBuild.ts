@@ -85,7 +85,6 @@ export function startFollowing(
   }
 }
 
-/** A repeated start for the release already followed keeps when it started and whether it was adopted. */
 export function keepStartOf(
   current: FollowedBuild | null,
   started: FollowedBuild
@@ -152,7 +151,6 @@ export function isListedInFlight(deployment: ListedDeployment): boolean {
   return listedBuildStage(deployment) !== null
 }
 
-/** The listing runs a newer release than the update, so another update replaced it. */
 export function isSupersededUpdate(
   update: FollowedBuild,
   listed: ListedDeployment

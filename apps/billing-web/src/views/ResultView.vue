@@ -1,11 +1,4 @@
 <script setup lang="ts">
-/**
- * Where a hosted payment step sends the customer back. Nothing about the
- * payment travels in the URL: the lifecycle recovers whatever this scope is
- * still waiting on — the server's pending operation first, then the tab's own
- * pointer — and the projection over it is what the page shows. The trip back
- * to the product carries the coarse outcome and the operation id.
- */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -34,7 +27,6 @@ const { lifecycle } = useBillingClient<'lifecycle'>(undefined)
 const checkout = useCheckout({
   openUrl: (url) => window.location.assign(url),
   navigationMode: 'redirect',
-  // Deferred: reads the key at challenge time, not this setup's snapshot.
   challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey)
 })
 
@@ -50,18 +42,11 @@ const recovering = ref(true)
 const recoveryFailure = ref<string | undefined>()
 
 onMounted(async () => {
-  // `recover` reports a refusal rather than throwing, and this page is where a
-  // customer lands back from the provider. Swallowing that result would tell
-  // someone who may well have paid that no payment exists.
   const recovered = await lifecycle.recover()
   if (recovered.status === 'error') recoveryFailure.value = recovered.code
   recovering.value = false
 })
 
-/**
- * A recovered operation carries no `subscribe` input, so the lifecycle's own
- * retry has nothing to resend. The payment form is where a new attempt starts.
- */
 function retryPayment() {
   void router.push({
     path: billingIntentPath('checkout'),
@@ -80,7 +65,6 @@ const outcome = computed<BillingOutcome>(() => {
   }
 })
 
-// No confirm form here: an operation in the preview step awaits the server.
 const awaitingServer = computed(
   () =>
     checkout.operation.value !== undefined &&

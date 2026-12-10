@@ -19,18 +19,14 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('Client and server exchange feature flags on connection', async ({
     comfyPage
   }) => {
-    // Navigate to a new page to capture the initial WebSocket connection
     const newPage = await comfyPage.page.context().newPage()
 
-    // Set up monitoring before navigation
     await newPage.addInitScript(() => {
-      // This runs before any page scripts
       window.__capturedMessages = {
         clientFeatureFlags: null,
         serverFeatureFlags: null
       }
 
-      // Capture outgoing client messages
       const originalSend = WebSocket.prototype.send
       WebSocket.prototype.send = function (data) {
         try {
@@ -38,13 +34,10 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
           if (parsed.type === 'feature_flags') {
             window.__capturedMessages!.clientFeatureFlags = parsed
           }
-        } catch {
-          // Not JSON, ignore
-        }
+        } catch {}
         return originalSend.call(this, data)
       }
 
-      // Monitor for server feature flags
       const checkInterval = setInterval(() => {
         const flags = window.app?.api.serverFeatureFlags.value
         if (flags && Object.keys(flags).length > 0) {
@@ -53,14 +46,11 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
         }
       }, 100)
 
-      // Clear after 10 seconds
       setTimeout(() => clearInterval(checkInterval), 10000)
     })
 
-    // Navigate to the app
     await newPage.goto(comfyPage.url)
 
-    // Wait for both client and server feature flags
     await newPage.waitForFunction(
       () =>
         window.__capturedMessages!.clientFeatureFlags !== null &&
@@ -68,7 +58,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       { timeout: 10000 }
     )
 
-    // Verify client sent feature flags
     await expect(async () => {
       const flags = await newPage.evaluate(
         () => window.__capturedMessages?.clientFeatureFlags
@@ -80,7 +69,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       expect(typeof flags?.data.supports_preview_metadata).toBe('boolean')
     }).toPass({ timeout: 5000 })
 
-    // Verify server sent feature flags back
     await expect(async () => {
       const flags = await newPage.evaluate(
         () => window.__capturedMessages?.serverFeatureFlags
@@ -99,14 +87,12 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('Server feature flags are received and accessible', async ({
     comfyPage
   }) => {
-    // Verify we received real feature flags from the backend
     await expect(async () => {
       const flags = await comfyPage.page.evaluate(
         () => window.app!.api.serverFeatureFlags.value
       )
       expect(flags).not.toBeNull()
       expect(Object.keys(flags).length).toBeGreaterThan(0)
-      // The backend should send feature flags
       expect(flags).toHaveProperty('supports_preview_metadata')
       expect(typeof flags.supports_preview_metadata).toBe('boolean')
       expect(flags).toHaveProperty('max_upload_size')
@@ -117,7 +103,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('serverSupportsFeature method works with real backend flags', async ({
     comfyPage
   }) => {
-    // Test serverSupportsFeature with real backend flags
     await expect
       .poll(() =>
         comfyPage.page.evaluate(
@@ -129,7 +114,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       )
       .toBe('boolean')
 
-    // Test non-existent feature - should always return false
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
@@ -138,9 +122,7 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       )
       .toBe(false)
 
-    // Test that the method only returns true for boolean true values
     const testResults = await comfyPage.page.evaluate(() => {
-      // Temporarily modify serverFeatureFlags to test behavior
       const original = window.app!.api.serverFeatureFlags.value
       window.app!.api.serverFeatureFlags.value = {
         bool_true: true,
@@ -158,12 +140,10 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
         null_value: window.app!.api.serverSupportsFeature('null_value')
       }
 
-      // Restore original
       window.app!.api.serverFeatureFlags.value = original
       return results
     })
 
-    // serverSupportsFeature should only return true for boolean true values
     expect(testResults.bool_true).toBe(true)
     expect(testResults.bool_false).toBe(false)
     expect(testResults.string_value).toBe(false)
@@ -174,7 +154,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('getServerFeature method works with real backend data', async ({
     comfyPage
   }) => {
-    // Test getServerFeature method
     await expect
       .poll(() =>
         comfyPage.page.evaluate(
@@ -184,7 +163,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       )
       .toBe('boolean')
 
-    // Test getting max_upload_size
     await expect(async () => {
       const maxUpload = await comfyPage.page.evaluate(() =>
         window.app!.api.getServerFeature('max_upload_size')
@@ -193,7 +171,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       expect(maxUpload as number).toBeGreaterThan(0)
     }).toPass({ timeout: 5000 })
 
-    // Test getServerFeature with default value for non-existent feature
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
@@ -209,7 +186,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('getServerFeatures returns all backend feature flags', async ({
     comfyPage
   }) => {
-    // Test getServerFeatures returns all flags
     await expect(async () => {
       const features = await comfyPage.page.evaluate(() =>
         window.app!.api.getServerFeatures()
@@ -223,15 +199,12 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   })
 
   test('Client feature flags are immutable', async ({ comfyPage }) => {
-    // Test that getClientFeatureFlags returns a copy
     const immutabilityTest = await comfyPage.page.evaluate(() => {
       const flags1 = window.app!.api.getClientFeatureFlags()
       const flags2 = window.app!.api.getClientFeatureFlags()
 
-      // Modify the first object
       flags1.test_modification = true
 
-      // Get flags again to check if original was modified
       const flags3 = window.app!.api.getClientFeatureFlags()
 
       return {
@@ -242,15 +215,12 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       }
     })
 
-    // Verify they are different objects (not the same reference)
     expect(immutabilityTest.areEqual).toBe(false)
 
-    // Verify modification didn't affect the original
     expect(immutabilityTest.hasModification).toBe(false)
 
-    // Verify the flags contain expected properties
     expect(immutabilityTest.hasSupportsPreview).toBe(true)
-    expect(typeof immutabilityTest.supportsPreviewValue).toBe('boolean') // From clientFeatureFlags.json
+    expect(typeof immutabilityTest.supportsPreviewValue).toBe('boolean')
   })
 
   test('Server features are immutable when accessed via getServerFeatures', async ({
@@ -266,14 +236,11 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       )
       .toBe(true)
     const immutabilityTest = await comfyPage.page.evaluate(() => {
-      // Get a copy of server features
       const features1 = window.app!.api.getServerFeatures()
 
-      // Try to modify it
       features1.supports_preview_metadata = false
       features1.new_feature = 'added'
 
-      // Get another copy
       const features2 = window.app!.api.getServerFeatures()
 
       return {
@@ -284,9 +251,8 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       }
     })
 
-    // The modification should only affect the copy
     expect(immutabilityTest.modifiedValue).toBe(false)
-    expect(typeof immutabilityTest.originalValue).toBe('boolean') // Backend sends boolean for supports_preview_metadata
+    expect(typeof immutabilityTest.originalValue).toBe('boolean')
     expect(immutabilityTest.hasNewFeature).toBe(false)
     expect(immutabilityTest.hasSupportsPreview).toBe(true)
   })
@@ -294,23 +260,15 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('Feature flags are negotiated early in connection lifecycle', async ({
     comfyPage
   }) => {
-    // This test verifies that feature flags are available early in the app lifecycle
-    // which is important for protocol negotiation
-
-    // Create a new page to ensure clean state
     const newPage = await comfyPage.page.context().newPage()
 
-    // Set up monitoring before navigation
     await newPage.addInitScript(() => {
-      // Track when various app components are ready
-
       window.__appReadiness = {
         featureFlagsReceived: false,
         apiInitialized: false,
         appInitialized: false
       }
 
-      // Monitor when feature flags arrive by checking periodically
       const checkFeatureFlags = setInterval(() => {
         if (
           window.app?.api.serverFeatureFlags.value.supports_preview_metadata !==
@@ -321,7 +279,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
         }
       }, 10)
 
-      // Monitor API initialization
       const checkApi = setInterval(() => {
         if (window.app?.api) {
           window.__appReadiness!.apiInitialized = true
@@ -329,7 +286,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
         }
       }, 10)
 
-      // Monitor app initialization
       const checkApp = setInterval(() => {
         if (window.app?.graph) {
           window.__appReadiness!.appInitialized = true
@@ -337,7 +293,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
         }
       }, 10)
 
-      // Clean up after 10 seconds
       setTimeout(() => {
         clearInterval(checkFeatureFlags)
         clearInterval(checkApi)
@@ -345,10 +300,8 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       }, 10000)
     })
 
-    // Navigate to the app
     await newPage.goto(comfyPage.url)
 
-    // Wait for feature flags to be received
     await newPage.waitForFunction(
       () =>
         window.app?.api.serverFeatureFlags.value.supports_preview_metadata !==
@@ -358,7 +311,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       }
     )
 
-    // Verify feature flags are available
     await expect(async () => {
       const flags = await newPage.evaluate(
         () => window.app!.api.serverFeatureFlags.value
@@ -368,7 +320,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       expect(flags).toHaveProperty('max_upload_size')
     }).toPass({ timeout: 5000 })
 
-    // Verify feature flags were received and API was initialized
     await expect(async () => {
       const readiness = await newPage.evaluate(() => window.__appReadiness)
       expect(readiness?.featureFlagsReceived).toBe(true)
@@ -381,7 +332,6 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('Backend /features endpoint returns feature flags', async ({
     comfyPage
   }) => {
-    // Test the HTTP endpoint directly
     const response = await comfyPage.page.request.get(
       `${comfyPage.url}/api/features`
     )

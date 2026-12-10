@@ -10,7 +10,6 @@ export const RUN_JOB_ID = 'agent-exec-server-run-pm-2275'
 export const SHOWN_OUTPUT = 'agent-run-shown-output.png'
 export const HIDDEN_OUTPUT = 'agent-run-hidden-output.png'
 
-/** The settled `run` tool call that names the job it submitted for this workflow. */
 export function runSuccessFrameFor(jobId: string): AgentWsEvent {
   return {
     type: 'agent_tool_call',

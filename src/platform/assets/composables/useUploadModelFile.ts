@@ -49,7 +49,6 @@ const FAILURE_COPY: Partial<Record<UploadStopped['reason'], string>> = {
   notOn: 'assetBrowser.fileUpload.deploymentModelsOff'
 }
 
-/** Where one model file upload stands. */
 export type ModelFileUpload =
   | { status: 'idle'; error?: string }
   | { status: 'chosen'; file: File }
@@ -93,10 +92,6 @@ interface FollowedTask {
   error?: string
 }
 
-/**
- * Uploads one model file into the workspace library or onto the booted
- * deployment, with its type, destination, progress and cancel.
- */
 export function useUploadModelFile(
   initialDestination: UploadDestination = 'library'
 ) {

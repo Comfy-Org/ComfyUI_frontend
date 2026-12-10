@@ -1,9 +1,3 @@
-/**
- * The headless top-up: amount selection against host-owned presets and
- * bounds, the server's `can_top_up` verdict, one command on the shared
- * lifecycle, and the projection a host renders. Nothing here formats money,
- * opens a window, or knows a route.
- */
 import { computed, ref, shallowReadonly } from 'vue'
 import type { Ref } from 'vue'
 
@@ -21,17 +15,14 @@ import { usePaymentAttempt } from './usePaymentAttempt'
 
 export interface TopUpOptions extends PaymentNavigation {
   readonly client?: Pick<BillingClient, 'lifecycle' | 'capabilities' | 'topup'>
-  /** Host-owned, in cents; the core knows only the contract floor. */
   readonly presetsCents?: readonly number[]
   readonly minAmountCents?: number
   readonly maxAmountCents?: number
   readonly initialAmountCents?: number
-  /** Display rate for `credits`; absent leaves it undefined. */
   readonly creditsPerDollar?: number
 }
 
 export interface TopUp extends PaymentAttempt {
-  /** The server's verdict from the capabilities snapshot; undefined until one is read. */
   readonly canTopUp: Readonly<Ref<boolean | undefined>>
   readonly denial: Readonly<Ref<CapabilityDenialReason | undefined>>
   readonly refreshCapabilities: () => Promise<void>
@@ -44,7 +35,6 @@ export interface TopUp extends PaymentAttempt {
   readonly submitting: Readonly<Ref<boolean>>
   readonly result: Readonly<Ref<TopupResult | undefined>>
   readonly submit: () => Promise<TopupResult>
-  /** Drops the settled attempt and submits the current amount again. */
   readonly retry: () => Promise<TopupResult>
 }
 
@@ -107,8 +97,6 @@ export function useTopUp(options: TopUpOptions): TopUp {
     })
     submitting.value = false
     result.value = outcome
-    // A settled purchase invalidated the core's snapshot; the verdict shown
-    // next to the button follows the server, not the last read.
     if (outcome.status === 'ok') await refreshCapabilities()
     return outcome
   }

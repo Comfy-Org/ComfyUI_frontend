@@ -5,12 +5,6 @@ import {
 
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 
-// Investigates https://github.com/Comfy-Org/ComfyUI_frontend/issues/18441,
-// which reports node mode (bypass/mute) resetting to ALWAYS for all nodes
-// when switching workflow tabs. Driving the real Ctrl+B/Ctrl+M shortcuts and
-// a real tab switch did not reproduce the reset, on current main or on the
-// exact v1.53.6 tag the issue names as broken. These tests document that
-// current behavior as a regression guard rather than a red repro.
 test.describe(
   'Workflow tab switch preserves node mode',
   { tag: '@canvas' },

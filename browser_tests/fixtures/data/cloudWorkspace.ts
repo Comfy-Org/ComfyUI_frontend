@@ -55,7 +55,6 @@ export const TEAM_MEMBER_WORKSPACE: WorkspaceWithRole = {
   role: 'member'
 }
 
-// What the server answers for the viewing owner (VIEWER) on each row.
 const OWNER_MAY_ACT = {
   can_change_role: true,
   can_remove: true,
@@ -77,8 +76,6 @@ export const CREATOR: Member = {
   capabilities: OWNER_MAY_ACT
 }
 
-// Identity must match the CloudAuthHelper mock user so this row counts as
-// "(You)".
 export const VIEWER: Member = {
   id: 'u-me',
   name: 'E2E Test User',

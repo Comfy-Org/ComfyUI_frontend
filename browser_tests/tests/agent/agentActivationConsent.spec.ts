@@ -94,7 +94,6 @@ test.describe(
       await expect.poll(() => postedMessages).toHaveLength(1)
     })
 
-    // FRONT-4420: https://linear.app/comfyorg/issue/FRONT-4420
     test('withdraws a held send when consent is skipped and posts once after a later accept', async ({
       agentPanel,
       comfyPage,

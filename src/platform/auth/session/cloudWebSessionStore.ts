@@ -94,7 +94,6 @@ interface InteractiveSignIn {
 
 type Phase = WebSessionIdentityState['phase']
 
-/** Why this tab holds no session; `lapsed` is the server's, not a person's, doing. */
 export type WebSessionEnd =
   | 'lapsed'
   | 'signed_out_here'
@@ -201,7 +200,6 @@ function sessionOptions(): WebSessionOptions {
   }
 }
 
-/** One read of the session cookie that leaves the page load undecided. */
 export async function readsSignedInWebSession(): Promise<boolean> {
   return (await readWebSession(sessionOptions())).status === 'ok'
 }
@@ -266,7 +264,6 @@ function createCloudIdentity(
   })
 }
 
-/** The cloud app's side of the shared web session, started once per page load on the Cloud build. */
 export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
   let decided = false
   let identity: WebSessionIdentity | null = null
@@ -301,8 +298,6 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     }
   )
 
-  // A unified credential from a token-rail fallback would adopt a sibling's
-  // token and overwrite the workspace this tab's session requests carry.
   watch(
     () => signedInUser.value?.id,
     (userId) => {
@@ -464,7 +459,6 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     session.boot()
   }
 
-  /** Starts the session for this page load; true on the Cloud build. */
   function start(): boolean {
     if (decided) return identity !== null
     decided = true
@@ -569,7 +563,6 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     return current.outcome === 'signed_out' ? 'lapsed' : current.outcome
   }
 
-  /** Only after an interactive sign-in; a token refresh never calls this. */
   function signedInInteractively(user: User): void {
     const signIn = { uid: user.uid, getProof: () => user.getIdToken() }
     endSsoFlow()
@@ -615,7 +608,6 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     return state?.phase === 'signed_in' ? state.session : undefined
   }
 
-  /** The epoch moves on every account change, so it pins the scope's user. */
   function staleScopeFailure(
     scope: WebSessionRequestScope
   ): SessionTokenFailure | undefined {
@@ -649,7 +641,6 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     }
   }
 
-  /** Undefined unless this tab is signed in on the session. */
   async function requestScope(): Promise<WebSessionRequestScope | undefined> {
     await decidedForRequests
     const session = currentSession()
@@ -719,7 +710,6 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       return uid !== null && uid !== cloudId
     },
     whenDecided,
-    /** The account left this tab without a sign-out here. */
     onSignedOutElsewhere: signedOutElsewhere.on,
     signedInInteractively,
     signOut,

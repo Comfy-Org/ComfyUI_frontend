@@ -10,7 +10,6 @@ export interface AutoTopUpCardFacts {
   settings: AutoReloadSettings | null
 }
 
-/** Served settings win over an in-flight refresh; no settings after a read is unavailable. */
 export function deriveAutoTopUpCard(
   facts: AutoTopUpCardFacts
 ): AutoTopUpCardState {
@@ -29,7 +28,6 @@ export interface AutoTopUpSectionFacts {
   canViewAutoTopUpMemberNotice: boolean
 }
 
-/** The card when `can_view_auto_top_up` is served true, else the member block when `can_view_auto_top_up_member_notice` is. */
 export function deriveAutoTopUpSection(
   facts: AutoTopUpSectionFacts
 ): AutoTopUpSection {
@@ -51,14 +49,12 @@ const PAUSED_PLAN_REASONS: ReadonlySet<AutoTopUpSetup['reason']> = new Set([
   'billing_paused'
 ])
 
-/** Auto top-up is hidden on every surface while setup is unavailable or frozen for a paused plan. */
 export function isAutoTopUpNotAvailable(setup: AutoTopUpSetup | null): boolean {
   if (setup === null) return false
   if (setup.state === 'unavailable') return true
   return setup.state === 'frozen' && PAUSED_PLAN_REASONS.has(setup.reason)
 }
 
-/** Platform Billing's Turn on block: served `auto_top_up_enabled` and `can_manage_auto_top_up`, and a served setup that is not Not available. */
 export function canSetUpAutoTopUp(facts: AutoTopUpSetupFacts): boolean {
   if (!facts.autoTopUpEnabled || !facts.canManageAutoTopUp) return false
   return facts.setup !== null && !isAutoTopUpNotAvailable(facts.setup)
@@ -74,7 +70,6 @@ export interface AutoTopUpOffViewFacts {
   savedPaymentMethodCount: number | null
 }
 
-/** An off card frozen for a missing default asks for a card when none is saved, else for a default. */
 export function autoTopUpOffView(
   facts: AutoTopUpOffViewFacts
 ): AutoTopUpOffView {

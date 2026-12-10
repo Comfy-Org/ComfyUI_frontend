@@ -53,13 +53,6 @@ type DeferredVerification = (
   signal?: AbortSignal
 ) => Promise<CandidateVerification>
 
-/**
- * On a developer-platform deployment (FE-2434) the editor's node catalog is
- * the deployment's Release, so a loader's model options there are models the
- * deployment has. Resolves those options for a loader input, or undefined
- * when the editor runs on Comfy Cloud, when that is not known yet, or once
- * `signal` aborts.
- */
 export type ReleaseModelOptions = (
   nodeType: string,
   widgetName: string,
@@ -91,24 +84,11 @@ function isComboWidget(widget: IBaseWidget): widget is IComboWidget {
   return widget.type === 'combo'
 }
 
-/**
- * Fills url/hash/directory onto a candidate from the node's embedded
- * `properties.models` metadata when the names match. The full pipeline
- * does this via enrichWithEmbeddedMetadata + graphData.models, but the
- * realtime single-node scan (paste, un-bypass) otherwise loses these
- * fields — making the Missing Model row's download/copy-url buttons
- * disappear after a bypass/un-bypass cycle.
- */
 function enrichCandidateFromNodeProperties(
   candidate: MissingModelCandidate,
   embeddedModels: readonly ModelFile[] | undefined
 ): MissingModelCandidate {
   if (!embeddedModels?.length) return candidate
-  // Require directory agreement when the candidate already has one —
-  // a single node can reference two models with the same name under
-  // different directories (e.g. a LoRA present in multiple folders);
-  // name-only matching would stamp the wrong url/hash onto the
-  // candidate. Mirrors the directory check in enrichWithEmbeddedMetadata.
   const match = embeddedModels.find(
     (m) =>
       m.name === candidate.name &&
@@ -145,9 +125,6 @@ type NodeWithEmbeddedModels = {
   }
 }
 
-// Full set of model file extensions used for scanning candidate widgets.
-// Intentionally broader than ALLOWED_SUFFIXES in missingModelDownload.ts,
-// which restricts which files are eligible for download.
 export const MODEL_FILE_EXTENSIONS = new Set([
   '.safetensors',
   '.ckpt',
@@ -164,13 +141,6 @@ export function isModelFileName(name: string): boolean {
   return Array.from(MODEL_FILE_EXTENSIONS).some((ext) => lower.endsWith(ext))
 }
 
-/**
- * Scan COMBO and asset widgets on configured graph nodes for model-like values.
- * Must be called after `graph.configure()` so widget name/value mappings are accurate.
- *
- * `isMissing` resolves immediately from static combo options and stays
- * `undefined` for asset-supported nodes and loading remote combos.
- */
 export function scanAllModelCandidates(
   rootGraph: LGraph,
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
@@ -197,7 +167,6 @@ export function scanAllModelCandidates(
   return candidates
 }
 
-/** Scan a single node's widgets for missing model candidates (OSS immediate resolution). */
 export function scanNodeModelCandidates(
   rootGraph: LGraph,
   node: LGraphNode,
@@ -326,12 +295,6 @@ function isComboScanTarget(
   return isComboWidget(target.definitionWidget)
 }
 
-/**
- * Verification then takes a model the deployment's Release lists for this
- * loader as present, whatever Cloud's model library holds. A model the
- * Release does not list, and every model on Comfy Cloud, falls through to
- * the library check.
- */
 function deferToReleaseOptions(
   candidate: MissingModelCandidate,
   target: ModelWidgetScanTarget,
@@ -498,7 +461,6 @@ function collectEmbeddedModels(
   allNodes: ReturnType<typeof flattenWorkflowNodes>,
   graphData: MissingModelWorkflowData
 ): DeclaredModelFile[] {
-  // Node entries only name a model; enrichment fills each field where present.
   const result: DeclaredModelFile[] = []
   const nodesById = new Map(allNodes.map((node) => [String(node.id), node]))
 

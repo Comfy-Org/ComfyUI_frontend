@@ -85,7 +85,6 @@ const MODAL_SORT: Record<GoldenSort, TemplateSortMode> = {
 
 const CLOUD_DISTRIBUTIONS = ['cloud']
 
-/** Localized templates keyed by the English category, which the sidebar keys come from. */
 export function buildCorpus(
   english: readonly IndexCategory[],
   localized: readonly IndexCategory[]
@@ -121,7 +120,6 @@ export function buildCorpus(
   })
 }
 
-/** The sidebar keys in the modal's order. */
 export function sidebarKeys(english: readonly IndexCategory[]): string[] {
   const basics = english
     .filter((category) => category.isEssential && category.templates.length)
@@ -202,7 +200,6 @@ function searched(
   )
 }
 
-/** The templates the modal lists for a query, in its order. */
 export function runGoldenQuery(
   corpus: CorpusTemplate[],
   filters: ReadonlyMap<string, TemplateCategoryFilter>,
@@ -242,7 +239,6 @@ function countBy(
   }))
 }
 
-/** Names in order plus facets, each counted with its own filter removed. */
 export function goldenAnswer(
   corpus: CorpusTemplate[],
   english: readonly IndexCategory[],

@@ -48,7 +48,7 @@ describe('BillingServerCode', () => {
     const failure: BillingFailure = {
       status: 'error',
       code: 'REQUEST_FAILED',
-      // @ts-expect-error only readBillingErrorCode mints a BillingServerCode
+      // @ts-expect-error
       serverCode: 'NO_PAYMENT_METHOD'
     }
 

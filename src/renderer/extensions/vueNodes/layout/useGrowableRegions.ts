@@ -21,7 +21,6 @@ interface GrowableRegions {
 export const growableRegionsKey: InjectionKey<GrowableRegions> =
   Symbol('growableRegions')
 
-/** A grid track at the user's height that collapses to its content minimum only while a region measures its floor. */
 export function userHeightTrack(height: number): string {
   return `minmax(min-content, min(var(${USER_HEIGHT_PROBE}, ${height}px), ${height}px))`
 }
@@ -159,7 +158,6 @@ interface TextFit {
   height: number
 }
 
-/** Sizes the growable regions inside the element matching `rootSelector`, each named by its widget or preview and holding the user's height in {@link useWidgetHeightStore}. */
 export function useGrowableRegions({
   regionId,
   resizeNode,
@@ -230,7 +228,6 @@ export function useGrowableRegions({
       : undefined
   }
 
-  /** Fits the node to its media and, when given, to the text of `textWidget`, in one resize. */
   function fitNode(
     nodeElement: HTMLElement,
     {

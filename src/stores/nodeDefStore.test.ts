@@ -143,7 +143,6 @@ describe('useNodeDefStore', () => {
 
   describe('filter application', () => {
     beforeEach(() => {
-      // Clear existing filters for isolated tests
       store.nodeDefFilters.splice(0)
     })
 
@@ -159,7 +158,6 @@ describe('useNodeDefStore', () => {
 
       store.updateNodeDefs([normalNode, deprecatedNode])
 
-      // Register filter that hides deprecated nodes
       store.registerNodeDefFilter({
         id: 'test.no-deprecated',
         name: 'Hide Deprecated',
@@ -194,7 +192,6 @@ describe('useNodeDefStore', () => {
 
       store.updateNodeDefs([node1, node2, node3, node4])
 
-      // Register filters
       store.registerNodeDefFilter({
         id: 'test.no-deprecated',
         name: 'Hide Deprecated',
@@ -207,7 +204,6 @@ describe('useNodeDefStore', () => {
         predicate: (node) => !node.experimental
       })
 
-      // Only node1 should be visible (not deprecated AND not experimental)
       expect(store.visibleNodeDefs).toHaveLength(1)
       expect(store.visibleNodeDefs[0].name).toBe('node1')
     })
@@ -236,11 +232,9 @@ describe('useNodeDefStore', () => {
         predicate: (node) => !node.deprecated
       }
 
-      // Add filter - node should be hidden
       store.registerNodeDefFilter(filter)
       expect(store.visibleNodeDefs).toHaveLength(0)
 
-      // Remove filter - node should be visible
       store.unregisterNodeDefFilter('test.no-deprecated')
       expect(store.visibleNodeDefs).toHaveLength(1)
     })
@@ -338,7 +332,7 @@ describe('useNodeDefStore', () => {
       const fakeSubgraphNode = createMockNodeDef({
         name: 'FakeSubgraph',
         category: 'subgraph',
-        python_module: 'custom_extension' // Different python_module
+        python_module: 'custom_extension'
       })
 
       store.updateNodeDefs([normalNode, fakeSubgraphNode])
@@ -394,10 +388,8 @@ describe('useNodeDefStore', () => {
 
       store.updateNodeDefs([normal, deprecated])
 
-      // visibleNodeDefs filters out deprecated by default
       expect(store.visibleNodeDefs).toHaveLength(1)
 
-      // allNodeDefsByName includes all
       expect(store.allNodeDefsByName).toHaveProperty('Normal')
       expect(store.allNodeDefsByName).toHaveProperty('Deprecated')
     })
@@ -516,7 +508,6 @@ describe('useNodeDefStore', () => {
     it('should perform single traversal for multiple filters', () => {
       let filterCallCount = 0
 
-      // Register multiple filters that count their calls
       for (let i = 0; i < 5; i++) {
         store.registerNodeDefFilter({
           id: `test.counter-${i}`,
@@ -533,10 +524,8 @@ describe('useNodeDefStore', () => {
       )
       store.updateNodeDefs(nodes)
 
-      // Force recomputation by accessing visibleNodeDefs
       expect(store.visibleNodeDefs).toBeDefined()
 
-      // Each node (10) should be checked by each filter (5 test + 2 core = 7 total)
       expect(filterCallCount).toBe(10 * 5)
     })
   })

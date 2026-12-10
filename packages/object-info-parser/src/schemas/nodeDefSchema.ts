@@ -36,7 +36,6 @@ export const zBaseInputOptions = z
     hidden: z.boolean().optional(),
     advanced: z.boolean().optional(),
     widgetType: z.string().optional(),
-    /** Backend-only properties. */
     rawLink: z.boolean().optional(),
     lazy: z.boolean().optional()
   })
@@ -46,7 +45,6 @@ const zNumericInputOptions = zBaseInputOptions.extend({
   min: z.number().optional(),
   max: z.number().optional(),
   step: z.number().optional(),
-  /** Note: Many node authors are using INT/FLOAT to pass list of INT/FLOAT. */
   default: z.union([z.number(), z.array(z.number())]).optional(),
   display: z.enum(['slider', 'number', 'knob', 'gradientslider']).optional()
 })
@@ -55,10 +53,6 @@ export const zIntInputOptions = zNumericInputOptions.extend({
   display: z
     .enum(['slider', 'number', 'knob', 'gradientslider', 'color'])
     .optional(),
-  /**
-   * If true, a linked widget will be added to the node to select the mode
-   * of `control_after_generate`.
-   */
   control_after_generate: z
     .union([z.boolean(), z.enum(CONTROL_OPTIONS)])
     .optional()
@@ -85,7 +79,6 @@ export const zStringInputOptions = zBaseInputOptions.extend({
   multiline: z.boolean().optional(),
   dynamicPrompts: z.boolean().optional(),
 
-  // Multiline-only fields
   defaultVal: z.string().optional(),
   placeholder: z.string().optional()
 })
@@ -104,11 +97,9 @@ export const zComboInputOptions = zBaseInputOptions.extend({
   animated_image_upload: z.boolean().optional(),
   options: z.array(zComboOption).optional(),
   remote: zRemoteWidgetConfig.optional(),
-  /** Whether the widget is a multi-select widget. */
   multi_select: zMultiSelectOption.optional()
 })
 
-/** The backend serialises `("IMAGE",)` as `["IMAGE"]`, so options may be absent. */
 function zInputSpecTuple<T extends z.ZodTypeAny, O extends z.ZodTypeAny>(
   type: T,
   options: O
@@ -126,10 +117,6 @@ const zStringInputSpec = zInputSpecTuple(
   z.literal('STRING'),
   zStringInputOptions
 )
-/**
- * Legacy combo syntax.
- * @deprecated Use `zComboInputSpecV2` instead.
- */
 const zComboInputSpec = zInputSpecTuple(
   z.array(zComboOption),
   zComboInputOptions
@@ -183,22 +170,10 @@ export function isMediaUploadComboInput(inputSpec: InputSpec): boolean {
   )
 }
 
-/**
- * Get the type of an input spec.
- *
- * @param inputSpec - The input spec to get the type of.
- * @returns The type of the input spec.
- */
 export function getInputSpecType(inputSpec: InputSpec): string {
   return isComboInputSpec(inputSpec) ? 'COMBO' : inputSpec[0]
 }
 
-/**
- * Get the combo options from a combo input spec.
- *
- * @param inputSpec - The input spec to get the combo options from.
- * @returns The combo options.
- */
 export function getComboSpecComboOptions(
   inputSpec: ComboInputSpec | ComboInputSpecV2
 ): (number | string)[] {
@@ -290,8 +265,6 @@ const zInputSpec = z.union([
 export const zComfyInputsSpec = z.object({
   required: z.record(z.string(), zInputSpec).optional(),
   optional: z.record(z.string(), zInputSpec).optional(),
-  // Frontend repo is not using it, but some custom nodes are using the
-  // hidden field to pass various values.
   hidden: z.record(z.string(), z.any()).optional()
 })
 
@@ -301,10 +274,6 @@ export const zComfyOutputTypesSpec = z.array(
   z.union([zComfyNodeDataType, zComfyComboOutput])
 )
 
-/**
- * Widget dependency with type information.
- * Provides strong type enforcement for JSONata evaluation context.
- */
 const zWidgetDependency = z.object({
   name: z.string(),
   type: z.string()
@@ -312,29 +281,12 @@ const zWidgetDependency = z.object({
 
 export type WidgetDependency = z.infer<typeof zWidgetDependency>
 
-/**
- * Schema for price badge depends_on field.
- * Specifies which widgets and inputs the pricing expression depends on.
- * Widgets must be specified as objects with name and type.
- */
 const zPriceBadgeDepends = z.object({
   widgets: z.array(zWidgetDependency).optional().default([]),
   inputs: z.array(z.string()).optional().default([]),
-  /**
-   * Autogrow input group names to track.
-   * For each group, the count of connected inputs will be available in the
-   * JSONata context as `g.<groupName>`.
-   * Example: `input_groups: ["reference_videos"]` makes `g.reference_videos`
-   * available with the count of connected inputs like `reference_videos.character1`, etc.
-   */
   input_groups: z.array(z.string()).optional().default([])
 })
 
-/**
- * Schema for price badge definition.
- * Used to calculate and display pricing information for API nodes.
- * The `expr` field contains a JSONata expression that returns a PricingResult.
- */
 export const zPriceBadge = z.object({
   engine: z.literal('jsonata').optional().default('jsonata'),
   depends_on: zPriceBadgeDepends
@@ -363,38 +315,12 @@ export const zComfyNodeDef = z.object({
   deprecated: z.boolean().optional(),
   experimental: z.boolean().optional(),
   dev_only: z.boolean().optional(),
-  /**
-   * Whether the node is an API node. Running API nodes requires login to
-   * Comfy Org account.
-   * https://docs.comfy.org/tutorials/api-nodes/overview
-   */
   api_node: z.boolean().optional(),
-  /**
-   * Specifies the order of inputs for each input category.
-   * Used to ensure consistent widget ordering regardless of JSON serialization.
-   * Keys are 'required', 'optional', etc., values are arrays of input names.
-   */
   input_order: z.record(z.string(), z.array(z.string())).optional(),
-  /**
-   * Alternative names for search. Useful for synonyms, abbreviations,
-   * or old names after renaming a node.
-   */
   search_aliases: z.array(z.string()).optional(),
-  /**
-   * Price badge definition for API nodes.
-   * Contains a JSONata expression to calculate pricing based on widget values
-   * and input connectivity.
-   */
   price_badge: zPriceBadge.optional(),
-  /** Category for the Essentials tab. If set, the node appears in Essentials. */
   essentials_category: z.string().optional(),
-  /** Whether the blueprint is a global/installed blueprint (not user-created). */
   isGlobal: z.boolean().optional(),
-  /**
-   * An optional ordered list of widget names to be used when migrating a
-   * workflow that lacks widgets_values_named. Only useful if the order of
-   * widgets is changed after the introduction of widgets_values_named.
-   */
   fallbackWidgetsValuesNames: z.array(z.string()).optional()
 })
 
@@ -404,7 +330,6 @@ export const zAutogrowOptions = z.object({
     input: zComfyInputsSpec,
     names: z.array(z.string()).optional(),
     max: z.number().optional(),
-    //Backend defines as mandatory with min 1, Frontend is more forgiving
     min: z.number().optional(),
     prefix: z.string().optional()
   })
@@ -424,13 +349,6 @@ export const zDynamicComboInputSpec = z.tuple([
   zDynamicComboBody
 ])
 
-/**
- * V2 object form of a DynamicCombo spec.
- *
- * `options` is deliberately left unvalidated here so that a single malformed
- * option does not discard its well-formed siblings. Consumers that need the
- * option bodies should validate each element with {@link zDynamicComboOption}.
- */
 export const zDynamicComboSpecV2 = zBaseInputOptions.extend({
   type: z.literal('COMFY_DYNAMICCOMBO_V3'),
   options: z.array(z.unknown())
@@ -445,13 +363,6 @@ export const zMatchTypeOptions = z.object({
   })
 })
 
-/**
- * Input types whose spec is a container or constraint rather than a concrete
- * slot type. Every surface that resolves, renders or rewrites node inputs has
- * to special-case these, so they are enumerated once here; keying a registry
- * on {@link DynamicControlType} makes a missing entry a type error rather than
- * a silent gap.
- */
 export const DYNAMIC_CONTROL_TYPES = [
   'COMFY_DYNAMICGROUP_V3',
   'COMFY_AUTOGROW_V3',
@@ -465,12 +376,10 @@ export function isDynamicControlType(type: string): type is DynamicControlType {
   return (DYNAMIC_CONTROL_TYPES as readonly string[]).includes(type)
 }
 
-// `/object_info`
 export type ComfyInputsSpec = z.infer<typeof zComfyInputsSpec>
 export type ComfyOutputTypesSpec = z.infer<typeof zComfyOutputTypesSpec>
 export type ComfyNodeDef = z.infer<typeof zComfyNodeDef>
 
-/** Full `/object_info` response: node definitions keyed by node type. */
 export type ObjectInfoResponse = Record<string, ComfyNodeDef>
 export type RemoteWidgetConfig = z.infer<typeof zRemoteWidgetConfig>
 

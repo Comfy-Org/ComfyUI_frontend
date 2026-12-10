@@ -11,7 +11,6 @@ import { trackSsoContinueClicked } from '@/platform/auth/sso/ssoTelemetry'
 import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
 import { useAuthStoreAccess } from '@/platform/auth/authStoreAccess'
 
-/** Signs out of Firebase and leaves for the refusing organization's SSO. */
 export function useContinueWithSso(context: () => SsoRequiredContext) {
   const router = useRouter()
   const authStore = useAuthStoreAccess()
@@ -19,7 +18,6 @@ export function useContinueWithSso(context: () => SsoRequiredContext) {
   const knownEmail = computed(() => context().email ?? authStore.userEmail)
   const leaving = ref(false)
 
-  /** The SSO start URL, or undefined when the sign-in page must ask for an email. */
   function ssoDestination(): string | undefined {
     const { returnTo, organizationId } = context()
     const back = {

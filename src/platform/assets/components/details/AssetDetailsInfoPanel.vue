@@ -161,7 +161,6 @@ const {
 } = defineProps<{
   asset: AssetItem
   canDelete?: boolean
-  /** The size of the image as the viewer loaded it, used when the asset record has none. */
   loadedImageSize?: ImageDimensions
 }>()
 

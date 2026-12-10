@@ -6,7 +6,6 @@ const SESSION_ENDED_CODES: ReadonlySet<BillingErrorCode> = new Set([
   'SUPERSEDED'
 ])
 
-/** Reports a failed saved payment methods read, except when the session ended or moved on under it. */
 export function reportSavedPaymentMethodsReadFailure(
   code: BillingErrorCode,
   errorType: string

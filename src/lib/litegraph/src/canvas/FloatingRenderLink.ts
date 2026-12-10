@@ -30,12 +30,7 @@ import type { RenderLink } from './RenderLink'
 /**
  * Represents a floating link that is currently being dragged from one slot to another.
  *
- * This is a heavier, but short-lived convenience data structure. All refs to FloatingRenderLinks should be discarded on drop.
- * @remarks
- * At time of writing, Litegraph is using several different styles and methods to handle link dragging.
- *
- * Once the library has undergone more substantial changes to the way links are managed,
- * many properties of this class will be superfluous and removable.
+ * All refs to FloatingRenderLinks should be discarded on drop.
  */
 export class FloatingRenderLink implements RenderLink {
   readonly node: LGraphNode
@@ -71,7 +66,6 @@ export class FloatingRenderLink implements RenderLink {
     } = link
 
     if (outputNodeId !== UNASSIGNED_NODE_ID) {
-      // Output connected
       const outputNode = network.getNodeById(outputNodeId) ?? undefined
       if (!outputNode)
         throw new Error(
@@ -90,7 +84,6 @@ export class FloatingRenderLink implements RenderLink {
       this.outputIndex = outputIndex
       this.outputPos = outputNode.getOutputPos(outputIndex)
 
-      // RenderLink props
       this.node = outputNode
       this.fromSlot = outputSlot
       this.fromPos = fromReroute.pos
@@ -98,7 +91,6 @@ export class FloatingRenderLink implements RenderLink {
       this.dragDirection = LinkDirection.RIGHT
       this.fromSlotIndex = outputIndex
     } else {
-      // Input connected
       const inputNode = network.getNodeById(inputNodeId) ?? undefined
       if (!inputNode)
         throw new Error(
@@ -117,7 +109,6 @@ export class FloatingRenderLink implements RenderLink {
       this.inputIndex = inputIndex
       this.inputPos = inputNode.getInputPos(inputIndex)
 
-      // RenderLink props
       this.node = inputNode
       this.fromSlot = inputSlot
       this.fromDirection = LinkDirection.RIGHT
@@ -152,8 +143,6 @@ export class FloatingRenderLink implements RenderLink {
     input: INodeInputSlot,
     _events?: CustomEventTarget<LinkConnectorEventMap>
   ): void {
-    // Disconnect before re-targeting, or the floating link would be
-    // caught (and removed) by the target slot's floating-link cleanup.
     node.disconnectInput(node.inputs.indexOf(input))
 
     const floatingLink = this.link

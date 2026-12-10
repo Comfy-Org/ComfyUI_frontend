@@ -92,8 +92,6 @@ describe('assertWidgetAssetPickerGate', () => {
   })
 
   it('rejects a Cloud build whose gate folded to a static false', () => {
-    // Pins that the deliberately weak cloud leg is not vacuous: it rejects a
-    // constant of the wrong polarity, it does not accept any constant at all.
     expect(() =>
       assertWidgetAssetPickerGate(
         ['function isWidgetAssetPickerEnabled() {\n  return false;\n}'],
@@ -137,13 +135,6 @@ describe('assertWidgetAssetPickerGate', () => {
   })
 
   it('does not desync the brace counter on a brace inside a string literal', () => {
-    // The gate body contains an unbalanced `{` inside a string. A
-    // string-unaware brace counter would count that stray `{` as real,
-    // never return to depth 0 within this gate's own body, and run off the
-    // end of the chunk - so `assetApiGates` would report "found 0" instead
-    // of correctly extracting the one real gate below (which is then
-    // rejected on its own merits, for having an extra statement, not for
-    // failing to be found at all).
     expect(() =>
       assertWidgetAssetPickerGate(
         [
@@ -229,9 +220,6 @@ describe('assertNoTestFixtures', () => {
   })
 
   it('accepts a production chunk that merely mentions a path marker in text', () => {
-    // A path marker is only meaningful as a module path (a sourcemap
-    // `sources` entry). A comment or string in bundled production source that
-    // happens to contain the same substring must not fail the build.
     expect(() =>
       assertNoTestFixtures([
         '// see browser_tests/fixtures/ for the fixture format'

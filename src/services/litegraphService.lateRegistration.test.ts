@@ -14,26 +14,6 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
-/**
- * Characterises what happens when a node definition is registered while a
- * workflow is already open — the "user installs an extension mid-session"
- * case. The registration path under test is the one the app actually uses:
- * `app.registerNodeDef` delegates straight to
- * `useLitegraphService().registerNodeDef`, which builds the `ComfyNode` class
- * from the definition and hands it to `LiteGraph.registerNodeType`. Testing
- * `LiteGraph.registerNodeType` alone would exercise the registry mutation but
- * none of the slot/widget construction that makes the "and then a node of it
- * serialises correctly" half meaningful.
- *
- * The load-bearing half is what registration must *not* do. Registration adds
- * a type to a global registry; it has no business touching entities that
- * already exist. A late registration pass that re-registered or re-synced the
- * open graph would be invisible to a type-level check and would corrupt
- * exactly the ownership this migration is establishing.
- *
- * Program context: invariant I2 (no silent authority split); QA-11.
- */
-
 const GRAPH_ID = '44444444-4444-4444-8444-444444444444'
 const INSTALLED = 'TestAlreadyInstalled'
 const LATE = 'TestInstalledMidSession'
@@ -73,11 +53,6 @@ function serialisedNode(id: number, type: string): ISerialisedNode {
   }
 }
 
-/**
- * Two nodes of a type that is registered before the load, and one of a type
- * that is not registered until afterwards. The third node is what makes this a
- * mid-session install rather than a bare registry mutation.
- */
 const workflow = (): SerialisableGraph => ({
   id: GRAPH_ID,
   version: 1,
@@ -101,11 +76,6 @@ const workflow = (): SerialisableGraph => ({
   extra: {}
 })
 
-/**
- * A graph loaded and populated the way the app leaves it: `LGraph.add` (via
- * `configure`) attaches each node to the layout and shell stores, so the
- * layout entities the registration must not disturb actually exist.
- */
 function loadedSession() {
   const graph = new LGraph()
   graph.configure(workflow())
@@ -116,10 +86,6 @@ function installLateDefinition() {
   return useLitegraphService().registerNodeDef(LATE, nodeDef(LATE))
 }
 
-/**
- * Layout operations emitted while `action` runs. `onChange` notifications are
- * deferred to a microtask, so flush before unsubscribing.
- */
 async function operationsAddedBy(
   action: () => void | Promise<void>
 ): Promise<LayoutOperation[]> {
@@ -136,7 +102,6 @@ async function operationsAddedBy(
   return operations
 }
 
-/** Per-node layout entities plus the store-wide count, as a comparable snapshot. */
 function layoutEntities(graph: LGraph) {
   return {
     nodeCount: layoutStore.nodeCount,
@@ -177,8 +142,6 @@ describe('registering a node definition while a graph is already loaded', () => 
   it('creates no layout entity operations', async () => {
     const graph = loadedSession()
 
-    // Control: the change channel is live and wired to this graph's entities,
-    // so an empty diff below is an observation rather than a dead channel.
     const control = await operationsAddedBy(() => {
       graph.nodes[0].pos = [500, 500]
     })
@@ -259,9 +222,6 @@ describe('a node whose type was unknown when the graph loaded', () => {
     const graph = loadedSession()
     const unknown = graph.getNodeById(toNodeId(3))
 
-    // Not dropped: `configure` substitutes a bare LGraphNode carrying the
-    // original serialisation, so saving the workflow cannot silently discard a
-    // node belonging to an extension the user has not installed yet.
     expect(unknown).toBeDefined()
     expect(unknown!.constructor).toBe(LGraphNode)
     expect(unknown!.has_errors).toBe(true)

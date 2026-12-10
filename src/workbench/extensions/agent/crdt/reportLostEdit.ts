@@ -5,7 +5,6 @@ import { api } from '@/scripts/api'
 
 import { recordDevEvent } from './crdtLog'
 
-/** Which caller invoked `OpSender.abortIfUnbound`: a refused resubscribe, or a tab-switch retarget. */
 export type UnboundAbortReason = 'subscribe_refused' | 'retarget'
 
 type LostEditKind =
@@ -34,7 +33,6 @@ export function reportLostEdit(
     ownerRootGraphId?: string | null
     ownerResolved?: boolean
     intentGraphRegistered?: boolean
-    /** Which caller drove the `'unbound'` code. Undefined for every other code. */
     reason?: UnboundAbortReason
   },
   { shouldReport = true }: { shouldReport?: boolean } = {}

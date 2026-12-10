@@ -297,7 +297,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     if (sendsNow('filters')) trackFilterChange(currentFilters())
   }, 500)
 
-  /** Reports a catalog answer with the inputs that produced it and its own counts. */
   function reportCatalogAnswer(answer: CatalogAnswer) {
     if (answer.searchChanged)
       trackSearchQuery('templates', answer.q, answer.total)
@@ -309,13 +308,11 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     if (isActive(filters)) trackFilterChange(filters)
   }
 
-  /** Holds inputs the catalog never answered until the local list can count them. */
   function holdUnanswered(pending: { searchChanged: boolean }) {
     held.search ||= pending.searchChanged
     held.filters = true
   }
 
-  /** Sends the held inputs with the local counts. */
   function flushHeld() {
     const { search, filters } = held
     held.search = false

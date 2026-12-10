@@ -1,12 +1,9 @@
-// Using a template string for this is resulting in complex type workarounds. No current benefit beyond dev reading.
 import type { UUID } from '@comfyorg/graph-model/uuid'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 export type { UUID } from '@comfyorg/graph-model/uuid'
 
-/** Pre-allocated storage for uuid random values. */
 const randomStorage = new Uint32Array(31)
 
-/** Thrown by {@link createUuidv4} when no Web Crypto implementation is available. */
 export class UuidGenerationError extends Error {
   constructor(message: string) {
     super(message)
@@ -19,15 +16,8 @@ function getWebCrypto(): Crypto | undefined {
 }
 
 /**
- * Creates a UUIDv4 string.
- * @returns A new UUIDv4 string
  * @throws {UuidGenerationError} When neither {@link crypto.randomUUID} nor
  * {@link crypto.getRandomValues} is available.
- * @remarks
- * Original implementation from https://gist.github.com/jed/982883?permalink_comment_id=852670#gistcomment-852670
- *
- * Prefers the {@link crypto.randomUUID} method if available, falling back to
- * {@link crypto.getRandomValues} for insecure contexts.
  */
 export function createUuidv4(): UUID {
   const webCrypto = getWebCrypto()
@@ -47,7 +37,6 @@ export function createUuidv4(): UUID {
   throw new UuidGenerationError('Web Crypto is required to generate a UUID')
 }
 
-/** Ensures an entity has a stable, non-zero UUID and returns it. */
 export function ensureNonZeroUuid(entity: { id: UUID }): UUID {
   if (entity.id === zeroUuid) entity.id = createUuidv4()
   return entity.id

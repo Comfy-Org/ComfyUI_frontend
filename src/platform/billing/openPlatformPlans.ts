@@ -32,7 +32,6 @@ function refreshOnReturn(): void {
   stopReturnRefresh = registerRefreshOnReturn(refreshAfterPlans)
 }
 
-/** The platform Plans page for the active workspace, for a link the user follows, and what to run when they follow it. */
 export function platformPlansLink(): { href: string; onFollow: () => void } {
   const correlationId = createJourneyId()
   return {
@@ -44,7 +43,6 @@ export function platformPlansLink(): { href: string; onFollow: () => void } {
   }
 }
 
-/** Opens the platform Plans page for the active workspace in a new tab, as Manage does, and re-reads billing on return; `false` when the browser blocked it. */
 export function openPlatformPlans(): boolean {
   const { href, onFollow } = platformPlansLink()
   if (!openBillingUrl(href)) return false
@@ -52,7 +50,6 @@ export function openPlatformPlans(): boolean {
   return true
 }
 
-/** Leaves the app for the platform Plans page of the active workspace in this tab, and re-reads billing if a back navigation restores this page. */
 export function navigateToPlatformPlans(): void {
   const correlationId = createJourneyId()
   trackHandoff(correlationId)

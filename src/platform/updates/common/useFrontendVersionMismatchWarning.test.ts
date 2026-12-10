@@ -49,7 +49,6 @@ describe('useFrontendVersionMismatchWarning', () => {
   it('should not show warning when there is no version mismatch', () => {
     const versionStore = useVersionCompatibilityStore()
 
-    // Mock no version mismatch
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockReturnValue(false)
 
     mountVersionWarning()
@@ -61,7 +60,6 @@ describe('useFrontendVersionMismatchWarning', () => {
     const versionStore = useVersionCompatibilityStore()
     const dismissWarningSpy = vi.spyOn(versionStore, 'dismissWarning')
 
-    // Mock version mismatch
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockReturnValue(true)
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
@@ -71,7 +69,6 @@ describe('useFrontendVersionMismatchWarning', () => {
 
     mountVersionWarning({ immediate: true })
 
-    // For immediate: true, the watcher should fire immediately in onMounted
     await nextTick()
 
     expect(useToast().warning).toHaveBeenCalledWith(
@@ -82,14 +79,12 @@ describe('useFrontendVersionMismatchWarning', () => {
         )
       }
     )
-    // Should automatically dismiss the warning
     expect(dismissWarningSpy).toHaveBeenCalled()
   })
 
   it('should not show warning immediately when immediate option is false', async () => {
     const versionStore = useVersionCompatibilityStore()
 
-    // Mock version mismatch
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockReturnValue(true)
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
@@ -100,10 +95,8 @@ describe('useFrontendVersionMismatchWarning', () => {
     const result = mountVersionWarning({ immediate: false })
     await nextTick()
 
-    // Should not show automatically
     expect(useToast().toasts).toEqual([])
 
-    // But should show when called manually
     result.showWarning()
     expect(useToast().warning).toHaveBeenCalledOnce()
   })
@@ -171,12 +164,10 @@ describe('useFrontendVersionMismatchWarning', () => {
 
     const { showWarning } = mountVersionWarning()
 
-    // Call showWarning multiple times
     showWarning()
     showWarning()
     showWarning()
 
-    // Should only have been called once
     expect(useToast().warning).toHaveBeenCalledTimes(1)
   })
 

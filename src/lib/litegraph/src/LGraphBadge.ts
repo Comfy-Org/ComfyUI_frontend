@@ -104,7 +104,6 @@ export class LGraphBadge {
 
     this._boundingRect.splice(0, 4, x, y, badgeWidth, this.height)
 
-    // Draw badge background
     ctx.fillStyle = this.bgColor
     ctx.beginPath()
     ctx.roundRect(x + badgeX, y, badgeWidth, this.height, this.cornerRadius)
@@ -113,14 +112,12 @@ export class LGraphBadge {
     let drawX = x + badgeX + this.padding
     const centerY = y + this.height / 2
 
-    // Draw icon if present
     if (this.icon) {
       this.icon.draw(ctx, drawX, centerY)
       const iconWidth = this.icon.image ? this.icon.size : this.icon.fontSize
       drawX += iconWidth + this.padding / 2 + 4
     }
 
-    // Draw badge text
     if (this.text) {
       ctx.fillStyle = this.fgColor
       ctx.textAlign = 'left'

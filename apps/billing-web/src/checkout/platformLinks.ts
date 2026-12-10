@@ -14,7 +14,6 @@ function platformLink(
   return url.href
 }
 
-/** Platform's Plans page in the billed workspace, on the Team tab and stop when the link asked for a team plan. */
 export function platformPlansUrl(
   arrival: PlansArrival | undefined,
   workspaceId: string | undefined,
@@ -28,7 +27,6 @@ export function platformPlansUrl(
   })
 }
 
-/** Platform's Billing page in the billed workspace. */
 export function platformBillingUrl(workspaceId: string | undefined): string {
   return platformLink('/settings/billing', { workspace: workspaceId })
 }

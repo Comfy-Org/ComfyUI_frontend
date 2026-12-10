@@ -12,21 +12,6 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { UUID } from '@/utils/uuid'
 
-/**
- * Regression guard for the GLSL live preview breaking on *promoted* subgraph
- * widget edits (QA 2026-07-20, Terry Jia; fixed by #13875).
- *
- * Under ADR-SUBGRAPH-PROMOTION-0009 link-only promotion, a promoted proxy widget's live value is
- * stored at the host widget key (`hostWidgetId`), while the uniform source is
- * still discovered from the interior source node. `useGLSLUniforms` must read
- * the host key so edits to the promoted curve/range proxy reach the renderer.
- *
- * #13875's own tests only prove `extractUniformSources` populates
- * `hostWidgetId`; nothing pins the *read* side (`collectValues` / `curveValues`
- * preferring `hostWidgetId`). This test closes that seam: without the read-side
- * fix the composable returns the stale interior value.
- */
-
 const GRAPH_ID: UUID = '3f8e2a1c-0b47-4d96-8a5e-1c2d3e4f5a6b'
 const INTERIOR_NODE_ID = toNodeId('10')
 const HOST_NODE_ID = toNodeId('99')

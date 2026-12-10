@@ -13,9 +13,6 @@ import {
   useAgentCrdtFollower
 } from './useAgentCrdtFollower'
 
-// The frame the sender actually put on the wire, narrowed the same way a
-// real host would (`parseWireOps`) instead of casting `JSON.parse`'s
-// `unknown` straight to a shape this test just asserts is there.
 function sentOp(raw: string): { type: unknown; op_id: string } {
   const frame: unknown = JSON.parse(raw)
   const { type, data } =
@@ -34,10 +31,6 @@ function sentOp(raw: string): { type: unknown; op_id: string } {
 
 const WORKFLOW_ID = 'wf-1'
 
-// The verdict the doc host returns for a frontend-only node (Note, a Get/Set
-// node from a custom-node pack) or a blueprint host with a promoted widget:
-// the class is absent from the pinned catalog, so its named widget values
-// cannot be projected and the add is rejected.
 it('surfaces a human add_node the doc host rejected instead of swallowing the result', async () => {
   const agentSocket = createFakeAgentSocket()
   const { send } = agentSocket
@@ -85,8 +78,6 @@ it('surfaces a human add_node the doc host rejected instead of swallowing the re
       }
     }
   ])
-  // opCoalescer defers the flush to a microtask, so the frame is not on the
-  // mock until the queue drains.
   await vi.waitFor(() => expect(send.mock.calls.length).toBeGreaterThan(1))
   const { type, op_id } = sentOp(send.mock.calls[1][0])
   expect(type).toBe('doc_ops')

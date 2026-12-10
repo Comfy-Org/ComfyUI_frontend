@@ -5,15 +5,6 @@ import type { MaybeRefOrGetter } from 'vue'
 import { useExecutionStore } from '@/stores/executionStore'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
-/**
- * Composable for managing execution state of Vue-based nodes
- *
- * Provides reactive access to execution state and progress for a specific node
- * by injecting execution data from the parent GraphCanvas provider.
- *
- * @param nodeLocatorIdMaybe - Locator ID (root or subgraph scoped) of the node to track
- * @returns Object containing reactive execution state and progress
- */
 export const useNodeExecutionState = (
   nodeLocatorIdMaybe: MaybeRefOrGetter<NodeLocatorId | undefined>
 ) => {

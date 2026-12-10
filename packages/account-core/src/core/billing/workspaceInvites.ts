@@ -1,9 +1,3 @@
-/**
- * The workspace's pending invites, over the same session transport the
- * billing commands use, so a host that checks out a team plan can invite the
- * team without a second client. The workspace is the one the transport's
- * token was minted for.
- */
 import {
   zCreateWorkspaceInviteResponse,
   zListInvitesResponse

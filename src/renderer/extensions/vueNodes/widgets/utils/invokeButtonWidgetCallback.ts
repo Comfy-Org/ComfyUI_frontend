@@ -12,7 +12,6 @@ function toCanvasPointerEvent(
   return click
 }
 
-/** Calls a button widget's callback with the arguments a canvas click passes: value, canvas, node, graph position, and event. */
 export function invokeButtonWidgetCallback(
   widget: IBaseWidget,
   node: LGraphNode,

@@ -12,29 +12,6 @@ import { loadApplicableAutogrowCases } from '@e2e/fixtures/customNode/manifest'
 import { customNodeSuiteSettings } from '@e2e/fixtures/utils/customNodeSuite'
 import { errorSurfaces } from '@e2e/fixtures/utils/errorSurfaces'
 
-// Dynamic-input (autogrow) tier: packs whose JS adds an input slot when the
-// last one is connected and removes trailing empties on disconnect. That
-// behavior lives in pack JS (onConnectionsChange overrides), NOT in
-// /object_info - the def declares only the initial slot, so the mount and
-// connectivity tiers are structurally blind to it. This tier asserts the
-// BEHAVIOR: connect -> the node grows; disconnect -> it shrinks back.
-//
-// Both connect paths run on purpose: the drag path and the programmatic
-// path go through different frontend pipelines (pointer -> hit-test ->
-// LinkConnector vs a direct node.connect), and Impact's handler inspects
-// `new Error().stack` (on its disconnect/removal branch), so the two paths
-// can break independently. Both renderers run because a Vue reactivity gap
-// can grow the graph-side array without rendering the new slot row.
-//
-// One curated node per mechanism: every Impact autogrow node shares one
-// onConnectionsChange block, so a second node of the same mechanism adds
-// runtime, not detection. ImpactMakeImageList is the IMAGE-typed member,
-// wireable from the model-free EmptyImage.
-//
-// Disconnect runs single-path (programmatic disconnectInput) on purpose: the
-// pack contract under test fires on the disconnect EVENT regardless of how
-// the link was severed, and the suite has no generic drag-detach vocabulary
-// (drag-detach pointer mechanics are core-interaction territory).
 const applicableAutogrowCases = loadApplicableAutogrowCases()
 
 const target = new LocalDesktopTarget()
@@ -109,13 +86,8 @@ for (const { autogrowCase } of applicableAutogrowCases) {
             await comfyPage.nextFrame()
             const consumerId = String(consumer.id)
 
-            // The DOM baseline below is a one-shot census, so the Vue nodes
-            // must be MOUNTED first or it captures a mid-mount undercount and
-            // the +1 growth poll chases a wrong absolute target.
             if (vueNodesEnabled) {
               await expect(comfyPage.vueNodes.nodes).toHaveCount(2)
-              // Input 0 exists for every autogrow case; one visible dot proves
-              // the slot rows mounted, so the census below reads settled DOM.
               await expect(
                 comfyPage.vueNodes.getInputSlotConnectionDot(consumerId, 0),
                 `${context}: consumer slot dots mounted before baseline`
@@ -179,10 +151,6 @@ for (const { autogrowCase } of applicableAutogrowCases) {
             }
             await comfyPage.nextFrame()
 
-            // The link itself must land on the LAST input: stricter than the
-            // handler needs (it grows on any connect), but a drag that falls
-            // back to an earlier slot is a hit-test regression this tier
-            // should surface, not silently absorb.
             await expect
               .poll(
                 () =>
@@ -199,7 +167,6 @@ for (const { autogrowCase } of applicableAutogrowCases) {
               )
               .toBe(true)
 
-            // The behavior under test: the pack's JS appends a fresh input.
             await expect
               .poll(
                 async () =>
@@ -208,9 +175,6 @@ for (const { autogrowCase } of applicableAutogrowCases) {
               )
               .toBe(before.inputCount + 1)
 
-            // Rendered growth: the new input must also EXIST as a slot row.
-            // Graph-side growth without a rendered row is the Vue reactivity
-            // gap the CombineRegionalPrompts incident exposed.
             if (vueNodesEnabled)
               await expect
                 .poll(
@@ -241,9 +205,6 @@ for (const { autogrowCase } of applicableAutogrowCases) {
               )
               .toBe(before.inputCount)
 
-            // Symmetric rendered-shrink assert: the reactivity gap applies to
-            // slot removal too - a stale rendered row after disconnect would
-            // otherwise pass.
             if (vueNodesEnabled)
               await expect
                 .poll(

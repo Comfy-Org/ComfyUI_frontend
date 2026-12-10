@@ -153,8 +153,6 @@ describe('SplatModelAdapter', () => {
       expect(bounds).toBeInstanceOf(THREE.Box3)
       expect(splatMeshSpies.getBoundingBox).toHaveBeenCalledWith(false)
       expect(splatMeshSpies.updateWorldMatrix).toHaveBeenCalledWith(true, false)
-      // Local bbox was [-1,-1,-1]→[1,1,1]; world matrix translates by +10 X
-      // (with the splat's quaternion applied to the inner mesh).
       expect(bounds!.min.x).toBeCloseTo(9)
       expect(bounds!.max.x).toBeCloseTo(11)
     })

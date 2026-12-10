@@ -33,7 +33,6 @@ interface AgentAttachmentsOptions {
   userId: () => string | undefined
 }
 
-/** Stages files and asset cards into the Agent composer draft. */
 export function useAgentAttachments({
   uploadImage,
   draftScope,

@@ -13,10 +13,6 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { api } from '@/scripts/api'
 import { installErrorNodeWidgets } from '@/scripts/errorNodeWidgets'
 
-/**
- * Registers the core extensions, then loads the custom node scripts the backend serves.
- * Late custom nodes stop turning on when `signal` aborts.
- */
 export async function loadExtensions(
   signal: AbortSignal = new AbortController().signal
 ) {

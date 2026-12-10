@@ -15,17 +15,11 @@ export class TextWidget
     this.value = extensionValue(widget.value)?.toString() ?? ''
   }
 
-  /**
-   * Draws the widget
-   * @param ctx The canvas context
-   * @param options The options for drawing the widget
-   */
   override drawWidget(
     ctx: CanvasRenderingContext2D,
     options: DrawWidgetOptions
   ) {
     const { width, showText = true } = options
-    // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx
 
     this.drawWidgetShape(ctx, options)
@@ -34,12 +28,10 @@ export class TextWidget
       this.drawTruncatingText({ ctx, width, leftPadding: 0, rightPadding: 0 })
     }
 
-    // Restore original context attributes
     Object.assign(ctx, { textAlign, strokeStyle, fillStyle })
   }
 
   override onClick({ e, node, canvas }: WidgetEventOptions) {
-    // Show prompt dialog for text input
     canvas.prompt(
       'Value',
       this.value,

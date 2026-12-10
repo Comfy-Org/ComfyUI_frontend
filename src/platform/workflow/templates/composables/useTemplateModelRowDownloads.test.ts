@@ -262,7 +262,6 @@ describe('useTemplateModelRowDownloads', () => {
       progress: 0.75,
       status: 'paused'
     })
-    // Without byte counters the host's own figure is the only one there is.
     expect(downloads.stateFor(active)).toEqual({
       status: 'downloading',
       attempt: 1,
@@ -536,7 +535,6 @@ describe('useTemplateModelRowDownloads', () => {
     downloads.request(initial)
     emitDesktop(tick(initial, 'job-first'))
 
-    // The row is keyed by filename, so the replacement reuses the identity.
     downloads.request(replacement)
     emitDesktop(tick(replacement, 'job-second'))
 
@@ -575,8 +573,6 @@ describe('useTemplateModelRowDownloads', () => {
     downloads.request(request)
     emitDesktop(tick('job-2', 'downloading'))
 
-    // Stamped with attempt 2 because the stamp is read from the row, so only
-    // the job id can reject it.
     emitDesktop(tick('job-1', 'cancelled'))
     expect(downloads.stateFor(request)).toMatchObject({
       status: 'downloading',
@@ -622,7 +618,6 @@ describe('useTemplateModelRowDownloads', () => {
       expect(downloads.stateFor(request)).toMatchObject({ status: 'failed' })
     )
 
-    // The host joins the running transfer, so the retry reuses its job id.
     downloads.request(request)
     emitDesktop(tick('downloading'))
     emitDesktop(tick('completed'))
@@ -655,7 +650,6 @@ describe('useTemplateModelRowDownloads', () => {
     emitDesktop(tick('job-1', 'error'))
     downloads.request(request)
 
-    // An ended job can still report after a retry starts.
     emitDesktop(tick('job-1', 'downloading'))
     emitDesktop(tick('job-2', 'downloading'))
     emitDesktop(tick('job-1', 'error'))
@@ -737,10 +731,8 @@ describe('useTemplateModelRowDownloads', () => {
     const { downloads, stopDesktop, stopLegacy } = createDownloadHarness({
       dispatchDownload: () => pendingHostRequest('electron')
     })
-    // The legacy observer only exists once a legacy dispatch subscribes it.
     downloads.request(model('dispose.safetensors'))
 
-    // A successful open runs both onClose() and onBeforeUnmount().
     downloads.dispose()
     downloads.dispose()
 

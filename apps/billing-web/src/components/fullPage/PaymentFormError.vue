@@ -4,11 +4,6 @@ import { useI18n } from 'vue-i18n'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 
-/**
- * `column` is the element down with no saved method to fall back on,
- * `element` the element down beside live saved methods, `saved` the saved
- * methods down beside a live element.
- */
 const { rail = 'column' } = defineProps<{
   rail?: 'column' | 'element' | 'saved'
 }>()

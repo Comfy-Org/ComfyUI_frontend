@@ -196,7 +196,6 @@ export function supervise(dataDir: string) {
     },
     watch: (child: ChildProcess) => {
       children.push(child)
-      // Every watched child is a service; leaving on its own is a failure even at 0.
       child.once('exit', (code) => requestExit(code === 0 ? 1 : (code ?? 1)))
       child.once('error', () => requestExit(1))
     }

@@ -12,7 +12,6 @@ export type WebSessionBillingEvent = {
     }
   | {
       stage: 'established'
-      /** `interactive` once the customer signed in on billing web itself; `restored` when a session was already there. */
       origin: 'restored' | 'interactive'
       mode: WebSessionMode
     }

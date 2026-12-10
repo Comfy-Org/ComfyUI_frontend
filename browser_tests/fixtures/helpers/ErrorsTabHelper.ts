@@ -6,7 +6,6 @@ import type { WorkflowOverrides } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 
-/** Dismiss the error overlay (the floating dialog with the dismiss button). */
 export async function dismissErrorOverlay(comfyPage: ComfyPage): Promise<void> {
   const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
   await expect(overlay).toBeVisible()
@@ -28,7 +27,6 @@ export async function loadWorkflowAndOpenErrorsTab(
   await expect(errorOverlay).toBeHidden()
 }
 
-/** Queue a workflow that fails at runtime and open its Errors tab. */
 export async function queueWorkflowAndOpenExecutionErrors(
   comfyPage: ComfyPage,
   workflow = 'nodes/execution_error'
@@ -96,11 +94,6 @@ export async function expectNoErrorUiAfterVerification(
     })
 }
 
-/**
- * Remove the fake model file from the backend so it is detected as missing.
- * Fixture URLs (e.g. http://localhost:8188/...) are not actually downloaded
- * during tests — they only serve as metadata for the missing model UI.
- */
 export async function cleanupFakeModel(comfyPage: ComfyPage) {
   await expect
     .poll(() =>

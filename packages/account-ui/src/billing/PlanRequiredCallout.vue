@@ -54,13 +54,10 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import CheckoutButton from './checkout/CheckoutButton.vue'
 
-/** A plan-required warning: the requirement first, then what credits don't do. */
 export interface PlanRequiredNote {
   readonly title: string
   readonly body: string
-  /** Label for the Choose a plan button; omitted when the user can't pick one here. */
   readonly action?: string
-  /** Where Choose a plan goes when it is a link; without one it is a button that only emits. */
   readonly href?: string
 }
 

@@ -15,12 +15,10 @@ const paymentPortalRequest = shallowRef<Promise<BillingPortalOutcome> | null>(
   null
 )
 
-/** Whether the server refused top-up because a subscription payment is past due. */
 export function isTopUpDeniedPastDue(denial: string | undefined): boolean {
   return denial === 'payment_past_due'
 }
 
-/** Opens the Update payment dialog, offering the portal only with `can_manage_billing`. */
 export function usePaymentRecoveryDialog() {
   const { manageSubscription } = useBillingContext()
   const {
@@ -77,7 +75,6 @@ export function usePaymentRecoveryDialog() {
     return outcome
   }
 
-  /** Opens the billing portal once at a time; the dialog closes only when the portal opened. */
   function updatePayment(): Promise<BillingPortalOutcome> {
     paymentPortalRequest.value ??= openPaymentPortal().finally(() => {
       paymentPortalRequest.value = null
@@ -90,7 +87,6 @@ export function usePaymentRecoveryDialog() {
     if (outcome.ok) onPortalOpened?.()
   }
 
-  /** `onPortalOpened` runs each time the billing portal opens from this dialog. */
   function showPaymentRecoveryDialog(onPortalOpened?: () => void) {
     return dialogService.showLayoutDialog({
       key: DIALOG_KEY,

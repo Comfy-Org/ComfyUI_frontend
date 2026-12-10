@@ -132,10 +132,8 @@ describe('resolveCheckoutJourney', () => {
   })
 
   it.for([
-    // Infinity survives JSON.parse and makes every expiry comparison false.
     { field: 'started_at_ms', value: 1e400 },
     { field: 'entered_at', value: 'not-a-timestamp' },
-    // The billing entry link carries the id as its `correlation_id`.
     { field: 'journey_id', value: 'journey/../1' }
   ])(
     'discards a persisted record with an invalid $field',
@@ -167,7 +165,6 @@ describe('resolveCheckoutJourney', () => {
 
     clearCheckoutJourney()
 
-    // The record is still persisted, but this session ended it.
     expect(sessionStorage.getItem(STORAGE_KEY)).not.toBeNull()
     expect(getActiveCheckoutJourney()).toBeNull()
   })
@@ -177,8 +174,6 @@ describe('resolveCheckoutJourney', () => {
     bindOperationToCheckoutJourney('op-1')
 
     const topup = resolveCheckoutJourney({ ...baseInput, entryFlow: 'topup' })
-    // The top-up rail gets no journey at all: emitting its phases against the
-    // subscription record would file them under the subscription entry flow.
     expect(topup.status).toBe('blocked')
     expect(getActiveCheckoutJourney()?.journey_id).toBe(
       subscription.record.journey_id
@@ -412,8 +407,6 @@ describe('entry source attribution across rehydration', () => {
         ui_mode: 'hosted'
       })
 
-      // The hop R4 joins on: binding rewrites the persisted record and every
-      // later phase re-reads it.
       const bound = bindOperationToCheckoutJourney('op-rehydrated')
 
       expect(bound?.entry_source).toBe(entrySource)
@@ -423,10 +416,6 @@ describe('entry source attribution across rehydration', () => {
         ui_mode: 'hosted'
       })
 
-      // `saveCheckoutJourney` updates the in-memory mirror before its
-      // try/caught write, and `loadCheckoutJourney` prefers that mirror, so
-      // the reads above still pass when persistence silently failed. Only the
-      // stored bytes prove the binding survives the reload this test is about.
       expect(
         JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}')
       ).toMatchObject({

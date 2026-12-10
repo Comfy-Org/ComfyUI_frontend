@@ -4,8 +4,6 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import { agentChatDeleteTest as test } from '@e2e/fixtures/agentChatDeleteFixture'
 
-// FRONT-4418: https://linear.app/comfyorg/issue/FRONT-4418
-// The delete-failure toast belongs to the panel that raised it.
 test.describe(
   'Agent chat delete-failure toast lifecycle',
   { tag: ['@cloud', '@agent'] },
@@ -39,7 +37,6 @@ test.describe(
       await expect(errorToast).toHaveCount(0)
       expect(chatDeleteServer.deleteRequests).toEqual(['th-1'])
 
-      // The panel reopens on the history screen it was closed on.
       await agentPanel.open()
       await expect(rowTitle).toBeVisible()
       await expect(errorToast).toHaveCount(0)

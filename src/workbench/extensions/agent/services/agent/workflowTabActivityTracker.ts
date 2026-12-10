@@ -6,12 +6,6 @@ import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 
 import { setAgentTabTitlePrefix } from './agentTabTitlePrefix'
 
-/**
- * Keeps workflowTabActivityStore consistent with the tab strip while the
- * agent panel is unmounted: activating a tab clears its unseen dot and
- * closing tabs prunes stale state. Registered once from the extension
- * setup, so the watchers outlive panel close and app-mode switches.
- */
 export function registerWorkflowTabActivityTracker(
   enabled: Readonly<Ref<boolean>>
 ): () => void {

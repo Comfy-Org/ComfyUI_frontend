@@ -356,8 +356,6 @@ describe('hosted billing entry routing', () => {
       message: "That link asks for a billing page that doesn't exist."
     },
     {
-      // Checkout renders its own shell, so this row proves the error surface
-      // wins over whichever route the path matched.
       code: 'UNKNOWN_PRODUCT',
       path: '/v1/checkout?product=spreadsheet&return_to=comfyui_workspace',
       message: "That link doesn't say which product sent you here."

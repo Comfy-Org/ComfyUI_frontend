@@ -244,7 +244,6 @@ const showBypass = computed(
 const hasAnyNodeSelected = computed(() =>
   selectedItems.value.some(isLGraphNode)
 )
-// Cloud only for now: the local agent ships it after its own release check.
 const canAskAgent = computed(
   () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value
 )

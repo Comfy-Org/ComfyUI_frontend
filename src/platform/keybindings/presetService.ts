@@ -119,9 +119,6 @@ export function useKeybindingPresetService() {
     for (const binding of preset.newBindings) {
       keybindingStore.addUserKeybinding(new KeybindingImpl(binding))
     }
-    // Snapshot savedPresetData from the store's actual state after applying,
-    // because addUserKeybinding may auto-unset conflicting defaults beyond
-    // what the raw preset specifies.
     keybindingStore.savedPresetData = buildPresetFromStore(
       preset.name,
       keybindingStore
@@ -198,14 +195,12 @@ export function useKeybindingPresetService() {
     }
     const preset = result.data
 
-    // Save the imported preset file to storage
     await api.storeUserData(
       presetFilePath(preset.name),
       JSON.stringify(preset),
       { overwrite: true, stringify: false }
     )
 
-    // Switch to the imported preset (handles dirty check)
     await switchPreset(preset.name)
 
     toast.success(t('g.keybindingPresets.presetImported'), { duration: 3000 })

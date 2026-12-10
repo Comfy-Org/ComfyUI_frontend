@@ -57,9 +57,6 @@ describe('ComfyApp.getNodeDefs', () => {
     expect(result.TestNode.display_name).toBe('Load Image {batch} | v2')
   })
 
-  // Resolution happens on read, in ComfyNodeDefImpl — see
-  // nodeDefStore.nodeText.test.ts. Baking it in here is what froze the text to
-  // the fetch-time locale, so the raw value has to survive this layer intact.
   test('hands the store raw text rather than a translation', async () => {
     mergeCustomNodesI18n({
       en: { nodeDefs: { TestNode: { display_name: 'Translated Name' } } }

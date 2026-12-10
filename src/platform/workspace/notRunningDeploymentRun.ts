@@ -56,7 +56,6 @@ function startedSinceRun(deploymentId: string, runSentAt: number): boolean {
   return startAskedAt !== null && startAskedAt >= runSentAt
 }
 
-/** Shows a Run refused because its deployment is not running on Run on's row, with Start, in place of the raw error. */
 export function handledNotRunningDeployment(
   error: unknown,
   runSentAt: number

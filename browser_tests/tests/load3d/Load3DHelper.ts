@@ -96,8 +96,6 @@ export class Load3DHelper {
   }
 
   get gizmoToggleButton(): Locator {
-    // The category chip is also named "Gizmo" once that category is active;
-    // only the toggle carries aria-pressed.
     return this.node
       .getByRole('button', { name: 'Gizmo' })
       .and(this.node.locator('[aria-pressed]'))

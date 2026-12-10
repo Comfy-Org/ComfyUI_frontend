@@ -1,9 +1,3 @@
-/**
- * An `SSO_REQUIRED` refusal, while `sso_enabled` is on, offers the SSO
- * sign-in that fixes it instead of the workspace refusal. Firebase is signed
- * out before leaving, or this page would restore the refused account and be
- * refused again when the customer comes back.
- */
 import type { SessionErrorCode } from '@comfyorg/account-core/session'
 import { ssoStartUrl } from '@comfyorg/account-core/sso'
 import { computed, ref, watch } from 'vue'
@@ -20,7 +14,6 @@ import {
 interface SsoRequiredRefusal {
   readonly code: Readonly<Ref<SessionErrorCode | undefined>>
   readonly organizationId: Readonly<Ref<string | undefined>>
-  /** This page, so the customer resumes here once SSO completes. */
   readonly returnTo: Readonly<Ref<string>>
 }
 

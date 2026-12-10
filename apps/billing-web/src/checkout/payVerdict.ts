@@ -22,17 +22,11 @@ import type {
   OperationOutcome
 } from '@/checkout/checkoutPage'
 
-/** The server refused the quote the customer consented to; re-price before asking again. */
 const STALE_QUOTE_SERVER_CODES = ['PRORATION_QUOTE_EXPIRED'] as const
 
 const PAUSED_DENIAL = 'topup_purchases_paused'
 const PAUSED_CODE = 'TOPUP_PURCHASES_PAUSED'
 
-/**
- * What a Pay's result asks of the page. `settled` needs nothing from
- * capture; `requote` prices the plan again first; `outcome` is the card
- * above Pay, a coded refusal included.
- */
 export type PayVerdict =
   | { readonly kind: 'settled' }
   | { readonly kind: 'outcome'; readonly outcome: InlineOutcome }
@@ -104,11 +98,6 @@ export function refusalVerdict(result: {
   }
 }
 
-/**
- * A top-up's Pay: a success needs nothing from capture, a decline is the
- * operation's own card, and an operation the lifecycle stopped watching is
- * re-read rather than guessed at.
- */
 export function topupVerdictOf(result: TopupResult): PayVerdict {
   switch (result.status) {
     case 'ok':
@@ -128,7 +117,6 @@ export function topupVerdictOf(result: TopupResult): PayVerdict {
   }
 }
 
-/** The card an operation's own verdict earns, or none when its outcome is unknown. */
 export function operationOutcomeOf(
   operation: BillingOperationState
 ): OperationOutcome | undefined {
@@ -161,12 +149,6 @@ export function outcomeFor(operation: BillingOperationState) {
   return outcome === undefined ? {} : { outcome }
 }
 
-/**
- * A recovery the lifecycle refused is an unknown, not "nothing pending": in
- * resolving it ends on a screen that claims nothing about money, and
- * anywhere else the page keeps what it has rather than opening a form over
- * money it cannot see.
- */
 export function reconciledEvent(
   recovered: BillingResult<BillingOperationState | undefined>,
   follows: BillingOperationKind
@@ -182,18 +164,12 @@ export function reconciledEvent(
   }
 }
 
-/** Declines that mean the customer never finished paying, not a refused card. */
 const NOT_COMPLETED_REASONS: ReadonlySet<PaymentReasonKey> = new Set([
   'authentication_failed',
   'authentication_required',
   'payment_not_completed'
 ])
 
-/**
- * Payment not completed, on the server's word: a 3DS challenge or an
- * Alipay authorization left unfinished, or an attempt it ended unpaid with
- * no reason beyond a plain retry (an abandoned challenge or checkout).
- */
 function isNotCompleted(projection: PaymentProjection): boolean {
   const { reasonKey } = projection
   if (reasonKey !== undefined && NOT_COMPLETED_REASONS.has(reasonKey))
@@ -203,7 +179,6 @@ function isNotCompleted(projection: PaymentProjection): boolean {
 
 const SUPPORT_ADDRESS = 'support@comfy.org'
 
-/** A mail to support that already names the operation, the decline code, or the refusal's code. */
 export function supportLinkFor(outcome: InlineOutcome): string {
   const facts = [
     'operationId' in outcome && outcome.operationId !== undefined
@@ -219,7 +194,6 @@ export function supportLinkFor(outcome: InlineOutcome): string {
   return supportMail(facts)
 }
 
-/** A mail to support that quotes the code an ending screen shows. */
 export function supportLinkWithCode(code: string | undefined): string {
   return supportMail(code === undefined ? [] : [`Reference: ${code}`])
 }

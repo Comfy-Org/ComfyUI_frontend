@@ -101,9 +101,6 @@ export class ComfyNodeSearchBox {
       .click()
   }
 
-  /**
-   * Returns a locator for a search result containing the specified text.
-   */
   findResult(text: string): Locator {
     return this.resultsListbox.getByRole('option').filter({ hasText: text })
   }

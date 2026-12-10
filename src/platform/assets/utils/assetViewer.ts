@@ -18,7 +18,6 @@ export type AssetViewerKind =
   | '3d'
   | 'none'
 
-/** Which viewer shows this asset's file. */
 export function resolveAssetViewer(
   asset: Pick<AssetItem, 'name'>
 ): AssetViewerKind {
@@ -38,12 +37,10 @@ const DETAILS_MODAL_VIEWERS: readonly AssetViewerKind[] = [
   '3d'
 ]
 
-/** Whether the details modal shows this asset; other types keep their own dialog. */
 export function isHostedInDetailsModal(asset: Pick<AssetItem, 'name'>) {
   return DETAILS_MODAL_VIEWERS.includes(resolveAssetViewer(asset))
 }
 
-/** The asset in the shape the queue's result viewers take. */
 export function assetToResultItem(asset: AssetItem): AugmentedResultItem {
   const mediaType = getMediaTypeFromFilename(asset.name)
   return {

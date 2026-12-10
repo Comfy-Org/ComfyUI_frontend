@@ -795,7 +795,6 @@ describe('useNodeReplacement', () => {
         })
       ])
 
-      // set_value should be applied to the widget
       expect(newNode.widgets![0].value).toBe('scale by multiplier')
       expect(
         placeholder.onRemoved,
@@ -972,7 +971,6 @@ describe('useNodeReplacement', () => {
 
     it('should transfer widget values using old_widget_ids', () => {
       const placeholder = createPlaceholderNode(1, 'ResizeImagesByLongerEdge')
-      // Set widget values in serialized data
       placeholder.last_serialization!.widgets_values = [512]
 
       const graph = createMockGraph([placeholder])
@@ -1188,7 +1186,6 @@ describe('useNodeReplacement', () => {
         [{ name: 'image', link: 2 }],
         [{ name: 'IMAGE', links: [3, 4] }]
       )
-      // Real workflow data: widgets_values: ["lanczos", 2.0]
       placeholder.last_serialization!.widgets_values = ['lanczos', 2.0]
 
       const graph = createMockGraph([placeholder])
@@ -1223,9 +1220,7 @@ describe('useNodeReplacement', () => {
         })
       ])
 
-      // set_value should be applied
       expect(newNode.widgets![0].value).toBe('scale by multiplier')
-      // upscale_method (idx 0, value "lanczos") → scale_method widget
       expect(newNode.widgets![1].value).toBe('lanczos')
     })
 
@@ -1237,7 +1232,6 @@ describe('useNodeReplacement', () => {
         [{ name: 'images', link: 1 }],
         [{ name: 'IMAGE', links: [2] }]
       )
-      // Real workflow data: widgets_values: [1024]
       placeholder.last_serialization!.widgets_values = [1024]
 
       const graph = createMockGraph([placeholder], [link])
@@ -1274,16 +1268,13 @@ describe('useNodeReplacement', () => {
         })
       ])
 
-      // longer_edge (idx 0, value 1024) → largest_size widget
       expect(newNode.widgets![0].value).toBe(1024)
-      // set_value "lanczos" → upscale_method widget
       expect(newNode.widgets![1].value).toBe('lanczos')
     })
 
     it('should transfer ConditioningAverage widget value with real workflow data', () => {
       const link = createMockLink(4, 7, 0, 13, 0)
       const outLink = createMockLink(6, 13, 0, 20, 0)
-      // sanitizeNodeName doesn't strip spaces, so placeholder keeps trailing space
       const placeholder = createPlaceholderNode(
         13,
         'ConditioningAverage ',
@@ -1322,7 +1313,6 @@ describe('useNodeReplacement', () => {
         })
       ])
 
-      // Default mapping transfers connections and widget values by name
       expect(newNode.id).toBe(13)
       expect(link.target_id).toBe(toNodeId(13))
       expect(link.target_slot).toBe(0)
@@ -1372,13 +1362,6 @@ describe('useNodeReplacement', () => {
   })
 
   describe('placeholder detection predicate', () => {
-    /**
-     * replaceNodesInPlace calls collectAllNodes with a predicate.
-     * These tests capture the predicate by inspecting the mock call
-     * and verify it matches only nodes whose serialized type is in
-     * the targetTypes set — regardless of has_errors or registered_node_types.
-     */
-
     function capturedPredicate(): (n: LGraphNode) => boolean {
       const calls = vi.mocked(collectAllNodes).mock.calls
       expect(calls.length).toBeGreaterThan(0)
@@ -1410,7 +1393,6 @@ describe('useNodeReplacement', () => {
     })
 
     it('should detect placeholder when type is in targetTypes even if type is registered', () => {
-      // Simulate the pack being reinstalled — type is now registered
       ;(LiteGraph.registered_node_types as Record<string, unknown>)['OldNode'] =
         {}
 
@@ -1435,7 +1417,6 @@ describe('useNodeReplacement', () => {
       const predicate = capturedPredicate()
       expect(predicate(placeholder)).toBe(true)
 
-      // Cleanup
       delete (LiteGraph.registered_node_types as Record<string, unknown>)[
         'OldNode'
       ]
@@ -1539,11 +1520,6 @@ describe('useNodeReplacement', () => {
     })
 
     it('should match node via sanitized type when last_serialization.type is absent and live type contains HTML special chars', () => {
-      // Simulates an old serialization format (no last_serialization.type)
-      // where app.ts has already run sanitizeNodeName on n.type,
-      // stripping '&' from "OldNode&Special" → "OldNodeSpecial".
-      // targetTypes still holds the original unsanitized name "OldNode&Special",
-      // so the predicate must fall back to checking sanitizeNodeName(originalType).
       const node = createPlaceholderNode(1, 'OldNodeSpecial')
       node.last_serialization!.type = fromAny<string, unknown>(undefined)
       const graph = createMockGraph([node])
@@ -1553,7 +1529,6 @@ describe('useNodeReplacement', () => {
 
       const { replaceNodesInPlace } = useNodeReplacement()
       replaceNodesInPlace([
-        // targetTypes will contain the original name with '&'
         makeMissingNodeType('OldNode&Special', {
           new_node_id: 'NewNode',
           old_node_id: 'OldNode&Special',
@@ -1564,7 +1539,6 @@ describe('useNodeReplacement', () => {
       ])
 
       const predicate = capturedPredicate()
-      // Without the sanitize fallback this would return false.
       expect(predicate(node)).toBe(true)
     })
   })
@@ -1780,8 +1754,6 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      // Surfaced by a rescan (e.g. missing_node_type prompt failure): the
-      // rendered store has both types but the workflow cache saw neither.
       useMissingNodesErrorStore().setMissingNodeTypes([
         oldNodeType,
         'RescanOnly'
@@ -1978,7 +1950,6 @@ describe('useNodeReplacement', () => {
           new_node_id: 'NewType',
           old_node_id: 'OldType',
           old_widget_ids: null,
-          // old_id refers to an input that does not exist on the placeholder.
           input_mapping: [
             { new_id: 'new_input', old_id: 'missing_input_name' }
           ],
@@ -1986,19 +1957,11 @@ describe('useNodeReplacement', () => {
         })
       ])
 
-      // Replacement still completes; the missing-old-slot transfer is a no-op.
       expect(result).toEqual(['OldType'])
       expect(newNode.inputs[0].link).toBeNull()
     })
 
     it('does not throw when output_mapping references a new output index that does not exist', () => {
-      // NOTE: The current source skips transfer silently in this case, leaving
-      // the link's origin_slot pointing at a now-missing slot on the new node.
-      // That dangling state is a separate source-level concern; this test only
-      // pins that the missing-slot branch does not crash the replacement loop.
-      // Do not extend this test to assert specific link state on the dangling
-      // path — codifying that as "correct" would block fixing the underlying
-      // cleanup gap in transferOutputConnections.
       const link = createMockLink(20, 1, 0, 5, 0)
       const placeholder = createPlaceholderNode(
         1,
@@ -2012,7 +1975,6 @@ describe('useNodeReplacement', () => {
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
-      // newNode has NO outputs; output_mapping points at index 0 which does not exist.
       const newNode = createNewNode([], [])
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -2041,7 +2003,6 @@ describe('useNodeReplacement', () => {
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
-      // newNode has only one widget; set_value targets a different name.
       const newNode = createNewNode(
         [{ name: 'image', link: null }],
         [],
@@ -2063,7 +2024,6 @@ describe('useNodeReplacement', () => {
       ])
 
       expect(result).toEqual(['OldType'])
-      // Existing widget is unchanged; no new widget was created.
       expect(newNode.widgets).toHaveLength(1)
       expect(newNode.widgets![0].value).toBe('bilinear')
     })

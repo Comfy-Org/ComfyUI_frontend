@@ -7,7 +7,6 @@ import type {
 import { getFetchRouteTemplate } from './fetchRouteTemplate'
 import type { RetryStopReason } from './retryPolicy'
 
-/** How a request's retry loop ended. */
 export type StatusRetryEnd =
   | 'answered'
   | Exclude<RetryStopReason, 'not_retryable'>
@@ -17,10 +16,8 @@ export type StatusRetryEnd =
 
 export interface StatusRetrySettlement {
   readonly end: StatusRetryEnd
-  /** Requests sent, including the first. */
   readonly attempts: number
   readonly finalStatus?: number
-  /** Whether an earlier answer was retryable and a retry was scheduled. */
   readonly retryScheduled: boolean
 }
 
@@ -28,7 +25,6 @@ function isSuccessfulStatus(status: number | undefined): boolean {
   return status !== undefined && status >= 200 && status < 300
 }
 
-/** The outcome to record for a settled request, or `undefined` for none. */
 export function classifyStatusRetry({
   end,
   attempts,
@@ -52,7 +48,6 @@ export function classifyStatusRetry({
   }
 }
 
-/** How the loop ended when it stopped on an answer. */
 export function endForStop(reason: RetryStopReason): StatusRetryEnd {
   return reason === 'not_retryable' ? 'answered' : reason
 }
@@ -61,7 +56,6 @@ const MAX_EVENTS_PER_KEY_PER_WINDOW = 20
 const BUDGET_WINDOW_MS = 60_000
 const budgetPerKey = new Map<string, { windowStart: number; sent: number }>()
 
-/** Forgets how many events each key has sent. */
 export function clearStatusRetryBudget(): void {
   budgetPerKey.clear()
 }
@@ -122,7 +116,6 @@ function recordStatusRetry(report: StatusRetryReport): void {
   })
 }
 
-/** Records one settled request that hit a retryable status; never throws. */
 export function trackStatusRetry(report: StatusRetryReport): void {
   try {
     recordStatusRetry(report)
@@ -131,7 +124,6 @@ export function trackStatusRetry(report: StatusRetryReport): void {
   }
 }
 
-/** Whether a failed or aborted fetch was the request timeout, the caller, or the network. */
 export function abortEnd(signal: AbortSignal | undefined): StatusRetryEnd {
   if (!signal?.aborted) return 'network'
   const reason: unknown = signal.reason

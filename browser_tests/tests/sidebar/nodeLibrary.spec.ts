@@ -87,7 +87,6 @@ test.describe('Node library sidebar', () => {
   })
 
   test.beforeEach(async ({ comfyPage }) => {
-    // Open the sidebar
     const tab = comfyPage.menu.nodeLibraryTab
     await tab.open()
   })
@@ -97,23 +96,18 @@ test.describe('Node library sidebar', () => {
     await tab.getFolder('model').click()
     await tab.getFolder('sampling').click()
 
-    // Hover over a node to display the preview
     const node = tab.getNode('KSampler (Advanced)')
     await node.hover()
 
-    // Verify the preview is displayed
     await expect(tab.nodePreview).toBeVisible()
 
     const count = await comfyPage.nodeOps.getGraphNodesCount()
-    // Drag the node onto the canvas
     const canvasSelector = '#graph-canvas'
 
-    // Get the bounding box of the canvas element
     const canvasBoundingBox = (await comfyPage.page
       .locator(canvasSelector)
       .boundingBox())!
 
-    // Calculate the center position of the canvas
     const targetPosition = {
       x: canvasBoundingBox.x + canvasBoundingBox.width / 2,
       y: canvasBoundingBox.y + canvasBoundingBox.height / 2
@@ -124,7 +118,6 @@ test.describe('Node library sidebar', () => {
     })
     await comfyPage.nextFrame()
 
-    // Verify the node is added to the canvas
     await comfyPage.expectNodeCount(count + 1)
   })
 
@@ -133,18 +126,14 @@ test.describe('Node library sidebar', () => {
     await tab.getFolder('model').click()
     await tab.getFolder('sampling').click()
 
-    // Bookmark the node
     await tab
       .getNode('KSampler (Advanced)')
       .getByRole('button', { name: 'Bookmark' })
       .click()
 
-    // Verify the bookmark is added to the bookmarks tab
     await expectBookmarks(comfyPage, ['KSamplerAdvanced'])
-    // Verify the bookmark node with the same name is added to the tree.
     await expect(tab.getNode('KSampler (Advanced)')).toHaveCount(2)
 
-    // Hover on the bookmark node to display the preview
     await tab.getBookmarkedNode('KSampler (Advanced)').hover()
     await expect(tab.nodePreview).toBeVisible()
   })
@@ -280,10 +269,8 @@ test.describe('Node library sidebar', () => {
     const dialog = comfyPage.page.getByRole('dialog', {
       name: 'Customize Folder'
     })
-    // Select Folder icon (2nd button in Icon group)
     const iconGroup = dialog.getByText('Icon').locator('..').getByRole('group')
     await iconGroup.getByRole('button').nth(1).click()
-    // Select Blue color (2nd button in Color group)
     const colorGroup = dialog
       .getByText('Color')
       .locator('..')
@@ -303,7 +290,6 @@ test.describe('Node library sidebar', () => {
     )
   })
 
-  // If color is left as default, it should not be saved
   test('Can customize icon (default field)', async ({ comfyPage }) => {
     await comfyPage.settings.setSetting(bookmarksSettingId, ['foo/'])
     const tab = comfyPage.menu.nodeLibraryTab
@@ -313,7 +299,6 @@ test.describe('Node library sidebar', () => {
     const dialog = comfyPage.page.getByRole('dialog', {
       name: 'Customize Folder'
     })
-    // Select Folder icon (2nd button in Icon group)
     const iconGroup = dialog.getByText('Icon').locator('..').getByRole('group')
     await iconGroup.getByRole('button').nth(1).click()
     await dialog.getByRole('button', { name: 'Confirm' }).click()
@@ -328,14 +313,12 @@ test.describe('Node library sidebar', () => {
   test('Can customize bookmark color after interacting with color options', async ({
     comfyPage
   }) => {
-    // Open customization dialog
     await comfyPage.settings.setSetting(bookmarksSettingId, ['foo/'])
     const tab = comfyPage.menu.nodeLibraryTab
     await expect(tab.getFolder('foo')).toBeVisible()
     await tab.getFolder('foo').click({ button: 'right' })
     await comfyPage.page.getByLabel('Customize').click()
 
-    // Click a color option multiple times
     const customColorOption = comfyPage.page.getByRole('button', {
       name: 'Custom',
       exact: true
@@ -354,13 +337,11 @@ test.describe('Node library sidebar', () => {
       .getByLabel('Color saturation and brightness')
       .click({ position: { x: 10, y: 10 } })
 
-    // Select Folder icon (2nd button in Icon group)
     const iconGroup = dialog.getByText('Icon').locator('..').getByRole('group')
     await iconGroup.getByRole('button').nth(1).click()
     await dialog.getByRole('button', { name: 'Confirm' }).click()
     await comfyPage.nextFrame()
 
-    // Verify the color selection is saved
     await expect
       .poll(async () => {
         return (

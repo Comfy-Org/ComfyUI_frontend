@@ -23,8 +23,6 @@ import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
 
 import type { RenderLink } from './RenderLink'
 
-/** Connecting TO an output slot. */
-
 export class ToOutputFromIoNodeLink implements RenderLink {
   readonly toType = 'output'
   readonly fromPos: Point

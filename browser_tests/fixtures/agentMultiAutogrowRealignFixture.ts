@@ -8,14 +8,6 @@ export {
   SENTINEL_WIDTH
 } from '@e2e/fixtures/helpers/AgentMultiAutogrowRealignHarness'
 
-/**
- * Boots the multi-autogrow realign app once per test (routed `/ws` host,
- * agent endpoints, saved-workflow persistence and the `/api/prompt`
- * capture), then carries it to the ready state all three scenarios share:
- * target bound, first turn sent and settled, follower subscribed, target
- * node visible. Each scenario's own acts and assertions stay in its
- * `test()` body.
- */
 export const agentMultiAutogrowRealignTest = agentTest.extend<{
   realign: AgentMultiAutogrowRealignHarness
 }>({

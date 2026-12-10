@@ -60,12 +60,6 @@ function authenticated(session: AccountCredential): SessionSnapshot {
   }
 }
 
-/**
- * The three members the transport is allowed to reach for. Reaching past
- * them is a bug, and this fake keeps it one: the single widening assertion
- * below leaves every other member undefined at runtime rather than
- * quietly answering it.
- */
 type SessionFake = Pick<SessionClient, 'ensureFresh' | 'remint' | 'getSnapshot'>
 
 function delayedSessionResult(
@@ -137,12 +131,6 @@ function jsonResponse(
   })
 }
 
-/**
- * Headers arrive, the body never does. The stream fails on the signal the
- * transport passed to `fetch`, the way a real response body fails when its
- * request is aborted, so the body read is only bounded if the transport
- * still holds the timeout and the caller's cancellation over that phase.
- */
 function stallingFetch(): MockedFunction<typeof fetch> {
   return vi.fn<typeof fetch>(
     async (_input, init) =>
@@ -175,7 +163,6 @@ function makeTransport(
   } = {}
 ) {
   const session = fakeSession({
-    // `ensureFresh: undefined` is the signed-out case, not an omitted option.
     ensureFresh:
       'ensureFresh' in options
         ? options.ensureFresh
@@ -204,7 +191,6 @@ function makeTransport(
   return { transport, fetchImpl, ...session }
 }
 
-/** The headers of one recorded call, read through the platform object. */
 function sentHeaders(
   fetchImpl: MockedFunction<typeof fetch>,
   call = 0
@@ -833,12 +819,6 @@ describe('createCredentialedBillingTransport', () => {
   })
 })
 
-/**
- * The browser refuses `fetch` any receiver but its own global: calling it as
- * a method on an options object throws `Illegal invocation`, and every
- * billing request fails before it leaves the page. happy-dom does not
- * enforce that, so this fake does.
- */
 function globalOnlyFetch(): typeof fetch {
   return function (
     this: unknown,

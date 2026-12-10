@@ -24,7 +24,6 @@ export function calculateImageGrid(
   let cols = 0
   let rows = 0
   let shiftX = 0
-  // compact style
   for (let c = 1; c <= numImages; c++) {
     const r = Math.ceil(numImages / c)
     const cW = dw / c
@@ -61,7 +60,6 @@ export function createImageHost(node: LGraphNode) {
       let elH = el.clientHeight
       if (first) {
         first = false
-        // On first run, if we are small then grow a bit
         if (elH < 190) {
           elH = 190
         }
@@ -102,7 +100,6 @@ export function createImageHost(node: LGraphNode) {
       updateSize()
     },
     onDraw() {
-      // Element from point uses a hittest find elements so we need to toggle pointer events
       el.style.pointerEvents = 'all'
       const over = document.elementFromPoint(
         useApp().canvas.mouse[0],
@@ -111,7 +108,6 @@ export function createImageHost(node: LGraphNode) {
       el.style.pointerEvents = 'none'
 
       if (!over) return
-      // Set the overIndex so Open Image etc work
       const idx =
         over instanceof HTMLImageElement
           ? (currentImgs?.indexOf(over) ?? -1)

@@ -24,7 +24,6 @@ export type TemplateSortMode = TemplateBrowseSort | 'relevance'
 export const RUNS_ON_COMFYUI = 'ComfyUI'
 export const RUNS_ON_EXTERNAL_API = 'External or Remote API'
 
-/** A template without `includeOnDistributions` shows on every distribution. */
 export function isTemplateVisibleForDistributions(
   template: Pick<FilterableTemplate, 'includeOnDistributions'>,
   distributions: readonly string[]
@@ -34,7 +33,6 @@ export function isTemplateVisibleForDistributions(
   return distributions.some((distribution) => allowed.includes(distribution))
 }
 
-/** Keeps templates that carry any selected value; no selection keeps all. */
 export function filterByAnySelected<T>(
   templates: T[],
   selected: readonly string[],
@@ -104,7 +102,6 @@ function sizeValue(template: FilterableTemplate): number {
     : Number.POSITIVE_INFINITY
 }
 
-/** A sorted copy; `relevance` and `vram-low-to-high` keep the input order. */
 export function sortTemplates<T extends FilterableTemplate>(
   templates: readonly T[],
   sort: TemplateSortMode,

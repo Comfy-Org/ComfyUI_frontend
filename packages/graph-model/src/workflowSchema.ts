@@ -18,19 +18,9 @@ const zRendererType = z.enum([
   'Vue-corrected'
 ]) satisfies z.ZodType<RendererType>
 
-// GroupNode is hacking node id to be a string, so we need to allow that.
-// innerNode.id = `${this.node.id}:${i}`
-// Remove it after GroupNode is redesigned.
 export const zNodeId = z.union([z.number().int(), z.string()])
 const zNodeInputName = z.string()
 
-/**
- * UUID identifier for a saved workflow.
- *
- * Workflow files persist their identity as `id: z.guid()` on the
- * graph schema. This alias names that primitive at use sites (services,
- * stores, share types) without changing structural typing.
- */
 export type WorkflowId = string
 const PARSE_INT_SPACES = [
   0x09, 0x0b, 0x0c, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
@@ -54,9 +44,6 @@ const zSlotIndex = z.union([
     })
 ])
 
-// TODO: Investigate usage of array and number as data type usage in custom nodes.
-// Known usage:
-// - https://github.com/rgthree/rgthree-comfy Context Big node is using array as type.
 const zDataType = z.union([z.string(), z.array(z.string()), z.number()])
 
 const zVector2 = z.union([
@@ -67,7 +54,6 @@ const zVector2 = z.union([
   z.tuple([z.number(), z.number()])
 ])
 
-// Definition of an AI model file used in the workflow.
 export const zModelFile = z.object({
   name: z.string(),
   url: z.string().url(),
@@ -76,11 +62,6 @@ export const zModelFile = z.object({
   directory: z.string()
 })
 
-/**
- * A node's declared model entry. Only `name` is required - the shape a
- * workflow must declare to pass validation is `zModelFile`, and a workflow
- * that failed it still loads.
- */
 export const zDeclaredModelFile = z.object({
   name: z.string(),
   url: z.string().optional(),
@@ -99,15 +80,14 @@ const zGraphState = z
   .passthrough()
 
 const zComfyLink = z.tuple([
-  z.number(), // Link id
-  zNodeId, // Node id of source node
-  zSlotIndex, // Output slot# of source node
-  zNodeId, // Node id of destination node
-  zSlotIndex, // Input slot# of destination node
-  zDataType // Data type
+  z.number(),
+  zNodeId,
+  zSlotIndex,
+  zNodeId,
+  zSlotIndex,
+  zDataType
 ])
 
-/** Extension to 0.4 schema (links as arrays): parent reroute ID */
 const zComfyLinkExtension = z
   .object({
     id: z.number(),
@@ -184,7 +164,6 @@ const gitHashPattern = /^[0-9a-fA-F]{4,40}$/
 const semverPattern =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+([\da-z-]+(?:\.[\da-z-]+)*))?$/
 
-// Shared schema for Comfy Node Registry IDs and GitHub repo names
 const zRepoLikeId = z
   .string()
   .min(1)
@@ -199,7 +178,6 @@ const zRepoLikeId = z
 const zCnrId = zRepoLikeId
 const zGithubRepoName = zRepoLikeId
 
-// GitHub username/organization schema
 const zGithubUsername = z
   .string()
   .min(1)
@@ -337,11 +315,8 @@ export const zComfyNode = z
   .passthrough()
 
 const zSubgraphIO = zNodeInput.extend({
-  /** Slot ID (internal; never changes once instantiated). */
   id: z.guid(),
-  /** The data type this slot uses. Unlike nodes, this does not support legacy numeric types. */
   type: z.string(),
-  /** Links connected to this slot, or `undefined` if not connected. An output slot should only ever have one link. */
   linkIds: z.array(z.number()).optional()
 })
 
@@ -433,11 +408,9 @@ const zGraphDefinitions = z.object({
 })
 
 const zBaseExportableGraph = z.object({
-  /** Unique graph ID.  Automatically generated if not provided. */
   id: z.guid().optional(),
   revision: z.number().optional(),
   config: zConfig.optional().nullable(),
-  /** Details of the appearance and location of subgraphs shown in this graph. Similar to */
   subgraphs: z.array(zSubgraphInstance).optional()
 })
 
@@ -460,7 +433,6 @@ export const zComfyWorkflow = zBaseExportableGraph
   })
   .passthrough()
 
-/** Required for recursive definition of subgraphs. */
 interface ComfyWorkflow1BaseType {
   id?: string
   revision?: number
@@ -469,7 +441,6 @@ interface ComfyWorkflow1BaseType {
   state: z.infer<typeof zGraphState>
 }
 
-/** Required for recursive definition of subgraphs w/ZodEffects. */
 interface ComfyWorkflow1BaseInput extends ComfyWorkflow1BaseType {
   groups?: z.input<typeof zGroup>[]
   nodes: z.input<typeof zComfyNode>[]
@@ -481,7 +452,6 @@ interface ComfyWorkflow1BaseInput extends ComfyWorkflow1BaseType {
   }
 }
 
-/** Required for recursive definition of subgraphs w/ZodEffects. */
 interface ComfyWorkflow1BaseOutput extends ComfyWorkflow1BaseType {
   groups?: z.output<typeof zGroup>[]
   nodes: z.output<typeof zComfyNode>[]
@@ -493,7 +463,6 @@ interface ComfyWorkflow1BaseOutput extends ComfyWorkflow1BaseType {
   }
 }
 
-/** Schema version 1 */
 export const zComfyWorkflow1 = zBaseExportableGraph
   .extend({
     id: z.guid().optional(),
@@ -537,15 +506,12 @@ const zExposedWidget = z.object({
 interface SubgraphDefinitionBase<
   T extends ComfyWorkflow1BaseInput | ComfyWorkflow1BaseOutput
 > {
-  /** Unique graph ID.  Automatically generated if not provided. */
   id: string
   revision: number
   name: string
-  /** Optional description shown as tooltip when hovering over the subgraph node. */
   description?: string
   category?: string
   essentials_category?: string
-  /** Custom metadata for the subgraph (description, searchAliases, etc.) */
   extra?: T extends ComfyWorkflow1BaseInput
     ? z.input<typeof zExtra> | null
     : z.output<typeof zExtra> | null
@@ -556,15 +522,12 @@ interface SubgraphDefinitionBase<
   outputNode: T extends ComfyWorkflow1BaseInput
     ? z.input<typeof zExportedSubgraphIONode>
     : z.output<typeof zExportedSubgraphIONode>
-  /** Ordered list of inputs to the subgraph itself. Similar to a reroute, with the input side in the graph, and the output side in the subgraph. */
   inputs?: T extends ComfyWorkflow1BaseInput
     ? z.input<typeof zSubgraphIO>[]
     : z.output<typeof zSubgraphIO>[]
-  /** Ordered list of outputs from the subgraph itself. Similar to a reroute, with the input side in the subgraph, and the output side in the graph. */
   outputs?: T extends ComfyWorkflow1BaseInput
     ? z.input<typeof zSubgraphIO>[]
     : z.output<typeof zSubgraphIO>[]
-  /** A list of node widgets displayed in the parent graph, on the subgraph object. */
   widgets?: T extends ComfyWorkflow1BaseInput
     ? z.input<typeof zExposedWidget>[]
     : z.output<typeof zExposedWidget>[]
@@ -573,25 +536,19 @@ interface SubgraphDefinitionBase<
   }
 }
 
-/** A subgraph definition `worfklow.definitions.subgraphs` */
 const zSubgraphDefinition = zComfyWorkflow1
   .extend({
-    /** Unique graph ID.  Automatically generated if not provided. */
     id: z.guid(),
     revision: z.number(),
     name: z.string(),
-    /** Optional description shown as tooltip when hovering over the subgraph node. */
     description: z.string().optional(),
     category: z.string().optional(),
     essentials_category: z.string().optional(),
     inputNode: zExportedSubgraphIONode,
     outputNode: zExportedSubgraphIONode,
 
-    /** Ordered list of inputs to the subgraph itself. Similar to a reroute, with the input side in the graph, and the output side in the subgraph. */
     inputs: z.array(zSubgraphIO).optional(),
-    /** Ordered list of outputs from the subgraph itself. Similar to a reroute, with the input side in the subgraph, and the output side in the graph. */
     outputs: z.array(zSubgraphIO).optional(),
-    /** A list of node widgets displayed in the parent graph, on the subgraph object. */
     widgets: z.array(zExposedWidget).optional(),
     definitions: z
       .object({
@@ -610,10 +567,6 @@ const zSubgraphDefinition = zComfyWorkflow1
 
 const zRecord = z.object({}).passthrough()
 
-/**
- * The structure `LGraph.createSubgraphs` traverses without checking. A
- * document-minted definition may omit every other field.
- */
 export const zSparseSubgraphDefinition = z
   .object({
     id: z.guid(),
@@ -752,10 +705,6 @@ export type ComfyWorkflowJSON = z.infer<
   typeof zComfyWorkflow | typeof zComfyWorkflow1
 >
 
-/**
- * The minimum a node must carry for `LGraph.configure` to instantiate it:
- * it calls `LiteGraph.createNode(type)` and assigns `id`.
- */
 const zLegacyLoadableNode = z
   .object({
     id: zNodeId,
@@ -786,15 +735,12 @@ export async function validateComfyWorkflow(
 
   let result: z.ZodSafeParseResult<ComfyWorkflowJSON>
   if (!versionResult.success) {
-    // Invalid workflow
     const error = fromZodError(versionResult.error)
     onError(`Workflow does not contain a valid version.  Zod error:\n${error}`)
     return null
   } else if (versionResult.data.version === 1) {
-    // Schema version 1
     result = await zComfyWorkflow1.safeParseAsync(data)
   } else {
-    // Unknown or old version: 0.4
     result = await zComfyWorkflow.safeParseAsync(data)
   }
   if (result.success) return result.data
@@ -804,16 +750,7 @@ export async function validateComfyWorkflow(
   return null
 }
 
-/**
- * API format workflow for direct API usage.
- */
-const zNodeInputValue = z.union([
-  // For widget values (can be any type)
-
-  z.any(),
-  // For node links [nodeId, slotIndex]
-  z.tuple([zNodeId, zSlotIndex])
-])
+const zNodeInputValue = z.union([z.any(), z.tuple([zNodeId, zSlotIndex])])
 
 export const zNodePackMetadata = zProperties
   .pick({ cnr_id: true, aux_id: true, ver: true })

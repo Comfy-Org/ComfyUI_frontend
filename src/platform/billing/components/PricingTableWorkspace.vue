@@ -224,7 +224,6 @@
       </div>
     </div>
 
-    <!-- Contact and Enterprise Links -->
     <div class="flex flex-col items-center gap-2">
       <p class="m-0 text-sm text-muted-foreground">
         {{ $t('subscription.haveQuestions') }}
@@ -402,13 +401,11 @@ const isYearlySubscription = computed(
 )
 
 const isCurrentPlan = (tierKey: CheckoutTierKey): boolean => {
-  // Use API current_plan_slug if available
   if (currentPlanSlug.value) {
     const plan = getApiPlanForTier(tierKey, currentBillingCycle.value)
     return plan?.slug === currentPlanSlug.value
   }
 
-  // Fallback to tier-based detection
   if (!currentTierKey.value) return false
 
   const selectedIsYearly = currentBillingCycle.value === 'yearly'
@@ -449,7 +446,6 @@ const getButtonSeverity = (
 const isButtonDisabled = (tier: PricingTierConfig): boolean => {
   if (isLoading) return true
   if (isCurrentPlan(tier.key)) {
-    // Allow clicking current plan button when cancelled (for resubscribe)
     return !isCancelled.value
   }
   return false
@@ -494,7 +490,6 @@ const getVideoEstimateDisplay = (tier: PricingTierConfig): number =>
 function handleSubscribe(tierKey: CheckoutTierKey) {
   if (isLoading) return
 
-  // Handle resubscribe for cancelled subscription on current plan
   if (isCurrentPlan(tierKey)) {
     if (isCancelled.value) {
       emit('resubscribe')

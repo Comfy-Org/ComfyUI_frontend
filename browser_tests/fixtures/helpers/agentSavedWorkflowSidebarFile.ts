@@ -9,7 +9,6 @@ interface SavedWorkflowPathSource {
   savedContent: () => string | undefined
 }
 
-/** Models the cloud path lookup for agent fixtures that save through userdata. */
 export async function mockAgentSavedWorkflowSidebarFile(
   page: Page,
   workflowId: string,

@@ -81,8 +81,6 @@ describe('useTemplateModelAvailability', () => {
 
   it('loads an empty registry before classifying a genuinely absent model', async () => {
     const absent = model('absent.safetensors')
-    // The real action populates the registry; awaiting it is what lets the
-    // referenced folder resolve as Loaded.
     vi.mocked(modelStore.loadModelFolders).mockImplementation(async () => {
       await Promise.resolve()
       modelStore.modelFolders = [folder('checkpoints', ResourceState.Loaded)]

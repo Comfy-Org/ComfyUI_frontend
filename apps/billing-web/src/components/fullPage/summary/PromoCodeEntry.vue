@@ -12,9 +12,7 @@ import PromoCodeField from '@/components/fullPage/summary/PromoCodeField.vue'
 const { chips, entry, accepts, live } = defineProps<{
   chips: readonly PromoChip[]
   entry: PromoEntry
-  /** Whether this charge takes a code at all. */
   accepts: boolean
-  /** Whether the customer may change the code right now. */
   live: boolean
 }>()
 
@@ -30,7 +28,6 @@ const { t } = useI18n()
 
 const P = 'checkout.fullPage.summary.promo'
 
-/** One entered code per quote; held discounts do not count against it. */
 const takesCode = computed(
   () => accepts && !chips.some((chip) => chip.removable)
 )

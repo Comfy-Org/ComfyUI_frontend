@@ -114,8 +114,6 @@ describe('useTemplateInputDownloadStore', () => {
 
     store.updateProgress(progress('downloading', 0.5))
 
-    // Re-added, the record is no longer `completed`, so `completeGraphSync`
-    // cannot clear it and the filename stays blocked for the session.
     expect(store.downloads).toEqual([])
     expect(store.blockingFilenames).toEqual(new Set())
   })

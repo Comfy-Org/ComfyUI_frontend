@@ -8,7 +8,6 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
   test.use({
     initialSettings: {
       'Comfy.UseNewMenu': 'Disabled',
-      // Enable canvas menu for all tests
       'Comfy.Graph.CanvasMenu': true
     }
   })
@@ -52,7 +51,6 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
     await expect(minimapButton).toBeVisible()
     await expect(minimapButton).toBeEnabled()
 
-    // Test that the button can be clicked without error
     await minimapButton.click()
     await comfyPage.nextFrame()
   })
@@ -67,17 +65,14 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
   })
 
   test('Zoom controls popup opens and closes', async ({ comfyPage }) => {
-    // Find the zoom button by its percentage text content
     const zoomButton = comfyPage.page.locator('button').filter({
       hasText: '%'
     })
     await expect(zoomButton).toBeVisible()
 
-    // Click to open zoom controls
     await zoomButton.click()
     await comfyPage.nextFrame()
 
-    // Zoom controls modal should be visible
     const zoomModal = comfyPage.page
       .locator('div')
       .filter({
@@ -86,11 +81,9 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
       .first()
     await expect(zoomModal).toBeVisible()
 
-    // Click backdrop to close
     const backdrop = comfyPage.page.locator('.fixed.inset-0').first()
     await backdrop.click()
 
-    // Modal should be hidden
     await expect(zoomModal).toBeHidden()
   })
 })

@@ -9,14 +9,6 @@ import { definitionsObserverRoot } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
-/**
- * Collects what the Y observers on one follower document report between two
- * `take()` calls, in the shape the applier consumes. Observers fire
- * synchronously inside `applyRemoteUpdate`, so the frame that delivered an
- * update sees exactly that update's changes. Changes stay collected until a
- * graph is there to take them, so a frame delivered before the graph loads is
- * applied once it does.
- */
 export class DocChangeCollector {
   private readonly nodes = new Map<string, NodeChange>()
   private readonly widgets = new Map<string, Set<string> | 'all'>()
@@ -44,7 +36,6 @@ export class DocChangeCollector {
     this.metaMap.observe(this.onMetaChanged)
   }
 
-  /** Returns everything collected so far without clearing it. */
   peek(): FrameChanges {
     return {
       nodes: new Map(this.nodes),
@@ -64,7 +55,6 @@ export class DocChangeCollector {
     }
   }
 
-  /** Returns and clears everything collected so far. */
   take(): FrameChanges {
     const changes = this.peek()
     this.discard()

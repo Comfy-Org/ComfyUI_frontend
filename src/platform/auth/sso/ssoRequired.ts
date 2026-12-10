@@ -23,13 +23,6 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
-/**
- * Shows the one SSO-required screen. False while `sso_enabled` is off, so the
- * caller keeps the handling it has today. Several refusals can land at once;
- * a later caller only adds what it knows, so a request seam without context
- * never erases the email the sign-in page passed. A refusal always answers the
- * organization, so one that names none clears an earlier one.
- */
 export function presentSsoRequired(
   trigger: SsoRequiredTrigger,
   context: SsoRequiredContext = {}
@@ -103,7 +96,6 @@ function presentAccountOutsideOrganization(): boolean {
   return true
 }
 
-/** A Cloud API request whose credential the organization refused. */
 export function presentForRefusal(status: number, body: unknown): boolean {
   if (isAccountOutsideOrganizationRefusal(status, body)) {
     return presentAccountOutsideOrganization()
@@ -116,7 +108,6 @@ export function presentForRefusal(status: number, body: unknown): boolean {
   )
 }
 
-/** Reads a clone, and only of a 403 while `sso_enabled` is on. */
 export async function presentForResponse(response: Response): Promise<boolean> {
   if (response.status !== 403 || !useFeatureFlags().flags.ssoEnabled) {
     return false

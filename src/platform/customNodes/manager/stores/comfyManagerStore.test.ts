@@ -62,7 +62,6 @@ interface EnabledDisabledTestCase {
   desc: string
   installed: Record<string, ManagerPackInstalled>
   expectState: 'enabled' | 'disabled'
-  /** @default 'name' */
   packName?: string
 }
 
@@ -81,7 +80,6 @@ describe('useComfyManagerStore', () => {
     installedPacks: InstalledPacksResponse,
     store: ReturnType<typeof useComfyManagerStore>
   ) => {
-    // Simulate change in value to properly trigger watchers. Required even for immediate watchers.
     store.installedPacks = {}
     await nextTick()
     store.installedPacks = installedPacks
@@ -1191,12 +1189,12 @@ describe('useComfyManagerStore', () => {
         'author/name': {
           enabled: false,
           aux_id: 'author/name',
-          cnr_id: undefined, // non-CNR pack
+          cnr_id: undefined,
           ver: '1.0.0'
         },
         'author/name@1_0_2': {
           enabled: false,
-          cnr_id: 'author/name', // CNR pack
+          cnr_id: 'author/name',
           ver: '1.0.2',
           aux_id: undefined
         }
@@ -1314,7 +1312,6 @@ describe('useComfyManagerStore', () => {
     it('should track pack as installing when installPack is called', async () => {
       const store = useComfyManagerStore()
 
-      // Call installPack
       await store.installPack.call({
         id: 'test-pack',
         repository: 'https://github.com/test/test-pack',
@@ -1324,14 +1321,12 @@ describe('useComfyManagerStore', () => {
         version: 'latest'
       })
 
-      // Check that the pack is marked as installing
       expect(store.isPackInstalling('test-pack')).toBe(true)
     })
 
     it('should track multiple packs installing independently', async () => {
       const store = useComfyManagerStore()
 
-      // Install pack 1
       await store.installPack.call({
         id: 'pack-1',
         repository: 'https://github.com/test/pack-1',
@@ -1341,7 +1336,6 @@ describe('useComfyManagerStore', () => {
         version: 'latest'
       })
 
-      // Install pack 2
       await store.installPack.call({
         id: 'pack-2',
         repository: 'https://github.com/test/pack-2',
@@ -1351,7 +1345,6 @@ describe('useComfyManagerStore', () => {
         version: 'latest'
       })
 
-      // Both should be installing
       expect(store.isPackInstalling('pack-1')).toBe(true)
       expect(store.isPackInstalling('pack-2')).toBe(true)
       expect(store.isPackInstalling('pack-3')).toBe(false)
@@ -1382,7 +1375,6 @@ describe('useComfyManagerStore', () => {
       const store = useComfyManagerStore()
       await store.refreshInstalledList()
 
-      // Both packs should be accessible by their base name
       expect(store.installedPacks['ComfyUI-GGUF']).toEqual({
         enabled: false,
         cnr_id: 'ComfyUI-GGUF',
@@ -1396,7 +1388,6 @@ describe('useComfyManagerStore', () => {
         aux_id: undefined
       })
 
-      // Version suffixed keys should not exist
       expect(store.installedPacks['ComfyUI-GGUF@1_1_4']).toBeUndefined()
     })
 
@@ -1423,7 +1414,6 @@ describe('useComfyManagerStore', () => {
       const store = useComfyManagerStore()
       await store.refreshInstalledList()
 
-      // The normalized key should exist (last one wins with mapKeys)
       expect(store.installedPacks['test-pack']).toBeDefined()
       expect(store.installedPacks['test-pack'].ver).toBe('1.1.0')
     })
@@ -1445,7 +1435,6 @@ describe('useComfyManagerStore', () => {
       const store = useComfyManagerStore()
       await store.refreshInstalledList()
 
-      // Pack should be accessible by base name with version preserved
       expect(store.getInstalledPackVersion('disabled-pack')).toBe('2.0.0')
       expect(store.isPackInstalled('disabled-pack')).toBe(true)
     })

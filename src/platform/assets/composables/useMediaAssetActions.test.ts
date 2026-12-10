@@ -37,7 +37,6 @@ import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { useMediaAssetActions as createMediaAssetActions } from './useMediaAssetActions'
 
-// Use vi.hoisted to create a mutable reference for isCloud
 const mockIsCloud = vi.hoisted(() => ({ value: false }))
 
 const mockDownloadFile = vi.hoisted(() => vi.fn())
@@ -1655,7 +1654,6 @@ describe('useMediaAssetActions', () => {
       vi.mocked(api.getServerFeature).mockReturnValue(true)
       mockGetAssetType.mockReturnValue('input')
       mockDeleteAsset.mockResolvedValue(undefined)
-      // By default, hasCategory returns true for model categories
       mockHasCategory.mockImplementation(
         (tag: string) => tag === 'checkpoints' || tag === 'loras'
       )
@@ -1678,7 +1676,6 @@ describe('useMediaAssetActions', () => {
 
       await actions.deleteAssets(modelAsset)
 
-      // Only 'checkpoints' exists in cache; 'models' is excluded
       expect(mockInvalidateModelsForCategory).toHaveBeenCalledTimes(1)
       expect(mockInvalidateModelsForCategory).toHaveBeenCalledWith(
         'checkpoints'
@@ -1724,14 +1721,12 @@ describe('useMediaAssetActions', () => {
 
       await actions.deleteAssets(inputAsset)
 
-      // 'input' tag is excluded, so no cache invalidation
       expect(mockInvalidateModelsForCategory).not.toHaveBeenCalled()
     })
 
     it('should only invalidate categories that exist in cache', async () => {
       const actions = useMediaAssetActions()
 
-      // hasCategory returns false for 'unknown-category'
       mockHasCategory.mockImplementation((tag: string) => tag === 'checkpoints')
 
       const assets = [
@@ -1747,7 +1742,6 @@ describe('useMediaAssetActions', () => {
 
       await actions.deleteAssets(assets)
 
-      // Only checkpoints should be invalidated (unknown-category not in cache)
       expect(mockInvalidateModelsForCategory).toHaveBeenCalledTimes(1)
       expect(mockInvalidateModelsForCategory).toHaveBeenCalledWith(
         'checkpoints'

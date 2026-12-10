@@ -59,7 +59,6 @@ export const useFloatWidget = () => {
       step: inputSpec.step
     })
 
-    /** Assertion {@link inputSpec.default} */
     const defaultValue = (inputSpec.default as number | undefined) ?? 0
     const widget = node.addWidget(
       widgetType,
@@ -70,7 +69,7 @@ export const useFloatWidget = () => {
         min: inputSpec.min ?? 0,
         max: inputSpec.max ?? 2048,
         round: inputSpec.round as number,
-        /** @deprecated Use step2 instead. The 10x value is a legacy implementation. */
+        /** @deprecated */
         step: step * 10.0,
         step2: step,
         precision,

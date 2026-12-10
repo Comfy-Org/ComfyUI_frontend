@@ -38,7 +38,6 @@ export interface MissingModelCandidate {
   url?: string
 }
 
-/** View model grouping multiple candidate references under a single model name. */
 export interface MissingModelViewModel {
   name: string
   referencingNodes: Array<{
@@ -46,11 +45,9 @@ export interface MissingModelViewModel {
     widgetName: string
   }>
   representative: MissingModelCandidate
-  /** Replacements every referencing candidate accepts, best first. */
   replacements?: string[]
 }
 
-/** A category group of missing models sharing the same directory. */
 export interface MissingModelGroup {
   directory: string | null
   isAssetSupported: boolean

@@ -27,8 +27,6 @@ const MESSAGE_ID = 'cae77e1f-643c-46e8-9579-7671578cf223'
 const STALE_NODE_ID = 951
 const RESTORED_LINEAGE = 4
 const CURRENT_LINEAGE = 9
-// Documents minted before lineage tracking sit at lineage 0, which the host's
-// omitempty ack encodes by omitting lineage_seq.
 const PRE_TRACKING_LINEAGE = 0
 const EMPTY_HOST_SEED: WorkflowJSON = { nodes: [], links: [] }
 const EMPTY_CATALOG: WidgetCatalog = { types: {} }

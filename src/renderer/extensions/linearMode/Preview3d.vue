@@ -27,8 +27,6 @@ watch(
 onUnmounted(() => {
   viewer.value.cleanup()
 })
-
-//TODO: refactor to add control buttons
 </script>
 <template>
   <div

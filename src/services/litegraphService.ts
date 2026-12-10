@@ -260,9 +260,6 @@ function getMinSize(node: LGraphNode) {
   return node._initialMinSize
 }
 
-/**
- * Service that augments litegraph with ComfyUI specific functionality.
- */
 export const useLitegraphService = () => {
   const extensionService = useExtensionService()
   const widgetStore = useWidgetStore()
@@ -294,15 +291,9 @@ export const useLitegraphService = () => {
     return resolved.nodes
   }
 
-  /**
-   * @internal The node definition name used to resolve the node's i18n text.
-   */
   function nodeDefName(node: LGraphNode): string {
     return nodeDefinition(node)?.name ?? ''
   }
-  /**
-   * @internal Add input sockets to the node. (No widget)
-   */
   function addInputSocket(node: LGraphNode, inputSpec: InputSpec) {
     const inputName = inputSpec.name
     const widgetConstructor = widgetStore.widgets.get(
@@ -325,9 +316,6 @@ export const useLitegraphService = () => {
       )
     })
   }
-  /**
-   * @internal Setup stroke styles for the node under various conditions.
-   */
   function setupStrokeStyles(node: LGraphNode) {
     node.strokeStyles['running'] = function (this: LGraphNode) {
       const nodeLocatorId = useWorkflowStore().nodeIdToNodeLocatorId(this.id)
@@ -349,9 +337,6 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * Utility function. Implemented for use with dynamic widgets
-   */
   function addNodeInput(node: LGraphNode, inputSpec: InputSpec) {
     addInputSocket(node, inputSpec)
     addInputWidget(node, inputSpec, { dynamic: true })
@@ -370,10 +355,6 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * @internal Add a widget to the node. For both primitive types and custom widgets
-   * (unless `socketless`), an input socket is also added.
-   */
   function addInputWidget(
     node: LGraphNode,
     inputSpec: InputSpec,
@@ -404,7 +385,7 @@ export const useLitegraphService = () => {
     const { minWidth = 1, minHeight = 1 } = wrappedResult ?? {}
     const returnedWidget = result && 'type' in result ? result : result?.widget
     if (returnedWidget) {
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- extension widgets may omit options at runtime
+      // oxlint-disable-next-line typescript/no-unnecessary-condition
       returnedWidget.options ??= {}
     }
     const widget =
@@ -438,9 +419,6 @@ export const useLitegraphService = () => {
     minSize.height = Math.max(minSize.height, minHeight)
   }
 
-  /**
-   * @internal Add inputs to the node.
-   */
   function addInputs(node: LGraphNode, inputs: Record<string, InputSpec>) {
     const orderedInputSpecs = getOrderedInputSpecs(
       nodeDefinition(node) ?? {},
@@ -453,22 +431,14 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * @internal Add outputs to the node.
-   */
   function addOutputs(node: LGraphNode, outputs: OutputSpec[]) {
     for (const output of outputs) {
       const { name, is_list } = output
-      // TODO: Fix the typing at the node spec level
       const type = output.type === 'COMFY_MATCHTYPE_V3' ? '*' : output.type
       const shapeOptions = is_list ? { shape: LiteGraph.GRID_SHAPE } : {}
       const typeKey = `dataTypes.${normalizeI18nKey(type)}`
       const outputOptions = {
         ...shapeOptions,
-        // If the output name is different from the output type, use the output name.
-        // e.g.
-        // - type ("INT"); name ("Positive") => translate name
-        // - type ("FLOAT"); name ("FLOAT") => translate type
         localized_name:
           type !== name
             ? resolveNodeDefSlotText(
@@ -483,12 +453,8 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * @internal Set the initial size of the node.
-   */
   function setInitialSize(node: LGraphNode) {
     const s = node.computeSize()
-    // Expand the width a little to fit widget values on screen.
     const pad =
       node.widgets?.length &&
       !useSettingStore().get('LiteGraph.Node.DefaultPadding')
@@ -734,7 +700,6 @@ export const useLitegraphService = () => {
         setInitialSize(this)
         this.serialize_widgets = true
 
-        // Mark API Nodes yellow by default to distinguish with other nodes.
         if (ComfyNode.nodeData.api_node) {
           this.color = LGraphCanvas.node_colors.yellow.color
           this.bgcolor = LGraphCanvas.node_colors.yellow.bgcolor
@@ -743,10 +708,6 @@ export const useLitegraphService = () => {
         extensionService.invokeNodeCreated(this)
       }
 
-      /**
-       * Configure the node from a serialised node. Keep 'name', 'type', 'shape',
-       * and 'localized_name' information from the original node definition.
-       */
       override configure(data: ISerialisedNode): void {
         const RESERVED_KEYS = ['name', 'type', 'shape', 'localized_name']
 
@@ -796,14 +757,12 @@ export const useLitegraphService = () => {
     addNodeContextMenuHandler(node)
     addDrawBackgroundHandler(node)
     addNodeKeyHandler(node)
-    // Note: Some extensions expects node.comfyClass to be set in
-    // `beforeRegisterNodeDef`.
     node.prototype.comfyClass = nodeDefV1.name
     node.comfyClass = nodeDefV1.name
     await extensionService.invokeExtensionsAsync(
       'beforeRegisterNodeDef',
       node,
-      nodeDefV1 // Receives V1 NodeDef, and potentially make modifications to it
+      nodeDefV1
     )
 
     if (latestNodeRegistrations.get(nodeId) !== registration) return
@@ -811,13 +770,9 @@ export const useLitegraphService = () => {
     const nodeDef = new ComfyNodeDefImpl(nodeDefV1)
     node.nodeData = nodeDef
     LiteGraph.registerNodeType(nodeId, node)
-    // Note: Do not following assignments before `LiteGraph.registerNodeType`
-    // because `registerNodeType` will overwrite the assignments.
     node.category = nodeDef.category
     node.title = nodeDef.display_name || nodeDef.name
 
-    // Set skip_list for dev-only nodes based on current DevMode setting
-    // This ensures nodes registered after initial load respect the current setting
     if (nodeDef.dev_only) {
       const settingStore = useSettingStore()
       node.skip_list = !settingStore.get('Comfy.DevMode')
@@ -955,7 +910,6 @@ export const useLitegraphService = () => {
       }
     }
 
-    // Nothing to do
     if (!this.imgs?.length) return
 
     if (this.animatedImages) {
@@ -1117,9 +1071,6 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * Resets the canvas view to the default
-   */
   function resetView() {
     const canvas = canvasStore.canvas
     if (!canvas) return

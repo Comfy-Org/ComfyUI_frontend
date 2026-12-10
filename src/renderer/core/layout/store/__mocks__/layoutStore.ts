@@ -3,7 +3,6 @@ import { vi } from 'vitest'
 
 import type { layoutStore as RealLayoutStore } from '@/renderer/core/layout/store/layoutStore'
 
-/** Inert layout store for tests that exercise canvas behavior. */
 export const layoutStore = fromPartial<typeof RealLayoutStore>({
   allocateZIndex: vi.fn(() => 1),
   applyOperation: vi.fn(() => 'applied'),

@@ -63,21 +63,12 @@ function startRename(session: ChatSession): void {
   selectOnFocus.value = true
 }
 
-// Runs on every mount of the editor, so a row that regroups mid-rename gets
-// focus back; selecting is confined to the fresh open so a remount cannot
-// wipe what the user has already typed.
 function focusInput(el: Element | ComponentPublicInstance | null): void {
   const input: unknown = el instanceof Element ? el : el?.$el
   if (!(input instanceof HTMLInputElement)) return
   const shouldSelect = selectOnFocus.value
   selectOnFocus.value = false
-  // Deferred because the ref fires before the element is in the document and
-  // before v-model has written the draft, so focusing here directly would
-  // leave the caret at the end instead of selecting the existing title.
   void nextTick(() => {
-    // The row can unmount within the tick (rapid regroup, delete); focusing a
-    // detached element is a silent no-op in browsers, but bail explicitly
-    // instead of relying on that quirk.
     if (!input.isConnected) return
     input.focus()
     if (shouldSelect) input.select()
@@ -89,8 +80,6 @@ function cancelRename(): void {
 }
 
 function commitRename(session: ChatSession): void {
-  // Idempotence guard: commit is reachable from both Enter and blur, so a
-  // second call for an already-ended rename must not emit a duplicate.
   if (renamingId.value !== session.id) return
   renamingId.value = null
   const title = renameDraft.value.trim()
@@ -98,10 +87,6 @@ function commitRename(session: ChatSession): void {
     emit('rename', session.id, title)
 }
 
-// Fence reka-ui's close focus-restore only when a rename was just started
-// (@select fires before this event, so renamingId is already set on that
-// path); otherwise let Escape/outside-click return focus to the trigger so
-// keyboard users keep their place.
 function onMenuCloseAutoFocus(event: Event): void {
   if (renamingId.value !== null) event.preventDefault()
 }

@@ -67,7 +67,6 @@ let controllerScope: EffectScope | undefined
 let resolveRegisteredTour: () => Promise<unknown>
 let registeredTourHolds: () => boolean
 
-/** Scoped so each controller's document listener dies with its test. */
 async function freshController() {
   controllerScope?.stop()
   controllerScope = effectScope()
@@ -94,7 +93,6 @@ function tourIsOver() {
   engine.tourStarted = false
 }
 
-/** A started tour sitting on its Run step, the state every run outcome acts on. */
 async function tourOnRunStep() {
   mocks.steps = [runStep()]
   useWorkflowStore().activeWorkflow = TOUR_WORKFLOW
@@ -125,7 +123,6 @@ function skippedBecause(skipReason: OnboardingTourSkipReason): TourEnding {
   return { tour: 'firstRun', outcome: 'skipped', skipReason }
 }
 
-/** Every ending short of walking the tour to the end. */
 const UNFINISHED_ENDINGS: { named: string; ending: TourEnding }[] = [
   { named: 'the user waved away on step 1', ending: skippedBecause('user') },
   {
@@ -141,13 +138,11 @@ const EVERY_ENDING: { named: string; ending: TourEnding }[] = [
   ...UNFINISHED_ENDINGS
 ]
 
-/** The queue storing a job, which is what acceptance actually looks like. */
 function acceptRun(workflow: typeof TOUR_WORKFLOW) {
   useExecutionStore().queuedJobs = { 'job-1': { workflow, nodes: {} } }
   return nextTick()
 }
 
-/** The queue letting a job go, which `resetExecutionState` does silently. */
 function removeRun() {
   useExecutionStore().queuedJobs = {}
   return nextTick()
@@ -161,7 +156,6 @@ function finishRun(
   return nextTick()
 }
 
-/** A user stop, which drops the status instead of reporting an outcome. */
 function dropRun(workflow: unknown) {
   mocks.workflowStatus.value.delete(workflow)
   return nextTick()
@@ -347,10 +341,6 @@ describe('useFirstRunTourController', () => {
       )
     })
 
-    // Holds only ever end a tour that is already running, and only when they
-    // change, so a context that is lost before the tour opens has to be
-    // refused at the door. Asserted as "nothing opened" rather than as the
-    // holds value: with no tour registered there is nothing to hold.
     it('refuses to open over the linear view, which hides the canvas', async () => {
       useCanvasStore().linearMode = true
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
@@ -400,9 +390,6 @@ describe('useFirstRunTourController', () => {
       const controller = await freshController()
 
       const starting = controller.beginTour('image_z_image_turbo')
-      // Flush the renderer switch first, so the canvas is lost inside the
-      // preview delay rather than while beginTour is still setting up. Only
-      // the post-delay re-check can catch it from there.
       await vi.advanceTimersByTimeAsync(0)
       useCanvasStore().linearMode = true
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
@@ -786,11 +773,6 @@ describe('useFirstRunTourController', () => {
   })
 
   describe('a run behind a dropped socket', () => {
-    /**
-     * A run the queue accepted: the click reports `generating`, then the
-     * backend answers with a status. The acknowledgement matters — an
-     * unacknowledged submission is a refusal, and is covered separately below.
-     */
     async function generatingRun() {
       await tourOnRunStep()
       mountRunButton('queue-button', () => {}).click()
@@ -805,9 +787,6 @@ describe('useFirstRunTourController', () => {
       mountRunButton('queue-button', () => {}).click()
       expect(mocks.runState.value).toBe('generating')
 
-      // No status ever arrives. A refused submission gets no prompt_id, and
-      // account preconditions - sign-in, subscription, credits - are kept out
-      // of the error stores on purpose, so nothing else can report this.
       await vi.advanceTimersByTimeAsync(ACCEPT_DEADLINE_MS)
 
       expect(
@@ -817,11 +796,6 @@ describe('useFirstRunTourController', () => {
     })
 
     it('leaves a run accepted but still waiting for a machine alone', async () => {
-      // Cloud accepts the job and reports "Waiting for a machine" — it is in
-      // `initializingJobIds` with NO workflow status until a worker picks it
-      // up, which routinely outlasts the deadline. Keying on status instead of
-      // acceptance would fail this healthy run and tell the user to run again,
-      // prompting a duplicate paid submission.
       await tourOnRunStep()
       mountRunButton('queue-button', () => {}).click()
       await acceptRun(TOUR_WORKFLOW)
@@ -835,10 +809,6 @@ describe('useFirstRunTourController', () => {
     })
 
     it('lets the offline grace outlive the acceptance deadline', async () => {
-      // The grace is 20s and the acceptance deadline 15s. A drop before the
-      // first status must still get the full grace: acceptance arrives on the
-      // queuePrompt response, not the socket, so it disarms this deadline even
-      // while the connection is down.
       const { api } = await import('@/scripts/api')
       await tourOnRunStep()
       mountRunButton('queue-button', () => {}).click()
@@ -904,8 +874,6 @@ describe('useFirstRunTourController', () => {
     it('lets a recovered socket cancel every retry that preceded it', async () => {
       const api = await generatingRun()
 
-      // Only the first retry may own the deadline, or reconnecting leaves
-      // timers behind that no single `reconnected` can clear.
       for (let attempt = 0; attempt < 3; attempt++) {
         api.dispatchCustomEvent('reconnecting')
         await vi.advanceTimersByTimeAsync(OFFLINE_GRACE_MS / 4)
@@ -946,14 +914,6 @@ describe('useFirstRunTourController', () => {
     })
 
     it('stops promising a result when a running job is dropped mid-run', async () => {
-      // `handleServiceLevelError` ("Job has stagnated") is the live path: it
-      // drops the job and records a prompt error but never touches
-      // `workflowStatus`, so the `running` from `handleExecutionStart`
-      // outlives the run and no status change reports the end.
-      //
-      // Deliberately not the mid-run credits path — #15161 made
-      // `handleAccountPreconditionError` clear the status, so that one ends
-      // via the `undefined`-after-`running` branch without this watcher.
       await tourOnRunStep()
       mountRunButton('queue-button', () => {}).click()
       await acceptRun(TOUR_WORKFLOW)
@@ -972,8 +932,6 @@ describe('useFirstRunTourController', () => {
       mountRunButton('queue-button', () => {}).click()
       await acceptRun(TOUR_WORKFLOW)
 
-      // `handleExecutionSuccess` reports the outcome and drops the job in one
-      // tick, so both land before either watcher runs.
       void finishRun(TOUR_WORKFLOW, 'completed')
       await removeRun()
 
@@ -997,11 +955,6 @@ describe('useFirstRunTourController', () => {
       ).toBe('failed')
     })
 
-    // Pins the transition gate on the status watcher. The stagnation path
-    // leaves `running` in `workflowStatus` forever, and that source
-    // re-evaluates whenever the map is replaced for *any* workflow. Without
-    // the gate the stale `running` is re-read and the card goes back to
-    // promising a result it has already given up on.
     it('stays failed when an unrelated workflow churns the status map', async () => {
       await tourOnRunStep()
       mountRunButton('queue-button', () => {}).click()
@@ -1019,8 +972,6 @@ describe('useFirstRunTourController', () => {
       ).toBe('failed')
     })
 
-    // The other half of the stagnation path: the prompt error it records must
-    // still be able to end the run while the stale `running` sits there.
     it('gives up on a stagnated job that leaves an error and a stale status', async () => {
       await tourOnRunStep()
       mountRunButton('queue-button', () => {}).click()

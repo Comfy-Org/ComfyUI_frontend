@@ -133,7 +133,6 @@ test.describe('Node library sidebar V2', () => {
 
     await tab.sortButton.click()
 
-    // Reka UI DropdownMenuRadioItem renders with role="menuitemradio"
     const options = comfyPage.page.getByRole('menuitemradio')
     await expect(options.first()).toBeVisible()
     await expect.poll(() => options.count()).toBeGreaterThanOrEqual(2)

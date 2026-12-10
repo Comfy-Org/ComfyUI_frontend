@@ -1,13 +1,3 @@
-/**
- * The billing events read: one page of the workspace's history feed, the
- * charges, credits and adjustments behind the usage log.
- *
- * It is the only billing read whose request varies per call, so the page it
- * asks for is part of what identifies the read: two callers on different
- * pages each get their own answer rather than sharing the first one's. The
- * snapshot reports the page the server says it served, not the one that was
- * asked for, because the endpoint clamps a page past the end.
- */
 import { zGetBillingEventsResponse } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
@@ -24,7 +14,6 @@ export type BillingEventsScope = BillingScope
 
 export interface BillingEventsSnapshot {
   readonly events: readonly BillingEvent[]
-  /** 1-indexed, as the endpoint counts. */
   readonly page: number
   readonly limit: number
   readonly total: number
@@ -35,7 +24,6 @@ export interface BillingEventsSnapshot {
 
 export interface BillingEventsReadOptions {
   readonly signal?: AbortSignal
-  /** 1-indexed; the endpoint's own default applies when omitted. */
   readonly page?: number
   readonly limit?: number
 }
@@ -44,19 +32,16 @@ export interface BillingEventsReader {
   read: (
     options?: BillingEventsReadOptions
   ) => Promise<BillingResult<BillingEventsSnapshot>>
-  /** The last page read for the current scope; it carries which page it is. */
   getSnapshot: () => BillingEventsSnapshot | undefined
   dispose: () => void
 }
 
 export interface BillingEventsReaderOptions {
   readonly transport: BillingTransport
-  /** Where the core learns which user, workspace, and role it runs as. */
   readonly scopeSource: BillingScopeSource
   readonly now?: () => number
 }
 
-/** Stable key order, so the same page asked for twice is the same request. */
 function billingEventsRoute(
   options: BillingEventsReadOptions | undefined
 ): string {

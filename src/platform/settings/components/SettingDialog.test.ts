@@ -165,9 +165,9 @@ function renderDialog({
 
 async function scrollPanelTo(scrollTop: number) {
   const scrollerHost = screen.getByTestId('panel-scroller')
-  // oxlint-disable-next-line testing-library/no-node-access -- the capture wrapper is an unlabeled layout div; the test plants a nested scroller inside it, which no Testing Library query can address
+  // oxlint-disable-next-line testing-library/no-node-access
   const wrapper = scrollerHost.firstElementChild as HTMLElement
-  // oxlint-disable-next-line testing-library/no-node-access -- same fixture: reuse the planted scroller across calls within a test
+  // oxlint-disable-next-line testing-library/no-node-access
   let nested = wrapper.querySelector<HTMLElement>('[data-nested-scroller]')
   if (!nested) {
     nested = document.createElement('div')
@@ -339,8 +339,6 @@ it('collapses the header once the panel scrolls and restores it only at top', as
   ).not.toBeInTheDocument()
   expect(screen.queryByTestId('ws-pic')).not.toBeInTheDocument()
 
-  // Between the expand and collapse thresholds the header stays put, so a
-  // marginally-scrollable panel cannot flip-flop it.
   await scrollPanelTo(10)
   expect(
     screen.queryByRole('heading', { name: 'Acme Team' })

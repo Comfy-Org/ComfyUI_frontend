@@ -1,6 +1,5 @@
 import type { RectTarget } from '@/platform/onboarding/coachmarkRegistry'
 
-/** An element with a non-zero measured rect, so it counts as laid out. */
 export function laidOut(rect = new DOMRect(10, 10, 80, 30)): HTMLElement {
   const el = document.createElement('div')
   el.getBoundingClientRect = () => rect
@@ -11,7 +10,6 @@ export function hidden(): HTMLElement {
   return laidOut(new DOMRect(0, 0, 0, 0))
 }
 
-/** A laid-out node in the document, addressable by `data-node-id`. */
 export function mountNode(nodeId = '7'): HTMLElement {
   const node = laidOut()
   node.setAttribute('data-node-id', nodeId)
@@ -24,7 +22,6 @@ export interface TestRectTarget extends RectTarget {
   listenerCount: () => number
 }
 
-/** Stands in for a canvas node: reports its own rect, moves with the camera. */
 export function movingTarget(nodeId = '7'): TestRectTarget {
   const listeners = new Set<() => void>()
   return {

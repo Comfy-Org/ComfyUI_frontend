@@ -17,17 +17,6 @@ import { createI18n } from 'vue-i18n'
 
 import { useInviteUrlLoader as createInviteUrlLoader } from '@/platform/account/composables/useInviteUrlLoader'
 
-/**
- * Unit tests for useInviteUrlLoader composable
- *
- * Tests the behavior of accepting workspace invites via URL query parameters:
- * - ?invite=TOKEN accepts the invite and shows success toast
- * - Invalid/missing token is handled gracefully
- * - API errors show error toast
- * - URL is cleaned up after processing
- * - Preserved query is restored after login redirect
- */
-
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
@@ -388,7 +377,6 @@ describe('useInviteUrlLoader', () => {
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
-      // Should replace with query without invite param
       expect(mockRouterReplace).toHaveBeenCalledWith({
         query: { other: 'param' }
       })
@@ -432,7 +420,6 @@ describe('useInviteUrlLoader', () => {
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
-      // Token is sent to backend, which validates and rejects
       expect(useTeamWorkspaceStore().acceptInvite).toHaveBeenCalledWith(
         'any-token-format=='
       )

@@ -14,10 +14,6 @@ interface NodeSlotData {
   slots: SlotMeasurement[]
 }
 
-/**
- * Collect slot center offsets relative to the parent node element.
- * Returns `null` when the node element is not found.
- */
 export async function measureNodeSlotOffsets(
   page: Page,
   nodeId: string
@@ -48,9 +44,6 @@ export async function measureNodeSlotOffsets(
   }, nodeId)
 }
 
-/**
- * Assert that every slot falls within the node dimensions (± `margin` px).
- */
 export function expectSlotsWithinBounds(
   data: NodeSlotData,
   margin: number,
@@ -79,9 +72,6 @@ export function expectSlotsWithinBounds(
   }
 }
 
-/**
- * Wait for slots, measure, and assert within bounds — single-node convenience.
- */
 export async function assertNodeSlotsWithinBounds(
   page: Page,
   nodeId: string,

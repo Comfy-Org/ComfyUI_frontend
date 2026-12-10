@@ -9,10 +9,6 @@ export function bootIdOf(flags: unknown): string | undefined {
   return typeof id === 'string' && id.length > 0 ? id : undefined
 }
 
-/**
- * True when the connected local server reports a `server_boot_id` feature
- * flag. Always false on cloud.
- */
 export function serverReportsBootId(): boolean {
   return !isCloud && bootIdOf(api.serverFeatureFlags.value) !== undefined
 }

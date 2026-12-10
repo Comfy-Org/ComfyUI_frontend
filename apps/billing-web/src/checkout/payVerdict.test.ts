@@ -169,7 +169,6 @@ describe('payVerdictOf', () => {
   })
 })
 
-/** A failure as the server reports it, with the remedy it names. */
 function failedWith(
   declineReason: BillingDeclineReason,
   remedy: Pick<FailedBillingOperation, 'recoveryAction'> &

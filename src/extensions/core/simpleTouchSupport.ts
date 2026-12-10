@@ -21,7 +21,6 @@ function touchesInside(e: TouchEvent): number {
   ).length
 }
 
-/** Ends the single-finger pointer operation that a pinch takes over. */
 function cancelPointerOperation(canvas: LGraphCanvas) {
   if (canvas.pointer.isDown) canvas.pointer.reset()
 }

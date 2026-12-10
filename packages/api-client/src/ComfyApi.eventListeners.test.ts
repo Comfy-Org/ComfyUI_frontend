@@ -23,13 +23,11 @@ describe('ComfyApi event listener error isolation', () => {
     })
 
     expect(() => api.dispatchCustomEvent('reconnected')).not.toThrow()
-    // The second listener still runs even though the first threw.
     expect(calls).toEqual(['a', 'b'])
     expect(console.warn).toHaveBeenCalledOnce()
     expect(String(vi.mocked(console.warn).mock.calls[0][0])).toContain(
       'reconnected'
     )
-    // The thrown error itself is logged (second arg) for debugging.
     expect(vi.mocked(console.warn).mock.calls[0][1]).toBeInstanceOf(Error)
   })
 
@@ -38,7 +36,6 @@ describe('ComfyApi event listener error isolation', () => {
     const listener = vi.fn()
     api.addEventListener('reconnected', listener)
     api.dispatchCustomEvent('reconnected')
-    // Native EventTarget binds `this` to the target; the wrapper must too.
     expect(listener.mock.contexts[0]).toBe(api)
   })
 
@@ -102,7 +99,6 @@ describe('ComfyApi event listener error isolation', () => {
 
     api.removeEventListener('reconnected', handler)
     api.dispatchCustomEvent('reconnected')
-    // Not called a second time — the wrapper was matched and removed.
     expect(handler).toHaveBeenCalledTimes(1)
   })
 })

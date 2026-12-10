@@ -10,7 +10,6 @@ import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
 
 const DAY = '2026-12-01'
 
-/** One origin-wide lock manager shared by every "tab" in a test. */
 function sharedLocks(): SlotLocks {
   return createTabLocalLocks()
 }

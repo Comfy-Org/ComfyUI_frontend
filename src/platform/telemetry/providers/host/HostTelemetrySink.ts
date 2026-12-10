@@ -163,7 +163,6 @@ export async function enrollHostProactiveGreeting(
   }
 }
 
-/** Returns true when the host owns this event's delivery. */
 export function trackHostProactiveGreetingMessage(
   metadata: AgentMessageSentMetadata
 ): boolean {
@@ -441,11 +440,6 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
   }
 
-  /**
-   * Only the lightbox player is forwarded. Node previews retry and re-render
-   * constantly, and the host has never received them; the lightbox is opened
-   * one video at a time, so a failure there is one user who saw a dead player.
-   */
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     if (metadata.source !== 'lightbox_video') return
     this.capture(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)

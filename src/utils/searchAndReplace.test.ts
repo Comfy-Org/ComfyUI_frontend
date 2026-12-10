@@ -77,7 +77,6 @@ describe('applyTextReplacements', () => {
     })
   })
 
-  // Test specifically the filename sanitization part
   describe('filename sanitization', () => {
     it('should replace invalid filename characters with underscores', () => {
       const graph = graphWithWidgetValue(
@@ -86,7 +85,6 @@ describe('applyTextReplacements', () => {
 
       const result = applyTextReplacements(graph, '%TestNode.testWidget%')
 
-      // The expected result should have all invalid characters replaced with underscores
       expect(result).toBe('file_name_with_invalid_chars_____control_chars__')
     })
 
@@ -101,9 +99,9 @@ describe('applyTextReplacements', () => {
         '*',
         '|',
         '"',
-        '\x00', // NULL character
-        '\x1F', // Unit separator
-        '\x7F' // Delete character
+        '\x00',
+        '\x1F',
+        '\x7F'
       ]
 
       for (const input of invalidChars) {

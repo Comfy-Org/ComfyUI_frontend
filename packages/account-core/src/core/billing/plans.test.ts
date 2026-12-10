@@ -1,7 +1,3 @@
-/**
- * What only the plans read does. The scope fence, the shared request, and the
- * publish rules it inherits are proved once in `scopedReader.test.ts`.
- */
 import { assert, describe, expect, it } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'

@@ -26,8 +26,6 @@ const i18n = createI18n({
   messages: { en: enMessages }
 })
 
-// Synthetic fixtures: the component is prop-driven, so we deliberately
-// avoid mirroring production data (which can silently drift).
 const sortOptions: SortOption[] = [
   { id: 'sort-a', name: 'Sort A', sorter: ({ items }) => [...items] },
   { id: 'sort-b', name: 'Sort B', sorter: ({ items }) => [...items] }

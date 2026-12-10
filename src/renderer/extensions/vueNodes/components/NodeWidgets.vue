@@ -61,7 +61,6 @@ function handleBringToFront() {
   }
 }
 
-// Error boundary implementation
 const renderError = ref<string | null>(null)
 
 const { toastErrorHandler } = useErrorHandling()

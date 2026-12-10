@@ -70,11 +70,6 @@ const { nodePack } = defineProps<{
   nodePack: components['schemas']['Node']
 }>()
 
-/**
- * Resolves to `nodePack.repository` only when it is a safe http(s) URL,
- * otherwise `undefined` so the template never binds an unsafe (e.g.
- * `javascript:`) value to a clickable `href`.
- */
 const safeRepositoryHref = computed<string | undefined>(() =>
   nodePack.repository && isSafeExternalUrl(nodePack.repository)
     ? nodePack.repository
@@ -84,7 +79,6 @@ const safeRepositoryHref = computed<string | undefined>(() =>
 const isGitHubLink = (url: string): boolean => url.includes('github.com')
 
 const isLicenseFile = (filename: string): boolean => {
-  // Match LICENSE, LICENSE.md, LICENSE.txt (case insensitive)
   const licensePattern = /^license(\.md|\.txt)?$/i
   return licensePattern.test(filename)
 }
@@ -129,7 +123,6 @@ const parseLicenseObject = (
       isUrl: false
     }
   } else if (typeof licenseFile === 'string') {
-    // Return the license file name if repository is missing
     return {
       text: licenseFile,
       isUrl: false
@@ -144,12 +137,10 @@ const parseLicenseObject = (
 const formatLicense = (
   license: string
 ): { text: string; isUrl: boolean } | null => {
-  // Treat "{}" JSON string as undefined
   if (license === '{}') return null
 
   try {
     const licenseObj = JSON.parse(license)
-    // Handle empty object case
     if (Object.keys(licenseObj).length === 0) {
       return null
     }
@@ -174,11 +165,6 @@ const licenseInfo = computed(() => {
   return formatLicense(nodePack.license)
 })
 
-/**
- * Resolves to the license URL only when `licenseInfo` marked it safe,
- * otherwise `undefined`, so the template never binds an unsafe value to a
- * clickable `href`.
- */
 const safeLicenseHref = computed<string | undefined>(() =>
   licenseInfo.value?.isUrl ? licenseInfo.value.text : undefined
 )

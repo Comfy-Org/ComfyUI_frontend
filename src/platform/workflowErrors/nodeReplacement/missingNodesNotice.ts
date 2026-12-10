@@ -14,7 +14,6 @@ const showErrorOverlay: MissingNodesNotice = () =>
 
 let notice: MissingNodesNotice = showErrorOverlay
 
-/** Tells the user that a workflow just opened needs nodes this editor lacks: the error overlay, unless a surface set its own notice. */
 export function showMissingNodesNotice(
   nodeTypes: readonly MissingNodeType[],
   opening: WorkflowOpening = 'brought_in'
@@ -22,7 +21,6 @@ export function showMissingNodesNotice(
   notice(nodeTypes, opening)
 }
 
-/** Replaces the notice `showMissingNodesNotice` gives; the returned function puts the error overlay back. */
 export function setMissingNodesNotice(next: MissingNodesNotice): () => void {
   notice = next
   return () => {

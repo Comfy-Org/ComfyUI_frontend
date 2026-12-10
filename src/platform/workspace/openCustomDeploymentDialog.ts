@@ -22,7 +22,6 @@ function cardOf(module: { default?: Component } | undefined): Component {
   return module.default
 }
 
-/** Lazily opens a headless deployment card; a failed load shows a toast and resolves false. */
 export async function openCardDialog(
   key: string,
   load: () => Promise<{ default?: Component } | undefined>,
@@ -70,7 +69,6 @@ function openCustomDeploymentDialog(
   )
 }
 
-/** Opens the Create a custom deployment dialog; false if it could not load. */
 export function openCreateCustomDeploymentDialog(): Promise<boolean> {
   return openCustomDeploymentDialog(
     'global-create-custom-deployment',
@@ -78,7 +76,6 @@ export function openCreateCustomDeploymentDialog(): Promise<boolean> {
   )
 }
 
-/** Opens the Extensions dialog on Comfy Cloud; false if it could not load. */
 export function openDeployCustomNodesDialog(
   frameRequest?: PlatformFrameRequest
 ): Promise<boolean> {
@@ -107,7 +104,6 @@ function loadWorkflowNeedsDeploymentCard() {
   return import('@/platform/workspace/components/WorkflowNeedsDeploymentCard.vue')
 }
 
-/** Preloads the workflow deployment dialog; false if loading fails. */
 export function preloadWorkflowNeedsDeploymentDialog(): Promise<boolean> {
   return loadWorkflowNeedsDeploymentCard()
     .then(cardOf)
@@ -117,7 +113,6 @@ export function preloadWorkflowNeedsDeploymentDialog(): Promise<boolean> {
     )
 }
 
-/** Whether the workflow deployment dialog is open. */
 export function isWorkflowNeedsDeploymentDialogOpen(): boolean {
   return useDialogStore().isDialogOpen(WORKFLOW_NEEDS_DEPLOYMENT_KEY)
 }
@@ -153,7 +148,6 @@ function issuesToastBuildOfferUnlessTyping(): () => HTMLElement | null {
   }
 }
 
-/** Opens the workflow deployment dialog, replacing an earlier one. Opened on its own, it hands focus to the issues toast's offer when it closes. */
 export async function openWorkflowNeedsDeploymentDialog(
   entry: CustomDeploymentEntry = 'workflow_dialog'
 ): Promise<boolean> {

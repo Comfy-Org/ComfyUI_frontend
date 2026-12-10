@@ -1,8 +1,3 @@
-/**
- * Turns a workspace package directory into the inputs the publishable rules
- * need: the tarball npm would upload, its file list, and the manifest npm
- * rewrote on the way in.
- */
 import { execFileSync } from 'node:child_process'
 import { z } from 'zod'
 

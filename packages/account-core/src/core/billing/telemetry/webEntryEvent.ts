@@ -1,9 +1,7 @@
 import type { HostedBillingIntent, PaymentIntentSource } from './vocabulary'
 
-/** Mirrors `BillingProduct` in `@comfyorg/billing-contract`; a type test there fails when the two drift. */
 export type WebEntryProduct = 'comfyui' | 'platform' | 'workshop' | 'models'
 
-/** Mirrors `BillingEntryErrorCode` in `@comfyorg/billing-contract`; a type test there fails when the two drift. */
 export type WebEntryErrorCode =
   | 'UNSUPPORTED_VERSION'
   | 'UNKNOWN_INTENT'
@@ -24,7 +22,6 @@ export type WebEntryBounceReason =
   | 'planless_checkout'
   | 'return_target_rewritten'
 
-/** A `ReturnTarget` of `@comfyorg/billing-contract` (a type test there pins them) or the host's pricing table. */
 export type WebEntryBounceTarget =
   | 'comfyui_workspace'
   | 'comfyui_credits'
@@ -42,7 +39,6 @@ export type WebEntryBillingEvent = {
       product: WebEntryProduct
       has_plan: boolean
       payment_intent_source?: PaymentIntentSource
-      /** The cloud journey id the entry link carries; links from other products carry none. */
       correlation_id?: string
     }
   | { stage: 'rejected'; error_code: WebEntryErrorCode }

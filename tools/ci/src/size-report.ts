@@ -332,7 +332,6 @@ function renderCategoryBlock(
     ? ['File', 'Before', 'After', 'Δ Raw', 'Δ Gzip', 'Δ Brotli']
     : ['File', 'Size', 'Gzip', 'Brotli']
 
-  // Filter out unchanged bundles to keep report within GitHub's 65k char limit
   const changedBundles = category.bundles.filter(
     (b) => b.status !== 'unchanged'
   )

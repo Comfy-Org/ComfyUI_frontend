@@ -23,7 +23,7 @@ describe('WidgetVisibilitySource', () => {
     const source: WidgetVisibilitySource = {
       type: 'text',
       options: {
-        // @ts-expect-error Surface declarations must include every surface.
+        // @ts-expect-error
         surfaces: { panel: 'never' }
       }
     }

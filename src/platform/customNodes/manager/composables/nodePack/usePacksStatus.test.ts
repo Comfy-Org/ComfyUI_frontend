@@ -57,7 +57,6 @@ describe('usePacksStatus', () => {
         createMockPack('pack3')
       ])
 
-      // Set up mock conflicts
       conflictDetectionStore.setConflictedPackages([
         createMockConflict('pack2', 'import_failed'),
         createMockConflict('pack3', 'banned')
@@ -74,7 +73,6 @@ describe('usePacksStatus', () => {
         createMockPack('pack2')
       ])
 
-      // Set up mock conflicts with no import_failed
       conflictDetectionStore.setConflictedPackages([
         createMockConflict('pack1', 'pending'),
         createMockConflict('pack2', 'banned')
@@ -124,7 +122,6 @@ describe('usePacksStatus', () => {
       const { hasImportFailed } = usePacksStatus(nodePacks)
       expect(hasImportFailed.value).toBe(false)
 
-      // Add import_failed conflict
       conflictDetectionStore.setConflictedPackages([
         createMockConflict('pack1', 'import_failed')
       ])
@@ -225,7 +222,6 @@ describe('usePacksStatus', () => {
 
       const { overallStatus } = usePacksStatus(nodePacks)
 
-      // Since createMockPack sets status to 'NodeStatusActive' by default
       expect(overallStatus.value).toBe('NodeStatusActive')
     })
 
@@ -246,7 +242,6 @@ describe('usePacksStatus', () => {
       const { overallStatus } = usePacksStatus(nodePacks)
       expect(overallStatus.value).toBe('NodeStatusActive')
 
-      // Change one pack to banned
       nodePacks.value = [
         createMockPack('pack1', 'NodeStatusBanned'),
         createMockPack('pack2', 'NodeStatusActive')
@@ -270,7 +265,6 @@ describe('usePacksStatus', () => {
       const { hasImportFailed, overallStatus } = usePacksStatus(nodePacks)
 
       expect(hasImportFailed.value).toBe(true)
-      // When import failed exists, it returns NodeVersionStatusActive
       expect(overallStatus.value).toBe('NodeVersionStatusActive')
     })
 
@@ -287,7 +281,6 @@ describe('usePacksStatus', () => {
       const { hasImportFailed, overallStatus } = usePacksStatus(nodePacks)
 
       expect(hasImportFailed.value).toBe(true)
-      // Import failed takes priority and returns NodeVersionStatusActive
       expect(overallStatus.value).toBe('NodeVersionStatusActive')
     })
   })
@@ -350,7 +343,6 @@ describe('usePacksStatus', () => {
 
       const { overallStatus } = usePacksStatus(nodePacks)
 
-      // Should return the highest priority status (NodeStatusBanned)
       expect(overallStatus.value).toBe('NodeStatusBanned')
     })
 
@@ -360,7 +352,6 @@ describe('usePacksStatus', () => {
       const { overallStatus } = usePacksStatus(nodePacks)
       expect(overallStatus.value).toBe('NodeVersionStatusActive')
 
-      // Add packs
       nodePacks.value = [
         createMockPack('pack1', 'NodeStatusDeleted'),
         createMockPack('pack2', 'NodeStatusActive')
@@ -368,7 +359,6 @@ describe('usePacksStatus', () => {
 
       expect(overallStatus.value).toBe('NodeStatusDeleted')
 
-      // Add a higher priority status
       nodePacks.value.push(createMockPack('pack3', 'NodeStatusBanned'))
 
       expect(overallStatus.value).toBe('NodeStatusBanned')

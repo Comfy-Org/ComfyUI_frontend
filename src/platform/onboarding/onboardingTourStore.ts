@@ -28,12 +28,6 @@ import { useTourTriggers } from './useTourTriggers'
 
 const DEFER_TIMEOUT_MS = 8000
 
-/**
- * How the last run of a tour ended. Whatever follows a tour has to know which
- * ending it is following: "a tour ran" cannot tell a tour walked to the end
- * apart from one the user waved away on step 1, or one a missing target tore
- * down.
- */
 export type TourEnding =
   | { tour: EntryPath; outcome: 'completed' }
   | {
@@ -42,7 +36,6 @@ export type TourEnding =
       skipReason: OnboardingTourSkipReason
     }
 
-/** Empty when a runtime resolver fails, so one bad graph costs only its own tour. */
 async function resolveDefinition(
   definition: TourDefinition
 ): Promise<{ steps: CoachStep[]; reason?: OnboardingTourNotStartedReason }> {
@@ -56,10 +49,6 @@ async function resolveDefinition(
   }
 }
 
-/**
- * The tour state machine: which tour starts and when, which steps run, and the
- * advance/skip/complete lifecycle.
- */
 export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const settingStore = useSettingStore()
   const telemetry = useTelemetry()
@@ -73,7 +62,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     return ++lastRun as RunId
   }
 
-  /** The only writer of `state`. Returns false when the reducer refused. */
   function dispatch(event: TourEvent): boolean {
     const before = state.value
     state.value = reduceTour(before, event)
@@ -121,7 +109,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     return previous?.kind !== 'spotlight' || previous.selfAdvancing !== true
   })
 
-  /** What telemetry reports, captured before a transition clears it. */
   function snapshot() {
     return { tour: activeTour.value, counted: countedSteps.value }
   }
@@ -154,8 +141,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const title = computed(() => (step.value ? t(stepKey('title')) : ''))
   const body = computed(() => (step.value ? t(stepKey('body')) : ''))
 
-  // A step overrides the generic button labels by declaring `primary`/`skip`
-  // entries under its translation keys.
   const primaryLabel = computed(() => {
     if (step.value && te(stepKey('primary'))) return t(stepKey('primary'))
     return isLast.value
@@ -200,7 +185,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
         signal,
         DEFER_TIMEOUT_MS
       )
-      // The step moved on without us; only a timeout ends it here.
       if (superseded()) return
       if (!found) {
         abandonStep(nextStep)
@@ -224,10 +208,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     trackTour('step_shown')
   }
 
-  /**
-   * Ends the tour on a step it could not present, without the seen-flag so the
-   * user is offered it again rather than losing it to a bad moment.
-   */
   function abandonStep(step: CoachStep) {
     finish('skipped', {
       markSeen: false,
@@ -272,10 +252,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     finish('skipped')
   }
 
-  /**
-   * Ends the tour without marking it seen: something outside it barred the way,
-   * so the user has not had their tour yet and is offered it again.
-   */
   function postpone() {
     finish('skipped', { markSeen: false, skipReason: 'postponed' })
   }
@@ -402,7 +378,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     })
   }
 
-  /** Starts an unseen tour; false when nothing started. */
   async function startTour(entryPath: EntryPath): Promise<boolean> {
     if (hasSeenTour(entryPath)) {
       reportNotStarted(entryPath, 'already_seen')

@@ -94,7 +94,6 @@ export function entryPointAskKey(
     : presentation.askKey
 }
 
-/** The copy for an entry point's Ask agent row, worded for where it runs. */
 export function entryPointRowKeys<K extends EntryPointWithRow>(
   entryPoint: K,
   distribution: AskDistribution

@@ -7,22 +7,11 @@ import type { SettingWriteOutcome } from '@comfyorg/settings-core/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyExtension } from '@/types/comfy'
 
-/**
- * These extensions are always active, even if they are disabled in the setting.
- */
 const ALWAYS_ENABLED_EXTENSIONS: readonly string[] = []
 
 const ALWAYS_DISABLED_EXTENSIONS: readonly string[] = [
-  // pysssss.Locking is replaced by pin/unpin in ComfyUI core.
-  // https://github.com/Comfy-Org/litegraph.js/pull/117
   'pysssss.Locking',
-  // pysssss.SnapToGrid is replaced by Comfy.Graph.AlwaysSnapToGrid in ComfyUI core.
-  // pysssss.SnapToGrid tries to write global app.shiftDown state, which is no longer
-  // allowed since v1.3.12.
-  // https://github.com/Comfy-Org/ComfyUI_frontend/issues/1176
   'pysssss.SnapToGrid',
-  // Favicon status is implemented in ComfyUI core in v1.20.
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/3880
   'pysssss.FaviconStatus',
   'KJNodes.browserstatus'
 ]
@@ -65,11 +54,8 @@ interface ExtensionPathState {
 }
 
 export const useExtensionStore = defineStore('extension', () => {
-  // For legacy reasons, the name uniquely identifies an extension
   const extensionByName = ref<Record<string, ComfyExtension>>({})
   const extensions = computed(() => Object.values(extensionByName.value))
-  // Not using computed because disable extension requires reloading of the page.
-  // Dynamically update this list won't affect extensions that are already loaded.
   const disabledExtensionNames = ref<Set<string>>(new Set())
   const extensionPathState = shallowRef<ExtensionPathState>({
     paths: [],
@@ -123,7 +109,6 @@ export const useExtensionStore = defineStore('extension', () => {
     () => registration.value.mode !== 'immediate'
   )
 
-  /** From now on the extension service holds new extensions instead of registering them. */
   function holdNewCustomNodes() {
     if (registration.value.mode === 'immediate')
       registration.value = { mode: 'holding', held: [] }
@@ -147,7 +132,6 @@ export const useExtensionStore = defineStore('extension', () => {
       }
   }
 
-  /** Returns the extensions held so far, in registration order; holding goes on. */
   function takeHeldCustomNodes(): ComfyExtension[] {
     const current = registration.value
     if (current.mode !== 'holding') return []
@@ -155,7 +139,6 @@ export const useExtensionStore = defineStore('extension', () => {
     return [...current.held]
   }
 
-  /** Ends holding and returns the extensions still held; they stay pending until `finishLateCustomNodes`. */
   function stopHoldingCustomNodes(): ComfyExtension[] {
     const current = registration.value
     if (current.mode !== 'holding') return []
@@ -169,17 +152,14 @@ export const useExtensionStore = defineStore('extension', () => {
 
   const nodeDefHooksOwed = ref(false)
 
-  /** The next node definitions fetched go through every extension's `addCustomNodeDefs` before they register. */
   function oweNodeDefHooks() {
     nodeDefHooksOwed.value = true
   }
 
-  /** Whether the next node definitions fetched are owed to `addCustomNodeDefs`, without settling the debt. */
   function areNodeDefHooksOwed(): boolean {
     return nodeDefHooksOwed.value
   }
 
-  /** Whether fetched node definitions are owed to `addCustomNodeDefs`; settles the debt. */
   function takeOwedNodeDefHooks(): boolean {
     const owed = nodeDefHooksOwed.value
     nodeDefHooksOwed.value = false
@@ -313,7 +293,6 @@ export const useExtensionStore = defineStore('extension', () => {
     )
   }
 
-  /** Whether a registered extension's commands, keybindings and UI contributions apply. */
   function contributes(name: string) {
     if (!coreExtensionsCaptured.value || isCoreExtension(name)) return true
     return isExtensionEnabled(name)

@@ -1,9 +1,3 @@
-/**
- * SubgraphSerialization Tests
- *
- * Tests for saving, loading, and version compatibility of subgraphs.
- * This covers serialization, deserialization, data integrity, and migration scenarios.
- */
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
@@ -79,10 +73,8 @@ describe('SubgraphSerialization - Basic Serialization', () => {
     original.addInput('in2', 'string')
     original.addOutput('out', 'boolean')
 
-    // Serialize
     const exported = original.asSerialisable()
 
-    // Verify exported structure
     expect(exported).toHaveProperty('id', original.id)
     expect(exported).toHaveProperty('name', 'Simple Test')
     expect(exported).toHaveProperty('nodes')
@@ -91,18 +83,13 @@ describe('SubgraphSerialization - Basic Serialization', () => {
     expect(exported).toHaveProperty('outputs')
     expect(exported).toHaveProperty('version')
 
-    // Create new instance from serialized data
     const restored = new Subgraph(new LGraph(), exported)
 
-    // Verify structure is preserved
     expect(restored.id).toBe(original.id)
     expect(restored.name).toBe(original.name)
-    expect(restored.inputs.length).toBe(2) // Only added inputs, not original nodeCount
+    expect(restored.inputs.length).toBe(2)
     expect(restored.outputs.length).toBe(1)
-    // Note: nodes may not be restored if they're not registered types
-    // This is expected behavior - serialization preserves I/O but nodes need valid types
 
-    // Verify input details
     expect(restored.inputs[0].name).toBe('in1')
     expect(restored.inputs[0].type).toBe('number')
     expect(restored.inputs[1].name).toBe('in2')
@@ -128,17 +115,13 @@ describe('SubgraphSerialization - Basic Serialization', () => {
     const exported = original.asSerialisable()
     const restored = new Subgraph(new LGraph(), exported)
 
-    // Verify core properties
     expect(restored.id).toBe(original.id)
     expect(restored.name).toBe(original.name)
     expect(restored.description).toBe(original.description)
 
-    // Verify I/O structure
     expect(restored.inputs.length).toBe(original.inputs.length)
     expect(restored.outputs.length).toBe(original.outputs.length)
-    // Nodes may not be restored if they don't have registered types
 
-    // Verify I/O details match
     for (let i = 0; i < original.inputs.length; i++) {
       expect(restored.inputs[i].name).toBe(original.inputs[i].name)
       expect(restored.inputs[i].type).toBe(original.inputs[i].type)
@@ -155,7 +138,6 @@ describe('SubgraphSerialization - Basic Serialization', () => {
     subgraph.addInput('test_input', 'number')
     subgraph.addOutput('test_output', 'string')
 
-    // Test export
     const exported = subgraph.asSerialisable()
     expect(exported).toHaveProperty('id')
     expect(exported).toHaveProperty('nodes')
@@ -163,13 +145,11 @@ describe('SubgraphSerialization - Basic Serialization', () => {
     expect(exported).toHaveProperty('inputs')
     expect(exported).toHaveProperty('outputs')
 
-    // Test configure with partial data
     const newSubgraph = createTestSubgraph({ nodeCount: 0 })
     expect(() => {
       newSubgraph.configure(exported)
     }).not.toThrow()
 
-    // Verify configuration applied
     expect(newSubgraph.inputs.length).toBe(1)
     expect(newSubgraph.outputs.length).toBe(1)
     expect(newSubgraph.inputs[0].name).toBe('test_input')
@@ -179,7 +159,6 @@ describe('SubgraphSerialization - Basic Serialization', () => {
 
 describe('SubgraphSerialization - Complex Serialization', () => {
   it('should serialize nested subgraphs with multiple levels', () => {
-    // Create a nested structure
     const childSubgraph = createTestSubgraph({
       name: 'Child',
       nodeCount: 2,
@@ -194,20 +173,16 @@ describe('SubgraphSerialization - Complex Serialization', () => {
       outputs: [{ name: 'parent_out', type: 'array' }]
     })
 
-    // Add child to parent
     const childInstance = createTestSubgraphNode(childSubgraph, { id: 100 })
     parentSubgraph.add(childInstance)
 
-    // Serialize both
     const childExported = childSubgraph.asSerialisable()
     const parentExported = parentSubgraph.asSerialisable()
 
-    // Verify both can be serialized
     expect(childExported).toHaveProperty('name', 'Child')
     expect(parentExported).toHaveProperty('name', 'Parent')
-    expect(parentExported.nodes.length).toBe(2) // 1 original + 1 child subgraph
+    expect(parentExported.nodes.length).toBe(2)
 
-    // Restore and verify
     const restoredChild = new Subgraph(new LGraph(), childExported)
     const restoredParent = new Subgraph(new LGraph(), parentExported)
 
@@ -220,10 +195,9 @@ describe('SubgraphSerialization - Complex Serialization', () => {
   it('should serialize subgraphs with many nodes and connections', () => {
     const largeSubgraph = createTestSubgraph({
       name: 'Large Subgraph',
-      nodeCount: 10 // Many nodes
+      nodeCount: 10
     })
 
-    // Add many I/O slots
     for (let i = 0; i < 5; i++) {
       largeSubgraph.addInput(`input_${i}`, 'number')
       largeSubgraph.addOutput(`output_${i}`, 'string')
@@ -232,12 +206,9 @@ describe('SubgraphSerialization - Complex Serialization', () => {
     const exported = largeSubgraph.asSerialisable()
     const restored = new Subgraph(new LGraph(), exported)
 
-    // Verify I/O data preserved
     expect(restored.inputs.length).toBe(5)
     expect(restored.outputs.length).toBe(5)
-    // Nodes may not be restored if they don't have registered types
 
-    // Verify I/O naming preserved
     for (let i = 0; i < 5; i++) {
       expect(restored.inputs[i].name).toBe(`input_${i}`)
       expect(restored.outputs[i].name).toBe(`output_${i}`)
@@ -254,10 +225,8 @@ describe('SubgraphSerialization - Complex Serialization', () => {
     const exported = subgraph.asSerialisable()
     const restored = new Subgraph(new LGraph(), exported)
 
-    // Nodes are not restored without registered types
     expect(restored.nodes).toHaveLength(0)
 
-    // I/O is still preserved
     expect(restored.inputs).toHaveLength(1)
     expect(restored.inputs[0].name).toBe('data_in')
     expect(restored.outputs).toHaveLength(1)
@@ -270,7 +239,6 @@ describe('SubgraphSerialization - Version Compatibility', () => {
     const subgraph = createTestSubgraph({ nodeCount: 1 })
     const exported = subgraph.asSerialisable()
 
-    // Should have version field
     expect(exported).toHaveProperty('version')
     expect(typeof exported.version).toBe('number')
   })
@@ -355,22 +323,17 @@ describe('SubgraphSerialization - Data Integrity', () => {
       outputs: [{ name: 'rt_output1', type: 'boolean' }]
     })
 
-    // First round trip
     const exported1 = original.asSerialisable()
     const restored1 = new Subgraph(new LGraph(), exported1)
 
-    // Second round trip
     const exported2 = restored1.asSerialisable()
     const restored2 = new Subgraph(new LGraph(), exported2)
 
-    // Compare key properties
     expect(restored2.id).toBe(original.id)
     expect(restored2.name).toBe(original.name)
     expect(restored2.inputs.length).toBe(original.inputs.length)
     expect(restored2.outputs.length).toBe(original.outputs.length)
-    // Nodes may not be restored if they don't have registered types
 
-    // Compare I/O details
     for (let i = 0; i < original.inputs.length; i++) {
       expect(restored2.inputs[i].name).toBe(original.inputs[i].name)
       expect(restored2.inputs[i].type).toBe(original.inputs[i].type)
@@ -389,7 +352,6 @@ describe('SubgraphSerialization - Data Integrity', () => {
     const exported1 = subgraph1.asSerialisable()
     const exported2 = subgraph2.asSerialisable()
 
-    // IDs should be unique
     expect(exported1.id).not.toBe(exported2.id)
 
     const restored1 = new Subgraph(new LGraph(), exported1)
@@ -408,13 +370,11 @@ describe('SubgraphSerialization - Data Integrity', () => {
     const exported = subgraph.asSerialisable()
     const restored = new Subgraph(new LGraph(), exported)
 
-    // Verify I/O connections can be established
     expect(restored.inputs.length).toBe(1)
     expect(restored.outputs.length).toBe(1)
     expect(restored.inputs[0].name).toBe('connection_test')
     expect(restored.outputs[0].name).toBe('connection_result')
 
-    // Verify subgraph can be instantiated
     const instance = createTestSubgraphNode(restored)
     expect(instance.inputs.length).toBe(1)
     expect(instance.outputs.length).toBe(1)
@@ -423,13 +383,11 @@ describe('SubgraphSerialization - Data Integrity', () => {
   it('should not restore nodes without registered types', () => {
     const subgraph = createTestSubgraph({ nodeCount: 2 })
 
-    // Nodes exist before serialization
     expect(subgraph.nodes).toHaveLength(2)
 
     const exported = subgraph.asSerialisable()
     const restored = new Subgraph(new LGraph(), exported)
 
-    // Nodes are not restored without registered types
     expect(restored.nodes).toHaveLength(0)
   })
 

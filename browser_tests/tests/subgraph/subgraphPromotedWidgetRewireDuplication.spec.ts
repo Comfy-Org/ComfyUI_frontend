@@ -5,46 +5,12 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-// Reported (Jo Zhang / Christian Byrne): when the in-app AI agent (or a
-// manual drag) wires a new node into a subgraph's promoted "prompt" widget,
-// the subgraph host's *other* promoted widgets (width/height/seed) render
-// duplicated above the prompt box. A sibling symptom (PM-1253/PM-1254): the
-// rewired widget itself disappears, and redo misplaces the wire. Undo always
-// restores a correct single-widget display, because it fully reloads the
-// node from a snapshot.
-//
-// Linear: PM-1328 (this bug), PM-1253 (parent), PM-1254 (sibling: int node ->
-// width).
-//
-// Two candidate trigger paths are covered as separate scenarios, since they
-// go through different code:
-//  - Interior rewire: rebinding the link feeding the interior node *behind*
-//    the promoted widget, from inside the subgraph
-//    (SubgraphInputNode._disconnectNodeInput -> SubgraphNode's
-//    'input-disconnected' handler, src/lib/litegraph/src/subgraph/
-//    SubgraphNode.ts:325-354 / SubgraphInputNode.ts:173-234).
-//  - External boundary wire: dragging a brand-new node directly onto the
-//    SubgraphNode's own exposed widget socket from the parent graph -- the
-//    literal action in the bug report ("wire a text node into the
-//    subgraph's prompt widget"). This does not go through
-//    SubgraphNode._setWidget/ensureWidgetRemoved at all (SubgraphNode has no
-//    onConnectInput/onConnectionsChange override), so it is a genuinely
-//    different code path from the interior-rewire case above.
-//
-// Undo-test note: a Vue slot drag-connect records its own undo snapshot on
-// drop (useSlotLinkInteraction.ts captureCanvasState, #18117), so undo right
-// after the wire action deterministically restores the pre-wire state.
-
 const KSAMPLER_ID = '3'
 const EMPTY_LATENT_ID = '5'
 const POSITIVE_CLIP_ID = '6'
 
 const PROMOTED_WIDGET_NAMES = ['text', 'seed', 'width', 'height'] as const
 
-/** Builds a subgraph with 4 promoted widgets from 3 different node types:
- * 'text' (CLIPTextEncode, the promoted "prompt"), 'seed' (KSampler), and
- * 'width'/'height' (EmptyLatentImage) -- the exact widget mix from the bug
- * report. */
 async function buildBaselineSubgraph(comfyPage: ComfyPage): Promise<string> {
   await comfyPage.workflow.loadWorkflow('default')
 
@@ -61,9 +27,6 @@ async function buildBaselineSubgraph(comfyPage: ComfyPage): Promise<string> {
 
   const subgraphNodeId = await comfyPage.subgraph.convertSelectionToSubgraph()
 
-  // 'seed' (name match) and every CLIPTextEncode widget (node-type match)
-  // are auto-promoted as "recommended" on conversion; width/height are not,
-  // so promote them explicitly to match the real-world reported workflow.
   await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
   const emptyLatent = comfyPage.vueNodes.getNodeLocator(EMPTY_LATENT_ID)
   await comfyPage.subgraph.promoteWidget(emptyLatent, 'width')
@@ -81,9 +44,6 @@ function widgetLocators(comfyPage: ComfyPage, subgraphNodeId: string) {
   )
 }
 
-/** The bug's core, verifiable symptom: after any rewire behind one promoted
- * widget, every promoted widget -- including the ones nothing touched --
- * must still render exactly once. */
 async function expectSingleRenderedWidgetOfEach(
   comfyPage: ComfyPage,
   subgraphNodeId: string
@@ -135,9 +95,6 @@ test.describe(
         await comfyPage.keyboard.undo()
         await comfyPage.nextFrame()
 
-        // Undo fully reloads the node from a snapshot (ChangeTracker ->
-        // app.loadGraphData -> SubgraphNode.configure), so this must pass
-        // even though the rewire itself (above) does not.
         await expectSingleRenderedWidgetOfEach(comfyPage, subgraphNodeId)
       })
     })
@@ -160,10 +117,6 @@ test.describe(
         )
         await comfyPage.nextFrame()
 
-        // The literal user/agent action from the bug report: drag a new
-        // node's output directly onto the SubgraphNode's own exposed
-        // "prompt" widget socket, from the parent graph -- not from inside
-        // the subgraph.
         await source.connectWidget(0, subgraphNodeRef, textWidgetIndex)
         await comfyPage.nextFrame()
 
@@ -192,14 +145,6 @@ test.describe(
         await comfyPage.keyboard.undo()
         await comfyPage.nextFrame()
 
-        // Which snapshot undo targets depends on change-tracker capture
-        // timing this test does not control (captures fire on window
-        // mouseup, before the click handlers that apply promotions), so
-        // assert render/model consistency instead of a fixed widget set:
-        // whatever state undo restored, the host's model must hold each
-        // promoted widget at most once and the grid must render exactly
-        // one row per model widget. Both reported symptoms -- duplicated
-        // rows and a disappeared widget -- violate this invariant.
         const modelWidgetNames = await comfyPage.page.evaluate((id) => {
           const node = window.app!.canvas.graph!.getNodeById(id)
           return node

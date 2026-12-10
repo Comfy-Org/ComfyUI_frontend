@@ -111,7 +111,6 @@ describe('opt-in refresh scheduler', () => {
       expect(client.getToken()).toBe('jwt-1')
     })
 
-    // The refresh point, then the three retries (5 s, 10 s, 20 s).
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS - DEFAULT_BUFFER_MS)
     await vi.advanceTimersByTimeAsync(35_000 + 10)
     expect(
@@ -141,7 +140,6 @@ describe('opt-in refresh scheduler', () => {
           JSON.stringify({
             token: 'short-jwt',
             permissions: [],
-            // Already inside the buffer: a zero delay would loop the mint.
             expires_at: new Date(Date.now() + 60_000).toISOString(),
             user_id: 'uid-1',
             workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
@@ -391,13 +389,13 @@ describe('opt-in refresh scheduler', () => {
       outcome: 'permanent_failure',
       failure: { status: 'error', code: 'ACCESS_DENIED' }
     }
-    // @ts-expect-error a permanent failure must carry its failure payload
+    // @ts-expect-error
     const missingFailure: ScheduledRefreshReport = {
       outcome: 'permanent_failure'
     }
     const successWithFailure: ScheduledRefreshReport = {
       outcome: 'succeeded',
-      // @ts-expect-error a success cannot carry a failure payload
+      // @ts-expect-error
       failure: { status: 'error', code: 'ACCESS_DENIED' }
     }
 
@@ -416,7 +414,7 @@ describe('opt-in refresh scheduler', () => {
       outcome: 'succeeded' as const,
       failure: { status: 'error' as const, code: 'ACCESS_DENIED' as const }
     }
-    // @ts-expect-error a success cannot carry a failure payload
+    // @ts-expect-error
     const laundered: ScheduledRefreshReport = builtElsewhere
 
     expect(
@@ -635,8 +633,6 @@ function fakeCrossTabPort() {
   }
   return {
     port,
-    // Grants the latest request by default; pass an index to grant a
-    // specific (possibly abandoned) one, as the real lock manager may.
     grantLeadership: (index?: number) =>
       leadershipRequests[index ?? leadershipRequests.length - 1]?.onAcquired(),
     receive: (message: unknown) => feed?.(message),
@@ -808,8 +804,6 @@ describe('cross-tab refresh coordination', () => {
     const fetchImpl = vi.fn<typeof fetch>(async () =>
       mintResponse(`jwt-${(minted += 1)}`)
     )
-    // An uncontended real Web Lock is effectively a synchronous grant: the
-    // onAcquired re-arm fires from inside armScheduledRefresh itself.
     const port: CrossTabRefreshPort = {
       requestLeadership: (_key, onAcquired) => {
         onAcquired()
@@ -907,15 +901,12 @@ describe('cross-tab refresh coordination', () => {
     await vi.waitFor(() => {
       expect(client.getToken()).toBe('jwt-1')
     })
-    // The refresh point plus the three retries: the chain is dead, the
-    // token still has minutes on it.
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS - DEFAULT_BUFFER_MS)
     await vi.advanceTimersByTimeAsync(35_000 + 10)
     expect(fetchImpl).toHaveBeenCalledTimes(5)
     expect(client.getToken()).toBe('jwt-1')
 
     tab.grantLeadership()
-    // Re-armed at the floor, since the refresh point is already behind.
     await vi.advanceTimersByTimeAsync(5_000 + 10)
 
     expect(
@@ -983,8 +974,6 @@ describe('cross-tab refresh coordination', () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => mintResponse('jwt-1'))
       .mockImplementation(async () => new Response('{}', { status: 503 }))
-    // A single tab: every leadership request is granted at once, so an
-    // exhausted chain that yields the lease gets it straight back.
     const port: CrossTabRefreshPort = {
       requestLeadership: (_key, onAcquired) => {
         onAcquired()

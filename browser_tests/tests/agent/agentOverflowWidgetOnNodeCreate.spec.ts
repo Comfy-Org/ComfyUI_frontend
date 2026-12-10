@@ -17,15 +17,6 @@ import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-/**
- * BE-16625 on node creation: the initial document already carries the
- * `_extra_2` alias for a sub-widget the dynamic combo mounts during
- * `configure`. The sibling spec `agentDynamicComboSetWidgetSilentlyDropped`
- * covers an alias delivered after the sub-widget exists.
- *
- * BE-16625: https://linear.app/comfyorg/issue/BE-16625/widget-catalog-arity-mismatch-extra-n-positional-overflow-is-a
- */
-
 const NODE_TYPE = 'TestOverflowSkinEnhancer'
 const NODE_ID = 503
 const WORKFLOW_ID = '4b2d8f6a-1c3e-4a5b-9d7f-2e8c0a1b3d5f'
@@ -39,7 +30,6 @@ function intSlider(value: number): InputSpec {
   ]
 }
 
-/** `faithful` expands TWO sub-widgets; the catalog only knows the first. */
 const nodeDef: ComfyNodeDef = {
   name: NODE_TYPE,
   display_name: 'Test Overflow Skin Enhancer',
@@ -78,8 +68,6 @@ const nodeDef: ComfyNodeDef = {
   input_order: { required: ['mode'] }
 }
 
-// The catalog names `mode.a` but not `mode.b`, so the host stores the last
-// value under the positional alias `_extra_2`.
 const catalog: WidgetCatalog = {
   types: { [NODE_TYPE]: { widget_order: ['mode', 'mode.a'] } }
 }

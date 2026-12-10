@@ -1275,7 +1275,6 @@ describe('SubgraphConversion', () => {
 
       const first = subgraph.createReroute([10, 10], innerLink)!
       const second = subgraph.createReroute([20, 20], first)!
-      // Simulate corrupt data: first → second → first
       second._chain.parentId = first.id
 
       expect(() => graph.unpackSubgraph(subgraphNode)).not.toThrow()
@@ -1305,7 +1304,6 @@ describe('SubgraphConversion', () => {
       const outerLink = subgraphNode.connect(0, outer, 0)
       assert(outerLink)
 
-      // Simulate corrupt data: the external chain names a missing reroute
       outerLink.parentId = toRerouteId(999)
 
       graph.unpackSubgraph(subgraphNode)

@@ -90,7 +90,6 @@ function endTick(axis: Axis, { x, y }: Point2D): [Point2D, Point2D] {
       ]
 }
 
-/** Draws `guides` in screen pixels in `color`, with gap labels in the node font. */
 export function drawSmartGuides(
   ctx: CanvasRenderingContext2D,
   guides: readonly SmartGuide[],

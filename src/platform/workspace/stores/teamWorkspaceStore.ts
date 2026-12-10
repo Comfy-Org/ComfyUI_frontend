@@ -66,10 +66,6 @@ export interface WorkspacePendingInvite {
   email: string
   inviteDate: Date
   expiryDate: Date
-  /**
-   * Invite token for building shareable invite links.
-   * Absent/empty for expired invites (the backend omits it).
-   */
   token?: string
 }
 
@@ -123,13 +119,6 @@ function createWorkspaceState(workspace: WorkspaceWithRole): WorkspaceState {
   }
 }
 
-/**
- * Builds workspace state from GET /api/workspaces/current — the single
- * workspace bound to an API-key credential. The response carries no
- * membership timestamps (only sortWorkspaces reads them, and a one-entry list
- * never sorts) and may omit role, which fails closed to member so owner-only
- * billing actions stay hidden rather than 403 on click.
- */
 function createWorkspaceStateFromCredential(
   current: CurrentWorkspaceResponse
 ): WorkspaceState {
@@ -167,7 +156,6 @@ function setLastWorkspaceId(workspaceId: string): void {
   }
 }
 
-/** The workspace a switch reloads into, read once by the next initialization. */
 function setSwitchTargetId(workspaceId: string): void {
   const result = safeSessionStorage.setItem(
     WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
@@ -191,10 +179,8 @@ function clearLastWorkspaceId(): void {
   }
 }
 
-/** An ingest deployed before `can_create_workspace` omits it; only an explicit false refuses. */
 type ListedWorkspaces = Omit<ListWorkspacesResponse, 'can_create_workspace'> &
   Partial<Pick<ListWorkspacesResponse, 'can_create_workspace'>> & {
-    /** The SSO organization's workspace a sign-in opens (cloud#12614). */
     default_workspace_id?: string
   }
 
@@ -330,9 +316,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     () => activeWorkspace.value?.membersLoaded ?? false
   )
 
-  // The active workspace's original owner (creator). Prefers the
-  // `is_original_owner` flag; without it, falls back to the earliest-joined
-  // owner — never a plain member, who must stay role-changeable.
   const originalOwnerId = computed<string | null>(() => {
     const flagged = members.value.find((m) => m.isOriginalOwner)
     if (flagged) return flagged.id
@@ -376,13 +359,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     updateWorkspace(activeWorkspaceId.value, updates)
   }
 
-  /**
-   * Initialize the workspace store.
-   * Fetches workspaces and resolves the active workspace from session/localStorage.
-   * Delegates token management to workspaceAuthStore.
-   * Retries on transient failures with exponential backoff.
-   * Call once on app boot.
-   */
   async function performInitialization(): Promise<void> {
     const generation = identityGeneration.value
     initState.value = 'loading'
@@ -571,9 +547,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return promise
   }
 
-  /**
-   * Re-fetch workspaces from API without changing active workspace.
-   */
   async function refreshWorkspaces(): Promise<void> {
     const generation = identityGeneration.value
     isFetchingWorkspaces.value = true
@@ -588,7 +561,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  /** Returns whether the revoked workspace was handled, with or without reload. */
   function forgetRevokedActiveWorkspace(workspaceId: string): boolean {
     if (activeWorkspaceId.value !== workspaceId) return false
 
@@ -613,10 +585,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return true
   }
 
-  /**
-   * Switch to a different workspace.
-   * Clears workspace context and reloads the page.
-   */
   async function executeWorkspaceSwitch(workspaceId: string): Promise<void> {
     const generation = identityGeneration.value
     const workspaceAuthStore = useWorkspaceAuthStore()
@@ -625,10 +593,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     isSwitching.value = true
 
     try {
-      // Verify workspace exists in our list (user has access)
       const workspace = workspaces.value.find((w) => w.id === workspaceId)
       if (!workspace) {
-        // Workspace not in list - try refetching in case it was added
         await refreshWorkspaces()
         if (isStaleIdentity(generation)) return
         const refreshedWorkspace = workspaces.value.find(
@@ -664,9 +630,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       setLastWorkspaceId(workspaceId)
       setSwitchTargetId(workspaceId)
 
-      // Reload to reinitialize with new workspace
       window.location.reload()
-      // Code after this won't run (page reloads)
     } catch (e) {
       if (!isStaleIdentity(generation)) {
         isSwitching.value = false
@@ -699,9 +663,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return pendingWorkspaceSwitch ?? Promise.resolve()
   }
 
-  /**
-   * Create a new workspace and switch to it.
-   */
   async function createWorkspace(name: string): Promise<WorkspaceState> {
     const generation = identityGeneration.value
     const workspaceAuthStore = useWorkspaceAuthStore()
@@ -713,19 +674,14 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       const workspaceState = createWorkspaceState(newWorkspace)
       if (isStaleIdentity(generation)) return workspaceState
 
-      // Add to local list
       workspaces.value = [...workspaces.value, workspaceState]
 
-      // Clear context and switch to new workspace
       prepareWorkflowWorkspaceTransition()
       workspaceAuthStore.clearWorkspaceContext()
-      // Clear any preserved invite query to prevent stale invites from being
-      // processed after the reload (prevents owner adding themselves as member)
       clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.INVITE)
       setLastWorkspaceId(newWorkspace.id)
       window.location.reload()
 
-      // Code after this won't run (page reloads)
       return workspaceState
     } catch (e) {
       if (!isStaleIdentity(generation)) {
@@ -735,10 +691,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  /**
-   * Delete a workspace.
-   * If deleting active workspace, switches to personal.
-   */
   async function deleteWorkspace(workspaceId?: string): Promise<void> {
     const generation = identityGeneration.value
     const targetId = workspaceId ?? activeWorkspaceId.value
@@ -759,16 +711,13 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       if (isStaleIdentity(generation)) return
 
       if (targetId === activeWorkspaceId.value) {
-        // Sorted personal-first, so this is personal or the next team.
         const fallback = workspaces.value.find((w) => w.id !== targetId)
         prepareWorkflowWorkspaceTransition()
         workspaceAuthStore.clearWorkspaceContext()
         if (fallback) setLastWorkspaceId(fallback.id)
         else clearLastWorkspaceId()
         window.location.reload()
-        // Code after this won't run (page reloads)
       } else {
-        // Deleted non-active workspace - just update local list
         workspaces.value = workspaces.value.filter((w) => w.id !== targetId)
         isDeleting.value = false
       }
@@ -780,9 +729,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  /**
-   * Rename a workspace. No reload needed.
-   */
   async function renameWorkspace(
     workspaceId: string,
     newName: string
@@ -793,9 +739,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     updateWorkspace(workspaceId, { name: updated.name })
   }
 
-  /**
-   * Update workspace name (convenience for current workspace).
-   */
   async function updateWorkspaceName(name: string): Promise<void> {
     if (!activeWorkspaceId.value) {
       throw new Error('No active workspace')
@@ -825,14 +768,10 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       clearLastWorkspaceId()
     }
     window.location.reload()
-    // Code after this won't run (page reloads)
   }
 
   let latestMembersRequest = 0
 
-  /**
-   * Fetch members for the current workspace.
-   */
   async function fetchMembers(
     params: ListMembersParams = {}
   ): Promise<WorkspaceMember[]> {
@@ -859,19 +798,12 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return members
   }
 
-  // Tracks which workspaces have already loaded their members so the
-  // lifecycle gate resolves without redundant or duplicate fetches.
   const loadedMemberWorkspaceIds = new Set<string>()
   let inFlightMembersRequest: {
     generation: number
     workspaceId: string
   } | null = null
 
-  /**
-   * Load the active workspace's members once. No-ops for already-loaded
-   * workspaces and dedupes concurrent calls. A failed request is logged and
-   * leaves the workspace unloaded so a later call retries.
-   */
   async function ensureMembersLoaded(): Promise<void> {
     const workspaceId = activeWorkspaceId.value
     const generation = identityGeneration.value
@@ -905,9 +837,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  /**
-   * Remove a member from the current workspace.
-   */
   async function removeMember(userId: string): Promise<void> {
     const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
@@ -929,9 +858,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  /**
-   * Change a member's role in the current workspace.
-   */
   async function changeMemberRole(
     userId: string,
     role: WorkspaceMember['role']
@@ -945,9 +871,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     ) {
       throw new Error("Cannot change the workspace creator's role")
     }
-    // Only the role changes; merge it onto the existing row rather than trusting
-    // the PATCH response to echo a full Member (a 204/partial body would
-    // otherwise drop joined_at / is_original_owner).
     await workspaceApi.updateMemberRole(userId, role)
     if (isStaleWorkspace(generation, workspaceId)) {
       return
@@ -1007,10 +930,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return { ok: true, member }
   }
 
-  /**
-   * Set or clear a member's monthly credit limit. Local-only until backend
-   * persistence lands in FE-1278; `null` removes the cap.
-   */
   function setMemberCreditLimit(userId: string, limit: number | null): void {
     const current = activeWorkspace.value
     if (!current) return
@@ -1023,9 +942,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
   let latestInvitesRequest = 0
 
-  /**
-   * Fetch pending invites for the current workspace.
-   */
   async function fetchPendingInvites(): Promise<WorkspacePendingInvite[]> {
     const request = ++latestInvitesRequest
     const generation = identityGeneration.value
@@ -1046,9 +962,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return invites
   }
 
-  /**
-   * Create an invite for the current workspace.
-   */
   async function createInvite(email: string): Promise<WorkspacePendingInvite> {
     const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
@@ -1068,9 +981,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return invite
   }
 
-  /**
-   * Revoke a pending invite.
-   */
   async function revokeInvite(inviteId: string): Promise<void> {
     const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
@@ -1126,19 +1036,12 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  /**
-   * Accept a workspace invite.
-   * Returns workspace info so UI can offer "View Workspace" button.
-   */
   async function acceptInvite(
     token: string
   ): Promise<{ workspaceId: string; workspaceName: string }> {
     const generation = identityGeneration.value
     const response = await workspaceApi.acceptInvite(token)
 
-    // Refresh workspace list to include newly joined workspace. The invite is
-    // already consumed at this point, so a refresh failure must not surface
-    // as an accept failure — the next workspace fetch reconciles the list.
     if (!isStaleIdentity(generation)) {
       try {
         await refreshWorkspaces()
@@ -1156,18 +1059,11 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  /**
-   * Clean up store resources.
-   * Delegates to workspaceAuthStore for token cleanup.
-   */
   function destroy(): void {
     const workspaceAuthStore = useWorkspaceAuthStore()
     workspaceAuthStore.destroy()
   }
 
-  // A switch made in Desktop (its chooser, or another view) re-scopes this
-  // view's credential. The tab drops its old scope at once and takes the new
-  // workspace only once the account's list confirms it.
   async function followDesktopHostWorkspace(
     hostWorkspaceId: string
   ): Promise<void> {
@@ -1250,7 +1146,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   }
 
   return {
-    // State
     initState,
     workspaces,
     activeWorkspaceId,
@@ -1262,7 +1157,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     isSwitching,
     isFetchingWorkspaces,
 
-    // Computed
     activeWorkspace,
     personalWorkspace,
     isInPersonalWorkspace,
@@ -1280,13 +1174,11 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     workspaceId,
     workspaceName,
 
-    // Initialization & Cleanup
     initialize,
     destroy,
     resetForIdentityChange,
     refreshWorkspaces,
 
-    // Workspace Actions
     switchWorkspace,
     waitForWorkspaceSwitch,
     forgetRevokedActiveWorkspace,
@@ -1296,7 +1188,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     updateWorkspaceName,
     leaveWorkspace,
 
-    // Member Actions
     fetchMembers,
     ensureMembersLoaded,
     removeMember,
@@ -1304,7 +1195,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     setMemberWorkspaceAdmin,
     setMemberCreditLimit,
 
-    // Invite Actions
     fetchPendingInvites,
     createInvite,
     revokeInvite,

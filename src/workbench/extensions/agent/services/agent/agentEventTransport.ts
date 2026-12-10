@@ -116,13 +116,6 @@ export interface AgentEventTransport {
   hasPendingCanvasSync: () => boolean
   retireAskPart: (askId: string, resolution: AskUserResolution) => void
   waitEpisodeSeed: () => TurnWaitEpisodeSeed
-  /**
-   * Tears the transport down for a reason other than natural completion
-   * (abort, drop, reset, hydrate). Flushes any tool-call parts held pending
-   * canvas catch-up to `done` and cancels their `STALE_AFTER_MS` timers, so
-   * none can fire later against a `message` object the store has since
-   * discarded or replaced with authoritative content under the same id.
-   */
   dispose: () => void
 }
 

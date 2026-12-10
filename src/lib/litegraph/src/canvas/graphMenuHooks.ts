@@ -9,7 +9,6 @@ import type {
   IContextMenuValue
 } from '@/lib/litegraph/src/types/contextMenu'
 
-/** Points where the app shapes litegraph's context menus without patching its classes. */
 interface GraphMenuHooks {
   canvasMenuItems?(canvas: LGraphCanvas): IContextMenuValue[]
   nodeMenuItems?(node: LGraphNode): IContextMenuValue[]

@@ -14,7 +14,6 @@ export async function inAnotherTab(
   await otherTab.close()
 }
 
-/** Writes what closing the Agent panel writes in another tab. */
 export async function closePanelInAnotherTab(page: Page): Promise<void> {
   await inAnotherTab(page, (otherTab) =>
     otherTab.evaluate(() => {

@@ -16,7 +16,6 @@ import {
 describe('ToOutputRenderLink', () => {
   describe('connectToOutput', () => {
     it('should create connection and dispatch event when inputNode exists', () => {
-      // Setup
       const mockNetwork = createMockLinkNetwork()
       const mockFromSlot = createMockNodeInputSlot()
       const mockNode = createMockLGraphNode({
@@ -43,14 +42,12 @@ describe('ToOutputRenderLink', () => {
         dispatch: vi.fn()
       }
 
-      // Act
       renderLink.connectToOutput(
         mockTargetNode,
         createMockNodeOutputSlot(),
         mockEvents as CustomEventTarget<LinkConnectorEventMap>
       )
 
-      // Assert
       expect(mockTargetNode.connectSlots).toHaveBeenCalledWith(
         expect.anything(),
         mockNode,

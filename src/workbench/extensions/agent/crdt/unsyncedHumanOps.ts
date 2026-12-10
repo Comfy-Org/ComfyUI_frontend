@@ -47,7 +47,6 @@ function setRecorderWorkflows(
   else map.set(recorder, ids)
 }
 
-/** Records this recorder's workflows with non-replayable unsynced edits and optional live pending batches. */
 export function recordUnsyncedHumanOps(
   recorder: string,
   workflowIds: Iterable<string>,
@@ -59,7 +58,6 @@ export function recordUnsyncedHumanOps(
   writeStored([...unsyncedNow()])
 }
 
-/** Preserves a disposed recorder's warnings for its successor. */
 export function releaseUnsyncedHumanOpsRecorder(recorder: string): void {
   const recorded = unsyncedByRecorder.get(recorder)
   const pending = pendingByRecorder.get(recorder)
@@ -71,12 +69,10 @@ export function releaseUnsyncedHumanOpsRecorder(recorder: string): void {
   writeStored([...unsyncedNow()])
 }
 
-/** Whether `workflowId`'s canvas holds edits the shared document may lack. */
 export function hasUnsyncedHumanOps(workflowId: string): boolean {
   return unsyncedNow().has(workflowId)
 }
 
-/** Whether `workflowId` holds unsynced intent outside `heldByRecorder`'s live pending batches. */
 export function hasBlockingUnsyncedHumanOps(
   workflowId: string,
   heldByRecorder?: string
@@ -91,7 +87,6 @@ export function hasBlockingUnsyncedHumanOps(
   return false
 }
 
-/** Drops what a page before this one recorded for `workflowId`. */
 export function forgetUnsyncedAtLoad(workflowId: string | null): void {
   if (workflowId === null) return
   if (!loadOnce().delete(workflowId)) return

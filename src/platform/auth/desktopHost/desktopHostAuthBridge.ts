@@ -8,7 +8,6 @@ type DesktopHostSignedIn = Extract<
   { status: 'signed_in' }
 >
 
-/** A signed-in state may also carry the account's display name. */
 export type DesktopHostAuthState =
   | Exclude<ComfyDesktop2AuthState, { status: 'signed_in' }>
   | (DesktopHostSignedIn & { name?: string })

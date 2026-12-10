@@ -21,7 +21,6 @@ const BOX_TYPES = {
   KEYS: [0x6b, 0x65, 0x79, 0x73],
   DATA: [0x64, 0x61, 0x74, 0x61],
   MOVIE: [0x6d, 0x6f, 0x6f, 0x76],
-  // QuickTime/iTunes '©cmt' item, keyed by atom type rather than a keys index
   COMMENT: [0xa9, 0x63, 0x6d, 0x74]
 }
 const SIZES = {
@@ -62,15 +61,14 @@ const findIsobmffBoxByType = (
 ): IsobmffBoxContentRange => {
   for (let pos = startPos; pos < endPos - 8; pos++) {
     const size = readUint32(data, pos)
-    if (size < SIZES.ITEM_MIN) continue // Minimum size is 8 bytes
+    if (size < SIZES.ITEM_MIN) continue
 
     if (bufferMatchesBoxType(data, pos + 4, boxType))
-      return { start: pos + SIZES.HEADER, end: pos + size } // Skip header
+      return { start: pos + SIZES.HEADER, end: pos + size }
 
-    // If type doesn't match, ensure size is valid before skipping
     if (pos + size > endPos) return null
 
-    pos += size - 1 // Skip to the next potential box start
+    pos += size - 1
   }
   return null
 }
@@ -105,14 +103,13 @@ const parseKeysBox = (
   keysBoxEnd: number
 ): Map<number, string> => {
   const keysMap = new Map<number, string>()
-  let pos = keysBoxStart + 4 // Skip version/flags
+  let pos = keysBoxStart + 4
   if (pos + 4 > keysBoxEnd) return keysMap
 
   const entryCount = readUint32(data, pos)
   pos += 4
 
   for (let i = 1; i <= entryCount; i++) {
-    // Keys are 1-indexed
     if (pos + SIZES.HEADER > keysBoxEnd) break
 
     const keySize = readUint32(data, pos)
@@ -211,14 +208,13 @@ const parseIlstBox = (
   let pos = ilstStart
   while (pos < ilstEnd - SIZES.HEADER) {
     const itemSize = readUint32(data, pos)
-    if (itemSize <= SIZES.HEADER || pos + itemSize > ilstEnd) break // Invalid item size
+    if (itemSize <= SIZES.HEADER || pos + itemSize > ilstEnd) break
     parseIlstItem(data, pos, pos + itemSize, keysMap, metadata)
     pos += itemSize
   }
 }
 
 const findUserDataBox = (data: Uint8Array): IsobmffBoxContentRange => {
-  // Metadata can be in 'udta' at top level or inside 'moov'
   const topLevelBox = findIsobmffBoxByType(
     data,
     0,
@@ -257,8 +253,6 @@ const parseIsobmffMetadata = (data: Uint8Array): ComfyMetadata => {
     metaBox.end,
     BOX_TYPES.KEYS
   )
-  // Files without a keys box (e.g. no `use_metadata_tags`) can still carry
-  // classic ilst items such as '©cmt'.
   const keysMap = keysBox
     ? parseKeysBox(data, keysBox.start, keysBox.end)
     : new Map<number, string>()
@@ -328,12 +322,6 @@ const readMetadataRegion = async (file: File): Promise<Uint8Array | null> => {
   return buffer ? new Uint8Array(buffer) : null
 }
 
-/**
- * Extracts ComfyUI Workflow metadata from an ISO Base Media File Format (ISOBMFF) file
- * (e.g., MP4, MOV) by parsing the `udta.meta.keys` and `udta.meta.ilst` boxes,
- * falling back to a JSON '©cmt' comment (legacy VideoHelperSuite outputs).
- * @param file - The file to extract metadata from.
- */
 export async function getFromIsobmffFile(file: File): Promise<ComfyMetadata> {
   const data = await readMetadataRegion(file)
   if (!data) return {}

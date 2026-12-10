@@ -4,7 +4,6 @@
     role="menu"
     :aria-label="$t('help.helpCenterMenu')"
   >
-    <!-- Main Menu Items -->
     <div class="w-full">
       <nav class="flex w-full flex-col gap-2" role="menubar">
         <template v-for="menuItem in menuItems" :key="menuItem.key">
@@ -82,7 +81,6 @@
       </div>
     </Teleport>
 
-    <!-- What's New Section -->
     <section
       v-if="showVersionUpdates"
       class="w-full"
@@ -94,7 +92,6 @@
         {{ $t('helpCenter.whatsNew') }}
       </h3>
 
-      <!-- Release Items -->
       <div
         v-if="hasReleases"
         role="group"
@@ -133,7 +130,6 @@
         </article>
       </div>
 
-      <!-- Loading State -->
       <div
         v-else-if="releaseStore.isLoading"
         class="help-menu-item"
@@ -147,7 +143,6 @@
         <span>{{ $t('helpCenter.loadingReleases') }}</span>
       </div>
 
-      <!-- No Releases State -->
       <div v-else class="help-menu-item" role="status">
         <i class="help-menu-icon icon-[lucide--info]" aria-hidden="true" />
         <span>{{ $t('helpCenter.noRecentReleases') }}</span>
@@ -194,7 +189,6 @@ import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agen
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-// Types
 interface MenuItem {
   key: string
   icon?: string | Component
@@ -207,7 +201,6 @@ interface MenuItem {
   showExternalIcon?: boolean
 }
 
-// Constants
 const TIME_UNITS = {
   MINUTE: 60 * 1000,
   HOUR: 60 * 60 * 1000,
@@ -222,7 +215,6 @@ const SUBMENU_CONFIG = {
   OFFSET_PX: 8
 } as const
 
-// Composables
 const config = reactive(injectConfigProviderContext(null) ?? {})
 const { t } = useI18n()
 const toast = useToast()
@@ -241,28 +233,23 @@ onBeforeUnmount(() => {
 })
 const composerStore = useAgentComposerStore()
 
-// Track when help center was opened
 const openedAt = ref(Date.now())
 
-// Emits
 const emit = defineEmits<{
   close: []
 }>()
 
-// State
 const isSubmenuVisible = ref(false)
 const submenuRef = ref<HTMLElement | null>(null)
 const submenuStyle = ref<CSSProperties>({})
 let hoverTimeout: number | null = null
 
-// Computed
 const hasReleases = computed(() => releaseStore.releases.length > 0)
 const showVersionUpdates = computed(() =>
   settingStore.get('Comfy.Notification.ShowVersionUpdates')
 )
 const isDevMode = computed(() => settingStore.get('Comfy.DevMode'))
 
-// Use conflict acknowledgment state from composable
 const { shouldShowRedDot: shouldShowManagerRedDot } =
   useConflictAcknowledgment()
 const { isNewManagerUI } = useManagerState()
@@ -323,7 +310,6 @@ const moreItems = computed<MenuItem[]>(() => {
     }
   ]
 
-  // Filter for visible items only
   return allMoreItems.filter((item) => item.visible !== false)
 })
 
@@ -430,7 +416,6 @@ const menuItems = computed<MenuItem[]>(() => {
     }
   ]
 
-  // System status page - only in cloud distributions
   if (isCloud) {
     items.push({
       key: 'status',
@@ -446,7 +431,6 @@ const menuItems = computed<MenuItem[]>(() => {
     })
   }
 
-  // Extension manager - only in non-cloud distributions
   if (!isCloud) {
     items.push({
       key: 'manager',
@@ -464,7 +448,6 @@ const menuItems = computed<MenuItem[]>(() => {
       }
     })
   }
-  // Update ComfyUI - only for non-desktop, non-cloud with new manager UI
   if (!isDesktop && !isCloud && isNewManagerUI.value) {
     items.push({
       key: 'update-comfyui',
@@ -484,7 +467,7 @@ const menuItems = computed<MenuItem[]>(() => {
     icon: '',
     label: t('helpCenter.more'),
     visible: hasVisibleMoreItems.value,
-    action: () => {}, // No action for more item
+    action: () => {},
     items: moreItems.value
   })
 
@@ -498,7 +481,6 @@ function trailingIcon({ key, showExternalIcon }: MenuItem): string | null {
 
 const dividerAfter = computed(() => (showAskAgent.value ? 'help' : null))
 
-// Utility Functions
 const trackResourceClick = (
   resourceType:
     | 'docs'
@@ -592,14 +574,12 @@ const formatReleaseDate = (dateString?: string): string => {
   return t('g.relativeTime.now')
 }
 
-// Event Handlers
 const onMenuItemHover = async (
   key: string,
   event: MouseEvent
 ): Promise<void> => {
   if (key !== 'more' || !moreMenuItem.value?.items) return
 
-  // Don't show submenu if all items are hidden
   const hasVisibleItems = moreMenuItem.value.items.some(
     (item) => item.visible !== false
   )
@@ -609,13 +589,10 @@ const onMenuItemHover = async (
 
   const moreButton = event.currentTarget as HTMLElement
 
-  // Calculate initial position before showing submenu
   submenuStyle.value = calculateSubmenuPosition(moreButton)
 
-  // Show submenu with correct position
   isSubmenuVisible.value = true
 
-  // After submenu is rendered, refine position if needed
   await nextTick()
   if (submenuRef.value) {
     submenuStyle.value = calculateSubmenuPosition(moreButton)
@@ -692,7 +669,6 @@ const onReleaseClick = (release: ReleaseNote): void => {
   emit('close')
 }
 
-// Lifecycle
 onMounted(async () => {
   telemetry?.trackHelpCenterOpened({ source: 'sidebar' })
   if (!hasReleases.value) {

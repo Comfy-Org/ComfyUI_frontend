@@ -44,7 +44,6 @@ export function fittedView(natural: Size2D, viewport: Size2D): ImageView {
   return clampView({ zoom: 1, x: 0, y: 0 }, natural, viewport)
 }
 
-/** Zooms to `zoom` keeping the image point under `anchor` (viewport px) still. */
 export function zoomAt(
   view: ImageView,
   zoom: number,

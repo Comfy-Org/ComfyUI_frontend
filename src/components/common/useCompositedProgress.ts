@@ -12,7 +12,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 const SCRUB_DURATION_MS = 1000
 const EASE_DURATION_MS = 300
 
-/** Shows `progress` (0 to 1) as a position between the two keyframes. */
 export function useCompositedProgress(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
   progress: MaybeRefOrGetter<number>,

@@ -54,7 +54,6 @@ const PLAN_USAGE_SHOWN: Record<BillingStatus, boolean> = {
   inactive: true
 }
 
-/** Maps the served balance and plan state onto the Credits card. */
 export function deriveCreditsCard(facts: CreditsCardFacts): CreditsCardState {
   const { balance } = facts
   if (!balance || balance.effectiveBalanceAuthoritative === false) {
@@ -99,7 +98,6 @@ export interface AddCreditsEmphasisFacts {
   planActionIsPrimary: boolean
 }
 
-/** White when out of credits, auto top-up won't refill, and no plan action already takes white. */
 export function addCreditsEmphasis(
   facts: AddCreditsEmphasisFacts
 ): 'secondary' | 'inverted' {

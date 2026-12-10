@@ -6,11 +6,6 @@ import type { WorkflowListResponse } from '@comfyorg/ingest-types'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-// https://github.com/Comfy-Org/cloud/issues/21455#issuecomment-7403462366
-// Production sequence: the user saves workflow A, sends the first Agent turn
-// from it, then imports workflow B (a new tab) before the Agent writes. The
-// Agent builds on A while B is on screen. Returning to A must show the build
-// without another send; in production A stayed empty until the next message.
 const ISSUE = 'https://github.com/Comfy-Org/cloud/issues/21455'
 const TAB_A_NAME = 'Text to image'
 const TAB_B_NAME = 'Imported second workflow'

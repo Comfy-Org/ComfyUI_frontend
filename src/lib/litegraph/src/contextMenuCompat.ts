@@ -4,12 +4,10 @@ class LegacyMenuCompat {
   private hasWarned = new Set<string>()
   private currentExtension: string | null = null
 
-  /** Names the extension being set up, so a deprecation warning can name it. */
   setCurrentExtension(extensionName: string | null) {
     this.currentExtension = extensionName
   }
 
-  /** Warns once per patch when an extension replaces a canvas menu method. */
   install(prototype: LGraphCanvas, methodName: keyof LGraphCanvas) {
     let currentImpl = prototype[methodName]
 

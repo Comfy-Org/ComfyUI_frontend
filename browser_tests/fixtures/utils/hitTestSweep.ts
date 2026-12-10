@@ -1,6 +1,5 @@
 import type { Locator } from '@playwright/test'
 
-/** Offsets along each element's horizontal centre line where another element receives the pointer. */
 export function findCoveredButtonPoints(buttons: Locator) {
   return buttons.evaluateAll((elements) =>
     elements.flatMap((button) => {

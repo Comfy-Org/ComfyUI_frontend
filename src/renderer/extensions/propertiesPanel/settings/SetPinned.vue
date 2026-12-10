@@ -8,17 +8,11 @@ import FieldSwitch from '@comfyorg/design-system/field/FieldSwitch'
 
 type PickedNode = Pick<LGraphNode, 'pinned' | 'pin'>
 
-/**
- * Good design limits dependencies and simplifies the interface of the abstraction layer.
- * Here, we only care about the pinned and pin methods,
- * and do not concern ourselves with other methods.
- */
 const { nodes } = defineProps<{ nodes: PickedNode[] }>()
 const emit = defineEmits<{ (e: 'changed'): void }>()
 
 const { t } = useI18n()
 
-// Pinned state
 const isPinned = computed<boolean>({
   get() {
     return nodes.some((node) => node.pinned)

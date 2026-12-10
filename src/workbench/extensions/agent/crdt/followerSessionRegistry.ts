@@ -7,23 +7,17 @@ const REENTRANT_CLAIM = `claimed a follower session from inside the call that wa
 
 export interface FollowerSessionLease<T> {
   readonly session: T
-  /** Give up this holder's claim. A repeat release never decrements twice. */
   release(): void
 }
 
 export interface FollowerSessionRegistry<T> {
-  /** Claim the page's follower session on behalf of `documentId`. Null is a refusal: no claim was taken. */
   acquire(documentId: string | null): FollowerSessionLease<T> | null
-  /** Document ids with at least one holder, in acquisition order. */
   heldDocumentIds(): readonly string[]
   holderCount(documentId: string | null): number
-  /** The live session, or null when nothing holds one. */
   session(): T | null
-  /** Drop every lease and dispose the session. For page teardown and tests. */
   destroy(): void
 }
 
-/** Owns one session: created on the first claim, disposed on the last release. */
 export function createFollowerSessionRegistry<T>(
   create: () => { session: T; dispose: () => void }
 ): FollowerSessionRegistry<T> {

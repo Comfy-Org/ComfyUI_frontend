@@ -12,7 +12,6 @@ const { methods } = defineProps<{
 
 const { t } = useI18n()
 
-/** The server charges a method on file to its default; no request can name another. */
 const onFile = computed(() => methods.find((method) => method.is_default))
 </script>
 

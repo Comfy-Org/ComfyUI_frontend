@@ -111,7 +111,6 @@ export function needsWorkspaceAccountChoice(): boolean {
   return accountChoicePending.value
 }
 
-/** Waits for a promotion and reports whether another sign-in can proceed. */
 export function cancelWorkspaceSignInHandoff(): Promise<boolean> | undefined {
   requested = false
   if (isWorkspaceAccountPromotionStalled()) return Promise.resolve(false)
@@ -140,7 +139,6 @@ export function resolveWorkspaceAccountChoice(): void {
   accountChoicePending.value = false
 }
 
-/** Takes the Comfy Workspace sign-in request off the URL before routing. */
 export function captureSignInHandoff(): void {
   const url = new URL(globalThis.location.href)
   const markedLaunch = url.searchParams.has(START_PARAM)
@@ -305,16 +303,11 @@ async function signInFromWorkspace(
   }
 }
 
-/** The outcome of a Comfy Workspace sign-in handoff, checked once Cloud's sign-in has settled. */
 export type SignInHandoff =
   | { kind: 'none' }
   | { kind: 'failed' }
   | { kind: 'signed_in'; uid: string }
 
-/**
- * Signs this tab in as the Comfy Workspace account that opened it. Only the
- * opening tab, on the configured Workspace origin, can answer.
- */
 export async function redeemSignInHandoff(
   login: CustomTokenLogin
 ): Promise<SignInHandoff> {

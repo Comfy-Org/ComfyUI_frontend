@@ -28,7 +28,6 @@ export interface UndeliverableAskContext {
 
 const MAX_REPORTED_ASKS = 32
 
-/** One bounded, identity-aware telemetry path shared by store and transport. */
 export function createUndeliverableAskReporter() {
   const reportedAskIds = new Set<string>()
   const lostAsks = new Map<
@@ -83,7 +82,6 @@ export function createUndeliverableAskReporter() {
         }
       )
     },
-    /** Says whether an ask reported as lost still reached the user. */
     shown(askId: string): void {
       const lost = lostAsks.get(askId)
       if (lost === undefined) return

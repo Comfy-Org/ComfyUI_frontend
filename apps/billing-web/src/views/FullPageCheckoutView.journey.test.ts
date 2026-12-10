@@ -92,7 +92,6 @@ vi.mock(import('@/session/billingWebSession'), async () => {
   }
 })
 
-/** The provider form is covered in its package; here it reports phases and hands back a token. */
 const form = vi.hoisted(() => ({
   emit: (() => {}) as (event: string, ...payload: unknown[]) => void
 }))
@@ -156,7 +155,6 @@ interface ReportedAction {
   readonly [field: string]: unknown
 }
 
-/** What RUM was told on the checkout journey, in order. */
 function journey(): ReportedAction[] {
   return vi
     .mocked(datadogRum.addAction)
@@ -598,7 +596,6 @@ function refusedWith(serverCode: string): PreviewSubscribeResult {
   }
 }
 
-/** Answers a quote by the code it was asked for: none, LAUNCH20, or anything else. */
 function quotesByCode(
   fake: FakeBillingClient,
   launch20: PreviewSubscribeResult = { status: 'ok', value: LAUNCH20_QUOTE }

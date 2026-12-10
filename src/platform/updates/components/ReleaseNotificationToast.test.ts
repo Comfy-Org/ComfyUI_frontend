@@ -53,8 +53,6 @@ vi.mock(import('@/utils/markdownRendererUtil'), () => ({
 
 vi.mock(import('@/composables/useErrorHandling'))
 
-// Mock release store
-
 beforeEach(() => {
   vi.mocked(useCommandStore().execute).mockResolvedValue(undefined)
 })

@@ -46,15 +46,11 @@ const {
   charge?: CheckoutCharge
   publishableKey: string
   canPay: boolean
-  /** The page is re-opening the challenge on its own, so Complete verification waits. */
   reopening: boolean
-  /** The notice a plan set to end shows above Pay, worded for this quote. */
   keepSubscription?: KeepSubscriptionCopy
   savedMethods?: readonly SavedPaymentMethod[]
   purchase?: PlanPurchase | 'credits'
-  /** A new card is saved for off-session charges, as auto top-up with no default card requires. */
   savesCardOffSession?: boolean
-  /** Another way to pay sits under Pay, so the terms note moves below it. */
   optionBelow?: boolean
 }>()
 
@@ -89,12 +85,6 @@ const failureHidesPay = (current: RailView) =>
     current.tab === 'new' &&
     current.element === 'failed')
 
-/**
- * A Pay that collided with another operation keeps the form, with Pay
- * locked, until it is re-read. Money in flight shows the rail its quote
- * asks for, locked, once the quote is in, unless a rail failure would
- * take the payment's status and verification action with it.
- */
 const view = computed(() => {
   if (page.kind === 'capture') return railView(page.rail)
   if (page.kind !== 'waiting' || !page.rail) return undefined
@@ -120,7 +110,6 @@ const tabbed = computed(() =>
   view.value?.kind === 'tabs' ? view.value : undefined
 )
 
-/** The card form stays mounted behind the Saved tab; only the shown pay action carries the phase. */
 const formShown = computed(() => !tabbed.value || tabbed.value.tab === 'new')
 
 const elementLive = computed(() => {

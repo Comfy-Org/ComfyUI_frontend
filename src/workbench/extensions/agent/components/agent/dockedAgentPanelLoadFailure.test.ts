@@ -16,9 +16,6 @@ vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment')
 )
 
-// The mocked module factory throws, so the dynamic import itself rejects -
-// the chunk-load failure path, distinct from a runtime error inside a
-// resolved panel (covered in DockedAgentPanel.test.ts).
 vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), () => {
   throw new Error('agent panel chunk failed to load')
 })

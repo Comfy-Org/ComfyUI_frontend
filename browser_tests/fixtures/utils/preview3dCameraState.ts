@@ -39,16 +39,8 @@ function vecWithinEps(a: Vec3, b: Vec3, eps: number): boolean {
   return vecMaxAbsDelta(a, b) <= eps
 }
 
-/**
- * Max abs error per position/target axis when comparing restored Preview3D
- * camera state (same order of magnitude as the former 2e-2 poll tolerance).
- */
 export const PREVIEW3D_CAMERA_AXIS_RESTORE_EPS = 0.02
 
-/**
- * Max abs zoom error when comparing restored Preview3D state (aligned with
- * Playwright `toBeCloseTo(..., 5)`-style checks on typical zoom magnitudes).
- */
 export const PREVIEW3D_CAMERA_ZOOM_RESTORE_EPS = 1e-4
 
 export function preview3dRestoreCameraStatesMatch(

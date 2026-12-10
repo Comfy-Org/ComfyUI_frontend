@@ -26,7 +26,6 @@ function pinnedRoles(pins: RolePins): [string, RolePin][] {
   )
 }
 
-/** Subgraph definitions nest, and so does the resolver's host-mapping. */
 function nodesOf(
   graph: SerialisableGraph | ExportedSubgraph
 ): ISerialisedNode[] {
@@ -36,7 +35,6 @@ function nodesOf(
   ]
 }
 
-/** Ids are graph-local, so a nested same-id node would satisfy a match-first lookup. */
 function matchingNodes(workflow: SerialisableGraph, id: number) {
   return nodesOf(workflow).filter((node) => String(node.id) === String(id))
 }
@@ -73,7 +71,6 @@ test.describe('first-run tour role pins', { tag: '@workflow' }, () => {
         `${templateId} pins a ${pins.sink.type} sink but claims mediaKind '${pins.mediaKind}', so the result step would preview the wrong medium`
       ).toBe(pins.mediaKind)
     }
-    // On failure fix the pin, do not widen this.
     expect(
       unserved,
       'every pinned template must be served, or its card vanishes from the Getting Started grid and its pins go unchecked'

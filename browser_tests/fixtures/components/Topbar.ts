@@ -59,9 +59,6 @@ export class Topbar {
     return this.getActiveTab().innerText()
   }
 
-  /**
-   * Get a menu item by its label, optionally within a specific parent container
-   */
   getMenuItem(itemLabel: string, parent?: Locator): Locator {
     const menu = parent ?? this.menuRoot
     const options = { name: itemLabel, exact: true }
@@ -71,9 +68,6 @@ export class Topbar {
       .or(menu.getByRole('menuitemradio', options))
   }
 
-  /**
-   * Get the visible submenu (last visible submenu in case of nested menus)
-   */
   getVisibleSubmenu(): Locator {
     return this.page.locator('[role="menu"]:visible').last()
   }
@@ -88,9 +82,6 @@ export class Topbar {
     await this.page.mouse.up()
   }
 
-  /**
-   * Check if a menu item has an active checkmark
-   */
   async isMenuItemActive(menuItem: Locator): Promise<boolean> {
     const checkmark = menuItem.locator('.pi-check')
     const classes = await checkmark.getAttribute('class')
@@ -111,11 +102,6 @@ export class Topbar {
     return this.tabs.nth(index)
   }
 
-  /**
-   * Opens a second, blank workflow tab and returns to the first one — the
-   * lever agent tab-switch specs use to force the agent CRDT follower to
-   * unbind and rebind against the original workflow.
-   */
   async openBlankTabAndReturn(): Promise<void> {
     await expect(this.tabs).toHaveCount(1)
     await this.newWorkflowButton.click()
@@ -245,10 +231,6 @@ export class Topbar {
     await this.menuRoot.waitFor({ state: 'hidden' })
   }
 
-  /**
-   * Set Nodes 2.0 on or off via the Comfy logo menu switch (no-op if already
-   * in the requested state).
-   */
   async setVueNodesEnabled(enabled: boolean) {
     await this.openTopbarMenu()
     const nodes2Toggle = this.page.getByRole('menuitemcheckbox', {
@@ -292,9 +274,6 @@ export class Topbar {
     )
   }
 
-  /**
-   * Navigate to a submenu by hovering over a menu item
-   */
   async openSubmenu(menuItemLabel: string): Promise<Locator> {
     const menuItem = this.getMenuItem(menuItemLabel)
     await menuItem.hover()
@@ -308,9 +287,6 @@ export class Topbar {
     return submenu
   }
 
-  /**
-   * Get theme menu items and interact with theme switching
-   */
   async getThemeMenuItems() {
     const themeSubmenu = await this.openSubmenu('Theme')
     return {
@@ -320,9 +296,6 @@ export class Topbar {
     }
   }
 
-  /**
-   * Switch to a specific theme
-   */
   async switchTheme(theme: 'dark' | 'light') {
     const { darkTheme, lightTheme } = await this.getThemeMenuItems()
     const themeItem = theme === 'dark' ? darkTheme : lightTheme
@@ -339,7 +312,6 @@ export class Topbar {
     const topLevelMenuItem = this.getMenuItem(tabName, menu)
     await topLevelMenuItem.waitFor({ state: 'visible' })
 
-    // Handle top-level commands (like "New")
     if (path.length === 1) {
       await topLevelMenuItem.click()
       return
@@ -362,7 +334,6 @@ export class Topbar {
       const menuItem = this.getMenuItem(commandName, submenu)
       await menuItem.waitFor({ state: 'visible' })
 
-      // For the last item, click it
       if (i === path.length - 1) {
         await menuItem.click()
         return

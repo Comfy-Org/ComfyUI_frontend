@@ -71,11 +71,6 @@ function dragGroup(canvas: LGraphCanvas, group: LGraphGroup) {
   )
 }
 
-/**
- * The layout store and the litegraph instance are two writable paths to a
- * node's geometry. A hit target read through either must land in the same
- * place.
- */
 function expectAuthoritiesAgree(graph: LGraph, node: LGraphNode) {
   expect(
     layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.bounds

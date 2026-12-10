@@ -171,7 +171,7 @@ describe('useNodeHelpContent', () => {
 
   it('should handle loading state', async () => {
     const nodeRef = ref(mockCoreNode)
-    vi.mocked(fetch).mockImplementationOnce(() => new Promise(() => {})) // Never resolves
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise(() => {}))
 
     const { isLoading } = useNodeHelpContent(nodeRef)
     await nextTick()
@@ -317,8 +317,6 @@ The MEDIA_SRC_REGEX handles both single and double quotes in img, video and sour
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
-    // All media src attributes should be prefixed correctly
-    // Note: marked normalizes quotes to double quotes in output
     expect(renderedHelpHtml.value).toContain(
       `src="/docs/${mockCoreNode.name}/video1.mp4"`
     )
@@ -353,16 +351,13 @@ The MEDIA_SRC_REGEX handles both single and double quotes in img, video and sour
     const { helpContent } = useNodeHelpContent(nodeRef)
     await nextTick()
 
-    // Change node before first request completes
     nodeRef.value = mockCustomNode
     await nextTick()
     await flushPromises()
 
-    // Now resolve the first (stale) request
     resolveFirst!(markdownResponse('# First node content'))
     await flushPromises()
 
-    // Should have second node's content, not first
     expect(helpContent.value).toBe('# Second node content')
   })
 })

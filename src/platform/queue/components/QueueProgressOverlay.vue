@@ -7,7 +7,6 @@
       @mouseenter="isHovered = true"
       @mouseleave="isHovered = false"
     >
-      <!-- Expanded state -->
       <QueueOverlayExpanded
         v-if="isExpanded"
         v-model:selected-job-tab="selectedJobTab"
@@ -198,7 +197,6 @@ const onCancelItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
     item.state === 'initialization' ||
     item.state === 'pending'
   ) {
-    // State-agnostic cancel (see api.ts cancelJob for the runtime-parity caveat).
     await api.cancelJob(jobId)
     executionStore.clearInitializationByJobId(jobId)
     await queueStore.update()
@@ -276,7 +274,6 @@ const interruptAll = wrapWithErrorHandlingAsync(async () => {
 
   if (!jobIds.length) return
 
-  // State-agnostic batch cancel (see api.ts cancelJobs for the runtime-parity caveat).
   await api.cancelJobs(jobIds)
   executionStore.clearInitializationByJobIds(jobIds)
   await queueStore.update()

@@ -22,8 +22,6 @@ import {
 import type { WorkspaceIdentity } from '@/platform/workspace/workspaceTypes'
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 
-// Picked off the generated schema: a hand-written enum that lags the spec would
-// reject a valid persisted identity and silently clear the session.
 const WorkspaceIdentitySchema = zWorkspaceWithRole.pick({
   id: true,
   name: true,
@@ -191,7 +189,6 @@ export function createLegacyWorkspaceTokenRail({
   const workspaceTokenExpiresAt = ref<number | null>(null)
   const workspaceTokenOwnerUid = ref<string | null>(null)
 
-  // Timer state
   let refreshTimerId: ReturnType<typeof setTimeout> | null = null
   let inFlightSwitchCount = 0
   let inFlightSwitchPromise: Promise<void> | null = null
@@ -199,10 +196,8 @@ export function createLegacyWorkspaceTokenRail({
   let recoveryFailureStreakReported = false
   let scheduledRefreshRetryCount = 0
 
-  // Request ID to prevent stale refresh operations from overwriting newer workspace contexts
   let refreshRequestId = 0
 
-  // Private helpers
   function stopRefreshTimer(): void {
     if (refreshTimerId !== null) {
       clearTimeout(refreshTimerId)
@@ -366,12 +361,6 @@ export function createLegacyWorkspaceTokenRail({
     }
   }
 
-  /**
-   * Exchanges the Firebase identity for a Cloud JWT via POST /auth/token.
-   * An id-less body ({}) mints the caller's personal-workspace token; a
-   * concrete workspace_id mints that workspace's token. Pure network + parse:
-   * it writes no store state, schedules no timer, and reads no flag.
-   */
   async function requestToken(workspaceId?: string): Promise<MintedToken> {
     const ownerUid = currentUserUid()
     if (!ownerUid) throw notAuthenticatedError()
@@ -470,8 +459,6 @@ export function createLegacyWorkspaceTokenRail({
     )
   }
 
-  // NOT_AUTHENTICATED while still signed in is a transient network failure, not
-  // a revoked session, so it must not tear down a valid context.
   function isPermanentRecoveryFailure(err: unknown): err is WorkspaceAuthError {
     if (!isPermanentAuthError(err)) {
       return false
@@ -482,8 +469,6 @@ export function createLegacyWorkspaceTokenRail({
     return true
   }
 
-  // The workspace selection itself is invalid (revoked or deleted), so
-  // abandoning it can help — unlike a plain auth failure.
   function isWorkspaceSelectionInvalid(
     err: unknown
   ): err is WorkspaceAuthError {
@@ -566,16 +551,10 @@ export function createLegacyWorkspaceTokenRail({
       return workspaceToken.value
     }
 
-    // Resolved without a usable token; back off like a failure and fail closed.
     startRecoveryCooldown()
     return null
   }
 
-  /**
-   * Resolve a valid workspace token, minting one if needed. Coalesces a burst of
-   * callers onto a single in-flight mint, backs off after failure, and returns
-   * null so callers fail closed rather than downgrade to the personal identity.
-   */
   async function ensureWorkspaceToken(
     preferredWorkspaceId?: string
   ): Promise<string | null> {
@@ -590,7 +569,6 @@ export function createLegacyWorkspaceTokenRail({
       }
       if (!inFlightSwitchPromise) break
 
-      // Join any in-flight mint and re-check rather than launching our own.
       const mayRecheck = await canRecheckAfterInFlightSwitch(
         inFlightSwitchPromise,
         ownerUid,
@@ -657,8 +635,6 @@ export function createLegacyWorkspaceTokenRail({
       preserveTokenAfterExhaustedRefresh(err)
       return
     }
-    // Only the fall-through: the transient branch above kept a usable token and
-    // is already reported by the transient path.
     reportPermanentAuthFailure(err, 'legacy_refresh_exhausted')
     console.error('Failed to refresh workspace token after retries:', err)
     endWorkspaceSession()
@@ -671,8 +647,6 @@ export function createLegacyWorkspaceTokenRail({
 
     const workspaceId = currentWorkspace.value.id
     const capturedRequestId = refreshRequestId
-    // Clear any previous error optimistically; a stale-aborted refresh should
-    // not leave a stale error visible on the new workspace's context.
     error.value = null
 
     for (let attempt = 0; attempt <= REFRESH_ATTEMPT_MAX_RETRIES; attempt++) {

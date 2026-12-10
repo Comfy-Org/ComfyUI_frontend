@@ -4,7 +4,6 @@ export type PlanCheckoutBanner =
   | { kind: 'verifyPayment'; opId: string; actionUrl: string | null }
   | { kind: 'paymentReceived'; opId: string }
 
-/** The Billing-tab plan banner for a served `checkout_state`. */
 export function planCheckoutBannerFor(
   operation: BillingOpStatusResponse
 ): PlanCheckoutBanner | null {

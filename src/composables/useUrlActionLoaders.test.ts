@@ -85,9 +85,6 @@ mocks.useLocalHandoff.mockImplementation(() => ({
   loadLocalHandoffFromUrl: mocks.loadLocalHandoff
 }))
 
-// A real router rather than a stub: several assertions are the URL a reader
-// is left looking at, and only the real thing resolves and merges a query
-// the way the app does.
 vi.mock(import('vue-router'), { spy: true })
 
 const router = createRouter({
@@ -198,9 +195,6 @@ describe('useUrlActionLoaders', () => {
     setActiveWorkspace('workspace-b')
   })
 
-  // Most loaders fire their cleanup replace without waiting for it, so with two
-  // deep links in one URL the later navigation cancels the earlier one and its
-  // param survives. The sweep at the end is what the reader actually sees.
   it('clears a param an earlier loader raced away, leaving the rest alone', async () => {
     await router.replace({
       path: '/',
@@ -230,9 +224,6 @@ describe('useUrlActionLoaders', () => {
     expect(router.currentRoute.value.query).toEqual({})
   })
 
-  // The workspace loader's own strip catches a rejected router.replace and
-  // returns normally, so a failed strip must not leave ?workspace= stranded
-  // with no retry — the sweep is the backstop.
   it('clears a workspace param the loader itself failed to strip', async () => {
     await router.replace({
       path: '/',
@@ -317,9 +308,6 @@ describe('useUrlActionLoaders', () => {
     )
   })
 
-  // With ?deployment the deployment link owns ?workspace too: the workspace
-  // loader alone would strip ?workspace and switch, and the boot after that
-  // reload would find a link with no workspace in it.
   it('reads a deployment link before the workspace link', async () => {
     const { runUrlActionLoaders } = useUrlActionLoaders()
     await runUrlActionLoaders()
@@ -329,8 +317,6 @@ describe('useUrlActionLoaders', () => {
     )
   })
 
-  // The deployment link keeps both params across its own workspace switch,
-  // so the boot after the reload can pick; nothing may strip them first.
   it('stops before every other step, the sweep included, when the deployment link reloads', async () => {
     await router.replace({
       path: '/',
@@ -627,9 +613,6 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadAssets).not.toHaveBeenCalled()
   })
 
-  // A successful switch reloads the page, so the sweep step must never run
-  // on this path either — it would otherwise strip whatever the reload
-  // needs to re-read once the new page loads.
   it('does not run the param sweep when a switch reload is in flight', async () => {
     await router.replace({ path: '/', query: { workspace: 'w-1' } })
     mocks.loadWorkspace.mockResolvedValueOnce(true)

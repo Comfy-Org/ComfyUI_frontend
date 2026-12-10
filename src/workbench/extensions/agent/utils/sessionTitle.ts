@@ -26,10 +26,6 @@ function truncatedTitle(text: string): string {
   return title.join('').trimEnd()
 }
 
-/**
- * First user message, trimmed and capped at 60 graphemes, or 60 Unicode code
- * points when the browser does not provide `Intl.Segmenter`.
- */
 export function deriveSessionTitle(
   entries: ConversationEntry[]
 ): string | undefined {

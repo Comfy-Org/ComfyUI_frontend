@@ -13,8 +13,6 @@ type Release = {
   isLatest?: boolean
 }
 
-// Drives the real script with `gh` stubbed on PATH, so the semver-selection and
-// reassignment logic runs for real without touching the network or a live repo.
 function runReconcile(
   releases: Release[],
   options: { repo?: string | null } = {}
@@ -33,7 +31,6 @@ function runReconcile(
     }))
   )
 
-  // Minimal `gh` shim: serve the release list, record `release edit --latest`.
   const ghStub = [
     '#!/usr/bin/env bash',
     'if [[ "$1" == "release" && "$2" == "list" ]]; then',
@@ -109,7 +106,6 @@ describe('reconcile-latest-release.sh', () => {
   })
 
   it('orders versions numerically, not lexically (v1.47.10 > v1.47.9)', () => {
-    // A plain string sort would pick v1.47.9; sort -V must win here.
     const { status, edits } = runReconcile([
       { tagName: 'v1.47.9', isLatest: true },
       { tagName: 'v1.47.10' }
@@ -133,7 +129,6 @@ describe('reconcile-latest-release.sh', () => {
     ])
 
     expect(status).toBe(0)
-    // Highest *stable frontend* semver is v1.48.1, not the draft v2.0.0.
     expect(edits).toEqual([
       'release edit v1.48.1 --repo Comfy-Org/ComfyUI_frontend --latest'
     ])

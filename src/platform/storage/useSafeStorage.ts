@@ -7,7 +7,6 @@ import {
   safeSessionStorage
 } from '@/base/storage/safeStorage'
 
-/** VueUse `useStorage` bound to `safeLocalStorage`; never throws when storage is blocked. */
 export function useSafeLocalStorage<T>(
   key: MaybeRefOrGetter<string>,
   defaults: MaybeRefOrGetter<T>,

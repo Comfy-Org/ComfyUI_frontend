@@ -42,7 +42,6 @@ const isParentNodeExecuting = computed(() => {
 })
 const formattedText = computed(() => {
   const src = modelValue.value
-  // Turn [[label|url]] into placeholders to avoid interfering with linkifyHtml
   const tokens: { label: string; url: string }[] = []
   const holed = src.replace(
     /\[\[([^|\]]+)\|([^\]]+)\]\]/g,
@@ -52,15 +51,8 @@ const formattedText = computed(() => {
     }
   )
 
-  // Escape HTML-significant characters BEFORE linkifying so bracket-delimited
-  // text that looks like a tag (e.g. `<lora:my_style_v2:0.8>`) displays
-  // literally instead of being parsed as markup and dropped. linkifyHtml only
-  // matches http(s)/ftp/file/www URLs, none of which contain the escaped
-  // entities, so escaping first doesn't stop real URLs from being linkified.
-  // Keep current behavior otherwise (auto-link bare URLs + \n -> <br>).
   let html = nl2br(linkifyHtml(escapeHtml(holed)))
 
-  // Restore placeholders as <a>...</a> (escape label/url for safety)
   html = html.replace(/__LNK(\d+)__/g, (_m, i) => {
     const { label, url } = tokens[+i]
     const safeHref = escapeHtml(url)
@@ -70,9 +62,6 @@ const formattedText = computed(() => {
       : safeLabel
   })
 
-  // Strict allowlist: this widget only needs anchors and line breaks. Raw
-  // websocket progress text flows into modelValue, so we drop every other
-  // tag (img, script, iframe, etc.) to keep the v-html trust boundary tight.
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ['a', 'br'],
     ALLOWED_ATTR: ['href', 'target', 'rel']

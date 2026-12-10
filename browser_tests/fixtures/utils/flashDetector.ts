@@ -7,14 +7,6 @@ function flagAttributeFor(testId: string) {
   return `data-flashed-${encoded}`
 }
 
-/**
- * Flags the first time an element matching `[data-testid="<testId>"]` is
- * present and rendered, sampled every frame via `requestAnimationFrame` from
- * page load. Catches a dialog that mounts and unmounts within a few frames,
- * which `toBeHidden()` (final state only) cannot.
- *
- * Must be called before navigation (e.g. before `comfyPage.setup()`).
- */
 export async function trackElementFlash(
   page: Page,
   testId: string
@@ -53,7 +45,6 @@ export async function hasElementFlashed(
   )
 }
 
-/** Like {@link trackElementFlash}, for a `role="dialog"` matched by its accessible name. */
 export async function trackDialogFlash(
   page: Page,
   name: string

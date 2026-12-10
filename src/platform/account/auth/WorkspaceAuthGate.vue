@@ -67,20 +67,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * WorkspaceAuthGate - Cloud workspace auth checkpoint.
- *
- * This gate ensures proper initialization order for workspace-scoped auth:
- * 1. Wait for Firebase auth to resolve
- * 2. Load authenticated remote configuration
- * 3. Initialize the workspace token and store before rendering
- *
- * This prevents race conditions where API calls use Firebase tokens
- * instead of workspace tokens.
- *
- * The splash loader in index.html (z-9999) covers the screen during this
- * phase, so no separate loading indicator is needed here.
- */
 import { until } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
@@ -135,7 +121,6 @@ function cancelInitialization(): void {
   backgroundInitializationUserId = undefined
 }
 
-/** A tab signed in on the web session carries its workspace on the session. */
 async function requiresUnifiedToken(): Promise<boolean> {
   return (
     isCloud &&
@@ -144,7 +129,6 @@ async function requiresUnifiedToken(): Promise<boolean> {
   )
 }
 
-/** A session sign-in mid-setup lifts the need for the token that went missing. */
 async function missingUnifiedToken(hasToken: boolean): Promise<boolean> {
   return !hasToken && (await requiresUnifiedToken())
 }
@@ -336,9 +320,6 @@ function initializeWorkspacesInBackground(): Promise<void> {
   return operation
 }
 
-// Initialize on mount. This gate should be placed on the authenticated layout
-// (LayoutDefault) so it mounts fresh after login and unmounts on logout.
-// The router guard ensures only authenticated users reach this layout.
 onMounted(() => {
   void initialize()
 })

@@ -15,8 +15,6 @@ declare global {
 
 type TypeformGlobal = NonNullable<Window['tf']>
 
-/** Pure validator for Typeform form IDs. Exported so feature sites can
- *  gate rendering before mounting the embed container. */
 export function isTypeformIdValid(id: string | undefined | null): boolean {
   return !!id && VALID_ID_PATTERN.test(id)
 }
@@ -29,17 +27,6 @@ function ensureScriptLoaded(): Promise<TypeformGlobal> {
   return loadTypeformScript()
 }
 
-/**
- * Loads the Typeform embed script on first consumer mount and exposes
- * validation + error state for an inline form container. After the
- * script is ready, `window.tf.load()` is called each time a new
- * container appears so Typeform re-scans for the new `data-tf-widget`
- * element — the embed's DOMContentLoaded auto-scan only runs once and
- * its MutationObserver does not reliably catch elements added by later
- * consumers (e.g. a second popover opening later in the session).
- * `load()` with `forceReload: false` is idempotent for already-
- * initialized elements.
- */
 export function useTypeformEmbed(
   typeformRef: Ref<HTMLElement | null>,
   typeformIdInput: MaybeRefOrGetter<string | undefined>

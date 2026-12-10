@@ -20,14 +20,11 @@ import { stringToLocale } from '@/utils/formatUtil'
 import { useReleaseService } from './releaseService'
 import type { ReleaseNote } from './releaseService'
 
-// Store for managing release notes
 export const useReleaseStore = defineStore('release', () => {
-  // State
   const releases = ref<ReleaseNote[]>([])
   const isLoading = ref(false)
   const error = ref<string | null>(null)
 
-  // Services
   const releaseService = useReleaseService()
   const systemStatsStore = useSystemStatsStore()
   const settingStore = useSettingStore()
@@ -38,7 +35,6 @@ export const useReleaseStore = defineStore('release', () => {
     () => systemStatsStore.systemStats?.system.comfyui_version ?? ''
   )
 
-  // Release data from settings
   const locale = computed(() => settingStore.get('Comfy.Locale'))
   const releaseVersion = computed(() =>
     settingStore.get('Comfy.Release.Version')
@@ -51,18 +47,15 @@ export const useReleaseStore = defineStore('release', () => {
     settingStore.get('Comfy.Notification.ShowVersionUpdates')
   )
 
-  // Most recent release
   const recentRelease = computed(() => {
     return releases.value.at(0) ?? null
   })
 
-  // 3 most recent releases
   const recentReleases = computed(() => {
     return releases.value.slice(0, 3)
   })
 
-  // Helper constants
-  const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000 // 3 days
+  const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000
 
   const compareVersions = (
     releaseVersion: string,
@@ -71,11 +64,9 @@ export const useReleaseStore = defineStore('release', () => {
     if (valid(releaseVersion) && valid(currentVer)) {
       return compare(releaseVersion, currentVer)
     }
-    // Non-semver (e.g. git hash): assume different = newer
     return releaseVersion === currentVer ? 0 : 1
   }
 
-  // New version available?
   const isNewVersionAvailable = computed(
     () =>
       !!recentRelease.value &&
@@ -108,7 +99,6 @@ export const useReleaseStore = defineStore('release', () => {
     return attention === 'medium' || attention === 'high'
   })
 
-  // Show toast if needed
   const shouldShowToast = computed(() => {
     if (!isDesktop || isCloud) {
       return false
@@ -308,7 +298,6 @@ export const useReleaseStore = defineStore('release', () => {
     reportSurfaceResolved('whats_new_popup', version, 'whats_new_seen')
   }
 
-  // Fetch releases from API
   async function fetchReleases(): Promise<void> {
     if (isLoading.value) {
       return
@@ -318,7 +307,6 @@ export const useReleaseStore = defineStore('release', () => {
       return
     }
 
-    // Skip fetching if API nodes are disabled via argv
     if (
       systemStatsStore.systemStats?.system.argv?.includes('--disable-api-nodes')
     ) {
@@ -328,7 +316,6 @@ export const useReleaseStore = defineStore('release', () => {
     error.value = null
 
     try {
-      // Ensure system stats are loaded
       if (!systemStatsStore.systemStats) {
         await until(systemStatsStore.isInitialized)
       }
@@ -359,7 +346,6 @@ export const useReleaseStore = defineStore('release', () => {
     }
   }
 
-  // Initialize store
   async function initialize(): Promise<void> {
     await fetchReleases()
   }

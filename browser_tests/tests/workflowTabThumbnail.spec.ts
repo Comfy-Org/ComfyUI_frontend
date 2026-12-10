@@ -39,7 +39,6 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
     const thumbnailImg = await getTabThumbnailImage(comfyPage, index)
     const src = (await thumbnailImg.getAttribute('src'))!
 
-    // Convert blob to base64, need to execute a script to get the base64
     const base64 = await comfyPage.page.evaluate(async (src: string) => {
       const blob = await fetch(src).then((res) => res.blob())
       return new Promise((resolve, reject) => {
@@ -121,40 +120,27 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
   }
 
   test('Thumbnail should update when switching tabs', async ({ comfyPage }) => {
-    // Multiple workflow switches and thumbnail renders can exceed the default
-    // timeout on loaded CI workers.
     test.slow()
 
-    // Wait for initial workflow to load
     await comfyPage.nextFrame()
 
-    // Create a new workflow (tab 1) which will be empty
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
     await comfyPage.nextFrame()
 
-    // Now we have two tabs: tab 0 (default workflow with nodes) and tab 1 (empty)
-    // Tab 1 is currently active, so we can only get thumbnail for tab 0
-
-    // Step 1: Different tabs should show different previews
     const tab0ThumbnailWithNodes = await getNodeThumbnailBase64(comfyPage, 0)
 
-    // Add a node to tab 1 (current active tab)
     await addNode(comfyPage, 'loaders', 'Load Checkpoint')
     await comfyPage.nextFrame()
 
-    // Switch to tab 0 so we can get tab 1's thumbnail
     await (await getTab(comfyPage, 0)).click()
     await comfyPage.nextFrame()
 
     const tab1ThumbnailWithNode = await getNodeThumbnailBase64(comfyPage, 1)
 
-    // The thumbnails should be different
     expect(tab0ThumbnailWithNodes).not.toBe(tab1ThumbnailWithNode)
 
-    // Step 2: Switching without changes shouldn't update thumbnail
     const tab1ThumbnailBefore = await getNodeThumbnailBase64(comfyPage, 1)
 
-    // Switch to tab 1 and back to tab 0 without making changes
     await (await getTab(comfyPage, 1)).click()
     await comfyPage.nextFrame()
     await (await getTab(comfyPage, 0)).click()
@@ -163,18 +149,13 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
     const tab1ThumbnailAfter = await getNodeThumbnailBase64(comfyPage, 1)
     expect(tab1ThumbnailBefore).toBe(tab1ThumbnailAfter)
 
-    // Step 3: Adding another node should cause thumbnail to change
-    // The nested context menu is already covered above; repeating it here made
-    // this thumbnail assertion depend on unrelated menu timing.
     await comfyPage.nodeOps.addNode('VAELoader', undefined, { x: 200, y: 200 })
     await comfyPage.nextFrame()
 
-    // Switch to tab 1 and back to update tab 0's thumbnail
     await (await getTab(comfyPage, 1)).click()
 
     const tab0ThumbnailAfterNewNode = await getNodeThumbnailBase64(comfyPage, 0)
 
-    // The thumbnail should have changed after adding a node
     expect(tab0ThumbnailWithNodes).not.toBe(tab0ThumbnailAfterNewNode)
   })
 })

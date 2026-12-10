@@ -55,7 +55,6 @@ export function toWorkflowTemplates(
   }))
 }
 
-/** A catalog answer item in the shape the Templates dialog reads. */
 export function toCatalogTemplateInfo(
   item: CatalogTemplateItem
 ): CatalogTemplateInfo {

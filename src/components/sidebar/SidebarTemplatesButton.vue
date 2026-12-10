@@ -28,9 +28,6 @@ const isSmall = computed(
   () => settingStore.get('Comfy.Sidebar.Size') === 'small'
 )
 
-/**
- * Open templates dialog from sidebar and track UI button click.
- */
 const openTemplates = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'sidebar_templates_dialog_opened',

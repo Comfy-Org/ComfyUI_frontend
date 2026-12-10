@@ -82,7 +82,6 @@ class TestSink extends LGraphNode {
 
 const IMAGES_GROUP = 'model.images'
 
-/** Mirrors the GPT Image node's `model.images.image_N` autogrow group. */
 class TestAutogrowSink extends LGraphNode {
   constructor() {
     super('Test Autogrow Sink')
@@ -132,7 +131,6 @@ class TestNote extends LGraphNode {
   }
 }
 
-/** A widget-backed input, so a subgraph can promote it onto its instance. */
 class TestPrompt extends LGraphNode {
   constructor() {
     super('Test Prompt')
@@ -1315,7 +1313,6 @@ describe('attachDocOpMinter', () => {
   })
 
   describe("link ops address the document's own input order", () => {
-    /** A sink whose live input order (`mask`, `image`) is the reverse of the document's. */
     function seedReorderedSink() {
       const source = new TestSource()
       const sink = new LGraphNode('Reordered Sink')
@@ -2560,8 +2557,6 @@ describe('attachDocOpMinter', () => {
         )
     )
 
-    // Over the wire, where an unset sibling becomes the same `null` a saved
-    // workflow carries for it (`widgetValueNullContract`).
     const overTheWire = JSON.parse(JSON.stringify(minted)) as GraphOperation[]
     expect(applyMinted(doc, overTheWire)).toEqual(['applied'])
     expect(
@@ -3135,9 +3130,6 @@ describe('attachDocOpMinter', () => {
     const doc = mint(workflow, CATALOG)
     const host = workflow.nodes.find((node) => String(node.id) === '11')
 
-    // `text` holds a value and is declared by the definition, but the
-    // instance's own `inputs` mirror omits it — which is why the definition,
-    // not the mirror, is what places a write.
     expect(host?.widgets_values).toEqual(['a photo of a pier', 0])
     expect(readDocPromotedWidgets(doc, '11')).toEqual({
       valueCount: 2,
@@ -3400,9 +3392,6 @@ describe('attachDocOpMinter', () => {
     preview.serialize = false
     const doc = mintDocFrom(graph)
 
-    // One tick: execution streams progress text into the preview while the
-    // user edits a real widget. The minter enqueues a tick's intents together
-    // and `opSender` sends them as one batch.
     preview.value = 'streaming…'
     source.widgets![0].value = 42
     await afterFlush()
@@ -3675,11 +3664,6 @@ describe('attachDocOpMinter', () => {
     )
     assert.exists(stored)
     expect(stored.type).toBe('button')
-    // `type` is required on `IBaseWidget`, so only a non-conforming runtime
-    // object reaches this state — which is the point: the guard has to answer
-    // for one anyway. Assigned through `Object.assign` rather than a
-    // suppression, since the subject here is runtime fallback and not a
-    // compiler diagnostic.
     Object.assign(button, { type: undefined })
 
     emitGraphIntent({

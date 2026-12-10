@@ -26,7 +26,6 @@ describe('createDeferredStripeChallengePort', () => {
     h.loadStripe.mockResolvedValue({ handleNextAction })
     const port = createDeferredStripeChallengePort(() => state.key)
 
-    // No key yet: the setup-time snapshot this replaces would stay stuck here.
     await expect(port.handleNextAction('secret')).resolves.toEqual({
       error: 'provider_unavailable'
     })

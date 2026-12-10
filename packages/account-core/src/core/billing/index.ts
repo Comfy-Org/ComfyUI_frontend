@@ -1,12 +1,3 @@
-/**
- * The billing half of the account layer: framework-free by construction, so
- * the composables and components that present this state live in their own
- * view package rather than here.
- *
- * This entry carries the host ports, the session-backed transport, and the
- * read path over it. The payment commands and their state machine land on
- * top of these same contracts.
- */
 export type {
   BillingErrorCode,
   BillingFailure,

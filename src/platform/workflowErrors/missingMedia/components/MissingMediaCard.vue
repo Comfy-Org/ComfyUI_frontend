@@ -14,9 +14,6 @@
         "
         class="min-w-0"
       >
-        <!-- Emphasis lives on an inner element: the li is a TransitionGroup
-             child, and the emphasis transition-property would override the
-             list-scale move/enter/leave transitions. -->
         <div
           :class="
             cn(
@@ -74,7 +71,6 @@ import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 
 const { missingMediaGroups } = defineProps<{
   missingMediaGroups: MissingMediaGroup[]
-  /** Execution node ids to emphasize (current canvas selection). */
   highlightedNodeIds?: Set<string>
 }>()
 

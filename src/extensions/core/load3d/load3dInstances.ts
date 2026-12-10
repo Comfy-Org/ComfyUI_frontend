@@ -30,7 +30,6 @@ export function isKeepingLoadedModel(load3d: Load3d): boolean {
   return load3dsKeepingModel.has(load3d)
 }
 
-/** Returns null until `useLoad3dService().getLoad3dAsync` has loaded the map. */
 export function getNodeToLoad3dMapSync(): Map<LGraphNode, Load3d> | null {
   return cachedNodeToLoad3dMap
 }

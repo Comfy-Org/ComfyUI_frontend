@@ -7,7 +7,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 import type { Reactivation } from '@/checkout/checkoutPage'
 import type { KeepSubscriptionCopy } from '@/checkout/keepSubscription'
 
-/** The consent as the page holds it: asked, ticked, or refused by a Pay click. */
 export interface KeepSubscriptionConsent {
   readonly state: Exclude<Reactivation, 'not_required'>
   readonly copy: KeepSubscriptionCopy
@@ -15,7 +14,6 @@ export interface KeepSubscriptionConsent {
 
 const { consent, locked = false } = defineProps<{
   consent: KeepSubscriptionConsent
-  /** Money is on its way: the tick it was sent with stands. */
   locked?: boolean
 }>()
 
@@ -26,7 +24,6 @@ const { t } = useI18n()
 const errorId = useId()
 const box = useTemplateRef<HTMLInputElement>('box')
 
-/** A Pay without the tick hands focus to the box it is waiting on. */
 watch(
   () => consent.state,
   (state) => {

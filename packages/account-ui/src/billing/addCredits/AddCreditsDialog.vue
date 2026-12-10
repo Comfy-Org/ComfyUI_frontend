@@ -205,17 +205,13 @@ const {
   maxTopupCents?: number
   suggestedTopupCents?: number | null
   negativeBalanceCredits?: number
-  /** Names the authenticated account behind the quote, e.g. the workspace; a change requests a fresh quote. */
   quoteScope?: string
   pendingTopup?: AddCreditsPendingTopup
   planLine?: AddCreditsPlanLine
-  /** Offers "Choose a plan" in the plan callout; pass the server's `can_open_plans` fact. */
   canChoosePlan?: boolean
   autoTopUp?: AddCreditsAutoTopUpOffer
   billingUrl?: string
-  /** Withdraws a setup link the dialog already holds, e.g. once Platform links stop being offered. */
   autoTopUpSetupHidden?: boolean
-  /** Renders every billing link as a button, with no URL in the page, for a host that opens billing itself on `openBilling` and `setUpAutoTopUp`. */
   hostOpensBilling?: boolean
   opensIn?: 'tab' | 'browser'
   supportUrl: string

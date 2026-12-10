@@ -33,20 +33,12 @@ function buildLocale<
   } as M & { nodeDefs: N; commands: C; settings: S }
 }
 
-// Track which locales have been loaded
 const loadedLocales = new Set<string>(['en'])
 
-// Track locales currently being loaded to prevent race conditions
 const loadingLocales = new Map<string, Promise<void>>()
 
-// Store custom nodes i18n data for merging when locales are lazily loaded
 const customNodesI18nData: Record<string, unknown> = {}
 
-/**
- * Dynamically load a shipped locale's bundles (nodeDefs, commands, settings).
- * Callers must pre-resolve untrusted input via `resolveSupportedLocale` or
- * `setActiveLocale`, which is the boundary helper for arbitrary input.
- */
 export async function loadLocale(locale: SupportedLocale): Promise<void> {
   if (loadedLocales.has(locale)) {
     return
@@ -97,20 +89,11 @@ export async function loadLocale(locale: SupportedLocale): Promise<void> {
   await loadPromise
 }
 
-/**
- * Boundary helper for arbitrary locale input (settings, browser preferences):
- * resolves to a shipped tag, loads it, and updates the active locale.
- *
- * Returns the resolved tag so callers can detect a clamp (e.g. a stale stored
- * `Comfy.Locale` from an older build) and self-heal persisted state.
- */
 export async function setActiveLocale(
   input: string | readonly string[] | null | undefined
 ): Promise<SupportedLocale> {
   const resolved = resolveSupportedLocale(input)
   if (typeof input === 'string' && input && input !== resolved) {
-    // Single warn — gated on a real clamp event, never per missing key — so
-    // stale stored locales surface in logs without re-introducing #1867's spam.
     console.warn(`Locale "${input}" not shipped; using "${resolved}"`)
   }
   await loadLocale(resolved)
@@ -118,12 +101,7 @@ export async function setActiveLocale(
   return resolved
 }
 
-/**
- * Stores the data for later use when locales are lazily loaded,
- * and immediately merges data for already-loaded locales.
- */
 export function mergeCustomNodesI18n(i18nData: Record<string, unknown>): void {
-  // Clear existing data and replace with new data
   for (const key of Object.keys(customNodesI18nData)) {
     delete customNodesI18nData[key]
   }
@@ -138,11 +116,6 @@ export function mergeCustomNodesI18n(i18nData: Record<string, unknown>): void {
 
 export type NodeDefTextField = 'display_name' | 'description'
 
-/**
- * Raw `/object_info` text, kept out of the vue-i18n message tree so English
- * never reaches the message compiler. Rebuilt on every fetch, so a def that
- * stops sending a field stops resolving to the previous value.
- */
 const backendNodeText = new Map<
   string,
   Partial<Record<NodeDefTextField, string>>
@@ -190,19 +163,11 @@ function customNodesProvide(nodeName: string, path: string): boolean {
   return false
 }
 
-/**
- * Generated locales key dotted node ids flat (`my_node`). Locales written by
- * hand before that convention nest them (`my.node`), which vue-i18n resolves by
- * path traversal, so both are tried.
- */
 function nodeDefKeyCandidates(nodeName: string): string[] {
   const normalized = normalizeI18nKey(nodeName)
   return normalized === nodeName ? [normalized] : [normalized, nodeName]
 }
 
-/**
- * Reads a resolved locale message. `st` compiles it; `stRaw` does not.
- */
 type MessageReader = (key: string, fallbackMessage: string) => string
 
 function translateNodeDefText(
@@ -218,16 +183,6 @@ function translateNodeDefText(
   return fallback
 }
 
-/**
- * Resolves node text in priority order.
- *
- * `en`: custom-node `/api/i18n` translations, then the live backend value, then
- * the bundled snapshot. English is the source language, so a backend value is
- * data rather than a translation and is returned without being compiled.
- *
- * Other locales: translations stay authoritative, falling back to the live
- * backend value rather than the stale English snapshot.
- */
 function resolveNodeDefPath(
   nodeName: string,
   path: string,
@@ -254,14 +209,8 @@ export function resolveNodeDefText(
   return resolveNodeDefPath(nodeName, field, backend, fallback, st)
 }
 
-/** Slot fields the generated locales carry text for. */
 export type NodeDefSlotTextField = 'name' | 'tooltip'
 
-/**
- * `name` is escaped by `scripts/nodeDefLocaleSerializer.ts` and has to be
- * compiled back; `tooltip` is stored verbatim and must never reach the message
- * compiler, or a literal `{'@'}` would render to the user.
- */
 function slotMessageReader(field: NodeDefSlotTextField): MessageReader {
   return field === 'tooltip' ? stRaw : st
 }
@@ -343,7 +292,6 @@ function appI18nInstance(): AppI18n {
   return (appI18n ??= createAppI18n())
 }
 
-/** The app's i18n plugin, created on first use rather than at import. */
 export const i18n: AppI18n = {
   get mode() {
     return appI18nInstance().mode
@@ -355,7 +303,6 @@ export const i18n: AppI18n = {
   dispose: () => appI18nInstance().dispose()
 }
 
-/** Keeps `<html lang>` on the active UI locale. */
 export function syncDocumentLanguage(
   root = document.documentElement
 ): WatchStopHandle {
@@ -377,18 +324,10 @@ function rawTranslationOrFallback(key: string, fallbackMessage: string) {
   return typeof message === 'string' ? message : fallbackMessage
 }
 
-/**
- * Safe translation function that returns the fallback message if the key is not found.
- * Invalid message syntax falls back to the raw locale message instead of crashing.
- *
- * @param key - The key to translate.
- * @param fallbackMessage - The fallback message to use if the key is not found.
- */
 export function st(key: string, fallbackMessage: string) {
   if (!te(key)) return fallbackMessage
 
   try {
-    // The normal defaultMsg overload fails in some cases for custom nodes
     return t(key)
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error
@@ -396,13 +335,6 @@ export function st(key: string, fallbackMessage: string) {
   }
 }
 
-/**
- * Safe raw translation function for strings that may contain i18n syntax.
- *
- * @param key - The key for the raw locale message.
- * @param fallbackMessage - The fallback message to use if the key is not found
- * or the locale message is not a string.
- */
 export function stRaw(key: string, fallbackMessage: string) {
   if (!te(key)) return fallbackMessage
 

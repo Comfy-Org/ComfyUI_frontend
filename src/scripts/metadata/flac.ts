@@ -3,14 +3,12 @@ import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 export function getFromFlacBuffer(buffer: ArrayBuffer): Record<string, string> {
   const dataView = new DataView(buffer)
 
-  // Verify the FLAC signature
   const signature = String.fromCharCode(...new Uint8Array(buffer, 0, 4))
   if (signature !== 'fLaC') {
     console.error('Not a valid FLAC file')
     return {}
   }
 
-  // Parse metadata blocks
   let offset = 4
   let vorbisComment = null
   while (offset < dataView.byteLength) {
@@ -20,7 +18,6 @@ export function getFromFlacBuffer(buffer: ArrayBuffer): Record<string, string> {
     offset += 4
 
     if (blockType === 4) {
-      // Vorbis Comment block type
       vorbisComment = parseVorbisComment(
         new DataView(buffer, offset, blockSize)
       )
@@ -47,7 +44,6 @@ export async function getFromFlacFile(
   }
 }
 
-// Function to parse the Vorbis Comment block
 function parseVorbisComment(dataView: DataView): Record<string, string> {
   let offset = 0
   const vendorLength = dataView.getUint32(offset, true)

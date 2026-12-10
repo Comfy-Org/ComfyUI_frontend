@@ -15,7 +15,6 @@ import { ImportFailedKey } from '@/platform/customNodes/manager/types/importFail
 
 import PackVersionSelectorPopover from './PackVersionSelectorPopover.vue'
 
-// Default mock versions for reference
 const defaultMockVersions: components['schemas']['NodeVersion'][] = [
   {
     version: '1.0.0',
@@ -55,7 +54,6 @@ const mockNodePack = {
   has_registry_data: true
 }
 
-// Create mock functions
 const mockGetPackVersions = vi.fn()
 const mockRegistryError = ref<string | null>(null)
 let mockInstallPack: MockInstance<
@@ -63,7 +61,6 @@ let mockInstallPack: MockInstance<
 >
 const mockCheckNodeCompatibility = vi.fn()
 
-// Mock the registry service
 vi.mock<unknown>(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: vi.fn(() => ({
     getPackVersions: mockGetPackVersions,
@@ -71,7 +68,6 @@ vi.mock<unknown>(import('@/services/comfyRegistryService'), () => ({
   }))
 }))
 
-// Mock the conflict detection composable
 vi.mock<unknown>(
   import('@/platform/customNodes/manager/composables/useConflictDetection'),
 
@@ -244,12 +240,10 @@ describe('PackVersionSelectorPopover', () => {
     renderComponent()
     await waitForPromises()
 
-    // Latest version (1.0.0) should be excluded from version list to avoid duplication
     expect(screen.getByText(/Latest/)).toBeInTheDocument()
     expect(screen.getByText('Nightly')).toBeInTheDocument()
     expect(screen.getByText('0.9.0')).toBeInTheDocument()
     expect(screen.getByText('0.8.0')).toBeInTheDocument()
-    // 1.0.0 appears only inside the "Latest (1.0.0)" label, not as a standalone option
     expect(
       screen.queryByRole('option', { name: '1.0.0' })
     ).not.toBeInTheDocument()
@@ -456,7 +450,6 @@ describe('PackVersionSelectorPopover', () => {
     const { user } = renderComponent({ onSubmit })
     await waitForPromises()
 
-    // Select version 0.9.0 by clicking its option
     await user.click(screen.getByText('0.9.0'))
 
     await user.click(screen.getByRole('button', { name: 'Install' }))
@@ -558,7 +551,6 @@ describe('PackVersionSelectorPopover', () => {
       const { user, rerender } = renderComponent()
       await waitForPromises()
 
-      // Select version 0.9.0
       await user.click(screen.getByText('0.9.0'))
 
       expect(screen.getByRole('option', { name: '0.9.0' })).toHaveAttribute(
@@ -670,7 +662,7 @@ describe('PackVersionSelectorPopover', () => {
 
       expect(mockCheckNodeCompatibility).toHaveBeenCalled()
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- icon class query not expressible via ARIA roles
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const warningIcons = container.querySelectorAll(
         '.icon-\\[lucide--triangle-alert\\]'
       )
@@ -690,7 +682,7 @@ describe('PackVersionSelectorPopover', () => {
 
       expect(mockCheckNodeCompatibility).toHaveBeenCalled()
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- VerifiedIcon renders SVG without accessible role
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const verifiedIcons = container.querySelectorAll('svg')
       expect(verifiedIcons.length).toBeGreaterThan(0)
     })
@@ -733,7 +725,7 @@ describe('PackVersionSelectorPopover', () => {
 
       expect(mockCheckNodeCompatibility).toHaveBeenCalled()
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- icon class query not expressible via ARIA roles
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const warningIcons = container.querySelectorAll(
         '.icon-\\[lucide--triangle-alert\\]'
       )

@@ -765,13 +765,9 @@ describe('useDeploymentPickStore', () => {
     expect(store.defaultDeploymentId).toBe('dep-2')
     expect(store.defaultDeployment?.release_version).toBe(2)
 
-    // Already following: nothing to drop.
     await expect(store.followWorkspace()).resolves.toBeNull()
     expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
 
-    // Picking Comfy Cloud is this browser's own choice, even though the
-    // browser runs on dep-2 only because it follows the default: it goes
-    // through the clear route and reloads.
     mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
     await expect(store.pick(null)).resolves.toBeNull()
     expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledWith('ws-1')
@@ -849,7 +845,6 @@ describe('useDeploymentPickStore', () => {
     expect(store.state.phase).toBe('ready')
     expect(store.defaultDeploymentId).toBe('dep-2')
 
-    // Clearing it, likewise; setting what is already set is a no-op.
     await expect(store.setDefault('dep-2')).resolves.toBeNull()
     expect(mockWorkspaceApi.setDefaultDeployment).toHaveBeenCalledOnce()
     mockWorkspaceApi.listDeployments.mockResolvedValueOnce(listing)
@@ -1179,8 +1174,6 @@ describe('useDeploymentPickStore', () => {
       expect(reload).not.toHaveBeenCalled()
     })
 
-    // The switcher stays hidden outside the rollout, but a link still asks,
-    // so the person learns why nothing changed.
     it("hands back the server's refusal when the account is outside the rollout", async () => {
       mockWorkspaceApi.listDeployments.mockRejectedValue(
         new WorkspaceApiError('not enabled for this account yet', 403)
@@ -1386,7 +1379,6 @@ describe('useDeploymentPickStore', () => {
       await store.load()
       expect(store.isVisible).toBe(false)
 
-      // The popover remounts the switcher on every open, so every open reloads.
       const listed = deferred<WorkspaceDeploymentList>()
       mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)
       void store.load()
@@ -1446,7 +1438,6 @@ describe('useDeploymentPickStore', () => {
       const store = useDeploymentPickStore()
       await store.load()
 
-      // The popover was reopened: a reload is in flight, the rows are clickable.
       const listed = deferred<WorkspaceDeploymentList>()
       mockWorkspaceApi.listDeployments.mockReturnValueOnce(listed.promise)
       const reloading = store.load()
@@ -1460,7 +1451,6 @@ describe('useDeploymentPickStore', () => {
       expect(store.state).toMatchObject({ phase: 'switching', target: 'dep-1' })
       expect(store.defaultDeploymentId).toBe('dep-1')
 
-      // A second pick cannot go out while the first is in flight.
       await expect(store.pick(null)).resolves.toBeNull()
       expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
 
@@ -1688,7 +1678,6 @@ describe('useDeploymentPickStore', () => {
         expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(2)
         expect(store.defaultDeploymentId).toBe(shown)
         expect(store.state.phase).toBe('ready')
-        // This browser has its own pick, so the new default does not reload it.
         expect(reload).not.toHaveBeenCalled()
       }
     )
@@ -1808,7 +1797,6 @@ describe('useDeploymentPickStore', () => {
         const store = useDeploymentPickStore()
         await store.load()
 
-        // The popover was reopened: a listing with the old default is in flight.
         const stale = deferred<WorkspaceDeploymentList>()
         mockWorkspaceApi.listDeployments.mockReturnValueOnce(stale.promise)
         const reloading = store.load()
@@ -1895,8 +1883,6 @@ describe('useDeploymentPickStore', () => {
       expect(store.pickedDeploymentId).toBe('dep-2')
     })
 
-    // The popover was closed and reopened before the first listing answered,
-    // so two listings are in flight on the first load.
     it.for([
       ['a 503', new WorkspaceApiError('upstream', 503)],
       ['a network error', new Error('Network Error')]
@@ -1980,7 +1966,6 @@ describe('useDeploymentPickStore', () => {
         new WorkspaceApiError('not enabled for this account yet', 403)
       )
       await first
-      // A refusal is an answer about the account, unlike a plain failure.
       expect(store.state.phase).toBe('hidden')
 
       newer.resolve(listing)
@@ -2000,7 +1985,6 @@ describe('useDeploymentPickStore', () => {
 
       older.reject(new Error('Network Error'))
       await first
-      // Still waiting on the newer listing, not settled on "the load failed".
       expect(store.state.phase).toBe('idle')
 
       newer.resolve(listing)

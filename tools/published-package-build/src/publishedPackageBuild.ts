@@ -62,11 +62,6 @@ function rewriteSpecifier(
     : `${relativeSpecifier.replace(/\.vue$/, '')}.js`
 }
 
-/**
- * Library build for a published workspace package: one ES entry per published
- * export, declarations whose `#/` and extensionless relative specifiers point
- * at the emitted `.js`, so `nodenext` consumers resolve them.
- */
 export function definePublishedPackageConfig({
   packageDir,
   external,

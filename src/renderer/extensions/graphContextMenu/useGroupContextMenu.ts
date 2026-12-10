@@ -51,10 +51,6 @@ function openGroupMenu(
   return true
 }
 
-/**
- * Routes Nodes 2.0 group right-clicks to Vue while nodes, reroutes,
- * background, and legacy mode stay on litegraph.
- */
 export function useGroupContextMenu() {
   graphMenuHooks.openContextMenu = openGroupMenu
 }

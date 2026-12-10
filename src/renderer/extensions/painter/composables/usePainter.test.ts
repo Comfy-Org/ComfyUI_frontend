@@ -139,9 +139,6 @@ function promotedMaskWidget(
 
 type PainterResult = ReturnType<typeof usePainter>
 
-/**
- * Mounts a thin wrapper component so Vue lifecycle hooks fire.
- */
 function mountPainter(
   nodeId: NodeId = toNodeId('test-node'),
   initialModelValue = '',
@@ -494,9 +491,6 @@ describe('usePainter', () => {
     it('scales brush size by canvas display ratio', () => {
       const { painter } = mountPainter()
 
-      // canvasDisplayWidth=512, canvasWidth=512 → ratio=1
-      // hardness=1 → effectiveRadius = radius * 1.0
-      // displayBrushSize = (20/2) * 1.0 * 2 * 1 = 20
       expect(painter.displayBrushSize.value).toBe(20)
     })
 
@@ -504,8 +498,6 @@ describe('usePainter', () => {
       const { painter } = mountPainter()
 
       painter.brushHardness.value = 0
-      // hardness=0 → effectiveRadius = 10 * 1.5 = 15
-      // displayBrushSize = 15 * 2 * 1 = 30
       expect(painter.displayBrushSize.value).toBe(30)
     })
   })
@@ -517,7 +509,6 @@ describe('usePainter', () => {
       painter.brushHardness.value = 0.3
       painter.tool.value = 'eraser'
 
-      // eraser hardness=1 → displayBrushSize = 10 * 1.0 * 2 = 20
       expect(painter.displayBrushSize.value).toBe(20)
     })
 
@@ -526,7 +517,6 @@ describe('usePainter', () => {
 
       painter.tool.value = 'brush'
       painter.brushHardness.value = 0.5
-      // hardness=0.5 → scale=1.25 → 10*1.25*2 = 25
       expect(painter.displayBrushSize.value).toBe(25)
     })
   })

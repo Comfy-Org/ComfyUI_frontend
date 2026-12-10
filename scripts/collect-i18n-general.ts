@@ -1,6 +1,5 @@
 import * as fs from 'fs'
 
-// Import Vite define shim to make __DISTRIBUTION__ and other define variables available
 import './vite-define-shim'
 
 import {

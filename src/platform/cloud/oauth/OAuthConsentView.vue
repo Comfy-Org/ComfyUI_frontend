@@ -370,8 +370,6 @@ function scopeLabel(scope: string): string {
   return te(key) ? t(key) : scope
 }
 
-// Row's secondary label: personal workspaces show "Personal" (role is
-// always implicit owner); team workspaces show the role ("Owner"/"Member").
 function workspaceSecondaryLabel(workspace: OAuthWorkspace): string {
   if (workspace.type === 'personal') return t('oauth.workspace.personal')
   return workspace.role === 'owner'

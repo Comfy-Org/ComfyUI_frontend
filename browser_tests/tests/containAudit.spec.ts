@@ -166,7 +166,6 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
 
     console.log(`\nFound ${candidates.length} containment candidates\n`)
 
-    // Deduplicate candidates by selector (keep highest score)
     const seen = new Set<string>()
     const uniqueCandidates = candidates.filter((c) => {
       if (seen.has(c.selector)) return false
@@ -174,17 +173,14 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
       return true
     })
 
-    // Measure baseline performance (idle)
     await comfyPage.perf.startMeasuring()
     for (let i = 0; i < STABILIZATION_FRAMES; i++) {
       await comfyPage.nextFrame()
     }
     const baseline = await comfyPage.perf.stopMeasuring('baseline-idle')
 
-    // Take a baseline screenshot for visual comparison
     const baselineScreenshot = await comfyPage.page.screenshot()
 
-    // For each candidate, apply contain and measure
     const results: AuditResult[] = []
 
     const testCandidates = uniqueCandidates
@@ -210,7 +206,6 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
         await comfyPage.nextFrame()
       }
 
-      // Measure with containment
       await comfyPage.perf.startMeasuring()
       for (let i = 0; i < STABILIZATION_FRAMES; i++) {
         await comfyPage.nextFrame()
@@ -219,13 +214,9 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
         `contain-${candidate.selector}`
       )
 
-      // Take screenshot with containment applied to detect visual breakage.
-      // Note: PNG byte comparison can produce false positives from subpixel
-      // rendering and anti-aliasing. Treat "DIFF" as "needs manual review".
       const containScreenshot = await comfyPage.page.screenshot()
       const visuallyBroken = !baselineScreenshot.equals(containScreenshot)
 
-      // Remove containment
       await comfyPage.page.evaluate((sel: string) => {
         document.querySelectorAll(sel).forEach((el) => {
           if (el instanceof HTMLElement) {
@@ -259,7 +250,6 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
       })
     }
 
-    // Print the report
     const divider = '='.repeat(100)
     const thinDivider = '-'.repeat(100)
     console.log('\n')
@@ -299,7 +289,4 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
 
     expect(results.length).toBeGreaterThan(0)
   })
-
-  // Pan interaction perf measurement removed — covered by PR #10001 (performance.spec.ts).
-  // The containment fix itself is tracked in PR #9946.
 })

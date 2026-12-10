@@ -12,7 +12,6 @@ import { mergeInputSpec } from '@/utils/nodeDefUtil'
 
 describe('nodeDefUtil', () => {
   describe('mergeInputSpec', () => {
-    // Test numeric input specs (INT and FLOAT)
     describe('numeric input specs', () => {
       it('should merge INT specs with overlapping ranges', () => {
         const spec1: IntInputSpec = ['INT', { min: 0, max: 10 }]
@@ -67,7 +66,7 @@ describe('nodeDefUtil', () => {
 
         expect(result).not.toBeNull()
         expect(result?.[0]).toBe('INT')
-        expect(result?.[1]?.step).toBe(6) // LCM of 2 and 3 is 6
+        expect(result?.[1]?.step).toBe(6)
       })
 
       it('should use default step of 1 when step is not specified', () => {
@@ -78,7 +77,7 @@ describe('nodeDefUtil', () => {
 
         expect(result).not.toBeNull()
         expect(result?.[0]).toBe('INT')
-        expect(result?.[1]?.step).toBe(4) // LCM of 1 and 4 is 4
+        expect(result?.[1]?.step).toBe(4)
       })
 
       it('should handle step values for FLOAT specs', () => {
@@ -93,7 +92,6 @@ describe('nodeDefUtil', () => {
       })
     })
 
-    // Test combo input specs
     describe('combo input specs', () => {
       it('should merge COMBO specs with overlapping options', () => {
         const spec1: ComboInputSpecV2 = ['COMBO', { options: ['A', 'B', 'C'] }]
@@ -155,7 +153,6 @@ describe('nodeDefUtil', () => {
       })
     })
 
-    // Test common input spec behavior
     describe('common input spec behavior', () => {
       it('should return null for specs with different types', () => {
         const spec1: IntInputSpec = ['INT', { min: 0, max: 10 }]

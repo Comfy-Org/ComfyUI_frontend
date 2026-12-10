@@ -23,7 +23,6 @@ export interface UseCanvasSelectionOptions {
   scope?: MaybeRefOrGetter<string | null>
   dismissedSignature?: Ref<string | null>
   retainStagedNode?: (node: SelectedNode) => boolean
-  /** User additions from canvas tracking or a mention, never draft restoration. */
   onNodesAdded?: () => void
 }
 

@@ -67,10 +67,6 @@ function addWidgetsFromSerialisedValues(
 
 let installed = false
 
-/**
- * Chains placeholder widgets for missing node types onto
- * `LGraphNode.prototype.onConfigure`. Later calls are no-ops.
- */
 export function installErrorNodeWidgets() {
   if (installed) return
   installed = true

@@ -1,15 +1,9 @@
 export interface PrReportSection {
-  /** Emoji shown beside the title, e.g. `⚡`. */
   icon: string
-  /** Human name of the check, e.g. `Performance`. */
   title: string
-  /** Verdict for the heading, e.g. `✅ No regressions`. */
   status: string
-  /** Markdown kept visible under the heading, e.g. a failure's next step. */
   notice?: string
-  /** Markdown folded into the collapsed box. Omit for a status-only section. */
   body?: string
-  /** Label of the collapsed box. Defaults to `Details`. */
   summary?: string
 }
 

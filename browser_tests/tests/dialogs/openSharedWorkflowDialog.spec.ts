@@ -10,8 +10,6 @@ type SharedWorkflowResponse = z.input<typeof zSharedWorkflowResponse>
 
 const shareId = 'fe828-long-name'
 
-// Unbroken, space-free name (mimics a content-hash workflow name) that cannot
-// wrap at whitespace and previously forced the dialog to scroll horizontally.
 const longWorkflowName =
   'c23df0133afe9cf61a9c0e3b1f5d8a7e6429bd14f0a3c8e2d9b7165430fedcba99887766554433221100ffeeddccbbaa'
 

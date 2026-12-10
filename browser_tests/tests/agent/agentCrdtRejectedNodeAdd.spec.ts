@@ -21,42 +21,10 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { pinCanvasTransform } from '@e2e/fixtures/utils/pinCanvasTransform'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
-/**
- * Extracted from the superseded frontend #18210 (`claude/pending-op-tracker-
- * survives-tab-switch`), which the graph-API rewrite (#18700) closed: its
- * implementation was the pending-ledger / full-reconcile design that rewrite
- * deleted, but one user story in it had no black-box owner on `main` and
- * survives the pivot unchanged — a human node add the doc host REFUSES must
- * leave the canvas and tell the person it was refused. The disposition that
- * named this the single durable extraction is
- * `reports/jobs/op399-fe18210-disposition.md` in the program repo.
- *
- * What exists on `main` today covers the two halves separately and only below
- * the UI: `useAgentCrdtFollower.rejectedHumanAdd.test.ts` asserts the
- * telemetry report for a refused `add_node`, and
- * `agentCrdtProjection.localEdits.test.ts` asserts `revertRejected` goes
- * through the graph API. `agentDuplicateInsertOpaqueWidgetWrite.spec.ts` is
- * the only black-box rejection case, and it covers a refused `set_widget`
- * (widget-write copy, value rollback) — a different op, a different notice
- * string, and no node removal. Nothing asserted that the person watching the
- * canvas sees the node go away.
- *
- * Nothing here reconstructs #18210's machinery: no `pendingOpTracker`, no
- * `pendingOpRevert`, no layout-actor suppression, no reconcile pass. The
- * rejection is produced by the REAL applier the doc host runs, and the
- * revert is whatever the landed graph-API follower does with it.
- */
-
 const WORKFLOW_ID = 'f18210000-0000-4000-8000-000000000001'
 const MESSAGE_ID = 'f18210000-0000-4000-8000-000000000003'
 const THREAD_ID = 'f18210000-0000-4000-8000-000000000004'
 
-/**
- * A screen point that is empty canvas: directly below the seed node, which the
- * pinned transform parks in the top-left corner. Measured rather than
- * hard-coded, and checked against the node's own box, so this fails loudly
- * instead of silently double-clicking a widget.
- */
 async function emptyCanvasPointBelow(
   page: Page,
   node: Locator
@@ -66,10 +34,6 @@ async function emptyCanvasPointBelow(
   const point = { x: box.x + box.width / 2, y: box.y + box.height + 160 }
   const viewport = page.viewportSize()
   if (!viewport) throw new Error('this spec needs a sized viewport')
-  // Both axes: the agent panel occupies the right of the same viewport, so a
-  // layout change can push the point off-screen horizontally as easily as
-  // vertically, and an unchecked miss double-clicks nothing instead of
-  // failing. Reported as the point itself, not as the node's lower edge.
   if (point.y > viewport.height - 80 || point.x > viewport.width - 80)
     throw new Error(
       `no empty canvas below the seed node: the aimed point is (${point.x}, ${point.y}) in a ${viewport.width}x${viewport.height}px viewport`
@@ -137,7 +101,6 @@ const catalog: WidgetCatalog = {
   types: { [SEED_CLASS]: { widget_order: ['seed', 'steps'] } }
 }
 
-/** The document seed, in the applier's own workflow shape. */
 const hostSeed: WorkflowJSON = {
   nodes: [
     {
@@ -158,7 +121,6 @@ const hostSeed: WorkflowJSON = {
   links: []
 }
 
-/** The same seed as the canvas holds it; the follower merges into this graph. */
 const canvasSeed: ComfyWorkflowJSON = {
   last_node_id: Number(SEED_NODE_ID),
   last_link_id: 0,
@@ -196,18 +158,11 @@ function nodeIdsOfType(page: Page, type: string): Promise<string[]> {
   )
 }
 
-/**
- * Adds a node the way a person does: double-click the canvas, type the class
- * into the node search box, Enter, then click to place it. Returns the id the
- * add produced.
- */
 async function addThroughSearchBox(
   page: Page,
   type: string,
   at: { x: number; y: number }
 ): Promise<string> {
-  // Derived from the def rather than hard-coded, so a call with a different
-  // `type` cannot silently assert another class's display name.
   const displayName = nodeDefs[type]?.display_name
   if (!displayName)
     throw new Error(
@@ -215,8 +170,6 @@ async function addThroughSearchBox(
     )
   await page.mouse.dblclick(at.x, at.y, { delay: 5 })
   const dialog = page.getByRole('search')
-  // Named explicitly: a widget-select trigger on the seed node is also
-  // role="combobox", so an unnamed query resolves to more than one match.
   const input = dialog.getByRole('combobox', { name: enMessages.g.addNode })
   await input.waitFor({ state: 'visible' })
   await input.fill(type)

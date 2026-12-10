@@ -66,7 +66,6 @@ export function toLegacyNodeMenu(
   })
 }
 
-/** Projects a final legacy node menu into Vue items; callbacks run only when chosen. */
 export function projectNodeMenu(
   items: LegacyItems,
   node: LGraphNode | undefined

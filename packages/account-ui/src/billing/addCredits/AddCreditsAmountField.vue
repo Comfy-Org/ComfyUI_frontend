@@ -72,7 +72,6 @@ const {
   hint?: string
   prefix?: string
   locked: boolean
-  /** Keeps the note line's height so an error does not shift the layout. */
   reserveNote?: boolean
   inputTestId: string
   noteTestId: string

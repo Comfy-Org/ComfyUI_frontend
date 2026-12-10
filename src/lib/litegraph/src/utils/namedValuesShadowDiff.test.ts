@@ -138,10 +138,6 @@ describe('diffNamedValuesShadow', () => {
     const widgets = [makeWidget('scale'), makeWidget('scale')]
     const legacy = computeLegacyWidgetShadow(widgets, [5, 7])
 
-    // The named map can only hold one value per name; here it reflects the
-    // second widget's value, which silently loses the first widget's real
-    // legacy value of 5. Comparing each widget instance individually (rather
-    // than collapsing legacy into a name-keyed map) is what surfaces this.
     const result = diffNamedValuesShadow({ scale: 7 }, legacy)
     expect(result).toEqual({ mismatchWidgetCount: 1, checkedWidgetCount: 2 })
   })

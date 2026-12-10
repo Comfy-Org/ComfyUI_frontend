@@ -7,8 +7,6 @@ import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 const TYPED_TITLE = 'Foggy cabin study'
 const PROMPT = 'Build me a pastel landscape with a cabin in fog'
 
-// FRONT-4419: a title given to a blank chat before its first send moves onto
-// the thread the server accepts, instead of falling back to the prompt text.
 test.describe(
   'Agent blank chat provisional title',
   { tag: ['@cloud', '@ui'] },

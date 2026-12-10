@@ -50,10 +50,6 @@ const mockTokenResponse: WorkspaceTokenResponse = {
   permissions: []
 }
 
-// The facade routes a Cloud personal workspace through `/api/billing/*`. The
-// cancelled-but-active state maps to `is_active: true`
-// with `subscription_status: 'canceled'`; a paid tier keeps "Add credits"
-// visible (free tier would swap it for "Upgrade to add credits").
 const mockBillingStatus: BillingStatusResponse = {
   is_active: true,
   max_seats: 1,
@@ -70,8 +66,6 @@ const mockBillingStatus: BillingStatusResponse = {
   renewal_date: FUTURE_DATE
 }
 
-// ~6.3M credits — a 7-digit balance is what pushes the second action button out
-// of the popover before the fix.
 const mockBalance: CustomerBalanceResponse = {
   amount_micros: 3_000_000,
   effective_balance_micros: 3_000_000,

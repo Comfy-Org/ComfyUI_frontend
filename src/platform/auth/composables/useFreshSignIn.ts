@@ -3,7 +3,6 @@ import { useRouter } from 'vue-router'
 
 import { useDialogService } from '@/services/dialogService'
 
-/** Asks the user to sign in again, then returns them to Settings, Account. */
 export function useFreshSignIn() {
   const { t } = useI18n()
   const router = useRouter()

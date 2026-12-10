@@ -453,7 +453,6 @@ const nodeOpacity = computed(() => {
 
   if (nodeData.flags?.ghost) return globalOpacity * 0.6
 
-  // For muted/bypassed nodes, apply the 0.5 multiplier on top of global opacity
   if (bypassed.value || muted.value) {
     return globalOpacity * 0.5
   }
@@ -463,18 +462,16 @@ const nodeOpacity = computed(() => {
 
 const hasInputs = computed(() => nonWidgetedInputs(nodeData.inputs).length > 0)
 
-// Use canvas interactions for proper wheel event handling and pointer event capture control
 const { handleWheel, forwardEventToCanvas, shouldHandleNodePointerEvents } =
   useCanvasInteractions()
 
-// Error boundary implementation
 const renderError = ref<string | null>(null)
 const { toastErrorHandler } = useErrorHandling()
 
 onErrorCaptured((error) => {
   renderError.value = error.message
   toastErrorHandler(error)
-  return false // Prevent error propagation
+  return false
 })
 
 const { position, size, zIndex } = useNodeLayout(() => nodeData.id)
@@ -541,15 +538,12 @@ const { pointerHandlers, isDragging } = useNodePointerInteractions(
 useNodeMouseCallbacks(() => nodeData.id, nodeRef)
 const badges = usePartitionedBadges(nodeData)
 
-// Handle right-click context menu
 const handleContextMenu = (event: MouseEvent) => {
   event.preventDefault()
   event.stopPropagation()
 
-  // First handle the standard right-click behavior (selection)
   handleNodeRightClick(event, nodeData.id)
 
-  // Show the node options menu at the cursor position
   showNodeOptions(event, { nodeId: nodeData.id })
 }
 
@@ -759,7 +753,6 @@ const mutedOverlayClass = computed(() =>
   })
 )
 
-// Event handlers
 const handleCollapse = () => {
   handleNodeCollapse(nodeData.id, !isCollapsed.value)
 }
@@ -778,7 +771,6 @@ const handleToggleAdvanced = () => {
   const node = resolveLGraphNode()
   if (!node) return
 
-  // A subgraph node has no advanced section of its own; the side panel hosts it.
   if (node instanceof SubgraphNode) {
     if (propertiesPanelStore.isOpen) propertiesPanelStore.closePanel()
     else propertiesPanelStore.focusSection('advanced-inputs')
@@ -829,8 +821,6 @@ function resolveLGraphNode() {
 
 const lgraphNode = computed(resolveLGraphNode)
 
-// TODO: Surface subgraph info more cleanly in NodeState instead of
-// reaching through lgraphNode for promoted preview resolution.
 const { promotedPreviews } = usePromotedPreviews(lgraphNode)
 
 const { hideExecutedOutput } = useGLSLPreview(lgraphNode)
@@ -994,7 +984,6 @@ const nodeMedia = computed(() => {
   return { type, items } as const
 })
 
-// Drag and drop support
 const isDraggingOver = ref(false)
 
 const badgesStyle = computed(() => ({
@@ -1008,7 +997,6 @@ function handleDragOver(event: DragEvent) {
     return
   }
 
-  // Call the litegraph node's onDragOver callback to check if files are valid
   const canDrop = node.onDragOver(event)
   isDraggingOver.value = canDrop
 }

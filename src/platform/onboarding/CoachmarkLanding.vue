@@ -93,15 +93,12 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-// The global keybinding handler preventDefaults Escape before Reka's
-// DismissableLayer sees it, so Reka skips its own dismiss; do it explicitly.
 useEventListener(document, 'keydown', (e) => {
   if (e.key === 'Escape') emit('skip')
 })
 
 const startButtonRef = useTemplateRef('startButtonRef')
 
-// Land focus on the primary action, not the close button Reka would pick.
 function onOpenAutoFocus(event: Event) {
   event.preventDefault()
   const el = startButtonRef.value?.$el as HTMLButtonElement | undefined

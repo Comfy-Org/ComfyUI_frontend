@@ -206,8 +206,6 @@ const MOCK_ALGOLIA_EMPTY: AlgoliaSearchResponse = {
   ]
 }
 
-// Must exceed the widest column count under test, or the right-hand edge of
-// the grid is empty and the overflow assertions pass vacuously.
 const SIZING_PACKS: RegistryNodePack[] = Array.from(
   { length: 24 },
   (_, index) => ({
@@ -243,7 +241,6 @@ const SIZING_HITS: Partial<AlgoliaNodePack>[] = SIZING_PACKS.map(
 
 function measureGridOverflow(panelElement: HTMLElement) {
   const panel = panelElement.getBoundingClientRect()
-  // `overflow: hidden` clips at the padding box, inside the panel's border.
   const clipEdge =
     panel.left + panelElement.clientLeft + panelElement.clientWidth
   const overflowPx = (element: Element) =>
@@ -300,7 +297,6 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       await route.fulfill({ json: MOCK_ALGOLIA_RESPONSE })
     })
 
-    // Mock Comfy Registry API (fallback when Algolia credentials are unavailable)
     const registryListResponse = {
       total: 3,
       nodes: [MOCK_PACK_A, MOCK_PACK_B, MOCK_PACK_C],
@@ -819,8 +815,6 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         has: comfyPage.page.getByRole('heading', { name: 'Nodes Manager' })
       })
 
-    // 3440 is the reported regression; 2560 sits below the 3000px breakpoint
-    // and guards the widths that already laid out correctly.
     for (const width of [2560, 3440]) {
       test(`Results grid stays inside the dialog panel at ${width}px`, async ({
         comfyPage
@@ -836,8 +830,6 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         await expect
           .poll(() => panel.locator('[data-virtual-grid-item]').count())
           .toBeGreaterThan(14)
-        // Cards have replaced the skeletons, so the only animation left to
-        // outlast is the dialog's zoom-in, which skews getBoundingClientRect().
         await expect
           .poll(() =>
             panel.evaluate(
@@ -869,8 +861,6 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
 
       await comfyPage.page.setViewportSize({ width: 3000, height: 1440 })
       await comfyPage.page.waitForFunction(() => window.innerWidth === 3000)
-      // Relational, not the exact 2200px: this pins that the step applies at
-      // all, and retuning the cap is a design change, not a regression.
       await expect.poll(panelWidth).toBeGreaterThan(widthBelowBreakpoint)
     })
   })

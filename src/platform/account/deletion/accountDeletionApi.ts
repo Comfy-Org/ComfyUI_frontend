@@ -73,7 +73,6 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
   }
 }
 
-/** Asks ingest to delete the signed-in account with a recent Firebase ID token. */
 export async function requestAccountDeletion(
   confirmEmail: string
 ): Promise<DeletionRequestOutcome> {

@@ -29,12 +29,6 @@ export function describeBillingFailure(err: unknown): BillingTelemetryFailure {
     : { failure_category: categorizeBillingApiError(err) }
 }
 
-/**
- * A `WorkspaceApiError` that names its category keeps it. Otherwise a
- * `WorkspaceApiError`/`AuthStoreError` with no `status` never reached the
- * backend (`network`); a `TypeError` naming fetch/network/load is what `fetch`
- * throws for connectivity failures.
- */
 export function categorizeBillingApiError(
   err: unknown
 ): BillingTelemetryFailure['failure_category'] {

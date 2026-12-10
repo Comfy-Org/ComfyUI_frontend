@@ -1,6 +1,5 @@
 <template>
   <div class="z-0 aspect-7/3 w-full overflow-hidden">
-    <!-- default banner show -->
     <div v-if="showDefaultBanner" class="size-full">
       <img
         :src="DEFAULT_BANNER"
@@ -8,9 +7,7 @@
         class="size-full object-cover"
       />
     </div>
-    <!-- banner_url or icon show -->
     <div v-else class="relative size-full">
-      <!-- blur background -->
       <div
         v-if="imgSrc"
         class="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-30"
@@ -19,7 +16,6 @@
           filter: 'blur(10px)'
         }"
       ></div>
-      <!-- image -->
       <img
         :src="isImageError ? DEFAULT_BANNER : imgSrc"
         :alt="nodePack.name + ' banner'"

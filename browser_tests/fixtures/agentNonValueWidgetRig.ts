@@ -15,7 +15,6 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
-/** Binary WS frame type 3 (`progress_text`): [u32 type][u32 idLen][id][text]. */
 export function progressTextFrame(nodeId: string, text: string): Buffer {
   const id = Buffer.from(nodeId, 'utf8')
   const body = Buffer.from(text, 'utf8')
@@ -38,7 +37,6 @@ export interface NonValueWidgetRigConfig {
   workflowId: string
 }
 
-/** Shared host-backed setup for the non-value-widget browser regressions. */
 export class AgentNonValueWidgetRig {
   readonly host: HostDoc
   readonly hostSocket: AgentFollowerHostSocket
@@ -97,23 +95,11 @@ export class AgentNonValueWidgetRig {
     return rig
   }
 
-  /**
-   * One execution progress tick on a node, through the ephemeral text-preview
-   * widget's real setter.
-   */
   async streamProgressText(nodeId: number, text: string): Promise<void> {
     this.hostSocket.sendExecutionBinary(progressTextFrame(String(nodeId), text))
     await nextFrame(this.page)
   }
 
-  /**
-   * Clears the live widget's own `serialize` flag to `undefined` while leaving
-   * the key present, as a widget built by object spread from a template that
-   * never set it does (`{ ...template, serialize: template.serialize }`). The
-   * store's registered flag is untouched, so this is the state in which the
-   * minter has to fall back to the store rather than read the live `undefined`
-   * as "serialize unless told otherwise".
-   */
   clearLiveSerializeFlag(nodeId: number, name: string): Promise<void> {
     return this.page.evaluate(
       ({ nodeId, name }) => {

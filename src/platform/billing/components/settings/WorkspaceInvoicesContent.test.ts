@@ -14,9 +14,6 @@ import type {
 
 import WorkspaceInvoicesContent from './WorkspaceInvoicesContent.vue'
 
-// `useNextInvoice` is deliberately left unmocked: the point of this panel is
-// that it derives a real amount from billing state, so the test drives the
-// derivation through the billing context it actually reads.
 const state = vi.hoisted(() => ({
   isLoading: false,
   error: null as string | null,
@@ -156,7 +153,6 @@ describe('WorkspaceInvoicesContent', () => {
 
     renderPanel()
 
-    // 28800 cents/month x 12 — the yearly stop price is a per-month figure.
     expect(screen.getByText(/\$3,456\b/)).toBeTruthy()
   })
 
@@ -246,9 +242,6 @@ describe('WorkspaceInvoicesContent', () => {
     expect(state.manageSubscription).toHaveBeenCalledTimes(2)
   })
 
-  // The disabled attribute only lands on the next tick, so a real double click
-  // can dispatch both events before it applies; only the in-flight check in
-  // `openHistory` closes that window.
   it('ignores a double click dispatched before the button disables', async () => {
     state.manageSubscription.mockReturnValueOnce(new Promise<void>(() => {}))
 

@@ -9,11 +9,6 @@ import {
 } from '@e2e/fixtures/agentNonValueWidgetRig'
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 
-/**
- * `$$node-text-preview` is a `serialize: false` widget written by binary
- * `progress_text` frames. The host judges each batch with the real applier.
- */
-
 const NODE_TYPE = 'KSampler'
 const NODE_ID = 501
 const WORKFLOW_ID = 'c4e2d5b3-0000-4000-8000-000000000060'
@@ -99,20 +94,12 @@ test.describe(
         await rig.streamProgressText(NODE_ID, LATER_PROGRESS_TEXT)
         await rig.streamProgressText(NODE_ID, 'Status: Done')
 
-        // The widget really was written, so this test cannot pass by never
-        // exercising the path at all.
         await expect
           .poll(() => rig.widgetValue(NODE_ID, PREVIEW_WIDGET))
           .toBe('Status: Done')
       })
 
       await test.step('commit a hand edit as the settlement barrier', async () => {
-        // `opSender` sends batches in order and the host judges them in
-        // order, so once this edit's verdict is in, anything the progress
-        // writes minted ahead of it has already been judged and is already
-        // in `humanOpOutcomes()`. That turns "nothing was minted" from a
-        // negative assertion that passes while ops are still in flight into
-        // a positive one on the whole collection.
         await rig.editSeed(EDITED_SEED_VALUE)
       })
 
@@ -148,8 +135,6 @@ test.describe(
       })
 
       await test.step('write the ephemeral widget and the hand edit in one tick', async () => {
-        // The minter collects a tick's intents synchronously and `opSender`
-        // sends them as a single batch, with the ephemeral write leading it.
         await page.evaluate(
           ({ nodeId, seed, preview, text }) => {
             const node = window.app!.graph.nodes.find(

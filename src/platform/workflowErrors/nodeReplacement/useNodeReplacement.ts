@@ -48,7 +48,6 @@ interface ReplacementGroup {
   nodeTypes: MissingNodeType[]
 }
 
-/** Compares sanitized type strings to match placeholder → missing node type. */
 function findMatchingType(
   node: LGraphNode,
   selectedTypes: MissingNodeType[]
@@ -235,7 +234,6 @@ function assignMappedInputs(
   return assigned
 }
 
-/** Auto-generates identity mapping by name for same-structure replacements without backend mapping. */
 function generateDefaultMapping(
   serialized: ISerialisedNode,
   newNode: LGraphNode
@@ -586,10 +584,6 @@ export function useNodeReplacement() {
     return replacedTypes
   }
 
-  /**
-   * Replaces all nodes in a single swap group and removes successfully
-   * replaced types from pending warnings and rendered state.
-   */
   function replaceGroup(group: ReplacementGroup): void {
     const replaced = replaceNodesInPlace(group.nodeTypes)
     if (replaced.length > 0) {
@@ -597,10 +591,6 @@ export function useNodeReplacement() {
     }
   }
 
-  /**
-   * Replaces every available node across all swap groups and removes
-   * the succeeded types from pending warnings and rendered state.
-   */
   function replaceAllGroups(groups: ReplacementGroup[]): void {
     const allNodeTypes = groups.flatMap((g) => g.nodeTypes)
     const replaced = replaceNodesInPlace(allNodeTypes)

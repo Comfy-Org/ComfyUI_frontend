@@ -12,7 +12,6 @@ const STATUS_KEY = {
   ended: 'profileMenu.planStatus.ended'
 } as const satisfies Record<Exclude<PlanStatus, 'active'>, string>
 
-/** The plan part of the menu header line: the served status, else the served plan name, else nothing. */
 export function profileMenuPlanLabel(
   summary: WorkspacePlanSummary | undefined,
   translate: (key: string) => string
@@ -22,7 +21,6 @@ export function profileMenuPlanLabel(
   return translate(STATUS_KEY[summary.status])
 }
 
-/** i18n key for each served workspace role. */
 export const PROFILE_MENU_ROLE_KEY = {
   owner: 'workspaceSwitcher.roleOwner',
   member: 'workspaceSwitcher.roleMember'

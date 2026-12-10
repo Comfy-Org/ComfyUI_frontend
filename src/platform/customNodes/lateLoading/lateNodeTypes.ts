@@ -4,7 +4,6 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 
 export const graphsAwaitingNodeTypes = new WeakSet<LGraph>()
 
-/** Flag every open workflow's graph, except `except`, for reconfiguration on its next activation so newly registered node types reach it. */
 export function markOpenGraphsAwaitingNodeTypes({
   except
 }: { except?: LGraph } = {}): void {
@@ -14,7 +13,6 @@ export function markOpenGraphsAwaitingNodeTypes({
   }
 }
 
-/** Whether late custom node packs may still register node types, so a type missing now is not missing yet. */
 export function nodeTypesMayStillArrive(): boolean {
   return useExtensionStore().areLateCustomNodesPending
 }

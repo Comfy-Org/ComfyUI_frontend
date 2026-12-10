@@ -225,10 +225,6 @@ export function buildAllErrorContext(
   }
 }
 
-/**
- * Context for one missing pack, for the row that offers it when no install,
- * search or manager action can be.
- */
 export function buildMissingPackErrorContext(
   pack: MissingPackGroup,
   label: string,

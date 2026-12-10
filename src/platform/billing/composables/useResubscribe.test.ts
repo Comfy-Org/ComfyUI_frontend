@@ -122,8 +122,6 @@ describe('useResubscribe', () => {
   })
 
   it('refuses whenever the policy denies it', async () => {
-    // Behaviour change: the old gate short-circuited on the legacy rail and ran
-    // no membership check, so a denial there never reached this branch.
     useBillingCapabilities().canReactivate = computed(() => false)
     state.canReactivatePlan = false
     const { handleResubscribe } = useResubscribe()
@@ -156,8 +154,6 @@ describe('useResubscribe', () => {
   it('does not report checkout launch as terminal legacy success', async () => {
     state.shouldUseWorkspaceBilling = false
     state.canManageSubscriptionLifecycle = false
-    // This case is about telemetry staging, not the gate; the workspace is
-    // permitted to reactivate so the flow reaches the checkout launch.
     state.canReactivatePlan = true
     const { handleResubscribe } = useResubscribe()
 
@@ -174,8 +170,6 @@ describe('useResubscribe', () => {
       outcome: 'pending',
       source: 'settings_billing_panel'
     })
-    // Exactly one started event on the legacy success rail: the pre-call start,
-    // with no duplicate post-await started/pending emitted after resubscribe() resolves.
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledTimes(1)
     expect(useToast().toasts).toEqual([
       expect.objectContaining({

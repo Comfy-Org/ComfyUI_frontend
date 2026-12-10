@@ -4,7 +4,6 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
-// The suppressions-file summary diagnostic has no rule code.
 const reportSchema = z.object({
   diagnostics: z.array(z.object({ code: z.string().optional() }))
 })

@@ -22,9 +22,6 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const base = mergeTests(agentTest, workflowSelectionTest, webSocketFixture)
 
-// A mocked history row models what the server actually persists, which is
-// the relaxed `PersistedToolCallSummary` shape (see agentApiSchema.ts), not
-// the stricter wire `ToolCallSummary` generated type.
 type MockAgentMessageContent = Omit<
   NonNullable<AgentMessage['content']>,
   'thinking' | 'tool_calls'

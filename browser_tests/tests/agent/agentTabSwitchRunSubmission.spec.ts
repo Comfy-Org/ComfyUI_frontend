@@ -4,9 +4,6 @@ import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFi
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
-// Same recording agentTabSwitchCatchUp.spec.ts uses for its canvas-only
-// coverage: one turn sets the KSampler's steps (20 -> 30) and cfg (7 -> 5) on
-// an existing node.
 const EDITED_CASE = 'agent-rec-set-widget-existing'
 const KSAMPLER_NODE_ID = '3'
 
@@ -25,9 +22,6 @@ test.describe(
       const tabs = topbar.tabs
       const lastTurn = agentConversation.conversation.turns.length - 1
 
-      // What Run actually submits, independent of what the canvas paints:
-      // graphToPrompt() serializes the live LiteGraph nodes the follower
-      // patches, not the Vue-rendered widget rows expectCanvasReplayed reads.
       const ksamplerInputs = async (): Promise<
         ComfyApiWorkflow[string]['inputs']
       > => {
@@ -69,9 +63,6 @@ test.describe(
         await topbar.getTab(0).click()
         await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
 
-        // The canvas is correct straight through the round trip (covered by
-        // agentTabSwitchCatchUp.spec.ts); PM-1318 is that Run's own graph
-        // export does not agree with it.
         await agentConversation.expectCanvasReplayed(lastTurn)
 
         const inputs = await ksamplerInputs()

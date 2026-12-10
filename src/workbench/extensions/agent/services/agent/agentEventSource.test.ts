@@ -572,11 +572,6 @@ describe('createAgentEventSource send', () => {
     expect(lastSocket().send).toHaveBeenCalledWith('{"type":"doc_subscribe"}')
   })
   it('does not open a second socket when a stale auth read settles mid-reconnect', async () => {
-    // The stale read's `finally` used to clear `connecting` unconditionally, releasing
-    // the latch held by the newer generation's in-flight read. A subscribe arriving in
-    // that window started a third read, and both survivors called open(), so the second
-    // overwrote `socket` and the first stayed connected forever with every handler
-    // bailing on `socket !== current`.
     const pending: Array<(params: URLSearchParams) => void> = []
     const source = createSource({
       getAuthParams: () =>
@@ -607,10 +602,6 @@ describe('createAgentEventSource send', () => {
     expect(lastSocket().url).toContain('token=current')
   })
   it('does not open a second socket when a subscribe lands as the auth read settles', async () => {
-    // The window this closes is one microtask wide: with the latch released inside
-    // readAuth, it was already false by the time connect() resumed, so a subscribe()
-    // arriving in between started a second read in the SAME generation. Both reached
-    // open() and the second overwrote `socket`, orphaning the first.
     const pending: Array<(params: URLSearchParams) => void> = []
     const source = createSource({
       getAuthParams: () =>

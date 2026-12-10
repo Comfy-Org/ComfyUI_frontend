@@ -21,35 +21,6 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-/**
- * A node with an "autogrow" (dynamic/variadic) input group — e.g. the GPT
- * Image 2.5 node's `model.images.image_1/2/3...` slots — loses the spare,
- * unconnected slot at the tail of that group once the tab is switched away
- * and back after the in-app agent has wired something into the group over
- * the CRDT graph-mutation layer. The user is left with a node whose only
- * image slot is already taken and no visible way to add a second image; the
- * reported symptom (PM-1155) is a wire that appears to land on the wrong
- * widget, because the slot the user expected to be free is gone.
- *
- * Root cause: the spare slot is computed client-side by
- * `src/core/graph/widgets/dynamicWidgets.ts` when an autogrow input is
- * connected, and the CRDT document never carries it. A tab return
- * re-subscribes the follower and replays the document over the live nodes,
- * and the follower's reconcile step used to `continue` past any live node
- * the agent scope already owns — so the payload's input list won, and the
- * client-only spare was dropped.
- *
- * Fixed in #18127 (`3c202143e2`) by re-running the growth path after each
- * reconcile; the follower now leaves a live node's input list alone and
- * connects document links through `LGraphNode.connect`, so the autogrow
- * hooks themselves keep the spare slot.
- *
- * Sibling case: `agentAutogrowTabSwitchReconcile.spec.ts` drives the same
- * seed and the same tab switch, and asserts the surviving slot's color and
- * friendly label (#18081). This one asserts the slot that has to be there
- * *next to* it.
- */
-
 const GPT_IMAGE_NODE_TYPE = 'OpenAIGPTImageNodeV2'
 const IMAGE_SOURCE_NODE_TYPE = 'TestImageSource'
 const IMAGES_GROUP = 'model.images'
@@ -67,9 +38,6 @@ const WORKFLOW_ID = '2f1a9b4e-3c7d-4e9a-9a1e-1c2d3e4f5a6b'
 const THREAD_ID = 'b1c9a7d2-5e4f-4a3b-9c1d-6e7f8a9b0c1d'
 const MESSAGE_ID = 'd4e5f6a7-8b9c-4d0e-9f1a-2b3c4d5e6f7a'
 
-// Trimmed `/object_info` entries: a plain IMAGE source, and an API node whose
-// only input is a `COMFY_AUTOGROW_V3` group named `model.images`, mirroring
-// the real GPT Image 2.5 node's `model.images.image_N` slots.
 const imageSourceNodeDef: ComfyNodeDef = {
   name: IMAGE_SOURCE_NODE_TYPE,
   display_name: 'Test Image Source',
@@ -121,10 +89,6 @@ const catalog: WidgetCatalog = {
   }
 }
 
-// The graph an in-app agent conversation already left on the canvas: an
-// image source wired into the GPT Image node's one autogrow slot. The
-// document carries that one slot only — the spare is the client's, which is
-// the whole point of the case.
 const seed: WorkflowJSON = {
   nodes: [
     {
@@ -162,10 +126,6 @@ const seed: WorkflowJSON = {
 }
 
 async function wireAutogrowNodeAndSwitchTabs(page: Page) {
-  // `objectInfo: 'server'` (passed to `bootAgentApp` below) stops
-  // `mockCloudBootRoutes` from also registering an (empty) handler for
-  // this route — Playwright runs the most-recently-registered handler
-  // first, so a route added here after that call would never fire.
   await page.route('**/api/object_info', (route) =>
     route.fulfill(
       jsonRoute({
@@ -185,8 +145,6 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
       'Comfy.Graph.CanvasInfo': false
     },
     beforeNavigate: async (page) => {
-      // Selecting the target does not itself bind the follower, so the
-      // mocked acknowledgement supplies the seeded workflow id.
       await mockAgentTurnApi(page, {
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
@@ -202,9 +160,6 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
   const gptNodeId = String(GPT_NODE_ID)
   const panel = agentPanel.root
 
-  // The user-facing question this whole case asks: "can I still wire a
-  // second image into this node?" — which is a free slot in the
-  // `model.images` group, named and unconnected.
   const readImageSlots = () =>
     page.evaluate((id) => {
       const node = window.app!.graph.getNodeById(id)

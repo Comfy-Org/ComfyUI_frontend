@@ -1,6 +1,5 @@
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-4">
-    <!-- Billing data still loading: avoid rendering a false $0 charge -->
     <div v-if="isLoading && !subscription" class="rounded-2xl border p-6">
       <div class="flex items-center gap-2 py-4 text-muted-foreground">
         <i
@@ -10,7 +9,6 @@
       </div>
     </div>
 
-    <!-- Billing fetch failed: offer retry rather than a misleading amount -->
     <div
       v-else-if="error && !subscription"
       class="flex flex-col items-start gap-3 rounded-2xl border p-6"
@@ -30,11 +28,6 @@
       </Button>
     </div>
 
-    <!-- Invoice history and per-invoice downloads live in Stripe by design, so
-         this tab surfaces the upcoming charge and links out. The amount drops
-         out while the subscription is paused — there is no upcoming charge
-         then, and the shared billing banner already reports that state — but
-         the history link stays reachable in every state. -->
     <div
       v-else
       class="flex flex-col gap-4 rounded-2xl border border-border/60 p-4 @2xl:flex-row @2xl:items-center @2xl:justify-between"
@@ -95,10 +88,6 @@ const upcomingAmount = computed(() => {
 
 const isOpeningHistory = ref(false)
 
-// `manageSubscription` carries no in-flight guard, so a second click would
-// start another portal request and open another window. It also rethrows once
-// the request fails, and this panel only renders its own error state before
-// billing has loaded, so the failure would otherwise be silent.
 function openHistory() {
   if (isOpeningHistory.value) return
 
@@ -110,9 +99,6 @@ function openHistory() {
     })
 }
 
-// `initialize` rethrows so callers can react; the failure is already mirrored
-// into `error`, which drives this panel, so swallow it rather than surfacing an
-// unhandled rejection from a click handler.
 function handleRetry() {
   void initialize().catch(() => undefined)
 }

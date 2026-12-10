@@ -39,7 +39,6 @@ describe('useIntWidget', () => {
     let widget: INumericWidget
 
     beforeEach(() => {
-      // Reset the widget before each test
       widget = {
         type: 'number',
         name: 'test_widget',
@@ -72,8 +71,6 @@ describe('useIntWidget', () => {
     it('should account for min value offset', () => {
       widget.options.step2 = 2
       widget.options.min = 1
-      // 2 valid values between 1.6 are 1 and 3
-      // 1.6 is closer to 1, so it should round to 1
       onValueChange.call(widget, 1.6)
       expect(widget.value).toBe(1)
     })

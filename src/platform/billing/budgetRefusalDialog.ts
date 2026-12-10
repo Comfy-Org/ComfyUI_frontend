@@ -41,7 +41,6 @@ function showLatestBudgetRefusal<C extends Component>(
   stopWatchingScope = closeWhenWorkspaceScopeChanges()
 }
 
-/** Opens the refusal for a hard cap with the amounts Cloud served to the Owner, replacing any refusal already shown; `heldJob` words it for resuming a held job. */
 export function showOwnerBudgetRefusalDialog(
   refusal: OwnerBudgetRefusal,
   { heldJob = false }: { heldJob?: boolean } = {}
@@ -53,7 +52,6 @@ export function showOwnerBudgetRefusalDialog(
   })
 }
 
-/** Reports a hard-cap refusal that a member sees in the run error; any other refusal reports nothing. */
 export function trackMemberBudgetRefusalViewed(response: unknown) {
   const refusal = servedBudgetCapRefusal(response)
   if (!refusal) return
@@ -67,14 +65,12 @@ export function trackMemberBudgetRefusalViewed(response: unknown) {
   })
 }
 
-/** Opens the Owner's refusal when Cloud served the budget's amounts; otherwise reports the member's view of it. */
 export function showServedBudgetRefusal(response: unknown) {
   const owner = ownerBudgetRefusal(response)
   if (owner) showOwnerBudgetRefusalDialog(owner)
   else trackMemberBudgetRefusalViewed(response)
 }
 
-/** Opens the run refusal for a budget check outage, replacing any refusal already shown; Try again waits `retryAfterSeconds`, never resubmits on its own, and `onTryAgain` says whether it resubmitted. */
 export function showBudgetCheckUnavailableDialog({
   retryAfterSeconds,
   onTryAgain

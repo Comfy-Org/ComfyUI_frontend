@@ -19,9 +19,6 @@ type QueueTaskItem = components['schemas']['QueueTaskItem']
 const GENERIC_SECURITY_ERR_MSG =
   'Forbidden: A security error has occurred. Please check the terminal logs'
 
-/**
- * API routes for ComfyUI Manager
- */
 enum ManagerRoute {
   START_QUEUE = 'manager/queue/start',
   RESET_QUEUE = 'manager/queue/reset',
@@ -49,16 +46,10 @@ managerApiClient.interceptors.request.use((config) => {
   return config
 })
 
-/**
- * Service for interacting with the ComfyUI Manager API
- * Provides methods for managing packs, ComfyUI-Manager queue operations, and system functions
- * Note: This service should only be used when Manager state is NEW_UI
- */
 export const useComfyManagerService = () => {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
 
-  // Check if manager service should be available
   const isManagerServiceAvailable = () => {
     const managerState = useManagerState()
     return managerState.isNewManagerUI.value
@@ -69,7 +60,6 @@ export const useComfyManagerService = () => {
     context: string,
     routeSpecificErrors?: Record<number, string>
   ) => {
-    // Don't treat cancellation as an error
     if (isAbortError(err)) return
 
     let message: string
@@ -101,7 +91,6 @@ export const useComfyManagerService = () => {
   ): Promise<T | null> => {
     const { errorContext, routeSpecificErrors } = options
 
-    // Block service calls if not in NEW_UI state
     if (!isManagerServiceAvailable()) {
       error.value = 'Manager service is not available in current mode'
       return null
@@ -345,16 +334,13 @@ export const useComfyManagerService = () => {
   }
 
   return {
-    // State
     isLoading,
     error,
 
-    // Queue operations
     startQueue,
     getQueueStatus,
     getTaskHistory,
 
-    // Pack management
     listInstalledPacks,
     getImportFailInfo,
     getImportFailInfoBulk,
@@ -365,7 +351,6 @@ export const useComfyManagerService = () => {
     updatePack,
     updateAllPacks,
 
-    // System operations
     updateComfyUI,
     rebootComfyUI,
     isLegacyManagerUI

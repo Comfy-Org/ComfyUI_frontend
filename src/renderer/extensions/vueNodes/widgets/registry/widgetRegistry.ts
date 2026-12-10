@@ -1,6 +1,3 @@
-/**
- * Widget type registry and component mapping for Vue-based widgets
- */
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
 import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
@@ -362,7 +359,6 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
   ]
 ]
 
-// Build lookup maps
 const widgets = new Map<string, WidgetDefinition>()
 const aliasMap = new Map<string, string>()
 
@@ -373,7 +369,6 @@ for (const [type, def] of coreWidgetDefinitions) {
   }
 }
 
-// Utility functions
 const getCanonicalType = (type: string): string => aliasMap.get(type) || type
 
 export const getComponent = (type: string): Component | null => {

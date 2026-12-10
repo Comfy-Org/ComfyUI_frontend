@@ -248,30 +248,25 @@ describe('ConversationView', () => {
     const scrollTo = vi.fn()
     Element.prototype.scrollTo = scrollTo
 
-    // a new part
     store.ingest(thinking('msg-1', 'pondering'))
     await settle()
     expect(scrollTo).toHaveBeenCalled()
 
-    // the tail part growing
     scrollTo.mockClear()
     store.ingest(delta('msg-1', 'Here is a cat'))
     await settle()
     expect(scrollTo).toHaveBeenCalled()
 
-    // a tool call starting
     scrollTo.mockClear()
     store.ingest(toolCall('msg-1', 'add_node', 'running'))
     await settle()
     expect(scrollTo).toHaveBeenCalled()
 
-    // the same tool call settling
     scrollTo.mockClear()
     store.ingest(toolCall('msg-1', 'add_node', 'success'))
     await settle()
     expect(scrollTo).toHaveBeenCalled()
 
-    // a tool call settling behind a text tail
     store.ingest(toolCall('msg-1', 'ls_nodes', 'running'))
     store.ingest(delta('msg-1', 'Checking the graph'))
     await settle()
@@ -280,7 +275,6 @@ describe('ConversationView', () => {
     await settle()
     expect(scrollTo).toHaveBeenCalled()
 
-    // the turn settling with a text tail
     store.ingest(delta('msg-1', 'Done.'))
     await settle()
     scrollTo.mockClear()
@@ -609,7 +603,7 @@ describe('ConversationView', () => {
       global: { plugins: [i18n] }
     })
 
-    // oxlint-disable-next-line testing-library/no-node-access -- scroll container has no queryable role; mask classes are the behavior under test
+    // oxlint-disable-next-line testing-library/no-node-access
     const scroll = container.firstElementChild?.firstElementChild as HTMLElement
     const topMask = 'mask-t-from-[calc(100%-2rem)]'
     const bottomMask = 'mask-b-from-[calc(100%-2rem)]'

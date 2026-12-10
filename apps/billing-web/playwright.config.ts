@@ -29,8 +29,6 @@ export default defineConfig({
     ...maybeLocalOptions.use,
     baseURL: E2E_ORIGIN
   },
-  // A production build, served statically: what a preview deployment runs,
-  // built with the suite's own deployment variables rather than a local .env.
   webServer: {
     command: `pnpm exec vite build --logLevel error && pnpm exec vite preview --port ${E2E_PORT} --strictPort`,
     url: E2E_ORIGIN,

@@ -281,10 +281,6 @@ function createTestFile(name: string, type: string): File {
   return new File([''], name, { type })
 }
 
-/**
- * Point the workflowService mock at the real implementation for tests that
- * exercise the load lifecycle itself rather than app.ts's calls into it.
- */
 async function useRealWorkflowService(): Promise<WorkflowService> {
   vi.mocked(useWorkflowService).mockRestore()
   const real = useWorkflowService()
@@ -995,7 +991,6 @@ describe('ComfyApp', () => {
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
-      // The finally still repairs the URL even on the handled-failure path.
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
         7
@@ -1512,11 +1507,6 @@ describe('ComfyApp', () => {
     )
 
     it('resolves false and notifies onGraphLoadError when a pre-configure step fails', async () => {
-      // A failure before `rootGraph.configure` even runs (a `beforeConfigureGraph`
-      // extension hook throwing, here) previously skipped both
-      // `afterConfigureGraph` and `onGraphLoadError` entirely, rejecting the
-      // promise instead and leaking any suppression/loading-state a
-      // `beforeLoadGraph` listener had opened for this same load.
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
@@ -1894,13 +1884,6 @@ describe('ComfyApp', () => {
     })
 
     it('resolves false and notifies onGraphLoadError when workflow validation rejects', async () => {
-      // A failure inside `validateWorkflow` - called well before
-      // `beforeConfigureGraph`, let alone `rootGraph.configure` - previously
-      // sat outside any try/catch in `loadGraphData` entirely, so it would
-      // reject the returned promise instead of resolving false, skipping
-      // both `afterConfigureGraph` and `onGraphLoadError` and leaking any
-      // suppression/loading-state a `beforeLoadGraph` listener had opened
-      // for this same load.
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
       useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
@@ -1932,9 +1915,6 @@ describe('ComfyApp', () => {
         expect.anything()
       )
 
-      // A second, successful load proves the depth counter this rejection
-      // could otherwise have leaked open (see agentPanel.ts) is actually
-      // closed: a subsequent load starts and completes normally.
       await expect(
         app.loadGraphData(createWorkflowGraphData(), false, true, null, {
           workflowNavigationId: 14
@@ -3264,12 +3244,6 @@ describe('ComfyApp', () => {
 
   describe('nodeOutputs', () => {
     it('does O(1) work per write instead of rebuilding the whole output record (#16008)', () => {
-      // Regression for a per-write full-record rekey: each write used to
-      // call `replaceOutputsFromLegacy`, an O(N) `mapKeys` rebuild of every
-      // node's entry, making N sequential output writes O(N^2) overall. A
-      // reintroduction of that path would fail this by calling
-      // `replaceOutputsFromLegacy` and by triggering more than one
-      // `setOutputFromLegacy` commit per single-key write.
       app.vueAppReady = true
       const nodeCount = 50
       const storedOutputs = new Map<string, NodeExecutionOutput>()
@@ -4489,15 +4463,12 @@ describe('ComfyApp', () => {
           })
       )
 
-      // The queue UI refresh is fire-and-forget: queuePrompt resolves while the
-      // update is still pending, having already redrawn the canvas once.
       await app.queuePrompt(0, 2)
 
       expect(updateQueue).toHaveBeenCalledOnce()
       expect(queuePrompt).toHaveBeenCalledTimes(2)
       expect(mockCanvas.draw).toHaveBeenCalledOnce()
 
-      // Settle the detached update so the test leaves no pending promise.
       resolveUpdate()
     })
 
@@ -6257,7 +6228,6 @@ describe('ComfyApp', () => {
         )
 
         expect(graph.nodes.every((n) => !String(n.id).includes(':'))).toBe(true)
-        // "194_45" was already taken by a literal id, so the remap suffixes.
         expect(graph.getNodeById(toNodeId('194_45'))?.type).toBe(targetType)
         expect(graph.getNodeById(toNodeId('194_45_'))?.type).toBe(sourceType)
         expect(graph.links.size).toBe(2)

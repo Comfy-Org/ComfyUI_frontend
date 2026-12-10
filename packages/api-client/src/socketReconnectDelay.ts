@@ -9,10 +9,6 @@ interface ClosedSocket {
   readonly failedConnects: number
 }
 
-/**
- * Delay before reopening a closed socket; backs off exponentially while the
- * socket keeps failing to open.
- */
 export function socketReconnectDelayMs(
   { isCloud, opened, failedConnects }: ClosedSocket,
   random: () => number = Math.random

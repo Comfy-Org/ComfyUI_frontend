@@ -17,7 +17,6 @@ function zodError(): z.ZodError {
   return parsed.error
 }
 
-/** Attributes `error` to `route` the way `request()` does, then describes it. */
 function describeFrom(route: string, error: unknown) {
   return describeAgentRequestFailure(rememberAgentRequestFailure(error, route))
 }
@@ -122,18 +121,11 @@ describe('describeAgentRequestFailure', () => {
         request_path: '/agent/threads/{threadId}/messages',
         request_error: expectedName
       })
-      // An absent status must stay absent: a 0 here would read as a real status
-      // in a PostHog breakdown.
       expect('request_status' in diagnostics).toBe(false)
     }
   )
 
   it('omits the route when the failure did not come from a request', () => {
-    // `hydrateFromServer` wraps `getMessages`, `hydrate` and
-    // `workflow.restored` in one `catch`, so an unattributed failure is a real
-    // outcome. Reporting no route beats reporting a wrong one — production
-    // already shows `/agent/run-mode` failures landing under
-    // `agent_history_load_failed`.
     const diagnostics = describeAgentRequestFailure(
       new Error('hydrate threw after the response arrived')
     )
@@ -199,8 +191,6 @@ describe('describeAgentRequestFailure', () => {
   })
 
   it('keeps the thread id out of the history route it describes', () => {
-    // #19740 removed routes and ids from the error message for this reason
-    // (PM-1903); the template is how the route survives without the id.
     expect(
       JSON.stringify(
         describeFrom(
@@ -214,8 +204,6 @@ describe('describeAgentRequestFailure', () => {
   })
 
   it('does not alter the error it describes', () => {
-    // `isRetryableRequestFailure` and `handleHistoryLoadError` both branch on
-    // `instanceof` and on `status`, so attribution has to be a side channel.
     const error = new AgentApiError('gone', 404, undefined)
 
     const returned = rememberAgentRequestFailure(error, '/agent/threads')
@@ -251,9 +239,6 @@ describe('agentRequestFailureFingerprint', () => {
         describeFrom('/agent/threads', error)
       )
 
-    // One issue per failure mode, with the status as a tag facet inside it:
-    // splitting per status would scatter one problem across a dozen issues and
-    // make it un-alertable again.
     expect(diagnose(new AgentApiError('', 401, undefined))).toEqual(
       diagnose(new AgentApiError('', 503, undefined))
     )

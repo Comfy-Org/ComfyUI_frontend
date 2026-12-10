@@ -49,7 +49,6 @@ test.describe(
           new URL(route.request().url()).searchParams.get('offset') ?? 0
         )
         if (offset === 4) releaseSecondPage()
-        // Offset 2 answers only once offset 4 is on the wire.
         if (offset === 2) await lastPageRequested
         await route.fulfill(jsonRoute(workflowPage(offset)))
       })

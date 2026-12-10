@@ -13,14 +13,6 @@ function highest(values: readonly unknown[]): number {
   )
 }
 
-/**
- * The backend mints a host doc from the workflow the frontend posts, so at
- * first subscribe the live graph and the doc hold the same nodes. Loading the
- * doc's seed into the tab a test is about to target keeps that parity.
- *
- * Seeds carry only the fields the doc projects; the per-node bookkeeping a
- * saved workflow always has is filled in so the strict schema accepts them.
- */
 function seedAsComfyWorkflow(seed: WorkflowJSON): ComfyWorkflowJSON {
   return zComfyWorkflow.parse({
     last_node_id: highest(seed.nodes.map((node) => node.id)),

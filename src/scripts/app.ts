@@ -255,7 +255,6 @@ interface GraphActivationOptions {
 interface HandleFileOptions extends GraphActivationOptions {
   deferWarnings?: boolean
   onNodeCreated?: (node: LGraphNode) => void
-  /** Alt/Option was held when the file was dropped. */
   altHeld?: boolean
 }
 
@@ -389,10 +388,6 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
 export class ComfyApp implements IComfyApp {
   private readonly queueSubmission = new QueueSubmission(this)
 
-  /**
-   * Content Clipboard, kept as statics for custom-node compatibility.
-   * State lives in `@/scripts/clipspace`.
-   */
   static get clipspace(): Clipspace | null {
     return clipspace.current
   }
@@ -449,7 +444,7 @@ export class ComfyApp implements IComfyApp {
     this.rootGraphRef.value = graph
   }
 
-  /** @deprecated Use {@link rootGraph} instead */
+  /** @deprecated */
   get graph() {
     return this.rootGraphInternal!
   }
@@ -465,17 +460,12 @@ export class ComfyApp implements IComfyApp {
     return this.rootGraphInternal
   }
 
-  /**
-   * Whether the root graph has been initialized. Safe to check without
-   * triggering error logs, and reactive, so it can be watched.
-   */
   get isGraphReady(): boolean {
     return !!this.rootGraphInternal
   }
 
   private canvasInternal: LGraphCanvas | undefined
 
-  /** The canvas, once {@link setup} has created it. Accessing it earlier is a bug. */
   get canvas(): LGraphCanvas {
     return this.canvasInternal!
   }
@@ -484,7 +474,6 @@ export class ComfyApp implements IComfyApp {
     this.canvasInternal = value
   }
 
-  /** Same as {@link canvas}, but `undefined` before {@link setup} creates it. */
   get canvasOrUndefined(): LGraphCanvas | undefined {
     return this.canvasInternal
   }
@@ -492,7 +481,6 @@ export class ComfyApp implements IComfyApp {
   dragOverNode: Pick<LGraphNode, 'onDragDrop' | 'id'> | null = null
   readonly canvasElRef = shallowRef<HTMLCanvasElement>()
   get canvasEl() {
-    // TODO: Fix possibly undefined reference
     return unref(this.canvasElRef)!
   }
 
@@ -512,7 +500,6 @@ export class ComfyApp implements IComfyApp {
   bodyBottom!: HTMLElement
   canvasContainer!: HTMLElement
   menu!: ComfyAppMenu
-  // Set by Comfy.Clipspace extension
   openClipspace: () => void = () => {}
 
   private positionConversion?: {
@@ -520,41 +507,27 @@ export class ComfyApp implements IComfyApp {
     canvasPosToClientPos: (pos: Vector2) => Vector2
   }
 
-  /**
-   * The node errors from the previous execution.
-   * @deprecated Use app.extensionManager.lastNodeErrors instead
-   */
+  /** @deprecated */
   get lastNodeErrors(): Record<string, NodeError> | null {
     return useExecutionErrorStore().lastNodeErrors
   }
 
-  /**
-   * The error from the previous execution.
-   * @deprecated Use app.extensionManager.lastExecutionError instead
-   */
+  /** @deprecated */
   get lastExecutionError(): ExecutionErrorWsMessage | null {
     return useExecutionErrorStore().lastExecutionError
   }
 
-  /**
-   * @deprecated Use useExecutionStore().executingNodeId instead
-   * TODO: Update to support multiple executing nodes. This getter returns only the first executing node.
-   * Consider updating consumers to handle multiple nodes or use executingNodeIds array.
-   */
+  /** @deprecated */
   get runningNodeId(): SerializedNodeId | null {
     return useExecutionStore().executingNodeId
   }
 
-  /**
-   * @deprecated Use useWorkspaceStore().shiftDown instead
-   */
+  /** @deprecated */
   get shiftDown(): boolean {
     return useWorkspaceStore().shiftDown
   }
 
-  /**
-   * @deprecated Use useWidgetStore().widgets instead
-   */
+  /** @deprecated */
   get widgets(): Record<
     string,
     ComfyWidgetConstructor | CustomComfyWidgetConstructor
@@ -566,47 +539,32 @@ export class ComfyApp implements IComfyApp {
     )
   }
 
-  /**
-   * @deprecated storageLocation is always 'server' since
-   * https://github.com/comfyanonymous/ComfyUI/commit/53c8a99e6c00b5e20425100f6680cd9ea2652218
-   */
+  /** @deprecated */
   get storageLocation() {
     return 'server'
   }
 
-  /**
-   * @deprecated storage migration is no longer needed.
-   */
+  /** @deprecated */
   get isNewUserSession() {
     return false
   }
 
-  /**
-   * @deprecated Use useExtensionStore().extensions instead
-   */
+  /** @deprecated */
   get extensions(): ComfyExtension[] {
     return useExtensionStore().extensions
   }
 
-  /**
-   * The progress on the current executing node, if the node reports any.
-   * @deprecated Use useExecutionStore().executingNodeProgress instead
-   */
+  /** @deprecated */
   get progress() {
     return useExecutionStore()._executingNodeProgress
   }
 
-  /**
-   * @deprecated Use {@link isImageNode} from @/utils/litegraphUtil instead
-   */
+  /** @deprecated */
   static isImageNode(node: LGraphNode) {
     return isImageNode(node)
   }
 
-  /**
-   * Resets the canvas view to the default
-   * @deprecated Use {@link useLitegraphService().resetView} instead
-   */
+  /** @deprecated */
   resetView() {
     useLitegraphService().resetView()
   }
@@ -634,12 +592,6 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  /**
-   * If the user has specified a preferred format to receive preview images in,
-   * this function will return that format as a url query param.
-   * If the node's outputs are not images, this param should not be used, as it will
-   * force the server to load the output file as an image.
-   */
   getPreviewFormatParam() {
     const preview_format = useSettingStore().get('Comfy.PreviewFormat')
     if (preview_format) return `&preview=${preview_format}`
@@ -661,22 +613,14 @@ export class ComfyApp implements IComfyApp {
     clipspace.returnNode = null
   }
 
-  /**
-   * Adds a handler allowing drag+drop of files onto the window to load workflows
-   */
   private addDropHandler() {
-    // Get prompt from dropped PNG or json
     useEventListener(document, 'drop', async (event: DragEvent) => {
       try {
-        // Skip if already handled (e.g. file drop onto publish dialog tiles)
         if (event.defaultPrevented) return
 
         event.preventDefault()
         event.stopPropagation()
 
-        // graph_mouse is only updated on mousemove, so when files are dragged
-        // in from another window the canvas-space cursor is stale. Sync it
-        // from the drop event so nodes created below land at the cursor.
         const canvas: LGraphCanvas = this.canvas
         canvas.adjustMouseEvent(event)
         canvas.graph_mouse[0] = event.canvasX
@@ -685,8 +629,6 @@ export class ComfyApp implements IComfyApp {
         const n = this.dragOverNode
         this.dragOverNode = null
         if (isSelectOnly(canvas)) return
-        // Node handles file drop, we dont use the built in onDropFile handler as its buggy
-        // If you drag multiple files it will call it multiple times with the same file
         if (await n?.onDragDrop?.(event)) return
 
         const files = await extractFilesFromDragEvent(event)
@@ -773,7 +715,6 @@ export class ComfyApp implements IComfyApp {
       }
     })
 
-    // Always clear over node on drag leave
     useEventListener(this.canvasElRef, 'dragleave', async () => {
       if (!this.dragOverNode) return
       this.dragOverNode = null
@@ -781,7 +722,6 @@ export class ComfyApp implements IComfyApp {
     })
 
     useEventListener(document, 'dragover', (e) => e.preventDefault())
-    // Add handler for dropping onto a specific node
     useEventListener(
       this.canvasElRef,
       'dragover',
@@ -797,7 +737,6 @@ export class ComfyApp implements IComfyApp {
 
         this.dragOverNode = node
 
-        // dragover event is fired very frequently, run this on an animation frame
         requestAnimationFrame(() => {
           this.canvas.setDirty(false, true)
         })
@@ -806,9 +745,6 @@ export class ComfyApp implements IComfyApp {
     )
   }
 
-  /**
-   * Handle keypress
-   */
   private addProcessKeyHandler() {
     const origProcessKey = LGraphCanvas.prototype.processKey
     LGraphCanvas.prototype.processKey = function (e: KeyboardEvent) {
@@ -823,14 +759,10 @@ export class ComfyApp implements IComfyApp {
         return
       }
 
-      // Fall through to Litegraph defaults
       return origProcessKey.apply(this, [e])
     }
   }
 
-  /**
-   * Handles updates from the API socket
-   */
   private addApiUpdateHandlers() {
     api.addEventListener('status', ({ detail }) => {
       this.ui.setStatus(detail)
@@ -940,19 +872,16 @@ export class ComfyApp implements IComfyApp {
   private addAfterConfigureHandler(graph: LGraph) {
     const { onConfigure } = graph
     graph.onConfigure = function (...args) {
-      // Fire callbacks before the onConfigure, this is used by widget inputs to setup the config
       triggerCallbackOnAllNodes(this, 'onGraphConfigured')
 
       const r = onConfigure?.apply(this, args)
 
-      // Fire after onConfigure, used by primitives to generate widget using input nodes config
       triggerCallbackOnAllNodes(this, 'onAfterGraphConfigured')
 
       return r
     }
   }
 
-  /** Create a root graph wired with the app's per-graph lifecycle hooks. */
   createRootGraph(): LGraph {
     const graph = new LGraph()
     graph.events.addEventListener('subgraph-created', (e) => {
@@ -993,7 +922,6 @@ export class ComfyApp implements IComfyApp {
     if (previous && !isOwnedByWorkflow(previous)) previous.clear()
   }
 
-  /** Whether `graph` still waits for the camera restore of its last load to run on a visible canvas. */
   hasPendingCamera(graph: LGraph): boolean {
     return this.pendingCameras.has(graph)
   }
@@ -1038,7 +966,6 @@ export class ComfyApp implements IComfyApp {
 
   private emptyWorkflowReturn?: { dispose: () => void }
 
-  /** Frames the first nodes to reach a tab left empty, unless the camera moves. */
   frameNodesArrivingInEmptyWorkflow(graph: LGraph): void {
     this.emptyWorkflowReturn?.dispose()
     const { ds } = this.canvas
@@ -1106,9 +1033,6 @@ export class ComfyApp implements IComfyApp {
     return isOwnedByWorkflow(current) ? this.createRootGraph() : current
   }
 
-  /**
-   * Set up the app on the page
-   */
   async setup(canvasEl: HTMLCanvasElement) {
     this.bodyTop = document.getElementById('comfyui-body-top')!
     this.bodyLeft = document.getElementById('comfyui-body-left')!
@@ -1272,16 +1196,12 @@ export class ComfyApp implements IComfyApp {
     return toNodeDefs(await api.getNodeDefs())
   }
 
-  /** Fetches the node definitions, or the HTTP status when the server refused, instead of reading the refusal as definitions. */
   async fetchNodeDefs(): Promise<NodeDefsFetch> {
     const response = await api.fetchNodeDefs()
     if (!response.ok) return { ok: false, status: response.status }
     return { ok: true, defs: toNodeDefs(await response.json()) }
   }
 
-  /**
-   * Registers nodes with the graph
-   */
   async registerNodes() {
     const defs = await bootstrapTracer.settle('bootstrap/object-info', () =>
       this.getNodeDefs()
@@ -1374,7 +1294,6 @@ export class ComfyApp implements IComfyApp {
     return failure
   }
 
-  /** Run `operation` after every earlier graph load or root graph switch has settled. */
   enqueueGraphLoad<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.graphLoadQueue.then(operation)
     this.graphLoadQueue = result.then(
@@ -1941,10 +1860,6 @@ export class ComfyApp implements IComfyApp {
     )
   }
 
-  /**
-   * Loads workflow data from the specified file
-   * @param {File} file
-   */
   async handleFile(
     file: File,
     openSource?: WorkflowOpenSource,
@@ -2043,8 +1958,6 @@ export class ComfyApp implements IComfyApp {
       })
     }
 
-    // Check workflow first - it should take priority over parameters
-    // when both are present (e.g., in ComfyUI-generated PNGs)
     if (workflow) {
       try {
         const workflowObj: unknown =
@@ -2052,7 +1965,6 @@ export class ComfyApp implements IComfyApp {
             ? parseJsonWithNonFinite(workflow)
             : workflow
 
-        // Only load workflow if parsing succeeded AND validation passed
         if (
           workflowObj &&
           typeof workflowObj === 'object' &&
@@ -2099,7 +2011,6 @@ export class ComfyApp implements IComfyApp {
         }
       } catch (err) {
         console.error('Failed to parse workflow:', err)
-        // Fall through to check parameters as fallback
       }
     }
 
@@ -2129,10 +2040,8 @@ export class ComfyApp implements IComfyApp {
       } catch (err) {
         console.error('Failed to parse prompt:', err)
       }
-      // Fall through to parameters as a last resort
     }
 
-    // Use parameters strictly as the final fallback
     if (parameters && typeof parameters === 'string') {
       return await this.enqueueImport(async () => {
         const lifecycle = { started: false }
@@ -2209,10 +2118,6 @@ export class ComfyApp implements IComfyApp {
     this.showErrorOnFileLoad(file)
   }
 
-  /**
-   * Uploads a mesh model file and creates a Load3DAdvanced node displaying it
-   * @param {File} file
-   */
   private async handleMeshFile(
     file: File,
     source?: NodeAddSource
@@ -2235,10 +2140,6 @@ export class ComfyApp implements IComfyApp {
     return node
   }
 
-  /**
-   * Loads multiple files, connects to a batch node, and selects them
-   * @param {FileList} fileList
-   */
   async handleFileList(fileList: File[], source?: NodeAddSource) {
     if (fileList.length === 0) return
     if (!fileList[0].type.startsWith('image')) return
@@ -2247,7 +2148,6 @@ export class ComfyApp implements IComfyApp {
     if (imageNodes.length === 0) return
 
     if (imageNodes.length > 1) {
-      // Not a dropped file: leave the batch node out of file_drop counts.
       const batchImagesNode = await createNode(this.canvas, 'BatchImagesNode')
       if (!batchImagesNode) return
 
@@ -2278,11 +2178,6 @@ export class ComfyApp implements IComfyApp {
     this.canvas.selectItems(videoNodes)
   }
 
-  /**
-   * Positions batched nodes in drag and drop
-   * @param nodes
-   * @param batchNode
-   */
   positionNodes(nodes: LGraphNode[]): void {
     if (nodes.length <= 1) return
 
@@ -2302,7 +2197,6 @@ export class ComfyApp implements IComfyApp {
     const [x, y, width] = nodes[0].getBounding()
     batchNode.pos = [x + width + 100, y + 30]
 
-    // Retrieving Node Height is inconsistent
     let height = 0
     if (nodes[0].type === 'LoadImage') {
       height = 344
@@ -2587,40 +2481,22 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  /**
-   * Registers a Comfy web extension with the app
-   * @param {ComfyExtension} extension
-   */
   registerExtension(extension: ComfyExtension) {
     useExtensionService().registerExtension(extension)
   }
 
-  /**
-   * Collects context menu items from all extensions for canvas menus
-   * @param canvas The canvas instance
-   * @returns Array of context menu items from all extensions
-   */
   collectCanvasMenuItems(canvas: LGraphCanvas): IContextMenuValue[] {
     return useExtensionService()
       .invokeExtensions('getCanvasMenuItems', canvas)
       .flat() as IContextMenuValue[]
   }
 
-  /**
-   * Collects context menu items from all extensions for node menus
-   * @param node The node being right-clicked
-   * @returns Array of context menu items from all extensions
-   */
   collectNodeMenuItems(node: LGraphNode): IContextMenuValue[] {
     return useExtensionService()
       .invokeExtensions('getNodeMenuItems', node)
       .flat() as IContextMenuValue[]
   }
 
-  /**
-   * Reload node definitions, or register `given` ones, and refresh combo lists on all nodes; definitions owed to `addCustomNodeDefs` go through it first.
-   * Resolves false, changing nothing, when the server refuses the definitions while they are owed.
-   */
   async reloadNodeDefs(
     given?: Record<string, ComfyNodeDefV1>
   ): Promise<boolean> {
@@ -2693,10 +2569,6 @@ export class ComfyApp implements IComfyApp {
     return undefined
   }
 
-  /**
-   * Refresh combo list on whole nodes. False when the server refused to answer
-   * with node definitions, so nothing was reloaded.
-   */
   async refreshComboInNodes(): Promise<boolean> {
     const requestToastId = this.vueAppReady
       ? useToast().info(t('g.update'), {
@@ -2732,9 +2604,6 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  /**
-   * Clean current state
-   */
   clean() {
     const nodeOutputStore = useNodeOutputStore()
     nodeOutputStore.resetAllOutputsAndPreviews()

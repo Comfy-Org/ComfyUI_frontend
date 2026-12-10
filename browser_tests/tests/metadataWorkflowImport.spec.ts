@@ -9,10 +9,6 @@ type MetadataFixture = {
   parser: string
 }
 
-// Each fixture embeds the same single-KSampler workflow (see
-// scripts/generate-embedded-metadata-test-files.py), exercising a different
-// parser in src/scripts/metadata/. Dropping the file should import that
-// workflow.
 const FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_metadata.png', parser: 'png' },
   { fileName: 'with_metadata.avif', parser: 'avif' },
@@ -25,9 +21,6 @@ const FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_metadata.webm', parser: 'ebml (webm)' }
 ] as const
 
-// NaN-variant fixtures embed only an API-format prompt containing bare
-// `NaN`/`Infinity` tokens (Python's `json.dumps` default). The loader must
-// tolerate Python generated JSON for these to import successfully.
 const NAN_FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_nan_metadata.json', parser: 'json' },
   { fileName: 'with_nan_metadata.png', parser: 'png' },

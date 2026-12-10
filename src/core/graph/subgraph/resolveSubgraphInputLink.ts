@@ -19,8 +19,6 @@ export function resolveSubgraphInputLink<TResult>(
   )
   if (!inputSlot) return undefined
 
-  // Iterate forward so the first connected source is the promoted representative,
-  // matching SubgraphNode._resolveLinkedPromotionBySubgraphInput.
   for (const linkId of inputSlot.linkIds) {
     const link = node.subgraph.getLink(linkId)
     if (!link) continue

@@ -4,10 +4,6 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
-/**
- * Group nodes are a deprecated feature. Workflows that still contain group nodes
- * are auto-converted to subgraphs on load (with accepted lossiness).
- */
 test.describe('Group node migration', { tag: '@node' }, () => {
   test('Auto-converts a loaded group node into a subgraph', async ({
     comfyPage
@@ -30,12 +26,6 @@ test.describe('Group node migration', { tag: '@node' }, () => {
     expect(state.hasGroupNodesExtra).toBe(false)
   })
 
-  // QA found this broken on 2026-09-10 while running the 1.54 test plan:
-  // converting a v1.3.3 group node misaligned widget values by two positions, so
-  // denoise received 'euler' and filename_prefix received 'normal'. Saving then
-  // wrote the wrong values back, silently corrupting the workflow. Fixed by
-  // pairing each widget to its originating inner node instead of matching by
-  // name alone (see findUnconsumedWidgetIndex in groupNode.ts).
   test('Preserves group node widget values through subgraph conversion', async ({
     comfyPage
   }) => {
@@ -63,9 +53,6 @@ test.describe('Group node migration', { tag: '@node' }, () => {
       'converted subgraph should contain a SaveImage'
     ).toBeDefined()
 
-    // This fixture has two CLIPTextEncode nodes both exposing `text`, which
-    // used to make groupNode.ts's name-only widget lookup land two slots
-    // back (see PR #17464 for the pinned defect this now proves is fixed).
     expect(ksampler!.widgets).toMatchObject({
       seed: 156680208700286,
       steps: 20,

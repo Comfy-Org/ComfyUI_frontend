@@ -3,10 +3,6 @@ export interface ParsedArgs {
   flags: Record<string, string | undefined>
 }
 
-/**
- * Named flags take a following value. Selected boolean flags may also take a
- * separated `true` or `false`; other flags never swallow the next argument.
- */
 export function parseFlags(
   args: string[],
   flagsTakingValue: readonly string[] = [],
@@ -46,7 +42,6 @@ export function parseFlags(
   return { positional, flags }
 }
 
-/** Splits a `--tags a, b,c` value into trimmed, non-empty tag names. */
 export function parseTags(value: string | undefined): string[] | undefined {
   const tags = value
     ?.split(',')
@@ -55,7 +50,6 @@ export function parseTags(value: string | undefined): string[] | undefined {
   return tags && tags.length > 0 ? tags : undefined
 }
 
-/** Reads a strict boolean flag value and rejects malformed explicit values. */
 export function isFlagOn(
   value: string | undefined,
   flagName = 'flag'

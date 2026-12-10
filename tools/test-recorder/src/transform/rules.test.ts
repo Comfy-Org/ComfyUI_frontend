@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { transform } from './engine'
 
-/**
- * Driven through transform() rather than the rule table, so these cover rule
- * ordering — which is load-bearing — and survive a rule being renamed.
- */
 function run(body: string, testName = 'demo'): string {
   return transform(body, { testName }).code
 }

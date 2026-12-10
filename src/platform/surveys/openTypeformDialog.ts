@@ -5,7 +5,6 @@ import TypeformDialogContent from './TypeformDialogContent.vue'
 export interface TypeformDialogOptions {
   typeformId: string
   title: string
-  /** Comma-separated `key=value` tags passed to Typeform via `data-tf-hidden`. */
   hiddenFields?: string
   key?: string
 }

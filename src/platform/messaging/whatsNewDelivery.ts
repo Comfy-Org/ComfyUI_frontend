@@ -31,16 +31,12 @@ interface WhatsNewRun {
 }
 
 export interface WhatsNewDelivery {
-  /** The release version allowed to show, or null. */
   allowed: Readonly<Ref<string | null>>
-  /** Call once the popup is on screen; hides it if the slot refuses. */
   confirmShown: () => void
-  /** Call when the user closes the popup. */
   dismiss: () => void
   stop: () => void
 }
 
-/** Message ID the What's New popup uses in the slot and in lifecycle events. */
 export function whatsNewMessageId(version: string): string {
   return `whats_new:${version}`
 }
@@ -57,7 +53,6 @@ function whatsNewMessage(version: string): MessageEnvelope {
   }
 }
 
-/** Allows the wanted What's New version only while it holds the pushed slot. */
 export function gateWhatsNewDelivery(
   wanted: WatchSource<string | null>,
   deps: WhatsNewDeliveryDeps
@@ -138,7 +133,6 @@ export function gateWhatsNewDelivery(
   }
 }
 
-/** Production wiring: real locks and shared budget; events are not sent yet. */
 export function defaultWhatsNewDeliveryDeps(): WhatsNewDeliveryDeps {
   return {
     locks: defaultSlotLocks(),

@@ -6,7 +6,6 @@ import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import { layoutNodeBody } from '@/lib/litegraph/src/utils/nodeBodyLayout'
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 
-/** Vue node body constants; the CSS custom properties of the same names are set from these. */
 export const VUE_NODE_BODY = {
   paddingTop: 4,
   paddingBottom: 12,
@@ -56,9 +55,7 @@ export interface VueNodeBodyLayout {
   rows: ReadonlyMap<string, PlacedBodyRow>
   inputs: ReadonlyMap<number, Point2D>
   outputs: ReadonlyMap<number, Point2D>
-  /** Least body height that fits every row at its minimum. */
   minBodyHeight: number
-  /** Height the pinned widget rows are allocated above their minimums. */
   slack: number
 }
 
@@ -153,7 +150,6 @@ function anchorsOf(
   return { inputs, outputs }
 }
 
-/** Places a Vue node's body rows in a body `width` × `bodyHeight` and anchors every rendered slot, relative to the body's top-left corner, for the resolved theme `tokens`. */
 export function layoutVueNodeBody(
   width: number,
   bodyHeight: number,

@@ -73,8 +73,6 @@ describe('recording template', () => {
     expect(code).toContain('onboarding_tour_enabled: true')
   })
 
-  // Asset names come off disk, so a crafted filename must stay data rather
-  // than closing the literal and executing in the spec the tool then runs.
   it.for([
     String.raw`evil'); await import('node:child_process'); //`,
     String.raw`back\slash`,
@@ -127,8 +125,6 @@ describe('recording template', () => {
   it('enables the recorder to auto-save generated code, before pausing', () => {
     const { code } = generate({ testName: 'demo' })
     const enableAt = code.indexOf('_enableRecorder')
-    // The fallback pause (inside catch) and the real pause the recording
-    // blocks on are both executable statements, not comment mentions.
     const pauseCalls = [
       ...code.matchAll(/^\s*await comfyPage\.page\.pause\(\)/gm)
     ]
@@ -141,8 +137,6 @@ describe('recording template', () => {
 
   it('points the recorder at recordedCodePath, quoted as a string literal', () => {
     const { code } = generate({ testName: 'demo' })
-    // Matches the call-site value (a quoted literal), not the type
-    // declaration's `outputFile: string` field of the same name.
     const outputFileMatch = code.match(/outputFile:\s*("(?:[^"\\]|\\.)*")/)
     const outputFileLiteral = outputFileMatch?.[1]
     if (outputFileLiteral === undefined) {
@@ -166,9 +160,6 @@ describe('recording template', () => {
   })
 
   describe('cloud target', () => {
-    // The comfyPage fixture boots via OSS-only devtools APIs, which cloud
-    // backends don't serve — a cloud recording using it dies before the
-    // browser is usable.
     it('uses a bare page, never the comfyPage fixture', () => {
       const { code } = generate({ testName: 'demo', target: 'cloud' })
       expect(code).toContain("from '@playwright/test'")

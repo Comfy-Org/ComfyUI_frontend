@@ -15,7 +15,6 @@ const defaultProjectAuth = () => requestAuth({ inSelectedProject: false })
 
 const PAGE = 100
 
-/** The name of the server workflow a saved sidebar file is mirrored into. */
 export function mirrorNameOf(sidebarKey: string): string | undefined {
   if (!sidebarKey.endsWith('.json')) return undefined
   const name = sidebarKey.slice(0, -'.json'.length)

@@ -1,16 +1,3 @@
-/**
- * Conformance vectors against the PINNED package (plan 3.5): every assumption
- * the write leg builds on, asserted against the applier the doc host actually
- * runs. These were staged "once the compatible pin lands" - the 0.2.0 pin
- * exposes the outcome union, so they run now and re-assert automatically at
- * any future pin swap.
- *
- * Each vector names the leg behavior that depends on it. Applier facts the
- * probes established and these tests pin: a write to a MISSING node is a
- * protocol-level `no-op` (delete-wins), never a rejection; `reset_doc` is
- * rejected `op_deferred` (vocabulary §1.6); `readGraph` projects nodes as an
- * id-keyed record with NAME-KEYED widgets.
- */
 import { describe, expect, it } from 'vitest'
 
 import type {
@@ -38,9 +25,6 @@ const CATALOG: WidgetCatalog = {
   types: {
     TestNode: { widget_order: ['seed'] },
     OtherNode: { widget_order: ['text'] },
-    // A class whose pinned order names ONE widget twice. Schema v5 stores a
-    // register per occurrence; v4 stored one per name, so the second position
-    // overwrote the first at mint and `widget_occurrence` was ignored.
     DupNode: { widget_order: ['dup', 'dup'] }
   }
 }
@@ -105,7 +89,6 @@ function addNode(id: number): Op {
   }
 }
 
-/** A guaranteed-rejecting wire op: `reset_doc` is deferred (vocabulary §1.6). */
 function deferredResetDoc(): WireOp {
   return {
     ...envelope(),
@@ -138,7 +121,6 @@ const DUP_WORKFLOW: WorkflowJSON = {
   links: []
 }
 
-/** `widgets_values` as the document would hand it back to a client. */
 function dupValues(doc: ReturnType<typeof mint>): unknown {
   return project(doc, CATALOG).nodes.find((node) => node.id === 1)
     ?.widgets_values
@@ -223,9 +205,6 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
 
       const result = applyOps(doc, batch, CATALOG)
 
-      // Every submitted op gets an outcome: the failure by its own code, the
-      // unprocessed tail as `batch_aborted` - the code the sender's future
-      // prefix-abort reconcile keys on to tell the tail from real rejections.
       expect(result.outcomes).toHaveLength(batch.length)
       expect(result.outcomes[failingIndex].outcome).toBe('rejected')
       for (let index = 0; index < failingIndex; index++) {
@@ -240,9 +219,6 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
         expect(hasAppliedOp(doc, batch[index].op_id)).toBe(false)
       }
 
-      // The sender's reconcile contract: resend the WHOLE batch minus the
-      // fixed op with the SAME op_ids - the prefix converges via the op_id
-      // gate, the tail applies exactly once.
       const resend = batch.filter((op) => op !== bad)
       const retried = applyOps(doc, resend, CATALOG)
       expect(retried.outcomes.map((outcome) => outcome.outcome)).toEqual([
@@ -301,23 +277,11 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
     } as SetWidgetOp
     const result = applyOps(doc, [lateWrite], CATALOG)
 
-    // Delete-wins is an apply, never an error: the sender must not treat it
-    // as a failure, and the op_id is consumed (a retry stays idempotent).
     expect(result.outcomes[0].outcome).toBe('no-op')
     expect(nodesOf(doc)['2']).toBeUndefined()
     expect(hasAppliedOp(doc, lateWrite.op_id)).toBe(true)
   })
 
-  /**
-   * Every op the frontend can mint against a class whose pinned order repeats
-   * a widget name, and what the document hands back after each. This is the
-   * table the 0.3.10 pin bump rests on: at the previous pin (0.3.6, schema v4)
-   * `mint only` projects `['B']`, `set_widget{dup}` moves BOTH positions, and
-   * `widget_occurrence` is accepted and silently ignored. The `dup#1` row is
-   * the one no other test covers — if a future pin resolves `name#N` to
-   * occurrence N, a human edit on a renamable repeat moves to a different
-   * register and nothing else in the repo fails.
-   */
   it.for([
     {
       vector: 'mint keeps one register per occurrence',
@@ -400,10 +364,6 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
         node: { id: 7, type: 'OtherNode', pos: [5, 5], widgets_values: ['x'] }
       }
     ]
-    // The clear mints against a LATER observed seq, as the real leg would
-    // (lastSeq advances on every doc_update): an equal-stamp clear can LOSE
-    // the per-node register to a same-base add by op_id tiebreak - that is
-    // LWW working, not a bug, and the leg avoids it by construction.
     const clearOps: GraphOperation[] = [{ op: 'clear', removed_nodes: [1, 7] }]
 
     const result = applyOps(doc, mintWireOps(legOps, context), CATALOG)

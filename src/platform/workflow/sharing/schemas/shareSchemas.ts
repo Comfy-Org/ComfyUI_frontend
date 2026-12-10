@@ -19,10 +19,6 @@ export const zPublishRecordResponse = z.object({
   assets: z.array(zAssetInfo).optional()
 })
 
-/**
- * Strips path separators and control characters from a workflow name to prevent
- * path traversal when the name is later used as part of a file path.
- */
 function sanitizeWorkflowName(name: string): string {
   return name
     .replaceAll(/[/\\:]/g, '_')

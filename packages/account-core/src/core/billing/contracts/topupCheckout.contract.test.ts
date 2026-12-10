@@ -49,9 +49,6 @@ const INVALID_REQUESTS = [
   body: Partial<Record<keyof CheckoutRequestBody, unknown>>
 }[]
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// The amount coerced to an int64 the transport never serializes.
 expectTypeOf<CheckoutRequest['amount_cents']>().toEqualTypeOf<bigint>()
 expectTypeOf<CheckoutResponse['checkout_url']>().toEqualTypeOf<string>()
 expectTypeOf<CheckoutResponse['session_id']>().toEqualTypeOf<

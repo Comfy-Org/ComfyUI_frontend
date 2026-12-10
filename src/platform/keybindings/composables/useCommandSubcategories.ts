@@ -13,9 +13,6 @@ type SubcategoryConfig = {
   rules: SubcategoryRule[]
 }
 
-/**
- * Composable for grouping commands by subcategory based on configurable rules
- */
 export function useCommandSubcategories(
   commands: ComputedRef<ComfyCommandImpl[]>,
   config: SubcategoryConfig
@@ -26,7 +23,6 @@ export function useCommandSubcategories(
     for (const command of commands.value) {
       let subcategory = config.defaultSubcategory
 
-      // Find the first matching rule
       for (const rule of config.rules) {
         const matches =
           typeof rule.pattern === 'string'
@@ -51,9 +47,6 @@ export function useCommandSubcategories(
   }
 }
 
-/**
- * Predefined configuration for view controls subcategories
- */
 export const VIEW_CONTROLS_CONFIG: SubcategoryConfig = {
   defaultSubcategory: 'view',
   rules: [
@@ -64,9 +57,6 @@ export const VIEW_CONTROLS_CONFIG: SubcategoryConfig = {
   ]
 }
 
-/**
- * Predefined configuration for essentials subcategories
- */
 export const ESSENTIALS_CONFIG: SubcategoryConfig = {
   defaultSubcategory: 'workflow',
   rules: [

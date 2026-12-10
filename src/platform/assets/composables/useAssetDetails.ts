@@ -6,7 +6,6 @@ import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
 const LOAD_MORE_WITHIN = 10
 const MAX_PAGES_ADDING_NOTHING = 5
 
-/** Whether a further page of the list is on its way, the last try failed, or the search stopped after pages that added nothing. */
 export type MoreAssetsStatus = 'idle' | 'loading' | 'failed' | 'paused'
 
 interface MoreAssets {
@@ -14,10 +13,6 @@ interface MoreAssets {
   loadMore: () => Promise<boolean>
 }
 
-/**
- * Previous and next follow the list as it is now, not as it was on open.
- * While the list is loading, an open asset that is missing from it is kept.
- */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
   isLoading: MaybeRefOrGetter<boolean> = false,
@@ -143,7 +138,6 @@ export function useAssetDetails(
     moreStatus.value = tried ? 'idle' : stopped
   }
 
-  /** Loads at least one more page, now or once more pages are available. */
   function loadMore() {
     isAskedForMore = true
     void loadWhileNearEnd()

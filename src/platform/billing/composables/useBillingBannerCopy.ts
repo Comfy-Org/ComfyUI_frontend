@@ -18,7 +18,6 @@ const CONTACT_SUPPORT_URL = productLink(
   'billing_banner'
 )
 
-/** The Billing tab banner strings in the app locale, with the paused, parked and plan-not-started views. */
 export function useBillingBannerCopy() {
   const { t, locale } = useI18n()
   const { formatTierName } = useWorkspaceTierLabel()

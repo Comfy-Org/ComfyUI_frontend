@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-/** A Firebase build whose popup resolver is not a class this can extend. */
 const sdk = vi.hoisted(() => ({ browserPopupRedirectResolver: {} }))
 
 vi.mock<unknown>(import('firebase/auth'), () => ({

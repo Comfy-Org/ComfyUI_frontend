@@ -20,30 +20,11 @@ import type {
 import type { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 
-/**
- * Wraps a node's `inputs` array with a rehydration view — e.g.
- * {@link createInputSlotView} — that upgrades plain input-slot writes into
- * class instances. Injected by the caller (rather than imported directly)
- * to keep this module out of the litegraph value-import graph: `LGraphNode`
- * sits in a cycle with the slot/subgraph modules that back that view, and a
- * static import here resolves at a point in that cycle where `LGraphNode`
- * isn't defined yet.
- */
 export type InputSlotViewFactory = (
   node: LGraphNode,
   inputs: INodeInputSlot[]
 ) => INodeInputSlot[]
 
-/**
- * Builds the shell state a node carries from construction until it adopts the
- * {@link useNodeDataStore} proxy in {@link registerNodeState}.
- *
- * `inputs` is wrapped by `createInputSlotView` here — the one place that
- * builds a node's slot arrays — so every `NodeState` producer, not just
- * {@link LGraphNode}'s constructor, gets plain input-slot writes rehydrated
- * into `NodeInputSlot` instances. Callers pass their own view factory (see
- * {@link InputSlotViewFactory}) to avoid a static import cycle.
- */
 export function createNodeShellState(
   node: LGraphNode,
   createInputSlotView: InputSlotViewFactory,
@@ -65,10 +46,6 @@ export function createNodeShellState(
   }
 }
 
-/**
- * Writes a shell-state field, emitting `node:property:changed` on change.
- * Returns whether the value changed.
- */
 export function setTrackedNodeState<K extends keyof NodeState>(
   node: LGraphNode,
   property: K,
@@ -87,12 +64,6 @@ export function setTrackedNodeState<K extends keyof NodeState>(
   return true
 }
 
-/**
- * Registers a node's shell state into {@link useNodeDataStore} and adopts the
- * store's proxy as {@link LGraphNode._state}. Call wherever a node joins a
- * graph. Returns `false` on an id collision within the owning root graph —
- * the caller must mint a new id and retry.
- */
 export function registerNodeState(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   node: LGraphNode
@@ -127,11 +98,6 @@ export function registerNodeState(
   return true
 }
 
-/**
- * Removes a node's shell state from {@link useNodeDataStore} and detaches the
- * node. No-op for nodes that were never registered.
- * @param node The node to unregister
- */
 export function unregisterNodeState(node: LGraphNode): void {
   if (!node._graphScope) return
   const graphScope = node._graphScope
@@ -181,10 +147,6 @@ function transferNodeState(node: LGraphNode, replacement: LGraphNode): void {
   node._graphScope = undefined
 }
 
-/**
- * Whether `replacement` may adopt `node`'s registered shell state and layout
- * attachment during an in-place node-type replacement.
- */
 export function canTransferReplacementOwnership(
   node: LGraphNode,
   replacement: LGraphNode
@@ -195,11 +157,6 @@ export function canTransferReplacementOwnership(
   )
 }
 
-/**
- * Transfers `node`'s registered shell state and layout attachment to
- * `replacement`, detaching `node`. Returns `false` (no-op) when the transfer
- * preconditions no longer hold.
- */
 export function transferReplacementOwnership(
   node: LGraphNode,
   replacement: LGraphNode

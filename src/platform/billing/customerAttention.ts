@@ -7,8 +7,6 @@ import type {
 } from '@comfyorg/billing-core'
 import type { ToastId } from '@/types/toastId'
 
-// Re-exported so both rails read one definition: a second copy that drifted
-// would reintroduce the give-up bug this predicate exists to prevent.
 export { isBlockedOnCustomerPhase }
 
 type OperationStatus =
@@ -25,7 +23,6 @@ interface CustomerAttentionOperation {
   readonly phase?: BillingOperationPhase | null
 }
 
-/** The poller's rule for which operation a dialog must show instead of its first step. */
 export function needsCustomerAttention(
   operation: CustomerAttentionOperation
 ): boolean {
@@ -52,11 +49,6 @@ interface ProgressToastOperation {
   readonly phase?: BillingOperationPhase | null
 }
 
-/**
- * A checkout parked on a card with no verification link to offer is a state the customer
- * leaves by subscribing again, not a payment in flight, so no surface may
- * describe it as one. A served link turns it back into a verification ask.
- */
 export function isParkedCheckout(operation: ProgressToastOperation): boolean {
   return (
     operation.phase === 'awaiting_payment_method' &&
@@ -78,16 +70,6 @@ interface LegacyActionOperation {
   readonly isAuthenticating: boolean
 }
 
-/**
- * This store's surface offers the hosted link beside the embedded challenge,
- * and its challenge exists only while it holds the client secret. Rows that
- * intentionally differ from the SDK's `pendingOperationActionHold`:
- * - embedded with only an `action_url`: acts here, where the link is shown
- *   beside the challenge; the SDK's embedded surface never opens it.
- * - embedded checkout off with a retryable failure: waits here, where
- *   `authentication_state` is never read; the SDK's hosted surface shows the
- *   decline.
- */
 export function legacyOperationActionHold(
   operation: LegacyActionOperation,
   holdsClientSecret: boolean

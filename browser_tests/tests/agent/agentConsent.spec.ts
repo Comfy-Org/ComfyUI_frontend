@@ -715,7 +715,6 @@ test.describe(
       }
     })
 
-    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/19390
     test('persists acceptance without a workspace bearer token', async ({
       comfyPage
     }) => {

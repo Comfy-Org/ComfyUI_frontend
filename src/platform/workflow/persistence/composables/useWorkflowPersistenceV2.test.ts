@@ -230,7 +230,6 @@ describe('useWorkflowPersistenceV2', () => {
     const app = createApp(HostComponent)
     app.use(
       createI18n({
-        // Empty messages make t(key) return the key, matching the old i18n mock.
         legacy: false,
         locale: 'en',
         messages: { en: {} },
@@ -379,17 +378,14 @@ describe('useWorkflowPersistenceV2', () => {
       vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
       const savedWorkflow = workflowStore.createTemporary('SavedWorkflow.json')
 
-      // Set session path to the saved workflow but do NOT create a draft
       writeActivePath(savedWorkflow.path)
 
       const { initializeWorkflow } = mountWorkflowPersistence()
       await initializeWorkflow()
 
-      // Should call workflowService.openWorkflow with the saved workflow
       expect(openWorkflowMock).toHaveBeenCalledWith(savedWorkflow, {
         isCurrent: expect.any(Function)
       })
-      // Should NOT fall through to loadGraphData (fallbackToLatestDraft)
       expect(mocks.loadGraphDataMock).not.toHaveBeenCalled()
     })
 
@@ -431,7 +427,6 @@ describe('useWorkflowPersistenceV2', () => {
       const { initializeWorkflow } = mountWorkflowPersistence()
       await initializeWorkflow()
 
-      // Should load draft via loadGraphData, not via workflowService.openWorkflow
       expect(mocks.loadGraphDataMock).toHaveBeenCalled()
       expect(openWorkflowMock).not.toHaveBeenCalled()
     })
@@ -440,7 +435,6 @@ describe('useWorkflowPersistenceV2', () => {
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
       const draftStore = useWorkflowDraftStoreV2()
 
-      // No session path set, but a draft exists
       const draftData = JSON.stringify({ nodes: [], title: 'latest' })
       draftStore.saveDraft('workflows/Other.json', draftData, {
         name: 'Other.json',
@@ -452,7 +446,6 @@ describe('useWorkflowPersistenceV2', () => {
       const { initializeWorkflow } = mountWorkflowPersistence()
       await initializeWorkflow()
 
-      // Should load via fallbackToLatestDraft
       expect(mocks.loadGraphDataMock).toHaveBeenCalled()
       expect(openWorkflowMock).not.toHaveBeenCalled()
     })
@@ -596,7 +589,6 @@ describe('useWorkflowPersistenceV2', () => {
       vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
       const draftStore = useWorkflowDraftStoreV2()
 
-      // Create two temporary workflows with drafts
       const workflowA = workflowStore.createTemporary('WorkflowA.json')
       const workflowB = workflowStore.createTemporary('WorkflowB.json')
 
@@ -609,7 +601,6 @@ describe('useWorkflowPersistenceV2', () => {
         isTemporary: true
       })
 
-      // storedActiveIndex = 1 → WorkflowB should be activated
       writeTabState([workflowA.path, workflowB.path], 1)
 
       const { restoreWorkflowTabsState } = mountWorkflowPersistence()
@@ -755,7 +746,6 @@ describe('useWorkflowPersistenceV2', () => {
 
     it('does not call openWorkflow when no restorable state', async () => {
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
-      // No tab state written to sessionStorage
       const { restoreWorkflowTabsState } = mountWorkflowPersistence()
       await restoreWorkflowTabsState()
 
@@ -785,7 +775,6 @@ describe('useWorkflowPersistenceV2', () => {
       vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
       const draftStore = useWorkflowDraftStoreV2()
 
-      // Save a draft for a workflow that doesn't exist in the store yet
       const path = 'workflows/Unsaved.json'
       draftStore.saveDraft(path, JSON.stringify({ title: 'Unsaved' }), {
         name: 'Unsaved.json',

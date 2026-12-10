@@ -6,7 +6,6 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 
 import DeploymentSwitcher from './DeploymentSwitcher.vue'
 
-/** The Run bar's engine button and its Run on list; click it to open. */
 const meta: Meta<typeof DeploymentSwitcher> = {
   title: 'Components/DeploymentSwitcher',
   component: DeploymentSwitcher,
@@ -60,9 +59,6 @@ const experiments: WorkspaceDeployment = {
   created_at: '2026-09-15T12:00:00Z'
 }
 
-// The store is seeded from a component's setup(), where the app's Pinia is
-// injected; a story beforeEach runs before any component and has no active
-// Pinia.
 function seeded(state: DeploymentPickState): Story {
   return {
     decorators: [
@@ -77,7 +73,6 @@ function seeded(state: DeploymentPickState): Story {
   }
 }
 
-/** Nothing picked: this browser runs on Comfy Cloud. */
 export const Default: Story = seeded({
   phase: 'ready',
   deployments: [studioProd, experiments, studioStaging],
@@ -89,7 +84,6 @@ export const Default: Story = seeded({
   buildsVisible: true
 })
 
-/** A deployment picked; the button shows its status dot. */
 export const Picked: Story = seeded({
   phase: 'ready',
   deployments: [studioProd, experiments, studioStaging],
@@ -101,7 +95,6 @@ export const Picked: Story = seeded({
   buildsVisible: true
 })
 
-/** No pick of its own, so this browser follows the workspace default. */
 export const FollowingWorkspaceDefault: Story = seeded({
   phase: 'ready',
   deployments: [studioProd, experiments, studioStaging],
@@ -113,7 +106,6 @@ export const FollowingWorkspaceDefault: Story = seeded({
   buildsVisible: true
 })
 
-/** An own pick; choosing the default's row follows the default again. */
 export const OwnPickOverWorkspaceDefault: Story = seeded({
   phase: 'ready',
   deployments: [studioProd, experiments, studioStaging],
@@ -125,10 +117,6 @@ export const OwnPickOverWorkspaceDefault: Story = seeded({
   buildsVisible: true
 })
 
-/**
- * The workspace default this browser followed is gone (deleted, or no
- * longer the workspace's): ingest serves Comfy Cloud, and the list says why.
- */
 export const DefaultGone: Story = seeded({
   phase: 'ready',
   deployments: [studioProd, experiments],
@@ -140,7 +128,6 @@ export const DefaultGone: Story = seeded({
   buildsVisible: true
 })
 
-/** A workspace with no deployments yet. */
 export const Empty: Story = seeded({
   phase: 'ready',
   deployments: [],
@@ -152,11 +139,6 @@ export const Empty: Story = seeded({
   buildsVisible: true
 })
 
-/**
- * comfy-builder refused the caller (its routes sit behind the Builds beta):
- * the deployments are listed by name without their Build and Release, and
- * an unnamed one by id.
- */
 export const BuildsHidden: Story = seeded({
   phase: 'ready',
   deployments: [

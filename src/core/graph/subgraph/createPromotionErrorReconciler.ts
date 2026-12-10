@@ -1,7 +1,3 @@
-/**
- * Moves the missing-media error surface between the interior widget and its
- * host as promotion transfers value ownership.
- */
 import type {
   LGraphNode,
   Subgraph,
@@ -10,11 +6,8 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 
 interface PromotionErrorReconcilerHandlers {
-  /** Drops candidates whose widget is no longer the editable value owner. */
   dropOutOfScope: () => void
-  /** Rescans a host and its interior nodes for missing media. */
   rescanHost: (subgraphNode: SubgraphNode) => void
-  /** Removes the host-keyed candidate for a widget that is being demoted. */
   removeHostWidgetCandidate: (
     subgraphNode: SubgraphNode,
     widgetName: string
@@ -22,13 +15,9 @@ interface PromotionErrorReconcilerHandlers {
 }
 
 export interface PromotionErrorReconciler {
-  /** Subscribes a subgraph host and every definition nested inside it. */
   attachNode: (node: LGraphNode) => void
-  /** Releases a subgraph host's subscriptions, and its nested ones. */
   detachNode: (node: LGraphNode) => void
-  /** Subscribes a subgraph definition directly, for hooks installed on one. */
   attach: (subgraph: Subgraph) => void
-  /** Releases everything still subscribed. */
   dispose: () => void
 }
 
@@ -43,10 +32,8 @@ export function createPromotionErrorReconciler({
   removeHostWidgetCandidate
 }: PromotionErrorReconcilerHandlers): PromotionErrorReconciler {
   const subscriptions = new Map<Subgraph, Subscription>()
-  /** Hosts already counted, since onNodeAdded is replayed for existing nodes. */
   const attachedHosts = new WeakSet<LGraphNode>()
 
-  /** Re-derives both sides once ownership has settled. */
   const reconcile = (subgraphNode: SubgraphNode) => {
     queueMicrotask(() => {
       dropOutOfScope()
@@ -59,8 +46,6 @@ export function createPromotionErrorReconciler({
       event: CustomEvent<SubgraphEventMap['widget-demoted']>
     ) => {
       const { subgraphNode, widget } = event.detail
-      // Fires before the widget leaves the host input, so the scope filter
-      // cannot see it gone yet.
       removeHostWidgetCandidate(subgraphNode, widget.name)
       reconcile(subgraphNode)
     }

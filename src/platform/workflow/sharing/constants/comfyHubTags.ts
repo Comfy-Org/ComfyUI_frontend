@@ -1,11 +1,5 @@
 import { orderBy } from 'es-toolkit/array'
 
-/**
- * Curated tag options for ComfyHub workflow publishing.
- * Sourced from https://github.com/Comfy-Org/workflow_templates/blob/main/templates/index.json
- *
- * To regenerate: pnpm dlx tsx temp/scripts/extract-comfyhub-tags.ts
- */
 const COMFY_HUB_TAG_FREQUENCIES = [
   { tag: 'API', count: 143 },
   { tag: 'Video', count: 102 },

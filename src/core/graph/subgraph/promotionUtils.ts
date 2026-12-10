@@ -70,14 +70,6 @@ export function findHostInputForPromotion(
   })
 }
 
-/**
- * Host-first resolver for promoted widget value keys.
- *
- * Anchors on the host `SubgraphNode.inputs` (which own the promoted `widgetId`
- * per ADR-SUBGRAPH-PROMOTION-0009) and walks host -> interior only to key each host widget by the
- * interior source it projects. Consumers that discover an interior source can
- * then look up the host value key without a per-source reverse walk.
- */
 export function createPromotedHostWidgetIdLookup(
   subgraphNode: SubgraphNode
 ): (
@@ -306,7 +298,7 @@ export function promoteValueWidgetViaSubgraphInput(
   const inputName = nextUniqueName(sourceWidgetName, existingNames)
   const subgraphInput = subgraphNode.subgraph.addInput(
     inputName,
-    // oxlint-disable-next-line typescript/no-unnecessary-condition -- legacy extension slots may omit type at runtime
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
     String(sourceSlot.type ?? '*')
   )
   subgraphInput.label = sourceSlot.label
@@ -441,10 +433,6 @@ export function promoteWidget(
   })
 }
 
-/**
- * Removes the host input projecting a linked promotion identified by source.
- * Returns true when an input was found and demoted.
- */
 function demotePromotedInput(
   subgraphNode: SubgraphNode,
   source: PromotedWidgetSource
@@ -467,7 +455,6 @@ function demotePromotedInput(
   return true
 }
 
-/** Removes the exposed preview entity and its components. */
 export function removePreviewExposure(host: SubgraphNode, name: string): void {
   const hostLocator = getPreviewExposureHostLocator(host)
   if (!hostLocator) return
@@ -613,7 +600,6 @@ function mediaPreviewWidget(node: LGraphNode): IBaseWidget {
   )
 }
 
-/** A node's widgets with its image, animation, or video preview listed once under {@link CANVAS_IMAGE_PREVIEW_WIDGET}, even before the preview is drawn. */
 export function getPromotableWidgets(node: LGraphNode): IBaseWidget[] {
   const widgets = (node.widgets ?? []).filter(
     (widget) => !isMediaPreviewWidgetName(widget.name)

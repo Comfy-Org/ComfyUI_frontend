@@ -94,21 +94,9 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     currentUser.value = createCustomerResponse
   }
 
-  // Validation runs from the watcher below, so a caller asking whether a stored
-  // key IS a credential would otherwise read the pre-validation state with no
-  // way to wait for the answer. Keep the in-flight validation so it can be
-  // awaited. Assignment is synchronous with the key change: a promise created
-  // after an `await` would let a caller observe the PREVIOUS, already-settled
-  // validation and conclude the new key had been checked. The rejection is
-  // absorbed because a key that fails validation is cleared by
-  // `initializeUserFromApiKey`, and callers ask `isAuthenticated` afterwards
-  // rather than inspecting this promise.
   let validation: Promise<void> = Promise.resolve()
-  // Releases waiters on a validation whose key has since been replaced or
-  // cleared, so a hung request cannot hold them for a key that no longer exists.
   let supersedeValidation = () => {}
 
-  /** Waits for the current key even if it changes during validation. */
   async function whenValidated(): Promise<void> {
     let pending: Promise<void>
     do {
@@ -117,9 +105,6 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     } while (pending !== validation)
   }
 
-  // The stored key and its validated user form one session value: replacing
-  // the key ends the previous user's session immediately instead of exposing
-  // the old user while the new key validates.
   watch(
     apiKey,
     (watchedApiKey) => {
@@ -192,10 +177,6 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
 
   const getApiKey = () => apiKey.value
 
-  /**
-   * Retrieves the appropriate authentication header for API requests if an
-   * API key is available, otherwise returns null.
-   */
   const getAuthHeader = (): ApiKeyAuthHeader | null => {
     const comfyOrgApiKey = getApiKey()
     if (comfyOrgApiKey) {
@@ -207,11 +188,9 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
   }
 
   return {
-    // State
     currentUser,
     isAuthenticated,
 
-    // Actions
     storeApiKey,
     clearStoredApiKey,
     getAuthHeader,

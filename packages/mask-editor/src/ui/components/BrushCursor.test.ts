@@ -53,7 +53,6 @@ describe('BrushCursor', () => {
 
   describe('size and shape', () => {
     it('should compute size as 2 * effectiveBrushSize * zoomRatio', () => {
-      // size=20, hardness=1 → effective=20; zoom=2 → diameter = 80
       mockStore.brushSettings.size = 20
       mockStore.brushSettings.hardness = 1
       mockStore.zoomRatio = 2
@@ -72,7 +71,6 @@ describe('BrushCursor', () => {
 
       renderCursor()
 
-      // effective = 100 * (1 + 1.0 * 0.5) = 150 → diameter = 300
       expect(styleOf(getBrushEl())).toContain('width: 300px')
     })
 
@@ -99,9 +97,6 @@ describe('BrushCursor', () => {
 
       renderCursor()
 
-      // radius = effective(20,1) * 1 = 20
-      // left = 200 + 50 - 20 = 230
-      // top = 300 + 25 - 20 = 305
       const style = styleOf(getBrushEl())
       expect(style).toContain('left: 230px')
       expect(style).toContain('top: 305px')
@@ -121,7 +116,6 @@ describe('BrushCursor', () => {
 
       renderCursor(container)
 
-      // left = 200 + 0 - 20 - 30 = 150; top = 300 + 0 - 20 - 60 = 220
       await waitFor(() => {
         expect(styleOf(getBrushEl())).toContain('left: 150px')
       })
@@ -161,9 +155,6 @@ describe('BrushCursor', () => {
         expect(styleOf(getBrushEl())).toContain('left: 50px')
       })
 
-      // left and top are both derived from the same underlying rect; reading
-      // it once per rendered position (rather than once per axis) is what
-      // keeps a mousemove down to a single forced layout.
       expect(
         readRect,
         'left and top come from the same rect; reading it twice is two forced layouts per mousemove'
@@ -175,9 +166,6 @@ describe('BrushCursor', () => {
         expect(styleOf(getBrushEl())).toContain('left: 51px')
       })
 
-      // A moved cursor must re-read the rect exactly once more, not once per
-      // axis: this is the same guarantee restated for the useElementBounding
-      // implementation that replaced the hand-rolled rect read.
       expect(readRect).toHaveBeenCalledTimes(2)
     })
 
@@ -220,16 +208,9 @@ describe('BrushCursor', () => {
       mockStore.brushSettings.size = 20
       renderCursor()
 
-      // hard brush: getEffectiveHardness = (20*1)/20 = 1 → flat color
       const style = styleOf(getGradientEl())
       expect(style).toContain('rgba(255, 0, 0, 0.5)')
       expect(style).not.toContain('radial-gradient')
     })
-
-    // The radial-gradient (hardness < 1) branch uses a multi-line template
-    // literal as the background value; happy-dom's CSS parser drops the
-    // declaration entirely, so we can't assert on the rendered style. The
-    // underlying math (getEffectiveBrushSize / getEffectiveHardness) is
-    // covered by brushUtils.test.ts.
   })
 })

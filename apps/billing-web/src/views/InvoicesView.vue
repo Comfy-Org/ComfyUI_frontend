@@ -1,9 +1,4 @@
 <script setup lang="ts">
-/**
- * Invoices live with the payment provider, the same way the cloud app's
- * "Invoice History" opens the portal rather than listing them itself. The
- * portal returns to this page, which has nothing to refresh.
- */
 import { useI18n } from 'vue-i18n'
 
 import HostedSurface from '@/components/HostedSurface.vue'

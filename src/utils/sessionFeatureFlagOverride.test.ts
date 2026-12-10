@@ -18,7 +18,6 @@ type MockUser = { email: string | null; emailVerified: boolean }
 const mockCurrentUser = { value: null as MockUser | null }
 vi.mock(import('firebase/app'), { spy: true })
 vi.mock(import('firebase/auth'))
-/** The Auth the identity resolves once for this file; reads the live scenario user. */
 const resolvedAuth = fromPartial<Auth>({
   get currentUser() {
     return mockCurrentUser.value

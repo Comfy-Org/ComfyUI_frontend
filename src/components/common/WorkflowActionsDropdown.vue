@@ -1,7 +1,4 @@
 <script lang="ts">
-// A segment switch unmounts the focused toggle instance and mounts a fresh
-// one in the other mode's host, so the focus handoff is tracked at module
-// scope where both instances can reach it.
 let restoreFocusOnMount = false
 </script>
 
@@ -26,9 +23,7 @@ interface ViewModeSegment {
   label: string
   switchLabel: string
   switchTooltip: string
-  /** Drives behavior and aria; flips as soon as the mode changes. */
   active: boolean
-  /** Frame-lagged mirror of {@link active} that drives the morph order. */
   displayActive: boolean
 }
 
@@ -88,8 +83,6 @@ const segments = computed<ViewModeSegment[]>(() =>
   }))
 )
 
-// Display-inactive segment first (left), display-active last (right). The
-// reorder on mode switch is what TransitionGroup FLIP-animates.
 const orderedSegments = computed(() => {
   const [graph, app] = segments.value
   return graph.displayActive ? [app, graph] : [graph, app]
@@ -128,8 +121,6 @@ function onSegmentClick(seg: ViewModeSegment, event: MouseEvent) {
   switchMode()
 }
 
-/** Keys the reka trigger opens the menu on; other keys bubble on so app-level
- *  keybindings keep working while a segment has focus. */
 const MENU_TRIGGER_KEYS = new Set(['Enter', ' ', 'ArrowDown'])
 
 function onSegmentKeydown(seg: ViewModeSegment, event: KeyboardEvent) {
@@ -138,12 +129,6 @@ function onSegmentKeydown(seg: ViewModeSegment, event: KeyboardEvent) {
 
 const toggleRef = useTemplateRef<HTMLDivElement>('toggleRef')
 
-// The trigger div carries role="group" (permitting the aria-label, prohibited
-// on a plain div, that names the menu via reka's aria-labelledby) and
-// tabindex="-1" so reka's close-focus (e.g. Escape closing the menu) lands
-// there; its @focus forwards focus here, to the active segment. Also called
-// when this instance mounts to replace the one unmounted by a
-// segment-initiated mode switch.
 function focusActiveSegment() {
   toggleRef.value
     ?.querySelector<HTMLButtonElement>('button[aria-haspopup]')

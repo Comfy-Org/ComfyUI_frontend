@@ -55,11 +55,6 @@ async function parseMultipartRequest(request: Request): Promise<FormData> {
   }).formData()
 }
 
-/**
- * Stub /upload/image + /api/prompt so queueing succeeds without a backend.
- * Returns the mutable list of captured upload requests - callers poll its
- * length to wait for the upload to fire.
- */
 async function captureUploadsDuringQueue(page: Page): Promise<Request[]> {
   const uploadRequests: Request[] = []
   const uploadResponse: UploadImageResponse = {
@@ -155,9 +150,6 @@ test.describe(
       await comfyPage.workflow.loadWorkflow('nodes/webcam_capture')
       const webcam = new WebcamCaptureFixture(comfyPage)
 
-      // Workflow ships with width/height set to 0; the extension overwrites
-      // them with the resolved track's intrinsic resolution once the stream
-      // loads so users aren't left with a 0x0 capture surface.
       await webcam.waitForStreamReady()
       await expect(webcam.widthInput).not.toHaveValue('0')
       await expect(webcam.heightInput).not.toHaveValue('0')
@@ -234,8 +226,6 @@ test.describe(
       await expect(webcam.previewImage).toBeVisible()
       const firstSrc = await webcam.previewImage.getAttribute('src')
 
-      // Chromium's fake device cycles frame content, so a second capture a
-      // moment later must produce a different data URL.
       await expect
         .poll(async () => {
           await webcam.captureButton.click()

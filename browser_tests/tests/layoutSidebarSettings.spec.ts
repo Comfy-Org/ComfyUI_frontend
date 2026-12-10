@@ -21,9 +21,6 @@ test.describe('Layout & sidebar settings', { tag: ['@settings'] }, () => {
   })
 
   test.describe('Comfy.Sidebar.Style', () => {
-    // `isConnected` overrides the Style setting when the toolbar overflows;
-    // small (48px) items keep content under the default viewport so Style
-    // actually drives rendering.
     test.use({ initialSettings: { 'Comfy.Sidebar.Size': 'small' } })
 
     test('"connected" applies connected-sidebar class', async ({

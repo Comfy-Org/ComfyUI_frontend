@@ -51,7 +51,6 @@ function collides(
   })
 }
 
-/** Returns a batch translation, or null when its coordinates stay unchanged. */
 export function placementOffset(input: PlacementInput): PlacementOffset | null {
   if (input.existing.length === 0 || input.incoming.length === 0) return null
   const anchor = hull(input.existing)

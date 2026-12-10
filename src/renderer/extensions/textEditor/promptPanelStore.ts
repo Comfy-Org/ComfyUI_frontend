@@ -26,10 +26,6 @@ interface PromptPanelSession {
   nodeSwitchCount: number
 }
 
-/**
- * The prompt panel arm of the prompt editor experiment: a multiline text
- * widget edited across the whole right side panel, following the selection.
- */
 export const usePromptPanelStore = defineStore('promptPanel', () => {
   const propertiesPanelStore = usePropertiesPanelStore()
   const promptEditorExperiment = usePromptEditorExperimentStore()
@@ -82,7 +78,6 @@ export const usePromptPanelStore = defineStore('promptPanel', () => {
     setTarget({ node, widget }, graph)
   }
 
-  /** Opens the panel on a widget from its Expand button; false when there is no panel to open. */
   function canOpen(next: PromptPanelTarget): boolean {
     return (
       next.node.graph !== null &&
@@ -124,7 +119,6 @@ export const usePromptPanelStore = defineStore('promptPanel', () => {
       session = { ...session, nodeSwitchCount: session.nodeSwitchCount + 1 }
   }
 
-  /** Moves the open panel to another widget, as when its node is selected. */
   function follow(next: PromptPanelTarget) {
     const graph: LGraph | null = next.node.graph
     if (!session || !graph || next.node === target.value?.node) return

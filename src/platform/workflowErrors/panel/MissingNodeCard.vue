@@ -1,7 +1,6 @@
 <template>
   <div data-testid="missing-node-card" class="px-3">
     <MissingNodeDeploymentOffer v-if="isCloud" />
-    <!-- Core node version warning (OSS only) -->
     <div
       v-if="!isCloud && hasMissingCoreNodes"
       role="alert"
@@ -37,7 +36,6 @@
         </div>
       </div>
     </div>
-    <!-- Manager disabled hint: shown on OSS when manager is not active -->
     <i18n-t
       v-if="showManagerHint"
       keypath="rightSidePanel.missingNodePacks.ossManagerDisabledHint"
@@ -72,7 +70,6 @@
     </div>
   </div>
 
-  <!-- Apply Changes: shown when manager enabled and at least one pack install succeeded -->
   <div v-if="shouldShowManagerButtons" class="px-4">
     <Button
       v-if="hasInstalledPacksPendingRestart"
@@ -108,7 +105,6 @@ import MissingNodeDeploymentOffer from '@/platform/workspace/components/MissingN
 const { showInfoButton, missingPackGroups } = defineProps<{
   showInfoButton: boolean
   missingPackGroups: MissingPackGroup[]
-  /** Execution node ids to emphasize (current canvas selection). */
   highlightedNodeIds?: Set<string>
 }>()
 
@@ -151,18 +147,8 @@ function getUniqueNodeNames(nodes: { type: string }[]): string[] {
 const { isRestarting, applyChanges } = manager.useApplyChanges()
 const { shouldShowManagerButtons } = manager.useManagerState()
 
-/**
- * Show the --enable-manager hint when:
- * - Not on Cloud (OSS/local only)
- * - Manager is disabled (showInfoButton is false)
- */
 const showManagerHint = computed(() => !isCloud && !showInfoButton)
 
-/**
- * Show Apply Changes when any pack from the error group is already installed
- * on disk but ComfyUI hasn't restarted yet to load it.
- * This is server-state based → persists across browser refreshes.
- */
 const hasInstalledPacksPendingRestart = computed(() =>
   missingPackGroups.some(
     (g) => g.packId !== null && manager.isPackInstalled(g.packId)

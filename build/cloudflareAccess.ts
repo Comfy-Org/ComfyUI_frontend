@@ -13,12 +13,6 @@ function keepsCredentialsOnTheWire(targetUrl: string): boolean {
   }
 }
 
-/**
- * Service-token headers for a dev-server backend behind Cloudflare Access.
- *
- * Returns undefined when no token is configured, so an unconfigured checkout
- * proxies exactly as it did before.
- */
 export function cloudflareAccessHeaders(
   env: Record<string, string | undefined>,
   targetUrl: string

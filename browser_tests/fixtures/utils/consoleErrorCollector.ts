@@ -57,9 +57,6 @@ export function collectConsoleErrors(page: Page): {
   const listener = (message: ConsoleMessage) => {
     errors.push(...collectedErrors(message))
   }
-  // Uncaught page exceptions and unhandled promise rejections never reach
-  // console.error; Chromium surfaces both through pageerror. Without this
-  // listener a pack script crashing outside a console call passes silently.
   const pageErrorListener = (error: Error) => {
     errors.push(`Uncaught page error: ${error.stack ?? error.message}`)
   }

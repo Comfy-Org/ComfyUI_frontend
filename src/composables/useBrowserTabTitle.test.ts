@@ -31,7 +31,6 @@ describe('useBrowserTabTitle', () => {
     settingStore = useSettingStore()
     workflowStore = useWorkflowStore()
     workspaceStore = useWorkspaceStore()
-    // reset execution store
     Object.assign(executionStore, {
       isIdle: true,
       executionProgress: 0,
@@ -40,12 +39,10 @@ describe('useBrowserTabTitle', () => {
     })
     executionStore.nodeProgressStates = {}
 
-    // reset setting and workflow stores
     vi.mocked(settingStore.get).mockReturnValue('Enabled')
     workflowStore.activeWorkflow = null
     Object.assign(workspaceStore, { shiftDown: false })
 
-    // reset document title
     document.title = ''
   })
 

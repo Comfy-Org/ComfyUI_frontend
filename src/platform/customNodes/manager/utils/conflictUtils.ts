@@ -16,9 +16,6 @@ import {
 } from '@/platform/customNodes/manager/utils/systemCompatibility'
 import { checkVersionCompatibility } from '@/platform/customNodes/manager/utils/versionUtil'
 
-/**
- * Checks for banned package status conflicts.
- */
 export function createBannedConflict(
   isBanned?: boolean
 ): ConflictDetail | null {
@@ -32,9 +29,6 @@ export function createBannedConflict(
   return null
 }
 
-/**
- * Checks for pending package status conflicts.
- */
 export function createPendingConflict(
   isPending?: boolean
 ): ConflictDetail | null {
@@ -48,12 +42,6 @@ export function createPendingConflict(
   return null
 }
 
-/**
- * Single source of truth for mapping a Node/NodeVersion status string to
- * banned/pending booleans. NodeStatusBanned is a Node-only value; NodeVersion
- * has no pending-equivalent Node status, so isPending only checks the
- * NodeVersion enum.
- */
 export function deriveStatusFlags(status?: string): {
   isBanned: boolean
   isPending: boolean
@@ -65,12 +53,6 @@ export function deriveStatusFlags(status?: string): {
   }
 }
 
-/**
- * Normalized compatibility inputs for a single package, produced by each call
- * site from its own source shape. Banned/pending are pre-derived booleans
- * (see {@link deriveStatusFlags}) since the two callers read status from
- * different source shapes (Node vs NodeVersion).
- */
 export interface CompatibilityInput {
   supported_os?: RegistryOS[]
   supported_accelerators?: RegistryAccelerator[]
@@ -80,13 +62,6 @@ export interface CompatibilityInput {
   isPending: boolean
 }
 
-/**
- * Runs the six compatibility leaf checks and collects the conflicts that fire.
- *
- * Canonical order = comfyui_version → frontend_version → OS → accelerator →
- * banned → pending; every consumer filters conflicts by `.type`, so the order
- * is cosmetic only.
- */
 export function evaluateCompatibility(
   input: CompatibilityInput,
   env: SystemEnvironment
@@ -125,43 +100,26 @@ export function evaluateCompatibility(
   return conflicts
 }
 
-/**
- * Groups and deduplicates conflicts by normalized package name.
- * Consolidates multiple conflict sources (registry checks, import failures, disabled packages with version suffix)
- * into a single UI entry per package.
- *
- * Example:
- * - Input: [{name: "pack@1_0_3", conflicts: [...]}, {name: "pack", conflicts: [...]}]
- * - Output: [{name: "pack", conflicts: [...combined unique conflicts...]}]
- *
- * @param conflicts Array of conflict detection results (may have duplicate packages with version suffixes)
- * @returns Array of deduplicated conflict results grouped by normalized package name
- */
 export function consolidateConflictsByPackage(
   conflicts: ConflictDetectionResult[]
 ): ConflictDetectionResult[] {
-  // Group conflicts by normalized package name using es-toolkit
   const grouped = groupBy(conflicts, (conflict) =>
     normalizePackId(conflict.package_name)
   )
 
-  // Merge conflicts for each group
   return Object.entries(grouped).map(([packageName, packageConflicts]) => {
-    // Flatten all conflicts from the group
     const allConflicts = packageConflicts.flatMap((pc) => pc.conflicts)
 
-    // Remove duplicate conflicts using uniqBy
     const uniqueConflicts = uniqBy(
       allConflicts,
       (conflict) =>
         `${conflict.type}|${conflict.current_value}|${conflict.required_value}`
     )
 
-    // Use the first item as base and update with merged data
     const baseItem = packageConflicts[0]
     return {
       ...baseItem,
-      package_name: packageName, // Use normalized name
+      package_name: packageName,
       conflicts: uniqueConflicts,
       has_conflict: uniqueConflicts.length > 0,
       is_compatible: uniqueConflicts.length === 0

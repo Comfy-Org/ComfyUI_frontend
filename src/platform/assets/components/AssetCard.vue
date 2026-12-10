@@ -203,9 +203,6 @@ const descId = useId()
 
 const displayName = computed(() => getAssetCardTitle(asset))
 
-// Format at render so locale switches re-flow; the upstream WeakMap caches
-// AssetItem -> AssetDisplayItem by reference, which would otherwise pin the
-// formatted string to whichever locale was active when first transformed.
 const formattedDate = computed(() =>
   asset.created_at
     ? d(new Date(asset.created_at), { dateStyle: 'short' })

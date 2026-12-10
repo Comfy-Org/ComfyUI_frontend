@@ -303,20 +303,18 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     const toolboxContainer = comfyPage.selectionToolbox
     await expect(toolboxContainer).toBeVisible()
 
-    // Verify toolbox is positioned (canvas-based positioning has different coordinates)
     await expect
       .poll(async () => await toolboxContainer.boundingBox())
       .not.toBeNull()
-    // Canvas-based positioning can vary, just verify toolbox appears in reasonable bounds
     await expect
       .poll(async () => (await toolboxContainer.boundingBox())?.x)
-      .toBeGreaterThan(-200) // Not too far off-screen left
+      .toBeGreaterThan(-200)
     await expect
       .poll(async () => (await toolboxContainer.boundingBox())?.x)
-      .toBeLessThan(1000) // Not too far off-screen right
+      .toBeLessThan(1000)
     await expect
       .poll(async () => (await toolboxContainer.boundingBox())?.y)
-      .toBeGreaterThan(-100) // Not too far off-screen top
+      .toBeGreaterThan(-100)
   })
 
   test('hide when select and drag happen at the same time', async ({
@@ -326,7 +324,6 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     const node = (await comfyPage.nodeOps.getNodeRefsByTitle('KSampler'))[0]
     const nodePos = await node.getPosition()
 
-    // Drag on the title of the node
     await comfyPage.page.mouse.move(nodePos.x + 100, nodePos.y - 15)
     await comfyPage.page.mouse.down()
     await comfyPage.page.mouse.move(nodePos.x + 200, nodePos.y + 200)
@@ -386,31 +383,23 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     test('displays color picker button and allows color selection', async ({
       comfyPage
     }) => {
-      // Select a node
       await comfyPage.nodeOps.selectNodes(['KSampler'])
 
-      // Color picker button should be visible
       const colorPickerButton = getColorPickerButton(comfyPage)
       await expect(colorPickerButton).toBeVisible()
 
-      // Click color picker button
       await colorPickerButton.click()
 
-      // Color picker dropdown should be visible
       const colorPickerGroup = getColorPickerGroup(comfyPage)
       await expect(colorPickerGroup).toBeVisible()
 
-      // Select a color (e.g., blue)
       const blueColorOption = colorPickerGroup.getByTestId(
         TestIds.selectionToolbox.colorBlue
       )
       await blueColorOption.click()
 
-      // Dropdown should close after selection
       await expect(colorPickerGroup).toBeHidden()
 
-      // Node should have the selected color class/style
-      // Note: Exact verification method depends on how color is applied to nodes
       const selectedNode = (
         await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
       )[0]
@@ -444,7 +433,6 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     test('color picker shows mixed state for differently colored selections', async ({
       comfyPage
     }) => {
-      // Select first node and color it
       await comfyPage.nodeOps.selectNodes(['KSampler'])
       await getColorPickerButton(comfyPage).click()
       await getColorPickerGroup(comfyPage)
@@ -452,20 +440,17 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
         .click()
       await comfyPage.nodeOps.selectNodes(['KSampler'])
 
-      // Select second node and color it differently
       await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
       await getColorPickerButton(comfyPage).click()
       await getColorPickerGroup(comfyPage)
         .getByTestId(TestIds.selectionToolbox.colorRed)
         .click()
 
-      // Select both nodes
       await comfyPage.nodeOps.selectNodes([
         'KSampler',
         'CLIP Text Encode (Prompt)'
       ])
 
-      // Color picker should show null/mixed state
       const colorPickerButton = getColorPickerButton(comfyPage)
       await expect(colorPickerButton).not.toHaveAttribute('color')
     })
@@ -473,20 +458,16 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     test('color picker shows correct color when selecting pre-colored node', async ({
       comfyPage
     }) => {
-      // First color a node
       await comfyPage.nodeOps.selectNodes(['KSampler'])
       await getColorPickerButton(comfyPage).click()
       await getColorPickerGroup(comfyPage)
         .getByTestId(TestIds.selectionToolbox.colorBlue)
         .click()
 
-      // Clear selection
       await comfyPage.nodeOps.selectNodes(['KSampler'])
 
-      // Re-select the node
       await comfyPage.nodeOps.selectNodes(['KSampler'])
 
-      // Color picker button should show the correct color
       const colorPickerCurrentColor = getColorPickerCurrentColor(comfyPage)
       await expect(colorPickerCurrentColor).toHaveCSS('color', BLUE_COLOR)
     })
@@ -494,17 +475,14 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     test('colorization via color picker can be undone', async ({
       comfyPage
     }) => {
-      // Select a node and color it
       await comfyPage.nodeOps.selectNodes(['KSampler'])
       await getColorPickerButton(comfyPage).click()
       await getColorPickerGroup(comfyPage)
         .getByTestId(TestIds.selectionToolbox.colorBlue)
         .click()
 
-      // Undo the colorization
       await comfyPage.keyboard.press('Control+Z')
 
-      // Node should be uncolored again
       const selectedNode = (
         await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
       )[0]

@@ -26,13 +26,6 @@ const overrideDefaults = () => ({
 })
 
 describe('CANVAS_NAVIGATION_PRESETS', () => {
-  /**
-   * The override defaults have to describe whichever Navigation Mode a fresh
-   * profile resolves to. If they disagree, that profile loads with a mode no
-   * preset matches and the override handlers demote it to 'custom' on first
-   * load — the bug this pairing exists to prevent. Asserted as a relationship
-   * rather than against fixed values so changing a default is what trips it.
-   */
   it('agrees with the default Navigation Mode', () => {
     const defaultMode = resolveDefaultValue(settingById(NAV))
 

@@ -24,10 +24,6 @@ const TERMINAL = [
   'execution_interrupted'
 ]
 
-/**
- * Drives a real ComfyUI backend through the running frontend. The verdict logic
- * lives in the pure `classifyRun`; this class is only the in-page IO plumbing.
- */
 export class LocalDesktopTarget {
   async getObjectInfo(page: Page): Promise<ObjectInfo> {
     return await page.evaluate(async () => {
@@ -69,9 +65,6 @@ export class LocalDesktopTarget {
             type,
             (event: Event) => {
               const detail: unknown = (event as CustomEvent).detail
-              // `executing` dispatches a bare node-id string (api.ts
-              // dispatchCustomEvent('executing', msg.data.node)); the other
-              // events dispatch object payloads.
               sink.__cnEvents.push(
                 detail !== null && typeof detail === 'object'
                   ? { type, ...(detail as Record<string, unknown>) }
@@ -89,11 +82,6 @@ export class LocalDesktopTarget {
       ]
     )
 
-    // A backend rejection answers /prompt with a non-2xx body carrying
-    // { error, node_errors }. app.queuePrompt swallows it and just returns
-    // false, so without capturing it here the verdict names nothing. The
-    // status is kept alongside the summarized body because it decides
-    // attribution (see PromptRejection).
     let capture: PromptCapture = { sequence: 0 }
     const { detach: stopCapture, settled: captureSettled } = onPromptIdResponse(
       page,
@@ -134,8 +122,6 @@ export class LocalDesktopTarget {
       }
     }
 
-    // The submission resolved, so the /prompt response is in flight or done;
-    // give its body-parse a bounded beat before snapshotting the id.
     await captureSettled()
     const captureDeadline = Date.now() + 2_000
     while (
@@ -188,8 +174,6 @@ export class LocalDesktopTarget {
         { timeout: opts.timeoutMs }
       )
       .catch((error: unknown) => {
-        // Only a Playwright wait timeout means "no terminal event"; surface any
-        // other fault instead of masquerading it as a run TIMEOUT.
         if (error instanceof Error && error.name === 'TimeoutError') return
         stopCapture()
         throw error

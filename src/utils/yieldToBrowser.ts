@@ -11,7 +11,6 @@ function yieldToBrowser(): Promise<void> {
   })
 }
 
-/** Starts `launch` for every item, yielding to the browser between batches while earlier launches stay in flight; rejects with the first failure once every launch has started. */
 export async function launchYielding<T>(
   items: Iterable<T>,
   launch: (item: T) => Promise<unknown>

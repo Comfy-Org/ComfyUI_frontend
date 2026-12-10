@@ -6,9 +6,6 @@ import { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
-// Five wired nodes, one renamed, whose recorded turn sets widget values on
-// existing nodes. Returning to the tab re-subscribes the follower, which
-// replays the whole saved document over those live nodes.
 const EDITED_CASE = 'agent-rec-set-widget-existing'
 const PAN = { x: 137, y: -61 }
 const EMPTY_CANVAS_SPOT = { x: 1050, y: 1075 }
@@ -73,10 +70,6 @@ test.describe(
   }
 )
 
-// Two turns, the second wiring nodes the first added. A second, unrelated
-// workflow with its own widget text, Markdown body, and saved viewport opens
-// beside it; none of that is in the CRDT host, so a follower that rebuilt the
-// canvas from its document would lose it.
 const WIRING_CASE = 'agent-rec-two-turn-dependent-edit'
 const TAB_B_NAME = 'Tab B'
 const TAB_B_PROMPT_ID = 1

@@ -377,7 +377,6 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     }
   }
 
-  /** Makes a project active, keeping each project's open tabs; false if the user stayed. */
   async function switchTo(projectId: string): Promise<boolean> {
     if (!projectsStore.available || isSwitching.value) return false
     const from = projectsStore.selectedProject

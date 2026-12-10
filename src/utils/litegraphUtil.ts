@@ -53,18 +53,12 @@ export function isVideoNode(node: LGraphNode | undefined): node is VideoNode {
   return node.previewMediaType === 'video' || !!node.videoContainer
 }
 
-/**
- * Check if output data indicates animated content (animated webp/png or video).
- */
 export function isAnimatedOutput(
   output: Pick<ExecutedWsMessage['output'], 'animated'> | undefined
 ): boolean {
   return !!output?.animated?.find(Boolean)
 }
 
-/**
- * Check if output data indicates video content (animated but not webp/png).
- */
 export function isVideoOutput(
   output: ExecutedWsMessage['output'] | undefined
 ): boolean {
@@ -100,15 +94,6 @@ export function addToComboValues(
   }
 }
 
-/**
- * True while the canvas is a picking surface rather than an editable one: its
- * own `selectOnly` flag is set, or the interaction mode the application
- * injected reads select-only (ADR-CANVAS-INTERACTION-0035).
- *
- * The canvas pointer and key dispatch and the command store read the mode
- * themselves. The document-level paste, drop and history listeners guard with
- * this helper, so a new document-level edit path has to opt in.
- */
 export const isSelectOnly = (canvas: LGraphCanvas | undefined): boolean =>
   canvas?.selectOnly === true
 
@@ -120,11 +105,6 @@ export const isLGraphGroup = (item: unknown): item is LGraphGroup => {
   return item instanceof LGraphGroup
 }
 
-/**
- * Get the color option of all canvas items if they are all the same.
- * @param items - The items to get the color option of.
- * @returns The color option of the item.
- */
 export const getItemsColorOption = (items: unknown[]): ColorOption | null => {
   const validItems = filter(items, isColorable)
   if (isEmpty(validItems)) return null
@@ -148,17 +128,6 @@ export function executeWidgetsCallback(
   }
 }
 
-/**
- * Since frontend version 1.16, forceInput input is no longer treated
- * as widget. So we need to remove the dummy widget value serialized
- * from workflows prior to v1.16.
- * Ref: https://github.com/Comfy-Org/ComfyUI_frontend/pull/3326
- *
- * @param nodeDef the node definition
- * @param widgets the widgets on the node instance (from node definition)
- * @param widgetsValues the widgets values to populate the node during configuration
- * @returns the widgets values without the dummy widget values
- */
 export function migrateWidgetsValues<TWidgetValue>(
   inputDefs: Record<string, InputSpec>,
   widgets: IBaseWidget[],
@@ -219,13 +188,6 @@ export function migrateWidgetsValues<TWidgetValue>(
   )
 }
 
-/**
- * Compress widget input slots by removing all unconnected widget input slots.
- * This should match the serialization format of legacy widget conversion.
- *
- * @param graph - The graph to compress widget input slots for.
- * @throws If an infinite loop is detected.
- */
 export function compressWidgetInputSlots(graph: ISerialisedGraph) {
   for (const node of graph.nodes) {
     node.inputs = node.inputs?.filter(matchesLegacyApi)
@@ -247,11 +209,6 @@ function matchesLegacyApi(input: ISerialisableNodeInput) {
   return !(input.widget && input.link === null && !input.label)
 }
 
-/**
- * Duplication to handle the legacy link arrays in the root workflow.
- * @see compressWidgetInputSlots
- * @param subgraph The subgraph to compress widget input slots for.
- */
 function compressSubgraphWidgetInputSlots(
   subgraphs: ExportedSubgraph[] | undefined,
   visited = new WeakSet<ExportedSubgraph>()
@@ -344,10 +301,6 @@ export function getWidgetIdForNode(
   return widgetId(graphId, nodeId, widget.name)
 }
 
-/**
- * Maps a node's live widgets to their {@link WidgetId}. Building the map once
- * lets callers resolve widgets by id in O(1) instead of rescanning.
- */
 export function mapLiveWidgetsById(
   node: LGraphNode
 ): Map<WidgetId, IBaseWidget> {

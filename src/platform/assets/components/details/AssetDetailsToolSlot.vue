@@ -8,7 +8,6 @@
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { shown } = defineProps<{
-  /** A hidden tool still takes its room, so the footer keeps its layout. */
   shown: boolean
 }>()
 </script>

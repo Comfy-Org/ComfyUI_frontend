@@ -15,10 +15,6 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { UUID } from '@/utils/uuid'
 import { pureRead } from '@/utils/pureRead'
 
-/**
- * One {@link NodeState} per node in a root-flat, owner-indexed bucket.
- * See docs/architecture/node-data-store.md.
- */
 export const useNodeDataStore = defineStore('nodeData', () => {
   interface RootNodeBucket {
     byId: Map<NodeId, NodeState>
@@ -45,11 +41,6 @@ export const useNodeDataStore = defineStore('nodeData', () => {
     }
   }
 
-  /**
-   * @returns The registered state. Re-registering the same raw state under the
-   * same owner returns the incumbent; `undefined` means a distinct state
-   * occupies the node ID.
-   */
   function registerNode(
     graphScope: GraphScope,
     state: NodeState

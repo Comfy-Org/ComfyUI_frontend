@@ -14,10 +14,6 @@ import {
 const hostSurfaces: SsoSurface[] = []
 const notice = shallowRef<SsoRequiredContext>()
 
-/**
- * Shows the refusal on the auth page that hosts it, in that page's brand
- * design system, instead of the app-styled shared dialog. False without one.
- */
 export function presentInline(
   context: SsoRequiredContext,
   trigger: SsoRequiredTrigger
@@ -29,7 +25,6 @@ export function presentInline(
   return true
 }
 
-/** Makes the calling auth page the place an SSO refusal is shown. */
 export function useSsoRequiredInlineHost(surface: SsoSurface) {
   hostSurfaces.push(surface)
   onUnmounted(() => {

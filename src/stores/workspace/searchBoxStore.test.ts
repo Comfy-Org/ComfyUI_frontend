@@ -81,7 +81,7 @@ describe('useSearchBoxStore', () => {
 
       store.toggleVisible()
 
-      expect(store.visible).toBe(false) // Doesn't become visible in legacy mode.
+      expect(store.visible).toBe(false)
 
       expect(mockPopover.showSearchBox).toHaveBeenCalledWith(
         expect.objectContaining({

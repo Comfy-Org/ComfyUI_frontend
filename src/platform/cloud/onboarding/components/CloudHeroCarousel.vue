@@ -138,11 +138,8 @@ const rootEl = useTemplateRef<HTMLElement>('rootEl')
 const progressFillEl = useTemplateRef<HTMLElement>('progressFillEl')
 const trackEl = useTemplateRef<HTMLElement>('trackEl')
 
-/** Slots of run-up kept before the active slide, so a backwards step has
- *  somewhere to come from. One is enough: only ever one slide is in flight. */
 const SLIDE_LEAD = 1
 
-/** Flushes pending style writes so the next one animates from them. */
 const forceReflow = (el: HTMLElement) => void el.offsetWidth
 
 const slides = HERO_SLIDES
@@ -191,23 +188,11 @@ const goToPrevious = () => {
   announceCurrentSlide()
 }
 
-/**
- * Rotates the flex order so the active slide always sits at the same slot, with
- * a neighbour either side. Keeping every slide in flow matters: the frame is
- * `w-auto` with a fixed aspect ratio, so it derives its width from the height of
- * its in-flow children and collapses if they are taken out.
- */
 const slideOrder = (index: number) =>
   wrapIndex(index - activeIndex.value + SLIDE_LEAD, slides.length)
 
 const RESTING_X = -SLIDE_LEAD * 100
 
-/**
- * `order` applies instantly, so animating it directly would teleport. Instead
- * the strip is nudged one slot opposite the travel and released on the next
- * frame, which turns every move -- including the wrap -- into the same
- * one-slide glide in the direction the user asked for.
- */
 watch(activeIndex, (to, from) => {
   const track = trackEl.value
   if (!track || to === from) return

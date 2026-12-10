@@ -100,7 +100,6 @@ describe('AsyncSearchInput', () => {
       query.value = 'a'
       query.value = 'ab'
       query.value = 'abc'
-      // refDebounced delay is 250ms — 100ms is still within the window
       await vi.advanceTimersByTimeAsync(100)
       expect(searcher).not.toHaveBeenCalled()
 
@@ -138,16 +137,12 @@ describe('AsyncSearchInput', () => {
 
       const { query } = renderSearch('', searcher)
       await vi.advanceTimersByTimeAsync(0)
-      // First call registered its cleanup
       expect(cleanupA).not.toHaveBeenCalled()
 
-      // Supersede it with a new query
       query.value = 'next'
       await vi.advanceTimersByTimeAsync(300)
 
-      // The first search's cleanup must run before the second registers its own
       expect(cleanupA).toHaveBeenCalledTimes(1)
-      // Latest active search's cleanup has not fired yet
       expect(cleanupB).not.toHaveBeenCalled()
     })
   })

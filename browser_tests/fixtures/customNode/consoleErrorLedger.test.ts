@@ -12,10 +12,6 @@ import {
 } from '@e2e/fixtures/customNode/consoleErrorLedger'
 import { loadAllManifestPackNames } from '@e2e/fixtures/customNode/manifest'
 
-// unallowlistedErrors is the sole enforcement point of the curated load and
-// run console gates (pack startup/load and curated workflow execution): a degradation
-// to "always empty" would turn those gates vacuously green, so the filter's
-// three behaviors are pinned here directly.
 describe('consoleErrorLedger', () => {
   it('startup attribution excludes core boot noise and keeps extension failures', () => {
     expect(
@@ -129,8 +125,6 @@ describe('consoleErrorLedger', () => {
   })
 
   it('unknown pack fails open: every error surfaces', () => {
-    // The first error would match an Impact pattern; with no ledger for the
-    // pack, nothing may be filtered.
     const errors = [
       'Failed to load resource: the server responded with a status of 404 () http://host/example.png',
       'boom'
@@ -175,13 +169,10 @@ describe('consoleErrorLedger', () => {
   })
 
   it('cross-pack variant filters only via packs in scope', () => {
-    // Both observed editor_base subclasses match the mechanism pattern.
     const kjErrors = [
       "Error creating SplineEditor: TypeError: Cannot read properties of null (reading 'replaceChild')",
       "Error creating PointsEditor: TypeError: Cannot read properties of null (reading 'replaceChild')"
     ]
-    // Owning pack in scope: ledgered. Absent: the error surfaces, so a pack
-    // outside the sweep corpus can never vouch for an error.
     expect(
       unallowlistedErrorsForPacks(
         ['ComfyUI-Impact-Pack', 'ComfyUI-KJNodes'],
@@ -307,9 +298,6 @@ describe('consoleErrorLedger', () => {
   })
 })
 
-// Filters a prior tier's async execution error out of the non-executing
-// tiers; must match execution-domain lines and nothing a mount/wiring tier
-// should legitimately catch.
 describe('isForeignExecutionNoise', () => {
   it('matches the execution-domain console surfaces', () => {
     expect(isForeignExecutionNoise('PromptExecutionError: boom')).toBe(true)

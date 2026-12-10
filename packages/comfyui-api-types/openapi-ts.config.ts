@@ -3,8 +3,6 @@ import { defineConfig } from '@hey-api/openapi-ts'
 export default defineConfig({
   input: './openapi.yaml',
   output: {
-    // Generated output is isolated under `generated/` because `clean` wipes the
-    // directory it writes to. `src/index.ts` is hand-written and must survive.
     path: './src/generated',
     clean: true
   },

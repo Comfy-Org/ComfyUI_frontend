@@ -52,9 +52,7 @@ const {
   comfyAgent
 } = defineProps<{
   active?: boolean
-  /** Draw attention to the button for a user who has never opened the panel. */
   inviting?: boolean
-  /** ComfyUI's agent while it is not ready: shown, but inert. */
   comfyAgent?: ComfyAgentFeature
 }>()
 </script>

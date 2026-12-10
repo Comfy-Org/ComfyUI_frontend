@@ -25,16 +25,13 @@ describe('SubgraphNode Memory Management', () => {
     it('should register event listeners on construction', () => {
       const subgraph = createTestSubgraph()
 
-      // Spy on addEventListener to track listener registration
       const addEventSpy = vi.spyOn(subgraph.events, 'addEventListener')
       const initialCalls = addEventSpy.mock.calls.length
 
       createTestSubgraphNode(subgraph)
 
-      // Should have registered listeners for subgraph events
       expect(addEventSpy.mock.calls.length).toBeGreaterThan(initialCalls)
 
-      // Should have registered listeners for all major events
       const eventTypes = addEventSpy.mock.calls.map((call) => call[0])
       expect(eventTypes).toContain('input-added')
       expect(eventTypes).toContain('removing-input')
@@ -50,16 +47,13 @@ describe('SubgraphNode Memory Management', () => {
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
 
-      // Add input should have created listeners
       expect(subgraphNode.inputs[0]._listenerController).toBeDefined()
       expect(subgraphNode.inputs[0]._listenerController?.signal.aborted).toBe(
         false
       )
 
-      // Call onRemoved to simulate node removal
       subgraphNode.onRemoved()
 
-      // Input listeners should be aborted
       expect(subgraphNode.inputs[0]._listenerController?.signal.aborted).toBe(
         true
       )
@@ -74,7 +68,6 @@ describe('SubgraphNode Memory Management', () => {
       const addEventSpy = vi.spyOn(subgraph.events, 'addEventListener')
       const initialCalls = addEventSpy.mock.calls.length
 
-      // Reconfigure multiple times
       for (let i = 0; i < 5; i++) {
         subgraphNode.configure({
           id: subgraphNode.id,
@@ -90,10 +83,8 @@ describe('SubgraphNode Memory Management', () => {
         })
       }
 
-      // Should not add new main subgraph listeners
-      // (Only input-specific listeners might be reconfigured)
       const finalCalls = addEventSpy.mock.calls.length
-      expect(finalCalls).toBe(initialCalls) // Main listeners not re-added
+      expect(finalCalls).toBe(initialCalls)
     })
   })
 
@@ -104,10 +95,8 @@ describe('SubgraphNode Memory Management', () => {
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
 
-      // Track widget count before and after reconfigurations
       const initialWidgetCount = subgraphNode.widgets.length
 
-      // Reconfigure multiple times
       for (let i = 0; i < 3; i++) {
         subgraphNode.configure({
           id: subgraphNode.id,
@@ -123,7 +112,6 @@ describe('SubgraphNode Memory Management', () => {
         })
       }
 
-      // Widget count should not accumulate
       expect(subgraphNode.widgets.length).toBe(initialWidgetCount)
     })
   })
@@ -157,7 +145,6 @@ describe('SubgraphMemory - Event Listener Management', () => {
       const rootGraph = new LGraph()
       const nodes: ReturnType<typeof createTestSubgraphNode>[] = []
 
-      // Should be able to create multiple nodes without issues
       for (let i = 0; i < 5; i++) {
         const subgraphNode = createTestSubgraphNode(emptySubgraph)
         rootGraph.add(subgraphNode)
@@ -166,7 +153,6 @@ describe('SubgraphMemory - Event Listener Management', () => {
 
       expect(rootGraph.nodes.length).toBe(5)
 
-      // Should be able to remove them all without issues
       for (const node of nodes) {
         rootGraph.remove(node)
       }
@@ -229,7 +215,6 @@ describe('SubgraphMemory - Reference Management', () => {
       parentGraph: rootGraph
     })
 
-    // Add to graph
     rootGraph.add(subgraphNode)
     expect(subgraphNode.graph).toBe(rootGraph)
     expect(rootGraph.nodes).toContain(subgraphNode)
@@ -239,10 +224,8 @@ describe('SubgraphMemory - Reference Management', () => {
     const subgraph = createTestSubgraph({ nodeCount: 1 })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Subgraph should not contain its own instance node
     expect(subgraph.nodes).not.toContain(subgraphNode)
 
-    // If circular references were attempted, they should be detected
     expect(subgraphNode.subgraph).toBe(subgraph)
     expect(subgraph.nodes.includes(subgraphNode)).toBe(false)
   })
@@ -256,28 +239,23 @@ describe('SubgraphMemory - Widget Reference Management', () => {
       const input = subgraphNode.inputs[0]
       const output = subgraphNode.outputs[0]
 
-      // Set up references that should be cleaned up
       const mockReferences = {
         widget: { type: 'number', value: 42, name: 'mock_widget' },
         connection: { id: 1, type: 'number' },
         listener: vi.fn()
       }
 
-      // Set references
       ;(input as InputWithWidget)._widget = mockReferences.widget
       ;(input as InputWithWidget)._connection = mockReferences.connection
       ;(output as InputWithWidget)._connection = mockReferences.connection
 
-      // Verify references are set
       expect((input as InputWithWidget)._widget).toBe(mockReferences.widget)
       expect((input as InputWithWidget)._connection).toBe(
         mockReferences.connection
       )
 
-      // Simulate proper cleanup (what onRemoved should do)
       subgraphNode.onRemoved()
 
-      // Input-specific listeners should be cleaned up (this works)
       if ('_listenerController' in input) {
         expect(
           (input as InputWithWidget)._listenerController?.signal.aborted
@@ -303,12 +281,12 @@ describe('SubgraphMemory - Performance and Scale', () => {
 
       expect(nodeA.graph).toBe(parentGraph)
       expect(nodeB.graph).toBe(parentGraph)
-      expect(parentGraph.nodes.length).toBe(3) // Original + nodeA + nodeB
+      expect(parentGraph.nodes.length).toBe(3)
 
       parentGraph.remove(nodeA)
       parentGraph.remove(nodeB)
 
-      expect(parentGraph.nodes.length).toBe(1) // Only the original subgraphNode remains
+      expect(parentGraph.nodes.length).toBe(1)
     }
   )
 
@@ -321,7 +299,6 @@ describe('SubgraphMemory - Performance and Scale', () => {
     const rootGraph = new LGraph()
     const instances = []
 
-    // Create instances
     for (let i = 0; i < 25; i++) {
       const instance = createTestSubgraphNode(subgraph)
       rootGraph.add(instance)
@@ -331,7 +308,6 @@ describe('SubgraphMemory - Performance and Scale', () => {
     expect(instances.length).toBe(25)
     expect(rootGraph.nodes.length).toBe(25)
 
-    // Remove all instances (proper cleanup)
     for (const instance of instances) {
       rootGraph.remove(instance)
     }

@@ -4,8 +4,6 @@ import {
   expectStepsWritten
 } from '@e2e/fixtures/crossOriginSessionFixture'
 
-// Ids follow the TDD's failure-sequence table. FS-03, FS-04, FS-05, FS-16 and
-// FS-17 are backend races and load cases a browser cannot observe.
 test.describe(
   'Cross-origin session, failure sequences',
   { tag: ['@session', '@flag-on'] },

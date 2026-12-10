@@ -96,21 +96,6 @@ export class ComfySettingsDialog extends ComfyDialog<HTMLDialogElement> {
   /**
    * @deprecated Deprecated for external callers/extensions. Use
    * `ComfyExtension.settings` field instead.
-   *
-   * Example:
-   * ```ts
-   * app.registerExtension({
-   *   name: 'My Extension',
-   *   settings: [
-   *     {
-   *       id: 'My.Setting',
-   *       name: 'My Setting',
-   *       type: 'text',
-   *       defaultValue: 'Hello, world!'
-   *     }
-   *   ]
-   * })
-   * ```
    */
   addSetting<K extends keyof Settings>(
     params: SettingParams<Settings[K]> & { id: K }

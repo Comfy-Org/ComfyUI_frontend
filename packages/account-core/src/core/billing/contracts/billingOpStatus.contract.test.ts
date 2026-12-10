@@ -14,7 +14,6 @@ function opStatusBody(overrides: Partial<OpStatusBody> = {}): OpStatusBody {
   }
 }
 
-/** Every value the reducer distinguishes; 'pending' is its stay-put branch. */
 const REDUCED_STATUSES = [
   'pending',
   'succeeded',
@@ -22,7 +21,6 @@ const REDUCED_STATUSES = [
   'reconciliation_needed'
 ] as const satisfies readonly OpStatus['status'][]
 
-/** Every value the pending reducer reads or `settleChallenge` assigns. */
 const AUTHENTICATION_STATES = [
   'requires_action',
   'processing',
@@ -31,7 +29,6 @@ const AUTHENTICATION_STATES = [
   'reconciliation_needed'
 ] as const satisfies readonly NonNullable<OpStatus['authentication_state']>[]
 
-/** Every decline reason a host maps to copy. */
 const DECLINE_REASONS = [
   'card_declined',
   'insufficient_funds',
@@ -44,20 +41,15 @@ const DECLINE_REASONS = [
   'generic'
 ] as const satisfies readonly NonNullable<OpStatus['decline_reason']>[]
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// The tables above are exhaustive, so a new member reaches an `it.for` row.
 expectTypeOf<OpStatus['status']>().toEqualTypeOf<
   (typeof REDUCED_STATUSES)[number]
 >()
 expectTypeOf<OpStatus['authentication_state']>().toEqualTypeOf<
   (typeof AUTHENTICATION_STATES)[number] | undefined
 >()
-// The decline reasons a failed operation reports, including the fallback.
 expectTypeOf<OpStatus['decline_reason']>().toEqualTypeOf<
   (typeof DECLINE_REASONS)[number] | undefined
 >()
-// The recovery actions a host offers after a decline.
 expectTypeOf<OpStatus['recovery_action']>().toEqualTypeOf<
   | 'retry'
   | 'replace_payment_method'
@@ -65,7 +57,6 @@ expectTypeOf<OpStatus['recovery_action']>().toEqualTypeOf<
   | 'contact_support'
   | undefined
 >()
-// The server phases the pending state mirrors.
 expectTypeOf<OpStatus['phase']>().toEqualTypeOf<
   | 'awaiting_payment_method'
   | 'awaiting_invoice_payment'

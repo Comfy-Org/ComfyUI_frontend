@@ -2,7 +2,6 @@ const installed = Symbol.for('comfy.translationSafeDomOps')
 
 type PatchedNodePrototype = typeof Node.prototype & { [installed]?: true }
 
-/** Makes `insertBefore` tolerate reference nodes that page translation moved or detached. */
 export function installTranslationSafeDomOps(): void {
   if (typeof Node === 'undefined') return
   const proto = Node.prototype as PatchedNodePrototype

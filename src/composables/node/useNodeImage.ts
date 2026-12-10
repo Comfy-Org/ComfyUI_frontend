@@ -20,7 +20,6 @@ const MAX_RETRIES = 1
 const DEFAULT_VIDEO_SIZE = 256
 const MEDIA_ERR_SRC_NOT_SUPPORTED = 4
 
-/** Message for a failed video load, from the media error codes of its attempts. */
 export function videoFailureMessageKey(errorCodes: (number | undefined)[]) {
   return errorCodes.includes(MEDIA_ERR_SRC_NOT_SUPPORTED)
     ? 'g.videoFormatNotSupported'
@@ -33,7 +32,6 @@ interface NodePreviewOptions<T extends MediaElement> {
   loadElement: (url: string) => Promise<T | null>
   onLoaded?: (elements: T[]) => void
   onFailedLoading?: () => void
-  /** Which canvas surface this is, so the failure can be attributed. */
   telemetrySource: Extract<
     ImageLoadFailureMetadata['source'],
     'canvas_node_image' | 'canvas_node_video'
@@ -41,7 +39,6 @@ interface NodePreviewOptions<T extends MediaElement> {
 }
 
 interface ShowPreviewOptions {
-  /** If true, blocks new loading operations until the current operation is complete. */
   block?: boolean
 }
 
@@ -54,7 +51,6 @@ const createContainer = () => {
 const createTimeout = (ms: number) =>
   new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))
 
-/** Distinguishes "the load stalled" from "the load was rejected"; both otherwise yield `null`. */
 const MEDIA_LOAD_TIMED_OUT = Symbol('media-load-timed-out')
 
 const useNodePreview = <T extends MediaElement>(
@@ -68,12 +64,6 @@ const useNodePreview = <T extends MediaElement>(
     url: string,
     retryCount = 0
   ): Promise<T | null> => {
-    // A stalled load and a rejected one both arrive here as `null`, so the
-    // timeout resolves a sentinel instead: a 401 and an 8s hang are different
-    // problems and must not collapse into the same event. The sentinel is
-    // compared rather than a flag set from the timeout's callback — that flag
-    // would record "the timeout eventually fired", which is true even when the
-    // load lost the race by milliseconds.
     const raced = await Promise.race([
       loadElement(url),
       createTimeout(MEDIA_LOAD_TIMEOUT).then(() => MEDIA_LOAD_TIMED_OUT)
@@ -86,8 +76,6 @@ const useNodePreview = <T extends MediaElement>(
     }
 
     if (result === null) {
-      // Reported once per URL, after retries are spent — a report per attempt
-      // would inflate the count by exactly `MAX_RETRIES + 1`.
       void describeImageLoadFailure(url).then((diagnostics) => {
         useTelemetry()?.trackImageLoadFailed({
           ...diagnostics,
@@ -104,9 +92,6 @@ const useNodePreview = <T extends MediaElement>(
   const loadElements = async (urls: string[]) =>
     Promise.all(urls.map((url) => loadElementWithTimeout(url)))
 
-  /**
-   * Displays media element(s) on the node.
-   */
   function showPreview(options: ShowPreviewOptions = {}) {
     if (node.isLoading) return
 
@@ -142,9 +127,6 @@ const useNodePreview = <T extends MediaElement>(
   }
 }
 
-/**
- * Attaches a preview image to a node.
- */
 export const useNodeImage = (node: LGraphNode, callback?: () => void) => {
   node.previewMediaType = 'image'
 
@@ -175,9 +157,6 @@ export const useNodeImage = (node: LGraphNode, callback?: () => void) => {
   })
 }
 
-/**
- * Attaches a preview video to a node.
- */
 export const useNodeVideo = (node: LGraphNode, callback?: () => void) => {
   node.previewMediaType = 'video'
   let minHeight = DEFAULT_VIDEO_SIZE

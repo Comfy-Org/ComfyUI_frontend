@@ -2,7 +2,6 @@ import path from 'node:path'
 
 export const templateFiles = ['**/*.vue']
 
-// better-tailwindcss also reads class strings from cn()/cva() calls in .ts.
 export const tailwindScriptFiles = ['{src,apps,packages}/**/*.ts']
 export const tailwindScriptIgnores = ['**/*.test.ts', '**/*.d.ts']
 

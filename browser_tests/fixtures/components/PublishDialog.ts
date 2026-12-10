@@ -37,8 +37,6 @@ export class PublishDialog extends BaseDialog {
     })
   }
 
-  // Uses showPublishDialog() via Vite-bundled lazy imports that work in both
-  // dev and production, rather than clicking through the UI.
   async open(): Promise<void> {
     await this.page.evaluate(async () => {
       await window.app!.extensionManager.dialog.showPublishDialog()

@@ -45,20 +45,11 @@ interface AgentChatHistoryCommandsOptions {
   history: ReturnType<typeof useAgentChatHistoryStore>
   session: ChatHistorySession
   workflowIds: ChatHistoryWorkflowIds
-  /** Blank-chat titles typed before the chat has a thread. */
   provisionalTitles: Ref<Map<string, string>>
   surfaceError: (details: string) => void
-  /** Leaves a chat that was just deleted out from under the panel. */
   leaveDeletedChat: () => void
 }
 
-/**
- * History refresh with its host-fence and failure treatment, plus the chat
- * rename and delete commands the history screen and header invoke.
- *
- * Durable state stays in the history and open-chat stores; this owns only
- * the refresh fencing, failure reporting and delete-failure toasts.
- */
 export function useAgentChatHistoryCommands({
   rest,
   history,
@@ -249,7 +240,6 @@ export function useAgentChatHistoryCommands({
     }
   })
 
-  // A deleted cloud workflow takes its chats with it.
   onScopeDispose(
     workflowStore.$onAction(({ name, args, after }) => {
       if (name !== 'deleteWorkflow') return

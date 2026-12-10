@@ -71,7 +71,6 @@ function renderPreview(
   props: { mobile?: boolean } = {},
   emitSelection?: OutputSelection
 ) {
-  // happy-dom focuses Reka's non-focusable wrapper: https://github.com/unovue/reka-ui/issues/2803
   const preventAutofocus = (event: Event) => event.preventDefault()
   document.addEventListener(
     'focusScope.autoFocusOnMount',

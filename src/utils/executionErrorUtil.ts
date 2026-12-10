@@ -13,12 +13,6 @@ type RawPromptError =
   | string
   | { type?: string; message?: string; details?: string }
 
-/**
- * The standard prompt validation response shape (`{ error, node_errors }`).
- * In cloud, this is embedded as JSON inside `execution_error.exception_message`
- * because prompts are queued asynchronously and errors arrive via WebSocket
- * rather than as direct HTTP responses.
- */
 interface CloudValidationError {
   error?: RawPromptError
   node_errors?: Record<SerializedNodeId, NodeError>
@@ -34,14 +28,6 @@ export function isCloudValidationError(
   )
 }
 
-/**
- * Extracts a prompt validation response embedded in an exception message string.
- *
- * Cloud example `exception_message`:
- *   "Failed to send prompt request: ... 400: {\"error\":{...},\"node_errors\":{...}}"
- *
- * This function finds the first '{' and parses the trailing JSON.
- */
 export function tryExtractValidationError(
   exceptionMessage: string
 ): CloudValidationError | null {
@@ -111,10 +97,6 @@ function toNodeValidationErrors(error: unknown): NodeValidationError[] {
   ]
 }
 
-/**
- * Converts relayed node errors to `NodeError`s; a string entry becomes the
- * message, and a node left with no errors is dropped.
- */
 export function normalizeRelayedNodeErrors(
   nodeErrors: Record<string, PromptOutputsSkippedNodeError>
 ): Record<string, NodeError> {
@@ -178,7 +160,6 @@ function relaysNodeErrors(detail: CloudValidationDetail): boolean {
   )
 }
 
-/** The validation response a cloud error carries: its relayed `node_errors` when it sends them, else JSON embedded in its message. */
 export function cloudValidationErrorOf(
   detail: CloudValidationDetail
 ): CloudValidationError | null {
@@ -220,13 +201,6 @@ export function hasErrorForSlot(
   return errors.some((error) => error.extra_info?.input_name === slotName)
 }
 
-/**
- * Error types that can be resolved automatically when the user changes a
- * widget value or establishes a connection, without requiring a re-run.
- *
- * When adding new types, review {@link isValueStillOutOfRange} to ensure
- * the new type does not require range validation before auto-clearing.
- */
 export const SIMPLE_ERROR_TYPES = new Set([
   'value_bigger_than_max',
   'value_smaller_than_min',
@@ -254,7 +228,6 @@ export const NODE_LEVEL_VALIDATION_ERROR_TYPES = new Set([
   'dependency_cycle'
 ])
 
-/** Decodes the `[type, { min, max, ... }]` tuple the backend attaches to range errors. */
 export function getInputConfigBounds(error: NodeValidationError): {
   min?: unknown
   max?: unknown
@@ -280,7 +253,6 @@ export function isImageNotLoadedValidationError(
   )
 }
 
-// Anything not input-level (including unknown types) is node-level.
 export function isNodeLevelValidationError(
   error: NodeValidationError
 ): boolean {
@@ -290,13 +262,6 @@ export function isNodeLevelValidationError(
   )
 }
 
-/**
- * Returns true if `value` still violates a recorded range constraint.
- * Pass errors already filtered to the target widget (by `input_name`).
- * `options` should contain the widget's configured `min` / `max`.
- *
- * Returns true (keeps the error) when a bound is unknown (`undefined`).
- */
 export function isValueStillOutOfRange(
   value: number,
   errors: NodeError['errors'],

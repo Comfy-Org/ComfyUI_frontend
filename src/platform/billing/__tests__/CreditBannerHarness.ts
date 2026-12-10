@@ -4,7 +4,6 @@ import type { PropType } from 'vue'
 
 import { useCreditBanner } from '@/platform/billing/composables/useCreditBanner'
 
-/** Renders the Billing tab credit banner the way BillingTab wires it. */
 export const CreditBannerHarness = defineComponent({
   props: {
     suppressed: { type: Boolean, default: false },

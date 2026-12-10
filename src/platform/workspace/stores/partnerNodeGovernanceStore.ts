@@ -110,8 +110,6 @@ export const usePartnerNodeGovernanceStore = defineStore(
         return
       }
 
-      // An ineligible workspace may still be allowed to read the catalog —
-      // keep it so the panel can render the gated view.
       const ineligible =
         loadError instanceof PartnerNodePolicyApiError &&
         loadError.status === 403

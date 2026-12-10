@@ -32,7 +32,6 @@ import { subscribeToRunDialogOptions } from '@/platform/billing/subscription/uti
 
 const { t } = useI18n()
 
-// Mounting suppresses TopbarSubscribeButton; see useSubscribeCtaPresence
 registerSubscribeToRunPrompt()
 const breakpoints = useBreakpoints(breakpointsTailwind)
 const isMdOrLarger = breakpoints.greaterOrEqual('md')

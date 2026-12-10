@@ -108,8 +108,6 @@ describe('readSubgraphDefinitions', () => {
 
     readSubgraphDefinitions(doc)
 
-    // `Y.Doc.getMap` defines the shared type as a side effect; a reader must
-    // leave the document's shape alone.
     expect(doc.share.has('definitions')).toBe(false)
   })
 
@@ -580,10 +578,6 @@ describe('readSubgraphDefinitions', () => {
   })
 
   it('reads shared types the package never mints instead of throwing', () => {
-    // Nothing in this reader may throw: it runs as a bare argument inside the
-    // follower's frame reconcile, so one unreadable value would stall every
-    // node on the canvas. `structuredClone` throws on any Y type; a doc host
-    // folding in a raw update can put any of them into a value slot.
     const definition = createTestSubgraphData({
       nodes: [interiorNode(1)]
     })

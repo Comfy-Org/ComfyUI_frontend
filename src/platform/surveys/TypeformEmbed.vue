@@ -11,10 +11,8 @@ const {
   redirectTarget
 } = defineProps<{
   typeformId: string
-  /** Comma-separated `key=value` tags passed to Typeform via `data-tf-hidden`. */
   hiddenFields?: string
   autoResize?: boolean
-  /** `_self` keeps a form's completion redirect inside the iframe, never navigating the host app. */
   redirectTarget?: '_self' | '_blank'
 }>()
 
@@ -34,7 +32,6 @@ const { typeformError, isValidTypeformId } = useTypeformEmbed(
   >
     {{ t('typeform.loadError') }}
   </div>
-  <!-- `data-tf-auto-resize` is read by presence, so it must be absent (not "false") when disabled -->
   <div
     v-else
     ref="typeformRef"

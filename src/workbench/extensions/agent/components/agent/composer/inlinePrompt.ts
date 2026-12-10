@@ -23,7 +23,6 @@ function isSkillName(name: string): boolean {
   return name.length <= MAX_NAME_LENGTH && PACK_NAME_PATTERN.test(name)
 }
 
-/** Typing opens the skill menu only at the text start or after whitespace. */
 export function pastedSkillCommand(doc: Node, position: number, text: string) {
   if (!/(?:^|\s)$/.test(doc.textBetween(0, position, '', ''))) return
   const match = /^\/(\S+)(?=\s|$)/.exec(text)

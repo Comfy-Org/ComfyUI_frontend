@@ -78,7 +78,6 @@ async function retryCatalog(): Promise<void> {
   )
 }
 
-/** Follows the PostHog flag on Cloud. Start it before PostHog's first flag delivery. */
 export async function watchCatalogTemplatesFlag(): Promise<void> {
   if (!isCloud) return
   try {
@@ -97,7 +96,6 @@ export async function watchCatalogTemplatesFlag(): Promise<void> {
   }
 }
 
-/** The template source for this page session: the first read fixes it, and an unknown flag means static. A catalog session that falls back retries the catalog and returns to it at the next safe point. */
 export function useCatalogTemplateSource() {
   function source(): TemplateSource {
     void sourceChanges.value
@@ -126,7 +124,6 @@ export function useCatalogTemplateSource() {
     sourceChanges.value += 1
   }
 
-  /** At a safe point (a new query or an input change), returns to the catalog if a retry succeeded. True when the source is the catalog. */
   function resumeCatalog(): boolean {
     if (source() === 'catalog') return true
     if (!startedOnCatalog || !catalogAnswered) return false

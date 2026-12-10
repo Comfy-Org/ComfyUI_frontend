@@ -47,12 +47,6 @@ function patchedEndpoints(
     targetSlot: patch.targetSlot ?? topology.targetSlot
   }
 }
-/**
- * Endpoint slot keys are `${owningGraphId}:${nodeId}:${slot}`; slot is numeric
- * so the separator is unambiguous for any node id. Target (input side) and
- * origin (output side) keys are branded separately so a key built for one
- * index cannot be looked up in the other.
- */
 type TargetSlotKey = string & { readonly __brand: 'TargetSlotKey' }
 type OriginSlotKey = string & { readonly __brand: 'OriginSlotKey' }
 
@@ -83,22 +77,10 @@ interface RootTopologyBucket {
 
 const EMPTY_LINKS: ReadonlySet<LinkTopology> = new Set()
 
-/**
- * A link is keyed by its target input slot only when that slot uniquely
- * identifies it. Floating links (either endpoint unassigned) can share an
- * input slot with a real link and are not queried by target.
- */
 function hasUniqueTarget(topology: LinkTopology): boolean {
   return !isFloatingTopology(topology)
 }
 
-/**
- * Link topology store, partitioned by root and owning graph. At most one live
- * link can target a given input slot, so the target index answers the dominant
- * query ("is this input connected, and by what?") in one lookup. The root
- * bucket's link-id map is the identity authority; owner and slot maps are
- * derived indexes.
- */
 export const useLinkStore = defineStore('link', () => {
   const roots = reactive(new Map<RootGraphId, RootTopologyBucket>())
   const revision = shallowRef(0)
@@ -152,7 +134,6 @@ export const useLinkStore = defineStore('link', () => {
     if (!links.size) bucket.originIndex.delete(key)
   }
 
-  /** Places a link whose target availability has already been validated. */
   function placeValidated(
     bucket: RootTopologyBucket,
     topology: LinkTopology
@@ -174,11 +155,6 @@ export const useLinkStore = defineStore('link', () => {
     return placed
   }
 
-  /**
-   * @returns The registered topology. Re-registering the same raw topology
-   * under the same owner returns the incumbent; `undefined` means a distinct
-   * topology occupies its ID or non-floating target slot.
-   */
   function registerLink(
     scope: GraphScope,
     topology: LinkTopology
@@ -242,7 +218,6 @@ export const useLinkStore = defineStore('link', () => {
     }
   }
 
-  /** Atomically replaces an expected target occupant with a new link. */
   function replaceLink(
     scope: GraphScope,
     expected: LinkTopology | undefined,
@@ -268,7 +243,6 @@ export const useLinkStore = defineStore('link', () => {
     return placed
   }
 
-  /** Removes a link placement that has already been validated. */
   function displace(bucket: RootTopologyBucket, topology: LinkTopology): void {
     if (hasUniqueTarget(topology)) {
       const key = targetKey(
@@ -361,7 +335,6 @@ export const useLinkStore = defineStore('link', () => {
     }
   }
 
-  /** Atomically validates and applies endpoint updates and removals. */
   function updateEndpoints(
     scope: GraphScope,
     updates: readonly EndpointUpdate[],
@@ -383,7 +356,6 @@ export const useLinkStore = defineStore('link', () => {
     return { ok: true, value }
   }
 
-  /** Applies one endpoint patch atomically. */
   function updateEndpoint(
     scope: GraphScope,
     topology: LinkTopology,
@@ -440,7 +412,6 @@ export const useLinkStore = defineStore('link', () => {
     )
   }
 
-  /** Iterates every registered topology owned by a graph. */
   function* graphTopologies(scope: GraphScope): Generator<LinkTopology> {
     const bucket = roots.get(scope.rootGraphId)
     const ids = bucket?.idsByOwner.get(scope.owningGraphId)

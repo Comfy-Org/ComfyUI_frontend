@@ -8,7 +8,6 @@ import type {
 } from '@comfyorg/account-core/turnstileScript'
 import TurnstileWidget from './TurnstileWidget.vue'
 
-/** A controllable Cloudflare Turnstile global whose render() captures options. */
 function fakeTurnstile() {
   let captured: TurnstileRenderOptions | undefined
   const api: TurnstileApi = {
@@ -22,7 +21,6 @@ function fakeTurnstile() {
   return { api, options: () => captured! }
 }
 
-/** Drain the onMounted async (the injected loader) plus follow-up microtasks. */
 const flush = async () => {
   await Promise.resolve()
   await new Promise((resolve) => setTimeout(resolve))
@@ -89,11 +87,9 @@ describe('TurnstileWidget', () => {
       props: { ...baseProps, loader: async () => api }
     })
     await flush()
-    // The load timeout fires first, marking the widget unavailable.
     await vi.advanceTimersByTimeAsync(9_000)
     expect(emitted('update:unavailable').at(-1)).toEqual([true])
 
-    // Then the challenge resolves late — the parent must be un-blocked.
     options().callback?.('late-token')
 
     expect(emitted('update:token').at(-1)).toEqual(['late-token'])
@@ -184,8 +180,6 @@ describe('TurnstileWidget', () => {
     })
     render(Host)
     await flush()
-    // Let the load timeout mark the widget unavailable first, so the reset's
-    // second chance is observable as a real false transition.
     await vi.advanceTimersByTimeAsync(9_000)
     expect(unavailableUpdates.at(-1)).toBe(true)
 
@@ -206,8 +200,6 @@ describe('TurnstileWidget', () => {
     options().callback?.('token-abc')
     expect(emitted('update:unavailable').at(-1)).toEqual([false])
 
-    // The token expires on its own (a tab backgrounded past its lifetime)
-    // and nothing solves the fresh challenge before the re-armed timeout.
     options()['expired-callback']?.()
     await flush()
     expect(emitted('update:unavailable').at(-1)).toEqual([false])

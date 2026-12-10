@@ -206,10 +206,6 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
     test('missing model count stays constant when a node is selected', async ({
       comfyPage
     }) => {
-      // Regression: ErrorOverlay previously read the selection-filtered
-      // missingModelGroups from useErrorGroups, so selecting one of two
-      // missing-model nodes could shrink the overlay count. The overlay must
-      // show the workflow total regardless of canvas selection.
       await comfyPage.workflow.loadWorkflow('missing/missing_models_distinct')
 
       const overlay = getOverlay(comfyPage.page)

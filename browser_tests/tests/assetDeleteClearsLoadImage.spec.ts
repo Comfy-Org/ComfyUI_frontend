@@ -1,15 +1,3 @@
-/**
- * FE-230: Deleting an asset must clear the Load Image node preview, widget
- * value, and mark the workflow dirty.
- *
- * Local run (requires cloud build of the frontend):
- *   pnpm build:cloud
- *   pnpm exec playwright test --project=cloud \
- *     browser_tests/tests/assetDeleteClearsLoadImage.spec.ts --reporter=list
- *
- * The cloud project is required because input-asset deletion is gated on
- * `isCloud === true` (see `useMediaAssetActions.deleteAssetApi`).
- */
 import type { Page, Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -20,9 +8,6 @@ import {
   STABLE_INPUT_IMAGE
 } from '@e2e/fixtures/data/assetFixtures'
 
-// The asset name must match the dropped file so that the deletion flow's
-// widget-value matching (name + `name [input]`) actually targets the same
-// value the drag-and-drop set on the Load Image widget.
 const DROPPED_FILE = 'image64x64.webp'
 const TARGET_ASSET: Asset = {
   ...STABLE_INPUT_IMAGE,
@@ -30,8 +15,6 @@ const TARGET_ASSET: Asset = {
   mime_type: 'image/webp'
 }
 const SEEDED_ASSETS: Asset[] = [STABLE_CHECKPOINT, TARGET_ASSET]
-// MediaAssetCard renders the basename without extension, so card-text
-// matching uses the stripped form.
 const TARGET_CARD_TEXT = TARGET_ASSET.name.replace(/\.[^.]+$/, '')
 
 type AssetMockApi = {
@@ -61,10 +44,6 @@ function parseTagParam(value: string | null): string[] {
   )
 }
 
-// Narrow the route patterns to the cloud API endpoints we actually want to
-// intercept. Using a broader pattern (e.g. `**/assets**`) collides with the
-// cloud build's static bundle paths under `/assets/*.js` and starves the app
-// of its own JavaScript, leaving it stuck on the loading splash.
 async function registerAssetMocks(
   page: Page,
   assets: Asset[],
@@ -130,9 +109,6 @@ baseTest.describe(
       async ({ comfyPage, assetMock }) => {
         await comfyPage.workflow.loadWorkflow('widgets/load_image_widget')
 
-        // Drive the production drag-and-drop flow to point the Load Image
-        // widget at the asset we are about to delete and populate the preview
-        // cache. FE-230 is asserting that the deletion tears these down.
         const loadImageNode = (
           await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
         )[0]
@@ -144,10 +120,6 @@ baseTest.describe(
         const imageWidget = await loadImageNode.getWidget(0)
         await expect.poll(() => imageWidget.getValue()).toBe(DROPPED_FILE)
 
-        // Re-baseline the change tracker so the deletion-side mutation is the
-        // only thing that can flip `isModified` later.
-        // `reset()` re-baselines `initialState`; only `updateModified()`
-        // recomputes `isModified` from it.
         await comfyPage.page.evaluate(() => {
           const tracker =
             window.app?.extensionManager.workflow?.activeWorkflow?.changeTracker
@@ -158,12 +130,7 @@ baseTest.describe(
           .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
           .toBe(false)
 
-        // Drive the real production flow: assets sidebar → Imported tab →
-        // right-click asset card → Delete → confirm dialog.
         const sidebar = comfyPage.menu.assetsTab
-        // The default `open()` waits for assets on the Generated tab; we seed
-        // only an input asset, so skip that wait and let `waitForAssets(1)`
-        // gate on the Imported tab instead.
         await sidebar.open({ waitForAssets: false })
         await sidebar.switchToImported()
         await sidebar.waitForAssets(1)
@@ -175,15 +142,12 @@ baseTest.describe(
 
         await comfyPage.confirmDialog.click('delete')
 
-        // Mocked DELETE was issued.
         await expect
           .poll(() => assetMock.deleteCalls.includes(TARGET_ASSET.id))
           .toBe(true)
 
-        // Widget value was cleared.
         await expect.poll(() => imageWidget.getValue()).toBe('')
 
-        // Preview cache was cleared.
         await expect
           .poll(() =>
             comfyPage.page.evaluate((nodeId) => {
@@ -193,7 +157,6 @@ baseTest.describe(
           )
           .toBe(0)
 
-        // Workflow was marked dirty by changeTracker.captureCanvasState().
         await expect
           .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
           .toBe(true)

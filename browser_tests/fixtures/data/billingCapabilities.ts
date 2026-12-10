@@ -56,13 +56,6 @@ export function createBillingCapabilities(
   }
 }
 
-/**
- * The capability set the server resolves for `ws`: management actions belong
- * to owners, and downgrade-to-personal only exists on a team workspace.
- *
- * `resolved_for.workspace_id` must match the active workspace or the client
- * discards the read as out-of-scope and falls back to every capability false.
- */
 export function createWorkspaceBillingCapabilities(
   ws: WorkspaceWithRole,
   overrides: Partial<BillingCapabilities> = {}

@@ -6,7 +6,6 @@ import type { CanvasHistoryLayers } from './useCanvasHistory'
 
 let layers: CanvasHistoryLayers
 
-// Mock ImageBitmap using safe global augmentation pattern
 if (typeof globalThis.ImageBitmap === 'undefined') {
   globalThis.ImageBitmap = class ImageBitmap {
     width: number

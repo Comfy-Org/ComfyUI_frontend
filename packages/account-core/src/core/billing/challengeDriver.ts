@@ -1,36 +1,19 @@
-/**
- * Drives one embedded challenge through the host's payment-provider port and
- * reports the verdict back to the lifecycle. The provider object stays on the
- * host side: the core sees only `handleNextAction`, so no provider SDK is
- * imported here and a test can hand in a plain function.
- */
 import type { BillingOperationLifecycle } from './operationLifecycle'
 
 export interface EmbeddedChallengePort {
-  /** Stripe's `handleNextAction` shape: resolve the challenge for one client secret. */
   handleNextAction: (clientSecret: string) => Promise<{
     readonly error?: unknown
     readonly paymentIntent?: { readonly status: string }
   }>
 }
 
-/**
- * Statuses that mean the resumed challenge left the intent exactly where it
- * started, so the attempt needs a fresh start rather than a poll. A denylist
- * fails toward the server: an unlisted or future status reports optimistically
- * as completed, and the next poll's own `authentication_state` corrects it.
- */
 const UNMOVED_INTENT_STATUSES: ReadonlySet<string> = new Set([
   'requires_payment_method',
   'requires_action',
   'canceled'
 ])
 
-export type EmbeddedChallengeOutcome =
-  | 'completed'
-  | 'failed'
-  /** No required challenge on an embedded, pending operation with that id. */
-  | 'not_required'
+export type EmbeddedChallengeOutcome = 'completed' | 'failed' | 'not_required'
 
 type ChallengeLifecycle = Pick<
   BillingOperationLifecycle,

@@ -1,9 +1,3 @@
-/**
- * SubgraphNode Tests
- *
- * Tests for SubgraphNode instances including construction,
- * IO synchronization, and edge cases.
- */
 import {
   assert,
   beforeEach,
@@ -118,7 +112,6 @@ describe('SubgraphNode Construction', () => {
     ({ subgraphWithNode }) => {
       const { subgraph, subgraphNode } = subgraphWithNode
 
-      // SubgraphNode should have same number of inputs/outputs as definition
       expect(subgraphNode.inputs).toHaveLength(subgraph.inputs.length)
       expect(subgraphNode.outputs).toHaveLength(subgraph.outputs.length)
     }
@@ -131,10 +124,8 @@ describe('SubgraphNode Construction', () => {
 
       const initialInputCount = subgraphNode.inputs.length
 
-      // Add an input to the subgraph definition
       subgraph.addInput('new_input', 'string')
 
-      // SubgraphNode should automatically update (this tests the event system)
       expect(subgraphNode.inputs).toHaveLength(initialInputCount + 1)
       expect(subgraphNode.inputs.at(-1)?.name).toBe('new_input')
       expect(subgraphNode.inputs.at(-1)?.type).toBe('string')
@@ -210,7 +201,6 @@ describe('SubgraphNode Synchronization', () => {
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Rename input
     subgraph.inputs[0].label = 'newName'
     subgraph.events.dispatch('renaming-input', {
       input: subgraph.inputs[0],
@@ -221,7 +211,6 @@ describe('SubgraphNode Synchronization', () => {
 
     expect(subgraphNode.inputs[0].label).toBe('newName')
 
-    // Rename output
     subgraph.outputs[0].label = 'newOutput'
     subgraph.events.dispatch('renaming-output', {
       output: subgraph.outputs[0],
@@ -277,9 +266,6 @@ describe('SubgraphNode Synchronization', () => {
 
     const subgraphNode = createTestSubgraphNode(subgraph, { id: -1 })
     const promotedInput = subgraphNode.inputs[0]
-    // Registration is deferred while the node's id is still
-    // UNASSIGNED_NODE_ID: no widgetId is minted, so nothing keyed by the
-    // shared construction-time id can leak into an unrelated instance.
     expect(promotedInput.widgetId).toBeUndefined()
     expect(
       useWidgetValueStore().getWidget(
@@ -593,8 +579,6 @@ describe('SubgraphNode Synchronization', () => {
       inputs: [{ name: 'seed', type: 'INT' }]
     })
 
-    // A registered type: `configure` will not re-create an unregistered node,
-    // so an anonymous interior node makes the reload silently empty.
     class InteriorNode extends LGraphNode {
       static override title = 'Interior'
       constructor() {
@@ -658,7 +642,6 @@ describe('SubgraphNode widget name collision on rename', () => {
     })
     const slots = [...subgraph.inputNode.slots]
 
-    // Create two interior nodes with widgets
     const nodeA = new LGraphNode('NodeA')
     nodeA.addInput('value', 'STRING')
     nodeA.inputs[0].widget = { name: 'value' }
@@ -678,14 +661,12 @@ describe('SubgraphNode widget name collision on rename', () => {
     const subgraphNode = createTestSubgraphNode(subgraph)
 
     expect(subgraphNode.inputs).toHaveLength(2)
-    // widget.name is now nodeId:widgetName (stable composite key)
     const key0 = subgraphNode.inputs[0].widget?.name
     const key1 = subgraphNode.inputs[1].widget?.name
     expect(key0).toBeDefined()
     expect(key1).toBeDefined()
     expect(key0).not.toBe(key1)
 
-    // Rename prompt_b to same LABEL as prompt_a
     subgraph.inputs[1].label = 'prompt_a'
     subgraph.events.dispatch('renaming-input', {
       input: subgraph.inputs[1],
@@ -694,12 +675,10 @@ describe('SubgraphNode widget name collision on rename', () => {
       newName: 'prompt_a'
     })
 
-    // Both inputs survive — widget.name stays as composite key, no collision
     expect(subgraphNode.inputs).toHaveLength(2)
     expect(subgraphNode.inputs[0].widget?.name).toBe(key0)
     expect(subgraphNode.inputs[1].widget?.name).toBe(key1)
 
-    // Display labels: input[1] was renamed
     expect(subgraphNode.inputs[1].label).toBe('prompt_a')
 
     expect(subgraphNode.inputs[0].widgetId).toBeDefined()
@@ -739,12 +718,10 @@ describe('SubgraphNode widget name collision on rename', () => {
     const key0 = subgraphNode.inputs[0].widget?.name
     const key1 = subgraphNode.inputs[1].widget?.name
 
-    // Keys should be unique composite identifiers (nodeId:widgetName)
     expect(key0).toBeDefined()
     expect(key1).toBeDefined()
     expect(key0).not.toBe(key1)
 
-    // Rename seed2 to "seed" — duplicate display label
     subgraph.inputs[1].label = 'seed'
     subgraph.events.dispatch('renaming-input', {
       input: subgraph.inputs[1],
@@ -753,7 +730,6 @@ describe('SubgraphNode widget name collision on rename', () => {
       newName: 'seed'
     })
 
-    // Widget keys remain stable — rename only affects display label
     expect(subgraphNode.inputs[0].widget?.name).toBe(key0)
     expect(subgraphNode.inputs[1].widget?.name).toBe(key1)
 
@@ -791,7 +767,6 @@ describe('SubgraphNode widget name collision on rename', () => {
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Rename beta to "alpha" — collision
     subgraph.inputs[1].label = 'alpha'
     subgraph.events.dispatch('renaming-input', {
       input: subgraph.inputs[1],
@@ -819,15 +794,12 @@ describe('SubgraphNode Lifecycle', () => {
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Initial state
     expect(subgraphNode.inputs).toHaveLength(1)
     expect(subgraphNode.outputs).toHaveLength(1)
 
-    // Add more slots to subgraph
     subgraph.addInput('input2', 'string')
     subgraph.addOutput('output2', 'number')
 
-    // Reconfigure
     subgraphNode.configure({
       id: subgraphNode.id,
       type: subgraph.id,
@@ -841,7 +813,6 @@ describe('SubgraphNode Lifecycle', () => {
       order: 0
     })
 
-    // Should reflect updated subgraph structure
     expect(subgraphNode.inputs).toHaveLength(2)
     expect(subgraphNode.outputs).toHaveLength(2)
   })
@@ -854,11 +825,8 @@ describe('SubgraphNode Lifecycle', () => {
     parentGraph.add(subgraphNode)
     expect(parentGraph.nodes).toContain(subgraphNode)
 
-    // Test onRemoved method
     subgraphNode.onRemoved()
 
-    // Note: onRemoved doesn't automatically remove from graph
-    // but it should clean up internal state
     expect(subgraphNode.inputs).toBeDefined()
   })
 })
@@ -965,14 +933,10 @@ describe('SubgraphNode Execution', () => {
 
     const resolved = subgraphNode.resolveSubgraphOutputLink(0)
 
-    // May be undefined if no internal connection exists
     expect(resolved === undefined || typeof resolved === 'object').toBe(true)
   })
 
   it('should resolve cross-boundary links', () => {
-    // This test verifies that links can cross subgraph boundaries
-    // Currently this is a basic test - full cross-boundary linking
-    // requires more complex setup with actual connected nodes
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'external_input', type: 'number' }],
       outputs: [{ name: 'external_output', type: 'number' }],
@@ -981,13 +945,11 @@ describe('SubgraphNode Execution', () => {
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Verify the subgraph node has the expected I/O structure for cross-boundary links
     expect(subgraphNode.inputs).toHaveLength(1)
     expect(subgraphNode.outputs).toHaveLength(1)
     expect(subgraphNode.inputs[0].name).toBe('external_input')
     expect(subgraphNode.outputs[0].name).toBe('external_output')
 
-    // Internal nodes should be flattened correctly
     const executableNodes = new Map()
     const flattened = subgraphNode.getInnerNodes(executableNodes)
     expect(flattened).toHaveLength(2)
@@ -996,15 +958,13 @@ describe('SubgraphNode Execution', () => {
 
 describe('SubgraphNode Edge Cases', () => {
   it('should handle deep nesting', () => {
-    // Create a simpler deep nesting test that works with current implementation
     const subgraph = createTestSubgraph({
       name: 'Deep Test',
-      nodeCount: 5 // Multiple nodes to test flattening at depth
+      nodeCount: 5
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Should be able to flatten without errors even with multiple nodes
     const executableNodes = new Map()
     expect(() => {
       subgraphNode.getInnerNodes(executableNodes)
@@ -1013,7 +973,6 @@ describe('SubgraphNode Edge Cases', () => {
     const flattened = subgraphNode.getInnerNodes(executableNodes)
     expect(flattened.length).toBe(5)
 
-    // All flattened nodes should have proper path-based IDs
     for (const dto of flattened) {
       expect(dto.id).toMatch(/^\d+:\d+$/)
     }
@@ -1070,8 +1029,6 @@ describe('SubgraphNode Integration', () => {
     ({ subgraphWithNode }) => {
       const { subgraphNode } = subgraphWithNode
 
-      // For this test, parentGraph should be the root, but in nested scenarios
-      // it would traverse up to find the actual root
       expect(subgraphNode.rootGraph).toBeDefined()
     }
   )
@@ -1096,25 +1053,20 @@ describe('SubgraphNode Cleanup', () => {
     const rootGraph = new LGraph()
     const subgraph = createTestSubgraph()
 
-    // Create and add two nodes
     const node1 = createTestSubgraphNode(subgraph)
     const node2 = createTestSubgraphNode(subgraph)
     rootGraph.add(node1)
     rootGraph.add(node2)
 
-    // Verify both nodes start with no inputs
     expect(node1.inputs.length).toBe(0)
     expect(node2.inputs.length).toBe(0)
 
-    // Remove node2
     rootGraph.remove(node2)
 
-    // Now trigger a real event through subgraph API - only node1 should respond
     subgraph.addInput('test', 'number')
 
-    // Only node1 should have added an input
-    expect(node1.inputs.length).toBe(1) // node1 responds
-    expect(node2.inputs.length).toBe(0) // node2 should NOT respond (but currently does)
+    expect(node1.inputs.length).toBe(1)
+    expect(node2.inputs.length).toBe(0)
   })
 
   it('should not accumulate handlers over multiple add/remove cycles', () => {
@@ -1129,18 +1081,14 @@ describe('SubgraphNode Cleanup', () => {
       removedNodes.push(node)
     }
 
-    // All nodes should have 0 inputs
     for (const node of removedNodes) {
       expect(node.inputs.length).toBe(0)
     }
 
-    // Trigger an event - no removed nodes should respond
     subgraph.addInput('test', 'number')
 
-    // Without cleanup: all 3 removed nodes would have added an input
-    // With cleanup: no nodes should have added an input
     for (const node of removedNodes) {
-      expect(node.inputs.length).toBe(0) // Should stay 0 after cleanup
+      expect(node.inputs.length).toBe(0)
     }
   })
 
@@ -1156,11 +1104,9 @@ describe('SubgraphNode Cleanup', () => {
     const subgraphNode = createTestSubgraphNode(subgraph)
     rootGraph.add(subgraphNode)
 
-    // Verify listener controllers exist
     expect(subgraphNode.inputs[0]._listenerController).toBeDefined()
     expect(subgraphNode.inputs[1]._listenerController).toBeDefined()
 
-    // Track abort calls
     const abortSpy1 = vi.spyOn(
       subgraphNode.inputs[0]._listenerController!,
       'abort'
@@ -1170,10 +1116,8 @@ describe('SubgraphNode Cleanup', () => {
       'abort'
     )
 
-    // Remove node
     rootGraph.remove(subgraphNode)
 
-    // Verify abort was called on each controller
     expect(abortSpy1).toHaveBeenCalledTimes(1)
     expect(abortSpy2).toHaveBeenCalledTimes(1)
   })
@@ -1261,14 +1205,9 @@ describe('Nested SubgraphNode duplicate input prevention', () => {
     const node = createTestSubgraphNode(subgraph)
     expect(node.inputs).toHaveLength(2)
 
-    // Simulate what happens during nested subgraph configure:
-    // B.configure() calls _configureSubgraph(), which recreates SubgraphInput
-    // objects and dispatches 'input-added' events with new references.
     const serialized = subgraph.asSerialisable()
     subgraph.configure(serialized)
 
-    // The SubgraphNode's event listener should recognize existing inputs
-    // by ID and NOT add duplicates.
     expect(node.inputs).toHaveLength(2)
     expect(node.inputs.every((i) => i._subgraphSlot)).toBe(true)
   })

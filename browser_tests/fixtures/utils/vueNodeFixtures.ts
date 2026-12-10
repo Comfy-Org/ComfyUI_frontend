@@ -7,7 +7,6 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { TitleEditor } from '@e2e/fixtures/components/TitleEditor'
 import { TestIds } from '@e2e/fixtures/selectors'
 
-/** DOM-centric helper for a single Vue-rendered node on the canvas. */
 export class VueNodeFixture {
   public readonly header: Locator
   public readonly title: Locator
@@ -91,10 +90,6 @@ export class VueNodeFixture {
     await this.collapseButton.click()
   }
 
-  /**
-   * Select this node and delete it via the Delete key, waiting for the node
-   * element to leave the DOM before resolving.
-   */
   async delete(): Promise<void> {
     await this.header.click()
     await this.header.press('Delete')
@@ -128,19 +123,16 @@ export class VueNodeFixture {
     return filteredLocator.getByTestId('slot-dot').locator('..')
   }
 
-  /** Locator for the resize handle at the given corner, scoped to this node. */
   getResizeHandle(corner: CompassCorners): Locator {
     return this.root.locator(`[data-corner="${corner}"]`)
   }
 
-  /** Locator for the widget row whose control is labelled `name`. */
   widgetRow(name: string): Locator {
     return this.root.getByTestId('node-widget').filter({
       has: this.locator.page().getByLabel(name, { exact: true })
     })
   }
 
-  /** Pixels between the height of widget `name`'s textarea and exactly `lines` lines of its text. */
   textareaLineFitError(name: string, lines: number): Promise<number> {
     return this.widgetRow(name)
       .getByRole('textbox')
@@ -157,7 +149,6 @@ export class VueNodeFixture {
       }, lines)
   }
 
-  /** Client-pixel distance between each rendered slot dot's centre and the link endpoint `getInputPos`/`getOutputPos` gives it, read in one task. */
   async slotEndpointDeviations(): Promise<Record<string, number>> {
     const nodeId = toNodeId(
       (await this.root.getAttribute('data-node-id')) ?? ''
@@ -187,17 +178,10 @@ export class VueNodeFixture {
     }, nodeId)
   }
 
-  /** Locator for the bottom-edge resize handle inside `region`, or this node's only one. */
   growableRegionHandle(region: Locator = this.root): Locator {
     return region.getByTestId('growable-region-handle')
   }
 
-  /**
-   * Drag the resize handle at `corner` by (deltaX, deltaY) viewport pixels.
-   * Uses `hover()` to land the pointer on the handle with Playwright's
-   * actionability checks before starting the mouse sequence, which protects
-   * against occluding overlays and subpixel hit-test misses.
-   */
   async resizeFromCorner(
     corner: CompassCorners,
     deltaX: number,
@@ -206,7 +190,6 @@ export class VueNodeFixture {
     await this.dragHandle(this.getResizeHandle(corner), deltaX, deltaY)
   }
 
-  /** Drag `handle` by (deltaX, deltaY) viewport pixels. */
   async dragHandle(
     handle: Locator,
     deltaX: number,

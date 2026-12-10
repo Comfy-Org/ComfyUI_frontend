@@ -33,7 +33,6 @@ const typedArrayReadMethods = new Set<PropertyKey>([
   'values'
 ])
 
-/** Whether calling `property` on a typed array can change its elements, directly or through a callback. */
 export function isTypedArrayMutationMethod(property: PropertyKey): boolean {
   return !typedArrayReadMethods.has(property)
 }

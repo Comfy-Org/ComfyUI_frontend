@@ -104,8 +104,6 @@ const CRITICAL_COVERAGE_DIRS = [
   'src/workbench/utils'
 ]
 
-// A single glob key so vitest aggregates all critical dirs into one
-// thresholds bucket instead of one bucket per glob
 const CRITICAL_COVERAGE_GLOB = `{${CRITICAL_COVERAGE_DIRS.join(',')}}/**/*.{ts,vue}`
 
 const CRITICAL_COVERAGE_THRESHOLDS = {
@@ -115,11 +113,9 @@ const CRITICAL_COVERAGE_THRESHOLDS = {
   lines: 70
 }
 
-// Keep this high-coverage surface separate from the lower general floor.
 const AGENT_PANEL_COVERAGE_ROOT = 'src/workbench/extensions/agent'
 const AGENT_PANEL_COVERAGE_GLOB = `${AGENT_PANEL_COVERAGE_ROOT}/**/*.{ts,vue}`
 
-// Fail closed if the coverage root moves instead of matching zero files.
 if (!existsSync(resolve(import.meta.dirname, AGENT_PANEL_COVERAGE_ROOT))) {
   throw new Error(
     `Agent coverage bucket root '${AGENT_PANEL_COVERAGE_ROOT}' does not exist. ` +
@@ -128,11 +124,6 @@ if (!existsSync(resolve(import.meta.dirname, AGENT_PANEL_COVERAGE_ROOT))) {
   )
 }
 
-// Re-measured 2026-10-22 on a full `pnpm test:coverage` run against this tree:
-// 95.88% statements / 91.70% branches / 96.69% functions / 97.51% lines. The
-// floor sits ~3 points under each, which is about one large untested file of
-// headroom: tight enough that a real regression trips it, loose enough that
-// ordinary churn does not.
 const AGENT_PANEL_COVERAGE_THRESHOLDS = {
   statements: 93,
   branches: 88,
@@ -152,7 +143,6 @@ const NON_CRITICAL_LITEGRAPH_COVERAGE_EXCLUDE = [
   'src/lib/litegraph/src/widgets/**'
 ]
 
-// Open Graph / Twitter Meta Tags Constants
 const VITE_OG_URL = 'https://cloud.comfy.org'
 const VITE_OG_TITLE =
   'Comfy Cloud: Run ComfyUI online | Zero Setup, Powerful GPUs, Create anywhere'
@@ -173,7 +163,6 @@ export function getCanonicalTags(distribution: string | undefined) {
     : []
 }
 
-// Auto-detect cloud mode from DEV_SERVER_COMFYUI_URL
 const DEV_SERVER_COMFYUI_ENV_URL = process.env.DEV_SERVER_COMFYUI_URL
 const IS_CLOUD_URL = DEV_SERVER_COMFYUI_ENV_URL?.includes('.comfy.org')
 
@@ -190,14 +179,8 @@ const SENTRY_UPLOAD =
   SENTRY_UPLOAD_ENABLED && hasCompleteSentryUploadConfig(process.env)
     ? resolveSentryUploadConfig(process.env)
     : undefined
-// Nightly builds are from main branch; RC/stable builds are from core/* branches
-// Can be overridden via IS_NIGHTLY env var for testing
 const IS_NIGHTLY = process.env.IS_NIGHTLY === 'true'
 
-// Resolve the frontend git commit hash at build time.
-// Priority: FRONTEND_COMMIT_HASH env var → git rev-parse HEAD → 'unknown'
-// FRONTEND_COMMIT_HASH is an escape hatch for non-git environments (e.g. Docker
-// build containers without .git) where the commit hash can be injected externally.
 let GIT_COMMIT = process.env.FRONTEND_COMMIT_HASH || ''
 if (!GIT_COMMIT) {
   try {
@@ -212,21 +195,6 @@ if (!GIT_COMMIT) {
   }
 }
 
-/**
- * Escape hatch for a poisoned CDN/browser cache.
- *
- * A content hash only changes when the chunk's own bytes change, so a routine
- * redeploy leaves stable vendor chunks — `rolldown-runtime`, `vendor-*` — at
- * byte-identical URLs. When one of those has been pinned as a 404 by an
- * intermediary or a browser (IR-105), redeploying cannot dislodge it: the
- * client never re-requests a URL it believes it already has.
- *
- * Setting ASSET_CACHE_BUST inserts its value into every emitted asset name, so
- * every URL is new and nothing can be served from a poisoned entry.
- *
- * Only ever increment this. Clearing it reverts filenames to exactly the names
- * that were poisoned in the first place.
- */
 function assetCacheBustNames() {
   const salt = process.env.ASSET_CACHE_BUST
   if (!salt) return {}
@@ -242,7 +210,6 @@ function assetCacheBustNames() {
   }
 }
 
-// Disable Vue DevTools for production cloud distribution
 const DISABLE_VUE_PLUGINS =
   process.env.DISABLE_VUE_PLUGINS === 'true' ||
   (DISTRIBUTION === 'cloud' && !IS_DEV) ||
@@ -268,8 +235,6 @@ if (accessHeaders && process.env.VITE_REMOTE_DEV === 'true') {
   )
 }
 
-// Cloudflare routes on the Host header, so a token is only usable on a request
-// that carries the backend's host rather than the dev server's.
 const backendProxyConfig: ProxyOptions = {
   ...(DISTRIBUTION === 'cloud' ? { secure: false, changeOrigin: true } : {}),
   ...(accessHeaders
@@ -282,7 +247,6 @@ const backendProxyConfig: ProxyOptions = {
     : {})
 }
 
-// The agent proxy adds the session token, so only the dev server's own pages may use it.
 function isCrossOrigin(req: IncomingMessage): boolean {
   const origin = req.headers.origin
   if (origin === undefined) return false
@@ -293,24 +257,12 @@ function isCrossOrigin(req: IncomingMessage): boolean {
   }
 }
 
-// A foreign page cannot read a cross-origin response without CORS headers, but
-// the request still reaches the gated backend with our service token attached,
-// so a CORS-simple `POST /api/interrupt` from another localhost port drives a
-// real side effect on it. `Origin` covers those writes; browsers omit it on a
-// simple GET, so `Sec-Fetch-Site` covers the rest. A caller that sends neither
-// is not a browser page and is left alone, which is the policy `/api/agent`
-// already applies to its own token.
 function isForeignCaller(req: IncomingMessage): boolean {
   if (isCrossOrigin(req)) return true
   const site = req.headers['sec-fetch-site']
   return typeof site === 'string' && site !== 'same-origin' && site !== 'none'
 }
 
-// Refuses the caller before the Access token is attached. Vite turns a `false`
-// bypass result into a bare 404, so the 403 and its reason are written here
-// first; the already-ended response makes Vite's status assignment a no-op.
-// `res` is undefined on a WebSocket upgrade, which `authenticatedWsGuard`
-// owns, so this leaves that path untouched.
 function rejectForeignCaller(
   req: IncomingMessage,
   res: ServerResponse | undefined
@@ -321,8 +273,6 @@ function rejectForeignCaller(
   return false
 }
 
-// `bypass` is a single slot, so a route that already owns one has to run the
-// credential guard itself rather than inheriting it from `backendProxyConfig`.
 function guardedBypass(
   bypass: NonNullable<ProxyOptions['bypass']>
 ): NonNullable<ProxyOptions['bypass']> {
@@ -330,12 +280,6 @@ function guardedBypass(
     rejectForeignCaller(req, res) === false ? false : bypass(req, res, options)
 }
 
-// Browsers do not apply the same-origin policy to WebSocket handshakes, so any
-// page can open ws://localhost:5173/ws. Once the service token rides on that
-// upgrade the dev server is an authenticated relay to the gated backend, so
-// reject a cross-origin upgrade the same way `/api/agent` does. Only applied
-// where credentials are actually attached, leaving the unconfigured checkout's
-// `/ws` proxy exactly as it was.
 const authenticatedWsGuard: Pick<ProxyOptions, 'configure'> = accessHeaders
   ? {
       configure: (proxy) => {
@@ -356,7 +300,6 @@ function handleGcsRedirect(
     location?.includes('storage.googleapis.com') &&
     proxyRes.headers.via?.includes('google')
 
-  // Not a GCS redirect - pass through normally
   if (!isGcsRedirect || !location) {
     Object.keys(proxyRes.headers).forEach((key) => {
       const value = proxyRes.headers[key]
@@ -369,9 +312,6 @@ function handleGcsRedirect(
     return
   }
 
-  // GCS redirect detected - fetch server-side to avoid CORS. Range headers
-  // are forwarded and the partial-content response relayed so ranged reads
-  // behave like production, where the browser talks to GCS directly.
   const rangeHeader = req.headers.range
   fetch(location, rangeHeader ? { headers: { range: rangeHeader } } : undefined)
     .then(async (gcsResponse) => {
@@ -381,7 +321,6 @@ function handleGcsRedirect(
         return
       }
 
-      // Set response headers from GCS
       res.statusCode = gcsResponse.status
       res.setHeader(
         'Content-Type',
@@ -402,7 +341,6 @@ function handleGcsRedirect(
         }
       }
 
-      // Convert Web ReadableStream to Node.js stream and pipe to client
       const readable = Readable.fromWeb(gcsResponse.body as NodeReadableStream)
       readable.pipe(res)
     })
@@ -422,9 +360,6 @@ const gcsRedirectProxyConfig: ProxyOptions = {
   }
 }
 
-// Disabling absolute asset-URL transforms under Vitest keeps `/assets/...` as
-// string literals, avoiding rootless `file:///assets/...` imports that crash
-// Vitest's `createRequire` on Windows.
 const vuePluginOptions = process.env.VITEST
   ? { template: { transformAssetUrls: { includeAbsolute: false } } }
   : undefined
@@ -477,17 +412,14 @@ export default defineConfig({
         bypass: guardedBypass((req, res, _options) => {
           if (!res) return null
 
-          // Return empty array for extensions API as these modules
-          // are not on vite's dev server.
           if (req.url === '/api/extensions') {
             res.end(JSON.stringify([]))
             return false
           }
 
-          // Bypass multi-user auth check from staging (cloud only)
           if (DISTRIBUTION === 'cloud' && req.url === '/api/users') {
             res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({})) // Return empty object to simulate single-user mode
+            res.end(JSON.stringify({}))
             return false
           }
 
@@ -568,7 +500,6 @@ export default defineConfig({
         })
       }
     },
-    // Exclude proprietary fonts from non-cloud builds
     {
       name: 'exclude-proprietary-fonts',
       generateBundle(_options, bundle) {
@@ -581,7 +512,6 @@ export default defineConfig({
         }
       }
     },
-    // Inject legacy user stylesheet links for desktop/localhost only
     {
       name: 'inject-user-stylesheet-links',
       enforce: 'post',
@@ -614,7 +544,6 @@ export default defineConfig({
       }
     },
 
-    // Twitter/Open Graph meta tags plugin (cloud distribution only)
     {
       name: 'inject-twitter-meta',
       transformIndexHtml(html) {
@@ -629,7 +558,6 @@ export default defineConfig({
           html,
           tags: [
             ...getCanonicalTags(DISTRIBUTION),
-            // Basic SEO
             { tag: 'title', children: VITE_OG_TITLE, injectTo: 'head' },
             {
               tag: 'meta',
@@ -642,7 +570,6 @@ export default defineConfig({
               injectTo: 'head'
             },
 
-            // Twitter Card tags
             {
               tag: 'meta',
               attrs: { name: 'twitter:card', content: 'summary_large_image' },
@@ -664,7 +591,6 @@ export default defineConfig({
               injectTo: 'head'
             },
 
-            // Open Graph tags (Twitter fallback & other platforms)
             {
               tag: 'meta',
               attrs: { property: 'og:title', content: VITE_OG_TITLE },
@@ -724,8 +650,6 @@ export default defineConfig({
       directoryAsNamespace: true
     }),
 
-    // Bundle analyzer - generates dist/stats.html after build
-    // Only enabled when ANALYZE_BUNDLE=true
     ...(ANALYZE_BUNDLE
       ? [
           visualizer({
@@ -733,14 +657,11 @@ export default defineConfig({
             open: true,
             gzipSize: true,
             brotliSize: true,
-            template: 'treemap' // or 'sunburst', 'network'
+            template: 'treemap'
           })
         ]
       : []),
 
-    // Sentry sourcemap upload plugin
-    // Uploads sourcemaps to both staging and prod Sentry projects so that
-    // error stack traces are readable in both environments.
     ...(SENTRY_UPLOAD_ENABLED
       ? [
           {
@@ -758,26 +679,11 @@ export default defineConfig({
   build: {
     minify: SHOULD_MINIFY,
     target: 'es2022',
-    // Use 'hidden' so sourcemaps are still generated (for Sentry upload) but the
-    // browser-facing `//# sourceMappingURL=` comment is NOT injected into the JS
-    // bundles. This kills the ~57k/3d `/assets/*.js.map` 404 noise in prod
-    // (the .map files aren't served) without losing Sentry symbolication. See FE-1405.
-    // A coverage build serves its own .map files and needs the comment back:
-    // monocart maps V8 coverage to src/** only by following it.
     sourcemap: GENERATE_SOURCEMAP && (COLLECT_COVERAGE || 'hidden'),
-    // Exclude heavy optional vendor chunks from initial module preload
-    // These chunks are only needed when their features are used (3D, terminal, etc.)
     modulePreload: {
       resolveDependencies: (_filename, deps, { hostType }) => {
-        // Only filter for HTML entry points, not for dynamic imports
         if (hostType !== 'html') return deps
 
-        // Exclude heavy vendor chunks that should be lazy-loaded
-        // - vendor-three: 3D preview (Load3D nodes)
-        // - vendor-xterm: Terminal emulator (logs panel)
-        // - vendor-tiptap: Rich text editor (markdown widgets)
-        // - vendor-chart: Chart.js (stats/monitoring)
-        // - vendor-yjs: CRDT library (layout store, loaded on first graph)
         const lazyVendors = [
           'vendor-three',
           'vendor-xterm',
@@ -818,7 +724,6 @@ export default defineConfig({
         ...assetCacheBustNames(),
         codeSplitting: {
           groups: [
-            // Framework core - highest priority, very stable
             {
               name: 'vendor-vue-core',
               test: /[\\/]node_modules[\\/](vue|@vue|pinia|vue-router)[\\/]/,
@@ -841,14 +746,12 @@ export default defineConfig({
               priority: 15
             },
 
-            // UI component libraries
             {
               name: 'vendor-reka-ui',
               test: /[\\/]node_modules[\\/]reka-ui[\\/]/,
               priority: 15
             },
 
-            // Heavy optional features
             {
               name: 'vendor-three',
               test: /[\\/]node_modules[\\/](three|@sparkjsdev)[\\/]/,
@@ -880,7 +783,6 @@ export default defineConfig({
               priority: 15
             },
 
-            // Utilities and validation
             {
               name: 'vendor-vueuse',
               test: /[\\/]node_modules[\\/]@vueuse[\\/]/,
@@ -971,19 +873,12 @@ export default defineConfig({
     environmentOptions: {
       happyDOM: {
         settings: {
-          // Stop happy-dom fetching real subresources. An <iframe src> or
-          // <link rel=stylesheet> pointing at a remote host issues a request
-          // that outlives the test; happy-dom aborts it during teardown and
-          // the resulting error is reported against whichever file is running
-          // then. Unit tests should never depend on the network.
           disableIframePageLoading: true,
           disableCSSFileLoading: true,
           disableJavaScriptFileLoading: true
         }
       }
     },
-    // Pin the timezone so date-formatting assertions are deterministic
-    // regardless of the contributor's local timezone (CI runs in UTC).
     env: { TZ: 'UTC' },
     retry: process.env.CI ? 2 : 0,
     projects: [

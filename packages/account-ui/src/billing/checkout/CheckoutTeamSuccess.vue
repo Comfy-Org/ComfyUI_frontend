@@ -66,11 +66,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The success step with the team invite the cloud app shows after a
- * multi-seat subscribe: emails in, one invite per address through the
- * workspace invite commands, and a confirmation that replaces the field.
- */
 import { computed, nextTick, ref, watch } from 'vue'
 
 import type {
@@ -112,25 +107,20 @@ const {
   previewData?: SubscriptionPreview | null
   billingCycle?: CheckoutBillingCycle
   darkSurface?: boolean
-  /** The workspace's seat cap (0 means uncapped); null until status loads. */
   maxSeats: number | null
   occupiedSeats: number | null
   invites: WorkspaceInviteCommands
-  /** The host names a plan it did not quote here in the `plan` slot. */
   planReplaced?: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
-  /** Some invites were sent; the seat count the host shows is now stale. */
   invited: [emails: string[]]
-  /** The detail for the host's error toast. */
   invitesFailed: [detail: string]
 }>()
 
 const emails = ref<string[]>([])
 const invitedEmails = ref<string[]>([])
-/** Sent across attempts; shown once a batch goes through without failures. */
 const sentEmails: string[] = []
 const pendingInvites = ref<readonly WorkspaceInvite[]>([])
 const sending = ref(false)
@@ -138,8 +128,6 @@ const invitedMessage = ref<HTMLElement>()
 
 const showInviteBlock = computed(() => maxSeats === 0 || (maxSeats ?? 0) > 1)
 
-// Read once the workspace turns out to be multi-seat, as the app's form reads
-// them on mount.
 let pendingInvitesRequest: Promise<void> | undefined
 watch(
   showInviteBlock,

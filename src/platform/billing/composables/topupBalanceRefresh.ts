@@ -1,19 +1,7 @@
-/**
- * A Stripe credit top-up completes in a separate tab, and the balance only
- * changes once Stripe's webhook reaches comfy-api. Nothing re-reads the balance
- * when the user comes back, so the app keeps showing the pre-purchase amount
- * until a manual reload.
- *
- * Re-fetch when the app tab becomes visible again, retrying on a short schedule
- * because the webhook usually lands a beat after the redirect. Gaps between
- * attempts, so the run spans ~37s.
- */
 const RETRY_GAPS_MS = [0, 2_000, 5_000, 10_000, 20_000]
 
-/** Drop the watch if the user never returns, rather than leaking listeners. */
 const WATCH_LIFETIME_MS = 15 * 60_000
 
-/** Full retry schedules a returning user can trigger; later returns get a single fetch. */
 const MAX_SCHEDULED_RUNS = 5
 
 let stopActiveWatch: (() => void) | null = null
@@ -23,11 +11,6 @@ interface TopupBalanceSource {
   fetch: () => Promise<number | null>
 }
 
-/**
- * Watch for the user returning from a Stripe top-up and refresh the balance.
- * Safe to call repeatedly: a new call replaces any watch still pending.
- * Returns a function that stops the watch.
- */
 export function watchForTopupBalanceUpdate({
   source,
   onBalanceIncreased

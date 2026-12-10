@@ -138,7 +138,6 @@ describe('parseIsoDateSafe', () => {
 
 describe('dateKey', () => {
   it('returns YYYY-MM-DD for a given timestamp', () => {
-    // 2024-03-15 in UTC
     const ts = new Date(2024, 2, 15, 10, 30).getTime()
     expect(dateKey(ts)).toBe('2024-03-15')
   })

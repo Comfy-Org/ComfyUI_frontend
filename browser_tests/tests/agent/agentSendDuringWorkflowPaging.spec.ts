@@ -5,7 +5,6 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 
 const PROMPT = 'Describe this workflow'
 
-// PM-2743: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24868
 sendDuringPagingTest(
   'keeps the reply on the saved tab when workflow paging finishes before the deadline',
   { tag: ['@cloud', '@agent'] },

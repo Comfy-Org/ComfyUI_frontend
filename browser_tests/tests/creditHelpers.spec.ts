@@ -93,8 +93,6 @@ testWithMockedObjectInfo.describe(
           .first()
         await expect(result).toBeVisible()
 
-        // In search results with showDescription=true, the credits icon is shown
-        // (not the pricing badge). Verify the API node indicator is present.
         const apiIndicator = result.locator('i[class*="lucide--coins"]')
         await expect(apiIndicator).toBeVisible()
       }

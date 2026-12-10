@@ -52,7 +52,6 @@ function toastOpenError(cause: unknown): void {
   useToast().error(message)
 }
 
-/** Switches to the destination project if needed and opens the copied workflow. */
 export async function openCopiedWorkflow(
   projectId: string,
   copied: WorkflowResponse,

@@ -112,10 +112,6 @@ const catalog: WidgetCatalog = {
   }
 }
 
-// The z-image-turbo-shaped template: a CLIP source, a text-encode node
-// carrying the prompt, and a sampler carrying the seed -- three nodes, same
-// shape every time `insertOp` mints it, exactly like the same template
-// inserted twice in the report.
 function templateWorkflow(): Extract<
   Op,
   { op: 'insert_workflow' }
@@ -174,14 +170,6 @@ function insertWorkflowOp(
   }
 }
 
-/**
- * Applies one `insert_workflow` op directly to the host's real document (the
- * agent's own broadcast, never a client `doc_ops` batch) and returns the
- * resulting `doc_update` frame. `HostDoc.applyWire` is used only for its
- * looser `WireOpEnvelope[]` parameter typing -- the `doc_ops_result` half of
- * its return is discarded, since a client that never sent this op as
- * `doc_ops` would never receive one for it.
- */
 function applyInsertWorkflow(host: HostDoc, opId: string) {
   const { update, outcomes } = host.applyWire([insertWorkflowOp(opId)])
   if (update === null || outcomes[0]?.outcome !== 'applied')
@@ -194,9 +182,7 @@ interface DuplicateInsertHandles {
   host: HostDoc
   socket: WebSocketRoute
   outboundFrames: string[]
-  /** The `KSampler`-type node id materialized by the FIRST insert. */
   copyANodeId: string
-  /** The `KSampler`-type node id materialized by the SECOND insert. */
   copyBNodeId: string
 }
 
@@ -393,9 +379,6 @@ test.describe(
       const { host, seedInput, copyBNodeId } =
         await driveThroughRejectedWidgetEdit(page, getAgentSocket)
 
-      // The refused register is put back from the document, so the widget
-      // the human is looking at and the document a subsequent run would read
-      // from agree again.
       await expect(seedInput).toHaveValue(String(SEED_VALUE))
 
       const projected = host.projection()
@@ -406,10 +389,6 @@ test.describe(
         expect.arrayContaining([SEED_VALUE])
       )
 
-      // `toastErrors` is not filtered on `:visible` (only `visibleToasts` is)
-      // and `toContainText` passes on any node in the collection, so either
-      // alone would accept a message the user never sees. Filter to the text
-      // and require it on screen.
       const rejectionToast = toast.toastErrors.filter({
         hasText: 'Widget edit was rejected and was not saved'
       })

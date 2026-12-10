@@ -82,12 +82,7 @@ export default defineConfig({
   parser: {
     filters: {
       operations: {
-        exclude: [
-          // Webhooks are server-to-server, not called by frontend
-          '/\\/api\\/webhooks\\//',
-          // Internal analytics endpoint
-          '/\\/api\\/internal\\//'
-        ]
+        exclude: ['/\\/api\\/webhooks\\//', '/\\/api\\/internal\\//']
       }
     }
   },

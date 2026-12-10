@@ -4,7 +4,6 @@ type RequiredInputs = NonNullable<
   NonNullable<ComfyNodeDef['input']>['required']
 >
 
-/** Stable core-node subset for recorded agent replay on variable cloud catalogs. */
 export const agentReplayNodeDefs: Record<string, ComfyNodeDef> = {
   CheckpointLoaderSimple: node(
     'CheckpointLoaderSimple',

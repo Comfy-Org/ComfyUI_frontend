@@ -17,9 +17,6 @@ export class NodeTemplatesHelper {
     this.manageDialog = new NodeTemplatesManageDialog(comfyPage.page)
   }
 
-  /**
-   * Delete the per-user template store server-side.
-   */
   async reset(): Promise<void> {
     await this.userData.delete(TEMPLATES_FILE)
   }
@@ -36,9 +33,6 @@ export class NodeTemplatesHelper {
     )
   }
 
-  /**
-   * Title of the node linked into each connected input of the node titled `title`.
-   */
   linkedInputOrigins(title: string): Promise<Record<string, string>> {
     return this.comfyPage.page.evaluate((title) => {
       const graph = window.app!.graph

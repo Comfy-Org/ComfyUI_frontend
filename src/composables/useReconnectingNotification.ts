@@ -8,7 +8,6 @@ import { createToastId } from '@/types/toastId'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 const RECONNECT_TOAST_DELAY_MS = 2000
-// Backgrounded-tab timer throttling can let disconnect and reconnect both fire right as the tab regains focus, racing past RECONNECT_TOAST_DELAY_MS, so use a longer delay during the grace window below.
 const VISIBILITY_REGAINED_TOAST_DELAY_MS = 5000
 const VISIBILITY_REGAINED_GRACE_MS = 10000
 

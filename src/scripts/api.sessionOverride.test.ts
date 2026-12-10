@@ -20,12 +20,6 @@ vi.mock<unknown>(import('@/platform/auth/firebaseIdentity'), () => ({
   }
 }))
 
-/**
- * Every call here happens at plain module scope — no component, no `setup()`,
- * no active Vue instance — which is how `api.getServerFeature` is reached from
- * stores and utilities. Identity is stubbed at the identity module, so what
- * these cases pin is the precedence and gating logic, not Firebase itself.
- */
 describe('api.getServerFeature session override outside component setup', () => {
   beforeEach(() => {
     mockDistribution.isCloud = true

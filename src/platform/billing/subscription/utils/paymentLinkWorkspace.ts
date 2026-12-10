@@ -15,8 +15,6 @@ function requestedWorkspace(value: LocationQueryRaw[string]): string {
   return values.map((entry) => entry ?? '').join(',') || ','
 }
 
-/** Remembers the workspace a payment link names, so it outlives the loaders
- * that strip `workspace` and the reload a workspace switch triggers. */
 export function rememberPaymentLinkWorkspace(query: LocationQueryRaw): void {
   if (!('workspace' in query)) return
   if (!PAYMENT_PARAMS.some((param) => param in query)) return
@@ -27,7 +25,6 @@ export function rememberPaymentLinkWorkspace(query: LocationQueryRaw): void {
   )
 }
 
-/** Whether a remembered payment link names a workspace other than the active one. */
 export function isPaymentLinkWorkspaceRefused(
   activeWorkspaceId: string | undefined
 ): boolean {

@@ -1,11 +1,3 @@
-/**
- * @fileoverview Jobs API Fetchers
- * @module platform/remote/comfyui/jobs/fetchJobs
- *
- * Unified jobs API fetcher for history, queue, and job details.
- * All distributions use the /jobs endpoint.
- */
-
 import type { JobId } from '@comfyorg/api-client/executionTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -48,10 +40,6 @@ export interface FetchHistoryPageResult {
   hasMore: boolean
 }
 
-/**
- * Fetches raw jobs from /jobs endpoint
- * @internal
- */
 async function fetchJobsRaw(
   fetchApi: (url: string) => Promise<Response>,
   statuses: JobStatus[],
@@ -82,13 +70,8 @@ async function fetchJobsRaw(
   }
 }
 
-// Large offset to ensure running/pending jobs sort above history
 const QUEUE_PRIORITY_BASE = 1_000_000
 
-/**
- * Assigns synthetic priority to jobs.
- * Only assigns if job doesn't already have a server-provided priority.
- */
 function assignPriority(
   jobs: RawJobListItem[],
   basePriority: number
@@ -99,10 +82,6 @@ function assignPriority(
   }))
 }
 
-/**
- * Fetches history (terminal state jobs: completed, failed, cancelled)
- * Assigns synthetic priority starting from total (lower than queue jobs).
- */
 export async function fetchHistory(
   fetchApi: (url: string) => Promise<Response>,
   maxItems: number = 200,
@@ -113,9 +92,6 @@ export async function fetchHistory(
   return jobs
 }
 
-/**
- * Fetches one page of history with server-provided pagination metadata.
- */
 export async function fetchHistoryPage(
   fetchApi: (url: string) => Promise<Response>,
   maxItems: number = 200,
@@ -139,10 +115,6 @@ export async function fetchHistoryPage(
   }
 }
 
-/**
- * Fetches queue (in_progress + pending jobs)
- * Pending jobs get highest priority, then running jobs.
- */
 export async function fetchQueue(
   fetchApi: (url: string) => Promise<Response>,
   options?: FetchJobsOptions
@@ -158,8 +130,6 @@ export async function fetchQueue(
   const running = jobs.filter((j) => j.status === 'in_progress')
   const pending = jobs.filter((j) => j.status === 'pending')
 
-  // Pending gets highest priority, then running
-  // Both are above any history job due to QUEUE_PRIORITY_BASE
   return {
     Running: assignPriority(running, QUEUE_PRIORITY_BASE + running.length),
     Pending: assignPriority(
@@ -169,7 +139,6 @@ export async function fetchQueue(
   }
 }
 
-/** Fetches jobs held by a hard budget cap; rejects when the read fails. */
 export async function fetchHeldJobs(
   fetchApi: (url: string) => Promise<Response>
 ): Promise<JobListItem[]> {
@@ -179,9 +148,6 @@ export async function fetchHeldJobs(
   return assignPriority(jobs, QUEUE_PRIORITY_BASE)
 }
 
-/**
- * Fetches full job details from /jobs/{job_id}
- */
 export async function fetchJobDetail(
   fetchApi: (url: string, init?: RequestInit) => Promise<Response>,
   jobId: JobId,
@@ -205,21 +171,9 @@ export async function fetchJobDetail(
   }
 }
 
-// Server caps the page size at 500; a single job's outputs fit well within a
-// few pages, so this bound also guards against a runaway pagination loop.
 const JOB_ASSETS_PAGE_SIZE = 500
 const JOB_ASSETS_MAX_PAGES = 20
 
-/**
- * Fetches all output assets for a job from GET /api/jobs/{job_id}/assets,
- * paginating internally. Each asset carries a real asset id plus per-output
- * node context (node_id, output_key, output_index) resolved server-side by
- * content hash. Degrades to whatever was accumulated on any failure (e.g. the
- * endpoint is unavailable on non-cloud distributions) so callers can still
- * render; `complete` is false whenever pages are known to be missing, so a
- * truncated list is distinguishable from a full one and callers can decline to
- * cache it.
- */
 export async function fetchJobAssets(
   fetchApi: (url: string) => Promise<Response>,
   jobId: JobId

@@ -11,20 +11,6 @@ import {
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
 
-/**
- * One-time legacy normalizer for workflows saved with Vue-scaled coordinates.
- *
- * Detects workflows saved in the old Vue coordinate space (where positions
- * were mutated by 1.2x at runtime) and normalizes them back to canonical
- * LiteGraph coordinates. Runs once per graph, then marks it as normalized.
- *
- * After normalization, rendering applies the 1.2x scale visually via CSS
- * transforms rather than mutating persisted geometry.
- *
- * @param rendererVersion - Override for the renderer version check. When
- *   graph metadata is missing, this value is used as a fallback.
- * @param targetGraph - The graph to normalize.
- */
 export function ensureCorrectLayoutScale(
   rendererVersion: LGraphExtra['workflowRendererVersion'],
   graph: LGraph

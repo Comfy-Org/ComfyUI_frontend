@@ -33,9 +33,6 @@ interface AgentWorkflowContextOptions {
   crdtStatus: () => WorkflowContextCrdtStatus
 }
 
-/**
- * Resolves the workflow an Agent turn targets and the context sent with it.
- */
 export function useAgentWorkflowContext({
   resolver,
   boundWorkflowId,

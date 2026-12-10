@@ -24,7 +24,6 @@ describe('useCustomerEventsService', () => {
 
   beforeEach(() => {
     mockI18n.d.mockImplementation((date, options) => {
-      // Mock i18n date formatting
       if (options?.month === 'short') {
         return date.toLocaleString('en-US', {
           month: 'short',
@@ -345,7 +344,7 @@ describe('useCustomerEventsService', () => {
       const dateString = '2024-01-01T10:00:00Z'
       const result = service.formatJsonValue(dateString)
       expect(typeof result).toBe('string')
-      expect(result).not.toBe(dateString) // Should be formatted
+      expect(result).not.toBe(dateString)
     })
   })
 

@@ -283,8 +283,6 @@ useDismissableOverlay({
   dismissOnScroll: true
 })
 
-// Determine if delete button should be shown
-// Hide delete button when in input tab and not in cloud (OSS mode - files are from local folders)
 const shouldShowDeleteButton = computed(
   () => activeTab.value !== 'input' || flags.assetDeletionEnabled
 )
@@ -309,7 +307,6 @@ const isNonDefaultProject = computed(
 )
 let openAssetRequestId = 0
 
-// Asset selection
 const {
   isSelected,
   selectedIds,
@@ -376,7 +373,6 @@ const {
   { immediate: false, resetOnExecute: true }
 )
 
-// Base assets before search filtering
 const baseAssets = computed(() => {
   if (isInFolderView.value) {
     return folderAssets.value
@@ -384,7 +380,6 @@ const baseAssets = computed(() => {
   return mediaAssets.value
 })
 
-// Use media asset filtering composable
 const { searchQuery, sortBy, dateFilter, mediaTypeFilters, filteredAssets } =
   useMediaAssetFiltering(baseAssets)
 
@@ -457,8 +452,6 @@ const showEmptyState = computed(
 )
 
 watch(visibleAssets, (newAssets) => {
-  // Alternative: keep hidden selections and surface them in UI; for now prune
-  // so selection stays consistent with what this view can act on.
   reconcileSelection(newAssets)
   if (currentGalleryAssetId.value && galleryActiveIndex.value !== -1) {
     const newIndex = previewableVisibleAssets.value.findIndex(
@@ -502,9 +495,7 @@ watch(
   activeTab,
   () => {
     clearSelection()
-    // Clear search when switching tabs
     searchQuery.value = ''
-    // Reset pagination state when tab changes
     void refreshAssets()
   },
   { immediate: true }

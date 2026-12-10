@@ -515,9 +515,6 @@ export function createWebGLCompositor(): Compositor {
         premultipliedAlpha: false,
         preserveDrawingBuffer: true
       }
-      // Same call either way, but made per concrete type: through the union,
-      // TypeScript 6 resolves getContext to the generic string overload and
-      // loses the WebGL2RenderingContext return type.
       const ctx =
         c instanceof OffscreenCanvas
           ? c.getContext('webgl2', attributes)

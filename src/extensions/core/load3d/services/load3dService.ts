@@ -1,10 +1,3 @@
-/**
- * Load3D Service - provides access to Load3D instances
- *
- * This service uses lazy imports to avoid pulling THREE.js into the main bundle.
- * The nodeToLoad3dMap is accessed lazily - it will only be available after
- * the load3d extension has been loaded.
- */
 import { toRaw } from 'vue'
 
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
@@ -23,8 +16,6 @@ import type {
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-// Type for the useLoad3dViewer composable function
-// Using explicit type to avoid import() type annotations (lint rule)
 type UseLoad3dViewerFn = (node?: LGraphNode) => {
   backgroundColor: { value: string }
   showGrid: { value: boolean }
@@ -67,10 +58,8 @@ type UseLoad3dViewerFn = (node?: LGraphNode) => {
   handleSeek: (progress: number) => void
 }
 
-// Cache for lazy-loaded modules
 let cachedUseLoad3dViewer: UseLoad3dViewerFn | null = null
 
-// Async loader for nodeToLoad3dMap - also caches for sync access
 async function loadNodeToLoad3dMap(): Promise<Map<LGraphNode, Load3d>> {
   const cached = getNodeToLoad3dMapSync()
   if (cached) return cached
@@ -88,7 +77,6 @@ async function loadUseLoad3dViewer() {
   return cachedUseLoad3dViewer
 }
 
-// Type definitions for Load3D node
 interface Load3DNode extends LGraphNode {
   syncLoad3dConfig?: () => void
 }
@@ -107,10 +95,6 @@ class Load3dService {
     return Load3dService.instance
   }
 
-  /**
-   * Get Load3d instance for a node (synchronous).
-   * Returns null if the load3d module hasn't been loaded yet.
-   */
   getLoad3d(node: LGraphNode): Load3d | null {
     const rawNode = toRaw(node)
     const map = getNodeToLoad3dMapSync()
@@ -118,9 +102,6 @@ class Load3dService {
     return map.get(rawNode) || null
   }
 
-  /**
-   * Get Load3d instance for a node (async, loads module if needed).
-   */
   async getLoad3dAsync(node: LGraphNode): Promise<Load3d | null> {
     const rawNode = toRaw(node)
     const map = await loadNodeToLoad3dMap()
@@ -135,10 +116,6 @@ class Load3dService {
     }
   }
 
-  /**
-   * Get or create viewer (async, loads module if needed).
-   * Use this for initial viewer creation.
-   */
   async getOrCreateViewer(node: LGraphNode) {
     const nodeId = node.id
     if (!viewerInstances.has(nodeId)) {
@@ -149,11 +126,6 @@ class Load3dService {
     return viewerInstances.get(nodeId)
   }
 
-  /**
-   * Get or create viewer (sync version).
-   * Only works after useLoad3dViewer has been loaded.
-   * Returns null if module not yet loaded - use async version instead.
-   */
   getOrCreateViewerSync<T extends UseLoad3dViewerFn>(
     node: LGraphNode,
     useLoad3dViewer: T
@@ -184,7 +156,6 @@ class Load3dService {
     if (viewer.needApplyChanges.value) {
       await viewer.applyChanges()
 
-      // Sync configuration back to the node's UI
       const load3DNode = node as Load3DNode
       if (load3DNode.syncLoad3dConfig) {
         load3DNode.syncLoad3dConfig()

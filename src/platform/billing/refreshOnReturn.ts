@@ -1,7 +1,3 @@
-/**
- * Runs `refresh` with each return to this tab, plus one for a return that lands
- * mid-refresh. The returned function disarms it and drops that queued one.
- */
 export function registerRefreshOnReturn(
   refresh: (returned: Event) => Promise<unknown>
 ): () => void {

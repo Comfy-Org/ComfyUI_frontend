@@ -130,7 +130,6 @@ type VersionOption = {
   label: string
 }
 
-// Enum values for runtime use
 const SelectedVersionValues = {
   LATEST: 'latest' as SelectedVersion,
   NIGHTLY: 'nightly' as SelectedVersion
@@ -179,7 +178,6 @@ onMounted(() => {
   const initialVersion =
     getInitialSelectedVersion() ?? SelectedVersionValues.LATEST
   selectedVersion.value =
-    // Use NIGHTLY when version is a Git hash
     validSemver(initialVersion) ||
     initialVersion === SelectedVersionValues.LATEST
       ? initialVersion
@@ -189,15 +187,12 @@ onMounted(() => {
 const getInitialSelectedVersion = () => {
   if (!nodePack.id) return
 
-  // If unclaimed, set selected version to nightly
   if (nodePack.publisher?.name === 'Unclaimed')
     return SelectedVersionValues.NIGHTLY
 
-  // If node pack is installed, set selected version to the installed version
   if (managerStore.isPackInstalled(nodePack.id))
     return managerStore.getInstalledPackVersion(nodePack.id)
 
-  // If node pack is not installed, set selected version to latest
   return !nodePack.latest_version && nodePack.repository
     ? SelectedVersionValues.NIGHTLY
     : SelectedVersionValues.LATEST
@@ -330,7 +325,6 @@ const getVersionData = (version: string) => {
     ? (nodePack.latest_version ?? nodePack)
     : nodePack
 }
-// Main function to get version compatibility info
 const getVersionCompatibility = (version: string) => {
   const versionData = getVersionData(version)
   const compatibility = checkNodeCompatibility(versionData)

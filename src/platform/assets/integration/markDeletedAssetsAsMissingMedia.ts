@@ -9,7 +9,6 @@ import {
   findNodesReferencingValues
 } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
 
-/** Flags active media widgets referencing deleted assets as missing. */
 export function markDeletedAssetsAsMissingMedia(
   rootGraph: LGraph,
   deletedValues: ReadonlySet<string>

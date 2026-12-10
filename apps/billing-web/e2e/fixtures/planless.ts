@@ -3,10 +3,6 @@ import type { Page } from '@playwright/test'
 import { PLATFORM_ORIGIN } from './env'
 import { entryPath, expect } from './test'
 
-/**
- * Opens a checkout link that names no plan and expects it to leave for
- * `destination` at once, with no sign-in page shown and no session minted.
- */
 export async function expectPlanlessLinkToLeaveFor(
   tab: Page,
   link: Record<string, string>,
@@ -30,7 +26,6 @@ export async function expectPlanlessLinkToLeaveFor(
   expect(mints, 'a link that goes back mints no session').toEqual([])
 }
 
-/** Platform's Plans page, in the link's workspace: where a plan is picked. */
 export async function expectStraightToPlatformPlans(
   tab: Page,
   workspace: string

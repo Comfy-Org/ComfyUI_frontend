@@ -2,11 +2,6 @@ import type { CoachStep, EntryPath } from './onboardingTours'
 
 export const IDLE = { phase: 'idle' } as const
 
-/**
- * One activation of a tour. The same tour can start, lose its trigger and start
- * again, so its name cannot tell a reply meant for this run apart from one that
- * outlived the run before it.
- */
 export type RunId = number & { readonly __brand: 'RunId' }
 
 export type TourState =
@@ -49,7 +44,6 @@ export function isRunning(state: TourState): state is RunningState {
   )
 }
 
-/** `fromIdx === null` means nothing is on screen yet, so nothing to travel. */
 export function shownIdx(state: TourState): number | null {
   if (state.phase === 'showing') return state.idx
   if (state.phase === 'entering')
@@ -58,7 +52,6 @@ export function shownIdx(state: TourState): number | null {
   return null
 }
 
-/** Events answering an `await` name their run, so a late reply can be refused. */
 export type TourEvent =
   | { type: 'committed'; tour: EntryPath; run: RunId }
   | { type: 'released'; run: RunId }

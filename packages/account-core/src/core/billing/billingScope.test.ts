@@ -73,7 +73,6 @@ function fakeSession(initial: SessionSnapshot) {
   }
 }
 
-/** A scope source a host with no session client would supply. */
 function fakeScopeSource(initial: BillingScope | undefined) {
   let scope = initial
   const listeners = new Set<() => void>()

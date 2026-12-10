@@ -22,7 +22,6 @@ import {
   overlappingNodePairs
 } from '@e2e/fixtures/utils/nodeLayoutGeometry'
 
-// A recording whose second turn wires two nodes; the first turn only adds.
 const WIRING_CASE = 'agent-rec-two-turn-dependent-edit'
 const WIDGET_CASE = 'agent-rec-set-widget-existing'
 const LOAD_IMAGE_LAYOUT_CASE = 'repro/agent-load-image-layout'
@@ -78,9 +77,6 @@ test.describe(
   }
 )
 
-// Synthesized (not a cloud capture, see the fixture's `source.note`), so it
-// lives under conversations/repro/ rather than conversations/ and is
-// deliberately absent from listRecordedConversations() below.
 const ASSET_GRID_CASE = 'repro/pm-1135-asset-grid-fragmentation'
 
 test.describe(
@@ -338,10 +334,6 @@ test.describe(
   'MiniMax-style autogrow reload',
   { tag: ['@agent', '@cloud', '@vue-nodes'] },
   () => {
-    // The reference node is not in the recorded core subset, so its definition
-    // is served through the conversation fixture's own /object_info payload.
-    // Routing it separately is shadowed by that route and the node lands
-    // unregistered, which silently disarms this regression.
     test.use({
       conversationCase: WIRING_CASE,
       extraNodeDefs: {
@@ -349,8 +341,6 @@ test.describe(
       }
     })
 
-    // PM-993: the saved document addresses inputs by index, so growing the
-    // next reference image on reopen used to re-target every wire below it.
     test('keeps widget links after a reference input grows', async ({
       agentConversation,
       page

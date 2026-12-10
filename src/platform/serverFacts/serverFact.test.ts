@@ -19,19 +19,19 @@ describe('ServerFact', () => {
   it('rejects a recombined fact at a gate typed as the fact', () => {
     const { invite, manage, local, cloud } = gateInputs(true, false)
 
-    // @ts-expect-error a local flag or-ed in can grant the fact
+    // @ts-expect-error
     const orLocal: InviteGate = invite || local
-    // @ts-expect-error another fact and-ed in decides the gate too
+    // @ts-expect-error
     const andFact: InviteGate = invite && manage
-    // @ts-expect-error the build chooses the provider, not the answer
+    // @ts-expect-error
     const byBuild: InviteGate = cloud ? invite : local
-    // @ts-expect-error narrowing goes through narrowServerFact
+    // @ts-expect-error
     const andLocal: InviteGate = invite && !local
-    // @ts-expect-error a negated fact is a different question
+    // @ts-expect-error
     const negated: InviteGate = !invite
-    // @ts-expect-error a plain boolean is not a fact
+    // @ts-expect-error
     const plain: InviteGate = local
-    // @ts-expect-error another field cannot answer this gate
+    // @ts-expect-error
     const otherField: InviteGate = manage
 
     expect([orLocal, andFact, byBuild, andLocal, negated, plain]).toEqual([
@@ -66,7 +66,7 @@ describe('ServerFact', () => {
     const bridged: InviteGate = pendingServerFact('BE-123', local && cloud)
     const unplaced = pendingServerFact('BE-123', local)
 
-    // @ts-expect-error a bridge with no gate cannot later fill one
+    // @ts-expect-error
     const late: InviteGate = unplaced
 
     expect(bridged).toBe(true)

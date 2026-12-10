@@ -54,7 +54,6 @@ function argsWithApp(
 
 const graphLoadHookOrigin = Symbol('graphLoadHookOrigin')
 
-/** True when this `handleFile` call came through a graph-load hook's app. */
 export function isGraphLoadHookOrigin(options: unknown): boolean {
   return (
     typeof options === 'object' &&
@@ -162,10 +161,6 @@ export const useExtensionService = () => {
     toastErrorHandler
   } = useErrorHandling()
 
-  /**
-   * Register an extension with the app.
-   * @returns A disposer that stops the extension's auth hooks and unregisters it.
-   */
   const registerExtension = (extension: ComfyExtension) => {
     if (extensionStore.isHoldingCustomNodes) {
       extensionStore.holdCustomNode(extension)
@@ -174,7 +169,6 @@ export const useExtensionService = () => {
     return registerExtensionNow(extension)
   }
 
-  /** Registers an extension even while new ones are held. */
   const registerExtensionNow = (extension: ComfyExtension) => {
     extensionStore.registerExtension(extension)
 
@@ -295,12 +289,6 @@ export const useExtensionService = () => {
 
   type ComfyExtensionParamsWithoutApp<T extends KnownExtensionMethods> =
     RemoveLastAppParam<ComfyExtensionMethod<T>>
-  /**
-   * Invoke an extension callback
-   * @param {keyof ComfyExtension} method The extension callback to execute
-   * @param  {unknown[]} args Any arguments to pass to the callback
-   * @returns
-   */
   const invokeExtensions = <T extends KnownExtensionMethods>(
     method: T,
     ...args: Parameters<ComfyExtensionParamsWithoutApp<T>>
@@ -387,7 +375,6 @@ export const useExtensionService = () => {
     }
   }
 
-  /** Runs every `nodeCreated` hook for a node now; rejection handlers attach in one batch once the current synchronous work returns. */
   const invokeNodeCreated = (node: LGraphNode) => {
     const app = useApp()
     for (const ext of extensionStore.enabledExtensions) {
@@ -407,7 +394,6 @@ export const useExtensionService = () => {
     }
   }
 
-  /** Runs one startup step on the given extensions only, in order; returns the ones that threw. */
   const invokeStartupHook = async <T extends StartupHook>(
     extensions: ComfyExtension[],
     method: T,

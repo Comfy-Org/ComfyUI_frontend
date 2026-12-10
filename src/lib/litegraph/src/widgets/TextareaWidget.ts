@@ -2,10 +2,7 @@ import type { ITextareaWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 
-/**
- * Widget for multi-line text input.
- * This widget only has a Vue implementation.
- */
+/** This widget only has a Vue implementation. */
 export class TextareaWidget
   extends BaseWidget<ITextareaWidget>
   implements ITextareaWidget
@@ -14,7 +11,5 @@ export class TextareaWidget
     this.drawVueOnlyWarning(ctx, options, 'Textarea')
   }
 
-  onClick(_options: WidgetEventOptions): void {
-    // This widget only has a Vue implementation
-  }
+  onClick(_options: WidgetEventOptions): void {}
 }

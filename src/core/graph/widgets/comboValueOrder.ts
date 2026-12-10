@@ -1,10 +1,5 @@
 const FILENAME = /\.[a-z][a-z0-9]{0,15}$/i
 
-/**
- * Case-insensitively sorts a server-sorted file list, keeping entries that are
- * not filenames before or after it, such as `None` or `pixel_space`, in place.
- * Other lists keep their order.
- */
 export function sortFilenamesCaseInsensitive<T>(
   values: readonly T[],
   name: (value: T) => string = String

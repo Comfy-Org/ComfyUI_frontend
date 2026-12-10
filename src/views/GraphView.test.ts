@@ -182,7 +182,6 @@ vi.mock<unknown>(import('@/platform/keybindings/keybindingService'), () => ({
   })
 }))
 
-// Module-mock heavy child components so we don't pay their import cost.
 const stubModule = { default: { template: '<div />' } }
 vi.mock<unknown>(
   import('@/components/actionbar/PartnerNodesEducationCard.vue'),
@@ -245,11 +244,6 @@ vi.mock<unknown>(
   () => stubModule
 )
 
-// Imported at module scope, not inside the test. `vi.mock` is hoisted above
-// every import, so the stubs above still apply — but compiling GraphView.vue
-// and its import graph costs seconds, and awaited inside a test body that is
-// billed against the 5 s test timeout. That is what failed this test under a
-// loaded worker pool while it passed in isolation (#14666).
 const { default: GraphView } = await import('./GraphView.vue')
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })

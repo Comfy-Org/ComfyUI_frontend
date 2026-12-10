@@ -6,17 +6,6 @@ import { SignInDialog } from '@e2e/fixtures/components/SignInDialog'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { localSignedOutFixture as test } from '@e2e/fixtures/localSignedOutFixture'
 
-/**
- * Live sign-in/sign-up/forgot-password through the local dialog
- * (`showSignInDialog()`), driven for real against a mocked Firebase REST
- * backend. `signInDialog.spec.ts` covers the dialog's structure without
- * authenticating; this file proves the actual credential round trip: submit
- * → Firebase call → the app observes the resulting signed-in state.
- *
- * Boots signed out via `localSignedOutFixture`, not the `@auth`-tagged
- * `comfyPageFixture`: that fixture's own boot sequence fires
- * `/api/workspaces` before a spec's `beforeEach` can register a mock for it.
- */
 test.describe('Sign In dialog — live auth', () => {
   test('signs in with email and password', async ({ comfyPage }) => {
     await comfyPage.cloudAuth.mockLiveEmailSignIn()

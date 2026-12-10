@@ -41,12 +41,6 @@ function routeMatches(route: FetchRoute, ...[input, init]: FetchArgs) {
   )
 }
 
-/**
- * Answers matching requests on the shared `fetch` mock from
- * `vitest.network.setup.ts`. Later routes are checked first; unmatched
- * requests fall through to earlier routes and finally to the network guard.
- * The handler runs per call, so each call can build a fresh `Response`.
- */
 export function respondToFetch(
   route: FetchRoute,
   handler: FetchHandler,
@@ -68,7 +62,6 @@ export function respondToFetch(
   })
 }
 
-/** The requests sent through the shared `fetch` mock, optionally filtered by route. */
 export function fetchRequests(route: FetchRoute = {}): FetchRequest[] {
   return vi
     .mocked(fetch)

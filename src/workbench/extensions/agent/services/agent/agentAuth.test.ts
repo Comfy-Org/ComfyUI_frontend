@@ -174,9 +174,6 @@ describe('hasAgentCredential', () => {
     expect(hasAgentCredential()).toBe(true)
   })
 
-  // Previously this returned true while the credential resolved to null, so the send
-  // path skipped ensureSignedIn and the turn left with no credential at all. The gate
-  // and the credential now agree: no credential means the user is asked to sign in.
   it('is false for a persisted key still validating, matching the credential', async () => {
     const finishValidation = validationPending()
     localStorage.setItem('comfy_api_key', 'comfyui-unvalidated')
@@ -393,10 +390,6 @@ describe('ensureSignedIn', () => {
     await expect(ensureSignedIn()).resolves.toBe(true)
   })
 
-  // The gate and the credential disagreed in both directions. `hasAgentCredential`
-  // accepted a readable header, and `ensureSignedIn` accepted the same one via
-  // `getUserAuthHeader`, so a key still validating skipped the dialog and then
-  // attached nothing: the turn went out with no credential at all.
   it('waits for a validating key and sends with it, without asking', async () => {
     const finishValidation = validationPending()
     localStorage.setItem('comfy_api_key', 'comfyui-validating')
@@ -410,15 +403,12 @@ describe('ensureSignedIn', () => {
       return answer
     })
     await new Promise((resolve) => setTimeout(resolve, 0))
-    // It must not answer from the readable-but-unvalidated header: that is the
-    // answer that skipped the dialog and then attached nothing.
     expect(settled).toBe(false)
 
     await finishValidation()
 
     await expect(pending).resolves.toBe(true)
     expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
-    // The credential the send path attaches is now the one the gate allowed.
     await expect(agentSettingsAuthHeader()).resolves.toEqual({
       'X-API-KEY': 'comfyui-validating'
     })
@@ -464,20 +454,13 @@ describe('ensureSignedIn', () => {
     const pending = ensureSignedIn()
     await keys.storeApiKey('comfyui-current')
 
-    // The test timeout is shorter than the gate's bound, so this only passes
-    // if the superseded request is abandoned.
     await expect(pending).resolves.toBe(true)
     expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
   })
 
-  // `whenValidated` waits on `createCustomer`, and nothing bounds that request:
-  // no signal, no timeout. Without a bound here a hung validation hangs the
-  // send forever, which is worse than the unauthenticated send this gate
-  // replaced, because the user gets no turn and no dialog either.
   it('asks the user to sign in rather than waiting forever on a hung validation', async () => {
     vi.useFakeTimers()
     try {
-      // Never resolves: the validation request is hung, not slow.
       vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
         new Promise(() => {})
       )
@@ -490,7 +473,6 @@ describe('ensureSignedIn', () => {
         return answer
       })
 
-      // Still waiting just before the bound expires.
       await vi.advanceTimersByTimeAsync(14_999)
       expect(settled).toBe(false)
       expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
@@ -498,7 +480,6 @@ describe('ensureSignedIn', () => {
       await vi.advanceTimersByTimeAsync(1)
 
       await expect(pending).resolves.toBe(false)
-      // It gave up on the key and asked, rather than accepting the raw header.
       expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
     } finally {
       vi.useRealTimers()

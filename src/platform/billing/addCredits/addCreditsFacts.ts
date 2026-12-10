@@ -14,7 +14,6 @@ interface PendingTopupOperation {
   readonly authenticationState: BillingAuthenticationState | null
 }
 
-/** The open top-up the dialog shows up front, from either rail's operation and the processing checkout read. */
 export function addCreditsPendingTopup(
   operation: PendingTopupOperation | null | undefined,
   processing: ProcessingTopupPayment | null
@@ -34,7 +33,6 @@ export function addCreditsPendingTopup(
     : { kind: 'processing', amountCents: processing.paymentAmountCents }
 }
 
-/** A checkout the app's rails threw for, back in the SDK's failure shape. */
 export function topupCheckoutFailure(
   error: unknown
 ): HostedTopupCheckoutFailure {
