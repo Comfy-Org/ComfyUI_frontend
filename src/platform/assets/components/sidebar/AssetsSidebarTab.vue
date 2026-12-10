@@ -235,7 +235,7 @@ const Load3dViewerContent = defineAsyncComponent(
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
-const { can } = useProjectPermissions()
+const { canModifyAsset } = useProjectPermissions()
 
 const { closable = true } = defineProps<{ closable?: boolean }>()
 
@@ -243,6 +243,8 @@ const emit = defineEmits<{ assetSelected: [asset: AssetItem] }>()
 
 const activeTab = ref<'input' | 'output'>('output')
 const folderJobId = ref<string | null>(null)
+const folderParentAssetId = ref<string | null>(null)
+const folderParentCanModify = ref<boolean | undefined>(undefined)
 const folderExecutionTime = ref<number | undefined>(undefined)
 const expectedFolderCount = ref(0)
 const isInFolderView = computed(() => folderJobId.value !== null)
@@ -286,10 +288,14 @@ useDismissableOverlay({
   dismissOnScroll: true
 })
 
+const canDeleteInCurrentTab = computed(
+  () => activeTab.value !== 'input' || flags.assetDeletionEnabled
+)
+
 const shouldShowDeleteButton = computed(
   () =>
-    (activeTab.value !== 'input' || flags.assetDeletionEnabled) &&
-    can('project.assets', 'write_own')
+    canDeleteInCurrentTab.value &&
+    selectedAssets.value.every((asset) => canModifyAsset(asset))
 )
 
 const toast = useToast()
@@ -379,10 +385,38 @@ const {
   { immediate: false, resetOnExecute: true }
 )
 
-// Base assets before search filtering
+const currentFolderCanModify = computed(() => {
+  if (!folderParentAssetId.value) return undefined
+  const liveParent = mediaAssets.value.find(
+    (item) => item.id === folderParentAssetId.value
+  )
+  if (liveParent) return liveParent.can_modify
+  return folderParentCanModify.value
+})
+
+watch(
+  () => {
+    if (!folderParentAssetId.value) return undefined
+    return mediaAssets.value.find(
+      (item) => item.id === folderParentAssetId.value
+    )
+  },
+  (liveParent) => {
+    if (liveParent) {
+      folderParentCanModify.value = liveParent.can_modify
+    }
+  },
+  { flush: 'sync' }
+)
+
 const baseAssets = computed(() => {
   if (isInFolderView.value) {
-    return folderAssets.value
+    const parentCanModify = currentFolderCanModify.value
+    if (typeof parentCanModify !== 'boolean') return folderAssets.value
+    return folderAssets.value.map((child) => {
+      if (typeof child.can_modify === 'boolean') return child
+      return { ...child, can_modify: parentCanModify }
+    })
   }
   return mediaAssets.value
 })
@@ -529,7 +563,8 @@ function handleAssetSelectionToggle(asset: AssetItem) {
 function canDeleteAsset(asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
   return (
-    shouldShowDeleteButton.value &&
+    canDeleteInCurrentTab.value &&
+    canModifyAsset(asset) &&
     (assetType === 'output' || (assetType === 'input' && isCloud))
   )
 }
@@ -565,9 +600,27 @@ async function deleteFromDetails(asset: AssetItem) {
 
 function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
-  const canDelete = () => canDeleteAsset(asset)
+  const assetId = asset.id
+  const resolveCurrentAsset = (id: string) =>
+    visibleAssets.value.find((item) => item.id === id)
+  const canDelete = () => {
+    const current = resolveCurrentAsset(assetId)
+    return current !== undefined && canDeleteAsset(current)
+  }
   const selection = selectedAssets.value
-  const isBulk = selection.length > 1 && isSelected(asset.id)
+  const selectionIds = selection.map((item) => item.id)
+  const isBulk = selectionIds.length > 1 && isSelected(assetId)
+  const resolveCurrentSelection = () =>
+    selectionIds
+      .map((id) => resolveCurrentAsset(id))
+      .filter((item): item is AssetItem => item !== undefined)
+  const canDeleteBulk = () => {
+    const current = resolveCurrentSelection()
+    return (
+      current.length === selectionIds.length &&
+      current.every((item) => canDeleteAsset(item))
+    )
+  }
 
   if (isBulk) {
     contextMenuItems.value = [
@@ -597,13 +650,22 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
       },
       {
         separator: true,
-        visible: canDelete
+        visible: canDeleteBulk
       },
       {
         label: t('mediaAsset.selection.deleteSelectedAll'),
         icon: 'icon-[lucide--trash-2]',
-        visible: canDelete,
-        command: () => handleBulkDelete(selection)
+        visible: canDeleteBulk,
+        command: () => {
+          const current = resolveCurrentSelection()
+          if (
+            current.length !== selectionIds.length ||
+            !current.every((item) => canDeleteAsset(item))
+          ) {
+            return
+          }
+          void handleBulkDelete(current)
+        }
       }
     ]
   } else {
@@ -657,7 +719,9 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         icon: 'icon-[lucide--trash-2]',
         visible: canDelete,
         command: async () => {
-          if (await deleteAssets(asset)) await refreshAssets()
+          const current = resolveCurrentAsset(assetId)
+          if (!current || !canDeleteAsset(current)) return
+          if (await deleteAssets(current)) await refreshAssets()
         }
       }
     ]
@@ -788,6 +852,8 @@ const enterFolderView = async (asset: AssetItem) => {
   }
 
   folderJobId.value = jobId
+  folderParentAssetId.value = asset.id
+  folderParentCanModify.value = asset.can_modify
   folderExecutionTime.value = executionTimeInSeconds
   expectedFolderCount.value = metadata.outputCount ?? 0
 
@@ -803,6 +869,8 @@ const enterFolderView = async (asset: AssetItem) => {
 
 const exitFolderView = () => {
   folderJobId.value = null
+  folderParentAssetId.value = null
+  folderParentCanModify.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
   folderAssets.value = []

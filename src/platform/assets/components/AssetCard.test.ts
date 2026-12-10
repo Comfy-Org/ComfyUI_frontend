@@ -218,7 +218,14 @@ describe('AssetCard', () => {
   })
 
   it.for([
-    ['projects off, mutable with can_modify false', null, false, false, true],
+    [
+      'projects off, mutable with can_modify absent',
+      null,
+      false,
+      undefined,
+      true
+    ],
+    ['projects off, mutable with can_modify false', null, false, false, false],
     ['projects off, immutable with can_modify true', null, true, true, false],
     [
       'projects on, mutable with can_modify true on viewer',

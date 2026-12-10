@@ -43,7 +43,7 @@ export function useJobMenu(
   onInspectAsset?: (item: JobListItem) => void
 ) {
   const queueStore = useQueueStore()
-  const { can, canCancelQueue } = useProjectPermissions()
+  const { canCancelJob, canDeleteJob } = useProjectPermissions()
   const executionStore = useExecutionStore()
   const { copyToClipboard } = useCopyToClipboard()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
@@ -292,13 +292,13 @@ export function useJobMenu(
         {
           separator: true,
           key: 'd2',
-          visible: can('project.queue', 'write_own')
+          visible: canDeleteJob(item.taskRef?.job)
         },
         {
           key: 'delete',
           label: st('queue.jobMenu.removeJob', 'Remove job'),
           icon: 'icon-[lucide--circle-minus]',
-          visible: can('project.queue', 'write_own'),
+          visible: canDeleteJob(item.taskRef?.job),
           command: () => removeFailedJob()
         }
       ])
@@ -346,13 +346,13 @@ export function useJobMenu(
         {
           separator: true,
           key: 'd2',
-          visible: can('project.queue', 'write_own')
+          visible: canDeleteJob(item.taskRef?.job)
         },
         {
           key: 'delete',
           label: st('queue.jobMenu.removeJob', 'Remove job'),
           icon: 'icon-[lucide--circle-minus]',
-          visible: can('project.queue', 'write_own'),
+          visible: canDeleteJob(item.taskRef?.job),
           command: () => removeFailedJob()
         }
       ])
@@ -374,13 +374,13 @@ export function useJobMenu(
       {
         separator: true,
         key: 'd2',
-        visible: canCancelQueue()
+        visible: canCancelJob(item.taskRef?.job)
       },
       {
         key: 'cancel-job',
         label: jobMenuCancelLabel.value,
         icon: 'icon-[lucide--x]',
-        visible: canCancelQueue(),
+        visible: canCancelJob(item.taskRef?.job),
         command: () => cancelJob()
       }
     ])
