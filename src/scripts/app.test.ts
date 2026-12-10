@@ -3506,6 +3506,31 @@ describe('ComfyApp', () => {
           [String(node.id)]: hookFailure('PresetText|pysssss', '')
         })
       })
+
+      it('does not open the errors overlay over a workflow the user switched to during the build', async () => {
+        const graph = new LGraph()
+        const thrown = new Error('late failure')
+        addPresetText(graph, thrown)
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const store = useExecutionErrorStore()
+        const original = app.graphToPrompt
+        const otherWorkflowErrors = { '9': hookFailure('Other', 'older error') }
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          store.setActiveGraph('33333333-3333-4333-8333-333333333333')
+          store.recordNodeErrors(otherWorkflowErrors)
+          return await Reflect.apply(original, app, args)
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(store.isErrorOverlayOpen).toBe(false)
+        expect(store.lastNodeErrors).toEqual(otherWorkflowErrors)
+      })
     })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {

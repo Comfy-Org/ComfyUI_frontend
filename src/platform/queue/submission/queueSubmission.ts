@@ -111,11 +111,7 @@ function surfaceNodeErrors(
   nodeErrors: Record<string, NodeError>,
   key: string | null
 ) {
-  const executionErrorStore = useExecutionErrorStore()
-  executionErrorStore.recordNodeErrors(nodeErrors, key)
-  if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-    executionErrorStore.showErrorOverlay()
-  }
+  useExecutionErrorStore().surfaceNodeErrors(nodeErrors, key)
   app.canvas.draw(true, true)
 }
 
