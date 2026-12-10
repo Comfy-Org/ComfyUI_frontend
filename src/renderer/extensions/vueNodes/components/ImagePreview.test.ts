@@ -215,7 +215,17 @@ describe('ImagePreview', () => {
     expect(emit).toHaveBeenCalledTimes(1)
 
     observe.mockClear()
+    const cssVisibility = vi
+      .spyOn(image, 'checkVisibility')
+      .mockReturnValue(false)
     coveringNode.remove()
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    cssVisibility.mockReturnValue(true)
+    image.style.opacity = '1'
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)

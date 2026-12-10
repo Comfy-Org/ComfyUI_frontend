@@ -107,14 +107,14 @@ export function useVisibleRunImage() {
         document.visibilityState !== 'visible' ||
         !entry.isIntersecting ||
         entry.intersectionRect.width <= 0 ||
-        entry.intersectionRect.height <= 0 ||
-        !element.checkVisibility({
-          opacityProperty: true,
-          visibilityProperty: true
-        })
+        entry.intersectionRect.height <= 0
       )
         continue
       if (
+        !element.checkVisibility({
+          opacityProperty: true,
+          visibilityProperty: true
+        }) ||
         isModalOpen(dialogs.dialogStack.length) ||
         !hasExposedSample(element, entry)
       ) {
