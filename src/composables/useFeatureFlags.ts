@@ -416,45 +416,23 @@ export function useFeatureFlags() {
         false
       )
     },
-    get projectsEnabled() {
-      return resolveStrictBooleanFlag(
-        ServerFeatureFlag.PROJECTS_ENABLED,
-        undefined
-      )
-    },
     get assetsEnabled() {
       return isCloud || resolveFlag('assets', undefined, false)
     },
-    /**
-     * The server reports a flag as off when what it requires is off. An
-     * override skips the server, so these three getters repeat that check.
-     */
     get assetManagementEnabled(): boolean {
-      return (
-        this.assetsEnabled &&
-        resolveStrictBooleanFlag(
-          ServerFeatureFlag.ASSET_MANAGEMENT,
-          remoteConfig().asset_management
-        )
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_MANAGEMENT,
+        undefined
       )
     },
     get assetFoldersEnabled(): boolean {
-      return (
-        this.assetManagementEnabled &&
-        resolveStrictBooleanFlag(
-          ServerFeatureFlag.ASSET_FOLDERS,
-          remoteConfig().asset_folders
-        )
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_FOLDERS,
+        undefined
       )
     },
     get assetSearchEnabled(): boolean {
-      return (
-        this.assetManagementEnabled &&
-        resolveStrictBooleanFlag(
-          ServerFeatureFlag.ASSET_SEARCH,
-          remoteConfig().asset_search
-        )
-      )
+      return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
@@ -534,7 +512,6 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.V1_PAYMENT_RECOVERY]: flags.v1PaymentRecovery,
       [ServerFeatureFlag.SIGNUP_TURNSTILE]: flags.signupTurnstileMode,
       [ServerFeatureFlag.SUPPORTS_MODEL_TYPE_TAGS]: flags.supportsModelTypeTags,
-      [ServerFeatureFlag.PROJECTS_ENABLED]: flags.projectsEnabled,
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,

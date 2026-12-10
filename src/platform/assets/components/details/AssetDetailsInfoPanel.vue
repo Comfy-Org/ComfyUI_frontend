@@ -172,7 +172,6 @@ const {
 
 const emit = defineEmits<{
   delete: [asset: AssetItem]
-  /** An action changed the canvas, which the modal covers. */
   leave: []
 }>()
 

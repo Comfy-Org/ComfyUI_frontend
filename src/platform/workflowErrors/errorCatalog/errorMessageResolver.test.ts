@@ -1124,6 +1124,26 @@ describe('errorMessageResolver', () => {
       }
     },
     {
+      type: 'Exception',
+      message: "Payment Required: this API key's budget has been reached.",
+      expected: {
+        catalogId: 'budget_exceeded_apiKey',
+        displayTitle: 'Budget used up',
+        displayMessage:
+          "The API key you're using has used its budget for this month. Contact a workspace owner to raise it."
+      }
+    },
+    {
+      type: 'Exception',
+      message: 'A workspace budget has been reached.',
+      expected: {
+        catalogId: 'budget_exceeded',
+        displayTitle: 'Budget used up',
+        displayMessage:
+          'A budget in this workspace has been used up for this month. Contact a workspace owner to raise it.'
+      }
+    },
+    {
       type: 'InactiveSubscriptionError',
       message:
         'User has no active subscription. Please subscribe to a plan to continue.',
@@ -1792,7 +1812,7 @@ describe('errorMessageResolver', () => {
       })
     ).toEqual({
       catalogId: 'missing_node',
-      displayTitle: 'Unsupported Node Packs',
+      displayTitle: 'Missing node packs',
       displayMessage:
         "Required custom nodes aren't supported on Cloud. Replace them with supported nodes.",
       toastTitle: "FooNode isn't available on Cloud",

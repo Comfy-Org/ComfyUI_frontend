@@ -7,6 +7,7 @@ import { createI18n } from 'vue-i18n'
 
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import en from '@/locales/en/main.json'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { useAssetEditorActions } from '@/platform/assets/integration/assetEditorActions'
 
@@ -26,25 +27,7 @@ vi.mock(import('@/platform/assets/integration/assetEditorActions'), () => ({
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: {
-    en: {
-      assetDetails: {
-        asNewNode: 'As a new {nodeType} node',
-        copyFileName: 'Copy file name',
-        insertIntoWorkflow: 'Insert into workflow',
-        intoSelectedNode: 'Into the selected node'
-      },
-      mediaAsset: {
-        actions: {
-          delete: 'Delete',
-          download: 'Download',
-          exportWorkflow: 'Export workflow',
-          moreOptions: 'More options',
-          openWorkflow: 'Open as workflow in new tab'
-        }
-      }
-    }
-  }
+  messages: { en }
 })
 
 function asset(name: string, tags = ['output']): AssetItem {
@@ -174,17 +157,26 @@ describe('AssetDetailsActionsMenu', () => {
       return handlers
     }
 
-    it('adds a new loader node named after the file type', async () => {
-      const open = asset('clip.mp4')
-      const { onLeave } = await openInsert(open)
+    it.for([
+      { outcome: 'leaves once the node is added', added: true, leaves: 1 },
+      { outcome: 'stays open when no node was added', added: false, leaves: 0 }
+    ])(
+      'adds a new loader node named after the file type and $outcome',
+      async ({ added, leaves }) => {
+        vi.mocked(actions.addWorkflow).mockResolvedValue(added)
+        const open = asset('clip.mp4')
+        const { onLeave } = await openInsert(open)
 
-      await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'As a new LoadVideo node' })
-      )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: 'As a new LoadVideo node'
+          })
+        )
 
-      expect(actions.addWorkflow).toHaveBeenCalledWith(open)
-      await vi.waitFor(() => expect(onLeave).toHaveBeenCalledOnce())
-    })
+        expect(actions.addWorkflow).toHaveBeenCalledWith(open)
+        await vi.waitFor(() => expect(onLeave).toHaveBeenCalledTimes(leaves))
+      }
+    )
 
     it('cannot add a node while the canvas cannot be edited', async () => {
       canvas.editable = false
@@ -195,6 +187,19 @@ describe('AssetDetailsActionsMenu', () => {
       ).toHaveAttribute('aria-disabled', 'true')
     })
 
+    it('adds nothing when the canvas stops being editable after the submenu opened', async () => {
+      const { onLeave } = await openInsert(asset('clip.mp4'))
+      const item = await screen.findByRole('menuitem', {
+        name: 'As a new LoadVideo node'
+      })
+      canvas.editable = false
+
+      await userEvent.click(item)
+
+      expect(actions.addWorkflow).not.toHaveBeenCalled()
+      expect(onLeave).not.toHaveBeenCalled()
+    })
+
     it('cannot target a node while no matching loader is selected', async () => {
       await openInsert(asset('photo.png'))
 
@@ -203,17 +208,26 @@ describe('AssetDetailsActionsMenu', () => {
       ).toHaveAttribute('aria-disabled', 'true')
     })
 
-    it('puts the file on the selected loader node', async () => {
-      canvas.loaderSelected = true
-      const open = asset('photo.png')
-      const { onLeave } = await openInsert(open)
+    it.for([
+      { outcome: 'leaves once a node took it', took: true, leaves: 1 },
+      { outcome: 'stays open when no node took it', took: false, leaves: 0 }
+    ])(
+      'puts the file on the selected loader node and $outcome',
+      async ({ took, leaves }) => {
+        vi.mocked(actions.addToSelectedNode).mockReturnValue(took)
+        canvas.loaderSelected = true
+        const open = asset('photo.png')
+        const { onLeave } = await openInsert(open)
 
-      await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'Into the selected node' })
-      )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: 'Into the selected node'
+          })
+        )
 
-      expect(actions.addToSelectedNode).toHaveBeenCalledWith(open)
-      await vi.waitFor(() => expect(onLeave).toHaveBeenCalledOnce())
-    })
+        expect(actions.addToSelectedNode).toHaveBeenCalledWith(open)
+        await vi.waitFor(() => expect(onLeave).toHaveBeenCalledTimes(leaves))
+      }
+    )
   })
 })

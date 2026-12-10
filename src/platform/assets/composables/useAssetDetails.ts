@@ -17,9 +17,6 @@ interface MoreAssets {
 /**
  * Previous and next follow the list as it is now, not as it was on open.
  * While the list is loading, an open asset that is missing from it is kept.
- * `leave` moves off an asset that is going away, such as one just deleted.
- * With `more`, further pages are loaded as the open asset nears the end.
- * Once loading has failed or paused, the next try waits for `loadMore`, a step past the end or a new end of the list.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
@@ -106,9 +103,17 @@ export function useAssetDetails(
 
   let isAskedForMore = false
 
+  function isLostAfterReload() {
+    const length = toValue(assets).length
+    const isMissing = openAsset.value !== null && index.value === -1
+    const mayBeFurtherOn = length > 0 && length <= lastIndex + LOAD_MORE_WITHIN
+    return isMissing && !toValue(isLoading) && mayBeFurtherOn
+  }
+
   function wantsPage(hasMore: boolean) {
-    const isAsked = isAskedForMore && hasMore && index.value !== -1
-    return isAsked || isNearEnd(hasMore)
+    if (!hasMore) return false
+    const isAsked = isAskedForMore && index.value !== -1
+    return isAsked || isNearEnd(hasMore) || isLostAfterReload()
   }
 
   async function loadWhileNearEnd() {
@@ -156,7 +161,8 @@ export function useAssetDetails(
         index,
         () => toValue(assets).length,
         () => toValue(more.hasMore),
-        () => toValue(assets).at(-1)?.id
+        () => toValue(assets).at(-1)?.id,
+        () => toValue(isLoading)
       ],
       ([, , hasMore, last], [, , , lastBefore]) => {
         const hasStopped =
