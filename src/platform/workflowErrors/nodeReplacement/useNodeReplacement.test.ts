@@ -25,6 +25,7 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { useLinkStore } from '@/stores/linkStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
@@ -320,6 +321,7 @@ function registerStringFixture(type: string, module: string, widget: string) {
     }
   }
   LiteGraph.registered_node_types[type] = StringNode
+  useNodeDefStore().addNodeDef(StringNode.nodeData)
   onTestFinished(() => {
     delete LiteGraph.registered_node_types[type]
   })
