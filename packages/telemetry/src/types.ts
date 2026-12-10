@@ -699,6 +699,8 @@ export interface SearchQueryMetadata {
 
 /**
  * Node added metadata. `source` indicates how the user initiated the add.
+ * `file_drop` / `file_drop_alt`: a dropped media file added as a Load node
+ * (`_alt` when Alt was held).
  * Bulk additions during workflow load are excluded — workflow_imported
  * already covers that.
  */
@@ -707,6 +709,8 @@ export type NodeAddSource =
   | 'asset_browser'
   | 'search_modal'
   | 'paste'
+  | 'file_drop'
+  | 'file_drop_alt'
   | 'programmatic'
   | 'unknown'
 
