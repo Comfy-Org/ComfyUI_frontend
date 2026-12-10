@@ -89,6 +89,28 @@ export function useQueueCommands(
     return true
   }
 
+  async function queueWorkflow(
+    number: number,
+    metadata?: {
+      subscribe_to_run?: boolean
+      trigger_source?: ExecutionTriggerSource
+    }
+  ) {
+    const runImageClickedAt =
+      metadata?.trigger_source === 'button' ? performance.now() : undefined
+    if (await deploymentStopsRun(activeWorkflowTarget)) return
+    trackRunButton(metadata)
+    if (await blockRunWithoutSubscription()) return
+
+    const batchCount = useQueueSettingsStore().batchCount
+    useTelemetry()?.trackWorkflowExecution()
+
+    await useApp().queuePrompt(number, batchCount, {
+      intent: metadata,
+      ...(runImageClickedAt !== undefined && { runImageClickedAt })
+    })
+  }
+
   const commands: ComfyCommand[] = [
     {
       id: 'Comfy.Interrupt',
@@ -142,20 +164,7 @@ export function useQueueCommands(
       label: 'Queue Prompt',
       versionAdded: '1.3.7',
       category: 'essentials',
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        if (await deploymentStopsRun(activeWorkflowTarget)) return
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-
-        useTelemetry()?.trackWorkflowExecution()
-
-        await useApp().queuePrompt(0, batchCount, { intent: metadata })
-      }
+      function: (metadata) => queueWorkflow(0, metadata)
     },
     {
       id: 'Comfy.QueuePromptFront',
@@ -163,20 +172,7 @@ export function useQueueCommands(
       label: 'Queue Prompt (Front)',
       versionAdded: '1.3.7',
       category: 'essentials',
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        if (await deploymentStopsRun(activeWorkflowTarget)) return
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-
-        useTelemetry()?.trackWorkflowExecution()
-
-        await useApp().queuePrompt(-1, batchCount, { intent: metadata })
-      }
+      function: (metadata) => queueWorkflow(-1, metadata)
     },
     {
       id: 'Comfy.QueueSelectedOutputNodes',

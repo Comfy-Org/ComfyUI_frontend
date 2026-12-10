@@ -103,9 +103,21 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it('omits timing without throwing when the server does not identify skipped outputs', () => {
+    const { emit, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    attempt.accept('partially-accepted', { '7': { errors: [] } })
+    vi.advanceTimersByTime(120_000)
+
+    expect(emit).not.toHaveBeenCalled()
+  })
+
   it('uses the click time when the submission decision delays the start event', () => {
-    const { emit, attempt, tracker } = setup()
+    const emit = vi.fn()
+    const tracker = createRunImageOutputTracker()
+    const clickedAt = performance.now()
     vi.advanceTimersByTime(15)
+    const attempt = tracker.start('cloud', emit, clickedAt)
     expect(emit).not.toHaveBeenCalled()
     attempt.beginSubmission(['1'])
     tracker.recordCachedNodes('own', [])

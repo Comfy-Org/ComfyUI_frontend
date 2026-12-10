@@ -1,5 +1,4 @@
 import { toRaw } from 'vue'
-import type { NodeError } from '@comfyorg/api-client/types'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type {
@@ -35,7 +34,7 @@ export interface RunImageOutputAttempt {
   beginSubmission(saveImageNodeIds: readonly string[]): void
   accept(
     promptId: string | undefined,
-    nodeErrors?: Record<string, NodeError>
+    nodeErrors?: Record<string, unknown>
   ): void
   rejectSubmission(): void
 }
@@ -57,6 +56,26 @@ function isPersistedImage(image: unknown): image is object {
     typeof image.filename === 'string' &&
     image.filename.length > 0
   )
+}
+
+function skippedOutputIds(nodeErrors: Record<string, unknown> = {}) {
+  const ids = new Set<string>()
+  for (const [id, error] of Object.entries(nodeErrors)) {
+    if (
+      !error ||
+      typeof error !== 'object' ||
+      !('dependent_outputs' in error) ||
+      !Array.isArray(error.dependent_outputs)
+    )
+      return
+    ids.add(id)
+    const outputs: readonly unknown[] = error.dependent_outputs
+    for (const output of outputs) {
+      if (typeof output === 'string' || typeof output === 'number')
+        ids.add(String(output))
+    }
+  }
+  return ids
 }
 
 export function createRunImageOutputTracker() {
@@ -94,9 +113,9 @@ export function createRunImageOutputTracker() {
 
   function start(
     executionMode: RunImageOutputMetadata['execution_mode'],
-    emit: (event: RunImageOutputMetadata) => void
+    emit: (event: RunImageOutputMetadata) => void,
+    startedAt = performance.now()
   ): RunImageOutputAttempt {
-    const startedAt = performance.now()
     const cohort = {
       started_at_unix_ms: performance.timeOrigin + startedAt,
       execution_mode: executionMode,
@@ -195,15 +214,10 @@ export function createRunImageOutputTracker() {
         if (!promptId || accepted.has(promptId))
           return resolve('submission_failed')
         const { at: submissionAt } = state
-        const skipped = new Set(
-          Object.entries(nodeErrors ?? {}).flatMap(([id, error]) => [
-            id,
-            ...error.dependent_outputs.map(String)
-          ])
-        )
-        const saveImageNodeIds = state.saveImageNodeIds.filter(
-          (id) => !skipped.has(id)
-        )
+        const skipped = skippedOutputIds(nodeErrors)
+        const saveImageNodeIds = skipped
+          ? state.saveImageNodeIds.filter((id) => !skipped.has(id))
+          : []
         const observed = early.get(promptId)
         early.delete(promptId)
         releaseSubmission()

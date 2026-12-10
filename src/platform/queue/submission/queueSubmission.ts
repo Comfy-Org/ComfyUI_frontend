@@ -284,8 +284,10 @@ function startRunImageOutput(
   )
     return
 
-  return runImageOutput.start(isCloud ? 'cloud' : 'local', (metadata) =>
-    telemetry.trackRunImageOutput(metadata)
+  return runImageOutput.start(
+    isCloud ? 'cloud' : 'local',
+    (metadata) => telemetry.trackRunImageOutput(metadata),
+    options.runImageClickedAt
   )
 }
 

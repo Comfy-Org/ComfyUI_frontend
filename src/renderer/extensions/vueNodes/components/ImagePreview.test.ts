@@ -20,7 +20,6 @@ import { useTransformState } from '@/renderer/core/layout/transform/useTransform
 import ImagePreview from '@/renderer/extensions/vueNodes/components/ImagePreview.vue'
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 import { openHdrViewer } from '@/services/hdrViewerService'
-import { useDialogStore } from '@/stores/dialogStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { resolveNode } from '@/utils/litegraphUtil'
@@ -194,16 +193,17 @@ describe('ImagePreview', () => {
     runImageOutput.projectImage([source], parsed, refreshed)
     await rerender({ items: [refreshed] })
     expect(emit).toHaveBeenCalledTimes(1)
-    const dialogs = useDialogStore()
-    dialogs.showDialog({ key: 'cover', component: { render: () => null } })
-    await nextTick()
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('data-state', 'open')
+    document.body.append(dialog)
+    onTestFinished(() => dialog.remove())
     notify(true)
     expect(emit).toHaveBeenCalledTimes(1)
 
     const observe = vi.spyOn(NativeObserver.prototype, 'observe')
-    dialogs.closeDialog({ key: 'cover' })
-    await nextTick()
-    expect(observe).toHaveBeenCalledWith(image)
+    dialog.remove()
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)
     expect(emit).toHaveBeenCalledTimes(2)
