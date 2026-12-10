@@ -48,12 +48,23 @@ function probeOutcome(response: Response): ProbeOutcome {
   return response.status === 404 ? 'unlisted' : 'failed'
 }
 
+function takeEarlyAdmission(shareId: string): Promise<Response> | undefined {
+  const served = window.__SHARE_SNAPSHOT__
+  if (!served?.admission) return undefined
+  const admission = served.shareId === shareId ? served.admission : undefined
+  served.admission = undefined
+  return admission
+}
+
 function probeShare(shareId: string): Promise<ProbeOutcome> {
   let probe = probes.get(shareId)
   if (!probe) {
-    probe = fetch(
-      api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
-      { credentials: 'omit', signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS) }
+    probe = (
+      takeEarlyAdmission(shareId) ??
+      fetch(api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`), {
+        credentials: 'omit',
+        signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS)
+      })
     )
       .then(probeOutcome, (): ProbeOutcome => 'failed')
       .then((outcome) => {

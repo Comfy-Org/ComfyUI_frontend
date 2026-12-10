@@ -4,7 +4,7 @@ import { assetResponseSchema } from '@comfyorg/assets-core/schema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetInfo } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { LocationQuery } from 'vue-router'
 
 const mockApi = vi.hoisted(() => ({
@@ -62,6 +62,44 @@ describe('admitSignedOutPreview', () => {
       signal: expect.any(AbortSignal)
     })
     expect(mockApi.fetchApi).toBe(preview.guestFetchApi)
+  })
+
+  it('uses the answer the page loader already asked for', async () => {
+    const served = {
+      status: 'loading' as const,
+      shareId: 'abc',
+      admission: Promise.resolve(new Response('{}', { status: 200 }))
+    }
+    window.__SHARE_SNAPSHOT__ = served
+    onTestFinished(() => {
+      delete window.__SHARE_SNAPSHOT__
+    })
+    const preview = await load()
+
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(true)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(served.admission).toBeUndefined()
+  })
+
+  it('asks the server itself when the page loader asked about another share', async () => {
+    window.__SHARE_SNAPSHOT__ = {
+      status: 'loading',
+      shareId: 'other',
+      admission: Promise.resolve(new Response('{}', { status: 200 }))
+    }
+    onTestFinished(() => {
+      delete window.__SHARE_SNAPSHOT__
+    })
+    const preview = await load()
+
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/signed_out/shares/abc',
+      expect.anything()
+    )
   })
 
   it('does not admit a share the server does not list', async () => {

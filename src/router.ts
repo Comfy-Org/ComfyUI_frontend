@@ -61,6 +61,7 @@ import {
   isSignedOutPreview,
   leaveForSignedInShare
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
 
 /**
  * Determine base path for the router.
@@ -441,6 +442,7 @@ function installCloudAuthGuards(router: Router): void {
     ) {
       return
     }
+    removeShareSnapshot()
 
     if (to.meta.requiresAuth && !isLoggedIn) {
       return sendToSignIn(to, query)

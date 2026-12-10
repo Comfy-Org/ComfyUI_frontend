@@ -20,6 +20,10 @@ import {
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
+import {
+  removeShareSnapshot,
+  showSharedGraph
+} from '@/platform/cloud/signedOutPreview/shareSnapshot'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
@@ -50,6 +54,11 @@ vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
 })
 
 vi.mock(import('@/platform/workflow/sharing/services/workflowShareService'))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/shareSnapshot'), () => ({
+  removeShareSnapshot: vi.fn(),
+  showSharedGraph: vi.fn(() => Promise.resolve())
+}))
 
 vi.mock(import('@/platform/cloud/signedOutPreview/guestViewOnly'), () => ({
   installGuestViewOnly: vi.fn(() => () => {})
@@ -597,7 +606,7 @@ describe('useSharedWorkflowUrlLoader', () => {
     )
   })
 
-  it('leaves a signed-in visitor free to edit the graph', async () => {
+  it('takes down a saved copy of the editor for a signed-in visitor', async () => {
     setRouteQuery({ share: 'share-id-1' })
     mockShowLayoutDialog.mockImplementation(() =>
       resolveDialogWithConfirm(makePayload())
@@ -606,7 +615,19 @@ describe('useSharedWorkflowUrlLoader', () => {
     const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
     await loadSharedWorkflowFromUrl()
 
+    expect(removeShareSnapshot).toHaveBeenCalled()
     expect(installGuestViewOnly).not.toHaveBeenCalled()
+    expect(showSharedGraph).not.toHaveBeenCalled()
+  })
+
+  it('takes down a saved copy of the editor when the visitor cancels', async () => {
+    setRouteQuery({ share: 'share-id-1' })
+    mockShowLayoutDialog.mockImplementation(() => resolveDialogWithCancel())
+
+    const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+    await loadSharedWorkflowFromUrl()
+
+    expect(removeShareSnapshot).toHaveBeenCalled()
   })
 
   describe('for a guest back signed in from the guest view', () => {
@@ -692,22 +713,45 @@ describe('useSharedWorkflowUrlLoader', () => {
       }
     )
 
-    it('lets the guest only look at the graph', async () => {
+    it('lets the guest only look at the graph and hands the saved copy to it', async () => {
+      const ds: { scale: number; offset: [number, number] } = {
+        scale: 0.8,
+        offset: [10, 20]
+      }
+      const payload = makePayload({
+        workflowJson: fromPartial<SharedWorkflowPayload['workflowJson']>({
+          nodes: [],
+          extra: { ds }
+        })
+      })
       vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
-        makePayload()
+        payload
       )
 
       const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
       await loadSharedWorkflowFromUrl()
 
       expect(installGuestViewOnly).toHaveBeenCalledOnce()
+      expect(showSharedGraph).toHaveBeenCalledWith(ds)
+      expect(removeShareSnapshot).not.toHaveBeenCalled()
+    })
+
+    it('opens the share without waiting for the graph to be drawn', async () => {
+      vi.mocked(showSharedGraph).mockReturnValue(new Promise(() => {}))
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+        makePayload()
+      )
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+
+      await expect(loadSharedWorkflowFromUrl()).resolves.toBe('loaded')
     })
 
     it.for([
       { case: 'opens as an app', opensAsApp: true, loaded: undefined },
       { case: 'fails to load', opensAsApp: false, loaded: false }
     ])(
-      'leaves the guard off when the share $case',
+      'takes the saved copy down when the share $case',
       async ({ opensAsApp, loaded }) => {
         vi.mocked(opensAsAppForGuest).mockReturnValue(opensAsApp)
         mockLoadGraphData.mockResolvedValue(loaded)
@@ -719,6 +763,8 @@ describe('useSharedWorkflowUrlLoader', () => {
         await loadSharedWorkflowFromUrl()
 
         expect(installGuestViewOnly).not.toHaveBeenCalled()
+        expect(showSharedGraph).not.toHaveBeenCalled()
+        expect(removeShareSnapshot).toHaveBeenCalled()
       }
     )
 

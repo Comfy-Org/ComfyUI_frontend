@@ -131,3 +131,5 @@ browser_tests/fixtures/data/agent/conversations/recordings/
 .github/pr-images/
 
 __pycache__/
+
+/dev-share-snapshots/

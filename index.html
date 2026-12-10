@@ -157,6 +157,74 @@
         }
       })()
     </script>
+    <script>
+      ;(function () {
+        var params = new URLSearchParams(location.search)
+        var shareId = params.get('share') || ''
+        if (params.get('preview') !== '1') return
+        if (!/^[0-9a-f]{12}$/.test(shareId)) return
+        var admission = fetch('/api/signed_out/shares/' + shareId, {
+          credentials: 'omit',
+          priority: 'high',
+          signal:
+            typeof AbortSignal.timeout === 'function'
+              ? AbortSignal.timeout(10000)
+              : undefined
+        })
+        var served = {
+          status: 'loading',
+          shareId: shareId,
+          admission: admission
+        }
+        window.__SHARE_SNAPSHOT__ = served
+        var size = window.innerWidth < 768 ? 'phone' : 'desktop'
+        var copy = fetch('/snapshots/' + shareId + '/' + size + '.html', {
+          credentials: 'omit',
+          priority: 'high'
+        }).then(function (response) {
+          return response.ok ? response.text() : ''
+        })
+        Promise.all([admission, copy])
+          .then(function (answers) {
+            var html = answers[0].ok ? answers[1] : ''
+            if (!html || served.status !== 'loading') return
+            var template = document.createElement('template')
+            template.innerHTML = html
+            var meta = template.content.querySelector('[data-share-snapshot]')
+            if (!meta) return
+            var info = JSON.parse(meta.getAttribute('data-share-snapshot'))
+            var host = document.createElement('div')
+            host.id = 'share-snapshot'
+            host.setAttribute('aria-hidden', 'true')
+            host.style.cssText =
+              'position:fixed;inset:0;z-index:2147483646;overflow:hidden;cursor:progress'
+            var root = host.attachShadow({ mode: 'open' })
+            root.appendChild(template.content)
+            served.view = info.view
+            served.viewport = info.viewport
+            var documentStyle = root.querySelector(
+              'style[data-share-snapshot-document]'
+            )
+            if (documentStyle) document.head.appendChild(documentStyle)
+            document.body.appendChild(host)
+            root
+              .querySelectorAll('[data-share-snapshot-scroll]')
+              .forEach(function (el) {
+                var at = el
+                  .getAttribute('data-share-snapshot-scroll')
+                  .split(',')
+                el.scrollLeft = +at[0]
+                el.scrollTop = +at[1]
+              })
+            served.status = 'shown'
+            setTimeout(function () {
+              served.status = 'done'
+              host.remove()
+            }, 15000)
+          })
+          .catch(function () {})
+      })()
+    </script>
     <div id="vue-app" class="vue-app"></div>
     <script type="module" src="src/bootstrap.ts"></script>
   </body>
