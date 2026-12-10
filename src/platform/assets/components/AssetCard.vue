@@ -222,7 +222,7 @@ const showAssetOptions = computed(() => {
   if (asset.is_immutable ?? true) return false
   if (!useProjectsStore().available) return true
   if (typeof asset.can_modify === 'boolean') return asset.can_modify
-  return pendingServerFact('BE-28874', can('project.assets', 'write_own'))
+  return pendingServerFact('BE-28887', can('project.assets', 'write_own'))
 })
 const canUseAsset = computed(
   () => !requireNodeProvider || canCreateNodeForAsset(asset)

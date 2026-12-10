@@ -117,7 +117,7 @@ export function useProjectPermissions() {
       return project.can_cancel_runs
     }
     return pendingServerFact(
-      'BE-28871',
+      'BE-28887',
       can('project.queue', 'write_own') ||
         (project?.writable === false && project.my_role !== projectRoles.viewer)
     )

@@ -450,7 +450,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       true
     ]
   ])(
-    'falls back to BE-28871 bridge when can_cancel_runs is absent for %s',
+    'falls back to BE-28887 bridge when can_cancel_runs is absent for %s',
     async ([, response, projectId, expected]) => {
       await loadAndSelect(response, projectId)
       const { canCancelQueue } = useProjectPermissions()
