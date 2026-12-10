@@ -63,14 +63,17 @@ async function pickTargetWithGuard(
   deploymentId: string | null
 ): Promise<void> {
   const store = useDeploymentPickStore()
-  if (!(await confirmUnsavedWorkBeforeSwitch(targetLabelFor(deploymentId)))) {
-    store.markNeedsPickAfterSwitch()
-    return
-  }
+  const confirmed = await confirmUnsavedWorkBeforeSwitch(
+    targetLabelFor(deploymentId)
+  )
   if (
     useTeamWorkspaceStore().activeWorkspaceId !== workspaceId ||
     currentProjectId() !== targetProjectId
   ) {
+    return
+  }
+  if (!confirmed) {
+    store.markNeedsPickAfterSwitch()
     return
   }
   const keepLeavePrompt = skipLeavePromptOnce()

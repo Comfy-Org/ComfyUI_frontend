@@ -30,7 +30,10 @@ import {
 } from '@/platform/workspace/deploymentHint'
 import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForDeploymentPick'
-import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import {
+  hasPendingDeploymentSwitchProject,
+  peekDeploymentSwitchProject
+} from '@/platform/workspace/deploymentSwitchProject'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
@@ -681,11 +684,98 @@ describe('project selection persistence across deployment-switch reload', () => 
     rejectDelete(
       new WorkspaceApiError('Not permitted', 422, 'deployment_not_permitted')
     )
-    await picking
+    expect(await picking).toBeNull()
 
     expect(store.sharedCloudAllowed).toBe(true)
     expect(store.noPickReason).toBeNull()
-    expect(hasPendingDeploymentSwitchProject()).toBe(true)
+    expect(hasPendingDeploymentSwitchProject()).toBe(false)
+  })
+
+  it('keeps a newer switch marker intact when an earlier project pick settles after a switch (4868924176)', async () => {
+    const projectA = listProjectsByRole.owner.projects[1]
+    const projectB = {
+      ...projectA,
+      id: 'proj-other',
+      name: 'Other Project'
+    }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+    })
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { builds_visible: true, items: [DEPLOYMENT] }
+    })
+
+    let resolvePutA: () => void = () => {}
+    let resolvePutB: () => void = () => {}
+    vi.spyOn(ingestApiClient, 'put')
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolvePutA = () => resolve({ data: undefined })
+        })
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolvePutB = () => resolve({ data: undefined })
+        })
+      )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    const store = useDeploymentPickStore()
+    await store.load()
+
+    const pickA = store.pickTarget(DEPLOYMENT.deployment_id)
+    useProjectsStore().select(projectB.id)
+    await store.reloadForProjectSwitch()
+    const pickB = store.pickTarget(DEPLOYMENT.deployment_id)
+    expect(peekDeploymentSwitchProject()?.projectId).toBe(projectB.id)
+
+    resolvePutA()
+    await pickA
+    expect(peekDeploymentSwitchProject()?.projectId).toBe(projectB.id)
+
+    resolvePutB()
+    await pickB
+    expect(window.location.reload).toHaveBeenCalledOnce()
+  })
+
+  it('skips non-reloading setDefault state updates when the active project changed while in flight (4868924220)', async () => {
+    const projectA = listProjectsByRole.owner.projects[1]
+    const projectB = {
+      ...projectA,
+      id: 'proj-other',
+      name: 'Other Project'
+    }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+    })
+    const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: LISTING
+    })
+
+    let resolveDefaultPut: () => void = () => {}
+    vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveDefaultPut = () => resolve({ data: undefined })
+      })
+    )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    const store = useDeploymentPickStore()
+    await store.load()
+
+    const settingDefault = store.setDefault(DEPLOYMENT.deployment_id)
+    useProjectsStore().select(projectB.id)
+    await store.load()
+    const getsBefore = getSpy.mock.calls.length
+
+    resolveDefaultPut()
+    expect(await settingDefault).toBeNull()
+    expect(store.defaultDeploymentId).toBeNull()
+    expect(getSpy.mock.calls.length).toBe(getsBefore)
   })
 
   it('does not write the reload marker a second time after a successful server pick (4868739642)', async () => {
