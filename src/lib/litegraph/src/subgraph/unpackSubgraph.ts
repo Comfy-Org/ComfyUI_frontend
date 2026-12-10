@@ -41,7 +41,7 @@ export type UnpackedTargetInput =
       kind: 'subgraph'
       id: UUID
     }
-  | { kind: 'unresolved' }
+  | { kind: 'name'; name: string }
 
 function inputSlotMarker(
   input: Pick<INodeInputSlot, 'name' | 'type'>,
@@ -409,7 +409,7 @@ export function captureUnpackedTargetInput(
     ? targetNode.inputs[targetSlotIndex]?._subgraphSlot?.id
     : undefined
   if (input) return { kind: 'input', input, subgraphInputId: id }
-  return id ? { kind: 'subgraph', id } : { kind: 'unresolved' }
+  return id ? { kind: 'subgraph', id } : { kind: 'name', name: targetSlot.name }
 }
 
 export function resolveUnpackedTargetInput(
@@ -418,7 +418,11 @@ export function resolveUnpackedTargetInput(
   fallbackSlot: number
 ) {
   if (!targetInput) return fallbackSlot
-  if (targetInput.kind === 'unresolved') return -1
+  if (targetInput.kind === 'name') {
+    return targetNode.inputs.findIndex(
+      (input) => input.name === targetInput.name
+    )
+  }
   if (targetInput.kind === 'input') {
     const index = targetNode.inputs.indexOf(targetInput.input)
     if (index !== -1) return index

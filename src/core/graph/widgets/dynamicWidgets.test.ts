@@ -20,7 +20,10 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
@@ -284,6 +287,37 @@ describe('Dynamic Combos', () => {
   })
 })
 describe('Autogrow', () => {
+  test('keeps every link when unpacking a subgraph', () => {
+    class AutogrowTestNode extends LGraphNode {
+      constructor() {
+        super('autogrow')
+        this.widgets = []
+        addAutogrow(this, { input: { required: { image: ['IMAGE', {}] } } })
+      }
+    }
+    LiteGraph.registerNodeType('test/autogrow-unpack', AutogrowTestNode)
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    const graph = host.graph!
+    graph.add(host)
+    const inner = LiteGraph.createNode('test/autogrow-unpack')!
+    subgraph.add(inner)
+    connectInput(inner, 1, subgraph)
+    connectInput(inner, 2, subgraph)
+    connectInput(inner, 3, subgraph)
+
+    graph.unpackSubgraph(host, { skipMissingNodes: true })
+
+    const unpacked = graph.nodes.find((n) => n.type === inner.type)!
+    expect(unpacked.inputs.map((input) => input.link != null)).toStrictEqual([
+      false,
+      true,
+      true,
+      true,
+      false
+    ])
+    LiteGraph.unregisterNodeType('test/autogrow-unpack')
+  })
   const inputsSpec = { required: { image: ['IMAGE', {}] } }
   test('Can name by prefix', () => {
     const graph = new LGraph()

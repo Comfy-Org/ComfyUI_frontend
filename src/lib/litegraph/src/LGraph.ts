@@ -1,5 +1,6 @@
 import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
 import { toString } from 'es-toolkit/compat'
+import { sortBy } from 'es-toolkit'
 import { shallowRef, toRaw } from 'vue'
 
 import { assert } from '@/base/assert'
@@ -2573,7 +2574,8 @@ export class LGraph
     })
 
     const linkIdMap = new Map<LinkId, LinkId[]>()
-    for (const newLink of dedupedNewLinks) {
+    // Autogrow inputs regrow one at a time, so connect in slot order
+    for (const newLink of sortBy(dedupedNewLinks, ['tslot'])) {
       let created: LLink | null | undefined
       if (newLink.oid == SUBGRAPH_INPUT_ID) {
         if (!(this instanceof Subgraph)) {
