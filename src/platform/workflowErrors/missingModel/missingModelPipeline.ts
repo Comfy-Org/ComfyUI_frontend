@@ -235,7 +235,8 @@ async function scanAndVerify(
   if (isCloud) {
     const surfaced = verifyAssetSupportedCandidates(
       enrichedCandidates,
-      controller.signal
+      controller.signal,
+      commitRewrites
     )
       .then(() => {
         if (controller.signal.aborted) return
@@ -255,7 +256,11 @@ async function scanAndVerify(
   }
 
   const verification = hasDeferredCandidates
-    ? verifyAssetSupportedCandidates(enrichedCandidates, controller.signal)
+    ? verifyAssetSupportedCandidates(
+        enrichedCandidates,
+        controller.signal,
+        commitRewrites
+      )
     : Promise.resolve()
   const surfaced = verification
     .then(async () => {

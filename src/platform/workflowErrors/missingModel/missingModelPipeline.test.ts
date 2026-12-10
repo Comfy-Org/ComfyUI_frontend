@@ -65,7 +65,8 @@ const { mockHandles } = vi.hoisted(() => {
       verifyAssetSupportedCandidates: vi.fn(
         async (
           _candidates: readonly MissingModelCandidate[],
-          _signal: AbortSignal
+          _signal: AbortSignal,
+          _onCandidateVerified?: (candidate: MissingModelCandidate) => void
         ) => undefined
       ),
       assetService: {
@@ -114,8 +115,14 @@ vi.mock<unknown>(
     ) => mockHandles.enrichWithEmbeddedMetadata(candidates, graphData),
     verifyAssetSupportedCandidates: (
       candidates: readonly MissingModelCandidate[],
-      signal: AbortSignal
-    ) => mockHandles.verifyAssetSupportedCandidates(candidates, signal)
+      signal: AbortSignal,
+      onCandidateVerified?: (candidate: MissingModelCandidate) => void
+    ) =>
+      mockHandles.verifyAssetSupportedCandidates(
+        candidates,
+        signal,
+        onCandidateVerified
+      )
   })
 )
 
@@ -1018,6 +1025,55 @@ describe('missingModelPipeline', () => {
       resolveFolderPaths({})
       await surfaced
       expect(useToast().info).toHaveBeenCalledOnce()
+    })
+
+    it('announces a deferred replacement while another deferred candidate is still pending', async () => {
+      const replaced: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        name: 'flux1-dev-fp8.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      const pending: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([2]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'slow.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      mockHandles.state.enrichedCandidates = [replaced, pending]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async (_candidates, _signal, onCandidateVerified) => {
+          Object.assign(replaced, {
+            isMissing: false,
+            name: 'flux1-dev-bf16.safetensors',
+            rewrittenFrom: 'flux1-dev-fp8.safetensors',
+            replacedAutomatically: true
+          })
+          onCandidateVerified?.(replaced)
+          await new Promise(() => {})
+        }
+      )
+
+      await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() =>
+        expect(useToast().info).toHaveBeenCalledWith(
+          t('toastMessages.missingModelsReplaced', 1),
+          {
+            description:
+              'flux1-dev-fp8.safetensors → flux1-dev-bf16.safetensors'
+          }
+        )
+      )
     })
 
     it('announces models that deferred verification replaced automatically', async () => {

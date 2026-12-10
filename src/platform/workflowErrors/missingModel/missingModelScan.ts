@@ -560,7 +560,8 @@ async function loadAssetsOrFailure(
 
 export async function verifyAssetSupportedCandidates(
   candidates: MissingModelCandidate[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onCandidateVerified?: (candidate: MissingModelCandidate) => void
 ): Promise<void> {
   if (signal?.aborted) return
 
@@ -570,7 +571,9 @@ export async function verifyAssetSupportedCandidates(
       if (!verify) return
       pendingVerifications.delete(candidate)
       const verification = await verify(signal)
-      if (!signal?.aborted) Object.assign(candidate, verification)
+      if (signal?.aborted) return
+      Object.assign(candidate, verification)
+      onCandidateVerified?.(candidate)
     })
   )
 

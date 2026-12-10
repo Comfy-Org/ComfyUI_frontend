@@ -2276,6 +2276,25 @@ describe('remote combo inventory', () => {
     expect(candidates.some(hasPendingVerification)).toBe(false)
   })
 
+  it('reports each deferred candidate as soon as its own inventory settles', async () => {
+    const first = makeRemoteCombo('first.safetensors')
+    const second = makeRemoteCombo('second.safetensors')
+    const candidates = [...first.scan(), ...second.scan()]
+    const verified: MissingModelCandidate[] = []
+
+    const verifying = verifyAssetSupportedCandidates(
+      candidates,
+      undefined,
+      (candidate) => verified.push(candidate)
+    )
+    first.settle('ready', ['first.safetensors'])
+    await vi.waitFor(() => expect(verified).toEqual([candidates[0]]))
+    second.settle('ready', ['second.safetensors'])
+    await verifying
+
+    expect(verified).toEqual(candidates)
+  })
+
   it('discards the deferred result when the selected value changed', async () => {
     const { widget, settle, scan } = makeRemoteCombo('selected.safetensors')
     const candidates = scan()
