@@ -49,7 +49,7 @@ async function renderHoverHost(nodeId: NodeId) {
           h('input', { 'data-testid': 'widget-input' })
         ]),
         h('div', { class: 'lg-slot', 'data-testid': 'slot' }, [
-          h('span', removedOnDoubleClick('slot-label'))
+          h('span', removedOnDoubleClick('slot-part'))
         ])
       ])
   })
@@ -245,8 +245,8 @@ describe('useNodeMouseCallbacks', () => {
     { target: 'a widget', testId: 'widget-input' },
     { target: 'a slot', testId: 'slot' },
     {
-      target: 'a slot label that removes itself while the event bubbles',
-      testId: 'slot-label'
+      target: 'a slot part that removes itself while the event bubbles',
+      testId: 'slot-part'
     }
   ])('leaves a double click on $target to it', async ({ testId }) => {
     const graph = new LGraph()
