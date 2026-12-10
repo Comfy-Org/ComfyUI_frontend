@@ -39,13 +39,14 @@ wrapper stays in the path. It records the node through
 
 - When the build rejects, the record carries the error's message, and the
   errors panel shows it next to the node.
-- When a wrapper swallows the error and the build resolves, the record has
-  no message. Use Everywhere does this while queueing. Following
+- When a wrapper swallows the error and the build resolves without a prompt,
+  the record has no message, and the queue stops instead of failing on the
+  missing prompt. Use Everywhere does this while queueing. Following
   `ERROR-CATALOG-0078`, the panel then names the node and says it failed,
   without guessing a cause.
 
-The node error ring and the errors panel then work on both renderers, as they
-do for backend validation errors. Callers that pass no options keep the old
+The node error ring, the errors overlay and the errors panel then work on
+both renderers, as they do for backend validation errors. Callers that pass no options keep the old
 behaviour.
 
 A wrapper that forwards its arguments (`apply(this, arguments)`, `...args`)
@@ -58,9 +59,10 @@ the queue fails with the same error and dialog as before.
 - `graphToPrompt` has a second optional parameter. Extensions that replace it
   rather than wrap it should accept and forward it.
 - `queue_hook_failed` is a frontend-produced catalog id with its own copy.
-- When a wrapper swallows the error, the queue still fails as it did before.
-  The build resolves to `undefined` and the submission rejects with a
-  `TypeError`. This decision adds the marking only.
+- A build that resolves without a prompt now stops the queue, which returns
+  `false`. Before, the submission rejected with a `TypeError`.
+- A wrapper that swallows the error but still returns a prompt is trusted:
+  the prompt is queued and nothing is marked.
 
 ## Alternatives considered
 
