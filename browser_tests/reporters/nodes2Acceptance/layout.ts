@@ -38,6 +38,18 @@ export interface NodeMeasure {
   errors: string[]
   image: string | null
   settleCapped?: string[]
+  elapsedMs?: ElapsedMs
+}
+
+/**
+ * Milliseconds per survey phase. Create and settle add up every placement of
+ * the node, the probes' placements included.
+ */
+export interface ElapsedMs {
+  create: number
+  settle: number
+  measure: number
+  probes: number
 }
 
 export const NODE_BODY = '(node body)'

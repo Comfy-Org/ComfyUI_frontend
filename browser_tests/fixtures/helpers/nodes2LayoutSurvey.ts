@@ -5,6 +5,7 @@ import path from 'node:path'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyNodeDef } from '@comfyorg/object-info-parser/schemas/nodeDefSchema'
+import { mapValues } from 'es-toolkit'
 import { z } from 'zod'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
@@ -12,6 +13,7 @@ import { decodePngBuffer } from '@e2e/fixtures/helpers/decodedImage'
 import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
 import type {
   ClientBox,
+  ElapsedMs,
   LayoutData,
   NodeMeasure,
   ProbeOutcome,
@@ -181,10 +183,15 @@ function trackRequests(page: Page): () => Promise<string[]> {
   }
 }
 
+interface PlacementNotes {
+  onSettleCapped?: (urls: string[]) => void
+  onElapsed?: (phase: 'create' | 'settle', ms: number) => void
+}
+
 export async function placeSurveyNode(
   comfyPage: ComfyPage,
   type: string,
-  onSettleCapped: (urls: string[]) => void = () => {}
+  { onSettleCapped, onElapsed }: PlacementNotes = {}
 ): Promise<NodeId | null> {
   for (const page of comfyPage.page.context().pages())
     if (page !== comfyPage.page) await page.close()
@@ -193,18 +200,22 @@ export async function placeSurveyNode(
   const viewport = comfyPage.page.viewportSize()!
   await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
   const settleRequests = trackRequests(comfyPage.page)
+  const creating = performance.now()
   try {
     return await addSurveyNode(comfyPage, type)
   } finally {
+    const settling = performance.now()
+    onElapsed?.('create', settling - creating)
     const pending = await settleRequests()
     if (pending.length > 0) {
       console.warn(
         `layout survey ${type}: requests still open after ${SETTLE_TIMEOUT_MS} ms: ${pending.join(', ')}`
       )
-      onSettleCapped(pending)
+      onSettleCapped?.(pending)
     }
     await comfyPage.nextFrame()
     await comfyPage.nextFrame()
+    onElapsed?.('settle', performance.now() - settling)
   }
 }
 
@@ -874,7 +885,7 @@ export async function probeNode(
   type: string,
   probe: ProbeTarget,
   popupImagePath: string,
-  onSettleCapped?: (urls: string[]) => void
+  notes?: PlacementNotes
 ): Promise<ProbeOutcome> {
   const unavailable = (reason: string): ProbeOutcome => ({
     ...probe,
@@ -883,7 +894,7 @@ export async function probeNode(
     pixels: 0,
     unavailable: reason
   })
-  const id = await placeSurveyNode(comfyPage, type, onSettleCapped)
+  const id = await placeSurveyNode(comfyPage, type, notes)
   if (id === null) return unavailable('Node could not be placed')
   await selectNode(comfyPage, id)
   await comfyPage.nextFrame()
@@ -958,12 +969,20 @@ async function collectSurveyType(
   const noteSettleCapped = (urls: string[]) => {
     for (const url of urls) settleCapped.add(url)
   }
+  const elapsedMs: ElapsedMs = { create: 0, settle: 0, measure: 0, probes: 0 }
+  const notes: PlacementNotes = {
+    onSettleCapped: noteSettleCapped,
+    onElapsed: (phase, ms) => (elapsedMs[phase] += ms)
+  }
   let measure: NodeMeasure = { ...NOT_RENDERED }
   const probes: ProbeOutcome[] = []
   try {
-    const id = await placeSurveyNode(comfyPage, type, noteSettleCapped)
+    const id = await placeSurveyNode(comfyPage, type, notes)
+    const measuring = performance.now()
     if (id !== null)
       measure = await measureSurveyNode(comfyPage, id, imagePath, [], classic)
+    const probing = performance.now()
+    elapsedMs.measure = probing - measuring
     for (const [index, target] of targetsFor(measure).entries()) {
       try {
         probes.push(
@@ -972,7 +991,7 @@ async function collectSurveyType(
             type,
             target,
             imagePath.replace(/\.png$/, `.probe${index}.popup.png`),
-            noteSettleCapped
+            notes
           )
         )
       } catch (error) {
@@ -987,6 +1006,7 @@ async function collectSurveyType(
         })
       }
     }
+    elapsedMs.probes = performance.now() - probing
   } catch (error) {
     errors.push(String(error))
   } finally {
@@ -996,7 +1016,8 @@ async function collectSurveyType(
     measure: {
       ...measure,
       errors: [...measure.errors, ...errors],
-      ...(settleCapped.size > 0 && { settleCapped: [...settleCapped] })
+      ...(settleCapped.size > 0 && { settleCapped: [...settleCapped] }),
+      elapsedMs: mapValues(elapsedMs, Math.round)
     },
     probes
   }
