@@ -2250,11 +2250,8 @@ export class ComfyApp implements IComfyApp {
     if (imageNodes.length === 0) return
 
     if (imageNodes.length > 1) {
-      const batchImagesNode = await createNode(
-        this.canvas,
-        'BatchImagesNode',
-        source
-      )
+      // Not a dropped file: leave the batch node out of file_drop counts.
+      const batchImagesNode = await createNode(this.canvas, 'BatchImagesNode')
       if (!batchImagesNode) return
 
       this.positionBatchNodes(imageNodes, batchImagesNode)

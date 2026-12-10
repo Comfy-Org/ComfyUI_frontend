@@ -8162,11 +8162,7 @@ describe('ComfyApp', () => {
       await app.handleFileList(files)
 
       expect(pasteImageNodes).toHaveBeenCalledWith(mockCanvas, files, undefined)
-      expect(createNode).toHaveBeenCalledWith(
-        mockCanvas,
-        'BatchImagesNode',
-        undefined
-      )
+      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'BatchImagesNode')
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
         mockNode2,
@@ -8174,6 +8170,31 @@ describe('ComfyApp', () => {
       ])
       expect(mockNode1.connect).toHaveBeenCalledWith(0, mockBatchNode, 0)
       expect(mockNode2.connect).toHaveBeenCalledWith(0, mockBatchNode, 1)
+    })
+
+    it('tags only the dropped image nodes, not the batch node, with the drop source', async () => {
+      vi.mocked(pasteImageNodes).mockResolvedValue([
+        createMockNode({ id: 1 }),
+        createMockNode({ id: 2 })
+      ])
+      vi.mocked(createNode).mockResolvedValue(
+        createMockNode({ id: 3, type: 'BatchImagesNode' })
+      )
+      const files = [
+        createTestFile('test1.png', 'image/png'),
+        createTestFile('test2.png', 'image/png')
+      ]
+
+      await app.handleFileList(files, 'file_drop')
+
+      expect(pasteImageNodes).toHaveBeenCalledWith(
+        mockCanvas,
+        files,
+        'file_drop'
+      )
+      expect(vi.mocked(createNode).mock.calls).toEqual([
+        [mockCanvas, 'BatchImagesNode']
+      ])
     })
 
     it('should select single image node without batch node', async () => {
