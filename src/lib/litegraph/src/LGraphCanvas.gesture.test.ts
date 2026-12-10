@@ -31,7 +31,10 @@ import {
   LiteGraph,
   Reroute
 } from '@/lib/litegraph/src/litegraph'
-import { getSelectedLinkIds } from '@/lib/litegraph/src/canvas/linkSelection'
+import {
+  getSelectedLinkIds,
+  getSelectedSocket
+} from '@/lib/litegraph/src/canvas/linkSelection'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
@@ -585,16 +588,19 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
     })
 
-    it('starts a link drag from an output slot', () => {
+    it('starts a link drag from an output slot only once the pointer moves past the click drift', () => {
       const output = a.addOutput('value', 'number')
       a.updateArea()
       const dragNewFromOutput = vi
         .spyOn(canvas.linkConnector, 'dragNewFromOutput')
         .mockImplementation(() => {})
-      const outputPosition = a.getOutputPos(0)
+      const [x, y] = a.getOutputPos(0)
 
-      gesture.press([outputPosition[0], outputPosition[1]])
+      gesture.press([x, y])
+      const startedOnPress = dragNewFromOutput.mock.calls.length
+      gesture.move([x + CanvasPointer.maxClickDrift + 1, y])
 
+      expect(startedOnPress).toBe(0)
       expect(dragNewFromOutput).toHaveBeenCalledWith(graph, a, output)
     })
 
@@ -890,15 +896,21 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(getSelectedLinkIds(graph)).toEqual([])
     })
 
-    it('clicking a slot without links keeps the canvas selection', () => {
+    it('clicking a slot without links selects that slot in place of the canvas selection', () => {
       a.addOutput('out', '*')
       a.updateArea()
       canvas.selectItems([b])
 
       gesture.click(a.getOutputPos(0))
 
+      expect(getSelectedSocket(graph)).toEqual({
+        nodeId: a.id,
+        node: a,
+        slot: 0,
+        direction: 'output'
+      })
       expect(getSelectedLinkIds(graph)).toEqual([])
-      expect(selectedTitles(canvas)).toEqual(['B'])
+      expect(selectedTitles(canvas)).toEqual([])
     })
   })
 
@@ -927,9 +939,14 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(canvas.linkConnector.isConnecting).toBe(false)
     })
 
-    it('shift press starts a link drag from the reroute', () => {
+    it('shift drag starts a link drag from the reroute only once the pointer moves past the click drift', () => {
       gesture.press(REROUTE, { shiftKey: true })
+      const connectingOnPress = canvas.linkConnector.isConnecting
+      gesture.move([REROUTE[0] + CanvasPointer.maxClickDrift + 1, REROUTE[1]], {
+        shiftKey: true
+      })
 
+      expect(connectingOnPress).toBe(false)
       expect(canvas.linkConnector.isConnecting).toBe(true)
       expect([...canvas.selectedItems]).toEqual([])
     })

@@ -14,6 +14,8 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { RefusedWidget } from '@comfyorg/graph-model/widgetId'
 
+import { claimOutputNames } from '@/core/graph/namedOutputs/namedOutputs'
+
 import { registerNodeState, unregisterNodeState } from './nodeShellState'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -85,6 +87,15 @@ function reportWidgetRefusal(
   })
 }
 
+/** Loads a node's saved components into their stores, renaming any output name another same-type output in the graph already holds. */
+export function adoptNodeComponents(
+  graph: LGraph | Subgraph,
+  node: LGraphNode
+): void {
+  useWidgetComponents().adoptNode(graph.rootGraph.id, node.id, node.properties)
+  claimOutputNames(graph, node)
+}
+
 /**
  * Registers a node's shell state and its widget bindings with the app
  * stores. Call once the node has a valid id and graph reference. Retries
@@ -103,7 +114,7 @@ export function attachNodeToStores(
     )
   }
 
-  useWidgetComponents().adoptNode(graph.rootGraph.id, node.id, node.properties)
+  adoptNodeComponents(graph, node)
   refuseAmbiguousNodeWidgets(node, (report) =>
     reportWidgetRefusal(node, report)
   )

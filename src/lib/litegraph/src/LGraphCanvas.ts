@@ -22,6 +22,7 @@ import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
 import { getNodeMenuSource } from './canvas/nodeMenuSource'
+import { getSlotMenuSource } from './canvas/slotMenuSource'
 import { addNodeMenuEntries, createAddNodeMenuItem } from './canvas/addNodeMenu'
 import {
   graphMenuHooks,
@@ -111,12 +112,7 @@ import { LGraphGroup } from './LGraphGroup'
 import { LGraphNode } from './LGraphNode'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from './LLink'
-import {
-  inputHasLink,
-  nodeLinkIds,
-  outputLinks,
-  slotLinkIds
-} from './node/slotLinks'
+import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
 import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
@@ -131,23 +127,24 @@ import {
   cancelPendingLinkBadgeStackExpansion,
   clearLinkBadgeHitAreas,
   collapseLinkBadgeStacks,
-  collapseRenamedLinkBadgeStack,
   drawHiddenLinkBadges,
   queryLinkBadgeHitAtPoint,
   requestLinkBadgeStackToggle
 } from './canvas/linkBadges'
-import { layoutGraphLinkBadges } from './canvas/linkBadgeRenderer'
+import {
+  layoutGraphLinkBadges,
+  moveBadgeLinks
+} from './canvas/linkBadgeRenderer'
 import {
   getLinkMenuOptions,
   getLinkStackMenuOptions,
-  getSlotLinksToHide,
   getVisibleRerouteLink,
   hideLink,
   hideLinks,
-  promptRenameLinkBadge,
   showLink,
   showLinks
 } from './canvas/linkVisibility'
+import { openLinkNameField } from '@/core/graph/namedOutputs/nameField'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
   clearLinkSelection,
@@ -399,6 +396,7 @@ const cursors = {
 } as const
 
 const linkBadgePresses = new WeakSet<CanvasPointerEvent>()
+const slotPresses = new WeakSet<CanvasPointerEvent>()
 
 const reportedKeyboardFailures = new WeakMap<LGraphNode, Set<string>>()
 
@@ -567,18 +565,17 @@ function showMenu<TValue>(
   if (!showAppMenu(values, options)) new LiteGraph.ContextMenu(values, options)
 }
 
-function promptRenameLinkStack(
+function renameLinkStack(
   canvas: LGraphCanvas,
   graph: LGraph,
-  { stackKey, links }: HiddenLinkStack,
-  event: CanvasPointerEvent
+  { stackKey, links }: HiddenLinkStack
 ): void {
-  promptRenameLinkBadge(
+  cancelPendingLinkBadgeStackExpansion(canvas)
+  openLinkNameField(
     canvas,
-    graphScopeOf(graph),
+    graph,
     links.map(({ id }) => id),
-    event,
-    (label) => collapseRenamedLinkBadgeStack(canvas, stackKey, label)
+    stackKey
   )
 }
 
@@ -2110,7 +2107,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.setDirty(true, true)
   }
 
-  private _linkConnectorDrop(): void {
+  private _linkConnectorDrop(startDrag?: () => void): void {
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
 
@@ -2131,6 +2128,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
     })
     pointer.onDragStart = () => {
+      startDrag?.()
       if (this._spaceKeyHeld) return
       this._autoPan?.updatePointer(this.mouse[0], this.mouse[1])
       this._autoPan?.start()
@@ -2515,14 +2513,28 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       case 'linkBadge': {
         const { link } = target
-        pointer.onDoubleClick = () =>
-          promptRenameLinkBadge(this, graphScopeOf(graph), [link.id], e)
+        if (
+          e.shiftKey &&
+          target.side === 'output' &&
+          moveBadgeLinks(linkConnector, graph, [link])
+        )
+          return this._linkConnectorDrop()
+        pointer.onDoubleClick = () => {
+          cancelPendingLinkBadgeStackExpansion(this)
+          openLinkNameField(this, graph, [link.id])
+        }
         pointer.onDragStart = () => (this.dragging_canvas = true)
         pointer.finally = () => (this.dragging_canvas = false)
         return
       }
 
       case 'linkBadgeStack': {
+        if (
+          e.shiftKey &&
+          target.side === 'output' &&
+          moveBadgeLinks(linkConnector, graph, target.links)
+        )
+          return this._linkConnectorDrop()
         cancelPendingLinkBadgeStackExpansion(this, target.stackKey)
         pointer.onClick = () =>
           requestLinkBadgeStackToggle(this, target.stackKey, {
@@ -2531,7 +2543,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           })
         pointer.onDoubleClick = () => {
           if (this.read_only || this.selectOnly) return
-          promptRenameLinkStack(this, graph, target, e)
+          renameLinkStack(this, graph, target)
         }
         pointer.onDragStart = () => (this.dragging_canvas = true)
         pointer.finally = () => (this.dragging_canvas = false)
@@ -2558,14 +2570,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             pointer.onDragEnd = (e) => this._processDraggedItems(e)
           }
         }
-        if (part === 'output' || (part === 'body' && e.shiftKey)) {
-          linkConnector.dragFromReroute(graph, reroute)
-          this._linkConnectorDrop()
-        }
-        if (part === 'input') {
-          linkConnector.dragFromRerouteToOutput(graph, reroute)
-          this._linkConnectorDrop()
-        }
+        if (part === 'output' || (part === 'body' && e.shiftKey))
+          this._linkConnectorDrop(() =>
+            linkConnector.dragFromReroute(graph, reroute)
+          )
+        if (part === 'input')
+          this._linkConnectorDrop(() =>
+            linkConnector.dragFromRerouteToOutput(graph, reroute)
+          )
         reroute.hideSlots()
         this.dirty_bgcanvas = true
         return
@@ -2775,14 +2787,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       for (const [i, output] of outputs.entries()) {
         const link_pos = node.getOutputPos(i)
         if (isInRectangle(x, y, link_pos[0] - 15, link_pos[1] - 10, 30, 20)) {
+          slotPresses.add(e)
           if (e.shiftKey && outputLinks(graph, node.id, i).length > 0) {
-            linkConnector.moveOutputLink(graph, node, output)
-            this._linkConnectorDrop()
+            this._linkConnectorDrop(() =>
+              linkConnector.moveOutputLink(graph, node, output)
+            )
             return
           }
 
-          linkConnector.dragNewFromOutput(graph, node, output)
-          this._linkConnectorDrop()
+          this._linkConnectorDrop(() =>
+            linkConnector.dragNewFromOutput(graph, node, output)
+          )
 
           if (LiteGraph.shift_click_do_break_link_from) {
             if (e.shiftKey) {
@@ -2818,6 +2833,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             : isInRectangle(x, y, link_pos[0] - 15, link_pos[1] - 10, 30, 20)
 
         if (isInSlot) {
+          slotPresses.add(e)
           pointer.onDoubleClick = () => node.onInputDblClick?.(i, e)
           pointer.onClick = () => {
             node.onInputClick?.(i, e)
@@ -2831,22 +2847,23 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
               this.setDirty(true, true)
           }
 
-          if (
+          const hasInputLink =
             inputHasLink(graph, node.id, i) ||
             slotFloatingLinks(graph, 'input', node.id, i).length > 0
-          ) {
-            if (isBreakLinkClick(e) || LiteGraph.click_do_break_link_to) {
-              node.disconnectInput(i, true)
-            } else if (e.shiftKey || this.allow_reconnect_links) {
-              linkConnector.moveInputLink(graph, node, input)
-            }
-          }
+          const breaksLink =
+            hasInputLink &&
+            (isBreakLinkClick(e) || LiteGraph.click_do_break_link_to)
+          if (breaksLink) node.disconnectInput(i, true)
+          const movesLink =
+            hasInputLink &&
+            !breaksLink &&
+            (e.shiftKey || this.allow_reconnect_links)
 
-          if (!linkConnector.isConnecting) {
-            linkConnector.dragNewFromInput(graph, node, input)
-          }
-
-          this._linkConnectorDrop()
+          this._linkConnectorDrop(() => {
+            if (movesLink) linkConnector.moveInputLink(graph, node, input)
+            if (!linkConnector.isConnecting)
+              linkConnector.dragNewFromInput(graph, node, input)
+          })
           this.dirty_bgcanvas = true
 
           return
@@ -3776,9 +3793,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     const { eDown } = pointer
     const pressedBadge = eDown && linkBadgePresses.has(eDown)
+    const pressedSlot = eDown && slotPresses.has(eDown)
     const wasConnecting = this.linkConnector.isConnecting
     const isClick = pointer.up(e)
-    if (e.button === 0 && !wasConnecting) {
+    if (e.button === 0 && !wasConnecting && !pressedSlot) {
       this.dirty_canvas = true
       const x = e.canvasX
       const y = e.canvasY
@@ -6288,7 +6306,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           if (link) showLink(this, graphScope, link.id)
           break
         case 'Rename':
-          if (link) promptRenameLinkBadge(this, graphScope, [link.id], e)
+          if (link) openLinkNameField(this, graph, [link.id])
           break
         default:
       }
@@ -7884,33 +7902,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (node.getSlotMenuOptions) {
         menu_info = node.getSlotMenuOptions(slot)
       } else {
-        const slotConnected = slot.output
-          ? node.isOutputConnected(slot.slot)
-          : node.isInputConnected(slot.slot)
-        if (slotConnected) {
-          menu_info.push({ content: 'Disconnect Links', slot })
-        }
-
         const { graph } = node
-        if (graph) {
-          const scope = graphScopeOf(graph)
-          const direction = slot.output ? 'output' : 'input'
-          const linksToHide = () =>
-            getSlotLinksToHide(
-              scope,
-              direction,
-              slotLinkIds(graph, node.id, direction, slot.slot)
-            )
-          const toHide = linksToHide()
-          if (toHide) {
-            menu_info.push({
-              content: toHide.label,
-              callback: () => {
-                const current = linksToHide()
-                if (current) hideLinks(this, scope, current.linkIds)
-              }
+        const slotMenu = getSlotMenuSource(this)
+        if (graph && slotMenu) {
+          menu_info.push(
+            ...slotMenu(graph, {
+              node,
+              slot: slot.slot,
+              direction: slot.output ? 'output' : 'input'
             })
-          }
+          )
         }
 
         const _slot = slot.input || slot.output
@@ -7957,8 +7958,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           event,
           callback: (item) => {
             const action = typeof item === 'string' ? item : item?.value
-            if (action === 'Rename')
-              promptRenameLinkStack(this, graph, stack, event)
+            if (action === 'Rename') renameLinkStack(this, graph, stack)
             if (action === 'Show Links')
               showLinks(this, graphScope, stackedLinkIds)
           }
@@ -8024,23 +8024,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           node.removeInput(info.slot)
         } else if (info.output) {
           node.removeOutput(info.slot)
-        }
-        node.graph.afterChange()
-        return
-      } else if (v.content == 'Disconnect Links') {
-        if (!node?.graph) throw new NullGraphError()
-
-        const info = v.slot
-        if (!info)
-          throw new TypeError(
-            'Found-slot info was null when processing context menu.'
-          )
-
-        node.graph.beforeChange()
-        if (info.output) {
-          node.disconnectOutput(info.slot)
-        } else if (info.input) {
-          node.disconnectInput(info.slot, true)
         }
         node.graph.afterChange()
         return

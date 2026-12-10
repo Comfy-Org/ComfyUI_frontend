@@ -470,24 +470,30 @@ export class NodeReference {
     return new NodeSlotReference('input', index, this)
   }
   async getInputByName(name: string) {
+    return this.getSlotByName('input', name)
+  }
+  async getOutputByName(name: string) {
+    return this.getSlotByName('output', name)
+  }
+  private async getSlotByName(type: 'input' | 'output', name: string) {
     const index = await this.comfyPage.page.evaluate(
-      ([id, inputName]) => {
+      ([id, type, slotName]) => {
         const node = window.app!.canvas.graph!.getNodeById(id)
         if (!node) throw new Error(`Node ${id} not found`)
 
-        const inputIndex = node.inputs.findIndex(
-          (input) => input.name === inputName
-        )
-        if (inputIndex < 0) {
-          throw new Error(`Input "${inputName}" not found on node ${id}`)
+        const [slots, label] =
+          type === 'input' ? [node.inputs, 'Input'] : [node.outputs, 'Output']
+        const slotIndex = slots.findIndex((slot) => slot.name === slotName)
+        if (slotIndex < 0) {
+          throw new Error(`${label} "${slotName}" not found on node ${id}`)
         }
 
-        return inputIndex
+        return slotIndex
       },
-      [this.id, name] as const
+      [this.id, type, name] as const
     )
 
-    return new NodeSlotReference('input', index, this)
+    return new NodeSlotReference(type, index, this)
   }
   async getWidget(index: number) {
     return new NodeWidgetReference(index, this)
