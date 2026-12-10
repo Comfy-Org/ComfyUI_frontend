@@ -16,6 +16,7 @@ import {
   LGraphGroup,
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
+import { setBackendNodeText } from '@/i18n'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -38,7 +39,7 @@ describe('NodeContextMenu', () => {
     })
   })
 
-  it('renders French core actions in order under the node type without losing a same-label extension or protected Delete', async () => {
+  it('renders French core actions in order under the node display name without losing a same-label extension or protected Delete', async () => {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
       skip_events: true,
@@ -46,6 +47,9 @@ describe('NodeContextMenu', () => {
     })
     const node = new LGraphNode('Protected node')
     node.type = 'ProtectedNodeType'
+    setBackendNodeText([
+      { name: 'ProtectedNodeType', display_name: 'Protected Display Name' }
+    ])
     node.removable = false
     node.getExtraMenuOptions = () => [
       {
@@ -74,7 +78,9 @@ describe('NodeContextMenu', () => {
     )
     await screen.findByRole('menu')
 
-    expect(screen.getByRole('menu')).toHaveTextContent(/^ProtectedNodeType/)
+    expect(screen.getByRole('menu')).toHaveTextContent(
+      /^Protected Display Name/
+    )
     expect(
       screen
         .getAllByRole('menuitem')

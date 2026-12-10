@@ -17,6 +17,7 @@ import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
+import { resolveNodeDefText } from '@/i18n'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { getMenuAnchorPosition } from '@comfyorg/design-system/lib/menu/menuAnchor'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
@@ -106,7 +107,10 @@ function prepare() {
     ? canvasStore.currentGraph?.getNodeById(invocationContext.value.nodeId)
     : selected[0]
   if (node) LGraphCanvas.active_node = node
-  menuTitle.value = shouldRenderVueNodes.value ? undefined : node?.displayType
+  menuTitle.value =
+    shouldRenderVueNodes.value || !node
+      ? undefined
+      : resolveNodeDefText('display_name', node.displayType)
   menuItems.value = projectNodeMenu(collectNodeMenu(node), node ?? undefined)
 }
 
