@@ -269,6 +269,41 @@ describe('useUrlActionLoaders', () => {
     ).toBe('build')
   })
 
+  it.for([false, true])(
+    'only clears the original template retry (new launch: %s)',
+    async (newLaunch) => {
+      const query = {
+        workspace: 'workspace-b',
+        deployment: 'dep-1',
+        workflows: 'build',
+        template: 'linked',
+        source: 'custom',
+        mode: 'linear',
+        unrelated: 'keep'
+      }
+      await router.replace({ query })
+      capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, query, [
+        'workflows'
+      ])
+      const { clearLinkedTemplateRetry } = useUrlActionLoaders()
+      const currentQuery = newLaunch ? { ...query, template: 'another' } : query
+      await router.replace({ query: currentQuery, hash: '#subgraph' })
+
+      await clearLinkedTemplateRetry()
+
+      expect(router.currentRoute.value.query).toEqual(
+        newLaunch ? currentQuery : { unrelated: 'keep' }
+      )
+      expect(router.currentRoute.value.hash).toBe('#subgraph')
+      expect(
+        getPreservedQueryParam(
+          PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
+          'workflows'
+        )
+      ).toBe(newLaunch ? 'build' : undefined)
+    }
+  )
+
   // Most loaders fire their cleanup replace without waiting for it, so with two
   // deep links in one URL the later navigation cancels the earlier one and its
   // param survives. The sweep at the end is what the reader actually sees.

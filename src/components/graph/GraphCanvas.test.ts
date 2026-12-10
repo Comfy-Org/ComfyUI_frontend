@@ -108,6 +108,7 @@ const mocks = vi.hoisted(() => ({
   runUrlActionLoaders: vi.fn(),
   runEarlyUrlActionTargets: vi.fn(),
   hasRetryableDeploymentLink: vi.fn(),
+  clearLinkedTemplateRetry: vi.fn(),
   hasNewerWorkflowLink: vi.fn(),
   loadCustomThemePresets: vi.fn(async () => {}),
   setDirty: vi.fn()
@@ -197,6 +198,7 @@ vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
     runUrlActionLoaders: mocks.runUrlActionLoaders,
     runEarlyUrlActionTargets: mocks.runEarlyUrlActionTargets,
     hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink,
+    clearLinkedTemplateRetry: mocks.clearLinkedTemplateRetry,
     hasNewerWorkflowLink: mocks.hasNewerWorkflowLink
   })
 }))
@@ -1030,6 +1032,37 @@ describe('deployment model options at startup', () => {
       expect(lookupToasts()).toEqual([])
     })
 
+    it('keeps fallback Runs untagged while the first listing is pending', async () => {
+      listingAnswersAt(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 2_000, 'dep-1')
+      const entry = createWorkspaceRunEntry()
+      entry.capture(
+        new URL(
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+        )
+      )
+      vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
+      const previousState: unknown = window.history.state
+      const previousCanvas = app.canvas.canvas
+      onTestFinished(() => {
+        window.history.replaceState(previousState, '')
+        app.canvas.canvas = previousCanvas
+      })
+      vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
+        app.canvas.canvas = canvas
+        setRootGraph(new LGraph())
+        useWorkflowStore().activeWorkflow = fromPartial({
+          instanceId: 'fallback'
+        })
+      })
+
+      const onReady = vi.fn()
+      await mountGraphCanvas({}, undefined, { onReady })
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
+
+      expect(onReady).toHaveBeenCalledOnce()
+      expect(entry.forRun('fallback', 0)).toBeUndefined()
+    })
+
     it.for([
       { hint: 'unknown' as const, picked: null },
       { hint: 'unknown' as const, picked: 'dep-1' },
@@ -1403,6 +1436,68 @@ describe('deployment model options at startup', () => {
 
     expect(reload).not.toHaveBeenCalled()
   })
+
+  it.for(['before', 'after'] as const)(
+    'clears a timed-out template retry when the fallback tab is left %s URL cleanup',
+    async (when) => {
+      const entry = createWorkspaceRunEntry()
+      entry.capture(
+        new URL(
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
+        )
+      )
+      vi.spyOn(
+        workspaceRunEntry,
+        'hasLinkedTemplateNavigation',
+        'get'
+      ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
+      vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
+        () => entry.isPending
+      )
+      vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
+        entry.trackStartupWorkflow
+      )
+      vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
+        entry.leaveWorkflow
+      )
+      vi.spyOn(workspaceRunEntry, 'close').mockImplementation(entry.close)
+      const previousState: unknown = window.history.state
+      const previousCanvas = app.canvas.canvas
+      onTestFinished(() => {
+        window.history.replaceState(previousState, '')
+        app.canvas.canvas = previousCanvas
+      })
+      const workflows = useWorkflowStore()
+      vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
+        app.canvas.canvas = canvas
+        setRootGraph(new LGraph())
+        workflows.activeWorkflow = fromPartial({ instanceId: 'fallback' })
+      })
+      vi.mocked(hasDeploymentLink).mockReturnValue(true)
+      vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+        new Promise<void>(() => {})
+      )
+      mocks.runEarlyUrlActionTargets.mockImplementationOnce(async () => {
+        mocks.hasRetryableDeploymentLink.mockReturnValue(true)
+        return false
+      })
+      const leaveFallback = () => {
+        const fallback = workflows.activeWorkflow
+        workflows.activeWorkflow = fromPartial({ instanceId: 'another' })
+        workflows.activeWorkflow = fallback
+      }
+      mocks.runUrlActionLoaders.mockImplementationOnce(async () => {
+        if (when === 'before') leaveFallback()
+      })
+
+      await mountGraphCanvas()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+      if (when === 'after') leaveFallback()
+
+      expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
+      expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+    }
+  )
 
   it('keeps a linked template when a deployment selection times out after discovery', async () => {
     vi.spyOn(

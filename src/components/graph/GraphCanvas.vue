@@ -290,12 +290,15 @@ const { isBuilderMode } = useAppMode()
 const canvasStore = useCanvasStore()
 const promptPanelStore = usePromptPanelStore()
 const workflowStore = useWorkflowStore()
+let cancelLinkedTemplateRetry: (() => void) | undefined
 if (isCloud) {
   watch(
     () => workflowStore.activeWorkflow?.instanceId,
     (id) => {
-      if (workspaceRunEntry.leaveWorkflow(id))
+      if (workspaceRunEntry.leaveWorkflow(id)) {
         markWorkspaceRunEntryConsumed(window.history)
+        cancelLinkedTemplateRetry?.()
+      }
     },
     { flush: 'sync' }
   )
@@ -606,7 +609,8 @@ const {
   runUrlActionLoaders,
   runEarlyUrlActionTargets,
   hasNewerWorkflowLink,
-  hasRetryableDeploymentLink
+  hasRetryableDeploymentLink,
+  clearLinkedTemplateRetry
 } = useUrlActionLoaders()
 useCanvasDrop(canvasRef)
 useCanvasDrop(vueNodeDropTarget)
@@ -795,7 +799,7 @@ function finishWorkspaceRunEntry(
   const settledWorkspaceEntry = workspaceRunEntry.bind({
     workflowId: isStartupGraphCurrent(startup) ? startup.workflowId : undefined,
     activeWorkspaceId: startup.workspaceId,
-    deploymentConfirmed,
+    deploymentConfirmed: deploymentConfirmed && isBootCatalogConfirmed(),
     graphGeneration: startup.graphGeneration,
     loadedTemplateId,
     activeDeploymentId: readBootDeploymentId()
@@ -826,27 +830,37 @@ async function loadStartupLinks(
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
     const reloading = await runUrlActionLoaders()
-    const preserveLinkedTemplate =
+    if (disposed || reloading || hasNewerWorkflowLink()) return sharedStatus
+
+    const canRetry =
       deferTemplateCleanup &&
-      (hasRetryableDeploymentLink() || needsTemplateCatalogReload(startup))
-    if (
-      !reloading &&
-      !hasNewerWorkflowLink() &&
-      !retryOnReload &&
-      !preserveLinkedTemplate
-    ) {
-      if (deferTemplateCleanup)
-        await workflowPersistence.clearTemplateUrlIntent()
-      finishWorkspaceRunEntry(
-        startup,
-        deploymentConfirmed &&
-          (!deferTemplateCleanup || isBootCatalogConfirmed()),
-        loadedTemplateId
-      )
+      (retryOnReload ||
+        hasRetryableDeploymentLink() ||
+        needsTemplateCatalogReload(startup))
+    if (canRetry) {
+      if (
+        workspaceRunEntry.hasLinkedTemplateNavigation &&
+        isStartupGraphCurrent(startup)
+      ) {
+        cancelLinkedTemplateRetry = () => {
+          cancelLinkedTemplateRetry = undefined
+          void clearLinkedTemplateRetry()
+        }
+      } else {
+        await clearLinkedTemplateRetry()
+      }
+      return sharedStatus
     }
+
+    if (deferTemplateCleanup) await workflowPersistence.clearTemplateUrlIntent()
+    finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
     return sharedStatus
   } finally {
-    if (ownsWorkspaceRunEntry() && workspaceRunEntry.isPending)
+    if (
+      !cancelLinkedTemplateRetry &&
+      ownsWorkspaceRunEntry() &&
+      workspaceRunEntry.isPending
+    )
       workspaceRunEntry.close()
   }
 }

@@ -355,6 +355,7 @@ function useIfCloud<T>(create: () => T): T | null {
  */
 export function useUrlActionLoaders() {
   const router = useRouter()
+  const startupRoute = router.currentRoute.value
 
   const workflowLinkUrlLoader = useIfCloud(useWorkflowLinkUrlLoader)
   const deploymentUrlLoader = useIfCloud(useDeploymentUrlLoader)
@@ -396,6 +397,38 @@ export function useUrlActionLoaders() {
   const hasNewerWorkflowLink = () =>
     workflowLinkUrlLoader?.hasLinkInFlight() ?? false
 
+  async function clearLinkedTemplateRetry() {
+    const { path, query: currentQuery, hash } = router.currentRoute.value
+    const params = [...DEPLOYMENT_RETRY_PARAMS, 'template', 'source', 'mode']
+    if (
+      path !== startupRoute.path ||
+      hasNewerWorkflowLink() ||
+      [...params, 'workflowId'].some(
+        (param) =>
+          param in currentQuery &&
+          JSON.stringify(currentQuery[param]) !==
+            JSON.stringify(startupRoute.query[param])
+      )
+    )
+      return
+
+    for (const namespace of [
+      PRESERVED_QUERY_NAMESPACES.WORKSPACE,
+      PRESERVED_QUERY_NAMESPACES.DEPLOYMENT,
+      PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
+      PRESERVED_QUERY_NAMESPACES.TEMPLATE
+    ])
+      clearPreservedQuery(namespace)
+
+    const query = { ...currentQuery }
+    for (const param of params) delete query[param]
+    try {
+      await router.replace({ query, hash })
+    } catch (error) {
+      console.warn('Failed to clear the abandoned template link:', error)
+    }
+  }
+
   function runEarlyUrlActionTargets(isCurrent = () => !hasNewerWorkflowLink()) {
     return (earlyTargetRun ??= runUrlActionSteps(targetSteps, isCurrent))
   }
@@ -414,6 +447,7 @@ export function useUrlActionLoaders() {
     runUrlActionLoaders,
     runEarlyUrlActionTargets,
     hasNewerWorkflowLink,
-    hasRetryableDeploymentLink
+    hasRetryableDeploymentLink,
+    clearLinkedTemplateRetry
   }
 }
