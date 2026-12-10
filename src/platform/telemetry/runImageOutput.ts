@@ -244,7 +244,7 @@ export function createRunImageOutputTracker() {
     let state: AttemptState = { kind: 'queued' }
     let executionCompleted = false
     let missingAfterClear = false
-    let clearChecksInFlight = 0
+    let pendingClearChecks: { count: number; at: number | null } | undefined
     let deadlineReached = false
     let clearBeforeAcknowledgement: QueueClear | undefined
     let timer: number | undefined
@@ -359,7 +359,7 @@ export function createRunImageOutputTracker() {
     }
 
     function settleAtDeadline() {
-      if (state.kind !== 'accepted' || !deadlineReached || clearChecksInFlight)
+      if (state.kind !== 'accepted' || !deadlineReached || pendingClearChecks)
         return
       resolve(
         missingAfterClear && !executionCompleted
@@ -385,12 +385,15 @@ export function createRunImageOutputTracker() {
         (at !== null && at >= deadlineAt)
       )
         return
-      clearChecksInFlight++
+      const checks = (pendingClearChecks ??= { count: 0, at })
+      if (checks.count) checks.at = null
+      checks.count++
       try {
         const status = await readStatus(state.promptId).catch(() => undefined)
-        applyClearStatus(status, at)
+        applyClearStatus(status, checks.at)
       } finally {
-        clearChecksInFlight--
+        checks.count--
+        if (!checks.count) pendingClearChecks = undefined
         settleAtDeadline()
       }
     }

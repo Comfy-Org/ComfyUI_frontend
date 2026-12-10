@@ -284,6 +284,36 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it.for([
+    [0, 1],
+    [1, 0]
+  ] as const)(
+    'preserves cancellation-time uncertainty for overlapping checks in response order %j',
+    async ([firstResponse, secondResponse]) => {
+      const { emit, tracker, attempt } = setup()
+      attempt.beginSubmission(['1'])
+      attempt.accept('cleared')
+      const checks = [pendingClearStatus(), pendingClearStatus()] as const
+
+      vi.advanceTimersByTime(25)
+      tracker.reconcileQueueClear(checks[0].lookup)
+      vi.advanceTimersByTime(50)
+      tracker.reconcileQueueClear(checks[1].lookup)
+      checks[firstResponse].confirmClear('cancelled')
+      await vi.advanceTimersByTimeAsync(0)
+      checks[secondResponse].confirmClear('cancelled')
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          outcome: 'queue_status_unknown',
+          duration_ms: 120_000
+        })
+      )
+      expect(emit).toHaveBeenCalledTimes(2)
+    }
+  )
+
   it('stops watching previews at the deadline while an ambiguous clear is checked', async () => {
     const output = { ...image }
     const emit = vi.fn()
