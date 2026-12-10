@@ -68,7 +68,13 @@ export type TourEvent =
   | { type: 'targetAwaited'; run: RunId; fromIdx: number | null }
   | { type: 'stepEntering'; run: RunId; toIdx: number }
   | { type: 'stepShown'; run: RunId; idx: number }
-  | { type: 'stepsUpdated'; run: RunId; steps: CoachStep[]; idx?: number }
+  | {
+      type: 'stepsUpdated'
+      run: RunId
+      steps: CoachStep[]
+      idx?: number
+      fromIdx?: number | null
+    }
   | { type: 'ended'; run: RunId }
 
 type LiveState = Exclude<TourState, typeof IDLE>
@@ -107,19 +113,17 @@ function applyStepsUpdated(
   if (state.phase === 'showing') {
     return { ...state, steps: event.steps, idx: event.idx ?? state.idx }
   }
-  const clampedFrom =
-    state.fromIdx !== null
-      ? Math.min(state.fromIdx, event.steps.length - 1)
-      : null
+  const nextFromIdx =
+    event.fromIdx !== undefined ? event.fromIdx : state.fromIdx
   if (state.phase === 'entering') {
     return {
       ...state,
       steps: event.steps,
       toIdx: event.idx ?? state.toIdx,
-      fromIdx: clampedFrom
+      fromIdx: nextFromIdx
     }
   }
-  return { ...state, steps: event.steps, fromIdx: clampedFrom }
+  return { ...state, steps: event.steps, fromIdx: nextFromIdx }
 }
 
 function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {

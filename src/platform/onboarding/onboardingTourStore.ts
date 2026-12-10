@@ -237,6 +237,10 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     return true
   }
 
+  function liveStepIndex(candidate: CoachStep): number {
+    return isRunning(state.value) ? state.value.steps.indexOf(candidate) : -1
+  }
+
   async function showStep(idx: number, direction: 1 | -1 = 1) {
     const current = state.value
     if (!isRunning(current)) return
@@ -274,7 +278,9 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
         return
     }
 
-    if (!dispatch({ type: 'stepEntering', run, toIdx: idx })) return
+    const enterIdx = liveStepIndex(nextStep)
+    if (enterIdx < 0) return
+    if (!dispatch({ type: 'stepEntering', run, toIdx: enterIdx })) return
     if (nextStep.onEnter) {
       try {
         await nextStep.onEnter(signal)
@@ -286,7 +292,9 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
       }
       if (superseded()) return
     }
-    if (!dispatch({ type: 'stepShown', run, idx })) return
+    const shownStepIdx = liveStepIndex(nextStep)
+    if (shownStepIdx < 0) return
+    if (!dispatch({ type: 'stepShown', run, idx: shownStepIdx })) return
     trackTour('step_shown')
   }
 
@@ -331,6 +339,18 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     }
   }
 
+  function remapFromIdx(
+    stepsList: CoachStep[],
+    fromIdx: number | null,
+    filteredLength: number
+  ): number | null {
+    if (fromIdx === null) return null
+    return Math.min(
+      countApplicableBefore(stepsList, fromIdx),
+      filteredLength - 1
+    )
+  }
+
   function pruneInapplicableSteps() {
     const current = state.value
     if (!isRunning(current)) return
@@ -346,7 +366,12 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     }
     if (current.phase === 'waiting') {
       const awaited = pendingWait
-      dispatch({ type: 'stepsUpdated', run: current.run, steps: filtered })
+      dispatch({
+        type: 'stepsUpdated',
+        run: current.run,
+        steps: filtered,
+        fromIdx: remapFromIdx(current.steps, current.fromIdx, filtered.length)
+      })
       if (awaited && !isStepApplicable(awaited.step)) {
         pendingWait = null
         stepIntoPrunedList(
@@ -366,7 +391,10 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
       steps: filtered,
       idx: activeApplicable
         ? beforeCount
-        : Math.min(beforeCount, filtered.length - 1)
+        : Math.min(beforeCount, filtered.length - 1),
+      ...(current.phase === 'entering' && {
+        fromIdx: remapFromIdx(current.steps, current.fromIdx, filtered.length)
+      })
     })
     if (!activeApplicable) stepIntoPrunedList(filtered, beforeCount, 1)
   }
