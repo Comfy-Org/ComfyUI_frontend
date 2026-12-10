@@ -374,6 +374,10 @@ describe('AssetDetailsModal', () => {
     expect(frame).toHaveProperty('muted', true)
     expect(loadingMark('clip.mp4')).not.toBeNull()
 
+    await fireEvent.loadedMetadata(frame)
+
+    expect(loadingMark('clip.mp4')).not.toBeNull()
+
     await fireEvent.loadedData(frame)
 
     expect(loadingMark('clip.mp4')).toBeNull()
