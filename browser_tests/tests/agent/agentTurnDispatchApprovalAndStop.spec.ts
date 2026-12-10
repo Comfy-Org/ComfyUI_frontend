@@ -22,8 +22,6 @@ test.use({
   turnLockFeatures: { enable_telemetry: true }
 })
 
-// FRONT-4421: one turn sent, approved and stopped through the panel reports
-// each step once and reaches the server with the user's choice.
 test.describe(
   'Agent turn dispatch, approval and stop',
   { tag: ['@cloud', '@agent'] },
