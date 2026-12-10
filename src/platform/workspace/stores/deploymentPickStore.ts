@@ -420,7 +420,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       noteListing(event.gonePickedDeploymentId, request)
       const onReady = onProjectListingReady
       onProjectListingReady = undefined
-      onReady?.()
+      if (onReady) {
+        reconcilingProjectSwitch.value = true
+        onReady()
+      }
       awaitingProjectListing.value = false
     }
     if (event.type === 'loadRefused') {

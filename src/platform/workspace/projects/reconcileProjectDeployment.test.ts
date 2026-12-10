@@ -1096,7 +1096,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(window.location.reload).toHaveBeenCalledOnce()
   })
 
-  it('keeps reconciliation callback in the default project after a failed switch listing so a later successful listing still reconciles (4869176954)', async () => {
+  it('keeps reconciliation callback in the default project after a failed switch listing and re-blocks Run while tab swap is pending (4869176954, 4869287158)', async () => {
     await setupProjects([defaultProject, projectA])
     useProjectsStore().select(projectA.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
@@ -1110,6 +1110,8 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     await store.load()
     const previousPick = snapshotDeploymentPick()
 
+    const switchStore = useProjectSwitchStore()
+    switchStore.isSwitching = true
     useProjectsStore().select(defaultProject.id)
     vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
       new WorkspaceApiError('Service unavailable', 503)
@@ -1118,13 +1120,19 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(store.noPickReason).toBeNull()
 
     vi.mocked(showProjectDeploymentPickDialog).mockResolvedValue(undefined)
-    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [DEP_B]
     } satisfies WorkspaceDeploymentList)
     await store.load()
 
     expect(store.noPickReason).toBe('needsPick')
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+    expect(
+      await useUnreadyDeploymentRun().openSwitcherInsteadOfRun(() => true)
+    ).toBe(true)
+
+    switchStore.isSwitching = false
     await vi.waitFor(() => {
       expect(showProjectDeploymentPickDialog).toHaveBeenCalledExactlyOnceWith({
         projectName: 'Project',
@@ -1132,6 +1140,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
         deployments: [DEP_B]
       })
     })
+    expect(store.noPickReason).toBe('needsPick')
   })
 
   it('reloads without DELETE when choosing Comfy Cloud and the browser already follows a workspace with no default (4869176973)', async () => {
