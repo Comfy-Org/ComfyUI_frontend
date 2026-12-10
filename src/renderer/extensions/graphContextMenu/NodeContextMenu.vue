@@ -2,6 +2,7 @@
   <Menu
     v-bind="menuProps"
     :items="menuItems"
+    :label="menuTitle"
     :reference="menuReference"
     :data-menu-look="shouldRenderVueNodes ? undefined : 'classic'"
     update-position-strategy="always"
@@ -57,6 +58,7 @@ const menuReference = {
 }
 
 const menuItems = shallowRef<MenuItem[]>([])
+const menuTitle = ref<string>()
 
 function placeAtEvent(event: Event) {
   if (event.type === 'contextmenu') event.preventDefault()
@@ -108,6 +110,7 @@ function prepare() {
     ? canvasStore.currentGraph?.getNodeById(invocationContext.value.nodeId)
     : selected[0]
   if (node) LGraphCanvas.active_node = node
+  menuTitle.value = shouldRenderVueNodes.value ? undefined : node?.displayType
   menuItems.value = projectNodeMenu(collectNodeMenu(node), node ?? undefined)
 }
 
@@ -126,6 +129,7 @@ function captureCanvasState() {
 }
 
 function showItems(items: MenuItem[], event: Event) {
+  menuTitle.value = undefined
   menuItems.value = items
   showMenu(event)
 }
