@@ -419,10 +419,6 @@ export function useFeatureFlags() {
     get assetsEnabled() {
       return isCloud || resolveFlag('assets', undefined, false)
     },
-    /**
-     * The server reports a flag as off when what it requires is off. An
-     * override skips the server, so these three getters repeat that check.
-     */
     get assetManagementEnabled(): boolean {
       return (
         this.assetsEnabled &&
