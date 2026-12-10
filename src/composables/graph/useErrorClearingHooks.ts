@@ -28,6 +28,8 @@ import {
   verifyAssetSupportedCandidates
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { announceAutomaticReplacements } from '@/platform/workflowErrors/missingModel/announceAutomaticReplacements'
+import { captureRewrittenValues } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import {
@@ -233,6 +235,7 @@ function scanSingleNodeModelsAndTypes(
     (nodeType) => useModelToNodeStore().getCategoryForNodeType(nodeType),
     cloudReleaseModelOptions()
   )
+  captureRewrittenValues(useWorkflowStore().activeWorkflow, modelCandidates)
   announceAutomaticReplacements(modelCandidates)
   const confirmedModels = modelCandidates.filter((c) => c.isMissing === true)
   if (confirmedModels.length) {
@@ -353,15 +356,12 @@ async function verifyAndAddPendingModels(
       useApp().rootGraphOrUndefined !== rootGraphAtScan
     )
       return
-    const verified = pending.filter(
-      (candidate) =>
-        hasSameNodeOwner(
-          rootGraphAtScan,
-          candidate,
-          ownersAtScan.get(candidate)
-        ) && isModelCandidateStillMissingAndActive(candidate)
+    const owned = pending.filter((candidate) =>
+      hasSameNodeOwner(rootGraphAtScan, candidate, ownersAtScan.get(candidate))
     )
-    announceAutomaticReplacements(pending)
+    const verified = owned.filter(isModelCandidateStillMissingAndActive)
+    captureRewrittenValues(useWorkflowStore().activeWorkflow, owned)
+    announceAutomaticReplacements(owned)
     if (verified.length) useMissingModelStore().addMissingModels(verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] model verification failed:', error)

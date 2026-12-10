@@ -81,7 +81,8 @@ function cacheModelCandidates(
   })
 }
 
-function captureRewrittenValues(
+/** Record widget values the scan rewrote as a change to `wf`. */
+export function captureRewrittenValues(
   wf: Pick<ComfyWorkflow, 'changeTracker'> | null | undefined,
   candidates: readonly MissingModelCandidate[]
 ) {

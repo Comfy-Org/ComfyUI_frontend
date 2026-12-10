@@ -29,6 +29,7 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import { app } from '@/scripts/app'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -1723,6 +1724,72 @@ describe('realtime verification staleness guards', () => {
     await new Promise((r) => setTimeout(r, 0))
 
     expect(useMissingModelStore().missingModelCandidates).toBeNull()
+  })
+
+  it.for([
+    {
+      case: 'announces and saves a realtime replacement on a kept node',
+      deleteNode: false,
+      announced: true
+    },
+    {
+      case: 'neither announces nor saves a realtime replacement on a deleted node',
+      deleteNode: true,
+      announced: false
+    }
+  ])('$case', async ({ deleteNode, announced }) => {
+    const graph = new LGraph()
+    const node = new LGraphNode('UNETLoader')
+    graph.add(node)
+    stubAppRootGraph(graph)
+    const captureCanvasState = vi.fn()
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { captureCanvasState }
+    })
+
+    vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
+      {
+        nodeId: String(node.id),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        isAssetSupported: false,
+        name: 'flux1-dev-fp8.safetensors',
+        isMissing: undefined
+      }
+    ])
+    let resolveVerify: (() => void) | undefined
+    const verifyPromise = new Promise<void>((r) => (resolveVerify = r))
+    vi.spyOn(
+      missingModelScan,
+      'verifyAssetSupportedCandidates'
+    ).mockImplementation(async (candidates) => {
+      await verifyPromise
+      for (const c of candidates)
+        Object.assign(c, {
+          isMissing: false,
+          name: 'flux1-dev-bf16.safetensors',
+          rewrittenFrom: 'flux1-dev-fp8.safetensors',
+          replacedAutomatically: true
+        })
+    })
+    vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+
+    installErrorClearingHooks(graph)
+    node.mode = LGraphEventMode.ALWAYS
+    graph.onTrigger?.({
+      type: 'node:property:changed',
+      nodeId: node.id,
+      property: 'mode',
+      oldValue: LGraphEventMode.BYPASS,
+      newValue: LGraphEventMode.ALWAYS
+    })
+    if (deleteNode) graph.remove(node)
+
+    resolveVerify!()
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(vi.mocked(useToast().info).mock.calls.length > 0).toBe(announced)
+    expect(captureCanvasState.mock.calls.length > 0).toBe(announced)
   })
 
   it('skips adding verified media when node is deleted before verification resolved', async () => {
