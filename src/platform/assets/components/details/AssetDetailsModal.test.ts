@@ -415,21 +415,44 @@ describe('AssetDetailsModal', () => {
     expect(loadingMark('clip.mp4')).not.toBeNull()
   })
 
-  it('goes back to the tile for a video that fails to load', async () => {
-    const { bringIntoView } = watchNearView()
+  async function failedVideo() {
+    const view = watchNearView()
     await renderModal(image)
-    bringIntoView('clip.mp4')
-    const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
-      'asset-details-thumb-video'
+    view.bringIntoView('clip.mp4')
+    await fireEvent.error(
+      await within(filmstripThumb('clip.mp4')).findByTestId(
+        'asset-details-thumb-video'
+      )
     )
+    await fireEvent.error(
+      within(filmstripThumb('clip.mp4')).getByTestId(
+        'asset-details-thumb-image'
+      )
+    )
+    return view
+  }
 
-    await fireEvent.error(frame)
+  it('goes back to the tile for a video that loads neither as a video nor as a picture', async () => {
+    await failedVideo()
 
     expect(videoFrame('clip.mp4')).toBeNull()
     expect(loadingMark('clip.mp4')).toBeNull()
     expect(
       within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile')
     ).toHaveAttribute('data-kind', 'video')
+  })
+
+  it('tries a failed video again when it comes back into view', async () => {
+    const { bringIntoView, scrollAway } = await failedVideo()
+
+    scrollAway('clip.mp4')
+    bringIntoView('clip.mp4')
+
+    expect(
+      await within(filmstripThumb('clip.mp4')).findByTestId(
+        'asset-details-thumb-video'
+      )
+    ).toBeInTheDocument()
   })
 
   it('shows the thumbnail picture when the video thumbnail is a picture, not a video', async () => {
@@ -458,30 +481,73 @@ describe('AssetDetailsModal', () => {
     onTestFinished(() => {
       vi.useRealTimers()
     })
-    const { bringIntoView } = watchNearView()
+    const view = watchNearView()
     await renderModal(image)
-    bringIntoView('clip.mp4')
+    view.bringIntoView('clip.mp4')
     const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
       'asset-details-thumb-video'
     )
     Object.defineProperty(frame, 'readyState', { value: readyState })
+    await fireEvent.loadStart(frame)
     await vi.advanceTimersByTimeAsync(8000)
+    return view
   }
 
-  it('goes back to the tile for a video that never starts loading', async () => {
-    await stalledVideo(0)
+  it.for([
+    { state: 'nothing', readyState: 0 },
+    { state: 'only its metadata', readyState: 1 }
+  ])(
+    'falls back to the picture for a video that still has $state after 8 seconds',
+    async ({ readyState }) => {
+      await stalledVideo(readyState)
 
-    expect(videoFrame('clip.mp4')).toBeNull()
-    expect(
-      within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile')
-    ).toHaveAttribute('data-kind', 'video')
-  })
+      expect(videoFrame('clip.mp4')).toBeNull()
+      expect(
+        within(filmstripThumb('clip.mp4')).getByTestId(
+          'asset-details-thumb-image'
+        )
+      ).toHaveAttribute('src', '/thumb/clip.mp4')
+    }
+  )
 
-  it('shows a video that has its metadata but never reports its frame', async () => {
-    await stalledVideo(1)
+  it('shows a video that has its frame but never reported it', async () => {
+    await stalledVideo(2)
 
     expect(videoFrame('clip.mp4')).not.toBeNull()
     expect(loadingMark('clip.mp4')).toBeNull()
+  })
+
+  it('keeps the picture of a video that scrolls away and comes back', async () => {
+    const { bringIntoView, scrollAway } = await stalledVideo(0)
+
+    scrollAway('clip.mp4')
+    bringIntoView('clip.mp4')
+    await vi.advanceTimersByTimeAsync(8000)
+
+    expect(
+      within(filmstripThumb('clip.mp4')).getByTestId(
+        'asset-details-thumb-image'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('stops treating an asset as a video once it is renamed to a picture', async () => {
+    const { bringIntoView } = watchNearView()
+    const { rerender } = await renderModal(image)
+    bringIntoView('clip.mp4')
+    await within(filmstripThumb('clip.mp4')).findByTestId(
+      'asset-details-thumb-video'
+    )
+
+    await rerender({
+      assets: [image, { ...video, name: 'still.png' }, audio, text]
+    })
+
+    expect(
+      await within(filmstripThumb('still.png')).findByTestId(
+        'asset-details-thumb-image'
+      )
+    ).toHaveAttribute('src', '/thumb/clip.mp4')
   })
 
   it('unloads the videos seen longest ago once many have scrolled past', async () => {
