@@ -3405,14 +3405,19 @@ describe('ComfyApp', () => {
     }
 
     it.for([
-      { host: undefined, eligible: true },
-      { host: { Telemetry: { capture: vi.fn() } }, eligible: false },
+      { platform: 'browser', host: undefined, eligible: true },
       {
+        platform: 'Desktop without the dedicated relay',
+        host: { Telemetry: { capture: vi.fn() } },
+        eligible: false
+      },
+      {
+        platform: 'Desktop with the dedicated relay',
         host: { Telemetry: { captureRunImageOutput: vi.fn() } },
         eligible: true
       }
     ])(
-      'starts the visible-image cohort before a Run refusal when eligible ($eligible)',
+      'checks visible-image cohort eligibility before a Run refusal on $platform',
       async ({ host, eligible }) => {
         vi.stubGlobal('__comfyDesktop2', host)
         const graph = new LGraph()
