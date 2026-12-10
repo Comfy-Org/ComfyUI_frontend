@@ -270,7 +270,6 @@ test.describe(
       page,
       hostTelemetry
     }) => {
-      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25068#discussion_r4848770654
       const dragged = () =>
         capturedProperties(hostTelemetry, TelemetryEvents.AGENT_COMPARE_DRAGGED)
       const metadata = { kind: 'upscale', surface: 'chat' }

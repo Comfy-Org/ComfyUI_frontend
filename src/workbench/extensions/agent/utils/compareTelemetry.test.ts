@@ -32,7 +32,6 @@ const pair: ComparePair = {
 describe('comparison tile telemetry', () => {
   beforeEach(() => {
     vi.resetModules()
-    sessionStorage.clear()
   })
 
   it('counts distinct outputs of one node and deduplicates repeats across reload', async () => {
