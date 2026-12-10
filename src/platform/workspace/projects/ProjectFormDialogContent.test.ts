@@ -2,7 +2,7 @@ import type { Project } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent } from 'vue'
+import { computed, defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -236,6 +236,52 @@ describe('ProjectFormDialogContent create', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
     expect(memberSearch()).toHaveFocus()
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('keeps the member list closed when members load after the note is closed', async () => {
+    const workspace = useTeamWorkspaceStore()
+    const loadedMembers = workspace.members
+    Object.assign(workspace, { membersLoaded: false, members: [] })
+    const { user } = renderForm()
+
+    await user.click(within(screen.getByRole('note')).getByRole('button'))
+    Object.assign(workspace, { membersLoaded: true, members: loadedMembers })
+    await nextTick()
+
+    expect(memberSearch()).toHaveFocus()
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('names each member option by name and email', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      members: [
+        member('u-alice', 'Alice C', 'alice@example.com'),
+        member('u-ben', 'Ben Ortiz', 'ben@example.com'),
+        member('u-ben-2', 'Ben Ortiz', 'ben.ortiz@example.com')
+      ]
+    })
+    const { user } = renderForm()
+
+    await user.click(memberSearch())
+
+    expect(
+      await screen.findByRole('option', { name: /ben@example\.com/ })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('option', { name: /ben\.ortiz@example\.com/ })
+    ).toBeVisible()
+  })
+
+  it('keeps the keyboard highlight on the member just checked', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    await screen.findByRole('option', { name: /Ben Ortiz/ })
+
+    await user.keyboard('{Enter}{ArrowDown}{Enter}')
+
+    const cara = screen.getByRole('option', { name: /Cara Singh/ })
+    expect(cara).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(cara).toHaveAttribute('data-highlighted'))
   })
 
   it('opens the member list on click before anything is typed', async () => {
