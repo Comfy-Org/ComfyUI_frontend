@@ -9,9 +9,6 @@ import {
 
 const SHA = '0123456789abcdef0123456789abcdef01234567'
 
-const transform = async (revision: string | null) =>
-  buildRevisionPlugin(revision).transformIndexHtml()
-
 describe('checkoutRevision', () => {
   it('returns the full commit that git rev-parse HEAD reports', () => {
     const run = vi.fn(() => `${SHA}\n`)
@@ -54,7 +51,7 @@ describe('checkoutRevision', () => {
 
 describe('buildRevisionPlugin', () => {
   it('adds one meta marker with the full revision to the document head', async () => {
-    expect(await transform(SHA)).toEqual([
+    expect(await buildRevisionPlugin(SHA).transformIndexHtml()).toEqual([
       {
         tag: 'meta',
         attrs: { name: BUILD_REVISION_META, content: SHA },
@@ -65,6 +62,6 @@ describe('buildRevisionPlugin', () => {
   })
 
   it('adds no marker without a revision, so the build reads as unknown', async () => {
-    expect(await transform(null)).toEqual([])
+    expect(await buildRevisionPlugin(null).transformIndexHtml()).toEqual([])
   })
 })
