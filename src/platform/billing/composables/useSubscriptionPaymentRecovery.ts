@@ -30,7 +30,9 @@ type OperationRead =
       operation: BillingOperation
     }
 
-const cancelingOperations = shallowReactive(new Set<string>())
+const cancelingOperations = shallowReactive(
+  new Map<string, 'polling' | 'retry'>()
+)
 const latestSettledCancel = shallowReactive(
   new Map<string | null | undefined, BillingOperation>()
 )
@@ -116,16 +118,17 @@ export function useSubscriptionPaymentRecovery(
   })
   const cancelKey = (id: string) =>
     JSON.stringify([workspace.activeWorkspaceId, id])
-  const isCanceling = computed(() => {
+  const cancellation = computed(() => {
     const id = subscriptionPaymentRecovery.value?.billing_op_id
-    return id !== undefined && cancelingOperations.has(cancelKey(id))
+    return id === undefined ? undefined : cancelingOperations.get(cancelKey(id))
   })
+  const isCanceling = computed(() => cancellation.value === 'polling')
   const canCancel = computed(
     () =>
       current.value?.status === 'pending' && current.value.cancelable === true
   )
   const recoveryPaymentPage = computed<RecoveryPaymentPage>(() => {
-    if (isCanceling.value) return { kind: 'unavailable' }
+    if (cancellation.value) return { kind: 'unavailable' }
     const read = operationRead.value
     if (current.value) return paymentPageOf(current.value.id, current.value)
     return read.kind === 'loading'
@@ -196,7 +199,8 @@ export function useSubscriptionPaymentRecovery(
 
   async function pollCancellation(
     id: string,
-    workspaceId: typeof workspace.activeWorkspaceId
+    workspaceId: typeof workspace.activeWorkspaceId,
+    requestAccepted: boolean
   ) {
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 1500))
@@ -213,7 +217,11 @@ export function useSubscriptionPaymentRecovery(
           workspaceId,
           operation: next
         }
-      if (next.status !== 'pending') return next
+      if (
+        next.status !== 'pending' ||
+        (!requestAccepted && next.cancelable === true)
+      )
+        return next
     }
   }
 
@@ -223,14 +231,34 @@ export function useSubscriptionPaymentRecovery(
     const { id } = operation
     const workspaceId = workspace.activeWorkspaceId
     const key = cancelKey(id)
-    cancelingOperations.add(key)
-    await billingApi.cancelBillingOp(id).catch(() => {
-      toast.error(t('billingOperation.cancelPaymentFailed'))
-    })
-    const settled = await pollCancellation(id, workspaceId)
-    latestSettledCancel.set(workspaceId, settled)
+    cancelingOperations.set(key, 'polling')
+    const accepted = await requestCancellation(id)
+    const operationAfterCancel = await pollCancellation(
+      id,
+      workspaceId,
+      accepted
+    )
+    if (operationAfterCancel.status === 'pending') {
+      cancelingOperations.set(key, 'retry')
+      return
+    }
+    latestSettledCancel.set(workspaceId, operationAfterCancel)
     await refreshBillingState()
     cancelingOperations.delete(key)
+  }
+
+  async function requestCancellation(id: string): Promise<boolean> {
+    try {
+      await billingApi.cancelBillingOp(id)
+      return true
+    } catch (error) {
+      reportError(error, {
+        surface: 'billing',
+        errorType: 'error_canceling_signup_payment'
+      })
+      toast.error(t('billingOperation.cancelPaymentFailed'))
+      return false
+    }
   }
 
   function refreshBillingState() {
@@ -253,7 +281,7 @@ export function useSubscriptionPaymentRecovery(
     return (
       isServedRecovery(id) &&
       workspace.activeWorkspaceId === workspaceId &&
-      !isCanceling.value
+      cancellation.value === undefined
     )
   }
 
@@ -265,7 +293,7 @@ export function useSubscriptionPaymentRecovery(
 
   async function finishPayment(): Promise<void> {
     const recovery = subscriptionPaymentRecovery.value
-    if (!recovery || isOpeningPayment.value || isCanceling.value) return
+    if (!recovery || isOpeningPayment.value || cancellation.value) return
     const workspaceId = workspace.activeWorkspaceId
     const tab = reserveBillingTab()
     if (!tab) {

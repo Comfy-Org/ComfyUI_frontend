@@ -443,6 +443,7 @@ watch(cancelingOperationId, (id) => {
 function failedPayment(
   operation: Extract<BillingOperationState, { phase: 'failed' }>
 ) {
+  cancelPaymentError.value = undefined
   submitFailure.value = declineDetail(operation.declineReason)
   if (reconciliationOperationId.value !== null) return
   if (
@@ -457,8 +458,10 @@ function failedPayment(
 function observeCancellation(operation: BillingOperationState) {
   if (operation.id !== cancelingOperationId.value) return false
   if (operation.phase === 'timed_out') return true
-  if (operation.phase === 'failed' || operation.phase === 'succeeded')
+  if (operation.phase === 'failed' || operation.phase === 'succeeded') {
     cancelingOperationId.value = undefined
+    cancelPaymentError.value = undefined
+  }
   return false
 }
 
@@ -699,6 +702,7 @@ async function pay(choice: PaymentChoice) {
   const slug = planSlug.value
   if (slug === undefined || !quoted || !canPay.value) return
   replacementOperationId.value = undefined
+  cancelPaymentError.value = undefined
   submitFailure.value = undefined
   const methodType = methodTypeOf(choice)
   journey.methodSelected(selectedRailOf(choice), methodType)
