@@ -568,13 +568,10 @@ function handleImageLoad(event: Event) {
   const index = currentIndex.value
   const image = items[index]
   if (img.getAttribute('src') === mainImageSrc.value) {
-    void observeRunImage(
-      img,
-      image,
-      () =>
-        viewMode.value === 'gallery' &&
-        currentIndex.value === index &&
-        items[index] === image
+    void observeRunImage(img, image, () =>
+      viewMode.value === 'gallery' && currentIndex.value === index
+        ? items[index]
+        : undefined
     )
   }
   if (img.getAttribute('src') === currentImageUrl.value)
@@ -601,10 +598,8 @@ function updateAspectRatio(event: Event, index: number) {
   if (!(img instanceof HTMLImageElement)) return
   const image = items[index]
   if (img.getAttribute('src') === gridUrls.value[index]) {
-    void observeRunImage(
-      img,
-      image,
-      () => viewMode.value === 'grid' && items[index] === image
+    void observeRunImage(img, image, () =>
+      viewMode.value === 'grid' ? items[index] : undefined
     )
   }
   if (index !== 0) return

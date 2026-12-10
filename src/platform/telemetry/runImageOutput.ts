@@ -49,7 +49,7 @@ function isPersistedImage(image: unknown): image is object {
 }
 
 export function createRunImageOutputTracker() {
-  const images = new WeakMap<object, string>()
+  const images = new WeakMap<object, { promptId: string }>()
   const accepted = new Map<string, (observation: Observation) => void>()
   const early = new Map<string, Observation>()
   const cachedNodes = new Map<string, Set<string>>()
@@ -158,17 +158,26 @@ export function createRunImageOutputTracker() {
     }
   }
 
+  function hasEarlyCacheCapacity(): boolean {
+    let pendingFrames = 0
+    for (const promptId of cachedNodes.keys()) {
+      if (accepted.has(promptId)) continue
+      if (++pendingFrames >= MAX_EARLY_OUTCOMES) return false
+    }
+    return true
+  }
+
   function recordCachedNodes(
     promptId: string,
     nodes: readonly (string | number)[]
   ): void {
+    if (cachedNodes.has(promptId)) return
     if (
       !accepted.has(promptId) &&
-      (!pendingSubmissions || cachedNodes.size >= MAX_EARLY_OUTCOMES)
+      (!pendingSubmissions || !hasEarlyCacheCapacity())
     )
       return
-    if (!cachedNodes.has(promptId))
-      cachedNodes.set(promptId, new Set(nodes.map(String)))
+    cachedNodes.set(promptId, new Set(nodes.map(String)))
   }
 
   function recordOutput(
@@ -189,7 +198,8 @@ export function createRunImageOutputTracker() {
     for (const image of outputImages) {
       if (!isPersistedImage(image)) continue
       freshOutputPrompts.add(promptId)
-      images.set(toRaw(image), promptId)
+      const raw = toRaw(image)
+      if (images.get(raw)?.promptId !== promptId) images.set(raw, { promptId })
     }
   }
 
@@ -204,9 +214,9 @@ export function createRunImageOutputTracker() {
     )
       return
     for (const [index, source] of sourceImages.entries()) {
-      const promptId = images.get(toRaw(source))
+      const origin = images.get(toRaw(source))
       const mirrored = mirrorImages.at(index)
-      if (promptId && mirrored) images.set(mirrored, promptId)
+      if (origin && mirrored) images.set(mirrored, origin)
     }
   }
 
@@ -229,20 +239,32 @@ export function createRunImageOutputTracker() {
         (source.subfolder ?? '') === parsed.subfolder
     )
     if (sources?.length !== 1 || !sources[0]) return
-    const promptId = images.get(toRaw(sources[0]))
-    if (promptId) images.set(projected, promptId)
+    const origin = images.get(toRaw(sources[0]))
+    if (origin) images.set(projected, origin)
   }
 
   function hasTrackedImage(image: ResultItem): boolean {
-    const promptId = images.get(toRaw(image))
+    const promptId = images.get(toRaw(image))?.promptId
     return (
       promptId !== undefined &&
       (accepted.has(promptId) || pendingSubmissions > 0)
     )
   }
 
+  function isSameTrackedImage(
+    image: ResultItem,
+    current: ResultItem | undefined
+  ): boolean {
+    const origin = images.get(toRaw(image))
+    return (
+      origin !== undefined &&
+      current !== undefined &&
+      origin === images.get(toRaw(current))
+    )
+  }
+
   function observeVisibleImage(image: ResultItem): void {
-    const promptId = images.get(toRaw(image))
+    const promptId = images.get(toRaw(image))?.promptId
     if (promptId) observe(promptId, 'visible')
   }
 
@@ -264,6 +286,7 @@ export function createRunImageOutputTracker() {
     mirrorImageOrigins,
     projectImage,
     hasTrackedImage,
+    isSameTrackedImage,
     observeVisibleImage,
     observeExecutionCompleted,
     observeFailure
