@@ -6,7 +6,12 @@ import type { Component } from 'vue'
 import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
+import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+
+vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
@@ -22,37 +27,7 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   escapeParameter: true,
-  messages: {
-    en: {
-      sideToolbar: { labels: { generated: 'Generated', imported: 'Imported' } },
-      g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
-      assetDetails: {
-        assetDetails: 'Asset details',
-        controls: 'Controls',
-        createdOn: 'Created {date}',
-        dateCreated: 'Date created',
-        details: 'Details',
-        duration: 'Duration',
-        fileFacts: 'File facts',
-        fps: '{fps} fps',
-        frameRate: 'Frame rate',
-        frames: 'Frames',
-        kind: {
-          audio: 'Audio',
-          file: 'File',
-          image: 'Image',
-          model: '3D model',
-          text: 'Text',
-          video: 'Video'
-        },
-        savedIn: 'Saved in',
-        filmstrip: 'Assets in this list',
-        fit: 'Fit',
-        zoom: 'Zoom',
-        zoomLevel: 'Zoom: {level}'
-      }
-    }
-  }
+  messages: { en: enMessages }
 })
 
 function asset(name: string, fields: Partial<AssetItem> = {}): AssetItem {
@@ -86,21 +61,25 @@ const previewStub = (testId: string) => ({
 async function renderModal(
   open: AssetItem | undefined,
   list = assets,
+  moreStatus?: MoreAssetsStatus,
   hdrPreview: Component = previewStub('hdr-preview')
 ) {
   const onClose = vi.fn()
   const onStep = vi.fn()
   const onSelect = vi.fn()
   const onOpenControls = vi.fn()
+  const onLoadMore = vi.fn()
   const { rerender } = render(AssetDetailsModal, {
     props: {
       asset: open,
       assets: list,
       index: open ? list.indexOf(open) : -1,
+      moreStatus,
       onClose,
       onStep,
       onSelect,
-      onOpenControls
+      onOpenControls,
+      onLoadMore
     },
     global: {
       plugins: [i18n],
@@ -117,7 +96,7 @@ async function renderModal(
     }
   })
   if (open) await screen.findByRole('dialog')
-  return { onClose, onStep, onSelect, onOpenControls, rerender }
+  return { onClose, onStep, onSelect, onOpenControls, onLoadMore, rerender }
 }
 
 describe('AssetDetailsModal', () => {
@@ -273,6 +252,43 @@ describe('AssetDetailsModal', () => {
     expect(onSelect).toHaveBeenCalledWith(audio)
   })
 
+  it('ends the filmstrip with a loading mark while more assets are on their way', async () => {
+    await renderModal(image, assets, 'loading')
+    const filmstrip = within(
+      screen.getByRole('list', { name: 'Assets in this list' })
+    )
+
+    expect(
+      filmstrip.getByRole('status', { name: 'Loading more assets' })
+    ).toBeVisible()
+  })
+
+  it.for([
+    {
+      moreStatus: 'failed',
+      label: 'Could not load more assets. Try again'
+    },
+    { moreStatus: 'paused', label: 'Look for more assets' }
+  ] as const)(
+    'ends the filmstrip with "$label" once loading has $moreStatus',
+    async ({ moreStatus, label }) => {
+      const { onLoadMore } = await renderModal(image, assets, moreStatus)
+
+      await userEvent.click(screen.getByRole('button', { name: label }))
+
+      expect(onLoadMore).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('ends the filmstrip with the last asset when nothing is loading', async () => {
+    await renderModal(image)
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /more assets/ })
+    ).not.toBeInTheDocument()
+  })
+
   it.for([
     { name: 'sky.exr', preview: 'hdr-preview' },
     { name: 'model.glb', preview: 'model-preview' }
@@ -308,7 +324,7 @@ describe('AssetDetailsModal', () => {
       }
     })
     const open = asset('sky.exr')
-    await renderModal(open, [open], hdrPreview)
+    await renderModal(open, [open], undefined, hdrPreview)
 
     await userEvent.click(
       await screen.findByRole('button', { name: 'Zoom: 137%' })
@@ -330,6 +346,115 @@ describe('AssetDetailsModal', () => {
     expect(
       screen.queryByRole('button', { name: 'Controls' })
     ).not.toBeInTheDocument()
+  })
+
+  describe('open as workflow', () => {
+    const { openWorkflow } = useMediaAssetActions()
+
+    it('closes once the workflow opens', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(true)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+
+      expect(openWorkflow).toHaveBeenCalledWith(image)
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    })
+
+    it('opens the workflow once when the menu asks while the button is pending', async () => {
+      let finish: (opened: boolean) => void = () => {}
+      vi.mocked(openWorkflow).mockReturnValue(
+        new Promise((resolve) => (finish = resolve))
+      )
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      )
+      finish(true)
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+      expect(openWorkflow).toHaveBeenCalledOnce()
+    })
+
+    it('stays open when the user stepped to another asset before the workflow opened', async () => {
+      let finish: (opened: boolean) => void = () => {}
+      vi.mocked(openWorkflow).mockReturnValue(
+        new Promise((resolve) => (finish = resolve))
+      )
+      const { onClose, rerender } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+      await rerender({ asset: video, index: 1 })
+      finish(true)
+
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Open as workflow' })
+        ).toBeEnabled()
+      )
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('closes once the menu opens the workflow', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(true)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      )
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    })
+
+    it('stays open when the workflow cannot be opened', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(false)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+
+      await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalled())
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('is offered for a generated video that only carries the temp tag', async () => {
+      const open = asset('clip.mp4', { tags: ['temp'] })
+      await renderModal(open, [open])
+
+      expect(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      ).toBeInTheDocument()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      ).toBeInTheDocument()
+    })
+
+    it('is not offered for an import that cannot carry a workflow', async () => {
+      const open = asset('photo.jpg', { tags: ['input'] })
+      await renderModal(open, [open])
+
+      expect(
+        screen.queryByRole('button', { name: 'Open as workflow' })
+      ).not.toBeInTheDocument()
+    })
   })
 
   describe('info panel', () => {

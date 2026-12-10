@@ -4,26 +4,36 @@
     data-testid="asset-details-info"
   >
     <div
-      class="flex h-13 shrink-0 items-end border-b border-white/8 pr-14 pl-5"
+      class="flex h-13 shrink-0 items-end border-b border-white/8 pr-24 pl-5"
     >
       <span class="flex h-11 items-center text-sm font-semibold">
         {{ $t('assetDetails.details') }}
       </span>
     </div>
-    <DialogClose class="absolute top-3 right-3">
-      <Button
-        size="icon"
-        variant="muted-textonly"
-        class="rounded-full text-white/70 hover:text-white"
-        :aria-label="$t('g.close')"
-      >
-        <i class="icon-[lucide--x]" />
-      </Button>
-    </DialogClose>
+    <div class="absolute top-3 right-3 flex items-center gap-1">
+      <AssetDetailsActionsMenu
+        :asset
+        :can-delete
+        :has-workflow
+        @delete="emit('delete', $event)"
+        @open-workflow="openAsWorkflow"
+        @leave="emit('leave')"
+      />
+      <DialogClose>
+        <Button
+          size="icon"
+          variant="muted-textonly"
+          class="rounded-full text-white/70 hover:text-white"
+          :aria-label="$t('g.close')"
+        >
+          <i class="icon-[lucide--x]" />
+        </Button>
+      </DialogClose>
+    </div>
 
     <div
       ref="scroller"
-      class="flex min-h-0 flex-col gap-1 overflow-y-auto"
+      class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
       tabindex="0"
       role="group"
       :aria-label="$t('assetDetails.details')"
@@ -85,6 +95,19 @@
         </dl>
       </section>
     </div>
+
+    <div v-if="hasWorkflow" class="mx-4 flex shrink-0 flex-col pt-3.5 pb-4">
+      <Button
+        variant="secondary"
+        class="h-9 bg-white/7 text-sm text-white hover:bg-white/11"
+        data-testid="asset-details-open-workflow"
+        :disabled="isOpeningWorkflow"
+        @click="openAsWorkflow"
+      >
+        <i class="icon-[comfy--workflow]" />
+        {{ $t('assetDetails.openAsWorkflow') }}
+      </Button>
+    </div>
   </aside>
 </template>
 
@@ -102,13 +125,19 @@ import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  getAssetType as getTagAssetType,
+  isGeneratedTempOutput
+} from '@/platform/assets/adapters/outputAssetMappers'
+import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
 import { isCloud } from '@/platform/distribution/types'
+import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 
 const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   image: 'assetDetails.kind.image',
@@ -125,13 +154,24 @@ const SECTION_LABEL =
 
 const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 
-const { asset, loadedImageSize } = defineProps<{
+const {
+  asset,
+  loadedImageSize,
+  canDelete = false
+} = defineProps<{
   asset: AssetItem
+  canDelete?: boolean
   /** The size of the image as the viewer loaded it, used when the asset record has none. */
   loadedImageSize?: ImageDimensions
 }>()
 
+const emit = defineEmits<{
+  delete: [asset: AssetItem]
+  leave: []
+}>()
+
 const { t, locale } = useI18n()
+const { openWorkflow } = useMediaAssetActions()
 
 function positive(value: unknown): number | undefined {
   return typeof value === 'number' && value > 0 ? value : undefined
@@ -153,6 +193,30 @@ watch(
 )
 
 const kind = computed(() => resolveAssetViewer(asset))
+
+const hasWorkflow = computed(() => {
+  const type = getTagAssetType(asset.tags)
+  return (
+    type === 'output' ||
+    isGeneratedTempOutput(asset) ||
+    (type === 'input' && supportsWorkflowMetadata(asset.name))
+  )
+})
+
+const openingWorkflowFor = ref(new Set<string>())
+const isOpeningWorkflow = computed(() => openingWorkflowFor.value.has(asset.id))
+
+async function openAsWorkflow() {
+  const requested = asset.id
+  if (openingWorkflowFor.value.has(requested)) return
+  openingWorkflowFor.value.add(requested)
+  try {
+    const opened = await openWorkflow(asset)
+    if (opened && asset.id === requested) emit('leave')
+  } finally {
+    openingWorkflowFor.value.delete(requested)
+  }
+}
 
 const createdAt = computed(() => {
   const value = asset.created_at

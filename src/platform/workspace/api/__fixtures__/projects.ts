@@ -58,6 +58,7 @@ function project(
     is_default: false,
     shared_cloud_allowed: true,
     writable: true,
+    can_cancel_runs: extras.my_role !== projectRoles.viewer,
     create_time: NOW,
     update_time: NOW,
     permissions,
@@ -99,7 +100,10 @@ const quotaAtLimit: ProjectQuota = {
   denied_reasons: { can_create: 'limit_reached' }
 }
 
-function defaultProject(from: ProjectPermissions): Project {
+function defaultProject(
+  from: ProjectPermissions,
+  extras: Partial<Project> = {}
+): Project {
   return project(
     'proj-default',
     'Default',
@@ -111,12 +115,13 @@ function defaultProject(from: ProjectPermissions): Project {
         ? { 'project.members': 'read' }
         : {})
     },
-    { is_default: true }
+    { is_default: true, ...extras }
   )
 }
 
 const projectAsRunner = project('proj-studio', 'Studio', runnerPermissions, {
-  my_role: projectRoles.viewer
+  my_role: projectRoles.viewer,
+  can_cancel_runs: false
 })
 
 const projectAsBuilder = project('proj-studio', 'Studio', builderPermissions, {
@@ -203,7 +208,12 @@ const quotaMemberCannotCreate: ProjectQuota = {
 
 function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {
   return {
-    projects: [defaultProject(viewed.permissions), viewed],
+    projects: [
+      defaultProject(viewed.permissions, {
+        can_cancel_runs: viewed.can_cancel_runs
+      }),
+      viewed
+    ],
     projects_in_use: true,
     quota
   }

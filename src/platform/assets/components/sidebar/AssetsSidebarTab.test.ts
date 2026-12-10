@@ -162,12 +162,18 @@ const mediaLightboxStub = {
 
 const assetDetailsModalStub = {
   props: ['asset'],
-  emits: ['openControls'],
+  emits: ['openControls', 'delete'],
   template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>
-    <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>`
+    <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>
+    <button v-if="asset" @click="$emit('delete', asset)">Delete</button>`
 }
 
-function renderTab({ realTemplate = false, realList = false } = {}) {
+function renderTab({
+  realTemplate = false,
+  realList = false,
+  sortable = false,
+  realModal = false
+} = {}) {
   return render(AssetsSidebarTab, {
     global: {
       plugins: [i18n],
@@ -181,7 +187,13 @@ function renderTab({ realTemplate = false, realList = false } = {}) {
               template:
                 "<button @click=\"$emit('update:viewMode', 'list')\">List view</button>"
             }
-          : true,
+          : sortable
+            ? {
+                emits: ['update:sortBy'],
+                template:
+                  "<button @click=\"$emit('update:sortBy', 'oldest')\">Oldest first</button>"
+              }
+            : true,
         VirtualGrid: {
           props: ['items', 'canLoadMore', 'onLoadMore'],
           template: `
@@ -193,7 +205,7 @@ function renderTab({ realTemplate = false, realList = false } = {}) {
         },
         MediaAssetSelectionBar: true,
         MediaLightbox: mediaLightboxStub,
-        AssetDetailsModal: assetDetailsModalStub
+        ...(realModal ? {} : { AssetDetailsModal: assetDetailsModalStub })
       }
     }
   })
@@ -542,6 +554,194 @@ describe('AssetsSidebarTab asset details modal', () => {
       'photo.png'
     )
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+  })
+
+  it('loads no further page from the modal when the list is not sorted newest first', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+    renderTab({ sortable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
+  })
+
+  it('loads no further page from the modal for an asset in a folder', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ])
+    renderTab()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
+  })
+
+  it('shows a further page loading in the modal, then tries a failed page again on request', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    let fail: (loaded: false) => void = () => {}
+    vi.mocked(outputAssets.loadMore).mockReturnValueOnce(
+      new Promise((resolve) => (fail = resolve))
+    )
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+    renderTab({ realModal: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    expect(
+      await screen.findByRole('status', { name: 'assetDetails.loadingMore' })
+    ).toBeVisible()
+
+    fail(false)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'assetDetails.loadMoreRetry' })
+    )
+
+    expect(outputAssets.loadMore).toHaveBeenCalledTimes(2)
+  })
+
+  it('loads no further page while the modal is closed', () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+
+    renderTab()
+
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
+  })
+
+  describe('after deleting the open asset', () => {
+    async function deleteOpenAsset(dropsFromList: boolean) {
+      enableFlags('assets', 'asset_management')
+      const { outputAssets } = useAssetsStore()
+      const invalidate = vi.spyOn(outputAssets, 'invalidate')
+      vi.mocked(
+        useMediaAssetActions().deleteAssetsWithOutcome
+      ).mockImplementation(async () => {
+        if (dropsFromList) outputAssets.items = []
+        return 'success'
+      })
+      await openFirstAsset('photo.png')
+      invalidate.mockClear()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+      return invalidate
+    }
+
+    it('keeps the loaded pages when the list already dropped the asset', async () => {
+      const invalidate = await deleteOpenAsset(true)
+
+      await waitFor(() => expect(invalidate).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve))
+      expect(invalidate).not.toHaveBeenCalledWith()
+    })
+
+    it('reloads the list when the asset is still in it', async () => {
+      const invalidate = await deleteOpenAsset(false)
+
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
+    })
+  })
+
+  describe('deleting the open asset in a folder', () => {
+    async function deleteFirstOfTwo(outcome: 'success' | 'warning' | 'error') {
+      enableFlags('assets', 'asset_management')
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        { ...folderAsset, id: 'a', name: 'a.png' },
+        { ...folderAsset, id: 'b', name: 'b.png' }
+      ])
+      vi.mocked(
+        useMediaAssetActions().deleteAssetsWithOutcome
+      ).mockResolvedValue(outcome)
+      renderTab()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await userEvent.click(screen.getAllByRole('button', { name: 'Zoom' })[0])
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    }
+
+    it('moves to the next asset once the delete succeeded', async () => {
+      await deleteFirstOfTwo('success')
+
+      await waitFor(() =>
+        expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+          'b.png'
+        )
+      )
+    })
+
+    it.for(['warning', 'error'] as const)(
+      'stays on the asset when the delete ends as %s',
+      async (outcome) => {
+        await deleteFirstOfTwo(outcome)
+
+        expect(
+          useMediaAssetActions().deleteAssetsWithOutcome
+        ).toHaveBeenCalledOnce()
+        expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+          'a.png'
+        )
+      }
+    )
+  })
+
+  it('reloads the list after a delete that removed only part of the asset', async () => {
+    enableFlags('assets', 'asset_management')
+    const invalidate = vi.spyOn(useAssetsStore().outputAssets, 'invalidate')
+    vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome).mockResolvedValue(
+      'warning'
+    )
+    await openFirstAsset('photo.png')
+    invalidate.mockClear()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+  })
+
+  it('ignores a second delete while the first is pending', async () => {
+    enableFlags('assets', 'asset_management')
+    let finish: (outcome: 'cancelled') => void = () => {}
+    const deleteAssets = vi
+      .mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+      .mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    await openFirstAsset('photo.png')
+    deleteAssets.mockClear()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    finish('cancelled')
+
+    expect(deleteAssets).toHaveBeenCalledOnce()
   })
 
   it('keeps the lightbox when asset management is off', async () => {
