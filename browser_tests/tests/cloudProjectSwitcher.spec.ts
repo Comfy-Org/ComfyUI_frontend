@@ -14,9 +14,11 @@ import {
   cloudAppFixture as test,
   waitForCloudApp
 } from '@e2e/fixtures/cloudAppFixture'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
 import { TEAM_WORKSPACE } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
+import { mockWorkspaceUserdata } from '@e2e/fixtures/helpers/CloudWorkspaceUserdataMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
@@ -24,6 +26,11 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const CHECKPOINT_WORKFLOW_PATH = path.resolve(
   import.meta.dirname,
   '../assets/inputs/checkpoint_loader.json'
+)
+
+const SINGLE_GROUP_WORKFLOW_PATH = path.resolve(
+  import.meta.dirname,
+  '../assets/groups/single_group_only.json'
 )
 
 const STUDIO_PROJECT: Project = {
@@ -187,6 +194,18 @@ test.describe('Cloud project switcher model picker', { tag: '@cloud' }, () => {
 
     await page.getByTestId('project-switcher-trigger').click()
     await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+    await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+      'Studio'
+    )
+
+    await page.evaluate(async (graphData) => {
+      const win = window as unknown as {
+        app: {
+          loadGraphData: (data: unknown) => Promise<void>
+        }
+      }
+      await win.app.loadGraphData(graphData)
+    }, workflow)
 
     const reloadResponse = await studioCheckpointReload
     expect(reloadResponse.ok()).toBe(true)
@@ -284,6 +303,320 @@ test.describe('Cloud project switcher model picker', { tag: '@cloud' }, () => {
     await expect(trigger).toContainText('Project')
   })
 })
+
+const BLANK_WORKFLOW = {
+  id: '00000000-0000-0000-0000-000000000001',
+  revision: 0,
+  last_node_id: 0,
+  last_link_id: 0,
+  nodes: [],
+  links: [],
+  groups: [],
+  config: {},
+  extra: {},
+  version: 0.4
+}
+
+async function modifyActiveGraph(
+  page: Parameters<typeof waitForCloudApp>[0],
+  marker?: string
+) {
+  await page.evaluate((editMarker) => {
+    const win = window as unknown as {
+      app: {
+        graph: {
+          extra: Record<string, unknown>
+          change: () => void
+        }
+      }
+    }
+    document.dispatchEvent(
+      new CustomEvent('litegraph:canvas', {
+        detail: { subType: 'before-change' }
+      })
+    )
+    win.app.graph.extra = {
+      ...win.app.graph.extra,
+      editedAt: Date.now(),
+      ...(editMarker ? { editMarker } : {})
+    }
+    win.app.graph.change()
+    document.dispatchEvent(
+      new CustomEvent('litegraph:canvas', {
+        detail: { subType: 'after-change' }
+      })
+    )
+  }, marker)
+}
+
+test.describe(
+  'Cloud project switcher unsaved edits and per-project tabs',
+  { tag: '@cloud' },
+  () => {
+    test.beforeEach(async ({ page }) => {
+      await new CloudWorkspaceMockHelper(page).setup()
+      await page.addInitScript(() => {
+        sessionStorage.setItem('clientId', 'e2e-client-id')
+      })
+    })
+
+    test('prompts on unsaved edits, stays on X, sends source X-Comfy-Project-ID header on save, and discards on Switch without saving', async ({
+      page
+    }) => {
+      const workflowsSidebar = new WorkflowsSidebarTab(page)
+      const { savedRequests } = await mockWorkspaceUserdata(
+        page,
+        PROJECTS_WITH_STUDIO,
+        {
+          'workflows/default-flow.json': JSON.stringify(BLANK_WORKFLOW),
+          'workflows/studio-flow.json': JSON.stringify(BLANK_WORKFLOW)
+        }
+      )
+
+      await page.goto(APP_URL)
+      await waitForCloudApp(page)
+      await workflowsSidebar.openSavedWorkflow('default-flow')
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await modifyActiveGraph(page)
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toBeVisible()
+      await expect(
+        dialog.getByText('Save your workflows before switching?')
+      ).toBeVisible()
+      await expect(
+        dialog.getByText("These workflows have changes that aren't saved yet.")
+      ).toBeVisible()
+      await expect(
+        dialog.getByText('Open tabs stay with each project.')
+      ).toBeVisible()
+      await expect(
+        dialog.getByText('workflows/default-flow.json')
+      ).toBeVisible()
+
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Project'
+      )
+      expect(savedRequests).toHaveLength(0)
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole('button', { name: 'Save and switch' }).click()
+
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Studio'
+      )
+      expect(savedRequests).toEqual([
+        { path: 'workflows/default-flow.json', projectId: null }
+      ])
+
+      await workflowsSidebar.openSavedWorkflow('studio-flow')
+      await expect(
+        page.getByRole('tab', { name: 'studio-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await modifyActiveGraph(page)
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: /^Project/ }).click()
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByText('workflows/studio-flow.json')).toBeVisible()
+      await dialog.getByRole('button', { name: 'Save and switch' }).click()
+
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Project'
+      )
+      await expect(page.getByTestId('project-switcher-trigger')).toBeEnabled()
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      expect(savedRequests).toEqual([
+        { path: 'workflows/default-flow.json', projectId: null },
+        { path: 'workflows/studio-flow.json', projectId: 'proj-studio' }
+      ])
+
+      await modifyActiveGraph(page)
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+      await expect(dialog).toBeVisible()
+      await dialog
+        .getByRole('button', { name: 'Switch without saving' })
+        .click()
+
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Studio'
+      )
+      expect(savedRequests).toHaveLength(2)
+    })
+
+    test('restores each project open tabs (saved and temporary drafts) after a page reload', async ({
+      page
+    }) => {
+      const workflowsSidebar = new WorkflowsSidebarTab(page)
+      const studioTempMarker = 'studio-temp-draft-marker'
+      await mockWorkspaceUserdata(page, PROJECTS_WITH_STUDIO, {
+        'workflows/default-flow.json': JSON.stringify(BLANK_WORKFLOW),
+        'workflows/studio-flow.json': JSON.stringify(BLANK_WORKFLOW)
+      })
+
+      await page.goto(APP_URL)
+      await waitForCloudApp(page)
+      await workflowsSidebar.openSavedWorkflow('default-flow')
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Studio'
+      )
+      await workflowsSidebar.openSavedWorkflow('studio-flow')
+      await expect(
+        page.getByRole('tab', { name: 'studio-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await page
+        .getByRole('button', { name: 'Create a new blank workflow' })
+        .click()
+      await modifyActiveGraph(page, studioTempMarker)
+      await expect
+        .poll(() =>
+          page.evaluate(
+            (marker) =>
+              Object.entries(localStorage).some(
+                ([key, value]) =>
+                  key.startsWith('Comfy.Workflow.Draft.v2:') &&
+                  key.includes('~proj-studio:') &&
+                  value.includes(marker)
+              ),
+            studioTempMarker
+          )
+        )
+        .toBe(true)
+
+      await page.reload()
+      await waitForCloudApp(page)
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+      await expect(page.getByRole('tab', { name: 'studio-flow' })).toBeVisible()
+      await expect(
+        page.getByRole('tab', { name: /Unsaved Workflow/, selected: true })
+      ).toBeVisible()
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const win = window as unknown as {
+              app: { graph: { extra?: { editMarker?: string } } }
+            }
+            return win.app.graph.extra?.editMarker
+          })
+        )
+        .toBe(studioTempMarker)
+    })
+
+    test('preserves edits in an unloaded background tab across reload and project switch A -> B -> A', async ({
+      page
+    }) => {
+      const workflowsSidebar = new WorkflowsSidebarTab(page)
+      await mockWorkspaceUserdata(page, PROJECTS_WITH_STUDIO, {
+        'workflows/default-flow.json': fs.readFileSync(
+          SINGLE_GROUP_WORKFLOW_PATH,
+          'utf8'
+        ),
+        'workflows/studio-flow.json': JSON.stringify(BLANK_WORKFLOW)
+      })
+
+      await page.goto(APP_URL)
+      await waitForCloudApp(page)
+      await workflowsSidebar.openSavedWorkflow('default-flow')
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await page.evaluate(() => {
+        const win = window as unknown as {
+          app: {
+            graph: {
+              groups: Array<{ title: string }>
+            }
+          }
+        }
+        document.dispatchEvent(
+          new CustomEvent('litegraph:canvas', {
+            detail: { subType: 'before-change' }
+          })
+        )
+        win.app.graph.groups[0].title = 'Preserved background group'
+        document.dispatchEvent(
+          new CustomEvent('litegraph:canvas', {
+            detail: { subType: 'after-change' }
+          })
+        )
+      })
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            Object.entries(localStorage).some(
+              ([key, value]) =>
+                key.startsWith('Comfy.Workflow.Draft.v2:') &&
+                value.includes('Preserved background group')
+            )
+          )
+        )
+        .toBe(true)
+
+      await workflowsSidebar.openSavedWorkflow('studio-flow')
+      await expect(
+        page.getByRole('tab', { name: 'studio-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await page.reload()
+      await waitForCloudApp(page)
+      await expect(
+        page.getByRole('tab', { name: 'studio-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toBeVisible()
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Studio'
+      )
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: /^Project/ }).click()
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Project'
+      )
+
+      await page.getByRole('tab', { name: 'default-flow' }).click()
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const win = window as unknown as {
+              app: { graph: { groups: Array<{ title?: string }> } }
+            }
+            return win.app.graph.groups[0]?.title
+          })
+        )
+        .toBe('Preserved background group')
+    })
+  }
+)
 
 test.describe(
   'Cloud project switcher on touch devices',
