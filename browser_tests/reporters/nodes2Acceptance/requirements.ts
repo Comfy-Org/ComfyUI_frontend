@@ -535,7 +535,17 @@ const PACKS: Requirement[] = [
     tests: [
       t(
         'Preset Text missing its preset at queue time shows the node error and an Errors panel entry'
-      ),
+      )
+    ]
+  },
+  {
+    group: 'comfyui-custom-scripts',
+    text: 'Preset Text missing-preset message through Use Everywhere',
+    causes: ['NC-10'],
+    priority: 'NICE',
+    notTested:
+      'Runs only with the upstream patches applied (NODES2_ACCEPTANCE_UPSTREAM_PATCHES).',
+    tests: [
       t(
         "Preset Text's missing-preset message reaches the Errors panel when Use Everywhere passes it on"
       )
