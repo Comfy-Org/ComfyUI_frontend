@@ -1,7 +1,15 @@
 import type { NodeReplacement, NodeReplacementResponse } from './types'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { computed } from 'vue'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
@@ -102,18 +110,36 @@ describe('useNodeReplacementStore', () => {
     }
   )
 
-  it('offers no installed swap once the core equivalent’s definition is gone', () => {
-    const node = installBooleanFixture(
-      'custom_nodes.ControlAltAI-Nodes',
-      'comfy_extras.nodes_primitive'
-    )
-    const nodeDefStore = useNodeDefStore()
-    nodeDefStore.updateNodeDefs(
-      nodeDefStore.nodeDefs.filter(({ name }) => name !== 'PrimitiveBoolean')
-    )
+  it.for([
+    {
+      reloaded: 'unchanged',
+      kept: ['BooleanBasic', 'PrimitiveBoolean'],
+      expected: 'PrimitiveBoolean'
+    },
+    {
+      reloaded: 'without the core equivalent',
+      kept: ['BooleanBasic'],
+      expected: undefined
+    }
+  ])(
+    'follows the node definitions for an installed swap when they are reloaded $reloaded',
+    ({ kept, expected }) => {
+      const node = installBooleanFixture(
+        'custom_nodes.ControlAltAI-Nodes',
+        'comfy_extras.nodes_primitive'
+      )
+      const nodeDefStore = useNodeDefStore()
+      const definitions = nodeDefStore.nodeDefs.filter(({ name }) =>
+        kept.includes(name)
+      )
+      LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+      nodeDefStore.updateNodeDefs(definitions)
 
-    expect(store.getInstalledNodeReplacement(node)).toBeNull()
-  })
+      expect(store.getInstalledNodeReplacement(node)?.new_node_id).toBe(
+        expected
+      )
+    }
+  )
 
   it('omits the replacement and reports a custom serializer failure', () => {
     const node = installBooleanFixture(
@@ -428,6 +454,10 @@ function installPackSwapFixture({
   class SourceNode extends LGraphNode {
     static override nodeData = source
   }
+  LiteGraph.registered_node_types[source.name] = SourceNode
+  onTestFinished(() => {
+    delete LiteGraph.registered_node_types[source.name]
+  })
   useNodeDefStore().updateNodeDefs(registerTarget ? [source, target] : [source])
   const node = new SourceNode(source.name, source.name)
   new LGraph().add(node)
@@ -468,24 +498,37 @@ describe('pack swaps', () => {
     ).toEqual(compatibility)
   })
 
-  it('follows the installed definitions when they are reloaded', () => {
-    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-    const store = createPackSwapStore()
-    const node = installPackSwapFixture()
-    const offer = computed(() =>
-      store.getInstalledPackSwap(node, 'compatibility')
-    )
-    expect(offer.value).toEqual(compatibility)
+  it.for([
+    {
+      reloaded: 'unchanged',
+      definitions: [
+        sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
+        compatTarget()
+      ],
+      expected: compatibility
+    },
+    {
+      reloaded: 'without the node’s definition',
+      definitions: [compatTarget()],
+      expected: null
+    }
+  ])(
+    'follows the node definitions when they are reloaded $reloaded',
+    ({ definitions, expected }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      const store = createPackSwapStore()
+      const node = installPackSwapFixture()
+      const offer = computed(() =>
+        store.getInstalledPackSwap(node, 'compatibility')
+      )
+      expect(offer.value).toEqual(compatibility)
 
-    useNodeDefStore().updateNodeDefs([compatTarget()])
-    expect(offer.value).toBeNull()
+      LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+      useNodeDefStore().updateNodeDefs(definitions)
 
-    useNodeDefStore().updateNodeDefs([
-      sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
-      compatTarget()
-    ])
-    expect(offer.value).toEqual(compatibility)
-  })
+      expect(offer.value).toEqual(expected)
+    }
+  )
 
   it('offers no compatible replacement on the classic canvas, but still offers the original back', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
