@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { createMemoryHistory, createRouter, useRouter } from 'vue-router'
 import {
@@ -241,6 +241,49 @@ describe('useUrlActionLoaders', () => {
     expect(
       useSubscriptionDialog().resumePendingPricingFlow
     ).toHaveBeenCalledOnce()
+  })
+
+  it('ends template ownership when Back reaches the same launch query in another entry', async () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?workspace=w-1&template=linked#newer')
+    const { isLinkedTemplateRouteCurrent } = useUrlActionLoaders()
+
+    window.history.replaceState({ position: 1 }, '')
+    await router.replace('/?workspace=w-1&template=linked#older')
+
+    expect(isLinkedTemplateRouteCurrent()).toBe(false)
+  })
+
+  it('cancels a pending workspace switch when Back leaves its startup entry', async () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?workspace=w-1')
+    let finishRefresh!: () => void
+    const refresh = new Promise<void>((resolve) => {
+      finishRefresh = resolve
+    })
+    const switchWorkspace = vi.fn()
+    mocks.loadWorkspace.mockImplementationOnce(
+      async (isCurrent?: () => boolean) => {
+        await router.replace('/')
+        await refresh
+        if (isCurrent?.() === false) return false
+        switchWorkspace()
+        return true
+      }
+    )
+    const { runEarlyUrlActionTargets } = useUrlActionLoaders()
+
+    const reloading = runEarlyUrlActionTargets()
+    await vi.waitFor(() => expect(mocks.loadWorkspace).toHaveBeenCalledOnce())
+    window.history.replaceState({ position: 1 }, '')
+    finishRefresh()
+
+    await expect(reloading).resolves.toBe(false)
+    expect(switchWorkspace).not.toHaveBeenCalled()
   })
 
   it('lets a newer workflow link take priority over deferred target actions', async () => {

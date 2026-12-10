@@ -628,6 +628,10 @@ const restoringAbandonedTemplate =
   isCloud && isWorkspaceTemplateEntryAbandoned(window.history)
 let startupTemplateNavigation: 'pending' | 'abandoned' | 'settled' =
   restoringAbandonedTemplate ? 'abandoned' : 'pending'
+let abandonedLaunch:
+  | { cleanup: Promise<void>; actionsStarted: boolean }
+  | undefined
+let startupLinksComplete = false
 const abandonOriginalTemplateEntry =
   isCloud &&
   !restoringAbandonedTemplate &&
@@ -814,6 +818,24 @@ function matchesStartupTemplateRoute() {
   )
 }
 
+function clearAbandonedLaunch() {
+  markWorkspaceRunEntryConsumed(window.history)
+  return (abandonedLaunch ??= {
+    cleanup: clearLinkedTemplateRetry(),
+    actionsStarted: false
+  }).cleanup
+}
+
+async function runAbandonedLaunchActions() {
+  const launch = abandonedLaunch
+  if (!launch || launch.actionsStarted) return
+  await launch.cleanup
+  if (disposed || !isLinkedTemplateRouteCurrent() || launch.actionsStarted)
+    return
+  launch.actionsStarted = true
+  await runUrlActionLoaders({ skipStartupTargets: true })
+}
+
 function updateStartupTemplateNavigation() {
   if (startupTemplateNavigation === 'abandoned') {
     if (
@@ -821,8 +843,8 @@ function updateStartupTemplateNavigation() {
       startupRoute.query.workspace === startupTemplateQuery.workspace &&
       startupRoute.query.deployment === startupTemplateQuery.deployment
     ) {
-      markWorkspaceRunEntryConsumed(window.history)
-      void clearLinkedTemplateRetry()
+      void clearAbandonedLaunch()
+      if (startupLinksComplete) void runAbandonedLaunchActions()
     }
     return
   }
@@ -975,15 +997,8 @@ async function loadStartupLinks(
   try {
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
-    if (
-      startupTemplateNavigation === 'abandoned' &&
-      !restoringAbandonedTemplate
-    )
-      return sharedStatus
-    const reloading =
-      (await runUrlActionLoaders({
-        skipStartupTargets: restoringAbandonedTemplate
-      })) === true
+    if (startupTemplateNavigation === 'abandoned') return sharedStatus
+    const reloading = (await runUrlActionLoaders()) === true
     if (disposed || hasNewerWorkflowLink()) return sharedStatus
 
     const canRetry =
@@ -1112,8 +1127,7 @@ onMounted(async () => {
   try {
     if (restoringAbandonedTemplate) {
       workspaceRunEntry.close()
-      markWorkspaceRunEntryConsumed(window.history)
-      await clearLinkedTemplateRetry()
+      await clearAbandonedLaunch()
     }
     ChangeTracker.init()
 
@@ -1208,6 +1222,8 @@ onMounted(async () => {
     hasLinkedTemplateNavigation,
     startupOutcome
   )
+  startupLinksComplete = true
+  await runAbandonedLaunchActions()
 })
 
 onBeforeUnmount(() => {

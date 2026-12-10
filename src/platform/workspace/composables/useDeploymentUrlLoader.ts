@@ -188,8 +188,7 @@ export function useDeploymentUrlLoader() {
   ): Promise<boolean> {
     const deploymentId = linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
     const { path, query } = route
-    // The cleanup replaces this entry, while Back and Forward change its position.
-    const historyPosition = window.history.state?.position
+    const launchHistoryPosition = window.history.state?.position
     let canceled = false
     let clearingLink = false
     const ownsPick = () => {
@@ -204,7 +203,7 @@ export function useDeploymentUrlLoader() {
         !disposed &&
         !canceled &&
         route.path === path &&
-        window.history.state?.position === historyPosition &&
+        window.history.state?.position === launchHistoryPosition &&
         (originalDestination || clearedDestination) &&
         isCurrent?.() !== false
       )

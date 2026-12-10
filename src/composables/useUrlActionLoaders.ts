@@ -1,3 +1,4 @@
+import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
@@ -371,6 +372,7 @@ function useIfCloud<T>(create: () => T): T | null {
 export function useUrlActionLoaders() {
   const router = useRouter()
   const startupRoute = router.currentRoute.value
+  const launchHistoryPosition = window.history.state?.position
 
   const workflowLinkUrlLoader = useIfCloud(useWorkflowLinkUrlLoader)
   const deploymentUrlLoader = useIfCloud(useDeploymentUrlLoader)
@@ -413,9 +415,14 @@ export function useUrlActionLoaders() {
   const hasNewerWorkflowLink = () =>
     workflowLinkUrlLoader?.hasLinkInFlight() ?? false
 
+  function isOnStartupHistoryEntry() {
+    return window.history.state?.position === launchHistoryPosition
+  }
+
   function isLinkedTemplateRouteCurrent() {
     const { path, query } = router.currentRoute.value
     return (
+      isOnStartupHistoryEntry() &&
       path === startupRoute.path &&
       LINKED_TEMPLATE_PARAMS.every(
         (param) =>
@@ -465,7 +472,20 @@ export function useUrlActionLoaders() {
   }
 
   function runEarlyUrlActionTargets(isCurrent = isStartupTargetCurrent) {
-    return (earlyTargetRun ??= runUrlActionSteps(targetSteps, isCurrent))
+    if (earlyTargetRun) return earlyTargetRun
+    let leftStartupEntry = false
+    const stopTracking = watch(
+      router.currentRoute,
+      () => {
+        if (!isOnStartupHistoryEntry()) leftStartupEntry = true
+      },
+      { flush: 'sync' }
+    )
+    earlyTargetRun = runUrlActionSteps(
+      targetSteps,
+      () => !leftStartupEntry && isOnStartupHistoryEntry() && isCurrent()
+    ).finally(stopTracking)
+    return earlyTargetRun
   }
 
   async function runUrlActionLoaders({ skipStartupTargets = false } = {}) {

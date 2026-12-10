@@ -1694,7 +1694,7 @@ describe('deployment model options at startup', () => {
     )
 
     const router = await mountGraphCanvas({}, undefined, {
-      initialPath: '/?deployment=standard&template=linked'
+      initialPath: '/?deployment=standard&template=linked&settings=About'
     })
     mocks.clearLinkedTemplateRetry.mockImplementation(async () => {
       const { query, hash } = router.currentRoute.value
@@ -1707,11 +1707,14 @@ describe('deployment model options at startup', () => {
     await router.replace('/')
     completeDownload()
     await vi.advanceTimersByTimeAsync(0)
-    await router.replace('/?deployment=standard&template=linked&unrelated=keep')
+    await router.replace('/?deployment=standard&template=linked&settings=About')
     await vi.advanceTimersByTimeAsync(0)
 
+    expect(mocks.runUrlActionLoaders).toHaveBeenCalledExactlyOnceWith({
+      skipStartupTargets: true
+    })
     expect(mayActivate).toHaveBeenCalledExactlyOnceWith(false)
-    expect(router.currentRoute.value.query).toEqual({ unrelated: 'keep' })
+    expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
     expect(window.history.state).toEqual(
       expect.objectContaining({ workspaceRunEntryConsumed: true })
     )
