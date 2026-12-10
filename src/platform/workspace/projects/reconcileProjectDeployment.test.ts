@@ -143,7 +143,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     await useDeploymentPickStore().load()
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectNoCloud.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
@@ -175,7 +175,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     await useDeploymentPickStore().load()
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectNoCloud.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
@@ -207,7 +207,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     await useDeploymentPickStore().load()
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
@@ -232,7 +232,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     await useDeploymentPickStore().load()
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
@@ -273,7 +273,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     await useDeploymentPickStore().load()
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
@@ -296,7 +296,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     await useDeploymentPickStore().load()
 
-    const previousPick = snapshotDeploymentPick(undefined)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
@@ -324,7 +324,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     await store.load()
     expect(store.pickedDeploymentId).toBe(DEP_A.deployment_id)
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectB.id)
     vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
       new WorkspaceApiError('Service unavailable', 503)
@@ -373,7 +373,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
       store.switcherMounts = 1
       await store.load()
 
-      const previousPick = snapshotDeploymentPick(projectA.id)
+      const previousPick = snapshotDeploymentPick()
       useProjectsStore().select(projectB.id)
       vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
         new WorkspaceApiError('Refused', status)
@@ -407,7 +407,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     store.switcherMounts = 1
     await store.load()
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectB.id)
     vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
       new WorkspaceApiError('Network error')
@@ -522,7 +522,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     await useDeploymentPickStore().load()
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectNoCloud.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
@@ -554,7 +554,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
 
     const switchStore = useProjectSwitchStore()
     switchStore.isSwitching = true
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(projectNoCloud.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
@@ -618,7 +618,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     store.switcherMounts = 1
     await store.load()
 
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
     useProjectsStore().select(defaultProject.id)
     vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
       new WorkspaceApiError('Service unavailable', 503)
@@ -729,7 +729,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     await store.reloadForProjectSwitch()
     expect(store.pickedDeploymentId).toBeNull()
 
-    expect(snapshotDeploymentPick(projectB.id)).toEqual({
+    expect(snapshotDeploymentPick()).toEqual({
       kind: 'deployment',
       id: DEP_A.deployment_id
     })
@@ -741,7 +741,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     const store = useDeploymentPickStore()
     expect(store.bootDeployment).toBeUndefined()
 
-    expect(snapshotDeploymentPick(projectA.id)).toEqual({ kind: 'none' })
+    expect(snapshotDeploymentPick()).toEqual({ kind: 'none' })
   })
 
   it('resumes target reconciliation after a transient listing failure before releasing the run block (4868113415)', async () => {
@@ -795,7 +795,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     const store = useDeploymentPickStore()
     await store.load()
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
 
     useProjectsStore().select(defaultProject.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
@@ -811,6 +811,8 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
       sharedCloudAllowed: true,
       deployments: [DEP_B]
     })
+    expect(store.noPickReason).toBe('needsPick')
+    expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
   })
 
   it('does nothing when switching to the default project and the boot target is already usable there (4868447665)', async () => {
@@ -822,7 +824,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     } satisfies WorkspaceDeploymentList)
     const store = useDeploymentPickStore()
     await store.load()
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
 
     useProjectsStore().select(defaultProject.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
@@ -849,7 +851,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     const store = useDeploymentPickStore()
     store.switcherMounts = 1
     await store.load()
-    const previousPick = snapshotDeploymentPick(projectA.id)
+    const previousPick = snapshotDeploymentPick()
 
     useProjectsStore().select(projectB.id)
     let resolveFirst: (value: WorkspaceDeploymentList) => void = () => {}
@@ -936,6 +938,43 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
       )
     })
     expect(showProjectDeploymentUnavailableDialog).not.toHaveBeenCalled()
+  })
+
+  it('treats a Comfy Cloud boot as usable when switching from a no-pick project to a Cloud-only project (4868739658)', async () => {
+    const projectCloudOnly = makeProject({
+      id: 'proj-cloud-only',
+      name: 'Cloud Only',
+      shared_cloud_allowed: true
+    })
+    await setupProjects([defaultProject, projectNoCloud, projectCloudOnly])
+    useProjectsStore().select(projectNoCloud.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: []
+    } satisfies WorkspaceDeploymentList)
+    const store = useDeploymentPickStore()
+    await store.load()
+    expect(store.bootDeployment).toBeNull()
+    expect(store.noPickReason).toBe('noTargets')
+
+    const previousPick = snapshotDeploymentPick()
+    expect(previousPick).toEqual({ kind: 'cloud' })
+
+    useProjectsStore().select(projectCloudOnly.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: []
+    } satisfies WorkspaceDeploymentList)
+
+    await reconcileProjectDeploymentOnSwitch(
+      'ws-1',
+      projectCloudOnly.id,
+      previousPick
+    )
+
+    expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
+    expect(window.location.reload).not.toHaveBeenCalled()
+    expect(store.noPickReason).toBeNull()
   })
 })
 

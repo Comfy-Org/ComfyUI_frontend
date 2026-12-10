@@ -8,6 +8,7 @@ import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspace
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   ingestApiClient,
   setIngestApiAuth
@@ -644,5 +645,96 @@ describe('project selection persistence across deployment-switch reload', () => 
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('ignores a failed pick error when the active project changed while the pick was in flight (4868739636)', async () => {
+    const projectA = listProjectsByRole.owner.projects[1]
+    const projectB = {
+      ...projectA,
+      id: 'proj-other',
+      name: 'Other Project'
+    }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+    })
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { builds_visible: true, items: [DEPLOYMENT] }
+    })
+
+    let rejectDelete: (err: unknown) => void = () => {}
+    vi.spyOn(ingestApiClient, 'delete').mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectDelete = reject
+      })
+    )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    const store = useDeploymentPickStore()
+    await store.load()
+
+    const picking = store.pickTarget(null)
+    useProjectsStore().select(projectB.id)
+    await store.load()
+
+    rejectDelete(
+      new WorkspaceApiError('Not permitted', 422, 'deployment_not_permitted')
+    )
+    await picking
+
+    expect(store.sharedCloudAllowed).toBe(true)
+    expect(store.noPickReason).toBeNull()
+    expect(hasPendingDeploymentSwitchProject()).toBe(true)
+  })
+
+  it('does not write the reload marker a second time after a successful server pick (4868739642)', async () => {
+    const studioProject = listProjectsByRole.owner.projects[1]
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { builds_visible: true, items: [DEPLOYMENT] }
+    })
+
+    let resolvePut: () => void = () => {}
+    vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePut = () => resolve({ data: undefined })
+      })
+    )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(studioProject.id)
+    await useDeploymentPickStore().load()
+
+    const picking = useDeploymentPickStore().pick(DEPLOYMENT.deployment_id)
+    expect(hasPendingDeploymentSwitchProject()).toBe(true)
+
+    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+
+    const toastsBefore = useToast().toasts.length
+    resolvePut()
+    await picking
+
+    expect(window.location.reload).toHaveBeenCalledOnce()
+    expect(useToast().toasts.length).toBe(toastsBefore)
+  })
+
+  it('does not restore a leftover reload marker on a mid-session projectsStore.load() (4868739653)', async () => {
+    const studioProject = listProjectsByRole.owner.projects[1]
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    expect(currentProjectId()).toBeUndefined()
+
+    reloadForDeploymentSwitch(() => {}, {
+      workspaceId: 'ws-1',
+      projectId: studioProject.id
+    })
+    window.dispatchEvent(new Event('pointerdown'))
+    expect(hasPendingDeploymentSwitchProject()).toBe(true)
+
+    await useProjectsStore().load()
+    expect(currentProjectId()).toBeUndefined()
   })
 })

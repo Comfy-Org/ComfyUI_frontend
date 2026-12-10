@@ -3,10 +3,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'
 import type { ReloadProjectSelection } from '@/platform/workspace/deploymentSwitchProject'
-import {
-  forgetDeploymentSwitchProject,
-  writeDeploymentSwitchProject
-} from '@/platform/workspace/deploymentSwitchProject'
+import { writeDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
 import { currentReloadProjectSelection } from '@/platform/workspace/projects/reloadProjectSelection'
 
 const SWITCH_LANDING_KEY = 'Comfy.DeploymentSwitch.Reloading'
@@ -50,6 +47,16 @@ export function prepareDeploymentSwitchReload(
   return false
 }
 
+/** Reloads after `prepareDeploymentSwitchReload` already persisted the project selection. */
+export function reloadPreparedDeploymentSwitch(onStay: () => void): void {
+  markSwitchLanding()
+  onNextInteraction(() => {
+    forgetSwitchLanding()
+    onStay()
+  })
+  window.location.reload()
+}
+
 /** Reloads for a switch; `onStay` runs on the next interaction if it stays. */
 export function reloadForDeploymentSwitch(
   onStay: () => void,
@@ -59,13 +66,7 @@ export function reloadForDeploymentSwitch(
     onStay()
     return
   }
-  markSwitchLanding()
-  onNextInteraction(() => {
-    forgetSwitchLanding()
-    forgetDeploymentSwitchProject()
-    onStay()
-  })
-  window.location.reload()
+  reloadPreparedDeploymentSwitch(onStay)
 }
 
 /** True once, on the first boot after a deployment switch reloaded this tab. */

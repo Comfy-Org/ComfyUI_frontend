@@ -48,6 +48,7 @@ export const useProjectsStore = defineStore('projects', () => {
   let unavailableFor: string | null = null
   let recoveringProjectId: string | null = null
   let restoringProjectId: string | null = null
+  let bootRestorePending = true
 
   function reset() {
     projects.value = []
@@ -140,7 +141,12 @@ export const useProjectsStore = defineStore('projects', () => {
         quota.value = response.quota
         available.value = true
         revision.value++
-        if (restoreProjectAfterReload(workspaceId, response.projects)) {
+        const canRestoreAtBoot = bootRestorePending
+        bootRestorePending = false
+        if (
+          canRestoreAtBoot &&
+          restoreProjectAfterReload(workspaceId, response.projects)
+        ) {
           return 'loaded'
         }
         if (!response.projects.some(({ id }) => id === currentProjectId())) {
@@ -150,6 +156,7 @@ export const useProjectsStore = defineStore('projects', () => {
       } catch (cause) {
         if (projectFailureFrom(cause).kind === 'not_available') {
           if (request === latestRequest) {
+            bootRestorePending = false
             takeDeploymentSwitchProject()
             reset()
             unavailableFor = workspaceId

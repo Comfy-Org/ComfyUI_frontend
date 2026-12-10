@@ -22,21 +22,13 @@ export type PreviousDeploymentPick =
   | { kind: 'cloud' }
   | { kind: 'deployment'; id: string }
 
-export function snapshotDeploymentPick(
-  previousProjectId: string | undefined
-): PreviousDeploymentPick {
+export function snapshotDeploymentPick(): PreviousDeploymentPick {
   const store = useDeploymentPickStore()
-  const projectsStore = useProjectsStore()
-  const previousProject = previousProjectId
-    ? projectsStore.projects.find(({ id }) => id === previousProjectId)
-    : projectsStore.projects.find(({ is_default }) => is_default)
   if (store.bootDeployment === undefined) return { kind: 'none' }
   if (store.bootDeployment !== null) {
     return { kind: 'deployment', id: store.bootDeployment.deployment_id }
   }
-  return store.hadNoPickIn(previousProject)
-    ? { kind: 'none' }
-    : { kind: 'cloud' }
+  return { kind: 'cloud' }
 }
 
 function isPreviousPickUsable(

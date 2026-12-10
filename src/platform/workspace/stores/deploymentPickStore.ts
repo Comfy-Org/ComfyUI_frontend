@@ -41,7 +41,7 @@ import {
 } from '@/platform/workspace/deploymentSwitchProject'
 import {
   prepareDeploymentSwitchReload,
-  reloadForDeploymentSwitch
+  reloadPreparedDeploymentSwitch
 } from '@/platform/workspace/deploymentSwitchReload'
 import { currentReloadProjectSelection } from '@/platform/workspace/projects/reloadProjectSelection'
 import type {
@@ -235,7 +235,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     ) {
       return 'needsPick'
     }
-    if (!isNonDefaultProject.value || !isVisible.value) return null
+    if (!projectsStore.available || !isVisible.value) return null
+    if (!isNonDefaultProject.value) {
+      return needsPickAfterSwitch.value ? 'needsPick' : null
+    }
     const pickRequiredAfterGone = pendingServerFact(
       'BE-28881',
       sawPickGone.value
@@ -495,25 +498,19 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       forgetDeploymentSwitchProject()
       return
     }
-    reloadOnto(
-      scope.workspaceId,
-      deploymentId,
-      scope.hintProjectId,
-      scope.reloadProject
-    )
+    reloadOnto(scope.workspaceId, deploymentId, scope.hintProjectId)
   }
 
   function reloadOnto(
     workspaceId: string,
     deploymentId: string | null,
-    hintProjectId: string | undefined,
-    reloadProject: ReloadProjectSelection | null
+    hintProjectId: string | undefined
   ) {
     setDeploymentHint(workspaceId, deploymentId, hintProjectId)
-    reloadForDeploymentSwitch(() => {
+    reloadPreparedDeploymentSwitch(() => {
       dispatch({ type: 'switchFailed' })
       void load()
-    }, reloadProject)
+    })
   }
 
   function keepPickGone(gonePickedDeploymentId: string | null) {
@@ -608,23 +605,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     },
     { flush: 'sync' }
   )
-
-  function hadNoPickIn(
-    previousProject:
-      | { is_default: boolean; shared_cloud_allowed: boolean }
-      | undefined
-  ): boolean {
-    if (!previousProject || previousProject.is_default) return false
-    if (
-      !previousProject.shared_cloud_allowed &&
-      pickedDeploymentId.value === null
-    ) {
-      return true
-    }
-    return (
-      needsPickAfterSwitch.value || pickNotPermitted.value || sawPickGone.value
-    )
-  }
 
   function markNeedsPickAfterSwitch() {
     needsPickAfterSwitch.value = true
@@ -872,11 +852,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   function handleSwitchError(
     err: unknown,
+    scope: SwitchScope,
     options: {
       sharedCloudRefused?: boolean
       invalidateCurrentPick?: boolean
     } = {}
   ): string {
+    if (!isSameSwitchScope(scope)) return errorMessage(err)
     forgetDeploymentSwitchProject()
     dispatch({ type: 'switchFailed' })
     if (projectsStore.available && isDeploymentNotPermitted(err)) {
@@ -902,7 +884,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         })
       }
     } catch (err) {
-      return handleSwitchError(err, {
+      return handleSwitchError(err, scope, {
         sharedCloudRefused: deploymentId === null,
         invalidateCurrentPick: deploymentId === pickedDeploymentId.value
       })
@@ -912,11 +894,12 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   }
 
   async function followInPlace(workspaceId: string): Promise<string | null> {
+    const scope = captureSwitchScope(workspaceId)
     dispatch({ type: 'switchStarted', target: pickedDeploymentId.value })
     try {
       await workspaceApi.clearDeployment(workspaceId, { follow: 'workspace' })
     } catch (err) {
-      return handleSwitchError(err)
+      return handleSwitchError(err, scope)
     }
     lastApplied = latestRequest
     dispatch({ type: 'followedInPlace' })
@@ -941,7 +924,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     try {
       await workspaceApi.clearDeployment(id, { follow: 'workspace' })
     } catch (err) {
-      return handleSwitchError(err)
+      return handleSwitchError(err, scope)
     }
     finishSwitchReload(scope, defaultDeploymentId.value)
     return null
@@ -995,7 +978,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     try {
       await writeWorkspaceDefault(id, deploymentId)
     } catch (err) {
-      return handleSwitchError(err, {
+      return handleSwitchError(err, scope, {
         sharedCloudRefused: false,
         invalidateCurrentPick: false
       })
@@ -1038,7 +1021,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     loadOnce,
     reloadForProjectSwitch,
     finishProjectReconciliation,
-    hadNoPickIn,
     markNeedsPickAfterSwitch,
     notePickNotPermitted,
     followStart,

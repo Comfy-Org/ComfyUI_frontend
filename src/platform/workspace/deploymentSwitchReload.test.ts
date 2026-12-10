@@ -6,7 +6,10 @@ import {
   skipLeavePromptOnce,
   takeLeavePromptSkip
 } from '@/platform/workflow/management/leavePrompt'
-import { writeDeploymentSwitchProject } from './deploymentSwitchProject'
+import {
+  hasPendingDeploymentSwitchProject,
+  writeDeploymentSwitchProject
+} from './deploymentSwitchProject'
 import {
   reloadForDeploymentSwitch,
   takeDeploymentSwitchLanding
@@ -127,5 +130,19 @@ describe('deployment switch reload', () => {
     })
     expect(reload).not.toHaveBeenCalled()
     expect(takeLeavePromptSkip()).toBe(false)
+  })
+
+  it('does not clear the saved project marker on pointerdown during a slow reload (4868739653)', () => {
+    const onStay = vi.fn()
+    reloadForDeploymentSwitch(onStay, {
+      workspaceId: 'ws-1',
+      projectId: 'proj-b'
+    })
+
+    window.dispatchEvent(new Event('pointerdown'))
+
+    expect(onStay).toHaveBeenCalledOnce()
+    expect(takeDeploymentSwitchLanding()).toBe(false)
+    expect(hasPendingDeploymentSwitchProject()).toBe(true)
   })
 })

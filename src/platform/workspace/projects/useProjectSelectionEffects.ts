@@ -38,7 +38,7 @@ export function useProjectSelectionEffects(): void {
       void reconcileProjectDeploymentOnSwitch(
         workspaceId,
         projectId,
-        snapshotDeploymentPick(previousProjectId)
+        snapshotDeploymentPick()
       )
     }
   )
