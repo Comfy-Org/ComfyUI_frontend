@@ -23,6 +23,7 @@ export const legacyVhsUnbatchWarningExtension: ComfyExtension = {
         errorType: 'deprecated_extension_graph_patch',
         surface: 'graph',
         level: 'warning',
+        sentryMode: 'never',
         tags: { extension: 'VideoHelperSuite' },
         context: { node: 'VHS_Unbatch', pattern: 'cloneType' }
       }
