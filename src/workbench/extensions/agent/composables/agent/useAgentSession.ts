@@ -3112,7 +3112,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
   function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
-    return !isCloud && params.threadAtSend !== 'new' && connection === 'dropped'
+    return !isCloud && connection === 'dropped'
       ? postLocalTurnAfterReconnect(params)
       : dispatchPreparedTurn(params)
   }
@@ -3128,20 +3128,28 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return postTurnWithModelFallback(params)
   }
 
+  function retryableNetworkFailure(): PendingSendFailure {
+    return {
+      kind: 'network',
+      message: i18n.global.t('agent.sendFailedNetwork'),
+      retryable: true
+    }
+  }
+
   async function postLocalTurnAfterReconnect(
     params: PreparedSend
   ): Promise<PostedTurn | null> {
     const { sendId, origin, workspaceIdAtSend } = params
     const controller = new AbortController()
-    const cancelled = () =>
-      stopped ||
+    const userCancelled = () =>
       conversationStore.getPendingSend(sendId)?.stopRequested !== undefined ||
       isDeletedThreadOrigin(origin) ||
       currentWorkspaceId() !== workspaceIdAtSend
+    const cancelled = () => stopped || userCancelled()
     const stopWatching = watch(
       cancelled,
       (ended) => {
-        if (ended) controller.abort()
+        if (ended) controller.abort(userCancelled() ? 'user' : 'teardown')
       },
       { flush: 'sync', immediate: true }
     )
@@ -3150,7 +3158,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     try {
       const reconnected = await waitForLocalAgentReturn(controller.signal)
       if (controller.signal.aborted || cancelled()) {
-        conversationStore.takePendingSend(sendId)
+        if (controller.signal.reason === 'user' || userCancelled())
+          conversationStore.takePendingSend(sendId)
+        else recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
       }
       if (!reconnected || connection !== 'live' || Date.now() >= deadlineAt) {
@@ -3158,11 +3168,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           surface: 'agent',
           errorType: 'failure_sending_agent_turn_reconnect_timeout'
         })
-        recordFailedPendingSend(sendId, origin, {
-          kind: 'network',
-          message: i18n.global.t('agent.sendFailedNetwork'),
-          retryable: true
-        })
+        recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
       }
       const inFlight = inFlightSends.get(sendId)
