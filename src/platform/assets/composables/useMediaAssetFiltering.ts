@@ -24,7 +24,9 @@ export function useMediaAssetFiltering(assets: MaybeRef<readonly AssetItem[]>) {
     ])
   )
   const searchFiltered = computed(() =>
-    search.value(debouncedSearchQuery.value)
+    debouncedSearchQuery.value.trim()
+      ? search.value(debouncedSearchQuery.value)
+      : toValue(assets)
   )
   const filteredAssets = computed(() =>
     sortMediaAssets(
