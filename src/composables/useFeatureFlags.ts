@@ -130,6 +130,13 @@ export function useFeatureFlags() {
     )
 
   const flags = reactive({
+    get workflowRunImageOutputEnabled() {
+      return resolveFlag(
+        ServerFeatureFlag.WORKFLOW_RUN_IMAGE_OUTPUT_ENABLED,
+        remoteConfig().workflow_run_image_output_enabled,
+        true
+      )
+    },
     get supportsPreviewMetadata() {
       return api.getServerFeature(ServerFeatureFlag.SUPPORTS_PREVIEW_METADATA)
     },

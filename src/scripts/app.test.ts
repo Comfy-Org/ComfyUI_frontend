@@ -3455,39 +3455,56 @@ describe('ComfyApp', () => {
       }
     )
 
-    it('reports cache-only when the top-level SaveImage is cached and a nested SaveImage runs', async () => {
-      vi.stubGlobal('__comfyDesktop2', undefined)
-      const graph = new LGraph()
-      const topLevel = new LGraphNode('SaveImage')
-      topLevel.comfyClass = 'SaveImage'
-      graph.add(topLevel)
-      prepareEmptyPromptQueue(app, graph)
-      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-      vi.mocked(app.graphToPrompt).mockResolvedValue({
-        workflow: createWorkflowGraphData(),
-        output: {
-          [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
-          '8:1': { class_type: 'SaveImage', inputs: {} }
+    it.for([true, false])(
+      'honors the Run image timing flag when a top-level SaveImage is cached (%s)',
+      async (enabled) => {
+        const configStore = useRemoteConfigStore()
+        const previousConfig = configStore.config
+        const wasAuthenticated = configStore.isAuthenticatedConfigLoaded
+        configStore.acceptConfig(
+          { ...previousConfig, workflow_run_image_output_enabled: enabled },
+          wasAuthenticated
+        )
+        onTestFinished(() =>
+          configStore.acceptConfig(previousConfig, wasAuthenticated)
+        )
+        vi.stubGlobal('__comfyDesktop2', undefined)
+        const graph = new LGraph()
+        const topLevel = new LGraphNode('SaveImage')
+        topLevel.comfyClass = 'SaveImage'
+        graph.add(topLevel)
+        prepareEmptyPromptQueue(app, graph)
+        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+        vi.mocked(app.graphToPrompt).mockResolvedValue({
+          workflow: createWorkflowGraphData(),
+          output: {
+            [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+            '8:1': { class_type: 'SaveImage', inputs: {} }
+          }
+        })
+        const promptId = 'top-level-save-image'
+        vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
+        const trackRunImageOutput = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackRunImageOutput })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await expect(
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        ).resolves.toBe(true)
+        runImageOutput.recordCachedNodes(promptId, [topLevel.id])
+        runImageOutput.observeExecutionCompleted(promptId)
+
+        if (enabled) {
+          expect(trackRunImageOutput).toHaveBeenLastCalledWith(
+            expect.objectContaining({ outcome: 'cache_only' })
+          )
+        } else {
+          expect(trackRunImageOutput).not.toHaveBeenCalled()
         }
-      })
-      const promptId = 'top-level-save-image'
-      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
-      const trackRunImageOutput = vi.fn()
-      const registry = new TelemetryRegistry()
-      registry.registerProvider({ trackRunImageOutput })
-      setTelemetryRegistry(registry)
-      onTestFinished(() => setTelemetryRegistry(null))
-
-      await expect(
-        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
-      ).resolves.toBe(true)
-      runImageOutput.recordCachedNodes(promptId, [topLevel.id])
-      runImageOutput.observeExecutionCompleted(promptId)
-
-      expect(trackRunImageOutput).toHaveBeenLastCalledWith(
-        expect.objectContaining({ outcome: 'cache_only' })
-      )
-    })
+      }
+    )
 
     it.for(['response', 'early socket', 'late socket'] as const)(
       'does not track a Run when the %s skips its only SaveImage target',

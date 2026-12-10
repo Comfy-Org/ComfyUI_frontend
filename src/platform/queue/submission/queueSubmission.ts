@@ -284,6 +284,8 @@ function startRunImageOutput(
   )
     return
 
+  if (!useFeatureFlags().flags.workflowRunImageOutputEnabled) return
+
   return runImageOutput.start(
     isCloud ? 'cloud' : 'local',
     (metadata) => telemetry.trackRunImageOutput(metadata),
