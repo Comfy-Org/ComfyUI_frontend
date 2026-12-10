@@ -74,6 +74,11 @@ import {
   createTestDragAndScale,
   setCanvasVisible
 } from '@/utils/__tests__/canvasTestUtils'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import {
+  enableCompatibleSliders,
+  registerCompatibleSlider
+} from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
@@ -2952,6 +2957,31 @@ describe('ComfyApp', () => {
       assert.exists(imported)
       expect(imported.isTemporary).toBe(true)
       expect(imported.graph).toBe(graph)
+    })
+
+    it('lists the compatible replacements of an API JSON import with no missing nodes', async () => {
+      enableCompatibleSliders()
+      registerCompatibleSlider()
+      await useRealWorkflowService()
+      const workflowStore = useWorkflowStore()
+      workflowStore.provideChangeTracker(ChangeTracker)
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
+      vi.mocked(workflowStore.createNewTemporary).mockRestore()
+      vi.mocked(workflowStore.getWorkflowByPath).mockRestore()
+      vi.mocked(workflowStore.isActive).mockRestore()
+      vi.mocked(workflowStore.openWorkflow).mockRestore()
+
+      await app.loadApiJson(
+        { '1': { class_type: 'mxSlider', inputs: { value: 0.5 } } },
+        'sliders-api'
+      )
+
+      expect(mockWorkflowService.showPendingWarnings).not.toHaveBeenCalled()
+      expect(
+        useCompatibilityOfferStore().nodes.map((node) => node.type)
+      ).toEqual(['mxSlider'])
     })
 
     it('creates subgraph nodes from the returning root when graphs share a definition ID', () => {
