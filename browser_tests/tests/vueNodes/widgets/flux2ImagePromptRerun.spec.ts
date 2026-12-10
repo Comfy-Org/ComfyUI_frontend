@@ -24,15 +24,26 @@ const NODE_TITLE = 'Flux.2 Image'
 const PROMPT = 'a glorious spooky duck in a cathedral'
 const RUNNING_STATUS = 'Status: Running\nTime elapsed: 3s (~117s remaining)'
 
-/** Binary WS frame type 3 (`progress_text`): [u32 type][u32 idLen][id][text]. */
-function progressTextFrame(nodeId: string, text: string): Buffer {
+/**
+ * Binary WS frame type 3 (`progress_text`) as a backend that advertises
+ * `supports_progress_text_metadata` sends it:
+ * [u32 type][u32 promptIdLen][promptId][u32 idLen][id][text].
+ */
+function progressTextFrame(
+  promptId: string,
+  nodeId: string,
+  text: string
+): Buffer {
+  const prompt = Buffer.from(promptId, 'utf8')
   const id = Buffer.from(nodeId, 'utf8')
   const body = Buffer.from(text, 'utf8')
-  const frame = Buffer.alloc(8 + id.length + body.length)
-  frame.writeUInt32BE(3, 0)
-  frame.writeUInt32BE(id.length, 4)
-  id.copy(frame, 8)
-  body.copy(frame, 8 + id.length)
+  const frame = Buffer.alloc(12 + prompt.length + id.length + body.length)
+  let offset = frame.writeUInt32BE(3, 0)
+  offset = frame.writeUInt32BE(prompt.length, offset)
+  offset += prompt.copy(frame, offset)
+  offset = frame.writeUInt32BE(id.length, offset)
+  offset += id.copy(frame, offset)
+  body.copy(frame, offset)
   return frame
 }
 
@@ -52,7 +63,7 @@ async function startGeneration(
   const jobId = await exec.run()
   exec.executing(jobId, nodeId)
   exec.nodeRunning(jobId, nodeId, 0, 1)
-  ws.send(progressTextFrame(nodeId, RUNNING_STATUS))
+  ws.send(progressTextFrame(jobId, nodeId, RUNNING_STATUS))
   return jobId
 }
 
@@ -311,9 +322,10 @@ test(
     const ws = await getWebSocket()
     const exec = new ExecutionHelper(comfyPage, ws)
     const { nodeId } = await readPromptWidget(comfyPage)
-    await startGeneration(exec, ws, nodeId)
+    const jobId = await startGeneration(exec, ws, nodeId)
     ws.send(
       progressTextFrame(
+        jobId,
         nodeId,
         'Read [[documentation|https://example.com]] or https://example.org'
       )
