@@ -83,6 +83,28 @@ describe('packSwapRepair', () => {
     expect(resolve?.(slider)).toEqual(compatibility)
   })
 
+  it('swaps a stand-in back to its original', () => {
+    register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+    const StandIn = register(
+      'mxSlider (Compat)',
+      'custom_nodes.ComfyCompatibilityNodes'
+    )
+    const standIn = new StandIn('mxSlider (Compat)', 'mxSlider (Compat)')
+    new LGraph().add(standIn)
+
+    packSwapRepair([standIn], 'useOriginalNode')?.action()
+
+    expect(replaceInstalledNodes).toHaveBeenCalledOnce()
+    const [nodes, resolve] = replaceInstalledNodes.mock.calls[0]
+    expect(nodes).toEqual([standIn])
+    expect(resolve?.(standIn)).toEqual({
+      ...compatibility,
+      new_node_id: 'mxSlider',
+      old_node_id: 'mxSlider (Compat)',
+      old_pack: 'comfycompatibilitynodes'
+    })
+  })
+
   it('counts the eligible nodes in the label', () => {
     const Slider = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
     register('mxSlider (Compat)', 'custom_nodes.ComfyCompatibilityNodes')
