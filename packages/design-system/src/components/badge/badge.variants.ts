@@ -9,7 +9,6 @@ export const badgeVariants = cva({
       chip: 'min-h-7 rounded-full px-2 py-1 text-sm',
       badge: 'min-h-5 min-w-5 rounded-full px-1.5 text-xs',
       compact: 'h-5 rounded-full px-2 py-0.5 text-xs normal-case',
-      // status: state labels with equal weight per severity; compact keeps solid danger/warning for alerts
       status: 'h-5 rounded-full px-2 py-0.5 text-xs normal-case',
       label: 'h-3.5 rounded-full px-1 text-3xs font-semibold uppercase',
       circle: 'size-3.5 rounded-full text-3xs font-semibold',
