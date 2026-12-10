@@ -83,7 +83,8 @@ export function useAssetEditorActions() {
 
   function takesFile(node: LGraphNode, widgetName: string) {
     const isLinked = node.inputs.some(
-      (input) => input.widget?.name === widgetName && input.link != null
+      (input, slot) =>
+        input.widget?.name === widgetName && node.isInputConnected(slot)
     )
     return !isLinked && !!node.widgets?.some((w) => w.name === widgetName)
   }
@@ -93,10 +94,12 @@ export function useAssetEditorActions() {
     const { nodeType, widgetName } = detectNodeTypeFromFilename(asset.name)
     if (!nodeType || !widgetName) return undefined
     if (!canEditCanvas()) return undefined
-    const loaders = [...useApp().canvas.selectedItems]
-      .filter(isLGraphNode)
-      .filter((node) => node.type === nodeType && takesFile(node, widgetName))
-    return loaders.length === 1 ? loaders[0] : undefined
+    const selected = [...useApp().canvas.selectedItems].filter(isLGraphNode)
+    if (selected.length !== 1) return undefined
+    const [node] = selected
+    return node.type === nodeType && takesFile(node, widgetName)
+      ? node
+      : undefined
   }
 
   function loadAssetIntoSelectedNode(asset: AssetItem) {
