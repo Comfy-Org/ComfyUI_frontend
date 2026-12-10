@@ -102,8 +102,11 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   )
 
   async function load() {
-    if (!isEnabled.value || isLoaded.value) return
-    if (!hasNodeReplacementFeature()) return
+    if (!isLoaded.value) await reload()
+  }
+
+  async function reload() {
+    if (!isEnabled.value || !hasNodeReplacementFeature()) return
 
     try {
       replacements.value = await fetchNodeReplacements()
@@ -208,6 +211,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     isLoaded,
     isEnabled,
     load,
+    reload,
     getInstalledNodeReplacement,
     getInstalledPackSwap,
     getMissingNodeReplacement,
