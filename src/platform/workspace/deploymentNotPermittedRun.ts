@@ -40,6 +40,7 @@ export function handledDeploymentNotPermitted(
   const refusal = deploymentNotPermittedRefusal(error)
   if (!refusal) return false
   const store = useDeploymentPickStore()
+  if (!store.isNonDefaultProject) return false
   if (
     refusal.kind === 'deployment' &&
     refusal.deploymentId !== store.pickedDeploymentId

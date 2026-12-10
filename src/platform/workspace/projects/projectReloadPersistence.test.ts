@@ -1,8 +1,13 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick } from 'vue'
 
 import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import {
   ingestApiClient,
   setIngestApiAuth
@@ -11,6 +16,7 @@ import {
   currentProjectId,
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
   DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
@@ -26,8 +32,19 @@ import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForD
 import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
+import { showProjectDeploymentPickDialog } from '@/platform/workspace/showProjectDeploymentDialogs'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
+
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
+vi.mock(import('@/platform/workspace/showProjectDeploymentDialogs'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  isCloud: true,
+  isDesktop: false,
+  isNightly: false
+}))
 
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
@@ -426,6 +443,204 @@ describe('project selection persistence across deployment-switch reload', () => 
       expect(DEPLOYMENT_LISTING_BACKSTOP_MS).toBeGreaterThan(
         DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
       )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.for([
+    { label: 'single-target project', sharedCloudAllowed: false },
+    { label: 'multi-target project', sharedCloudAllowed: true }
+  ])(
+    'does not treat boot marker restore as a user project switch with useProjectSelectionEffects mounted ($label) (4868447645)',
+    async ({ sharedCloudAllowed }) => {
+      const studioProject = {
+        ...listProjectsByRole.owner.projects[1],
+        shared_cloud_allowed: sharedCloudAllowed
+      }
+      const projectsList = {
+        ...listProjectsByRole.owner,
+        projects: [listProjectsByRole.owner.projects[0], studioProject]
+      }
+      reloadForDeploymentSwitch(() => {}, {
+        workspaceId: 'ws-1',
+        projectId: studioProject.id
+      })
+      resetFreshSession('ws-1')
+      vi.mocked(window.location.reload).mockClear()
+
+      vi.spyOn(api, 'reconnectSocket').mockResolvedValue(undefined)
+      vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
+      vi.spyOn(useAssetsStore(), 'invalidateAll').mockResolvedValue(undefined)
+      vi.spyOn(useQueueStore(), 'update').mockResolvedValue(undefined)
+      vi.spyOn(projectsApi, 'list').mockResolvedValue(projectsList)
+      const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+        data: LISTING
+      })
+      const putSpy = vi.spyOn(ingestApiClient, 'put').mockResolvedValue({
+        data: undefined
+      })
+
+      const scope = effectScope()
+      try {
+        scope.run(() => useProjectSelectionEffects())
+        await useDeploymentPickStore().loadOnce()
+        await nextTick()
+        await Promise.resolve()
+
+        expect(currentProjectId()).toBe(studioProject.id)
+        expect(useDeploymentPickStore().bootDeployment).toEqual(DEPLOYMENT)
+        expect(useDeploymentPickStore().noPickReason).toBeNull()
+        const deploymentCalls = getSpy.mock.calls.filter(([url]) =>
+          url.includes('/workspaces/ws-1/deployments')
+        )
+        expect(deploymentCalls).toHaveLength(1)
+        expect(putSpy).not.toHaveBeenCalled()
+        expect(window.location.reload).not.toHaveBeenCalled()
+        expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+      } finally {
+        scope.stop()
+      }
+    }
+  )
+
+  it('aborts before calling the server or writing the hint when persisting the reload marker fails (4868447656)', async () => {
+    localStorage.clear()
+    const studioProject = listProjectsByRole.owner.projects[1]
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { builds_visible: true, items: [DEPLOYMENT] }
+    })
+    const putSpy = vi.spyOn(ingestApiClient, 'put').mockResolvedValue({
+      data: undefined
+    })
+
+    await useProjectsStore().load()
+    useProjectsStore().select(studioProject.id)
+    await useDeploymentPickStore().load()
+
+    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+
+    const toastsBefore = useToast().toasts.length
+    await useDeploymentPickStore().pick(DEPLOYMENT.deployment_id)
+
+    expect(putSpy).not.toHaveBeenCalled()
+    expect(readDeploymentHint('ws-1', studioProject.id)).toBe('cloud')
+    expect(window.location.reload).not.toHaveBeenCalled()
+    expect(useToast().toasts.length).toBe(toastsBefore + 1)
+    expect(useToast().toasts.at(-1)?.kind).toBe('error')
+  })
+
+  it('skips hint write and reload when the active project changes while a pick request is in flight (4868447686)', async () => {
+    localStorage.clear()
+    const projectA = listProjectsByRole.owner.projects[1]
+    const projectB = {
+      ...projectA,
+      id: 'proj-other',
+      name: 'Other Project'
+    }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+    })
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { builds_visible: true, items: [DEPLOYMENT] }
+    })
+
+    let resolvePut: () => void = () => {}
+    vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePut = () => resolve({ data: undefined })
+      })
+    )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    await useDeploymentPickStore().load()
+
+    const picking = useDeploymentPickStore().pick(DEPLOYMENT.deployment_id)
+    useProjectsStore().select(projectB.id)
+    resolvePut()
+    await picking
+
+    expect(window.location.reload).not.toHaveBeenCalled()
+    expect(readDeploymentHint('ws-1', projectB.id)).toBe('unknown')
+    expect(hasPendingDeploymentSwitchProject()).toBe(false)
+  })
+
+  it('awaits the superseding in-flight /projects load without sleeping or issuing an extra request (4868447698)', async () => {
+    vi.useFakeTimers()
+    try {
+      const studioProject = listProjectsByRole.owner.projects[1]
+      reloadForDeploymentSwitch(() => {}, {
+        workspaceId: 'ws-1',
+        projectId: studioProject.id
+      })
+      resetFreshSession('ws-1')
+
+      let resolveFirst: (
+        value: typeof listProjectsByRole.owner
+      ) => void = () => {}
+      let resolveSecond: (
+        value: typeof listProjectsByRole.owner
+      ) => void = () => {}
+      const listSpy = vi
+        .spyOn(projectsApi, 'list')
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+        )
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveSecond = resolve
+          })
+        )
+      vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
+
+      const booting = useDeploymentPickStore().loadOnce()
+      const superseding = useProjectsStore().load()
+
+      resolveFirst(listProjectsByRole.owner)
+      resolveSecond(listProjectsByRole.owner)
+
+      await superseding
+      await booting
+
+      expect(listSpy).toHaveBeenCalledTimes(2)
+      expect(currentProjectId()).toBe(studioProject.id)
+      expect(useDeploymentPickStore().bootDeployment).toEqual(DEPLOYMENT)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports failure_loading_projects only on the final failed boot restore retry (4868447705)', async () => {
+    vi.useFakeTimers()
+    try {
+      const studioProject = listProjectsByRole.owner.projects[1]
+      reloadForDeploymentSwitch(() => {}, {
+        workspaceId: 'ws-1',
+        projectId: studioProject.id
+      })
+      resetFreshSession('ws-1')
+      vi.mocked(reportError).mockClear()
+
+      vi.spyOn(projectsApi, 'list').mockRejectedValue(new Error('503'))
+      vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
+
+      const booting = useDeploymentPickStore().loadOnce()
+      await vi.runAllTimersAsync()
+      await booting
+
+      const projectFailureReports = vi
+        .mocked(reportError)
+        .mock.calls.filter(
+          ([, opts]) => opts.errorType === 'failure_loading_projects'
+        )
+      expect(projectFailureReports).toHaveLength(1)
     } finally {
       vi.useRealTimers()
     }

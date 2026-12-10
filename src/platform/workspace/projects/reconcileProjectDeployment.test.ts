@@ -789,6 +789,59 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
       })
     })
   })
+
+  it('reconciles when switching back to the default project if bootDeployment is not usable there (4868447665)', async () => {
+    await setupProjects([defaultProject, projectA])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    const store = useDeploymentPickStore()
+    await store.load()
+    const previousPick = snapshotDeploymentPick(projectA.id)
+
+    useProjectsStore().select(defaultProject.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B]
+    } satisfies WorkspaceDeploymentList)
+    vi.mocked(showProjectDeploymentPickDialog).mockResolvedValue(undefined)
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', undefined, previousPick)
+
+    expect(showProjectDeploymentPickDialog).toHaveBeenCalledExactlyOnceWith({
+      projectName: 'Project',
+      sharedCloudAllowed: true,
+      deployments: [DEP_B]
+    })
+  })
+
+  it('does nothing when switching to the default project and the boot target is already usable there (4868447665)', async () => {
+    await setupProjects([defaultProject, projectA])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A]
+    } satisfies WorkspaceDeploymentList)
+    const store = useDeploymentPickStore()
+    await store.load()
+    const previousPick = snapshotDeploymentPick(projectA.id)
+
+    useProjectsStore().select(defaultProject.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B]
+    } satisfies WorkspaceDeploymentList)
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', undefined, previousPick)
+
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+    expect(workspaceApi.pickDeployment).not.toHaveBeenCalled()
+    expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
+  })
 })
 
 describe('ProjectDeploymentPickDialogContent', () => {

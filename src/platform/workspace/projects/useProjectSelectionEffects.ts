@@ -34,6 +34,7 @@ export function useProjectSelectionEffects(): void {
       void useWorkflowStore().syncWorkflows()
       void useAssetsStore().invalidateAll()
       void useQueueStore().update()
+      if (projectsStore.consumeRestoredProject(projectId)) return
       void reconcileProjectDeploymentOnSwitch(
         workspaceId,
         projectId,

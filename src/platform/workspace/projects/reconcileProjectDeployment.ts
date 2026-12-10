@@ -158,7 +158,7 @@ function prepareTargetResolution(
   }
 
   const project = projectsStore.selectedProject
-  if (!project || project.is_default) return null
+  if (!project) return null
 
   const deploymentIds = deploymentPickStore.deployments.map(
     (d) => d.deployment_id

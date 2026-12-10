@@ -36,17 +36,25 @@ function onNextInteraction(callback: () => void) {
   }
 }
 
+/** Persists the active non-default project selection before a switch request; returns false and shows a toast on failure. */
+export function prepareDeploymentSwitchReload(
+  project: ReloadProjectSelection | null = currentReloadProjectSelection()
+): boolean {
+  if (writeDeploymentSwitchProject(project) === 'ok') return true
+  forgetSwitchLanding()
+  useToast().error(t('deploymentSwitcher.failedToSwitch'), {
+    duration: 8000
+  })
+  return false
+}
+
 /** Reloads for a switch; `onStay` runs on the next interaction if it stays. */
 export function reloadForDeploymentSwitch(
   onStay: () => void,
   project: ReloadProjectSelection | null = currentReloadProjectSelection()
 ): void {
-  if (writeDeploymentSwitchProject(project) !== 'ok') {
-    forgetSwitchLanding()
+  if (!prepareDeploymentSwitchReload(project)) {
     onStay()
-    useToast().error(t('deploymentSwitcher.failedToSwitch'), {
-      duration: 8000
-    })
     return
   }
   markSwitchLanding()

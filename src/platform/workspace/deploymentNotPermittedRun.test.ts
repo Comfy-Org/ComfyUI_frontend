@@ -293,4 +293,49 @@ describe('handledDeploymentNotPermitted', () => {
     expect(store.sharedCloudAllowed).toBe(true)
     expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(1)
   })
+
+  it('bails out before mutating store state when a shared_cloud refusal arrives in the default project (4868447672)', async () => {
+    const listSpy = vi
+      .spyOn(projectsApi, 'list')
+      .mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
+    expect(store.sharedCloudAllowed).toBe(true)
+    expect(store.noPickReason).toBeNull()
+    expect(listSpy).toHaveBeenCalledTimes(1)
+    expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears pickNotPermitted when a fresh listing confirms a valid Comfy Cloud pick (4868447672)', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
+    await vi.waitFor(() => {
+      expect(store.sharedCloudAllowed).toBe(true)
+    })
+
+    await store.load()
+    expect(store.noPickReason).toBeNull()
+  })
 })
