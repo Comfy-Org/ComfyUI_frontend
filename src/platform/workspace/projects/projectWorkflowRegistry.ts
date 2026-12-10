@@ -5,7 +5,6 @@ export interface ProjectWorkflowMeta {
   id: string
   projectId: string
   createdBy?: string
-  deleteRestorable?: boolean
   latestVersion: number
   loadedVersion?: number
 }

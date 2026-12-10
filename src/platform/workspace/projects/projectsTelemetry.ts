@@ -132,7 +132,7 @@ export function trackWorkflowDeleted(restorable: boolean): void {
 }
 
 export function trackOwnerNoticeViewed(): void {
-  send({
+  useTelemetry()?.trackProjectsEvent({
     name: 'projects:owner_notice_viewed'
   })
 }

@@ -172,7 +172,9 @@ describe('projects telemetry events', () => {
     ])
   })
 
-  it('sends projects:owner_notice_viewed with no properties', () => {
+  it('sends projects:owner_notice_viewed even when Projects is not yet available', () => {
+    setProjectsAvailable(false)
+
     trackOwnerNoticeViewed()
 
     expect(sent()).toEqual([
@@ -223,7 +225,7 @@ describe('projects telemetry events', () => {
     ])
   })
 
-  it('sends nothing for any event when Projects is off', () => {
+  it('sends nothing for projectsStore-gated events when Projects is off', () => {
     setProjectsAvailable(false)
 
     trackProjectSwitcherOpened(3)
@@ -246,7 +248,6 @@ describe('projects telemetry events', () => {
     })
     trackCopyOpened('opened')
     trackWorkflowDeleted(true)
-    trackOwnerNoticeViewed()
     trackProjectActionRefused('permission_denied', 'project_form')
     trackProjectActionRefusedFromError(
       new WorkspaceApiError('Frozen', 403, 'project_frozen'),

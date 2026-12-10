@@ -200,7 +200,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
       setProjectWorkflowMeta(workflow.instanceId, {
         ...meta,
         createdBy: details.created_by || meta.createdBy,
-        deleteRestorable: details.delete_restorable ?? meta.deleteRestorable,
         latestVersion: Math.max(details.latest_version, versionContent.version),
         loadedVersion: versionContent.version
       })
@@ -240,7 +239,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
         id: created.id,
         projectId: created.project_id ?? projectId,
         createdBy: created.created_by || undefined,
-        deleteRestorable: created.delete_restorable,
         latestVersion: created.latest_version,
         loadedVersion: created.latest_version
       })
@@ -262,7 +260,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
       setProjectWorkflowMeta(workflow.instanceId, {
         ...current,
         createdBy: updated.created_by || current.createdBy,
-        deleteRestorable: updated.delete_restorable ?? current.deleteRestorable,
         latestVersion: Math.max(current.latestVersion, updated.latest_version)
       })
       return {
@@ -685,7 +682,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
       id: forked.id,
       projectId: forked.project_id ?? meta.projectId,
       createdBy: forked.created_by || undefined,
-      deleteRestorable: forked.delete_restorable,
       latestVersion: forked.latest_version
     })
     workflowLookup.value[duplicate.path] = duplicate
@@ -737,7 +733,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
       id: row.id,
       projectId: row.project_id ?? projectId,
       createdBy: row.created_by || previousMeta?.createdBy,
-      deleteRestorable: row.delete_restorable ?? previousMeta?.deleteRestorable,
       latestVersion: row.latest_version,
       loadedVersion: previousMeta?.loadedVersion
     })
@@ -838,7 +833,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
       id: row.id,
       projectId: row.project_id ?? projectId,
       createdBy: row.created_by || undefined,
-      deleteRestorable: row.delete_restorable,
       latestVersion: row.latest_version
     })
     workflowLookup.value[path] = workflow

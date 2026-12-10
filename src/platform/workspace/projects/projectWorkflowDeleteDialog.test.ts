@@ -40,8 +40,7 @@ const i18n = createI18n({
 function row(
   id: string,
   name: string,
-  createdBy = 'u-alice',
-  deleteRestorable?: boolean
+  createdBy = 'u-alice'
 ): WorkflowResponse {
   return {
     id,
@@ -50,9 +49,6 @@ function row(
     project_id: 'proj-studio',
     created_at: '2026-01-01T00:00:00Z',
     created_by: createdBy,
-    ...(deleteRestorable !== undefined
-      ? { delete_restorable: deleteRestorable }
-      : {}),
     updated_at: '2026-01-01T00:00:00Z'
   }
 }
@@ -158,6 +154,10 @@ describe('project workflow delete confirmation dialog', () => {
     )
     expect(await confirmPromise).toBe(true)
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-hero')
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:workflow_deleted',
+      properties: { restorable: true }
+    })
   })
 
   it('omits the 30-day restore line when deleting your own workflow in a non-default project', async () => {
@@ -196,6 +196,10 @@ describe('project workflow delete confirmation dialog', () => {
     )
     expect(await confirmPromise).toBe(true)
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-own')
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:workflow_deleted',
+      properties: { restorable: false }
+    })
   })
 
   it('omits the 30-day restore line when the workflow creator is unknown', async () => {
@@ -306,31 +310,5 @@ describe('project workflow delete confirmation dialog', () => {
     expect(await deletePromise).toBe(false)
     expect(api.deleteUserData).not.toHaveBeenCalled()
     expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
-  })
-
-  it('tracks projects:workflow_deleted using server delete_restorable in a non-default project', async () => {
-    const user = userEvent.setup()
-    mountDialogHost()
-    await enableProjectsAndSelect('proj-studio')
-    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-server-flag', 'server-flag', 'u-alice', true)
-    ])
-
-    const workflowStore = useWorkflowStore()
-    await workflowStore.syncWorkflows()
-    const workflow = workflowStore.persistedWorkflows[0]
-
-    const confirmPromise = useWorkflowService().deleteWorkflow(workflow)
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
-    })
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
-    )
-    expect(await confirmPromise).toBe(true)
-    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
-      name: 'projects:workflow_deleted',
-      properties: { restorable: true }
-    })
   })
 })

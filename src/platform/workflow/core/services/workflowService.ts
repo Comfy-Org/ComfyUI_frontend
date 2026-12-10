@@ -1212,16 +1212,6 @@ export const useWorkflowService = () => {
     )
   }
 
-  const isProjectWorkflowDeleteRestorable = (
-    workflow: ComfyWorkflow
-  ): boolean => {
-    const deleteRestorable = getProjectWorkflowMeta(
-      workflow.instanceId
-    )?.deleteRestorable
-    if (typeof deleteRestorable === 'boolean') return deleteRestorable
-    return hasDifferentProjectWorkflowCreator(workflow)
-  }
-
   const confirmProjectWorkflowDelete = (
     workflowName: string,
     showRestoreNotice: boolean
@@ -1265,13 +1255,12 @@ export const useWorkflowService = () => {
   }
 
   const confirmWorkflowDelete = (
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
+    projectDelete: boolean,
+    restorable: boolean
   ): Promise<boolean | null> =>
-    isProjectWorkflowDelete(workflow)
-      ? confirmProjectWorkflowDelete(
-          workflow.filename,
-          hasDifferentProjectWorkflowCreator(workflow)
-        )
+    projectDelete
+      ? confirmProjectWorkflowDelete(workflow.filename, restorable)
       : dialogService.confirm({
           title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
           type: 'delete',
@@ -1279,14 +1268,6 @@ export const useWorkflowService = () => {
           itemList: [workflow.path]
         })
 
-  /**
-   * Delete a workflow
-   * @param workflow The workflow to delete
-   * @param options.stillTarget Checked after each wait; `false` aborts
-   * @returns `true` if the workflow was deleted; `false` if the user
-   * cancelled, the target changed or the close was aborted by a failed
-   * replacement load
-   */
   const deleteWorkflow = async (
     workflow: ComfyWorkflow,
     silent = false,
@@ -1295,9 +1276,17 @@ export const useWorkflowService = () => {
     const stillTarget = options.stillTarget ?? (() => true)
     const bypassConfirm = !settingStore.get('Comfy.Workflow.ConfirmDelete')
     let confirmed: boolean | null = bypassConfirm || silent
+    const projectDelete = isProjectWorkflowDelete(workflow)
+    const restorable = projectDelete
+      ? hasDifferentProjectWorkflowCreator(workflow)
+      : false
 
     if (!confirmed) {
-      confirmed = await confirmWorkflowDelete(workflow)
+      confirmed = await confirmWorkflowDelete(
+        workflow,
+        projectDelete,
+        restorable
+      )
       if (!confirmed || !stillTarget()) return false
     }
 
@@ -1309,10 +1298,6 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
-    const projectDelete = isProjectWorkflowDelete(workflow)
-    const restorable = projectDelete
-      ? isProjectWorkflowDeleteRestorable(workflow)
-      : false
     const unbookmarked = await workflowStore.deleteWorkflow(workflow)
     if (projectDelete) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {

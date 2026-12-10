@@ -42,13 +42,11 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { narrowServerFact } from '@/platform/serverFacts/serverFact'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { trackOwnerNoticeViewed } from '@/platform/workspace/projects/projectsTelemetry'
 
 const authStore = useAuthStore()
 const apiKeyAuthStore = useApiKeyAuthStore()
 const workspaceStore = useWorkspaceIdentity()
-const projectsStore = useProjectsStore()
 const capabilities = useBillingCapabilities()
 
 const actorId = computed(
@@ -72,10 +70,8 @@ const visible = computed(() =>
   )
 )
 
-const trackedVisible = computed(() => visible.value && projectsStore.available)
-
 watch(
-  trackedVisible,
+  visible,
   (shown, wasShown) => {
     if (shown && !wasShown) trackOwnerNoticeViewed()
   },
