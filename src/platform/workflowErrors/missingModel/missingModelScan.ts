@@ -47,7 +47,8 @@ export type MissingModelWorkflowData = FlattenableWorkflowGraph & {
 type CandidateVerification = Pick<
   MissingModelCandidate,
   'isMissing' | 'replacements'
->
+> &
+  Partial<Pick<MissingModelCandidate, 'name'>>
 
 type DeferredVerification = (
   signal?: AbortSignal
@@ -407,6 +408,15 @@ function scanComboWidget(
   const verifyAgainstOptions = (): CandidateVerification => {
     const options = resolveComboValues(target.definitionWidget)
     if (options.includes(value)) return { isMissing: false }
+    const separatorMatch = options.find(
+      (option): option is string =>
+        typeof option === 'string' &&
+        normalizePath(option) === normalizePath(value)
+    )
+    if (separatorMatch) {
+      target.valueWidget.value = separatorMatch
+      return { isMissing: false, name: separatorMatch }
+    }
     const replacements = findModelReplacements(value, options)
     return replacements.length
       ? { isMissing: true, replacements }
