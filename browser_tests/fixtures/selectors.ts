@@ -208,6 +208,7 @@ export const TestIds = {
     container: 'node-widgets',
     widget: 'node-widget',
     legacyCanvas: 'legacy-widget-canvas',
+    legacyHitArea: 'legacy-widget-hit-area',
     numberRow: 'widget-number-row',
     layoutFieldLabel: 'widget-layout-field-label',
     rowHitArea: 'widget-row-hit-area',
