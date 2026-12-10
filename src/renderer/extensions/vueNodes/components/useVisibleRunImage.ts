@@ -117,7 +117,8 @@ function reachesPreview(image: HTMLImageElement, hit: Element | null): boolean {
   return hit !== null && (hit === image || hit === image.parentElement)
 }
 
-const translucentNodeSelector = '.lg-node[data-translucent]'
+const transparentPreviewHitSelector =
+  '.lg-node[data-translucent], [data-preview-passthrough]'
 
 function previewHitAt(image: HTMLImageElement, x: number, y: number) {
   const document = image.ownerDocument
@@ -125,7 +126,7 @@ function previewHitAt(image: HTMLImageElement, x: number, y: number) {
   if (
     !topHit ||
     reachesPreview(image, topHit) ||
-    !topHit.closest(translucentNodeSelector)
+    !topHit.closest(transparentPreviewHitSelector)
   )
     return topHit
 
@@ -134,7 +135,8 @@ function previewHitAt(image: HTMLImageElement, x: number, y: number) {
       .elementsFromPoint(x, y)
       .find(
         (hit) =>
-          reachesPreview(image, hit) || !hit.closest(translucentNodeSelector)
+          reachesPreview(image, hit) ||
+          !hit.closest(transparentPreviewHitSelector)
       ) ?? null
   )
 }

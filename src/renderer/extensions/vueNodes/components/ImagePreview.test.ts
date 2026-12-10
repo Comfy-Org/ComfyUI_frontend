@@ -267,7 +267,14 @@ describe('ImagePreview', () => {
     expect(emit).toHaveBeenCalledTimes(1)
 
     observe.mockClear()
-    hits.mockReturnValue([coveringNode, preview])
+    const clickCatcher = document.createElement('div')
+    clickCatcher.setAttribute('data-preview-passthrough', '')
+    vi.mocked(document.elementFromPoint).mockReturnValue(clickCatcher)
+    hits.mockReturnValue([clickCatcher, opaqueCover, preview])
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    hits.mockReturnValue([clickCatcher, coveringNode, preview])
     window.dispatchEvent(new Event('resize'))
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
