@@ -8,6 +8,7 @@ import {
   within
 } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -714,6 +715,26 @@ describe('AssetsSidebarTab asset details modal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Controls' }))
 
     expect(openHdrViewer).toHaveBeenCalled()
+  })
+
+  it('keeps the open asset while the list reloads and closes it when the reload comes back empty', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    await openFirstAsset('photo.png')
+
+    outputAssets.isLoading = true
+    outputAssets.items = []
+
+    await nextTick()
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+
+    outputAssets.isLoading = false
+
+    await waitFor(() =>
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+    )
   })
 
   it('keeps the HDR viewer for an HDR image when asset management is off', async () => {

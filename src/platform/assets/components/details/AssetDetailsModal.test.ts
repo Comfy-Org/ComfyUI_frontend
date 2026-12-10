@@ -13,8 +13,12 @@ import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAsse
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false,
+  get isCloud() {
+    return distribution.isCloud
+  },
   isDesktop: false,
   isNightly: false
 }))
@@ -361,7 +365,6 @@ describe('AssetDetailsModal', () => {
 
     it('opens the workflow once when the menu asks while the button is pending', async () => {
       let finish: (opened: boolean) => void = () => {}
-      vi.mocked(openWorkflow).mockClear()
       vi.mocked(openWorkflow).mockReturnValue(
         new Promise((resolve) => (finish = resolve))
       )
@@ -384,7 +387,6 @@ describe('AssetDetailsModal', () => {
 
     it('stays open when the user stepped to another asset before the workflow opened', async () => {
       let finish: (opened: boolean) => void = () => {}
-      vi.mocked(openWorkflow).mockClear()
       vi.mocked(openWorkflow).mockReturnValue(
         new Promise((resolve) => (finish = resolve))
       )
@@ -430,6 +432,21 @@ describe('AssetDetailsModal', () => {
       expect(onClose).not.toHaveBeenCalled()
     })
 
+    it('is offered for a generated video that only carries the temp tag', async () => {
+      const open = asset('clip.mp4', { tags: ['temp'] })
+      await renderModal(open, [open])
+
+      expect(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      ).toBeInTheDocument()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      ).toBeInTheDocument()
+    })
+
     it('is not offered for an import that cannot carry a workflow', async () => {
       const open = asset('photo.jpg', { tags: ['input'] })
       await renderModal(open, [open])
@@ -457,18 +474,17 @@ describe('AssetDetailsModal', () => {
       return terms.map((term, i) => [term.textContent, values[i].textContent])
     }
 
-    function utcNoon(second?: '2-digit') {
-      return new Intl.DateTimeFormat('en', {
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        second
-      }).format(Date.UTC(2026, 0, 1, 12))
+    async function loadImage(naturalWidth: number, naturalHeight: number) {
+      const picture = screen.getByTestId('asset-details-image')
+      Object.defineProperties(picture, {
+        naturalWidth: { value: naturalWidth },
+        naturalHeight: { value: naturalHeight }
+      })
+      await fireEvent.load(picture)
     }
 
     it('shows the kind, when it was made and the file facts', async () => {
+      vi.stubEnv('TZ', 'America/Los_Angeles')
       const open = asset('photo.png', {
         size: 2048,
         metadata: { width: 1024, height: 768 }
@@ -476,44 +492,54 @@ describe('AssetDetailsModal', () => {
       await renderModal(open, [open])
 
       expect(
-        info().getByText(`Image · Created ${utcNoon('2-digit')}`)
+        info().getByText('Image · Created 1/1/2026, 4:00:00 AM')
       ).toBeVisible()
       expect(facts()).toEqual(['PNG', '1024 × 768', '2 KB'])
-      expect(rows()).toEqual([['Date created', utcNoon()]])
-    })
-
-    it('reads the size from the loaded image when the record has none', async () => {
-      const open = asset('photo.png')
-      await renderModal(open, [open])
-      const picture = screen.getByTestId('asset-details-image')
-      Object.defineProperties(picture, {
-        naturalWidth: { value: 640 },
-        naturalHeight: { value: 480 }
-      })
-
-      await fireEvent.load(picture)
-
-      expect(facts()).toEqual(['PNG', '640 × 480'])
-    })
-
-    it('shows duration, frame rate and frame count for a video', async () => {
-      const open = asset('clip.mp4', {
-        metadata: { duration: 63, fps: 23.976, frame_count: 1510 }
-      })
-      await renderModal(open, [open])
-
-      expect(rows().slice(1)).toEqual([
-        ['Duration', '1:03'],
-        ['Frame rate', '23.98 fps'],
-        ['Frames', '1,510']
+      expect(rows()).toEqual([
+        ['Date created', expect.stringMatching(/^1\/1\/2026, 4:00\sAM$/)]
       ])
     })
 
-    it('shows hours for a long video', async () => {
-      const open = asset('film.mp4', { metadata: { duration: 4503.6 } })
+    it.for([
+      {
+        name: 'the loaded image when the record has none',
+        metadata: undefined,
+        expected: '640 × 480'
+      },
+      {
+        name: 'the record even after the image loads at another size',
+        metadata: { width: 1024, height: 768 },
+        expected: '1024 × 768'
+      }
+    ])('reads the size from $name', async ({ metadata, expected }) => {
+      const open = asset('photo.png', { metadata })
       await renderModal(open, [open])
 
-      expect(rows().slice(1)).toEqual([['Duration', '1:15:04']])
+      await loadImage(640, 480)
+
+      expect(facts()).toEqual(['PNG', expected])
+    })
+
+    it.for([
+      {
+        name: 'duration, frame rate and frame count',
+        metadata: { duration: 63, fps: 23.976, frame_count: 1510 },
+        expectedRows: [
+          ['Duration', '1:03'],
+          ['Frame rate', '23.98 fps'],
+          ['Frames', '1,510']
+        ]
+      },
+      {
+        name: 'hours for a long video',
+        metadata: { duration: 4503.6 },
+        expectedRows: [['Duration', '1:15:04']]
+      }
+    ])('shows $name for a video', async ({ metadata, expectedRows }) => {
+      const open = asset('clip.mp4', { metadata })
+      await renderModal(open, [open])
+
+      expect(rows().slice(1)).toEqual(expectedRows)
     })
 
     it('reads the file type after the last folder of a nested name', async () => {
@@ -531,16 +557,37 @@ describe('AssetDetailsModal', () => {
       expect(rows()).toHaveLength(1)
     })
 
-    it('starts the next asset at the top of the details', async () => {
+    it('starts the next asset at the top of the details, without the size of the last one', async () => {
       const first = asset('a.png')
       const second = asset('b.png')
       const { rerender } = await renderModal(first, [first, second])
       const details = info().getByRole('group', { name: 'Details' })
       details.scrollTop = 120
+      await loadImage(640, 480)
+      expect(facts()).toEqual(['PNG', '640 × 480'])
 
       await rerender({ asset: second, index: 1 })
 
       expect(details.scrollTop).toBe(0)
+      expect(facts()).toEqual(['PNG'])
+
+      await loadImage(320, 200)
+
+      expect(facts()).toEqual(['PNG', '320 × 200'])
+    })
+
+    it('leaves out where a Cloud asset is saved', async () => {
+      distribution.isCloud = true
+      onTestFinished(() => {
+        distribution.isCloud = false
+      })
+      const open = asset('a.png', { size: 2048 })
+      await renderModal(open, [open])
+
+      expect(facts()).toEqual(['PNG', '2 KB'])
+      expect(
+        info().queryByRole('region', { name: 'Saved in' })
+      ).not.toBeInTheDocument()
     })
 
     it.for([
@@ -576,6 +623,15 @@ describe('AssetDetailsModal', () => {
           preview_url: '/api/assets/a/content'
         },
         folder: 'output/renders/day-2',
+        source: 'Generated'
+      },
+      {
+        name: 'generated into a folder that differs from its loader path',
+        fields: {
+          loader_path: 'raw/a.png',
+          user_metadata: { subfolder: 'curated' }
+        },
+        folder: 'output/curated',
         source: 'Generated'
       },
       {
