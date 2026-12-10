@@ -359,6 +359,7 @@ test.describe(
           await page.goto(APP_URL)
           await waitForCloudApp(page)
           await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+          await comfyPage.newTabStart.dismiss()
 
           await page.getByTestId(TestIds.topbar.queueButton).click()
 

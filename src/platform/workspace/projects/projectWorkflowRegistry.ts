@@ -4,6 +4,7 @@ import { shallowReactive } from 'vue'
 export interface ProjectWorkflowMeta {
   id: string
   projectId: string
+  createdBy?: string
   latestVersion: number
   loadedVersion?: number
 }

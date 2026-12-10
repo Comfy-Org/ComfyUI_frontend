@@ -168,7 +168,10 @@
     </section>
 
     <div class="flex flex-col gap-6">
-      <BillingPlatformHandoffCard :audience="handoffAudience" />
+      <BillingPlatformHandoffCard
+        :audience="handoffAudience"
+        :member-usage-visible="capabilities.canViewWorkspaceUsage.value"
+      />
 
       <footer class="flex items-center gap-4" data-testid="billing-footer">
         <Button

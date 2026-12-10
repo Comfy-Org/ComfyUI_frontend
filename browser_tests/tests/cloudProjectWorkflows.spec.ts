@@ -25,6 +25,7 @@ const STUDIO_PROJECT: Project = {
   name: 'Studio',
   is_default: false,
   writable: true,
+  can_cancel_runs: true,
   shared_cloud_allowed: true,
   capabilities: { can_change_run_on: true, can_edit: true },
   permissions: { 'project.workflow': 'write' },
@@ -196,12 +197,27 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
 
     await sidebar.getByText('studio-campaign').click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Delete' }).click()
-    const confirmDelete = page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Delete' })
-    if (await confirmDelete.isVisible()) {
-      await confirmDelete.click()
-    }
+    const deleteDialog = page.getByRole('dialog', { name: 'Delete workflow?' })
+    await expect(deleteDialog).toBeVisible()
+    await expect(
+      deleteDialog.getByText('Are you sure you want to delete this workflow?')
+    ).toBeVisible()
+    await expect(deleteDialog.getByRole('listitem')).toHaveText(
+      'studio-campaign'
+    )
+    await expect(
+      deleteDialog.getByText(
+        "You can contact support to restore it within 30 days. After that, it's permanently deleted."
+      )
+    ).toBeVisible()
+    await deleteDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(deleteDialog).toBeHidden()
+    expect(workflowRequests.some((r) => r.method === 'DELETE')).toBe(false)
+
+    await sidebar.getByText('studio-campaign').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await expect(deleteDialog).toBeVisible()
+    await deleteDialog.getByRole('button', { name: 'Delete workflow' }).click()
 
     await expect(
       page.getByRole('region', { name: /Notifications/ })

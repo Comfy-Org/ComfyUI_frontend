@@ -135,15 +135,32 @@ export function captureOpenWorkflow(): HandedWorkflow | null {
   }
 }
 
+function openWizardTab(url: string): Window | null {
+  if (__DISTRIBUTION__ === 'cloud') return window.open(url, '_blank')
+  const tab = window.open('', '_blank')
+  if (!tab || tab.closed) return tab
+  try {
+    const link = tab.document.createElement('a')
+    link.href = url
+    link.rel = 'noreferrer'
+    tab.document.body.append(link)
+    link.click()
+    return tab
+  } catch {
+    tab.close()
+    return null
+  }
+}
+
 /** Opens Platform's build wizard with this tab as its opener and hands it the open workflow; false when it opened nothing, so the caller's plain link must do the opening. */
 export function openPlatformWithWorkflow(
   surface: PlatformLinkSurface
 ): boolean {
-  if (__DISTRIBUTION__ !== 'cloud' || handsPopupsToSystemBrowser()) return false
+  if (handsPopupsToSystemBrowser()) return false
   const handed = captureOpenWorkflow()
   if (!handed) return false
   const nonce = createUuidv4()
-  const wizard = window.open(workflowHandoffUrl(nonce, surface), '_blank')
+  const wizard = openWizardTab(workflowHandoffUrl(nonce, surface))
   if (!wizard || wizard.closed) return false
   answerWorkflowHandoff({
     ...handed,
@@ -162,7 +179,9 @@ export function asksForItsOwnTab(event: MouseEvent): boolean {
 export function handOverWorkflowOnClick(
   event: MouseEvent,
   surface: PlatformLinkSurface
-): void {
-  if (asksForItsOwnTab(event)) return
-  if (openPlatformWithWorkflow(surface)) event.preventDefault()
+): boolean {
+  if (asksForItsOwnTab(event) || !openPlatformWithWorkflow(surface))
+    return false
+  event.preventDefault()
+  return true
 }

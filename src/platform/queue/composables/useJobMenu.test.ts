@@ -87,6 +87,14 @@ vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobWorkflow: (jobId: string) => getJobWorkflowMock(jobId)
 }))
 
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  frozenProject,
+  listProjectsAtLimit,
+  listProjectsByRole
+} from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
@@ -986,5 +994,121 @@ describe('useJobMenu', () => {
 
     await nextTick()
     expect(jobMenuEntries.value).toEqual([])
+  })
+
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'project_admin in project',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      true
+    ],
+    [
+      'workspace_admin in project',
+      listProjectsByRole.workspaceAdmin,
+      'proj-studio',
+      true
+    ],
+    ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'gates cancel and remove job menu entries by project.queue permission for %s',
+    async ([, response, projectId, expected]) => {
+      try {
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+        const { jobMenuEntries } = mountJobMenu()
+
+        setCurrentItem(createJobItem({ state: 'running' }))
+        await nextTick()
+        const cancelEntry = jobMenuEntries.value.find(
+          (entry) => entry.key === 'cancel-job'
+        )
+        expect(cancelEntry?.visible !== false).toBe(expected)
+
+        setCurrentItem(createJobItem({ state: 'failed' }))
+        await nextTick()
+        const deleteEntry = jobMenuEntries.value.find(
+          (entry) => entry.key === 'delete'
+        )
+        expect(deleteEntry?.visible !== false).toBe(expected)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
+
+  it.for([
+    ['frozen editor', 'editor', true, true],
+    ['frozen viewer', 'viewer', false, false]
+  ] as const)(
+    'gates cancel while hiding delete for a %s',
+    async ([, role, canCancelRuns, expectedCancelVisible]) => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
+          ...listProjectsAtLimit,
+          projects: [
+            listProjectsAtLimit.projects[0],
+            { ...frozenProject, my_role: role, can_cancel_runs: canCancelRuns }
+          ]
+        })
+        const store = useProjectsStore()
+        await store.load()
+        store.select(frozenProject.id)
+        const { jobMenuEntries } = mountJobMenu()
+
+        setCurrentItem(createJobItem({ state: 'running' }))
+        await nextTick()
+        const cancelEntry = jobMenuEntries.value.find(
+          (entry) => entry.key === 'cancel-job'
+        )
+        expect(cancelEntry).toBeDefined()
+        expect(cancelEntry?.visible !== false).toBe(expectedCancelVisible)
+
+        setCurrentItem(createJobItem({ state: 'failed' }))
+        await nextTick()
+        const deleteEntry = jobMenuEntries.value.find(
+          (entry) => entry.key === 'delete'
+        )
+        expect(deleteEntry).toBeDefined()
+        expect(deleteEntry?.visible !== false).toBe(false)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
+
+  it('hides cancel-job for a runner project with can_cancel_runs false', async () => {
+    try {
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+        listProjectsByRole.runner
+      )
+      const store = useProjectsStore()
+      await store.load()
+      store.select('proj-studio')
+      const { jobMenuEntries } = mountJobMenu()
+
+      setCurrentItem(createJobItem({ state: 'running' }))
+      await nextTick()
+      const cancelEntry = jobMenuEntries.value.find(
+        (entry) => entry.key === 'cancel-job'
+      )
+      expect(cancelEntry).toBeDefined()
+      expect(cancelEntry?.visible !== false).toBe(false)
+    } finally {
+      setSelectedProjectId(undefined)
+    }
   })
 })

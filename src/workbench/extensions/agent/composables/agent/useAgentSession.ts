@@ -2642,7 +2642,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       {
         retryable:
           !isUncertainGatewaySendStatus(error) &&
-          isRetryableRequestFailure(error, turnAccepted)
+          isRetryableRequestFailure(error, turnAccepted),
+        diagnostics: describeAgentRequestFailure(error)
       }
     )
   }

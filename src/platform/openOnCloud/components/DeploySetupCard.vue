@@ -124,6 +124,7 @@ import type { MissingItemsRow } from '@/platform/workspace/customDeploymentPitch
 import MissingItemsTable from '@/platform/workspace/components/MissingItemsTable.vue'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
 import DeploymentDocsLink from '@/platform/workspace/components/DeploymentDocsLink.vue'
+import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 import {
   platformSurfaceLink,
   platformLinkRel,
@@ -200,6 +201,10 @@ function openSavedPlatform(): boolean {
 
 async function openPlatform(event: MouseEvent, closes = true) {
   trackPlatformClick()
+  if (closes && handOverWorkflowOnClick(event, 'deploy-setup-card')) {
+    emit('done')
+    return
+  }
   if (!needsSave()) {
     if (closes) emit('done')
     return
