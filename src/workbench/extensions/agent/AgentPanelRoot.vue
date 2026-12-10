@@ -63,7 +63,6 @@ import {
 } from '@/platform/workflow/core/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
@@ -87,7 +86,6 @@ import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
 import { trackHostProactiveGreetingMessage } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -123,6 +121,7 @@ import type {
   WorkflowReferenceOption
 } from './types/workflowReference'
 import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferences'
+import { useAgentWorkflowContext } from './composables/agent/useAgentWorkflowContext'
 import type {
   AgentActiveTabData,
   AgentWsEvent,
@@ -131,8 +130,7 @@ import type {
 import { toTurnId } from './schemas/agentApiSchema'
 import type {
   ConversationEntry,
-  PendingSendFailure,
-  TurnTab
+  PendingSendFailure
 } from './stores/agent/agentConversationStore'
 import { useAgentConversationStore } from './stores/agent/agentConversationStore'
 import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionStore'
@@ -629,7 +627,6 @@ const {
   cloudIdFor,
   authoritativeCloudIdFor,
   nonStaleBoundCloudIdFor,
-  cloudIdAmbiguous,
   persistedCloudIdFor,
   boundOrOpenWorkflowFor,
   storedWorkflowFor,
@@ -742,6 +739,23 @@ const sendGates = useAgentSendGates(
   }
 )
 
+const {
+  detached: workflowDetached,
+  originWorkflow,
+  turnContext: targetWorkflowTurnContext,
+  ambiguousTarget: targetWorkflowAmbiguous,
+  draft: targetWorkflowDraft,
+  canvasFor: canvasForWorkflow,
+  canvasMissedDocumentFrames,
+  boundRootGraphId,
+  visibleWorkflowIdFor,
+  turnTab,
+  turnTabFor: turnTabForOrigin
+} = useAgentWorkflowContext({
+  resolver: workflowResolver,
+  boundWorkflowId: () => boundWorkflowId.value,
+  crdtStatus: () => crdtStatus.value
+})
 const nodeReferences = useAgentNodeReferences({
   canvas: canvasStore,
   originWorkflow
@@ -756,95 +770,6 @@ const {
   pickMention: onMentionPick,
   removeTag: onRemoveSelectionTag
 } = nodeReferences
-
-const workflowDetached = computed(() => selectedTarget.value === null)
-
-function originWorkflow(origin?: TurnOrigin): ComfyWorkflow | undefined {
-  if (origin === null) return undefined
-  if (origin === undefined) return selectedTarget.value ?? undefined
-  if (origin.tabInstanceId !== undefined)
-    return workflowStore.openWorkflows.find(
-      (workflow) => workflow.instanceId === origin.tabInstanceId
-    )
-  return workflowStore.openWorkflows.find(
-    (workflow) => workflow.path === origin.tabPath
-  )
-}
-
-function targetWorkflowTurnContext(
-  origin?: TurnOrigin
-): WorkflowTurnContext | undefined {
-  if (origin === undefined && workflowDetached.value) return undefined
-  const target = originWorkflow(origin)
-  if (!target) return undefined
-  const id = cloudIdFor(target)
-  const pinned = {
-    tabPath: target.path,
-    tabInstanceId: target.instanceId,
-    boundIdAtSend: bindingStore.workflowIdFor(target.path)
-  }
-  return id === undefined
-    ? { ...pinned, canMint: target.isTemporary }
-    : { id, ...pinned }
-}
-
-function serializedCanvas(target: ComfyWorkflow) {
-  if (target.path === workflowStore.activeWorkflow?.path)
-    target.changeTracker?.prepareForSave()
-  return target.activeState
-}
-
-function targetWorkflowAmbiguous(origin?: TurnOrigin): boolean {
-  if (origin === undefined && workflowDetached.value) return false
-  const target = originWorkflow(origin)
-  return target !== undefined && cloudIdAmbiguous(target)
-}
-
-function targetWorkflowDraft(origin?: TurnOrigin): DraftSnapshot | undefined {
-  if (origin === undefined && workflowDetached.value) return undefined
-  const target = originWorkflow(origin)
-  if (!target) return undefined
-  const documentId = cloudIdFor(target)
-  if (canvasMissedDocumentFrames(documentId)) {
-    if (target.activeState) reportWithheldDraft(documentId)
-    return undefined
-  }
-  const content = serializedCanvas(target)
-  if (!content) return undefined
-  return { content }
-}
-
-function reportWithheldDraft(workflowId: string | undefined): void {
-  const errorType = 'agent_canvas_draft_withheld_stale'
-  reportError(new Error('agent canvas draft withheld: canvas may be stale'), {
-    surface: 'agent',
-    errorType,
-    level: 'warning',
-    fingerprint: [errorType],
-    tags: {
-      failure_kind: 'bad_state',
-      feature_area: 'agent',
-      operation: 'send',
-      stale_cause: crdtStatus.value.canvasStaleCause ?? 'unknown',
-      stale_terminal: crdtStatus.value.terminal ?? 'none',
-      outcome: 'withheld'
-    },
-    context: { workflowId }
-  })
-}
-
-function canvasMissedDocumentFrames(documentId: string | undefined): boolean {
-  return (
-    documentId !== undefined &&
-    boundWorkflowId.value === documentId &&
-    crdtStatus.value.canvasMayBeStale
-  )
-}
-
-function canvasForWorkflow(workflowId: string): Record<string, unknown> | null {
-  const target = boundOrOpenWorkflowFor(workflowId)
-  return target ? serializedCanvas(target) : null
-}
 
 const selectedTargetTab = computed<ActiveTab | null>(() => {
   const target = selectedTarget.value
@@ -1310,20 +1235,6 @@ const {
   }
 })
 retainAgentFollowerSessionsForPage(docTransport)
-// The bound document's serialized root graph id, independent of what is
-// currently on the canvas: `beforeLoadNewGraph` persists the outgoing
-// workflow's `activeState` before the shared renderer graph is rewritten, so
-// this stays the bound workflow's own root id through a tab switch instead of
-// tracking whichever graph the switch is loading.
-function boundRootGraphId(): RootGraphId | null {
-  const bound = boundWorkflowId.value
-  if (bound === null) return null
-  const id = boundOrOpenWorkflowFor(bound)?.activeState?.id
-  return id === undefined ? null : toRootGraphId(id)
-}
-function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
-  return bindingStore.workflowIdForGraph(rootGraph) ?? null
-}
 const docOpMinter = retainDocOpMinterForPage(docTransport, {
   isEnabled: () => agentPanelStore.enabled,
   isTargetActive: () =>
@@ -1373,46 +1284,6 @@ conversationStore.setCanvasSyncGate(
   canvasConfirmationState,
   () => crdtStatus.value.outcomes.appliedLive
 )
-
-function tabAt(path: string | undefined, status: 'guessed' | 'known'): TurnTab {
-  const workflow =
-    path === undefined ? undefined : workflowStore.getWorkflowByPath(path)
-  return workflow
-    ? { status, workflowInstanceId: workflow.instanceId }
-    : { status: 'unknown' }
-}
-
-function turnTab(): TurnTab {
-  if (workflowDetached.value)
-    return {
-      status: agentPanelStore.canRestoreWorkflow ? 'unknown' : 'none'
-    }
-  const bound = boundWorkflowId.value
-  const context = targetWorkflowTurnContext()
-  if (bound === null)
-    return tabAt(
-      context?.id === undefined ? undefined : context.tabPath,
-      'guessed'
-    )
-  return tabAt(
-    bindingStore.tabPathFor(bound) ??
-      (context?.id === bound ? context.tabPath : undefined),
-    'known'
-  )
-}
-
-function turnTabForOrigin(origin?: TurnOrigin, workflowId?: string): TurnTab {
-  if (origin === undefined) return turnTab()
-  if (origin === null && workflowId === undefined) return { status: 'none' }
-  const context = targetWorkflowTurnContext(origin)
-  if (workflowId !== undefined)
-    return tabAt(
-      bindingStore.tabPathFor(workflowId) ??
-        (context?.id === workflowId ? context.tabPath : undefined),
-      'known'
-    )
-  return tabAt(context?.tabPath, 'guessed')
-}
 
 function adoptRestoredWorkflowTab(workflowId: string): void {
   const restored = selectedTarget.value
