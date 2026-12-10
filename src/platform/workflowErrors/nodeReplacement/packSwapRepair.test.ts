@@ -87,13 +87,12 @@ describe('packSwapRepair', () => {
     const Slider = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
     register('mxSlider (Compat)', 'custom_nodes.ComfyCompatibilityNodes')
     const graph = new LGraph()
-    const sliders = [
-      new Slider('mxSlider', 'mxSlider'),
-      new Slider('mxSlider', 'mxSlider')
-    ]
-    for (const slider of sliders) graph.add(slider)
+    const first = new Slider('mxSlider', 'mxSlider')
+    const second = new Slider('mxSlider', 'mxSlider')
+    graph.add(first)
+    graph.add(second)
 
-    expect(packSwapRepair(sliders, 'compatibility')?.label).toBe(
+    expect(packSwapRepair([first, second], 'compatibility')?.label).toBe(
       'Use Compatible Replacements for 2 Nodes'
     )
   })
