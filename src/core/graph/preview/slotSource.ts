@@ -80,6 +80,17 @@ function linkInto(node: LGraphNode, slot: number): LinkTopology | undefined {
     : undefined
 }
 
+/** Whether the input that carries the widget named `widgetName` is linked. */
+export function widgetInputLinked(
+  node: LGraphNode,
+  widgetName: string
+): boolean {
+  const index = node.inputs.findIndex(
+    (input) => input.widget?.name === widgetName
+  )
+  return index !== -1 && linkInto(node, index) !== undefined
+}
+
 function inputNamed(
   node: LGraphNode,
   hosts: readonly SubgraphNode[],

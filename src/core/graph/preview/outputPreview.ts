@@ -1,4 +1,8 @@
-import { memoizeBySlot, sourceOf } from '@/core/graph/preview/slotSource'
+import {
+  memoizeBySlot,
+  sourceOf,
+  widgetInputLinked
+} from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
@@ -15,6 +19,7 @@ function widgetIdOf({ node }: InstanceSlot, name: string) {
 }
 
 function widgetValue(output: InstanceSlot, name: string): unknown {
+  if (widgetInputLinked(output.node, name)) return undefined
   const id = widgetIdOf(output, name)
   return id && useWidgetValueStore().getWidget(id)?.value
 }
