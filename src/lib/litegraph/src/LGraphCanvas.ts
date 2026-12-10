@@ -7642,7 +7642,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     panel.style.left = '65px'
 
     const inner_refresh = () => {
-      // clear
       panel.content.innerHTML = ''
       const nodeType = DOMPurify.sanitize(node.type)
       const nodeDescription = DOMPurify.sanitize(node.constructor.desc || '')
@@ -7715,7 +7714,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         const value = node.properties[pName]
         const info = node.getPropertyInfo(pName)
 
-        // in case the user wants control over the side panel widget
         if (node.onAddPropertyToPanel?.(pName, panel)) continue
 
         panel.addWidget(info.widget || info.type, pName, value, info, fUpdate)
@@ -7725,7 +7723,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       node.onShowCustomPanelInfo?.(panel)
 
-      // clear
       panel.footer.innerHTML = ''
       panel
         .addButton('Delete', function () {

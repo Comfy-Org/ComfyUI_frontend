@@ -13,7 +13,6 @@ import type {
 interface GraphMenuHooks {
   canvasMenuItems?(canvas: LGraphCanvas): IContextMenuValue[]
   nodeMenuItems?(node: LGraphNode): IContextMenuValue[]
-  /** Opens the node menu for a right-click on a node's body. */
   openNodeMenu?(
     canvas: LGraphCanvas,
     node: LGraphNode,
@@ -25,7 +24,6 @@ interface GraphMenuHooks {
     event: CanvasPointerEvent
   ): boolean
   prepareMenu?(values: MenuValues, options: IContextMenuOptions): void
-  /** Shows a litegraph-built menu in the app's menu; false when the app cannot show it. */
   showMenu?(values: MenuValues, options: IContextMenuOptions): boolean
 }
 
