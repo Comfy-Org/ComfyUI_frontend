@@ -43,16 +43,18 @@ function rootedExecutionId({
     : null
 }
 
-function derive(output: InstanceSlot): PreviewValue | undefined {
-  const { node, hosts } = output
-  const executed = useNodeOutputStore().getNodeImageUrls(
-    node,
+function executedPreview(output: InstanceSlot): PreviewValue | undefined {
+  const urls = useNodeOutputStore().getNodeImageUrls(
+    output.node,
     rootedExecutionId(output) ?? undefined
   )
-  if (executed?.length) return { kind: 'image', urls: executed }
+  return urls?.length ? { kind: 'image', urls } : undefined
+}
 
+function derive(output: InstanceSlot): PreviewValue | undefined {
+  const { node, hosts } = output
   const preview = previewFunctionFor(node.type, output.name)
-  return preview?.({
+  const derived = preview?.({
     input(name) {
       const source = sourceOf({ node, hosts, name })
       return source && outputPreview(source)
@@ -60,7 +62,8 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
     widget: (name) => widgetValue(output, name),
     widgetPreview: (name) => widgetPreview(output, name)
   })
+  return derived ?? executedPreview(output)
 }
 
-/** An output slot's preview: its executed result, else what its preview function derives from its inputs. */
+/** An output slot's preview: what its preview function derives from its inputs, else its executed result. */
 export const outputPreview = memoizeBySlot(derive)

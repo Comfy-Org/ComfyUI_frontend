@@ -186,9 +186,13 @@ only until it has executed images of its own.
 
 ```ts
 outputPreview(output) =
-  executedImages(output)
-  ?? previewFunction(output)?.(inputsVia(sourceOf), widgetValues(output))
+  previewFunction(output)?.(inputsVia(sourceOf), widgetValues(output))
+  ?? executedImages(output)
 ```
+
+A node with a preview function always derives, so an edit upstream of a node
+that already ran shows at once. Run results stand in only for nodes without a
+preview function and for derivations that return nothing.
 
 `executedImages` reads the output by the slot's `NodeExecutionId` when its
 host chain reaches the root, so two hosts of one definition each show what
@@ -266,7 +270,9 @@ kind it needs.
   two outputs of one name sees the first.
 - Client-side previews of image operations can differ from backend results.
   Quantize picks its palette differently from Pillow on images with many
-  colours. The backend result replaces them after execution.
+  colours. Derived previews stay after a run, so such a node keeps showing
+  its client-side version, while Preview Image downstream shows the backend
+  result.
 - A painter's published drawing is keyed by root graph and node, like its
   widget value, so every host of one definition composites the same drawing.
 - Node types without a preview function still break live derivation at that
@@ -279,9 +285,9 @@ adds an API and removes no extension-facing one.
 
 ## Open questions
 
-- Executed outputs win over derived previews, so an edit upstream of an
-  executed node does not show until the node runs again. Recording each node's
-  input recipe hash when a prompt is queued would make staleness exact.
+- Preview Image shows its own run result over the live preview, so an edit
+  upstream of it does not show there until it runs again. Recording each
+  node's input recipe hash when a prompt is queued would make staleness exact.
 - Widget panels resolve at most one host from navigation state, so a view
   nested two subgraphs deep stops at the outer boundary.
 - Whether the GLSL renderer should replace the 2D canvas for filters it can
