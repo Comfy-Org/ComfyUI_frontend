@@ -67,6 +67,14 @@ export class VueNodeFixture {
     await editor.press('Enter')
   }
 
+  async doubleClickBody(): Promise<void> {
+    const header = await this.header.boundingBox()
+    if (!header) throw new Error('Node header not found')
+    await this.root.dblclick({
+      position: { x: header.width / 3, y: header.height + 8 }
+    })
+  }
+
   async select() {
     await this.header.click()
   }
