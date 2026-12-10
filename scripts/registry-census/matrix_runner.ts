@@ -116,19 +116,16 @@ const reloadGraph = (
   try {
     const graph = new LGraphClass()
     graph.configure(structuredClone(serialized))
-    const reloadedSerialized = S(graph.serialize())
+    const reloaded = graph.serialize()
     if (
       !isEqual(
         normalizeReloadGraph(serialized, isMangled),
-        normalizeReloadGraph(
-          JSON.parse(reloadedSerialized) as ISerialisedGraph,
-          isMangled
-        )
+        normalizeReloadGraph(reloaded, isMangled)
       )
     ) {
       throw new Error('serialized graph changed after reload')
     }
-    return reloadedSerialized
+    return S(reloaded)
   } finally {
     setActivePinia(pinia)
   }
@@ -1526,8 +1523,9 @@ export async function runPack(
   }
   row.driveTypes = driven
 
+  let serialised: ISerialisedGraph | undefined
   await op('serialize', () => {
-    const serialised = graph.serialize()
+    serialised = graph.serialize()
     row.serialized = S(serialised)
     recordFormAgreement(
       row,
@@ -1542,11 +1540,9 @@ export async function runPack(
     harnessError: 'serialize threw before the form could be measured'
   }
   await op('reload', () => {
-    const serialized = JSON.parse(
-      String(row.serialized ?? '{}')
-    ) as ISerialisedGraph
+    if (!serialised) throw new Error('serialize threw before reload')
     row.reloadedSerialized = reloadGraph(
-      serialized,
+      serialised,
       (nodeId, widgetName) =>
         isMangled(graph.getNodeById(toNodeId(nodeId)), widgetName),
       pinia,
