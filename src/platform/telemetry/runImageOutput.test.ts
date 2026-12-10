@@ -133,6 +133,36 @@ describe('Run to visible persisted image', () => {
     }
   )
 
+  it('uses the late cache frame time when completion and cache arrive before acknowledgement', () => {
+    const { tracker, emit, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    vi.advanceTimersByTime(10)
+    tracker.observeExecutionCompleted('own')
+    vi.advanceTimersByTime(20)
+    tracker.recordCachedNodes('own', ['1'])
+    attempt.accept('own')
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'cache_only', duration_ms: 30 })
+    )
+  })
+
+  it('preserves unknown freshness when visibility precedes cache and acknowledgement', () => {
+    const { tracker, emit, attempt } = setup()
+    const visible = { ...image }
+    attempt.beginSubmission(['1'])
+    vi.advanceTimersByTime(10)
+    tracker.recordOutput('own', 1, { images: [visible] })
+    tracker.observeVisibleImage(visible)
+    tracker.recordCachedNodes('own', ['1'])
+    tracker.observeExecutionCompleted('own')
+    attempt.accept('own')
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'freshness_unknown', duration_ms: 10 })
+    )
+  })
+
   it('reports unknown freshness for a live output that resumes without the cache frame', () => {
     const { tracker, emit, attempt } = setup()
     const resumed = { ...image }

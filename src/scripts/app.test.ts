@@ -113,6 +113,7 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import * as distribution from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -3453,6 +3454,40 @@ describe('ComfyApp', () => {
         )
       }
     )
+
+    it('reports cache-only when the top-level SaveImage is cached and a nested SaveImage runs', async () => {
+      vi.stubGlobal('__comfyDesktop2', undefined)
+      const graph = new LGraph()
+      const topLevel = new LGraphNode('SaveImage')
+      topLevel.comfyClass = 'SaveImage'
+      graph.add(topLevel)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+          '8:1': { class_type: 'SaveImage', inputs: {} }
+        }
+      })
+      const promptId = 'top-level-save-image'
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(true)
+      runImageOutput.recordCachedNodes(promptId, [topLevel.id])
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'cache_only' })
+      )
+    })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {
       prepareEmptyPromptQueue()
