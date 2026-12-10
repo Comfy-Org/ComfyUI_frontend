@@ -1044,6 +1044,42 @@ function deferredRowCounts(
   )
 }
 
+function optionSelectorNames(node: LGraphNode): ReadonlySet<string> {
+  const { branches, selectors } = optionLayout(node)
+  return new Set([
+    ...selectors.map(({ name }) => name),
+    ...branches.flatMap(({ gates }) => gates.map(({ selector }) => selector))
+  ])
+}
+
+/**
+ * Widgets whose document value must wait until after `configure`. Positional
+ * restore runs over the constructor's layout, so a DynamicCombo selector that
+ * switches option mid-restore regrows its children and shifts every later
+ * value onto the wrong widget (FRONT-5195: `padding_type` shrank and
+ * `padding_style` received a sibling's `0`). Selectors keep their constructed
+ * value through `configure` and are applied by name afterwards, as dynamic
+ * group row counts already are, together with every option child under them.
+ */
+function deferredSelectors(
+  node: LGraphNode,
+  constructed: readonly IBaseWidget[],
+  widgets: DocNode['widgets']
+): ReadonlySet<string> {
+  if (widgets === undefined || Array.isArray(widgets)) return new Set()
+  const selectors = optionSelectorNames(node)
+  return new Set(
+    constructed
+      .filter(
+        ({ name, value }) =>
+          selectors.has(name) &&
+          Object.hasOwn(widgets, name) &&
+          !Object.is(widgets[name], value)
+      )
+      .map(({ name }) => name)
+  )
+}
+
 /**
  * Document entries for widgets that only exist after `configure`: aliases past
  * the constructed list, and names the constructor did not build but the node
@@ -1055,20 +1091,22 @@ function mountedWidgetValues(
   widgets: DocNode['widgets'],
   constructed: readonly IBaseWidget[],
   constructedNames: ReadonlySet<string>,
-  deferred: ReadonlySet<string>
+  deferred: ReadonlySet<string>,
+  selectors: ReadonlySet<string> = new Set()
 ): Record<string, unknown> | undefined {
   if (widgets === undefined || Array.isArray(widgets)) return undefined
-  const promptOnlyControllers = (node.widgets ?? [])
-    .filter((widget) => isReplicatedValueWidget(widget))
-    .map(({ name }) => name)
+  const prefixOwners = [
+    ...(node.widgets ?? [])
+      .filter((widget) => isReplicatedValueWidget(widget))
+      .map(({ name }) => name),
+    ...selectors
+  ]
   const mounted = Object.entries(widgets).filter(([name]) => {
     const index = overflowWidgetIndex(name)
     return index === null
       ? !constructedNames.has(name) ||
           deferred.has(name) ||
-          promptOnlyControllers.some((controller) =>
-            name.startsWith(`${controller}.`)
-          )
+          prefixOwners.some((owner) => name.startsWith(`${owner}.`))
       : overflowWidget(node, name) === undefined || index >= constructed.length
   })
   return mounted.length === 0 ? undefined : Object.fromEntries(mounted)
@@ -1706,7 +1744,11 @@ export class LiveGraphApplier {
         )
         .map((widget) => widget.name)
     )
-    const deferred = deferredRowCounts(node, constructed, docNode.widgets)
+    const selectors = deferredSelectors(node, constructed, docNode.widgets)
+    const deferred = new Set([
+      ...deferredRowCounts(node, constructed, docNode.widgets),
+      ...selectors
+    ])
     configureRemoteNode(node, {
       ...info,
       widgets_values:
@@ -1719,7 +1761,8 @@ export class LiveGraphApplier {
       docNode.widgets,
       constructed,
       constructedNames,
-      deferred
+      deferred,
+      selectors
     )
     if (mounted)
       this.applyWidgets(node, mounted, mode, {
