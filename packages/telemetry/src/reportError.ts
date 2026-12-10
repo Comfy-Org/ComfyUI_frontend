@@ -282,13 +282,13 @@ function dispatch(
     desktop: desktopDelivered
   }
 }
+function isSentryExcluded({ options }: PendingReport): boolean {
+  return options.sentryMode === 'never'
+}
 function enqueuePendingReport(report: PendingReport): void {
   if (pendingReports.length >= MAX_PENDING_REPORTS) {
     if (report.delivered.sentry) return
-    // A report that still needs Sentry outranks one excluded from it.
-    const excluded = pendingReports.findIndex(
-      ({ options }) => options.sentryMode === 'never'
-    )
+    const excluded = pendingReports.findIndex(isSentryExcluded)
     if (excluded === -1) return
     pendingReports.splice(excluded, 1)
   }
