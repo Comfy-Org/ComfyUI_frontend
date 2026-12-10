@@ -976,12 +976,12 @@ export function useFullPageCheckout() {
 
   watch(checkout.operation, (operation) => {
     if (
-      operation?.id === release?.operationId &&
-      (operation?.phase === 'failed' || operation?.phase === 'succeeded')
-    ) {
+      release &&
+      (operation?.id !== release.operationId ||
+        operation.phase === 'failed' ||
+        operation.phase === 'succeeded')
+    )
       release = undefined
-      return
-    }
     const operationId = abandonedChallengeOf(operation)
     if (operationId === undefined || release?.operationId === operationId)
       return
@@ -1035,6 +1035,16 @@ export function useFullPageCheckout() {
     void reconcile()
   }
 
+  watch(
+    billedWorkspace,
+    () => {
+      if (!submitting.value) return
+      payGeneration++
+      dispatch({ type: 'payScopeChanged' })
+    },
+    { flush: 'sync' }
+  )
+
   /**
    * A code still typed in the field is priced first, and this click ends
    * there: the customer sees the new total before a second Pay charges it.
@@ -1075,6 +1085,7 @@ export function useFullPageCheckout() {
         !(await finishChallengeRelease(pendingRelease, isCurrent))
       )
         return
+      if (!isCurrent()) return
       namedSignup.replaced(arrival)
       generation++
       result = await attempts.run(checkoutAttemptOf(quoted, arrival), () =>

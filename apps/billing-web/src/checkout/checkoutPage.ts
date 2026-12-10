@@ -274,6 +274,8 @@ export type CheckoutPageEvent =
       readonly outcome: Exclude<InlineOutcome, { kind: 'reconciling' }>
     }
   | { readonly type: 'payRejectedAsPending'; readonly because?: Recheck }
+  /** A different workspace needs its own quote and payment status. */
+  | { readonly type: 'payScopeChanged' }
   /** The server activated the plan on the spot, issuing no operation to follow. */
   | { readonly type: 'paySettled' }
   /** A fresh quote after the server refused the old one; the form stays as typed. */
@@ -469,6 +471,12 @@ export function reduceCheckoutPage(
     return event.type === 'recheckFailed' ? recheckLost(page) : page
   }
   switch (event.type) {
+    case 'payScopeChanged':
+      return leavingCapture(page, {
+        kind: 'unavailable',
+        cause: 'recheck',
+        code: 'SUPERSEDED'
+      })
     case 'requoteFailed':
       return leavingCapture(page, {
         kind: 'unavailable',

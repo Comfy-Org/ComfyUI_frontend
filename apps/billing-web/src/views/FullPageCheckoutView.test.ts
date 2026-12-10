@@ -154,13 +154,15 @@ const SESSION: AccountCredential = {
   role: 'owner'
 }
 
+const sessionCredential = ref(SESSION)
+
 vi.mock(import('@/session/billingWebSession'), async () => {
   const { computed } = await import('vue')
   return {
     useBillingWebSession: () => ({
       phase: computed(() => 'authenticated' as const),
       user: computed(() => null),
-      session: computed(() => SESSION),
+      session: computed(() => sessionCredential.value),
       failure: computed(() => undefined)
     })
   }
@@ -255,6 +257,8 @@ const refusedQuote = (
 })
 
 afterEach(() => {
+  cleanup()
+  sessionCredential.value = SESSION
   sessionStorage.clear()
 })
 
@@ -1125,6 +1129,36 @@ const payReady = async (options: FakeBillingClientOptions = {}) => {
 describe('FullPageCheckoutView outcomes after Pay', () => {
   beforeEach(() => {
     form.mounts = 0
+  })
+
+  it('requires a fresh checkout when the billed workspace changes during Pay', async () => {
+    let settlePay: (result: SubscriptionCommandResult) => void = () => {}
+    const fake = await payReady()
+    fake.subscribe.mockImplementation(
+      () => new Promise((resolve) => (settlePay = resolve))
+    )
+    form.emit('confirm', 'ctoken_1')
+    await waitFor(() => expect(payButton()).toBeDisabled())
+
+    sessionCredential.value = {
+      ...SESSION,
+      workspace: { ...SESSION.workspace, id: 'ws-other', name: 'Other Team' }
+    }
+    expect(
+      await screen.findByRole('heading', {
+        name: "Couldn't load your checkout"
+      })
+    ).toBeInTheDocument()
+
+    settlePay({ status: 'ok', value: succeededOperation() })
+    await capturePromisesFlushed()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(
+      await screen.findByText('Subscribe to Creator Plan · Other Team')
+    ).toBeInTheDocument()
   })
 
   it('puts a decline above Pay with its reason, keeps the typed form, and clears it on the next Pay', async () => {
