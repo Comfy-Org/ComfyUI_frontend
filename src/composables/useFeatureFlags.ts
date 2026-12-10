@@ -422,20 +422,17 @@ export function useFeatureFlags() {
     get assetManagementEnabled(): boolean {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.ASSET_MANAGEMENT,
-        remoteConfig().asset_management
+        undefined
       )
     },
     get assetFoldersEnabled(): boolean {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.ASSET_FOLDERS,
-        remoteConfig().asset_folders
+        undefined
       )
     },
     get assetSearchEnabled(): boolean {
-      return resolveStrictBooleanFlag(
-        ServerFeatureFlag.ASSET_SEARCH,
-        remoteConfig().asset_search
-      )
+      return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
