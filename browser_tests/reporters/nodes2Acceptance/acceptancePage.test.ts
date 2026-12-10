@@ -116,6 +116,21 @@ describe('acceptanceItems', () => {
     ])
   })
 
+  it('leaves out a pack feature whose tests run only in another run, and blocks one with no result', () => {
+    expect(
+      outcomes([
+        section(PACKS, [
+          row('notTested', {
+            text: 'other run only',
+            priority: 'NICE',
+            notTested: 'Runs only with the upstream patches applied.'
+          }),
+          row('notTested', { text: 'no result', priority: 'NICE' })
+        ])
+      ])
+    ).toEqual([['no result', 'NO RESULT', true]])
+  })
+
   it.for([
     ['still broken', true, broken(), 'FAIL', true],
     ['fixed', false, broken(), 'PASS', false],
