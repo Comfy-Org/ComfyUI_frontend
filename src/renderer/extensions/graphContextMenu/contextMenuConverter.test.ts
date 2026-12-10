@@ -6,6 +6,7 @@ import fr from '@/locales/fr/main.json'
 
 import type { MenuOption } from './menuOption'
 import { buildStructuredMenu } from './contextMenuConverter'
+import { CLASSIC_NODE_MENU_SECTIONS, NODE_MENU_SECTIONS } from './nodeMenu'
 
 const labels = { extensions: 'Extensions', repair: 'Repair' }
 
@@ -46,6 +47,49 @@ describe('core node menu sections', () => {
       ])
     }
   )
+
+  it('orders the classic layout like the litegraph native menu', () => {
+    const options: MenuOption[] = [
+      { id: 'delete', label: 'Delete' },
+      { id: 'duplicate', label: 'Duplicate' },
+      { id: 'bypass', label: 'Bypass' },
+      { id: 'color', label: 'Color' },
+      { id: 'pin', label: 'Pin' },
+      { id: 'collapse', label: 'Minimize Node' },
+      { id: 'rename', label: 'Rename' },
+      { id: 'nodeInfo', label: 'Node Info' },
+      { id: 'convertSubgraph', label: 'Convert to Subgraph' },
+      { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' }
+    ]
+
+    expect(
+      buildStructuredMenu(options, labels, CLASSIC_NODE_MENU_SECTIONS).map(
+        (option) => option.label ?? option.type
+      )
+    ).toEqual([
+      'Favorite seed',
+      'Convert to Subgraph',
+      'Node Info',
+      'divider',
+      'Rename',
+      'Minimize Node',
+      'Pin',
+      'Color',
+      'divider',
+      'Bypass',
+      'Duplicate',
+      'divider',
+      'Delete'
+    ])
+  })
+
+  it('keeps every default menu entry in the classic layout', () => {
+    const defaultEntries = Object.values(NODE_MENU_SECTIONS).flat()
+    const classicEntries = Object.values(CLASSIC_NODE_MENU_SECTIONS).flat()
+
+    expect(classicEntries).toEqual(expect.arrayContaining(defaultEntries))
+    expect(classicEntries).toHaveLength(defaultEntries.length)
+  })
 
   it.for([
     { name: 'empty', options: [], expected: [] },

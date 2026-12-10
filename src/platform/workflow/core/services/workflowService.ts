@@ -60,6 +60,7 @@ import {
 import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useDialogService } from '@/services/dialogService'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import {
@@ -1057,10 +1058,13 @@ export const useWorkflowService = () => {
       }
     }
 
-    const loadDefaultAsReplacement = async (): Promise<boolean> => {
-      if ((await loadDefaultWorkflow()) === false) return false
+    const loadBlankAsReplacement = async (): Promise<boolean> => {
+      if ((await loadBlankWorkflow()) === false) return false
       const opened = workflowStore.activeWorkflow
-      if (opened) options.onReplacementOpened?.(opened)
+      if (opened) {
+        useNewTabStartStore().offer(opened)
+        options.onReplacementOpened?.(opened)
+      }
       return true
     }
 
@@ -1115,12 +1119,12 @@ export const useWorkflowService = () => {
             options.onReplacementOpened?.(replacementWorkflow)
           } else if (
             !isUnreadableWorkflow(replacementWorkflow) ||
-            !(await loadDefaultAsReplacement())
+            !(await loadBlankAsReplacement())
           ) {
             return false
           }
         } else {
-          if (!(await loadDefaultAsReplacement())) return false
+          if (!(await loadBlankAsReplacement())) return false
         }
       } else if (
         // Read live, post-drain: the awaits above can change the answer.
@@ -1129,7 +1133,7 @@ export const useWorkflowService = () => {
           closingWorkflowCounts.has(closingKey(open))
         )
       ) {
-        if (!(await loadDefaultAsReplacement())) return false
+        if (!(await loadBlankAsReplacement())) return false
       }
 
       await (options.keepDraft

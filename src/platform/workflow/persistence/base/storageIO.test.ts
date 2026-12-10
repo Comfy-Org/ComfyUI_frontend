@@ -11,6 +11,7 @@ import {
   clearAllWorkspaceStorage,
   clearAllWorkflowStorage,
   clearUnscopedDraftStorage,
+  clearV1DraftStorage,
   clearWorkflowRestoreState,
   deleteOrphanPayloads,
   deletePayload,
@@ -490,6 +491,32 @@ describe('storageIO', () => {
           'Comfy.Workflow.Draft.v2:user-a:personal:abc',
           'Comfy.Workflow.Draft.v2:user-b:ws-2:def',
           'Comfy.Workflow.DraftIndex.v2:user-a:personal',
+          'unrelated'
+        ])
+      )
+    })
+  })
+
+  describe('clearV1DraftStorage', () => {
+    it('removes only V1 draft keys and keeps unscoped V2 drafts', () => {
+      localStorage.setItem('Comfy.Workflow.Drafts', '{}')
+      localStorage.setItem('Comfy.Workflow.DraftOrder', '[]')
+      localStorage.setItem('Comfy.Workflow.Drafts:personal', '{}')
+      localStorage.setItem('Comfy.Workflow.DraftOrder:personal', '[]')
+      localStorage.setItem('Comfy.Workflow.DraftIndex.v2:personal', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v2:personal:abc', '{}')
+      localStorage.setItem('unrelated', 'keep')
+
+      clearV1DraftStorage()
+
+      const remaining = [...Array(localStorage.length)].map((_, index) =>
+        localStorage.key(index)
+      )
+      expect(remaining).toHaveLength(3)
+      expect(remaining).toEqual(
+        expect.arrayContaining([
+          'Comfy.Workflow.DraftIndex.v2:personal',
+          'Comfy.Workflow.Draft.v2:personal:abc',
           'unrelated'
         ])
       )
