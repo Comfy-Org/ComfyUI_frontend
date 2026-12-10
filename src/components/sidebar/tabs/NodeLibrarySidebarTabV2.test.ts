@@ -1,10 +1,12 @@
 import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { useLocalStorage } from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
+
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import NodeLibrarySidebarTabV2 from './NodeLibrarySidebarTabV2.vue'
 
@@ -18,16 +20,15 @@ vi.mock<unknown>(import('@/services/nodeSearchService'), () => ({
   }
 }))
 
-vi.mock(import('@vueuse/core'), { spy: true })
+vi.mock(import('@/platform/storage/useSafeStorage'), { spy: true })
 
-vi.mock<unknown>(import('@/composables/node/useNodeDragToCanvas'), () => ({
-  useNodeDragToCanvas: () => ({
-    isDragging: { value: false },
-    draggedNode: { value: null },
-    startDrag: vi.fn(),
-    cancelDrag: vi.fn()
-  })
-}))
+vi.mock(import('@/composables/node/useNodeDragToCanvas'))
+
+import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
+
+vi.mock(import('@/components/searchbox/nodeSearchAgentContext'), {
+  spy: true
+})
 
 vi.mock<unknown>(import('@/services/nodeOrganizationService'), () => ({
   DEFAULT_TAB_ID: 'essentials',
@@ -63,6 +64,9 @@ const i18n = createI18n({
         nodeLibraryTab: {
           noMatchingNodes: 'No nodes match "{query}"'
         }
+      },
+      nodeSearch: {
+        askAgent: { findAndInstall: 'Ask agent to find and install it' }
       }
     }
   }
@@ -70,16 +74,69 @@ const i18n = createI18n({
 
 describe('NodeLibrarySidebarTabV2', () => {
   beforeEach(() => {
-    vi.mocked(useLocalStorage).mockImplementation((_key, defaultValue) =>
+    vi.mocked(useCanInstallNodePacks).mockReturnValue(computed(() => true))
+    vi.mocked(useSafeLocalStorage).mockImplementation((_key, defaultValue) =>
       ref(defaultValue)
     )
     hoisted.mockSearchNode.mockReturnValue([])
+    askAgentPort.canAskAgent.value = false
+    askAgentPort.askAgentAboutIssues.mockClear()
   })
+
+  describe('asking the agent from All nodes', () => {
+    async function searchAllNodes(query: string) {
+      const user = userEvent.setup()
+      renderComponent()
+      const [, allTab] = screen.getAllByRole('tab')
+      await user.click(allTab)
+      await user.type(screen.getByRole('combobox'), query)
+      return user
+    }
+
+    const askRow = () =>
+      screen.queryByRole('button', { name: 'Ask agent to find and install it' })
+
+    it('offers the agent under the empty state and asks about the query', async () => {
+      askAgentPort.canAskAgent.value = true
+      const user = await searchAllNodes('ipadapter')
+
+      expect(screen.getByText('No nodes match "ipadapter"')).toBeVisible()
+      await user.click(askRow()!)
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryPoint: 'node_search',
+          label: 'ipadapter'
+        })
+      )
+    })
+
+    it('offers the agent after the results too', async () => {
+      askAgentPort.canAskAgent.value = true
+      hoisted.mockSearchNode.mockReturnValue([{ name: 'VAEEncode' }])
+      await searchAllNodes('vae')
+
+      expect(screen.getByTestId('all-panel')).toBeInTheDocument()
+      expect(askRow()).toBeInTheDocument()
+    })
+
+    it('leaves the agent out when it is off', async () => {
+      await searchAllNodes('ipadapter')
+
+      expect(askRow()).not.toBeInTheDocument()
+    })
+  })
+
+  const askAgentPort = {
+    canAskAgent: ref(false),
+    askAgentAboutIssues: vi.fn(async () => {})
+  }
 
   function renderComponent() {
     return render(NodeLibrarySidebarTabV2, {
       global: {
         plugins: [getActivePinia()!, i18n],
+        provide: { [AskAgentPortKey]: askAgentPort },
         stubs: {
           teleport: true
         }
@@ -92,12 +149,6 @@ describe('NodeLibrarySidebarTabV2', () => {
 
     const triggers = screen.getAllByRole('tab')
     expect(triggers).toHaveLength(2)
-  })
-
-  it('should render search box', () => {
-    renderComponent()
-
-    expect(screen.getByRole('combobox')).toBeInTheDocument()
   })
 
   it('should render only the selected panel', () => {

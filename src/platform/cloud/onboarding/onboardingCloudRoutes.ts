@@ -13,8 +13,8 @@ import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 // reflects. The post-login resume path mints that cookie via
 // `createSessionOrThrow` (see useOAuthPostLoginRedirect); the already-signed-in
 // path must do the same. Without it the consent fetch is unauthenticated, the
-// backend 302s it to login, and the consent view fails with
-// "OAuth request failed. Please restart from the client app."
+// backend answers 401 `login_required`, and the consent view can only offer
+// "Sign in again".
 export async function oauthConsentRedirect() {
   const oauthRequestId = getOAuthRequestId()
   if (!oauthRequestId) return { name: 'cloud-user-check' }
@@ -50,22 +50,27 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
     meta: { defersDesktopLoginRedemption: true },
     children: [
       {
+        path: 'workspace-account',
+        name: 'cloud-workspace-account',
+        component: () =>
+          import('@/platform/cloud/onboarding/CloudWorkspaceAccountView.vue')
+      },
+      {
         path: 'login',
         name: 'cloud-login',
         component: () =>
           import('@/platform/cloud/onboarding/CloudLoginView.vue'),
         meta: { showTermsNotice: true },
-        beforeEnter: async (to, _from, next) => {
+        beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
-              return next(await oauthConsentRedirect())
+              return oauthConsentRedirect()
             }
           }
-          next()
         }
       },
       {
@@ -74,17 +79,16 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         component: () =>
           import('@/platform/cloud/onboarding/CloudSignupView.vue'),
         meta: { showTermsNotice: true },
-        beforeEnter: async (to, _from, next) => {
+        beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
-              return next(await oauthConsentRedirect())
+              return oauthConsentRedirect()
             }
           }
-          next()
         }
       },
       {
@@ -108,10 +112,27 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, hideHero: true }
       },
       {
+        path: 'desktop-login',
+        name: 'cloud-desktop-login',
+        component: () =>
+          import('@/platform/cloud/onboarding/CloudDesktopLoginView.vue'),
+        meta: {
+          requiresAuth: true,
+          hideHero: true,
+          defersDesktopLoginRedemption: false
+        }
+      },
+      {
         path: 'sorry-contact-support',
         name: 'cloud-sorry-contact-support',
         component: () =>
           import('@/platform/cloud/onboarding/CloudSorryContactSupportView.vue')
+      },
+      {
+        path: 'account-deleted',
+        name: 'cloud-account-deleted',
+        component: () =>
+          import('@/platform/account/deletion/CloudAccountDeletedView.vue')
       },
       {
         path: 'auth-timeout',
@@ -152,7 +173,8 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
     // the old consent path with `?oauth_request_id=...`; the route moved to
     // `/oauth/consent`. Redirect the old path (query preserved) so the browser
     // authorize flow works before the backend `frontendConsentPath` is updated.
-    // Remove once BE-4146 lands the backend path change.
+    // SSO's returnTo lands here too, since the server only serves this path as
+    // a page. Remove once BE-4146 serves `/oauth/consent`.
     path: '/cloud/oauth/consent',
     redirect: (to) => ({ path: '/oauth/consent', query: to.query })
   },

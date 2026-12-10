@@ -4,10 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { ref } from 'vue'
+
 import { i18n } from '@/i18n'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import AssetBrowserModal from '@/platform/assets/components/AssetBrowserModal.vue'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import { useAssetsStore } from '@/stores/assetsStore'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 const mockAssetsByKey = vi.hoisted(() => new Map<string, AssetItem[]>())
 const mockLoadingByKey = vi.hoisted(() => new Map<string, boolean>())
@@ -20,7 +23,7 @@ vi.mock<unknown>(import('@/platform/assets/composables/useModelTypes'), () => ({
 }))
 
 vi.mock<unknown>(
-  import('@/components/widget/layout/BaseModalLayout.vue'),
+  import('@comfyorg/design-system/layout/BaseModalLayout'),
   () => ({
     default: {
       name: 'BaseModalLayout',
@@ -41,18 +44,21 @@ vi.mock<unknown>(
         <div data-testid="content">
           <slot name="content" />
         </div>
+        <slot name="rightPanel" />
       </div>
     `
     }
   })
 )
 
-vi.mock<unknown>(import('@/components/widget/panel/LeftSidePanel.vue'), () => ({
-  default: {
-    name: 'LeftSidePanel',
-    props: ['modelValue', 'navItems'],
-    emits: ['update:modelValue'],
-    template: `
+vi.mock<unknown>(
+  import('@comfyorg/design-system/navigation/LeftSidePanel'),
+  () => ({
+    default: {
+      name: 'LeftSidePanel',
+      props: ['modelValue', 'navItems'],
+      emits: ['update:modelValue'],
+      template: `
       <div data-testid="left-side-panel">
         <div v-if="$slots['header-title']" data-testid="header-title">
           <slot name="header-title" />
@@ -80,8 +86,9 @@ vi.mock<unknown>(import('@/components/widget/panel/LeftSidePanel.vue'), () => ({
         </template>
       </div>
     `
-  }
-}))
+    }
+  })
+)
 
 vi.mock<unknown>(
   import('@/platform/assets/components/AssetFilterBar.vue'),
@@ -103,13 +110,14 @@ vi.mock<unknown>(import('@/platform/assets/components/AssetGrid.vue'), () => ({
   default: {
     name: 'AssetGrid',
     props: ['assets', 'loading'],
-    emits: ['asset-select'],
+    emits: ['asset-select', 'asset-show-info'],
     template: `
       <div data-testid="asset-grid">
         <div
           v-for="asset in assets"
           :key="asset.id"
           @click="$emit('asset-select', asset)"
+          @dblclick.stop="$emit('asset-show-info', asset)"
           :data-testid="'asset-' + asset.id"
           class="asset-card"
         >
@@ -117,11 +125,22 @@ vi.mock<unknown>(import('@/platform/assets/components/AssetGrid.vue'), () => ({
         </div>
         <div v-if="assets.length === 0" data-testid="empty-state">
           No assets found
+          <slot name="emptyAction" />
         </div>
       </div>
     `
   }
 }))
+
+vi.mock<unknown>(
+  import('@/platform/assets/components/modelInfo/ModelInfoPanel.vue'),
+  () => ({
+    default: {
+      props: ['asset'],
+      template: '<div data-testid="model-info">{{ asset.name }}</div>'
+    }
+  })
+)
 
 const flushPromises = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -167,11 +186,17 @@ describe('AssetBrowserModal', () => {
     }
   })
 
+  const askAgentPort = {
+    canAskAgent: ref(false),
+    askAgentAboutIssues: vi.fn(async () => {})
+  }
+
   function renderModal(props: Record<string, unknown>) {
     return render(AssetBrowserModal, {
       props,
       global: {
         plugins: [i18n],
+        provide: { [AskAgentPortKey]: askAgentPort },
         stubs: {
           'i-lucide:folder': {
             template: '<div data-testid="folder-icon"></div>'
@@ -184,6 +209,110 @@ describe('AssetBrowserModal', () => {
   beforeEach(() => {
     mockAssetsByKey.clear()
     mockLoadingByKey.clear()
+  })
+
+  describe('asking the agent when a search finds nothing', () => {
+    const askLink = () =>
+      screen.queryByRole('button', { name: /ask agent to find/ })
+
+    it('offers the agent and asks about the query, closing the browser', async () => {
+      askAgentPort.canAskAgent.value = true
+      const user = userEvent.setup()
+      const onClose = vi.fn()
+      renderModal({
+        overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')],
+        onClose
+      })
+
+      await user.type(screen.getByRole('combobox'), 'juggernaut')
+      await waitFor(() => expect(askLink()).toBeInTheDocument())
+      await user.click(askLink()!)
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryPoint: 'model_search',
+          label: 'juggernaut',
+          problems: [
+            expect.objectContaining({ details: 'Folder: checkpoints' })
+          ]
+        })
+      )
+      expect(onClose).toHaveBeenCalled()
+    })
+
+    it('closes the browser and hands the node pick to the agent when opened from a widget', async () => {
+      askAgentPort.canAskAgent.value = true
+      const user = userEvent.setup()
+      const onClose = vi.fn()
+      renderModal({
+        nodeType: 'CheckpointLoaderSimple',
+        pickingFor: {
+          nodeId: '12',
+          nodeTitle: 'Load Checkpoint',
+          widgetName: 'ckpt_name'
+        },
+        overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')],
+        onClose
+      })
+
+      await user.type(screen.getByRole('combobox'), 'juggernaut')
+      await waitFor(() => expect(askLink()).toBeInTheDocument())
+      await user.click(askLink()!)
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryPoint: 'model_search',
+          problems: [
+            expect.objectContaining({
+              nodeId: '12',
+              nodeType: 'CheckpointLoaderSimple',
+              nodeTitle: 'Load Checkpoint',
+              details: expect.stringContaining('Widget: ckpt_name')
+            })
+          ]
+        })
+      )
+      expect(onClose).toHaveBeenCalled()
+    })
+
+    it('leaves the agent out when it is off', async () => {
+      askAgentPort.canAskAgent.value = false
+      const user = userEvent.setup()
+      renderModal({
+        overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')]
+      })
+
+      await user.type(screen.getByRole('combobox'), 'juggernaut')
+      expect(await screen.findByTestId('empty-state')).toBeInTheDocument()
+      expect(askLink()).not.toBeInTheDocument()
+    })
+  })
+
+  it('removes focused model details when the accessible inventory changes', async () => {
+    const user = userEvent.setup()
+    const model = createTestAsset('private', 'Private workspace model', 'loras')
+    const { rerender } = renderModal({ overrideAssets: [model] })
+
+    await user.dblClick(screen.getByTestId('asset-private'))
+    expect(screen.getByTestId('model-info')).toHaveTextContent(model.name)
+
+    await rerender({ overrideAssets: [] })
+
+    expect(screen.queryByTestId('asset-private')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('model-info')).not.toBeInTheDocument()
+  })
+
+  it('shows a list error alongside the available Release cards', async () => {
+    mockAssetsByKey.set('tag:models', [
+      createTestAsset('release', 'Release model', 'loras')
+    ])
+    vi.mocked(useAssetsStore().getError).mockReturnValue(
+      new Error('library unavailable')
+    )
+    renderModal({ assetType: 'models' })
+    await flushPromises()
+    expect(screen.getByRole('alert')).toHaveTextContent('Some models')
+    expect(screen.getByTestId('asset-release')).toBeDefined()
   })
 
   describe('Integration with useAssetBrowser', () => {
@@ -199,11 +328,11 @@ describe('AssetBrowserModal', () => {
 
       expect(screen.getByTestId('asset-asset1')).toBeDefined()
       expect(screen.getByTestId('asset-asset2')).toBeDefined()
-      /* eslint-disable testing-library/no-node-access */
+      /* oxlint-disable testing-library/no-node-access */
       expect(
         screen.getByTestId('asset-grid').querySelectorAll('.asset-card')
       ).toHaveLength(2)
-      /* eslint-enable testing-library/no-node-access */
+      /* oxlint-enable testing-library/no-node-access */
     })
 
     it('passes category-filtered assets to AssetFilterBar', async () => {

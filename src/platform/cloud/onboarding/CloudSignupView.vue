@@ -18,12 +18,26 @@
       </RouterLink>
     </p>
 
-    <Message v-if="!isSecureContext" severity="warning" class="mt-4 w-full">
+    <Message v-if="!isSecureContext" severity="warning" class="mt-4">
       {{ t('auth.login.insecureContextWarning') }}
     </Message>
 
+    <Message
+      v-if="authMode !== 'email' && authError"
+      severity="error"
+      class="mt-4"
+    >
+      {{ authError }}
+    </Message>
+
+    <CloudSsoRequiredNotice
+      v-if="ssoRequiredNotice"
+      v-bind="ssoRequiredNotice"
+      class="mt-4"
+    />
+
     <div class="mt-12 flex flex-col gap-4 xl:gap-6">
-      <template v-if="!showEmailForm">
+      <template v-if="authMode !== 'email'">
         <CloudSocialAuthButtons
           :google-label="t('auth.signup.signUpWithGoogle')"
           :github-label="t('auth.signup.signUpWithGithub')"
@@ -42,7 +56,7 @@
       </template>
 
       <template v-else>
-        <Message v-if="isFreeTierEnabled" severity="warning" class="w-full">
+        <Message v-if="isFreeTierEnabled" severity="warning">
           {{ t('auth.signup.emailNotEligibleForFreeTier') }}
         </Message>
 
@@ -55,11 +69,7 @@
           <Skeleton class="h-10 w-full" />
           <Skeleton class="h-10 w-full" />
         </div>
-        <Message
-          v-else-if="regionStatus === 'blocked'"
-          severity="warning"
-          class="w-full"
-        >
+        <Message v-else-if="regionStatus === 'blocked'" severity="warning">
           {{ t('auth.signup.regionRestrictionChina') }}
         </Message>
         <SignUpForm
@@ -92,31 +102,37 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
 
-import SignUpForm from '@/components/dialog/content/signin/SignUpForm.vue'
-import Message from '@/components/ui/message/Message.vue'
-import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import SignUpForm from '@/platform/auth/signin/forms/SignUpForm.vue'
+import Message from '@comfyorg/design-system/message/Message'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import CloudSocialAuthButtons from '@/platform/cloud/onboarding/components/CloudSocialAuthButtons.vue'
+import CloudSsoRequiredNotice from '@/platform/cloud/onboarding/components/CloudSsoRequiredNotice.vue'
 import { useCloudAuthPage } from '@/platform/cloud/onboarding/composables/useCloudAuthPage'
 import { useFreeTierOnboarding } from '@/platform/cloud/onboarding/composables/useFreeTierOnboarding'
+import { useSsoSignIn } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 import {
   CLOUD_AUTH_FIELD_CLASS,
   CLOUD_AUTH_LINK_BUTTON_CLASS
 } from '@/platform/cloud/onboarding/constants/authClasses'
-import { useTelemetry } from '@/platform/telemetry'
-import type { SignUpData } from '@/schemas/signInSchema'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { SignUpData } from '@/platform/auth/signin/signInSchema'
 
 const { t } = useI18n()
 const route = useRoute()
 const authActions = useAuthActions()
 const telemetry = useTelemetry()
+const { flags } = useFeatureFlags()
+const { trySso } = useSsoSignIn('cloud_signup')
 
 const { status: regionStatus } = useRegionGate()
 const { isFreeTierEnabled } = useFreeTierOnboarding()
 
 const {
   authError,
-  showEmailForm,
+  authMode,
+  ssoRequiredNotice,
   onAuthSuccess,
   isSecureContext,
   showGoogleSsoInAppBrowserNotice,
@@ -134,14 +150,14 @@ const signUpForm = ref<InstanceType<typeof SignUpForm> | null>(null)
 
 const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
   authError.value = ''
-  if (
-    await authActions.signUpWithEmail(
-      values.email,
-      values.password,
-      turnstileToken
-    )
-  ) {
-    await onAuthSuccess()
+  if (flags.ssoEnabled && (await trySso(values.email, 'email-sign-in'))) return
+  const credential = await authActions.signUpWithEmail(
+    values.email,
+    values.password,
+    turnstileToken
+  )
+  if (credential) {
+    await onAuthSuccess(credential)
   } else {
     // Signup failed while the form is still mounted: re-arm the single-use
     // Turnstile token so the next attempt sends a fresh one.

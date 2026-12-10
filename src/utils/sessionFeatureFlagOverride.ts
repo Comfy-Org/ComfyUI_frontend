@@ -1,5 +1,8 @@
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { webSessionUser } from '@/platform/auth/session/webSessionUser'
 import { isCloud } from '@/platform/distribution/types'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { resolveOverrideWithRequirements } from '@/utils/featureFlagOverrideRequirements'
 
 const STORAGE_KEY = 'Comfy.FeatureFlagOverride'
 const QUERY_PARAM = 'ff'
@@ -13,18 +16,24 @@ type OverrideMap = Record<string, unknown>
  * the only thing standing between a `?ff=` link and the app's behaviour, so it
  * fails closed.
  *
- * Reads the identity module rather than `authStore`, which imports
+ * Reads the identity modules rather than `authStore`, which imports
  * `useFeatureFlags` and would drag the whole app module graph into every
- * feature flag read.
+ * feature flag read. A web session sign-in has no Firebase user, so its
+ * server-verified user counts too.
  */
 function isComfyEmployee(): boolean {
-  try {
-    const user = firebaseIdentity.currentUser()
-    if (!user?.emailVerified) return false
+  return [firebaseUser(), webSessionUser.value].some(
+    (user) =>
+      user?.emailVerified === true &&
+      (user.email?.toLowerCase().endsWith(EMPLOYEE_EMAIL_DOMAIN) ?? false)
+  )
+}
 
-    return user.email?.toLowerCase().endsWith(EMPLOYEE_EMAIL_DOMAIN) ?? false
+function firebaseUser() {
+  try {
+    return firebaseIdentity.currentUser()
   } catch {
-    return false
+    return null
   }
 }
 
@@ -64,12 +73,7 @@ function coerceStoredOverrides(value: unknown): OverrideMap {
 }
 
 function readStoredState(): StoredState {
-  let raw: string | null
-  try {
-    raw = sessionStorage.getItem(STORAGE_KEY)
-  } catch {
-    return emptyState()
-  }
+  const raw = safeSessionStorage.getItem(STORAGE_KEY)
   if (!raw) return emptyState()
 
   let parsed: unknown
@@ -89,9 +93,7 @@ function readStoredState(): StoredState {
 }
 
 function writeStoredState(state: StoredState): void {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  } catch {
+  if (safeSessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)) !== 'ok') {
     console.warn('[ff] Failed to persist session feature flag overrides')
   }
 }
@@ -162,8 +164,11 @@ export function getSessionOverride<T>(
   if (!isCloud) return undefined
 
   const overrides = loadSessionOverrides()
-  if (!Object.hasOwn(overrides, flagKey)) return undefined
+  const override = resolveOverrideWithRequirements(flagKey, (key) =>
+    Object.hasOwn(overrides, key) ? overrides[key] : undefined
+  )
+  if (override === undefined) return undefined
   if (!isComfyEmployee()) return undefined
 
-  return overrides[flagKey] as T
+  return override as T
 }

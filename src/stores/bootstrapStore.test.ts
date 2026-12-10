@@ -1,10 +1,17 @@
-import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
+import type { WebSession } from '@comfyorg/account-core/webSession'
+import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import {
+  captureSignInHandoff,
+  resolveWorkspaceAccountChoice
+} from '@/platform/auth/session/workspaceSignInHandoff'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import { AxiosError } from 'axios'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mergeCustomNodesI18n } from '@/i18n'
 import * as i18nModule from '@/i18n'
@@ -15,6 +22,7 @@ import { api } from '@/scripts/api'
 import { useBootstrapStore } from './bootstrapStore'
 
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/platform/auth/session/cloudIdentityBoot'))
 
 const mockDistributionTypes = vi.hoisted(() => ({
   isCloud: false
@@ -22,7 +30,7 @@ const mockDistributionTypes = vi.hoisted(() => ({
 vi.mock(import('@/platform/distribution/types'), () => mockDistributionTypes)
 
 const mockReportError = vi.hoisted(() => vi.fn())
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mockReportError
 }))
 
@@ -39,6 +47,7 @@ function requestFailure(status: number) {
 describe('bootstrapStore', () => {
   beforeEach(() => {
     vi.spyOn(api, 'getCustomNodesI18n').mockResolvedValue({})
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
     vi.spyOn(i18nModule, 'mergeCustomNodesI18n').mockImplementation(() => {})
     useSettingStore().isReady = false
     useAuthStore().isInitialized = false
@@ -61,7 +70,7 @@ describe('bootstrapStore', () => {
     expect(store.isI18nReady).toBe(false)
   })
 
-  it('starts store bootstrap (settings, i18n)', async () => {
+  it('starts store bootstrap (settings, i18n, node defs prefetch)', async () => {
     const store = useBootstrapStore()
     const settingStore = useSettingStore()
     void store.startStoreBootstrap()
@@ -70,6 +79,7 @@ describe('bootstrapStore', () => {
       expect(settingStore.isReady).toBe(true)
       expect(store.isI18nReady).toBe(true)
     })
+    expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
   })
 
   it('records both store phases when their loads reject', async () => {
@@ -130,6 +140,31 @@ describe('bootstrapStore', () => {
       mockReportError.mockReset()
     })
 
+    afterEach(resolveWorkspaceAccountChoice)
+
+    it('loads account data only after the Workspace account choice resolves', async () => {
+      useAuthStore().isInitialized = true
+      useAuthStore().currentUser = fromPartial({ uid: 'remembered-user' })
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+      const loadSettings = vi.mocked(useSettingStore().load)
+      const loadWorkflows = vi.mocked(useWorkflowStore().loadWorkflows)
+      const bootstrap = useBootstrapStore().startStoreBootstrap()
+
+      await vi.waitFor(() => expect(bootCloudIdentity).toHaveBeenCalledOnce())
+      expect(useUserStore().initialize).not.toHaveBeenCalled()
+      expect(loadSettings).not.toHaveBeenCalled()
+      expect(loadWorkflows).not.toHaveBeenCalled()
+
+      useAuthStore().currentUser = fromPartial({ uid: 'confirmed-user' })
+      resolveWorkspaceAccountChoice()
+      await bootstrap
+
+      expect(useUserStore().initialize).toHaveBeenCalledOnce()
+      expect(loadSettings).toHaveBeenCalledOnce()
+      expect(loadWorkflows).toHaveBeenCalledOnce()
+    })
+
     it('waits for Firebase init before loading stores, then resumes after sign-in', async () => {
       const store = useBootstrapStore()
       const settingStore = useSettingStore()
@@ -156,6 +191,51 @@ describe('bootstrapStore', () => {
       expect(settingStore.isReady).toBe(true)
     })
 
+    it('boots the web session before waiting for a sign-in and loads stores for a session-only user without prefetching node defs', async () => {
+      const boot = vi.mocked(bootCloudIdentity)
+      const store = useBootstrapStore()
+      const bootstrapPromise = store.startStoreBootstrap()
+      await vi.waitFor(() => expect(store.isI18nReady).toBe(true))
+      expect(boot).not.toHaveBeenCalled()
+
+      useAuthStore().isInitialized = true
+      await vi.waitFor(() => expect(boot).toHaveBeenCalledOnce())
+      expect(useSettingStore().isReady).toBe(false)
+
+      Object.assign(useCloudWebSessionStore(), {
+        state: {
+          phase: 'signed_in',
+          session: fromPartial<WebSession>({ user: { id: 'user-a' } })
+        }
+      })
+      await bootstrapPromise
+
+      expect(useSettingStore().isReady).toBe(true)
+      expect(api.prefetchNodeDefs).not.toHaveBeenCalled()
+    })
+
+    it('traces the identity boot and the sign-in wait between Firebase init and the user store', async () => {
+      const settle = vi.spyOn(bootstrapTracer, 'settle')
+      const store = useBootstrapStore()
+      const bootstrapPromise = store.startStoreBootstrap()
+
+      useAuthStore().isInitialized = true
+      await vi.waitFor(() => expect(bootCloudIdentity).toHaveBeenCalledOnce())
+      useAuthStore().currentUser = fromPartial({ uid: 'user-123' })
+      await bootstrapPromise
+
+      const authGatePhases = settle.mock.calls
+        .map(([phase]) => phase)
+        .filter((phase) => phase.startsWith('auth-gate/'))
+      expect(authGatePhases).toEqual([
+        'auth-gate/initialized',
+        'auth-gate/identity',
+        'auth-gate/sign-in',
+        'auth-gate/user-store',
+        'auth-gate/needs-login'
+      ])
+    })
+
     it('retries once and keeps authenticated stores gated if Firebase resolves signed out', async () => {
       vi.useFakeTimers()
       try {
@@ -180,9 +260,6 @@ describe('bootstrapStore', () => {
 
     it('gives up after a second timeout, reports it, and keeps authenticated stores gated', async () => {
       vi.useFakeTimers()
-      const consoleError = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => {})
       try {
         const store = useBootstrapStore()
         const settingStore = useSettingStore()
@@ -193,9 +270,10 @@ describe('bootstrapStore', () => {
 
         expect(mockReportError).toHaveBeenCalledOnce()
         expect(mockReportError).toHaveBeenCalledWith(expect.anything(), {
+          surface: 'platform',
           errorType: 'bootstrap_auth_wait_timeout'
         })
-        expect(consoleError).not.toHaveBeenCalled()
+        expect(console.error).not.toHaveBeenCalled()
         expect(settingStore.isReady).toBe(false)
       } finally {
         vi.useRealTimers()

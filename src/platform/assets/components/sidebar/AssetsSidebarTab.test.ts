@@ -1,0 +1,862 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { openHdrViewer } from '@/services/hdrViewerService'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { PROJECT_ITEM_NOT_FOUND_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { api } from '@/scripts/api'
+import { useDialogStore } from '@/stores/dialogStore'
+import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
+import { pagedItems } from '@/utils/pagedList'
+
+import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
+
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(import('@/platform/distribution/types'), () => distribution)
+
+beforeEach(() => {
+  distribution.isCloud = false
+  const store = useAssetsStore()
+  Object.assign(store, {
+    outputAssets: mockPagedList<AssetItem>({
+      items: [folderAsset],
+      loadMore: vi.fn(async () => false)
+    })
+  })
+  vi.spyOn(store.inputAssets, 'loadNew').mockResolvedValue(undefined)
+  vi.spyOn(store.inputAssets, 'loadMore').mockResolvedValue(false)
+})
+
+const folderAsset = {
+  id: 'multi-output',
+  name: 'multi-output.png',
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+  tags: ['output'],
+  user_metadata: {
+    jobId: 'multi-output-job',
+    nodeId: '1',
+    subfolder: '',
+    outputCount: 2
+  }
+}
+
+vi.mock<unknown>(
+  import('@/platform/assets/composables/useAssetGridSelection'),
+  async () => {
+    const { ref } = await import('vue')
+    return {
+      useAssetGridSelection: () => ({ marqueeStyle: ref(null) })
+    }
+  }
+)
+
+vi.mock<unknown>(
+  import('@/platform/assets/composables/useAssetSelection'),
+  async () => {
+    const { ref } = await import('vue')
+
+    return {
+      useAssetSelection: vi.fn(() => ({
+        isSelected: vi.fn(() => false),
+        selectedIds: ref(new Set<string>()),
+        handleAssetClick: vi.fn(),
+        selectAll: vi.fn(),
+        setSelectedIds: vi.fn(),
+        hasSelection: ref(false),
+        clearSelection: vi.fn(),
+        getSelectedAssets: vi.fn(() => []),
+        reconcileSelection: vi.fn(),
+        getOutputCount: vi.fn(() => 2),
+        getTotalOutputCount: vi.fn(() => 0),
+        activate: vi.fn(),
+        deactivate: vi.fn()
+      }))
+    }
+  }
+)
+
+vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
+
+vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))
+
+vi.mock(import('@/services/hdrViewerService'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: {
+    en: {
+      assetBrowser: { jobId: 'Job ID' },
+      g: { copyJobId: 'Copy Job ID' },
+      projects: {
+        assetsVisibilityNotice:
+          'Admins can see uploaded and generated files in this project.',
+        assetOpenError: "Couldn't open this item",
+        errors: {
+          unknown: 'Something went wrong. Try again.'
+        }
+      },
+      sideToolbar: {
+        backToAssets: 'Back to all assets',
+        closeSidebar: 'Close sidebar',
+        mediaAssets: { title: 'Media Assets' },
+        labels: { generated: 'Generated', imported: 'Imported' }
+      }
+    }
+  }
+})
+
+const sidebarTabTemplateStub = {
+  props: ['title'],
+  template: `
+    <section>
+      <h2 v-if="title">{{ title }}</h2>
+      <div data-testid="folder-title"><slot name="alt-title" /></div>
+      <div data-testid="folder-controls"><slot name="header" /></div>
+      <slot name="body" />
+    </section>
+  `
+}
+
+const assetsGridStub = {
+  props: ['assets'],
+  emits: ['output-count-click', 'context-menu', 'zoom'],
+  methods: { pagedItems },
+  template: `
+    <div data-testid="assets-grid">
+      <button
+        aria-label="Enter output folder"
+        @click="$emit('output-count-click', pagedItems(assets)[0])"
+        @contextmenu.prevent="$emit('context-menu', $event, pagedItems(assets)[0])"
+      />
+      <button aria-label="Zoom" @click="$emit('zoom', pagedItems(assets)[0])" />
+    </div>
+  `
+}
+
+const mediaLightboxStub = {
+  props: ['allGalleryItems', 'activeIndex'],
+  template: `<div data-testid="lightbox-url" :data-display-name="String(allGalleryItems[activeIndex]?.filenameIsDisplayName)">{{ allGalleryItems[activeIndex]?.url }}</div>`
+}
+
+const assetDetailsModalStub = {
+  props: ['asset'],
+  emits: ['openControls'],
+  template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>
+    <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>`
+}
+
+function renderTab({ realTemplate = false, realList = false } = {}) {
+  return render(AssetsSidebarTab, {
+    global: {
+      plugins: [i18n],
+      stubs: {
+        ...(realTemplate ? {} : { SidebarTabTemplate: sidebarTabTemplateStub }),
+        AssetsSidebarGridView: assetsGridStub,
+        AssetsSidebarListView: !realList,
+        MediaAssetFilterBar: realList
+          ? {
+              emits: ['update:viewMode'],
+              template:
+                "<button @click=\"$emit('update:viewMode', 'list')\">List view</button>"
+            }
+          : true,
+        VirtualGrid: {
+          props: ['items', 'canLoadMore', 'onLoadMore'],
+          template: `
+            <div>
+              <slot v-for="item in items" :key="item.key" name="item" :item="item" />
+              <button :disabled="!canLoadMore" @click="onLoadMore()">Load more</button>
+            </div>
+          `
+        },
+        MediaAssetSelectionBar: true,
+        MediaLightbox: mediaLightboxStub,
+        AssetDetailsModal: assetDetailsModalStub
+      }
+    }
+  })
+}
+
+it('keeps pagination mounted when more assets can be loaded', () => {
+  const { outputAssets } = useAssetsStore()
+  outputAssets.items = []
+  outputAssets.hasMore = true
+
+  renderTab()
+
+  expect(screen.getByTestId('assets-grid')).toBeVisible()
+})
+
+describe('AssetsSidebarTab folder navigation', () => {
+  it('does not page global history from a completed folder list and resumes paging after leaving', async () => {
+    onTestFinished(() =>
+      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode')
+    )
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
+    renderTab({ realList: true })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'List view' }))
+
+    expect(await screen.findByText('multi-output.png')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to all assets' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(outputAssets.loadMore).toHaveBeenCalledOnce()
+  })
+
+  it('places accessible folder actions beside the job ID', async () => {
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
+    renderTab()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+
+    const folderTitle = screen.getByTestId('folder-title')
+    const backButton = within(folderTitle).getByRole('button', {
+      name: 'Back to all assets'
+    })
+    within(folderTitle).getByRole('button', {
+      name: 'Copy Job ID'
+    })
+    const jobId = within(folderTitle).getByText('multi-output-job')
+
+    expect(backButton).not.toHaveTextContent(/\S/)
+    expect(jobId).toBeVisible()
+    expect(screen.getByTestId('folder-controls')).not.toHaveTextContent(
+      'Back to all assets'
+    )
+
+    await userEvent.click(backButton)
+    expect(screen.getByText('Media Assets')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Back to all assets' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('multi-output-job')).not.toBeInTheDocument()
+  })
+})
+
+it('gives the lightbox a playable URL for a video without a preview_url', async () => {
+  useAssetsStore().outputAssets.items = [
+    { ...folderAsset, id: 'clip', name: 'clip.mp4' }
+  ]
+  renderTab()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+  expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+})
+
+it('opens a 3D asset through a URL that names its file when the assets API is on', async () => {
+  distribution.isCloud = true
+  useAssetsStore().outputAssets.items = [
+    { ...folderAsset, id: 'mesh', name: 'mesh.glb' }
+  ]
+  renderTab()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+  const { modelUrl } = useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
+  expect(
+    new URL(String(modelUrl), location.href).searchParams.get('filename')
+  ).toBe('mesh.glb')
+})
+
+it.for([
+  { isCloud: true, expected: 'true' },
+  { isCloud: false, expected: 'false' }
+])(
+  'marks the lightbox item filename as a display name only on Cloud ($isCloud)',
+  async ({ isCloud, expected }) => {
+    distribution.isCloud = isCloud
+    useAssetsStore().outputAssets.items = [
+      { ...folderAsset, id: 'clip', name: 'clip.mp4' }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(
+      screen.getByTestId('lightbox-url').getAttribute('data-display-name')
+    ).toBe(expected)
+  }
+)
+
+it('shows the sidebar close button when mounted as a sidebar tab', () => {
+  renderTab({ realTemplate: true })
+
+  expect(screen.getByRole('button', { name: 'Close sidebar' })).toBeVisible()
+})
+
+describe('AssetsSidebarTab context menu', () => {
+  it('inspects an HDR output in the HDR viewer', async () => {
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        name: 'sky.exr',
+        loader_path: 'renders/sky.exr',
+        preview_url: '/api/assets/sky-preview/content'
+      }
+    ]
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.inspect'
+      })
+    )
+
+    expect(openHdrViewer).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /\/view\?filename=sky\.exr&type=output&subfolder=renders$/
+      )
+    )
+  })
+
+  it('inserts a loadable image as a node', async () => {
+    const asset = { ...folderAsset, name: 'image.png' }
+    useAssetsStore().outputAssets.items = [asset]
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.insertAsNodeInWorkflow'
+      })
+    )
+
+    expect(useMediaAssetActions().addWorkflow).toHaveBeenCalledWith(asset)
+  })
+
+  it('does not offer insertion for an unloadable file', async () => {
+    useAssetsStore().outputAssets.items = [
+      { ...folderAsset, name: 'result.txt' }
+    ]
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await screen.findByRole('menu')
+
+    expect(
+      screen.queryByRole('menuitem', {
+        name: 'mediaAsset.actions.insertAsNodeInWorkflow'
+      })
+    ).not.toBeInTheDocument()
+  })
+
+  it('downloads grouped outputs through the multi-asset download action', async () => {
+    renderTab()
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.download'
+      })
+    )
+
+    expect(useMediaAssetActions().downloadAssets).toHaveBeenCalledWith([
+      folderAsset
+    ])
+  })
+
+  it.for(['pointerDown', 'scroll'] as const)(
+    'dismisses on outside %s',
+    async (event) => {
+      renderTab()
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await screen.findByRole('menu')
+
+      await fireEvent[event](
+        screen.getByRole('heading', { name: 'Media Assets' })
+      )
+
+      await waitFor(() =>
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      )
+    }
+  )
+
+  function readMenuEntries(menu: HTMLElement): string[] {
+    const separators = new Set(within(menu).queryAllByRole('separator'))
+    return [...within(menu).queryAllByRole('menuitem'), ...separators]
+      .sort((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+      )
+      .map((el) => (separators.has(el) ? '---' : el.textContent.trim()))
+  }
+
+  function mockBulkSelection(selected: AssetItem[]) {
+    const base = useAssetSelection()
+    vi.mocked(useAssetSelection).mockReturnValue({
+      ...base,
+      isSelected: vi.fn((id: string) => selected.some((a) => a.id === id)),
+      getSelectedAssets: vi.fn(() => selected)
+    })
+  }
+
+  it('places Delete last after a separator in the bulk selection menu when Delete is visible', async () => {
+    const first = { ...folderAsset, id: 'out-1', name: 'first.png' }
+    const second = { ...folderAsset, id: 'out-2', name: 'second.png' }
+    useAssetsStore().outputAssets.items = [first, second]
+    mockBulkSelection([first, second])
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    const menu = await screen.findByRole('menu')
+
+    expect(readMenuEntries(menu)).toEqual([
+      'mediaAsset.selection.multipleSelectedAssets',
+      'mediaAsset.selection.insertAllAssetsAsNodes',
+      'mediaAsset.selection.openWorkflowAll',
+      'mediaAsset.selection.exportWorkflowAll',
+      'mediaAsset.selection.downloadSelectedAll',
+      '---',
+      'mediaAsset.selection.deleteSelectedAll'
+    ])
+  })
+
+  it('omits the separator in the bulk selection menu when Delete is hidden', async () => {
+    const first: AssetItem = {
+      ...folderAsset,
+      id: 'in-1',
+      name: 'first.png',
+      tags: ['input']
+    }
+    const second: AssetItem = {
+      ...folderAsset,
+      id: 'in-2',
+      name: 'second.png',
+      tags: ['input']
+    }
+    Object.assign(useAssetsStore(), {
+      inputAssets: mockPagedList<AssetItem>({
+        items: [first, second],
+        loadMore: vi.fn(async () => false)
+      })
+    })
+    mockBulkSelection([first, second])
+    renderTab()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    const menu = await screen.findByRole('menu')
+
+    expect(readMenuEntries(menu)).toEqual([
+      'mediaAsset.selection.multipleSelectedAssets',
+      'mediaAsset.selection.insertAllAssetsAsNodes',
+      'mediaAsset.selection.openWorkflowAll',
+      'mediaAsset.selection.exportWorkflowAll',
+      'mediaAsset.selection.downloadSelectedAll'
+    ])
+  })
+})
+
+describe('AssetsSidebarTab tab panel', () => {
+  it('labels the asset list with the selected tab', async () => {
+    renderTab()
+
+    expect(
+      screen.getByRole('tabpanel', { name: 'Generated' })
+    ).toContainElement(screen.getByTestId('assets-grid'))
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+
+    expect(screen.getByRole('tabpanel', { name: 'Imported' })).toBeVisible()
+  })
+
+  it('keeps the panel in the tab order', () => {
+    renderTab()
+
+    expect(screen.getByRole('tabpanel', { name: 'Generated' })).toHaveAttribute(
+      'tabindex',
+      '0'
+    )
+  })
+})
+
+describe('AssetsSidebarTab asset details modal', () => {
+  function enableFlags(...keys: string[]) {
+    for (const key of keys) localStorage.setItem(`ff:${key}`, 'true')
+    onTestFinished(() => {
+      for (const key of keys) localStorage.removeItem(`ff:${key}`)
+    })
+  }
+
+  async function openFirstAsset(name: string) {
+    useAssetsStore().outputAssets.items = [{ ...folderAsset, id: name, name }]
+    renderTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+  }
+
+  it('opens an image in the details modal when asset management is on', async () => {
+    enableFlags('assets', 'asset_management')
+
+    await openFirstAsset('photo.png')
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+    expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+  })
+
+  it('keeps the lightbox when asset management is off', async () => {
+    enableFlags('assets')
+
+    await openFirstAsset('photo.png')
+
+    expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+  })
+
+  it('opens an HDR image in the details modal, and its viewer from Controls', async () => {
+    enableFlags('assets', 'asset_management')
+
+    await openFirstAsset('sky.exr')
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'sky.exr'
+    )
+    expect(openHdrViewer).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Controls' }))
+
+    expect(openHdrViewer).toHaveBeenCalled()
+  })
+
+  it('keeps the open asset while the list reloads and closes it when the reload comes back empty', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    await openFirstAsset('photo.png')
+
+    outputAssets.isLoading = true
+    outputAssets.items = []
+
+    await nextTick()
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+
+    outputAssets.isLoading = false
+
+    await waitFor(() =>
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+    )
+  })
+
+  it('keeps the HDR viewer for an HDR image when asset management is off', async () => {
+    enableFlags('assets')
+
+    await openFirstAsset('sky.exr')
+
+    expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+    expect(openHdrViewer).toHaveBeenCalled()
+  })
+})
+
+describe('AssetsSidebarTab project assets', () => {
+  async function selectNonDefaultProject() {
+    vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    return projectsStore
+  }
+
+  async function selectDefaultProject() {
+    vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-default')
+    return projectsStore
+  }
+
+  it('shows the visibility notice without a dismiss button for a non-default project', async () => {
+    await selectNonDefaultProject()
+    renderTab()
+
+    const notice = screen.getByRole('note')
+    expect(notice).toHaveTextContent(
+      'Admins can see uploaded and generated files in this project.'
+    )
+    expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('hides the visibility notice for the default project', async () => {
+    await selectDefaultProject()
+    renderTab()
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('keeps notice hidden and asset open unchanged when projects are unavailable', async () => {
+    const fetchSpy = vi.spyOn(api, 'fetchApi')
+    useAssetsStore().outputAssets.items = [
+      { ...folderAsset, id: 'clip', name: 'clip.mp4' }
+    ]
+    renderTab()
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('shows the item not found dialog when opening an asset returns 404 in a non-default project', async () => {
+    await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
+    const fetchSpy = vi
+      .spyOn(api, 'fetchApi')
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'missing-asset',
+        name: 'missing.png',
+        user_metadata: { assetId: 'missing-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/missing-asset')
+    )
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(true)
+    expect(toastError).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+  })
+
+  it('reports the error and shows an error toast without opening preview or not-found dialog when lookup returns 500', async () => {
+    await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
+    vi.spyOn(api, 'fetchApi').mockResolvedValueOnce(
+      new Response(null, { status: 500 })
+    )
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'server-error-asset',
+        name: 'broken.png',
+        user_metadata: { assetId: 'server-error-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'assets',
+        errorType: 'error_loading_project_asset',
+        context: { status: 500 }
+      })
+    )
+    expect(toastError).toHaveBeenCalledWith("Couldn't open this item", {
+      description: 'Something went wrong. Try again.'
+    })
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('reports the error and shows an error toast without opening preview or not-found dialog on network failure', async () => {
+    await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
+    const networkError = new TypeError('Failed to fetch')
+    vi.spyOn(api, 'fetchApi').mockRejectedValueOnce(networkError)
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'network-error-asset',
+        name: 'offline.png',
+        user_metadata: { assetId: 'network-error-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(networkError, {
+        surface: 'assets',
+        errorType: 'error_loading_project_asset'
+      })
+    )
+    expect(toastError).toHaveBeenCalledWith("Couldn't open this item", {
+      description: 'Something went wrong. Try again.'
+    })
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('does not open preview, report an error, or show a toast when the asset lookup is aborted', async () => {
+    await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
+    const fetchSpy = vi
+      .spyOn(api, 'fetchApi')
+      .mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'))
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'aborted-asset',
+        name: 'aborted.png',
+        user_metadata: { assetId: 'aborted-asset' }
+      }
+    ]
+    renderTab()
+    vi.mocked(reportError).mockClear()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/aborted-asset')
+    )
+    expect(reportError).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('opens the lightbox normally when the single-asset lookup succeeds in a non-default project', async () => {
+    await selectNonDefaultProject()
+    const fetchSpy = vi
+      .spyOn(api, 'fetchApi')
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'present-asset',
+        name: 'present.png',
+        user_metadata: { assetId: 'present-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/present-asset')
+    )
+    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('does not intercept asset open with a lookup in the default project', async () => {
+    await selectDefaultProject()
+    const fetchSpy = vi.spyOn(api, 'fetchApi')
+    useAssetsStore().outputAssets.items = [
+      { ...folderAsset, id: 'default-asset', name: 'default.png' }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+  })
+
+  it('renders assets created by another user returned by the server without client-side owner filtering', async () => {
+    onTestFinished(() =>
+      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode')
+    )
+    await selectNonDefaultProject()
+    useAssetsStore().outputAssets.items = [
+      {
+        id: 'own-asset',
+        name: 'own-output.png',
+        created_at: '2026-01-02T00:00:00Z',
+        updated_at: '2026-01-02T00:00:00Z',
+        project_id: 'proj-studio',
+        tags: ['output'],
+        user_metadata: { created_by: 'u-alice' }
+      },
+      {
+        id: 'teammate-asset',
+        name: 'teammate-output.png',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        project_id: 'proj-studio',
+        tags: ['output'],
+        user_metadata: { created_by: 'u-bob' }
+      }
+    ]
+    renderTab({ realList: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'List view' }))
+
+    expect(await screen.findByText('own-output.png')).toBeVisible()
+    expect(await screen.findByText('teammate-output.png')).toBeVisible()
+  })
+})

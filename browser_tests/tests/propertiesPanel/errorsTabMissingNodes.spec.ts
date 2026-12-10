@@ -2,7 +2,11 @@ import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { loadWorkflowAndOpenErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import {
+  dismissErrorOverlay,
+  loadWorkflowAndOpenErrorsTab
+} from '@e2e/fixtures/helpers/ErrorsTabHelper'
 
 test.describe('Errors tab - Missing nodes', { tag: ['@ui', '@canvas'] }, () => {
   test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })
@@ -23,6 +27,30 @@ test.describe('Errors tab - Missing nodes', { tag: ['@ui', '@canvas'] }, () => {
     await expect(
       missingNodeGroup.getByTestId(TestIds.dialogs.errorGroupDisplayMessage)
     ).toHaveText(/\S/)
+  })
+
+  test('Should open the panel on the Issues tab from the actionbar button', async ({
+    comfyPage
+  }) => {
+    const panel = new PropertiesPanel(comfyPage.page)
+    await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
+    await dismissErrorOverlay(comfyPage)
+
+    await test.step('Opens on Issues', async () => {
+      await panel.open(comfyPage.actionbar.propertiesButton)
+      await expect(panel.errorsTab).toHaveAttribute('aria-selected', 'true')
+    })
+
+    await test.step('Reopens on Issues after the user chose Parameters', async () => {
+      await panel.switchToTab('Parameters')
+      await expect(panel.getTab('Parameters')).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await panel.close()
+      await panel.open(comfyPage.actionbar.propertiesButton)
+      await expect(panel.errorsTab).toHaveAttribute('aria-selected', 'true')
+    })
   })
 
   test('Should keep the missing node pack card after submitting a prompt', async ({
@@ -92,7 +120,7 @@ test.describe('Errors tab - Missing nodes', { tag: ['@ui', '@canvas'] }, () => {
     const missingNodeCard = comfyPage.page.getByTestId(
       TestIds.dialogs.missingNodeCard
     )
-    await comfyPage.canvasOps.pan({ x: -800, y: -800 })
+    await comfyPage.canvasOps.pan({ x: -800, y: -800 }, { x: 200, y: 500 })
     const offsetBeforeLocate = await comfyPage.canvasOps.getOffset()
 
     await missingNodeCard
@@ -150,3 +178,32 @@ test.describe('Errors tab - Missing nodes', { tag: ['@ui', '@canvas'] }, () => {
     await expect(secondNode).toBeVisible()
   })
 })
+
+test.describe(
+  'Errors tab - Missing nodes after a legacy dialog opt-out',
+  { tag: ['@ui', '@canvas'] },
+  () => {
+    test.use({
+      initialSettings: {
+        'Comfy.RightSidePanel.ShowErrorsTab': true,
+        'Comfy.Workflow.ShowMissingNodesWarning': false
+      }
+    })
+
+    test('Should still show the missing node pack card', async ({
+      comfyPage
+    }) => {
+      test.info().annotations.push({
+        type: 'regression',
+        description:
+          'A "do not show again" saved by the removed missing nodes dialog hid the new missing node warnings'
+      })
+
+      await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_nodes')
+
+      await expect(
+        comfyPage.page.getByTestId(TestIds.dialogs.missingNodeCard)
+      ).toBeVisible()
+    })
+  }
+)

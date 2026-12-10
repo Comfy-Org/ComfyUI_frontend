@@ -1,4 +1,4 @@
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // eslint-disable-line import-x/no-restricted-paths
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
 import { createApp, defineComponent } from 'vue'
@@ -6,6 +6,7 @@ import { createApp, defineComponent } from 'vue'
 import { i18n } from '@/i18n'
 import { useTemplateUrlLoader as createTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
 import type { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
 /**
  * Unit tests for useTemplateUrlLoader composable
@@ -56,17 +57,7 @@ vi.mock<unknown>(
   })
 )
 
-// Mock toast
-const mockToastAdd = vi.fn()
-vi.mock<unknown>(
-  import('primevue/usetoast'), // eslint-disable-line primevue-removal/no-imports
-
-  () => ({
-    useToast: () => ({
-      add: mockToastAdd
-    })
-  })
-)
+import { useToast } from '@/components/ui/toast/toastStore'
 
 const apps: App<Element>[] = []
 
@@ -123,6 +114,25 @@ describe('useTemplateUrlLoader', () => {
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledTimes(1)
   })
 
+  it.for([
+    { name: 'default', source: undefined, asked: [[['flux_simple']]] },
+    { name: 'custom', source: 'my-pack', asked: [] }
+  ])(
+    'asks the catalog by name before it opens a $name template link',
+    async ({ source, asked }) => {
+      mockQueryParams = { template: 'flux_simple', ...(source && { source }) }
+      const resolve = vi
+        .spyOn(useWorkflowTemplatesStore(), 'resolveTemplatesByName')
+        .mockResolvedValue(undefined)
+
+      const { loadTemplateFromUrl } = useTemplateUrlLoader()
+      await loadTemplateFromUrl()
+
+      expect(resolve.mock.calls).toEqual(asked)
+      expect(mockLoadWorkflowTemplate).toHaveBeenCalled()
+    }
+  )
+
   it('uses default source when source param is not provided', async () => {
     mockQueryParams = { template: 'flux_simple' }
 
@@ -156,7 +166,7 @@ describe('useTemplateUrlLoader', () => {
       const { loadTemplateFromUrl } = useTemplateUrlLoader()
       await loadTemplateFromUrl()
 
-      expect(mockToastAdd).not.toHaveBeenCalled()
+      expect(useToast().toasts).toEqual([])
     }
   )
 
@@ -246,10 +256,8 @@ describe('useTemplateUrlLoader', () => {
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
     await loadTemplateFromUrl()
 
-    expect(mockToastAdd).toHaveBeenCalledWith({
-      severity: 'error',
-      summary: 'Error',
-      detail: i18n.global.t('templateWorkflows.error.loading')
+    expect(useToast().error).toHaveBeenCalledWith('Error', {
+      description: i18n.global.t('templateWorkflows.error.loading')
     })
   })
 
@@ -353,13 +361,12 @@ describe('useTemplateUrlLoader', () => {
   })
 
   it('warns about unsupported mode values but continues loading', async () => {
-    const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockQueryParams = { template: 'flux_simple', mode: 'unsupported' }
 
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
     await loadTemplateFromUrl()
 
-    expect(consoleSpy).toHaveBeenCalledWith(
+    expect(console.warn).toHaveBeenCalledWith(
       '[useTemplateUrlLoader] Unsupported mode parameter: unsupported. Supported modes: linear'
     )
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
@@ -367,8 +374,6 @@ describe('useTemplateUrlLoader', () => {
       'default'
     )
     expect(useCanvasStore().linearMode).toBe(false)
-
-    consoleSpy.mockRestore()
   })
 
   it('accepts supported mode parameter: linear', async () => {
@@ -385,19 +390,18 @@ describe('useTemplateUrlLoader', () => {
   })
 
   it('accepts valid format but warns about unsupported modes', async () => {
-    const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const unsupportedModes = ['graph', 'mode123', 'my_mode-2']
 
     for (const mode of unsupportedModes) {
       vi.clearAllMocks()
-      consoleSpy.mockClear()
+      vi.mocked(console.warn).mockClear()
       Object.assign(useCanvasStore(), { linearMode: false })
       mockQueryParams = { template: 'flux_simple', mode }
 
       const { loadTemplateFromUrl } = useTemplateUrlLoader()
       await loadTemplateFromUrl()
 
-      expect(consoleSpy).toHaveBeenCalledWith(
+      expect(console.warn).toHaveBeenCalledWith(
         `[useTemplateUrlLoader] Unsupported mode parameter: ${mode}. Supported modes: linear`
       )
       expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
@@ -406,7 +410,5 @@ describe('useTemplateUrlLoader', () => {
       )
       expect(useCanvasStore().linearMode).toBe(false)
     }
-
-    consoleSpy.mockRestore()
   })
 })
