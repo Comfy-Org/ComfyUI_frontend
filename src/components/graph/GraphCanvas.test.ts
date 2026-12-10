@@ -13,6 +13,7 @@ import {
 } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import type { Toast } from '@/components/ui/toast/toastStore'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
@@ -253,6 +254,11 @@ async function mountGraphCanvas(
   { settingsReady = true }: { settingsReady?: boolean } = {}
 ) {
   const pinia = getActivePinia()!
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: { render: () => null } }]
+  })
+  await router.push('/')
   vi.mocked(useReleaseStore().initialize).mockResolvedValue(undefined)
   app.canvas.graph = null
   setRootGraph(undefined)
@@ -265,6 +271,7 @@ async function mountGraphCanvas(
     global: {
       plugins: [
         pinia,
+        router,
         createI18n({ legacy: false, locale: 'en', missingWarn: false })
       ],
       stubs,
