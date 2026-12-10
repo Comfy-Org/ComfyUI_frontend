@@ -600,4 +600,38 @@ describe('useWorkflowActionsMenu', () => {
       }
     }
   )
+
+  it.for([
+    ['viewer (read)', listProjectsByRole.viewer, false],
+    ['runner (read)', listProjectsByRole.runner, false],
+    ['builder (write)', listProjectsByRole.builder, true],
+    ['editor (write)', listProjectsByRole.editor, true],
+    ['project admin (write)', listProjectsByRole.projectAdmin, true]
+  ] as const)(
+    'gates Delete on another member workflow in a non-default project for %s',
+    async ([, response, expected]) => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select('proj-studio')
+        if (mockWorkflowStore.activeWorkflow) {
+          setProjectWorkflowMeta(mockWorkflowStore.activeWorkflow.instanceId, {
+            id: 'wf-other',
+            projectId: 'proj-studio',
+            createdBy: 'user-other',
+            latestVersion: 1
+          })
+        }
+        const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+        const visibleIds = menuItems.value
+          .filter((item) => !('separator' in item) && item.visible !== false)
+          .map((item) => ('id' in item ? item.id : undefined))
+        expect(visibleIds.includes('delete')).toBe(expected)
+      } finally {
+        clearProjectWorkflowMeta()
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
 })

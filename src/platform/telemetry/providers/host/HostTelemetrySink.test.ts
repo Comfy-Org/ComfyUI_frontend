@@ -798,6 +798,15 @@ describe('HostTelemetrySink', () => {
       properties: { reason: 'tour_active' }
     },
     {
+      name: TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackFirstRunScreenDismissed({
+          method: 'escape',
+          visible_duration_ms: null
+        }),
+      properties: { method: 'escape', visible_duration_ms: null }
+    },
+    {
       name: TelemetryEvents.AGENT_CONSENT_OFFER_EXITED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentConsentOfferExited({

@@ -825,7 +825,7 @@ export class SubgraphHelper {
     } else {
       await this.rightClickOutputSlot(slotName)
     }
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Remove Slot')
+    await this.comfyPage.contextMenu.clickMenuEntry('Remove Slot')
     await this.comfyPage.contextMenu.waitForHidden()
   }
 

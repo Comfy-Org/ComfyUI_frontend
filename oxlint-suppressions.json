@@ -313,7 +313,7 @@
   },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
     "comfy/no-new-error-throw": {
-      "count": 76
+      "count": 60
     },
     "comfy/no-positional-boolean-params": {
       "count": 13
