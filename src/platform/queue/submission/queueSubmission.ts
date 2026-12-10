@@ -93,8 +93,7 @@ function queueHookFailure(
   node: FailedVirtualNode,
   error?: unknown
 ): Record<string, NodeError> {
-  const message =
-    error === undefined ? '' : (getErrorMessage(error) ?? String(error))
+  const message = getErrorMessage(error) ?? ''
   return {
     [String(node.id)]: {
       class_type: node.type,

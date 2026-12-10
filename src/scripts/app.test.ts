@@ -3418,7 +3418,7 @@ describe('ComfyApp', () => {
         }
       }
 
-      function addPresetText(graph: LGraph, thrown: Error) {
+      function addPresetText(graph: LGraph, thrown: unknown) {
         class PresetText extends LGraphNode {
           override isVirtualNode = true
           override applyToGraph() {
@@ -3506,6 +3506,24 @@ describe('ComfyApp', () => {
           [String(node.id)]: hookFailure('PresetText|pysssss', '')
         })
       })
+
+      it.for([
+        { kind: 'an object without a prototype', thrown: Object.create(null) },
+        { kind: 'a plain object', thrown: { code: 'E_PRESET' } }
+      ])(
+        'rejects with $kind thrown by a pack and marks the node without a message',
+        async ({ thrown }) => {
+          const graph = new LGraph()
+          const node = addPresetText(graph, thrown)
+          queueThrough(graph)
+
+          await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+          expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+            [String(node.id)]: hookFailure('PresetText|pysssss', '')
+          })
+        }
+      )
 
       it('does not open the errors overlay over a workflow the user switched to during the build', async () => {
         const graph = new LGraph()
