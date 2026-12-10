@@ -40,11 +40,11 @@ async function bootLabeledAssetsThread(
           contentType: 'video/mp4'
         },
         [LABELED_IMAGE_FILENAME]: {
-          path: assetPath('images/picker-widescreen-1280x720.webp'),
+          path: assetPath('example.webp'),
           contentType: 'image/webp'
         },
         [PROSE_IMAGE_FILENAME]: {
-          path: assetPath('images/picker-widescreen-1280x720.webp'),
+          path: assetPath('example.webp'),
           contentType: 'image/webp'
         }
       })
