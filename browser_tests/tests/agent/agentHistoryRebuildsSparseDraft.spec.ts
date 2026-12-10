@@ -46,10 +46,6 @@ const NODE_DEFINITIONS: Record<string, ComfyNodeDef> = {
   }
 }
 
-// The Agent draft is a projection of the shared document, which emits only the
-// node keys an op stored. A node the Agent added therefore has no `flags`,
-// `order`, `mode` or `properties`. Shape taken from production event
-// CLOUD-FRONTEND-PROD-3RR (cloud.comfy.org, frontend 1.62.0, 2026-12-10).
 const SPARSE_AGENT_DRAFT: AgentDraftSnapshot = {
   version: 3,
   content: {
@@ -69,13 +65,16 @@ const SPARSE_AGENT_DRAFT: AgentDraftSnapshot = {
   }
 }
 
-// A chat whose workflow this browser has no tab for, and whose saved file is
-// out of sync with the server, is rebuilt from the Agent draft. The rebuild
-// must accept every graph the canvas can load, not only graphs that already
-// carry LiteGraph's full serialization.
 test.describe(
   'Agent history rebuilds a chat workflow from a sparse Agent draft',
-  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  {
+    tag: ['@cloud', '@agent', '@vue-nodes'],
+    annotation: {
+      type: 'issue',
+      description:
+        'https://linear.app/comfyorg/issue/FRONT-5181/agent-chat-calls-its-workflow-unavailable-when-the-agents-draft-lacks'
+    }
+  },
   () => {
     test('opens the agent-built workflow instead of calling it unavailable', async ({
       page,

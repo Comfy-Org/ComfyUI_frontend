@@ -541,13 +541,6 @@ export function useAgentWorkflowSelection({
     return restoration
   }
 
-  /**
-   * The Agent draft is a projection of the shared document, which emits only
-   * the node keys an op stored. A node the Agent added carries no `flags`,
-   * `order`, `mode` or `properties`, so the strict schema refuses a graph the
-   * canvas loads without complaint. Accept what `LGraph.configure` can load,
-   * as template loading does, and report only a graph it cannot.
-   */
   async function loadableServerWorkflow(
     content: Record<string, unknown>,
     workflowId: string

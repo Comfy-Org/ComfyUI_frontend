@@ -1394,8 +1394,6 @@ describe('historical workflow restoration', () => {
       )
     })
 
-    // CLOUD-FRONTEND-PROD-3RR: the draft is a shared-document projection, so a
-    // node the Agent added has no flags, order, mode or properties.
     it('rebuilds from a sparse agent projection the canvas can load', async () => {
       const { selection, panel, serverDrafts } = setup()
       serverDrafts.set('wf-draft', {
