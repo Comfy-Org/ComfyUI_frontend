@@ -133,8 +133,12 @@ interface NamedWidget {
   readonly type: string
 }
 
+const numberSlotTypes = new Set(['INT', 'FLOAT'])
+
 function widgetTypeOf(slotType: string): string {
-  return slotType.toLowerCase().replaceAll('_', '')
+  return numberSlotTypes.has(slotType)
+    ? 'number'
+    : slotType.toLowerCase().replaceAll('_', '')
 }
 
 function onlyWidget(
