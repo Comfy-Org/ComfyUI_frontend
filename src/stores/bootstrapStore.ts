@@ -2,14 +2,17 @@ import { until, useAsyncState } from '@vueuse/core'
 import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
 
+import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
+import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
 import { isCloud } from '@/platform/distribution/types'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@/platform/telemetry/reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 
 /**
  * Backends that vendor no custom-node locale files do not implement
@@ -64,7 +67,10 @@ async function waitForCloudAuth(): Promise<void> {
     try {
       await waitForResolution()
     } catch (retryError) {
-      reportError(retryError, { errorType: 'bootstrap_auth_wait_timeout' })
+      reportError(retryError, {
+        surface: 'platform',
+        errorType: 'bootstrap_auth_wait_timeout'
+      })
     }
   }
 }
@@ -78,11 +84,12 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
     error: i18nError,
     execute: loadI18n
   } = useAsyncState(
-    async () => {
-      const { mergeCustomNodesI18n } = await import('@/i18n')
-      const i18nData = await fetchCustomNodesI18n()
-      if (i18nData) mergeCustomNodesI18n(i18nData)
-    },
+    () =>
+      bootstrapTracer.settle('bootstrap/i18n', async () => {
+        const { mergeCustomNodesI18n } = await import('@/i18n')
+        const i18nData = await fetchCustomNodesI18n()
+        if (i18nData) mergeCustomNodesI18n(i18nData)
+      }),
     undefined,
     { immediate: false }
   )
@@ -106,12 +113,17 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
 
     if (isCloud) {
       await bootstrapTracer.settle('auth-gate/initialized', waitForCloudAuth)
+      await bootstrapTracer.settle('auth-gate/identity', bootCloudIdentity)
 
-      // Signed-out cloud pages (/cloud/login) must issue no authenticated
-      // request, so bootstrap parks here until the user signs in rather than
-      // loading stores that can only answer 401.
-      const { isAuthenticated } = storeToRefs(useAuthStore())
-      await until(isAuthenticated).toBe(true)
+      const authStore = useAuthStore()
+      const apiKeyAuthStore = useApiKeyAuthStore()
+      await bootstrapTracer.settle('auth-gate/sign-in', () =>
+        until(
+          () =>
+            !needsWorkspaceAccountChoice() &&
+            (authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated)
+        ).toBe(true)
+      )
     }
 
     const userStore = useUserStore()
@@ -124,6 +136,7 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
       until(needsLogin).toBe(false)
     )
 
+    if (!isCloud) api.prefetchNodeDefs()
     const storeLoads = loadAuthenticatedStores()
     void Promise.allSettled(storeLoads).then(() => {
       bootstrapTracer.milestone('stores-ready')

@@ -1,31 +1,34 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
-import type { FakeWebSessionEndpoint, FakeWebSessionState } from '../testing.js'
-import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '../testing.js'
+import type { FakeWebSessionEndpoint, FakeWebSessionState } from '#/testing'
+import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '#/testing'
+import { deferred } from './__fixtures__/sessionFakes'
 import type {
   CrossTabRefreshPort,
   WebSession,
   WebSessionResult
-} from './sessionContracts.js'
+} from './sessionContracts'
 import type {
   RememberedLogin,
   ScheduleRetry,
   VisibilityPort,
+  WebSessionIdentity,
   WebSessionIdentityOptions,
   WebSessionIdentityState,
   WebSessionIdentityTransition,
   WebSessionSharedMessage
-} from './webSessionIdentity.js'
+} from './webSessionIdentity'
 import {
   createWebSessionIdentity,
   transitionWebSessionIdentity
-} from './webSessionIdentity.js'
+} from './webSessionIdentity'
 
 const API = 'https://cloud.example/api'
 const ORIGIN = 'https://www.comfy.example'
 const HEARTBEAT_MS = 10 * 60 * 1000
 const USER_1 = fakeWebSessionUser({ id: 'user-1' })
 const USER_2 = fakeWebSessionUser({ id: 'user-2', email: 'user-2@example.com' })
+const PROOF_TIMEOUT_MS = 15_000
 
 type AccountChange = Parameters<
   NonNullable<WebSessionIdentityOptions['onAccountChanged']>
@@ -111,8 +114,10 @@ function createFakeSiteBus() {
 
 function fakeRememberedLogin(userId: string | null) {
   return {
-    currentUserId: vi.fn(async () => userId),
-    getProof: vi.fn(async () => 'remembered-proof'),
+    currentUserId: vi.fn<RememberedLogin['currentUserId']>(async () => userId),
+    getProof: vi.fn<RememberedLogin['getProof']>(
+      async () => 'remembered-proof'
+    ),
     signOutLocally: vi.fn(async () => undefined)
   } satisfies RememberedLogin
 }
@@ -155,6 +160,25 @@ function liveEndpoint(
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+async function reach(
+  identity: WebSessionIdentity,
+  reached: (state: WebSessionIdentityState) => boolean
+): Promise<WebSessionIdentityState> {
+  const { promise, resolve } = deferred<WebSessionIdentityState>()
+  const unsubscribe = identity.subscribe((state) => {
+    if (reached(state)) resolve(state)
+  })
+  const state = await promise
+  unsubscribe()
+  return state
+}
+
+const booted = (identity: WebSessionIdentity) =>
+  reach(
+    identity,
+    ({ phase }) => phase === 'signed_in' || phase === 'signed_out'
+  )
 
 function summarize(state: WebSessionIdentityState): string {
   if (state.phase === 'signed_in') return `signed_in:${state.session.user.id}`
@@ -213,7 +237,7 @@ describe('heartbeat', () => {
 })
 
 describe('tabs of one site', () => {
-  it('lets only the leader read; followers adopt its answer', async () => {
+  it('lets the leader poll and has followers confirm an account change', async () => {
     const endpoint = liveEndpoint()
     const site = createFakeSiteBus()
     const leader = openTab({ endpoint, site })
@@ -225,11 +249,58 @@ describe('tabs of one site', () => {
     leader.scheduler.fire(HEARTBEAT_MS)
     await settle()
 
-    expect(methods(endpoint)).toEqual(['GET', 'GET', 'GET'])
+    expect(methods(endpoint)).toEqual(['GET', 'GET', 'GET', 'GET'])
     expect(summarize(follower.identity.getState())).toBe('signed_in:user-2')
     expect(follower.changes).toEqual([
       expect.objectContaining({ reason: 'user_changed', epoch: 1 })
     ])
+  })
+
+  it.for([
+    { kind: 'dead', code: 'no_session' },
+    { kind: 'unavailable', status: 503 }
+  ] as const)(
+    'checks a $kind cookie before trusting another tab',
+    async (cookie) => {
+      const site = createFakeSiteBus()
+      const old = openTab({ endpoint: liveEndpoint() })
+      const initial = await booted(old.identity)
+      assert(initial.phase === 'signed_in', 'expected a signed-in tab')
+      const endpoint = liveEndpoint(cookie)
+      const tab = openTab({ endpoint, site, remembered: null })
+      await settle()
+      const prior = tab.identity.getState().phase
+
+      site().publishCredential('any', {
+        from: 'sign_in',
+        result: { status: 'ok', session: initial.session }
+      })
+      await settle()
+
+      expect(prior).toBe(cookie.kind === 'dead' ? 'signed_out' : 'retry_wait')
+      expect(tab.identity.getState().phase).toBe(prior)
+      expect(methods(endpoint)).toEqual(['GET', 'GET'])
+    }
+  )
+
+  it('a follower adopts the personal-workspace answer the leader read', async () => {
+    const endpoint = liveEndpoint()
+    const site = createFakeSiteBus()
+    const leader = openTab({ endpoint, site })
+    const follower = openTab({ endpoint, site })
+    await settle()
+
+    endpoint.state = {
+      kind: 'live',
+      user: { ...USER_1, hasPersonalWorkspace: false }
+    }
+    leader.scheduler.fire(HEARTBEAT_MS)
+    await settle()
+
+    expect(follower.identity.getState()).toMatchObject({
+      phase: 'signed_in',
+      session: { user: { hasPersonalWorkspace: false } }
+    })
   })
 
   it('hands leadership to a visible sibling when the leader is hidden', async () => {
@@ -551,6 +622,109 @@ describe('signing in and out', () => {
 })
 
 describe('account change under an open tab', () => {
+  it('keeps a new sign-in when a sibling delivers a delayed read of the old account', async () => {
+    const endpoint = liveEndpoint()
+    const site = createFakeSiteBus()
+    const oldTab = openTab({ endpoint, site })
+    const signingIn = openTab({ endpoint, site })
+    const old = await booted(oldTab.identity)
+    await booted(signingIn.identity)
+    assert(old.phase === 'signed_in', 'expected the old account')
+
+    signingIn.login.currentUserId.mockResolvedValue(USER_2.id)
+    await signingIn.identity.signedIn(async () => 'new-account-proof')
+    await settle()
+    site().publishCredential('any', {
+      from: 'heartbeat',
+      result: { status: 'ok', session: old.session }
+    })
+    await settle()
+
+    expect(summarize(signingIn.identity.getState())).toBe('signed_in:user-2')
+    expect(signingIn.login.signOutLocally).not.toHaveBeenCalled()
+  })
+
+  it('does not adopt a stale sibling account that arrived during startup', async () => {
+    const sibling = openTab({
+      endpoint: liveEndpoint({ kind: 'live', user: USER_2 }),
+      remembered: USER_2.id
+    })
+    const old = await booted(sibling.identity)
+    assert(old.phase === 'signed_in', 'expected the sibling account')
+
+    const endpoint = liveEndpoint()
+    const site = createFakeSiteBus()
+    const cookieRead = deferred<void>()
+    const staleLookup = deferred<string>()
+    const tab = openTab({
+      endpoint,
+      site,
+      fetchImpl: async (input, init) => {
+        await cookieRead.promise
+        return endpoint.fetch(input, init)
+      }
+    })
+    tab.login.currentUserId.mockImplementation(async (sessionUserId) =>
+      sessionUserId === USER_2.id ? staleLookup.promise : USER_1.id
+    )
+    site().publishCredential('any', {
+      from: 'heartbeat',
+      result: { status: 'ok', session: old.session }
+    })
+    await settle()
+
+    cookieRead.resolve()
+    expect(summarize(await booted(tab.identity))).toBe('signed_in:user-1')
+    staleLookup.resolve(USER_1.id)
+    await settle()
+
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+    expect(tab.login.signOutLocally).not.toHaveBeenCalled()
+  })
+
+  it.for(['sign-in', 'refresh'] as const)(
+    'ignores a sibling confirmation that predates a same-account %s',
+    async (confirmation) => {
+      const endpoint = createFakeWebSessionEndpoint({
+        state: { kind: 'live', user: USER_1 },
+        signInUser: USER_1
+      })
+      const site = createFakeSiteBus()
+      const observed = deferred<void>()
+      let holdRead = false
+      const fetchImpl: typeof fetch = async (input, init) => {
+        const response = await endpoint.fetch(input, init)
+        if (!holdRead) return response
+        holdRead = false
+        await observed.promise
+        return response
+      }
+      const tab = openTab({ endpoint, site, fetchImpl })
+      const initial = await booted(tab.identity)
+      assert(initial.phase === 'signed_in', 'expected a signed-in tab')
+
+      endpoint.state = { kind: 'live', user: USER_2 }
+      holdRead = true
+      site().publishCredential('any', {
+        from: 'heartbeat',
+        result: { status: 'ok', session: { ...initial.session, user: USER_2 } }
+      })
+      await settle()
+
+      if (confirmation === 'sign-in') {
+        await tab.identity.signedIn(async () => 'fresh-proof')
+      } else {
+        endpoint.state = { kind: 'live', user: USER_1 }
+        await tab.identity.refresh()
+      }
+      observed.resolve()
+      await settle()
+
+      expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+      expect(tab.login.signOutLocally).not.toHaveBeenCalled()
+    }
+  )
+
   it('discards an answer started under the old account', async () => {
     const endpoint = liveEndpoint()
     const site = createFakeSiteBus()
@@ -581,6 +755,343 @@ describe('account change under an open tab', () => {
     expect(summarize(stale.identity.getState())).toBe('signed_in:user-2')
     expect(stale.changes).toHaveLength(1)
     expect(stale.identity.getEpoch()).not.toBe(pendingAction)
+  })
+})
+
+describe('refresh', () => {
+  const RENAMED = fakeWebSessionUser({ id: 'user-1', name: 'Old Name' })
+
+  it('reads the session now and adopts the same user without an account change', async () => {
+    const endpoint = liveEndpoint({ kind: 'live', user: RENAMED })
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    endpoint.state = { kind: 'live', user: USER_1 }
+
+    const refreshed = await tab.identity.refresh()
+
+    expect(refreshed).toMatchObject({
+      phase: 'signed_in',
+      session: { user: { id: 'user-1', name: 'Test User' } }
+    })
+    expect(tab.identity.getState()).toBe(refreshed)
+    expect(methods(endpoint)).toEqual(['GET', 'GET'])
+    expect(tab.changes).toEqual([])
+  })
+
+  it('takes the account-change path when another user holds the session', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    endpoint.state = { kind: 'live', user: USER_2 }
+
+    const refreshed = await tab.identity.refresh('user-1')
+
+    expect(summarize(refreshed)).toBe('signed_in:user-2')
+    expect(tab.changes).toEqual([
+      expect.objectContaining({ reason: 'user_changed', epoch: 1 })
+    ])
+  })
+
+  it('shares what it read with sibling tabs', async () => {
+    const endpoint = liveEndpoint({ kind: 'live', user: RENAMED })
+    const site = createFakeSiteBus()
+    const sibling = openTab({ endpoint, site })
+    const tab = openTab({ endpoint, site })
+    await Promise.all([booted(sibling.identity), booted(tab.identity)])
+    endpoint.state = { kind: 'live', user: USER_1 }
+
+    await tab.identity.refresh()
+
+    const adopted = await reach(
+      sibling.identity,
+      (state) =>
+        state.phase === 'signed_in' && state.session.user.name === 'Test User'
+    )
+    expect(summarize(adopted)).toBe('signed_in:user-1')
+  })
+
+  it.for<{ name: string; state: FakeWebSessionState; settled: string }>([
+    {
+      name: 'a revoked session',
+      state: { kind: 'dead', code: 'session_revoked' },
+      settled: 'signed_out:revoked'
+    },
+    {
+      name: 'a dead session whose restore fails',
+      state: { kind: 'dead', code: 'no_session' },
+      settled: 'signed_out:restore_failed'
+    },
+    {
+      name: 'an outage',
+      state: { kind: 'unavailable', status: 503 },
+      settled: 'signed_in:user-1'
+    }
+  ])('resolves once $name has settled', async ({ state, settled }) => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    endpoint.state = state
+
+    const refreshed = await tab.identity.refresh()
+
+    expect(summarize(refreshed)).toBe(settled)
+  })
+
+  it('shares one restore between refreshes that find the session lapsed', async () => {
+    const endpoint = createFakeWebSessionEndpoint({
+      state: { kind: 'live', user: USER_1 },
+      signInUser: USER_1
+    })
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    const proof = deferred<string>()
+    tab.login.getProof.mockReturnValue(proof.promise)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+
+    const refreshes = Promise.all([
+      tab.identity.refresh(),
+      tab.identity.refresh()
+    ])
+    await settle()
+    proof.resolve('remembered-proof')
+    const refreshed = await refreshes
+
+    expect(refreshed.map(summarize)).toEqual([
+      'signed_in:user-1',
+      'signed_in:user-1'
+    ])
+    expect(tab.login.getProof).toHaveBeenCalledOnce()
+    expect(methods(endpoint).filter((method) => method === 'POST')).toEqual([
+      'POST'
+    ])
+  })
+
+  it.for(['proof', 'cookie write'] as const)(
+    'keeps an interactive sign-in ahead of an older restore waiting for %s',
+    async (waitingFor) => {
+      const endpoint = liveEndpoint()
+      const restoreStarted = deferred<void>()
+      const releaseRestore = deferred<void>()
+      const fetchImpl: typeof fetch = async (input, init) => {
+        const proof = new Headers(init?.headers).get('Authorization')
+        if (proof !== 'Bearer remembered-proof')
+          return endpoint.fetch(input, init)
+        if (waitingFor === 'cookie write') {
+          restoreStarted.resolve()
+          await releaseRestore.promise
+        }
+        const response = await endpoint.fetch(input, init)
+        endpoint.state = { kind: 'live', user: USER_1 }
+        return response
+      }
+      const tab = openTab({ endpoint, fetchImpl })
+      await booted(tab.identity)
+      tab.login.getProof.mockImplementationOnce(async () => {
+        if (waitingFor === 'proof') {
+          restoreStarted.resolve()
+          await releaseRestore.promise
+        }
+        return 'remembered-proof'
+      })
+      endpoint.state = { kind: 'dead', code: 'no_session' }
+      const refresh = tab.identity.refresh()
+      await restoreStarted.promise
+
+      tab.login.currentUserId.mockResolvedValue(USER_2.id)
+      const signIn = tab.identity.signedIn(async () => 'interactive-proof')
+      if (waitingFor === 'proof') await signIn
+      await settle()
+      releaseRestore.resolve()
+      await expect(signIn).resolves.toMatchObject({ status: 'ok' })
+      await refresh
+
+      expect(endpoint.state).toMatchObject({ kind: 'live', user: USER_2 })
+      expect(tab.login.signOutLocally).not.toHaveBeenCalled()
+      expect(summarize(tab.identity.getState())).toBe('signed_in:user-2')
+    }
+  )
+
+  it('gives up on a stalled proof so refreshes waiting on the restore settle', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    const proof = deferred<string>()
+    tab.login.getProof.mockReturnValue(proof.promise)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+
+    const refreshes = Promise.all([
+      tab.identity.refresh(),
+      tab.identity.refresh()
+    ])
+    await settle()
+    tab.scheduler.fire(PROOF_TIMEOUT_MS)
+    const refreshed = await refreshes
+    proof.resolve('late-proof')
+    await settle()
+
+    expect(refreshed.map(summarize)).toEqual([
+      'signed_in:user-1',
+      'signed_in:user-1'
+    ])
+    expect(methods(endpoint)).not.toContain('POST')
+  })
+
+  it('tries the restore once more after a stalled proof while signed in', async () => {
+    const endpoint = createFakeWebSessionEndpoint({
+      state: { kind: 'live', user: USER_1 },
+      signInUser: USER_1
+    })
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    tab.login.getProof.mockReturnValueOnce(deferred<string>().promise)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+
+    const refreshed = tab.identity.refresh()
+    await settle()
+    tab.scheduler.fire(PROOF_TIMEOUT_MS)
+    await refreshed
+    tab.scheduler.fire(1000)
+    await settle()
+
+    expect(tab.login.getProof).toHaveBeenCalledTimes(2)
+    expect(methods(endpoint).filter((method) => method === 'POST')).toEqual([
+      'POST'
+    ])
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+  })
+
+  it('tries a stalled restore only once more', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    tab.login.getProof.mockImplementation(() => deferred<string>().promise)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+
+    const refreshed = tab.identity.refresh()
+    await settle()
+    tab.scheduler.fire(PROOF_TIMEOUT_MS)
+    await refreshed
+    tab.scheduler.fire(1000)
+    await settle()
+    tab.scheduler.fire(PROOF_TIMEOUT_MS)
+    await settle()
+
+    expect(tab.login.getProof).toHaveBeenCalledTimes(2)
+    expect(tab.scheduler.delays()).not.toContain(1000)
+    expect(methods(endpoint)).not.toContain('POST')
+  })
+
+  it('cancels pending proof retries when a heartbeat adopts a live session', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    tab.login.getProof
+      .mockReturnValueOnce(deferred<string>().promise)
+      .mockRejectedValueOnce(new Error('provider unavailable'))
+      .mockResolvedValue(null)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+
+    const refreshed = tab.identity.refresh()
+    await vi.waitFor(() =>
+      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS)
+    )
+    tab.scheduler.fire(PROOF_TIMEOUT_MS)
+    await refreshed
+    expect(tab.scheduler.delays()).toContain(1000)
+    await tab.identity.refresh()
+    expect(tab.scheduler.delays().filter((delay) => delay === 1000)).toEqual([
+      1000
+    ])
+
+    endpoint.state = { kind: 'live', user: USER_1 }
+    tab.scheduler.fire(HEARTBEAT_MS)
+    await vi.waitFor(() => expect(tab.scheduler.delays()).not.toContain(1000))
+
+    expect(tab.login.getProof).toHaveBeenCalledTimes(2)
+    expect(methods(endpoint)).not.toContain('POST')
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+  })
+
+  it('recovers on the next heartbeat after both proof attempts time out', async () => {
+    const endpoint = createFakeWebSessionEndpoint({
+      state: { kind: 'live', user: USER_1 },
+      signInUser: USER_1
+    })
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    tab.login.getProof
+      .mockReturnValueOnce(deferred<string>().promise)
+      .mockReturnValueOnce(deferred<string>().promise)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+
+    const refreshed = tab.identity.refresh()
+    await vi.waitFor(() =>
+      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS)
+    )
+    tab.scheduler.fire(PROOF_TIMEOUT_MS)
+    await refreshed
+    tab.scheduler.fire(1000)
+    await vi.waitFor(() =>
+      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS)
+    )
+    tab.scheduler.fire(PROOF_TIMEOUT_MS)
+    await vi.waitFor(() =>
+      expect(tab.scheduler.delays()).toEqual([HEARTBEAT_MS])
+    )
+
+    expect(methods(endpoint)).not.toContain('POST')
+    expect(tab.scheduler.delays()).not.toContain(1000)
+
+    tab.scheduler.fire(HEARTBEAT_MS)
+    await vi.waitFor(() => {
+      expect(methods(endpoint).filter((method) => method === 'POST')).toEqual([
+        'POST'
+      ])
+      expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+    })
+
+    expect(tab.login.getProof).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not wait on a restore left over from the previous account', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    const proofRequested = deferred<void>()
+    tab.login.getProof.mockImplementationOnce(() => {
+      proofRequested.resolve()
+      return new Promise<string>(() => {})
+    })
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+    tab.scheduler.fire(HEARTBEAT_MS)
+    await proofRequested.promise
+    await tab.identity.signedIn(async () => 'interactive-proof')
+
+    const refreshed = await tab.identity.refresh('user-2')
+
+    expect(summarize(refreshed)).toBe('signed_in:user-2')
+  })
+
+  it.for<{ name: string; initial: FakeWebSessionState; expected?: string }>([
+    {
+      name: 'the tab is signed out',
+      initial: { kind: 'dead', code: 'session_revoked' }
+    },
+    {
+      name: 'the tab holds another user than expected',
+      initial: { kind: 'live', user: USER_1 },
+      expected: 'user-2'
+    }
+  ])('reads nothing when $name', async ({ initial, expected }) => {
+    const endpoint = liveEndpoint(initial)
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    const before = tab.identity.getState()
+
+    const refreshed = await tab.identity.refresh(expected)
+
+    expect(refreshed).toBe(before)
+    expect(methods(endpoint)).toEqual(['GET'])
   })
 })
 
@@ -649,12 +1160,12 @@ describe('a heartbeat answer while signed in', () => {
       expected: {
         state: { phase: 'signed_out', outcome: 'revoked' },
         effects: [
-          { type: 'sign_out_locally' },
-          { type: 'report_signed_out_remotely' },
           {
             type: 'account_changed',
             change: { reason: 'signed_out', outcome: 'revoked' }
-          }
+          },
+          { type: 'sign_out_locally' },
+          { type: 'report_signed_out_remotely' }
         ]
       }
     },

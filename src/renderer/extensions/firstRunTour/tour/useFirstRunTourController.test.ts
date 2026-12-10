@@ -1,4 +1,5 @@
-import { useBillingContext } from '@/composables/billing/useBillingContext'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -15,9 +16,10 @@ import type { TourEnding } from '@/platform/onboarding/onboardingTourStore'
 import type { WorkflowExecutionStatus } from '@/stores/executionStore'
 import type {
   CoachStep,
+  EntryPath,
   SpotlightStep
 } from '@/platform/onboarding/onboardingTours'
-import type { OnboardingTourSkipReason } from '@/platform/telemetry/types'
+import type { OnboardingTourSkipReason } from '@comfyorg/telemetry/types'
 
 const TOUR_WORKFLOW = fromPartial<
   NonNullable<ReturnType<typeof useWorkflowStore>['activeWorkflow']>
@@ -40,7 +42,9 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/billing/useBillingContext'))
+vi.mock(import('@/platform/billing/composables/useBillingContext'))
+
+vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
 
 vi.mock<unknown>(import('./firstRunTourDefinition'), () => ({
   firstRunTourSteps: (_templateId: string, runState: Ref<string>) => {
@@ -78,13 +82,25 @@ async function freshController() {
   return controllerScope.run(() => useFirstRunTourController())!
 }
 
+function tourStarts(tour: EntryPath) {
+  const engine = useOnboardingTourStore()
+  engine.activeTour = tour
+  engine.tourStarted = true
+}
+
+function tourIsOver() {
+  const engine = useOnboardingTourStore()
+  engine.activeTour = null
+  engine.tourStarted = false
+}
+
 /** A started tour sitting on its Run step, the state every run outcome acts on. */
 async function tourOnRunStep() {
   mocks.steps = [runStep()]
   useWorkflowStore().activeWorkflow = TOUR_WORKFLOW
   vi.mocked(useOnboardingTourStore().startTour).mockImplementation(async () => {
     await resolveRegisteredTour()
-    useOnboardingTourStore().activeTour = 'firstRun'
+    tourStarts('firstRun')
     Object.assign(useOnboardingTourStore(), { step: runStep() })
     return true
   })
@@ -96,11 +112,10 @@ async function tourOnRunStep() {
   return { controller, started: await starting }
 }
 
-/** The engine ending the tour and recording how, the way `finish()` leaves it. */
 function endTour(ending: TourEnding) {
-  useOnboardingTourStore().lastEnding = ending
-  useOnboardingTourStore().activeTour = null
+  tourIsOver()
   Object.assign(useOnboardingTourStore(), { step: null })
+  useOnboardingTourStore().lastEnding = ending
   return nextTick()
 }
 
@@ -176,10 +191,11 @@ function deferRendererEnable(): () => void {
   let finishRendererSetup: (() => void) | undefined
   vi.mocked(useSettingStore().set).mockImplementation(async (key, value) => {
     Object.assign(useSettingStore().settingValues, { [key]: value })
-    if (value !== true) return
-    await new Promise<void>((resolve) => {
-      finishRendererSetup = resolve
-    })
+    if (value === true)
+      await new Promise<void>((resolve) => {
+        finishRendererSetup = resolve
+      })
+    return { status: 'saved' }
   })
   return () => {
     assert.exists(finishRendererSetup)
@@ -195,9 +211,25 @@ beforeEach(() => {
   Object.assign(useOnboardingTourStore(), {
     activeTour:
       ref<ReturnType<typeof useOnboardingTourStore>['activeTour']>(null),
+    tourStarted: ref(false),
     lastEnding: ref<TourEnding | null>(null)
   })
-  vi.mocked(useOnboardingTourStore().startTour).mockResolvedValue(true)
+  vi.mocked(useOnboardingTourStore().commitTour).mockImplementation((tour) => {
+    const engine = useOnboardingTourStore()
+    if (engine.activeTour !== null) return false
+    engine.activeTour = tour
+    return true
+  })
+  vi.mocked(useOnboardingTourStore().releaseTour).mockImplementation((tour) => {
+    const engine = useOnboardingTourStore()
+    if (engine.activeTour !== tour || engine.tourStarted) return false
+    engine.activeTour = null
+    return true
+  })
+  vi.mocked(useOnboardingTourStore().startTour).mockImplementation(async () => {
+    tourStarts('firstRun')
+    return true
+  })
   mocks.workflowStatus = ref(new Map())
   vi.mocked(useExecutionStore().getWorkflowStatus).mockImplementation(
     (workflow) => mocks.workflowStatus.value.get(workflow)
@@ -221,10 +253,10 @@ describe('useFirstRunTourController', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
     vi.mocked(useSettingStore().set).mockImplementation(async (key, value) => {
       Object.assign(useSettingStore().settingValues, { [key]: value })
-      return Promise.resolve()
+      return { status: 'saved' }
     })
     mocks.steps = []
-    useOnboardingTourStore().activeTour = null
+    tourIsOver()
     useOnboardingTourStore().lastEnding = null
     Object.assign(useOnboardingTourStore(), { step: null })
     Object.assign(useOnboardingTourStore(), { isLast: false })
@@ -267,6 +299,7 @@ describe('useFirstRunTourController', () => {
         useSettingStore().settingValues['Comfy.VueNodes.Enabled'],
         'a user who got no tour must not be left migrated by the one that never ran'
       ).toBe(false)
+      expect(useOnboardingTourStore().activeTour).toBeNull()
     })
 
     it('leaves a renderer the user already had switched on', async () => {
@@ -285,8 +318,19 @@ describe('useFirstRunTourController', () => {
       ).toBe(true)
     })
 
+    it('leaves a tour that took the screen while the start was being claimed', async () => {
+      mocks.steps = [runStep()]
+      const controller = await freshController()
+
+      const starting = controller.beginTour('image_z_image_turbo')
+      tourStarts('appMode')
+
+      await expect(starting).resolves.toBe(false)
+      expect(useOnboardingTourStore().activeTour).toBe('appMode')
+    })
+
     it('starts nothing over a tour that is already running', async () => {
-      useOnboardingTourStore().activeTour = 'appMode'
+      tourStarts('appMode')
       mocks.steps = [runStep()]
       const controller = await freshController()
 
@@ -297,9 +341,7 @@ describe('useFirstRunTourController', () => {
         await starting,
         'the engine would refuse it anyway, so the side effects must not fire either'
       ).toBe(false)
-      expect(
-        vi.mocked(useOnboardingTourStore().startTour)
-      ).not.toHaveBeenCalled()
+      expect(useOnboardingTourStore().startTour).not.toHaveBeenCalled()
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         true
       )
@@ -323,11 +365,11 @@ describe('useFirstRunTourController', () => {
         '?template=X&mode=linear display:none-s the canvas, so every card would point at a node nobody can see'
       ).toBe(false)
       expect(
-        vi.mocked(useOnboardingTourStore().startTour),
+        useOnboardingTourStore().startTour,
         'the cards would sit over a hidden canvas until their targets timed out'
       ).not.toHaveBeenCalled()
       expect(
-        vi.mocked(useSettingStore().set),
+        useSettingStore().set,
         'a tour that never opened must not touch the renderer setting at all'
       ).not.toHaveBeenCalledWith('Comfy.VueNodes.Enabled', true)
     })
@@ -345,10 +387,8 @@ describe('useFirstRunTourController', () => {
         await starting,
         'the spotlights are placed against a desktop layout, so below md they point nowhere'
       ).toBe(false)
-      expect(
-        vi.mocked(useOnboardingTourStore().startTour)
-      ).not.toHaveBeenCalled()
-      expect(vi.mocked(useSettingStore().set)).not.toHaveBeenCalledWith(
+      expect(useOnboardingTourStore().startTour).not.toHaveBeenCalled()
+      expect(useSettingStore().set).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
         true
       )
@@ -371,13 +411,12 @@ describe('useFirstRunTourController', () => {
         await starting,
         'the holds watcher cannot catch this — there is no active tour to end yet'
       ).toBe(false)
-      expect(
-        vi.mocked(useOnboardingTourStore().startTour)
-      ).not.toHaveBeenCalled()
+      expect(useOnboardingTourStore().startTour).not.toHaveBeenCalled()
       expect(
         useSettingStore().settingValues['Comfy.VueNodes.Enabled'],
         'the renderer switch thrown for a tour that never opened is handed back'
       ).toBe(false)
+      expect(useOnboardingTourStore().activeTour).toBeNull()
     })
 
     it('cancels before starting when its caller becomes ineligible', async () => {
@@ -394,10 +433,8 @@ describe('useFirstRunTourController', () => {
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
 
       await expect(starting).resolves.toBe(false)
-      expect(
-        vi.mocked(useOnboardingTourStore().startTour)
-      ).not.toHaveBeenCalled()
-      expect(vi.mocked(useSettingStore().set)).not.toHaveBeenCalledWith(
+      expect(useOnboardingTourStore().startTour).not.toHaveBeenCalled()
+      expect(useSettingStore().set).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
         false
       )
@@ -412,9 +449,23 @@ describe('useFirstRunTourController', () => {
 
       await expect(firstStart).resolves.toBe(false)
       await expect(secondStart).resolves.toBe(true)
-      expect(
-        vi.mocked(useOnboardingTourStore().startTour)
-      ).toHaveBeenCalledOnce()
+      expect(useOnboardingTourStore().startTour).toHaveBeenCalledOnce()
+    })
+
+    it('keeps a later preview reserved when the earlier preview expires', async () => {
+      const controller = await freshController()
+
+      const firstStart = controller.beginTour('image_z_image_turbo')
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS / 2)
+      const secondStart = controller.beginTour('image_z_image_turbo')
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS / 2)
+
+      await expect(firstStart).resolves.toBe(false)
+      expect(useOnboardingTourStore().activeTour).toBe('firstRun')
+
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS / 2)
+      await expect(secondStart).resolves.toBe(true)
+      expect(useOnboardingTourStore().startTour).toHaveBeenCalledOnce()
     })
 
     it('preserves an armed nudge when renderer setup is cancelled', async () => {
@@ -422,7 +473,7 @@ describe('useFirstRunTourController', () => {
       const initialStart = controller.beginTour('image_z_image_turbo')
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
       await initialStart
-      useOnboardingTourStore().activeTour = 'firstRun'
+      tourStarts('firstRun')
       await nextTick()
       await endTour(COMPLETED)
       expect(controller.nudgeArmed.value).toBe(true)
@@ -432,8 +483,8 @@ describe('useFirstRunTourController', () => {
       let finishRendererSetup: (() => void) | undefined
       vi.mocked(useSettingStore().set).mockImplementation(
         () =>
-          new Promise<void>((resolve) => {
-            finishRendererSetup = resolve
+          new Promise((resolve) => {
+            finishRendererSetup = () => resolve({ status: 'saved' })
           })
       )
       let cancelled = false
@@ -448,11 +499,9 @@ describe('useFirstRunTourController', () => {
       finishRendererSetup()
 
       await expect(starting).resolves.toBe(false)
-      expect(
-        vi.mocked(useOnboardingTourStore().startTour)
-      ).not.toHaveBeenCalled()
+      expect(useOnboardingTourStore().startTour).not.toHaveBeenCalled()
       expect(controller.nudgeArmed.value).toBe(true)
-      expect(vi.mocked(useSettingStore().set)).toHaveBeenCalledExactlyOnceWith(
+      expect(useSettingStore().set).toHaveBeenCalledExactlyOnceWith(
         'Comfy.VueNodes.Enabled',
         true
       )
@@ -480,6 +529,26 @@ describe('useFirstRunTourController', () => {
       )
     })
 
+    it('releases a cancelled reservation while the renderer write is pending', async () => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+      const finishRendererSetup = deferRendererEnable()
+      let accountAIsStale = false
+      const controller = await freshController()
+
+      const accountAStart = controller.beginTour(
+        'image_z_image_turbo',
+        () => accountAIsStale
+      )
+      await vi.advanceTimersByTimeAsync(0)
+      accountAIsStale = true
+      const cancelling = controller.cancelPendingStart()
+
+      expect(useOnboardingTourStore().activeTour).toBeNull()
+      finishRendererSetup()
+      await expect(accountAStart).resolves.toBe(false)
+      await cancelling
+    })
+
     it('transfers a pending renderer enable to the next handoff for cleanup', async () => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
       const finishRendererSetup = deferRendererEnable()
@@ -500,8 +569,8 @@ describe('useFirstRunTourController', () => {
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
       await expect(accountBStart).resolves.toBe(false)
 
-      expect(vi.mocked(useSettingStore().set)).toHaveBeenCalledTimes(2)
-      expect(vi.mocked(useSettingStore().set)).toHaveBeenNthCalledWith(
+      expect(useSettingStore().set).toHaveBeenCalledTimes(2)
+      expect(useSettingStore().set).toHaveBeenNthCalledWith(
         1,
         'Comfy.VueNodes.Enabled',
         true
@@ -535,7 +604,7 @@ describe('useFirstRunTourController', () => {
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         true
       )
-      expect(vi.mocked(useSettingStore().set)).toHaveBeenCalledOnce()
+      expect(useSettingStore().set).toHaveBeenCalledOnce()
     })
 
     it('cleans up when the successor adopting a pending enable is cancelled', async () => {
@@ -581,27 +650,37 @@ describe('useFirstRunTourController', () => {
         'failed to persist renderer setting'
       )
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
-        true
+        false
       )
+      expect(useOnboardingTourStore().activeTour).toBeNull()
       vi.mocked(useOnboardingTourStore().startTour).mockResolvedValue(false)
       const retrying = controller.beginTour('image_z_image_turbo')
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
 
       await expect(retrying).resolves.toBe(false)
-      expect(vi.mocked(useSettingStore().set)).toHaveBeenCalledTimes(2)
-      expect(vi.mocked(useSettingStore().set)).toHaveBeenNthCalledWith(
-        1,
-        'Comfy.VueNodes.Enabled',
-        true
-      )
-      expect(vi.mocked(useSettingStore().set)).toHaveBeenNthCalledWith(
-        2,
-        'Comfy.VueNodes.Enabled',
-        false
+      expect(useOnboardingTourStore().startTour).toHaveBeenCalledWith(
+        'firstRun'
       )
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         false
       )
+    })
+
+    it('frees the screen while the renderer rollback is still persisting', async () => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+      vi.mocked(useSettingStore().set).mockImplementation((key, value) => {
+        Object.assign(useSettingStore().settingValues, { [key]: value })
+        return value
+          ? Promise.resolve({ status: 'saved' })
+          : new Promise(() => {})
+      })
+      vi.mocked(useOnboardingTourStore().startTour).mockResolvedValue(false)
+      const controller = await freshController()
+
+      void controller.beginTour('image_z_image_turbo')
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
+
+      expect(useOnboardingTourStore().activeTour).toBeNull()
     })
 
     it('leaves the workflow undimmed before taking the screen over', async () => {
@@ -611,14 +690,78 @@ describe('useFirstRunTourController', () => {
 
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS - 1)
       expect(
-        vi.mocked(useOnboardingTourStore().startTour),
+        useOnboardingTourStore().startTour,
         'a user who just picked a template deserves a look at it before the scrim'
       ).not.toHaveBeenCalled()
 
       await vi.advanceTimersByTimeAsync(1)
+      expect(useOnboardingTourStore().startTour).toHaveBeenCalledWith(
+        'firstRun'
+      )
+    })
+
+    it('owns the screen for the whole preview, not only once the tour opens', async () => {
+      mocks.steps = [runStep()]
+      const controller = await freshController()
+      const engine = useOnboardingTourStore()
+
+      const starting = controller.beginTour('image_z_image_turbo')
+      await vi.advanceTimersByTimeAsync(0)
       expect(
-        vi.mocked(useOnboardingTourStore().startTour)
+        engine.activeTour,
+        'the preview is the tour’s: a canvas reading as free here is one the card lands on'
+      ).toBe('firstRun')
+      expect(
+        engine.tourStarted,
+        'nothing of the tour has run yet, so nothing may act on it as a live tour'
+      ).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS - 1)
+      expect(engine.activeTour).toBe('firstRun')
+
+      await vi.advanceTimersByTimeAsync(1)
+      await starting
+      expect(
+        engine.startTour,
+        'the reservation must not change when the tour actually starts'
       ).toHaveBeenCalledWith('firstRun')
+    })
+
+    it('owns the screen before an async renderer switch can expose another layer', async () => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+      const finishRendererSetup = deferRendererEnable()
+      mocks.steps = [runStep()]
+      const controller = await freshController()
+      const engine = useOnboardingTourStore()
+
+      const starting = controller.beginTour('image_z_image_turbo')
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(engine.activeTour).toBe('firstRun')
+      expect(engine.tourStarted).toBe(false)
+
+      finishRendererSetup()
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
+      await starting
+    })
+
+    it('gives the reservation back when starting the tour throws', async () => {
+      mocks.steps = [runStep()]
+      vi.mocked(useOnboardingTourStore().startTour).mockRejectedValue(
+        new Error('engine unavailable')
+      )
+      const controller = await freshController()
+
+      const settled = controller
+        .beginTour('image_z_image_turbo')
+        .catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
+
+      expect(await settled).toMatchObject({ message: 'engine unavailable' })
+      expect(
+        useOnboardingTourStore().activeTour,
+        'a throw is the one path that leaks a reservation, and it leaks it forever'
+      ).toBeNull()
     })
 
     it('hands back the canvas targets when the engine turns the start down', async () => {
@@ -901,7 +1044,7 @@ describe('useFirstRunTourController', () => {
       mountRunButton('queue-button', () => {}).click()
 
       expect(
-        vi.mocked(useOnboardingTourStore().next),
+        useOnboardingTourStore().next,
         'a run takes minutes; a tour parked on a button the user already pressed reads as broken'
       ).toHaveBeenCalled()
       expect(mocks.runState.value).toBe('generating')
@@ -914,7 +1057,7 @@ describe('useFirstRunTourController', () => {
       mountRunButton('queue-button', () => {}).click()
 
       expect(
-        vi.mocked(useOnboardingTourStore().next),
+        useOnboardingTourStore().next,
         'ending a tour is the engine’s call; the button only reports the click'
       ).toHaveBeenCalled()
     })
@@ -1015,8 +1158,7 @@ describe('useFirstRunTourController', () => {
       await finishRun(TOUR_WORKFLOW, 'completed')
       expect(mocks.runState.value).toBe('succeeded')
 
-      useOnboardingTourStore().activeTour = null
-      await nextTick()
+      await endTour(COMPLETED)
 
       expect(
         mocks.runState.value,
@@ -1097,8 +1239,7 @@ describe('useFirstRunTourController', () => {
         'a nudge fighting a live tour for the screen helps nobody'
       ).toBe(false)
 
-      useOnboardingTourStore().activeTour = null
-      await nextTick()
+      await endTour(COMPLETED)
 
       expect(controller.nudgeArmed.value).toBe(true)
     })
@@ -1108,8 +1249,7 @@ describe('useFirstRunTourController', () => {
       mountRunButton('queue-button', () => {}).click()
       await finishRun(TOUR_WORKFLOW, 'failed')
 
-      useOnboardingTourStore().activeTour = null
-      await nextTick()
+      await endTour(COMPLETED)
 
       expect(
         controller.nudgeArmed.value,
@@ -1119,8 +1259,7 @@ describe('useFirstRunTourController', () => {
 
     it('takes an armed nudge off the screen when a second tour starts', async () => {
       const { controller } = await tourOnRunStep()
-      useOnboardingTourStore().activeTour = null
-      await nextTick()
+      await endTour(COMPLETED)
       expect(controller.nudgeArmed.value).toBe(true)
 
       const starting = controller.beginTour('image_z_image_turbo')
@@ -1175,11 +1314,9 @@ describe('useFirstRunTourController', () => {
       vi.mocked(useOnboardingTourStore().startTour).mockImplementation(
         async () => {
           await resolveRegisteredTour()
-          // The store requests the run, resolves no steps and returns to idle, so
-          // nothing ever calls `finish()` and no ending is recorded.
-          useOnboardingTourStore().activeTour = 'firstRun'
+          tourStarts('firstRun')
           await nextTick()
-          useOnboardingTourStore().activeTour = null
+          tourIsOver()
           return false
         }
       )
@@ -1200,9 +1337,25 @@ describe('useFirstRunTourController', () => {
       ).toBe(true)
     })
 
+    it('offers nothing after a reservation that was given back', async () => {
+      mocks.steps = [runStep()]
+      vi.mocked(useOnboardingTourStore().startTour).mockResolvedValue(false)
+      const controller = await freshController()
+
+      const starting = controller.beginTour('image_z_image_turbo')
+      await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
+      await starting
+      await nextTick()
+
+      expect(
+        controller.nudgeArmed.value,
+        'a reservation given back before the run began is not a tour the user has been through'
+      ).toBe(false)
+    })
+
     it('stops offering the nudge once it is waved away', async () => {
       const { controller } = await tourOnRunStep()
-      useOnboardingTourStore().activeTour = null
+      tourIsOver()
       await nextTick()
 
       controller.dismissNudge()
@@ -1233,16 +1386,16 @@ describe('useFirstRunTourController', () => {
         'the subscribe button opens the paywall itself, with its own reason and telemetry'
       ).toHaveBeenCalled()
       expect(
-        useBillingContext().showSubscriptionDialog,
+        useSubscriptionPaywall().showSubscriptionDialog,
         'opening it here too would replace the button reason with the tour own'
       ).not.toHaveBeenCalled()
       expect(
-        vi.mocked(useOnboardingTourStore().postpone),
+        useOnboardingTourStore().postpone,
         'whoever subscribes off the back of this still has their first run ahead of them'
       ).toHaveBeenCalled()
-      expect(vi.mocked(useOnboardingTourStore().skip)).not.toHaveBeenCalled()
+      expect(useOnboardingTourStore().skip).not.toHaveBeenCalled()
       expect(
-        vi.mocked(useOnboardingTourStore().next),
+        useOnboardingTourStore().next,
         'nothing was queued, so there is no result to send the user to'
       ).not.toHaveBeenCalled()
     })
@@ -1259,10 +1412,10 @@ describe('useFirstRunTourController', () => {
       mountRunButton('subscribe-to-run-button', underlyingHandler).click()
 
       expect(
-        vi.mocked(useOnboardingTourStore().next),
+        useOnboardingTourStore().next,
         'a translation key is copy, so renaming it must not walk the tour onto a run that never queued'
       ).not.toHaveBeenCalled()
-      expect(vi.mocked(useOnboardingTourStore().postpone)).toHaveBeenCalled()
+      expect(useOnboardingTourStore().postpone).toHaveBeenCalled()
     })
 
     it('leaves the Run button alone on a step the user can walk past', async () => {
@@ -1283,7 +1436,7 @@ describe('useFirstRunTourController', () => {
         underlyingHandler,
         'only the step whose sole way forward is running may intercept the run'
       ).toHaveBeenCalled()
-      expect(vi.mocked(useOnboardingTourStore().next)).not.toHaveBeenCalled()
+      expect(useOnboardingTourStore().next).not.toHaveBeenCalled()
     })
 
     it('lets a funded run through untouched', async () => {
@@ -1293,9 +1446,7 @@ describe('useFirstRunTourController', () => {
       mountRunButton('queue-button', underlyingHandler).click()
 
       expect(underlyingHandler).toHaveBeenCalled()
-      expect(
-        vi.mocked(useOnboardingTourStore().postpone)
-      ).not.toHaveBeenCalled()
+      expect(useOnboardingTourStore().postpone).not.toHaveBeenCalled()
     })
 
     it('does not walk the tour on for a run it just refused', async () => {
@@ -1305,7 +1456,7 @@ describe('useFirstRunTourController', () => {
       mountRunButton('subscribe-to-run-button', () => {}).click()
 
       expect(
-        vi.mocked(useOnboardingTourStore().next),
+        useOnboardingTourStore().next,
         'nothing was queued, so there is no result to send the user to'
       ).not.toHaveBeenCalled()
     })
@@ -1317,7 +1468,7 @@ describe('useFirstRunTourController', () => {
       await nextTick()
 
       expect(
-        vi.mocked(useOnboardingTourStore().postpone),
+        useOnboardingTourStore().postpone,
         'the paywall is keyed to the click, so an active tour survives losing eligibility'
       ).not.toHaveBeenCalled()
     })

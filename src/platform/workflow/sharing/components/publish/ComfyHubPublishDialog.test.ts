@@ -1,4 +1,5 @@
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
@@ -9,15 +10,6 @@ import { createI18n } from 'vue-i18n'
 
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-
-const mockToastAdd = vi.hoisted(() => vi.fn())
-
-vi.mock<unknown>(
-  import('primevue/usetoast'), // oxlint-disable-line comfy/no-primevue-imports
-  () => ({
-    useToast: () => ({ add: mockToastAdd })
-  })
-)
 
 import ComfyHubPublishDialog from '@/platform/workflow/sharing/components/publish/ComfyHubPublishDialog.vue'
 
@@ -150,7 +142,10 @@ describe('ComfyHubPublishDialog', () => {
       isModified: false
     })
     mockFetchProfile.mockResolvedValue(null)
-    mockSubmitToComfyHub.mockResolvedValue(undefined)
+    mockSubmitToComfyHub.mockResolvedValue({
+      ok: true,
+      data: { id: 'wf-1', name: 'My Workflow' }
+    })
     if (mockFormDataHolder.value) mockFormDataHolder.value.name = ''
     mockGetCachedPrefill.mockReturnValue(null)
     mockGetPublishStatus.mockResolvedValue({
@@ -251,9 +246,7 @@ describe('ComfyHubPublishDialog', () => {
     await flushPromises()
 
     expect(mockSubmitToComfyHub).toHaveBeenCalledOnce()
-    expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: 'success' })
-    )
+    expect(useToast().success).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledOnce()
   })
 
@@ -283,12 +276,9 @@ describe('ComfyHubPublishDialog', () => {
     await flushPromises()
 
     expect(mockSubmitToComfyHub).toHaveBeenCalledOnce()
-    expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: 'error' })
-    )
-    expect(mockToastAdd).not.toHaveBeenCalledWith(
-      expect.objectContaining({ severity: 'success' })
-    )
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'error' })
+    ])
     expect(onClose).not.toHaveBeenCalled()
   })
 
@@ -304,13 +294,10 @@ describe('ComfyHubPublishDialog', () => {
     await userEvent.click(screen.getByTestId('publish'))
     await flushPromises()
 
-    expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({
-        severity: 'error',
-        detail:
-          'Something went wrong while publishing your workflow: unsupported content type "video/quicktime"; allowed: image/png, image/jpeg, video/mp4'
-      })
-    )
+    expect(useToast().error).toHaveBeenCalledWith(expect.any(String), {
+      description:
+        'Something went wrong while publishing your workflow: unsupported content type "video/quicktime"; allowed: image/png, image/jpeg, video/mp4'
+    })
   })
 
   it('shows a generic error toast without crashing when publish rejects with a non-Error value', async () => {
@@ -321,14 +308,48 @@ describe('ComfyHubPublishDialog', () => {
     await userEvent.click(screen.getByTestId('publish'))
     await flushPromises()
 
-    expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({
-        severity: 'error',
-        detail:
-          'Something went wrong while publishing your workflow. Please try again.'
-      })
-    )
+    expect(useToast().error).toHaveBeenCalledWith(expect.any(String), {
+      description:
+        'Something went wrong while publishing your workflow. Please try again.'
+    })
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('shows refusal toast without closing or caching on project_content_not_publishable and allows retry', async () => {
+    const refusalMessage =
+      'Content in a project cannot be published. Switch to the default project to publish.'
+    setActiveWorkflow({
+      path: 'workflows/project-refusal.json',
+      filename: 'project-refusal'
+    })
+    mockSubmitToComfyHub.mockResolvedValueOnce({
+      ok: false,
+      reason: 'project_content_not_publishable',
+      message: refusalMessage
+    })
+
+    renderComponent()
+    await flushPromises()
+    if (mockFormDataHolder.value) {
+      mockFormDataHolder.value.name = 'Project workflow'
+    }
+
+    await userEvent.click(screen.getByTestId('publish'))
+    await flushPromises()
+
+    expect(useToast().error).toHaveBeenCalledWith('Publish failed', {
+      description: refusalMessage
+    })
+    expect(useToast().success).not.toHaveBeenCalled()
+    expect(mockCachePublishPrefill).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByTestId('publish'))
+    await flushPromises()
+
+    expect(mockSubmitToComfyHub).toHaveBeenCalledTimes(2)
+    expect(useToast().success).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('caches the Hub title under the unchanged workflow path', async () => {

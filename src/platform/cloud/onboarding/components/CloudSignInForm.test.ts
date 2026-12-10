@@ -1,7 +1,6 @@
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -11,13 +10,11 @@ import CloudSignInForm from '@/platform/cloud/onboarding/components/CloudSignInF
 
 const LOGIN_COPY = enMessages.auth.login
 
-function renderForm(
-  authError?: string,
-  messages: Record<string, object | string> = {}
-) {
-  const router = createRouter({
+function makeRouter() {
+  return createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/cloud/login', component: { template: '<div />' } },
       {
         path: '/cloud/forgot-password',
         name: 'cloud-forgot-password',
@@ -25,12 +22,18 @@ function renderForm(
       }
     ]
   })
+}
+
+function renderForm(
+  authError?: string,
+  messages: Record<string, object | string> = {},
+  router = makeRouter()
+) {
   return render(CloudSignInForm, {
     props: { authError },
     global: {
       plugins: [
         router,
-        PrimeVue,
         createI18n({ legacy: false, locale: 'en', messages: { en: messages } })
       ]
     }
@@ -67,6 +70,22 @@ describe('CloudSignInForm', () => {
       screen.queryByText('The password you entered is incorrect.')
     ).not.toBeInTheDocument()
   })
+
+  it('keeps the account switch and return path when opening password recovery', async () => {
+    const router = makeRouter()
+    const query = { switchAccount: 'true', previousFullPath: '%2Fworkspace' }
+    await router.push({ path: '/cloud/login', query })
+    renderForm(undefined, enMessages, router)
+
+    await userEvent.click(
+      screen.getByRole('link', { name: LOGIN_COPY.forgotPassword })
+    )
+
+    expect(router.currentRoute.value).toMatchObject({
+      name: 'cloud-forgot-password',
+      query
+    })
+  })
 })
 
 describe('CloudSignInForm password manager support', () => {
@@ -85,6 +104,17 @@ describe('CloudSignInForm password manager support', () => {
     expect(passwordField()).toHaveAttribute('autocomplete', 'current-password')
   })
 
+  it('toggles password visibility', async () => {
+    const user = userEvent.setup()
+    renderRealForm()
+
+    await user.click(
+      screen.getByRole('button', { name: enMessages.auth.showPassword })
+    )
+
+    expect(passwordField()).toHaveAttribute('type', 'text')
+  })
+
   it('binds both labels to their inputs', () => {
     renderRealForm()
 
@@ -96,8 +126,14 @@ describe('CloudSignInForm password manager support', () => {
 })
 
 describe('CloudSignInForm submit gating', () => {
-  // PrimeVue leaves `$form.valid` undefined until a field is touched, so the
-  // pristine button is enabled by design and is not asserted here.
+  it('disables submit while pristine', async () => {
+    renderRealForm()
+
+    await waitFor(() => {
+      expect(submitButton()).toBeDisabled()
+    })
+  })
+
   it('disables submit once a field is touched and invalid', async () => {
     const user = userEvent.setup()
     renderRealForm()
@@ -153,7 +189,9 @@ describe('CloudSignInForm submit gating', () => {
     const { emitted } = renderRealForm()
 
     await user.type(emailField(), 'user@example.com')
-    await user.type(passwordField(), 'Password1!{Enter}')
+    await user.type(passwordField(), 'Password1!')
+    await waitFor(() => expect(submitButton()).toBeEnabled())
+    await user.keyboard('{Enter}')
 
     await waitFor(() => {
       expect(

@@ -8,57 +8,91 @@
  */
 
 import { debounce } from 'es-toolkit'
-import { useToast } from 'primevue'
-import { tryOnScopeDispose, whenever } from '@vueuse/core'
+import { tryOnScopeDispose, until, whenever } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   hydratePreservedQuery,
   mergePreservedQueryIntoQuery
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { isCloud } from '@/platform/distribution/types'
+import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
+import {
+  applyRecoveryMarks,
+  isProjectSwitching,
+  isUnrecoveredDraftPath
+} from '@/platform/workspace/projects/projectSwitchState'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import {
   ComfyWorkflow,
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
-import { PERSIST_DEBOUNCE_MS } from '../base/draftTypes'
-import type { StartupOutcome } from '../base/draftTypes'
+import { PERSIST_DEBOUNCE_MS } from '@/platform/workflow/persistence/base/draftTypes'
+import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   clearAllWorkspaceStorage,
-  completeWorkflowLogoutTransition,
+  clearUnscopedDraftStorage,
+  clearWorkflowRestoreState,
+  fenceWorkflowStorageForAuthState,
+  isWorkflowStorageTransitioning,
   prepareWorkflowLogoutTransition,
-  registerWorkflowPersistenceFlush
-} from '../base/storageIO'
-import { useWorkflowDraftStoreV2 } from '../stores/workflowDraftStoreV2'
+  releaseWorkflowStorageAuthFence,
+  registerWorkflowPersistence
+} from '@/platform/workflow/persistence/base/storageIO'
+import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
+import {
+  pendingOrphanPaths,
+  preservePendingDraftKeys,
+  reconcileRememberedDraftKeys,
+  restoreTemporaryWorkflowsFromDrafts
+} from '@/platform/workflow/persistence/workflowRecovery'
 import { useWorkflowTabState } from './useWorkflowTabState'
 import { useSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
 import { api } from '@/scripts/api'
-import { app as comfyApp } from '@/scripts/app'
+import { useNewUserService } from '@/services/useNewUserService'
+import { useApp } from '@/scripts/appInstance'
+
+const PERSIST_RETRY_BACKOFF_MS = 5_000
+
+async function clearUnscopedDraftsAfterNewUserCheck(): Promise<void> {
+  const newUserService = useNewUserService()
+  await until(() => newUserService.isNewUser() !== null).toBe(true)
+  clearUnscopedDraftStorage()
+}
 
 export function useWorkflowPersistenceV2() {
-  const { t } = useI18n()
   const workflowStore = useWorkflowStore()
   const settingStore = useSettingStore()
   const route = useRoute()
   const router = useRouter()
   const sharedWorkflowUrlLoader = useSharedWorkflowUrlLoader()
   const templateUrlLoader = useTemplateUrlLoader()
+  const linkedWorkflowUrlLoader = useLinkedWorkflowUrlLoader()
+  let openedLinkedWorkflow = false
   const TEMPLATE_NAMESPACE = PRESERVED_QUERY_NAMESPACES.TEMPLATE
   const SHARE_NAMESPACE = PRESERVED_QUERY_NAMESPACES.SHARE
+  const LOCAL_HANDOFF_NAMESPACE = PRESERVED_QUERY_NAMESPACES.LOCAL_HANDOFF
+  const { flags } = useFeatureFlags()
   const draftStore = useWorkflowDraftStoreV2()
+  draftStore.setAuthSubject(isCloud ? null : undefined)
   const tabState = useWorkflowTabState()
-  const toast = useToast()
-  const { onUserLogout, onUserResolved } = useCurrentUser()
+  const { isAuthInitialized, onUserLogout, onUserResolved } = useCurrentUser()
   const teamWorkspaceStore = useTeamWorkspaceStore()
   let stopWorkspaceReadinessWatcher: (() => void) | undefined
+  let resolvedAuthSubject: string | null = null
+  let authTransitionVersion = 0
+  let authTransition = Promise.resolve()
 
   function stopPendingWorkspaceReadinessWatcher(): void {
     stopWorkspaceReadinessWatcher?.()
@@ -84,49 +118,89 @@ export function useWorkflowPersistenceV2() {
   )
 
   const lastSavedJsonByPath = ref<Record<string, string>>({})
+  const persistenceRetryAfterByPath = new Map<string, number>()
+  const reportedPersistenceFailurePaths = new Set<string>()
 
   watch(workflowPersistenceEnabled, (enabled) => {
     if (!enabled) {
       draftStore.reset()
       lastSavedJsonByPath.value = {}
+      persistenceRetryAfterByPath.clear()
+      reportedPersistenceFailurePaths.clear()
     }
   })
 
+  function persistenceCacheKey(draftKey: string): string {
+    return `${draftStore.getScope()}:${draftKey}`
+  }
+
+  function shouldBackOffPersistence(
+    draftKey: string,
+    cacheKey: string
+  ): boolean {
+    if (isUnrecoveredDraftPath(draftStore.getScope(), draftKey)) {
+      return true
+    }
+    const retryAfter = persistenceRetryAfterByPath.get(cacheKey)
+    return retryAfter !== undefined && Date.now() < retryAfter
+  }
+
+  function recordPersistenceFailure(cacheKey: string): void {
+    persistenceRetryAfterByPath.set(
+      cacheKey,
+      Date.now() + PERSIST_RETRY_BACKOFF_MS
+    )
+    if (reportedPersistenceFailurePaths.has(cacheKey)) return
+
+    reportedPersistenceFailurePaths.add(cacheKey)
+    showDraftSaveFailedToast()
+  }
+
+  function clearPersistenceFailure(cacheKey: string): void {
+    persistenceRetryAfterByPath.delete(cacheKey)
+    reportedPersistenceFailurePaths.delete(cacheKey)
+  }
+
   const persistCurrentWorkflow = () => {
     if (!workflowPersistenceEnabled.value) return
+    if (isWorkflowStorageTransitioning() || isProjectSwitching()) return
     const activeWorkflow = workflowStore.activeWorkflow
     if (!activeWorkflow) return
 
-    const graphData = comfyApp.rootGraph.serialize()
-    const workflowJson = JSON.stringify(graphData)
     const workflowPath = activeWorkflow.path
+    const draftKey = projectWorkflowDraftKey(activeWorkflow)
+    const cacheKey = persistenceCacheKey(draftKey)
+    if (shouldBackOffPersistence(draftKey, cacheKey)) return
 
-    // Skip if unchanged
-    if (workflowJson === lastSavedJsonByPath.value[workflowPath]) return
+    const graph = activeWorkflow.changeTracker.hasPreview
+      ? activeWorkflow.activeState
+      : useApp().rootGraph.serialize()
+    const workflowJson = JSON.stringify(graph)
 
-    // Save to V2 draft store
-    const saved = draftStore.saveDraft(workflowPath, workflowJson, {
-      name: activeWorkflow.key,
-      isTemporary: activeWorkflow.isTemporary
-    })
+    if (workflowJson === lastSavedJsonByPath.value[cacheKey]) return
+
+    const saved = draftStore.saveDraft(
+      draftKey,
+      workflowJson,
+      { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
+      {
+        minUpdatedAt: activeWorkflow.lastModified,
+        evictionPolicy: createDraftEvictionPolicy(workflowStore)
+      }
+    )
 
     if (!saved) {
-      toast.add({
-        severity: 'error',
-        summary: t('g.error'),
-        detail: t('toastMessages.failedToSaveDraft')
-      })
+      recordPersistenceFailure(cacheKey)
       return
     }
 
-    // Update session pointer
+    clearPersistenceFailure(cacheKey)
     tabState.setActivePath(workflowPath)
 
-    lastSavedJsonByPath.value[workflowPath] = workflowJson
+    lastSavedJsonByPath.value[cacheKey] = workflowJson
 
-    // Clean up draft if workflow is saved and unmodified
     if (!activeWorkflow.isTemporary && !activeWorkflow.isModified) {
-      draftStore.removeDraft(workflowPath)
+      draftStore.removeDraft(draftKey)
     }
   }
 
@@ -137,32 +211,22 @@ export function useWorkflowPersistenceV2() {
     debouncedPersist.flush()
   }
 
-  const unregisterPersistenceFlush = registerWorkflowPersistenceFlush(
-    flushPendingPersistence
-  )
+  const unregisterPersistence = registerWorkflowPersistence({
+    flush: flushPendingPersistence,
+    cancel: debouncedPersist.cancel,
+    resumeAfterAbort: persistCurrentWorkflow
+  })
   window.addEventListener('pagehide', flushPendingPersistence)
 
-  onUserLogout(() => {
-    if (!isCloud) return
-    stopPendingWorkspaceReadinessWatcher()
-    debouncedPersist.cancel()
-    prepareWorkflowLogoutTransition()
-    clearAllWorkspaceStorage()
-  })
-  onUserResolved(() => {
-    if (!isCloud) return
-    stopPendingWorkspaceReadinessWatcher()
+  const isWorkspaceInitConcluded = () =>
+    (teamWorkspaceStore.initState === 'ready' &&
+      teamWorkspaceStore.activeWorkspaceId !== null) ||
+    teamWorkspaceStore.initState === 'error'
 
-    // Release the fence once initialization concludes either way: a resolved
-    // workspace, or a permanent init failure. Waiting on 'ready' alone would
-    // leave writes blocked for the rest of the session if init settles on
-    // 'error' (e.g. no workspaces available, retries exhausted).
-    const isWorkspaceInitConcluded = () =>
-      (teamWorkspaceStore.initState === 'ready' &&
-        teamWorkspaceStore.activeWorkspaceId !== null) ||
-      teamWorkspaceStore.initState === 'error'
+  function resumePersistenceWhenWorkspaceIsReady(): void {
+    stopPendingWorkspaceReadinessWatcher()
     if (isWorkspaceInitConcluded()) {
-      completeWorkflowLogoutTransition()
+      releaseWorkflowStorageAuthFence()
       return
     }
 
@@ -170,36 +234,106 @@ export function useWorkflowPersistenceV2() {
       isWorkspaceInitConcluded,
       () => {
         stopWorkspaceReadinessWatcher = undefined
-        completeWorkflowLogoutTransition()
+        releaseWorkflowStorageAuthFence()
       },
       { once: true }
     )
+  }
+
+  async function waitForRestoreIdentity(): Promise<() => boolean> {
+    if (isCloud && !isAuthInitialized.value)
+      await until(isAuthInitialized).toBe(true)
+    const restoreVersion = authTransitionVersion
+    if (isCloud) await authTransition
+    return () => restoreVersion === authTransitionVersion
+  }
+
+  async function waitForWorkspaceInitialization(): Promise<void> {
+    if (isWorkspaceInitConcluded()) return
+    await until(isWorkspaceInitConcluded).toBe(true)
+  }
+
+  onUserLogout(() => {
+    if (!isCloud) return
+    authTransitionVersion++
+    resolvedAuthSubject = null
+    draftStore.setAuthSubject(null)
+    stopPendingWorkspaceReadinessWatcher()
+    fenceWorkflowStorageForAuthState()
+    clearAllWorkspaceStorage()
+  })
+  onUserResolved((user) => {
+    if (!isCloud) return
+    void clearUnscopedDraftsAfterNewUserCheck()
+    stopPendingWorkspaceReadinessWatcher()
+    const previousSubject = resolvedAuthSubject
+    resolvedAuthSubject = user.id
+
+    if (!previousSubject || previousSubject === user.id) {
+      draftStore.setAuthSubject(user.id)
+      resumePersistenceWhenWorkspaceIsReady()
+      return
+    }
+
+    const transitionVersion = ++authTransitionVersion
+
+    const accountSwitchFence = prepareWorkflowLogoutTransition()
+    clearWorkflowRestoreState()
+    authTransition = authTransition
+      .then(async () => {
+        try {
+          if (transitionVersion !== authTransitionVersion) return
+          workflowStore.activeWorkflow = null
+          await useWorkflowService().loadBlankWorkflow()
+          if (transitionVersion !== authTransitionVersion) return
+          draftStore.setAuthSubject(user.id)
+          await waitForWorkspaceInitialization()
+          if (transitionVersion !== authTransitionVersion) return
+          accountSwitchFence.release()
+          releaseWorkflowStorageAuthFence()
+          await draftStore.loadPersistedWorkflow({
+            fallbackToLatestDraft: true
+          })
+        } catch (error) {
+          if (transitionVersion === authTransitionVersion) {
+            draftStore.setAuthSubject(user.id)
+            resumePersistenceWhenWorkspaceIsReady()
+          }
+          throw error
+        } finally {
+          accountSwitchFence.release()
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Error switching workflow persistence identity', error)
+      })
   })
 
-  const loadPreviousWorkflowFromStorage = async () => {
+  const loadPreviousWorkflowFromStorage = async (isCurrent: () => boolean) => {
     const sessionPath = tabState.getActivePath()
 
-    // 1. Try draft for session path
     if (
       sessionPath &&
       (await draftStore.loadPersistedWorkflow({
-        preferredPath: sessionPath
+        preferredPath: sessionPath,
+        isCurrent
       }))
     )
       return true
 
-    // 2. Try saved workflow by path (draft may not exist for saved+unmodified workflows)
+    if (!isCurrent()) return false
     if (sessionPath) {
       const saved = workflowStore.getWorkflowByPath(sessionPath)
-      if (saved) {
-        await useWorkflowService().openWorkflow(saved)
+      if (
+        saved &&
+        (await useWorkflowService().openWorkflow(saved, { isCurrent }))
+      )
         return true
-      }
     }
 
-    // 3. Fall back to most recent draft
     return await draftStore.loadPersistedWorkflow({
-      fallbackToLatestDraft: true
+      fallbackToLatestDraft: true,
+      isCurrent
     })
   }
 
@@ -213,8 +347,10 @@ export function useWorkflowPersistenceV2() {
     if (!blank?.isTemporary || blank.isModified) return
 
     debouncedPersist.cancel()
-    draftStore.removeDraft(blank.path)
-    delete lastSavedJsonByPath.value[blank.path]
+    if (!isUnrecoveredDraftPath(draftStore.getScope(), blank.path)) {
+      draftStore.removeDraft(blank.path)
+    }
+    delete lastSavedJsonByPath.value[persistenceCacheKey(blank.path)]
     tabState.clearActivePathPointer()
   }
 
@@ -231,16 +367,25 @@ export function useWorkflowPersistenceV2() {
   const hasTemplateUrlIntent = () =>
     hasPreservedIntent(TEMPLATE_NAMESPACE, 'template')
 
-  const resolveStartupOutcome = async (): Promise<StartupOutcome> => {
+  const hasLocalHandoffIntent = () =>
+    flags.openOnCloudEnabled &&
+    hasPreservedIntent(LOCAL_HANDOFF_NAMESPACE, LOCAL_HANDOFF_PARAM)
+
+  const resolveStartupOutcome = async (
+    workflowLinkPending = false
+  ): Promise<StartupOutcome> => {
     if (settingStore.get('Comfy.TutorialCompleted')) {
-      await comfyApp.loadGraphData()
+      await useApp().loadGraphData()
       return 'restored'
     }
 
     await useWorkflowService().loadBlankWorkflow()
     await nextTick()
     discardStartupBlankDraft()
-    return hasSharedWorkflowIntent() || hasTemplateUrlIntent()
+    return workflowLinkPending ||
+      hasSharedWorkflowIntent() ||
+      hasTemplateUrlIntent() ||
+      hasLocalHandoffIntent()
       ? 'url-intent'
       : 'fresh'
   }
@@ -258,23 +403,33 @@ export function useWorkflowPersistenceV2() {
   }
 
   const initializeWorkflow = async (): Promise<StartupOutcome> => {
+    const linkedWorkflow =
+      await linkedWorkflowUrlLoader.openLinkedWorkflowFromUrl()
+    const workflowLinkPending = linkedWorkflow === 'pending'
+    openedLinkedWorkflow = linkedWorkflow === 'opened'
+    if (openedLinkedWorkflow) return 'restored'
+
     if (!workflowPersistenceEnabled.value) {
-      return await resolveStartupOutcome()
+      return await resolveStartupOutcome(workflowLinkPending)
     }
+
+    const isRestoreCurrent = await waitForRestoreIdentity()
 
     try {
       if (getRestorableTabState()) {
-        // GraphCanvas calls restoreWorkflowTabsState next; skip the single-workflow
-        // fallback here so the saved tab order and active index drive startup.
         return 'restored'
       }
 
       await workflowStore.loadWorkflows()
-      const restored = await loadPreviousWorkflowFromStorage()
-      return restored ? 'restored' : await resolveStartupOutcome()
+      if (!isRestoreCurrent()) return 'restored'
+      const restored = await loadPreviousWorkflowFromStorage(isRestoreCurrent)
+      if (!isRestoreCurrent()) return 'restored'
+      return restored
+        ? 'restored'
+        : await resolveStartupOutcome(workflowLinkPending)
     } catch (err) {
       console.error('Error loading previous workflow', err)
-      return await resolveStartupOutcome()
+      return await resolveStartupOutcome(workflowLinkPending)
     }
   }
 
@@ -310,7 +465,7 @@ export function useWorkflowPersistenceV2() {
   tryOnScopeDispose(() => {
     api.removeEventListener('graphChanged', debouncedPersist)
     window.removeEventListener('pagehide', flushPendingPersistence)
-    unregisterPersistenceFlush()
+    unregisterPersistence()
     debouncedPersist.cancel()
     stopPendingWorkspaceReadinessWatcher()
   })
@@ -343,10 +498,16 @@ export function useWorkflowPersistenceV2() {
   let tabStateRestored = false
 
   watch(restoreState, ({ paths, activeIndex }) => {
-    // Only persist after tab state has been restored to avoid
-    // writing leaked data from wrong workspace during init
-    if (workflowPersistenceEnabled.value && tabStateRestored) {
-      tabState.setOpenPaths(paths, activeIndex)
+    if (
+      workflowPersistenceEnabled.value &&
+      tabStateRestored &&
+      !isProjectSwitching()
+    ) {
+      const preservedDraftKeys = preservePendingDraftKeys(
+        paths,
+        tabState.getOpenPathDraftKeys()
+      )
+      tabState.setOpenPaths(paths, activeIndex, preservedDraftKeys)
     }
   })
 
@@ -355,10 +516,53 @@ export function useWorkflowPersistenceV2() {
    * GraphCanvas must call this during startup when workflow persistence is enabled.
    */
   const restoreWorkflowTabsState = async () => {
+    try {
+      await restoreSavedTabs()
+    } finally {
+      workflowStore.markTabsRestored()
+    }
+  }
+
+  function reconcileStartupDraftKeys(
+    paths: string[],
+    activePath: string | undefined,
+    storedDraftKeys: Record<string, string> | undefined,
+    restoredPaths: ReadonlyMap<string, string>,
+    failedPaths: ReadonlySet<string>
+  ): void {
+    if (!storedDraftKeys) return
+    const { failedDraftKeys, recoveredDraftKeys } =
+      reconcileRememberedDraftKeys(
+        { paths, activePath, draftKeys: storedDraftKeys },
+        restoredPaths,
+        failedPaths
+      )
+    applyRecoveryMarks(
+      draftStore.getScope(),
+      recoveredDraftKeys,
+      failedDraftKeys
+    )
+  }
+
+  function persistStartupDraftKeys(
+    storedDraftKeys: Record<string, string> | undefined
+  ): void {
+    if (!storedDraftKeys) return
+    const { paths, activeIndex } = restoreState.value
+    tabState.setOpenPaths(
+      paths,
+      activeIndex,
+      preservePendingDraftKeys(paths, storedDraftKeys)
+    )
+  }
+
+  const restoreSavedTabs = async () => {
     if (!workflowPersistenceEnabled.value) {
       tabStateRestored = true
       return
     }
+
+    const isRestoreCurrent = await waitForRestoreIdentity()
 
     try {
       await workflowStore.loadWorkflows()
@@ -369,39 +573,45 @@ export function useWorkflowPersistenceV2() {
       return
     }
 
-    const restorableTabState = getRestorableTabState()
+    const restorableTabState = isRestoreCurrent()
+      ? getRestorableTabState()
+      : null
     if (!restorableTabState) {
       tabStateRestored = true
       return
     }
     const { paths: storedWorkflows, activeIndex: storedActiveIndex } =
       restorableTabState
-
-    storedWorkflows.forEach((path: string) => {
-      if (workflowStore.getWorkflowByPath(path)) return
-      const draft = draftStore.getDraft(path)
-      if (!draft?.isTemporary) return
-      try {
-        const workflowData = JSON.parse(draft.data)
-        workflowStore.createTemporary(draft.name, workflowData)
-      } catch (err) {
-        console.warn(
-          'Failed to parse workflow draft, creating with default',
-          err
-        )
-        draftStore.removeDraft(path)
-        workflowStore.createTemporary(draft.name)
-      }
-    })
+    const storedDraftKeys = tabState.getOpenPathDraftKeys()
+    const orphanPaths = pendingOrphanPaths(storedWorkflows, storedDraftKeys)
+    const candidatePaths =
+      orphanPaths.length > 0
+        ? [...storedWorkflows, ...orphanPaths]
+        : storedWorkflows
+    const { restoredPaths, failedPaths } =
+      restoreTemporaryWorkflowsFromDrafts(candidatePaths)
+    reconcileStartupDraftKeys(
+      candidatePaths,
+      storedWorkflows[storedActiveIndex],
+      storedDraftKeys,
+      restoredPaths,
+      failedPaths
+    )
+    const recoveredOrphanPaths = orphanPaths
+      .filter((path) => restoredPaths.has(path))
+      .map((path) => restoredPaths.get(path) ?? path)
 
     workflowStore.openWorkflowsInBackground({
       left: storedWorkflows.slice(0, storedActiveIndex),
-      right: storedWorkflows.slice(storedActiveIndex)
+      right: [
+        ...storedWorkflows.slice(storedActiveIndex),
+        ...recoveredOrphanPaths
+      ]
     })
 
     tabStateRestored = true
+    if (openedLinkedWorkflow) return
 
-    // Activate the correct workflow at storedActiveIndex
     const activePath = storedWorkflows[storedActiveIndex]
     const workflow = activePath
       ? workflowStore.getWorkflowByPath(activePath)
@@ -409,6 +619,7 @@ export function useWorkflowPersistenceV2() {
     if (workflow) {
       await useWorkflowService().openWorkflow(workflow)
     }
+    persistStartupDraftKeys(storedDraftKeys)
   }
 
   return {

@@ -1,10 +1,33 @@
 import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
-import type { SerialisableLLink } from '@/lib/litegraph/src/types/serialisation'
-import type { NodeId } from '@/types/nodeId'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
+import type { SerialisableLLink } from '@comfyorg/graph-model/serialisation'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { ClipboardHelper } from '@e2e/fixtures/helpers/ClipboardHelper'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import type { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
 import type { Position, Size } from '@e2e/fixtures/types'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly canvasOps: CanvasHelper
+  readonly nodeOps: {
+    getNodeRefsByTitle(title: string): Promise<NodeReference[]>
+    fillLegacyWidgetDialog(value: string): Promise<void>
+    getNodeRefById(id: string): Promise<NodeReference>
+  }
+  readonly contextMenu: ContextMenu
+  readonly clipboard: ClipboardHelper
+  readonly keyboard: KeyboardHelper
+  readonly vueNodes: {
+    getNodeLocator(nodeId: string): Locator
+    selectNode(nodeId: string): Promise<void>
+  }
+  readonly isVueNodes: boolean
+}
 
 export const getMiddlePoint = (pos1: Position, pos2: Position) => {
   return {
@@ -17,7 +40,7 @@ export class SubgraphSlotReference {
   constructor(
     readonly type: 'input' | 'output',
     readonly slotName: string,
-    readonly comfyPage: ComfyPage
+    readonly comfyPage: ComfyPageHost
   ) {}
 
   async getPosition(): Promise<Position> {
@@ -252,6 +275,32 @@ class NodeWidgetReference {
     await this.node.comfyPage.nextFrame()
   }
 
+  async disconnect() {
+    const { comfyPage } = this.node
+    const socket = await this.getSocketPosition()
+    await using _control = await comfyPage.keyboard.hold('Control')
+    await using _alt = await comfyPage.keyboard.hold('Alt')
+    await comfyPage.page.mouse.click(socket.x, socket.y)
+    await comfyPage.nextFrame()
+  }
+
+  async fillNumber(value: number, name?: string) {
+    const { comfyPage } = this.node
+    const isVueNodes = await comfyPage.page.evaluate(() =>
+      window.app!.extensionManager.setting.get('Comfy.VueNodes.Enabled')
+    )
+    if (isVueNodes) {
+      const input = comfyPage.vueNodes
+        .getNodeLocator(String(this.node.id))
+        .getByRole('spinbutton', { name, exact: true })
+      await input.fill(String(value))
+      await input.press('Tab')
+    } else {
+      await this.click()
+      await comfyPage.nodeOps.fillLegacyWidgetDialog(String(value))
+    }
+  }
+
   async dragHorizontal(delta: number) {
     const pos = await this.getPosition()
     await this.node.comfyPage.canvasOps.dragAndDrop(pos, {
@@ -276,13 +325,16 @@ class NodeWidgetReference {
 export class NodeReference {
   constructor(
     readonly id: NodeId,
-    readonly comfyPage: ComfyPage
+    readonly comfyPage: ComfyPageHost
   ) {}
   async exists(): Promise<boolean> {
     return await this.comfyPage.page.evaluate((id) => {
       const node = window.app!.canvas.graph!.getNodeById(id)
       return !!node
     }, this.id)
+  }
+  async expectExists(expected = true): Promise<void> {
+    await expect.poll(() => this.exists()).toBe(expected)
   }
   getType(): Promise<string> {
     return this.getProperty('type')
@@ -316,6 +368,24 @@ export class NodeReference {
       width,
       height
     }
+  }
+  /** Page-space bounds of the node's current pos and size, title bar included. */
+  async getClientBounding(): Promise<Position & Size> {
+    return this.comfyPage.page.evaluate((id) => {
+      const app = window.app!
+      const node = app.canvas.graph!.getNodeById(id)
+      if (!node) throw new Error(`Node ${id} not found`)
+
+      const bounds: Rect = [0, 0, 0, 0]
+      if (node.flags.collapsed) node.getBounding(bounds)
+      else node.measure(bounds)
+
+      const [x, y, width, height] = bounds
+      const [left, top] = app.canvasPosToClientPos([x, y])
+      const [right, bottom] = app.canvasPosToClientPos([x + width, y + height])
+
+      return { x: left, y: top, width: right - left, height: bottom - top }
+    }, this.id)
   }
   async getSize(): Promise<Size> {
     const size = await this.getProperty<[number, number]>('size')
@@ -386,10 +456,37 @@ export class NodeReference {
       [this.id, prop] as const
     )
   }
+  /** Source of the node's first preview image once decoded, otherwise null. */
+  async getDecodedPreviewImageSrc(): Promise<string | null> {
+    return await this.comfyPage.page.evaluate((id) => {
+      const img = window.app!.canvas.graph!.getNodeById(id)?.imgs?.[0]
+      return img?.complete && img.naturalWidth > 0 ? img.src : null
+    }, this.id)
+  }
   async getOutput(index: number) {
     return new NodeSlotReference('output', index, this)
   }
   async getInput(index: number) {
+    return new NodeSlotReference('input', index, this)
+  }
+  async getInputByName(name: string) {
+    const index = await this.comfyPage.page.evaluate(
+      ([id, inputName]) => {
+        const node = window.app!.canvas.graph!.getNodeById(id)
+        if (!node) throw new Error(`Node ${id} not found`)
+
+        const inputIndex = node.inputs.findIndex(
+          (input) => input.name === inputName
+        )
+        if (inputIndex < 0) {
+          throw new Error(`Input "${inputName}" not found on node ${id}`)
+        }
+
+        return inputIndex
+      },
+      [this.id, name] as const
+    )
+
     return new NodeSlotReference('input', index, this)
   }
   async getWidget(index: number) {
@@ -413,6 +510,71 @@ export class NodeReference {
     )
 
     return new NodeWidgetReference(index, this)
+  }
+  async getPromotedTextWidget(name: string) {
+    const vueNode = this.comfyPage.vueNodes.getNodeLocator(String(this.id))
+    if (this.comfyPage.isVueNodes) {
+      return vueNode.getByRole('textbox', { name, exact: true })
+    }
+
+    const position = await (await this.getWidgetByName(name)).getPosition()
+    const textboxes = this.comfyPage.page.getByRole('textbox', {
+      name,
+      exact: true
+    })
+    const boxes = await textboxes.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { x, y, width, height }
+      })
+    )
+    const closestIndex = boxes.reduce(
+      (best, box, index) => {
+        const distance = Math.hypot(
+          box.x + box.width / 2 - position.x,
+          box.y + box.height / 2 - position.y
+        )
+        return distance < best.distance ? { index, distance } : best
+      },
+      { index: -1, distance: Number.POSITIVE_INFINITY }
+    ).index
+    if (closestIndex < 0) {
+      throw new Error(
+        `Text widget "${name}" for node ${this.id} was not rendered`
+      )
+    }
+    return textboxes.nth(closestIndex)
+  }
+  async fillPromotedTextWidget(name: string, value: string): Promise<void> {
+    const widget = await this.getPromotedTextWidget(name)
+    await widget.fill(value)
+    await expect(widget).toHaveValue(value)
+    await expect
+      .poll(async () => (await this.getWidgetByName(name)).getValue())
+      .toBe(value)
+  }
+  async expectPromotedTextWidgetValue(
+    name: string,
+    value: string
+  ): Promise<void> {
+    const widget = await this.getPromotedTextWidget(name)
+    await expect(widget).toHaveValue(value)
+    await expect
+      .poll(async () => (await this.getWidgetByName(name)).getValue())
+      .toBe(value)
+  }
+  async select(): Promise<void> {
+    if (this.comfyPage.isVueNodes) {
+      await this.comfyPage.vueNodes.selectNode(String(this.id))
+    } else {
+      await this.comfyPage.page.evaluate((id) => {
+        const node = window.app!.canvas.graph?.getNodeById(id)
+        if (!node) throw new Error(`Node ${id} not found`)
+        window.app!.canvas.deselectAll()
+        window.app!.canvas.selectNode(node)
+      }, this.id)
+      await this.comfyPage.nextFrame()
+    }
   }
   async click(
     position: 'title' | 'collapse',
@@ -450,10 +612,26 @@ export class NodeReference {
     await this.click('title')
     await this.comfyPage.clipboard.copy()
   }
+  async duplicate(): Promise<NodeReference> {
+    const getNodeIds = () =>
+      this.comfyPage.page.evaluate(() =>
+        window.app!.canvas.graph!.nodes.map((node) => String(node.id))
+      )
+    const existingIds = new Set(await getNodeIds())
+
+    await this.copy()
+    await this.comfyPage.clipboard.paste()
+
+    const getAddedIds = async () =>
+      (await getNodeIds()).filter((id) => !existingIds.has(id))
+    await expect.poll(getAddedIds).toHaveLength(1)
+    const [addedId] = await getAddedIds()
+    if (!addedId) throw new Error(`Copy of node ${this.id} was not created`)
+    return this.comfyPage.nodeOps.getNodeRefById(addedId)
+  }
   async delete(): Promise<void> {
-    await this.click('title')
-    await this.comfyPage.page.keyboard.press('Delete')
-    await this.comfyPage.nextFrame()
+    await this.select()
+    await this.comfyPage.keyboard.delete()
   }
   async connectWidget(
     originSlotIndex: number,

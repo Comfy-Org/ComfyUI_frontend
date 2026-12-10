@@ -1,4 +1,4 @@
-import { useReleaseStore } from '../common/releaseStore'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 beforeEach(() => {
   Object.assign(useReleaseStore(), {
     recentRelease: null as ReleaseNote | null
@@ -6,10 +6,11 @@ beforeEach(() => {
   Object.assign(useReleaseStore(), { shouldShowToast: false })
   vi.mocked(useReleaseStore().handleSkipRelease).mockResolvedValue(undefined)
   vi.mocked(useReleaseStore().handleShowChangelog).mockResolvedValue(undefined)
+  vi.mocked(useReleaseStore().reportSurfaceShown).mockReturnValue(undefined)
   Object.assign(useReleaseStore(), { releases: [] })
   vi.mocked(useReleaseStore().fetchReleases).mockResolvedValue(undefined)
 })
-import { useCommandStore } from '@/stores/commandStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,9 +19,8 @@ import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { useAgentNodeSelectionStore } from '@/stores/agentNodeSelectionStore'
 
-import type { ReleaseNote } from '../common/releaseService'
+import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import ReleaseNotificationToast from './ReleaseNotificationToast.vue'
 
 vi.hoisted(() => {
@@ -46,10 +46,6 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: enMessages }
 })
-
-vi.mock(import('@/utils/formatUtil'), () => ({
-  formatVersionAnchor: vi.fn((version: string) => version.replace(/\./g, ''))
-}))
 
 vi.mock(import('@/utils/markdownRendererUtil'), () => ({
   renderMarkdownToHtml: vi.fn((content: string) => `<div>${content}</div>`)
@@ -83,31 +79,6 @@ describe('ReleaseNotificationToast', () => {
     Object.assign(useReleaseStore(), { shouldShowToast: true })
   })
 
-  it('renders correctly when shouldShow is true', () => {
-    Object.assign(useReleaseStore(), {
-      recentRelease: {
-        version: '1.2.3',
-        content: '# Test Release\n\nSome content'
-      } as ReleaseNote
-    })
-
-    renderComponent()
-    expect(screen.getByText('New update is out!')).toBeInTheDocument()
-  })
-
-  it('stays hidden while node selection mode is active', () => {
-    Object.assign(useReleaseStore(), {
-      recentRelease: {
-        version: '1.2.3',
-        content: '# Test Release\n\nSome content'
-      } as ReleaseNote
-    })
-    useAgentNodeSelectionStore().isActive = true
-
-    renderComponent()
-    expect(screen.queryByText('New update is out!')).not.toBeInTheDocument()
-  })
-
   it('displays rocket icon', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
@@ -117,11 +88,11 @@ describe('ReleaseNotificationToast', () => {
     })
 
     const { container } = renderComponent()
-    /* eslint-disable testing-library/no-container, testing-library/no-node-access */
+    /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
     expect(
       container.querySelector('.icon-\\[lucide--rocket\\]')
     ).toBeInTheDocument()
-    /* eslint-enable testing-library/no-container, testing-library/no-node-access */
+    /* oxlint-enable testing-library/no-container, testing-library/no-node-access */
   })
 
   it('displays release version', () => {
@@ -134,6 +105,29 @@ describe('ReleaseNotificationToast', () => {
 
     renderComponent()
     expect(screen.getByText('1.2.3')).toBeInTheDocument()
+  })
+
+  it('reports the toast only when it is visible', async () => {
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        project: 'comfyui',
+        version: '1.2.3',
+        content: '# Test Release',
+        published_at: '2023-12-01T00:00:00Z',
+        attention: 'high'
+      } satisfies ReleaseNote
+    })
+
+    const { rerender } = renderComponent({ isVisible: false })
+    expect(screen.queryByText('1.2.3')).not.toBeInTheDocument()
+    expect(useReleaseStore().reportSurfaceShown).not.toHaveBeenCalled()
+
+    await rerender({ isVisible: true })
+    expect(screen.getByText('1.2.3')).toBeInTheDocument()
+    expect(
+      useReleaseStore().reportSurfaceShown
+    ).toHaveBeenCalledExactlyOnceWith('release_toast', '1.2.3')
   })
 
   it('calls handleSkipRelease when skip button is clicked', async () => {
@@ -172,7 +166,7 @@ describe('ReleaseNotificationToast', () => {
     await user.click(screen.getByRole('button', { name: /update/i }))
 
     expect(mockWindowOpen).toHaveBeenCalledWith(
-      'https://docs.comfy.org/installation/update_comfyui',
+      'https://docs.comfy.org/installation/update_comfyui?utm_source=comfyui_local&utm_medium=product&utm_campaign=release_notification',
       '_blank'
     )
   })
@@ -246,7 +240,10 @@ describe('ReleaseNotificationToast', () => {
 
     await user.click(screen.getByRole('link', { name: /what's new/i }))
 
-    expect(useReleaseStore().handleShowChangelog).toHaveBeenCalledWith('1.2.3')
+    expect(useReleaseStore().handleShowChangelog).toHaveBeenCalledWith(
+      '1.2.3',
+      'release_toast'
+    )
   })
 
   it('generates correct changelog URL', () => {
@@ -325,6 +322,37 @@ describe('ReleaseNotificationToast', () => {
     await nextTick()
 
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('restarts auto-hide after being hidden longer than the timeout', async () => {
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        version: '1.2.3',
+        content: '# Test Release'
+      } as ReleaseNote,
+      shouldShowToast: false
+    })
+
+    const { rerender } = renderComponent({ isVisible: true })
+
+    Object.assign(useReleaseStore(), { shouldShowToast: true })
+    await nextTick()
+    expect(screen.getByText('New update is out!')).toBeInTheDocument()
+
+    await rerender({ isVisible: false })
+    expect(screen.queryByText('New update is out!')).not.toBeInTheDocument()
+
+    vi.advanceTimersByTime(8000)
+    await rerender({ isVisible: true })
+    expect(screen.getByText('New update is out!')).toBeInTheDocument()
+
+    vi.advanceTimersByTime(7999)
+    await nextTick()
+    expect(screen.getByText('New update is out!')).toBeInTheDocument()
+
+    vi.advanceTimersByTime(1)
+    await nextTick()
+    expect(screen.queryByText('New update is out!')).not.toBeInTheDocument()
   })
 
   it('clears auto-hide timer when manually dismissed', async () => {

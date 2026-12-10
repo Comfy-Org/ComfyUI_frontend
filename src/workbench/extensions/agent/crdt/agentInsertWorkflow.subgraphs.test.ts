@@ -30,8 +30,8 @@ import {
   enableSubgraphNodeCreation
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@/types/nodeId'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
@@ -310,17 +310,15 @@ describe('insert_workflow materializes subgraphs correctly', () => {
       ]
     })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
+    const [modeInput, stepsInput] = subgraph.inputs
     const comboInterior = LiteGraph.createNode('combo-widget')!
     comboInterior.id = toNodeId(8)
     subgraph.add(comboInterior)
-    subgraph.inputNode.slots[0].connect(comboInterior.inputs[0], comboInterior)
+    modeInput.connect(comboInterior.inputs[0], comboInterior)
     const numberInterior = LiteGraph.createNode('number-widget')!
     numberInterior.id = toNodeId(9)
     subgraph.add(numberInterior)
-    subgraph.inputNode.slots[1].connect(
-      numberInterior.inputs[0],
-      numberInterior
-    )
+    stepsInput.connect(numberInterior.inputs[0], numberInterior)
     const host = createTestSubgraphNode(subgraph, { id: 1 })
     blueprintGraph.add(host)
     const modeWidget = host.widgets.find((w) => w.name === 'mode')

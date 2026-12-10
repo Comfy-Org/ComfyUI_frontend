@@ -1,5 +1,7 @@
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { isCloud } from '@/platform/distribution/types'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 
 import { hashPath } from './hashUtil'
 
@@ -15,7 +17,7 @@ export function getWorkspaceId(): string {
   if (!isCloud) return 'personal'
 
   try {
-    const json = sessionStorage.getItem(
+    const json = safeSessionStorage.getItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
     )
     if (!json) return 'personal'
@@ -26,6 +28,15 @@ export function getWorkspaceId(): string {
   } catch {
     return 'personal'
   }
+}
+
+/** Scopes workflow drafts and tab pointers to the workspace and, outside the default project, to the selected project. */
+export function getWorkflowPersistenceScope(): string {
+  const projectId = currentProjectId()
+  const workspaceId = getWorkspaceId()
+  return projectId
+    ? `${workspaceId}~${encodeURIComponent(projectId)}`
+    : workspaceId
 }
 
 /**
@@ -91,6 +102,18 @@ export const StorageKeys = {
     return `Comfy.Agent.DeletedThreads:${workspaceId}`
   },
 
+  agentComposerDraft(workspaceId: string): string {
+    return `Comfy.Agent.ComposerDraft:${workspaceId}`
+  },
+
+  agentPendingSendDraft(workspaceId: string): string {
+    return `Comfy.Agent.PendingSendDraft:${workspaceId}`
+  },
+
+  agentSkillDrafts(scope: string): string {
+    return `Comfy.Agent.SkillDrafts:${scope}`
+  },
+
   /**
    * localStorage copies of tab pointers for cross-session restore.
    * sessionStorage is per-tab (correct for in-session use) but lost
@@ -117,6 +140,9 @@ export const StorageKeys = {
     agentThread: 'Comfy.Agent.ThreadId:',
     agentWorkflowTabBindings: 'Comfy.Agent.WorkflowTabBindings:',
     agentChatTitles: 'Comfy.Agent.ChatTitles:',
-    agentDeletedThreads: 'Comfy.Agent.DeletedThreads:'
+    agentDeletedThreads: 'Comfy.Agent.DeletedThreads:',
+    agentComposerDraft: 'Comfy.Agent.ComposerDraft:',
+    agentPendingSendDraft: 'Comfy.Agent.PendingSendDraft:',
+    agentSkillDrafts: 'Comfy.Agent.SkillDrafts:'
   }
 } as const

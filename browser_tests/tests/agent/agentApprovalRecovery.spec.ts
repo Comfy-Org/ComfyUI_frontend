@@ -47,17 +47,11 @@ test.describe(
     }) => {
       const reconnected = await turnLock.dropSocket()
 
-      // Preconditions stay above the marker so a wiped thread or a lost prompt
-      // reads as a real failure rather than the expected one.
       await expect(turnLock.userBubbles).toHaveText([PROMPT])
 
-      // The server is parked on this ask and will not proceed without an
-      // answer. `ws.send()` throws on a dead route, so pushing stays above
-      // test.fail() too.
       turnLock.push(reconnected, RUN_APPROVAL_EVENT)
       expect(turnLock.pendingAskIsPrimed()).toBe(false)
 
-      test.fail()
       await expect(
         turnLock.panel.getByText(enMessages.agent.runApproval.question)
       ).toBeVisible()
@@ -72,17 +66,14 @@ test.describe(
       turnLock.push(reconnected, RUN_APPROVAL_EVENT)
       expect(turnLock.pendingAskIsPrimed()).toBe(false)
 
-      test.fail()
       // Recovery must restore both the card and its active turn identity;
       // `answerAsk` deliberately refuses to POST without `activeTurnId`.
       await turnLock.runApprovalButton.click({ timeout: 10_000 })
       await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
     })
 
-    // Keeps the locators above honest. If the approval card never renders under
-    // this fixture at all — a changed testid, a gate, reworded copy — this case
-    // reddens and the two expected failures above stop being evidence of the
-    // defect they name.
+    // Keeps the reconnect cases' locators honest if the approval card stops
+    // rendering under this fixture.
     test('the same ask renders when the socket never drops', async ({
       turnLock
     }) => {
@@ -96,6 +87,56 @@ test.describe(
       ).toBeVisible()
       await turnLock.runApprovalButton.click()
       await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
+    })
+
+    // https://linear.app/comfyorg/issue/PM-2729
+    test('a late approval across panel remount belongs only to its original chat', async ({
+      page,
+      turnLock
+    }) => {
+      await turnLock.minimizePanel()
+      turnLock.holdNextTranscript()
+      try {
+        await turnLock.beginRestorePanel()
+        await turnLock.waitForHeldTranscript()
+        await expect(turnLock.approvalCard).toHaveCount(0)
+
+        // The approval reaches the socket while the remounted panel is still
+        // restoring the chat from a transcript that predates the approval.
+        turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
+        // Give the page two frames to take the message before history lands.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve())
+              )
+            )
+        )
+      } finally {
+        turnLock.releaseHeldTranscript()
+      }
+
+      await expect(turnLock.userBubbles).toHaveText([PROMPT])
+      await expect(turnLock.approvalCard).toHaveCount(1)
+      await expect(turnLock.runApprovalButton).toBeEnabled()
+
+      // Subsequent history reads can now see the persisted approval.
+      turnLock.parkOnApproval()
+      await turnLock.selectHistoryThread('Earlier workflow')
+      await expect(turnLock.userBubbles).toHaveText([
+        'show my earlier workflow'
+      ])
+      await expect(turnLock.approvalCard).toHaveCount(0)
+      await expect(turnLock.runApprovalButton).toHaveCount(0)
+
+      await turnLock.selectHistoryThread('Audio workflow')
+      await expect(turnLock.userBubbles).toHaveText([PROMPT])
+      await expect(turnLock.approvalCard).toHaveCount(1)
+      await turnLock.runApprovalButton.click()
+      await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
+      turnLock.resolveApproval(await turnLock.liveSocket())
+      await expect(turnLock.approvalCard).toHaveCount(0)
     })
 
     test('a refresh restores the persisted approval ask', async ({

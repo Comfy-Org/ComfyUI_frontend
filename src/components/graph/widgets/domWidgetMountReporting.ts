@@ -1,5 +1,5 @@
-import { reportError } from '@/platform/telemetry/reportError'
-import type { NodeId } from '@/types/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const MAX_REPORTS_PER_SESSION = 20
 
@@ -26,6 +26,7 @@ export function reportDomWidgetMountFailure(
   reportedMessages.add(message)
 
   reportError(error, {
+    surface: 'graph',
     errorType: 'canvas_dom_widget_mount_failed',
     context,
     level: 'error'
