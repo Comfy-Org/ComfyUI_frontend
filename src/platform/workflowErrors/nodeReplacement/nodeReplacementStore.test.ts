@@ -372,26 +372,29 @@ describe('useNodeReplacementStore', () => {
   })
 
   describe('pack swaps', () => {
-    it('offers an equivalent entry instead of a compatibility entry for a missing or installed node', () => {
-      const equivalent: NodeReplacement = {
-        ...compatibility,
-        new_node_id: 'CoreNode',
-        kind: 'equivalent'
-      }
-      store.replacements = { mxSlider: [compatibility, equivalent] }
+    it.for(['unknown', 'deprecated', 'equivalent'] as const)(
+      'offers the %s entry instead of the compatibility entry for a missing or installed node',
+      (kind) => {
+        const other: NodeReplacement = {
+          ...compatibility,
+          new_node_id: 'CoreNode',
+          kind
+        }
+        store.replacements = { mxSlider: [compatibility, other] }
 
-      expect(
-        store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
-          widgetsValues: []
-        })
-      ).toEqual(equivalent)
-      expect(
-        store.getReplacementForInstalled(
-          'mxSlider',
-          'custom_nodes.ComfyUI-mxToolkit'
-        )
-      ).toEqual(equivalent)
-    })
+        expect(
+          store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
+            widgetsValues: []
+          })
+        ).toEqual(other)
+        expect(
+          store.getReplacementForInstalled(
+            'mxSlider',
+            'custom_nodes.ComfyUI-mxToolkit'
+          )
+        ).toEqual(other)
+      }
+    )
 
     it('offers nothing for a node whose only entry is a compatibility entry', () => {
       store.replacements = { mxSlider: [compatibility] }
