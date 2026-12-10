@@ -1179,11 +1179,6 @@ export interface FirstRunScreenDismissedMetadata extends Record<
   unknown
 > {
   method: FirstRunScreenDismissMethod
-  /**
-   * How long the screen was visible, from the moment it was shown to this
-   * close. `null` when the shown timestamp is unavailable, which should not
-   * happen for a real close and is reported rather than guessed.
-   */
   visible_duration_ms: number | null
 }
 export interface AgentPanelClosedMetadata extends Record<string, unknown> {
