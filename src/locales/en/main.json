@@ -4510,12 +4510,11 @@
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
       "invite": "Invite",
-      "ownersSeeOutputs": "Workspace owners can see members' outputs",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs.",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
       "roleFor": "Role for {name}",
-      "inviteRole": "Role for invited members",
       "clearSearch": "Clear search",
       "roles": {
         "admin": "Project admin",

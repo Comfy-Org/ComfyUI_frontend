@@ -42,13 +42,6 @@
           <MemberIdentity :name="suggestion.name" :email="suggestion.email" />
         </template>
       </SearchAutocomplete>
-      <SingleSelect
-        :model-value="inviteRole"
-        :options="roleOptions"
-        :accessible-label="$t('projects.members.inviteRole')"
-        :disabled
-        @update:model-value="inviteRole = toRole($event, inviteRole)"
-      />
       <Button
         variant="inverted"
         size="lg"
@@ -67,7 +60,7 @@
       </p>
     </div>
 
-    <ul class="m-0 flex list-none flex-col gap-2 p-0">
+    <ul class="m-0 flex list-none flex-col gap-3 p-0">
       <li class="flex items-center gap-2">
         <MemberIdentity
           class="flex-1"
@@ -96,6 +89,7 @@
             $t('projects.members.roleFor', { name: member.name })
           "
           size="md"
+          class="w-35 shrink-0"
           :disabled
           @update:model-value="setRole(member.id, $event)"
         />
@@ -114,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ProjectMemberInput, ProjectRole } from '@comfyorg/ingest-types'
+import type { ProjectMemberInput } from '@comfyorg/ingest-types'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -148,7 +142,6 @@ const { t } = useI18n()
 
 const query = ref('')
 const search = useTemplateRef('search')
-const inviteRole = ref<ProjectRole>(DEFAULT_PROJECT_ROLE)
 const pendingIds = ref<string[]>([])
 
 const roleOptions = computed(() =>
@@ -190,13 +183,6 @@ const matches = computed(() => {
   )
 })
 
-function toRole(
-  value: string | number | undefined,
-  fallback: ProjectRole
-): ProjectRole {
-  return toProjectRole(value) ?? fallback
-}
-
 function pick(candidate: { id: string }) {
   if (disabled) return
   if (!pendingIds.value.includes(candidate.id)) {
@@ -216,7 +202,7 @@ function invitePending() {
   const alreadyAdded = new Set(members.value.map((member) => member.user_id))
   const toAdd = pendingMembers.value
     .filter(({ id }) => !alreadyAdded.has(id))
-    .map(({ id }) => ({ user_id: id, role: inviteRole.value }))
+    .map(({ id }) => ({ user_id: id, role: DEFAULT_PROJECT_ROLE }))
   if (toAdd.length > 0) {
     members.value = [...members.value, ...toAdd]
   }
@@ -228,7 +214,7 @@ function setRole(id: string, value: string | number | undefined) {
   if (disabled) return
   members.value = members.value.map((member) =>
     member.user_id === id
-      ? { ...member, role: toRole(value, member.role) }
+      ? { ...member, role: toProjectRole(value) ?? member.role }
       : member
   )
 }
