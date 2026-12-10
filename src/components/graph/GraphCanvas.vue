@@ -174,6 +174,7 @@ import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vu
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import WorkspaceHomeLink from '@/components/topbar/WorkspaceHomeLink.vue'
+import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -300,9 +301,10 @@ const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
   settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
 )
+const workspaceHomeAvailable = isCloud && Boolean(getComfyWorkspaceOrigin())
 const showTopbarRow = computed(
   () =>
-    isCloud ||
+    workspaceHomeAvailable ||
     workflowTabsPosition.value === 'Topbar' ||
     (projectsStore.available && Boolean(projectsStore.selectedProject))
 )

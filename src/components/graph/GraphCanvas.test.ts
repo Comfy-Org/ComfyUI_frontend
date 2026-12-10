@@ -1246,6 +1246,10 @@ describe('deployment model options at startup', () => {
 
 describe('GraphCanvas project switcher placement', () => {
   const overlayStubs = {
+    WorkspaceHomeLink: false,
+    Button: false,
+    Primitive: false,
+    WithoutTooltip: false,
     LiteGraphCanvasSplitterOverlay: {
       template: '<div><slot name="workflow-tabs" /></div>'
     },
@@ -1313,6 +1317,44 @@ describe('GraphCanvas project switcher placement', () => {
     expect(
       screen.queryByTestId('project-switcher-stub')
     ).not.toBeInTheDocument()
+  })
+
+  describe('Workspace Home with Sidebar tabs in Cloud', () => {
+    beforeEach(() => {
+      vi.spyOn(api, 'getSystemStats').mockResolvedValue(
+        fromPartial({ devices: [] })
+      )
+      distribution.isCloud = true
+      onTestFinished(() => {
+        distribution.isCloud = false
+        vi.unstubAllEnvs()
+      })
+    })
+
+    it('renders the Home link in its own row for the configured origin', async () => {
+      vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', 'https://testapp.comfy.org')
+      await mountWithPlacement({ position: 'Sidebar', available: false })
+
+      const row = screen.getByTestId('topbar-project-switcher')
+      const link = screen.getByRole('link', { name: 'workspace.home' })
+      expect(row).toContainElement(link)
+      expect(link).toHaveAttribute(
+        'href',
+        expect.stringMatching(/^https:\/\/testapp\.comfy\.org\//)
+      )
+    })
+
+    it('omits the Home link and row when no origin is configured', async () => {
+      vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', undefined)
+      await mountWithPlacement({ position: 'Sidebar', available: false })
+
+      expect(
+        screen.queryByRole('link', { name: 'workspace.home' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('topbar-project-switcher')
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('renders no switcher when projects are unavailable and position is Topbar', async () => {

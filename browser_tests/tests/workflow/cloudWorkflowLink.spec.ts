@@ -15,7 +15,7 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
     const team = workspace('team', 'owner')
     await mockWorkspace(page, team, [])
     await workflowLink.open(new URL('/', workflowLink.linkUrl).href)
-    await page.route('https://app.comfy.org/**', (route) =>
+    await page.route('https://testapp.comfy.org/**', (route) =>
       route.fulfill({
         contentType: 'text/html',
         body: '<h1>Workspace Home</h1>'
@@ -25,7 +25,7 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
     await page.getByRole('link', { name: 'Workspace Home' }).click()
 
     await expect(page).toHaveURL(
-      `https://app.comfy.org/?utm_source=comfy_cloud&utm_medium=product&utm_campaign=editor_header&workspace=${team.id}`
+      `https://testapp.comfy.org/?utm_source=comfy_cloud&utm_medium=product&utm_campaign=editor_header&workspace=${team.id}`
     )
   })
 

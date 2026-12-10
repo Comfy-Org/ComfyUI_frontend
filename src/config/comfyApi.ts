@@ -13,7 +13,7 @@ const STAGING_CLOUD_BASE_URL = 'https://testcloud.comfy.org'
 const PROD_PLATFORM_BASE_URL = 'https://platform.comfy.org'
 const STAGING_PLATFORM_BASE_URL = 'https://stagingplatform.comfy.org'
 
-export const PROD_WORKSPACE_ORIGIN = 'https://app.comfy.org'
+const PROD_WORKSPACE_ORIGIN = 'https://app.comfy.org'
 
 const BUILD_TIME_API_BASE_URL = __USE_PROD_CONFIG__
   ? PROD_API_BASE_URL
