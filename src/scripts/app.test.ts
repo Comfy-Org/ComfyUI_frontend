@@ -163,7 +163,8 @@ const {
 } = vi.hoisted(() => ({
   mockExtensionService: {
     invokeExtensions: vi.fn(),
-    invokeExtensionsAsync: vi.fn()
+    invokeExtensionsAsync: vi.fn(),
+    invokeNodeCreated: vi.fn()
   },
   mockRefreshMissingModelPipeline: vi.fn(),
   mockImportA1111: vi.fn<typeof importA1111>(),
@@ -7786,6 +7787,65 @@ describe('ComfyApp', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({ kind: 'error' })
       ])
+    })
+  })
+
+  describe('registerNodesFromDefs', () => {
+    function nodeDefs(count: number): Record<string, ComfyNodeDef> {
+      return Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `Node${index}`,
+          {
+            name: `Node${index}`,
+            display_name: `Node ${index}`,
+            category: 'test',
+            description: '',
+            input: {},
+            output: [],
+            output_node: false,
+            python_module: 'test'
+          }
+        ])
+      )
+    }
+
+    it('finishes a registration that waits for a definition added by an extension', async () => {
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async (_method: string, defs: Record<string, ComfyNodeDef>) => {
+          defs.Custom = { ...defs.Node0, name: 'Custom' }
+        }
+      )
+      let releaseNode0 = () => {}
+      const customRegistered = new Promise<void>((resolve) => {
+        releaseNode0 = resolve
+      })
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        if (nodeId === 'Node0') await customRegistered
+        if (nodeId === 'Custom') releaseNode0()
+        registered.push(nodeId)
+      })
+
+      await app.registerNodesFromDefs(nodeDefs(100))
+
+      expect(registered).toHaveLength(101)
+      expect(registered.at(-1)).toBe('Node0')
+    })
+
+    it('finishes a registration started from inside addCustomNodeDefs', async () => {
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async () => {
+          await app.registerNodesFromDefs({ Nested: nodeDefs(1).Node0 })
+        }
+      )
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        registered.push(nodeId)
+      })
+
+      await app.registerNodesFromDefs(nodeDefs(1))
+
+      expect(registered).toEqual(['Nested', 'Node0'])
     })
   })
 
