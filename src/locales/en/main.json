@@ -1375,6 +1375,7 @@
         "audio": "Audio"
       },
       "installed": "Installed",
+      "willUse": "Will use {model}",
       "unavailable": "Unavailable",
       "unknown": "Unknown",
       "downloadModel": "Download model",

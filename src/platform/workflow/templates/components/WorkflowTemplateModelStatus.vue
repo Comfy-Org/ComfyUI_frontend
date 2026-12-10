@@ -34,6 +34,20 @@ const emit = defineEmits<{ download: [] }>()
   >
     <i aria-hidden="true" class="icon-[lucide--circle-check] text-success" />
   </span>
+  <template v-else-if="row.status?.kind === 'replaced'">
+    <span
+      aria-hidden="true"
+      class="col-start-3 row-start-1 flex size-8 shrink-0 items-center justify-center"
+    >
+      <i class="icon-[lucide--circle-check] text-success" />
+    </span>
+    <span
+      :title="row.status.label"
+      class="col-[2/-1] row-start-2 min-w-0 truncate text-xs text-muted-foreground"
+    >
+      {{ row.status.label }}
+    </span>
+  </template>
   <span
     v-else-if="row.status"
     class="col-start-3 row-start-1 flex shrink-0 items-center gap-2"

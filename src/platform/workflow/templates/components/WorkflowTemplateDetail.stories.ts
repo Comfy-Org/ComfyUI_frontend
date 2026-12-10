@@ -146,3 +146,37 @@ export const DownloadableRow: Story = {
   },
   render: withPreview
 }
+
+export const ReplacedRow: Story = {
+  args: {
+    ...base,
+    groups: [
+      modelsGroup(
+        [
+          {
+            ...checkpoint,
+            status: {
+              kind: 'replaced',
+              label: t(
+                'templateWorkflows.detail.willUse',
+                { model: 'SDXL/base/sd_xl_base_1.0.safetensors' },
+                { escapeParameter: false }
+              )
+            }
+          },
+          {
+            ...vae,
+            status: {
+              kind: 'downloadable',
+              label: t('templateWorkflows.detail.downloadModel'),
+              downloadState: { status: 'idle', attempt: 0 }
+            }
+          }
+        ],
+        '6.77 GB'
+      )
+    ],
+    assetSetup: { state: 'startable', remainingSize: '319.8 MB' }
+  },
+  render: withPreview
+}
