@@ -559,7 +559,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       nodeDefinition(this)?.fallbackWidgetsValuesNames,
       options
     )
-    if (!restoreNamed) this._applyPromotedWidgetValues(info.widgets_values)
+    this._applyPromotedWidgetValues(
+      restoreNamed ? undefined : info.widgets_values
+    )
   }
 
   private _applyPromotedWidgetValues(
