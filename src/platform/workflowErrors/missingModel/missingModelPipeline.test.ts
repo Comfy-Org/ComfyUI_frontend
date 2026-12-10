@@ -1003,6 +1003,36 @@ describe('missingModelPipeline', () => {
       )
     })
 
+    it('announces a replacement in a bypassed scope when nothing else is active', async () => {
+      mockHandles.state.enrichedCandidates = [
+        {
+          nodeId: createNodeExecutionId([1]),
+          nodeType: 'UNETLoader',
+          widgetName: 'unet_name',
+          name: 'flux1-dev-bf16.safetensors',
+          isAssetSupported: false,
+          isMissing: false,
+          rewrittenFrom: 'flux1-dev-fp8.safetensors',
+          replacedAutomatically: true
+        }
+      ]
+      vi.mocked(graphTraversal.isCandidateScopeActive).mockReturnValue(false)
+
+      const { surfaced } = await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+      await surfaced
+
+      expect(useToast().info).toHaveBeenCalledWith(
+        t('toastMessages.missingModelsReplaced', 1),
+        {
+          description: 'flux1-dev-fp8.safetensors → flux1-dev-bf16.safetensors'
+        }
+      )
+    })
+
     it('returns confirmed missing models and caches pending warning candidates', async () => {
       const confirmedCandidate = {
         nodeType: 'CheckpointLoaderSimple',

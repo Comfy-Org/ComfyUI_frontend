@@ -185,6 +185,7 @@ async function scanAndVerify(
   })
 
   if (!enrichedCandidates.length) {
+    announceAutomaticReplacements(enrichedAll)
     clearMissingModels(activeWf, silent)
     onVerified?.([])
     return { missingModels, confirmedCandidates, surfaced: Promise.resolve() }
