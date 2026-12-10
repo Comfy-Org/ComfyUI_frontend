@@ -4,6 +4,8 @@ type FunctionNode = NodeOf<
   'ArrowFunctionExpression' | 'FunctionDeclaration' | 'FunctionExpression'
 >
 type CallNode = NodeOf<'CallExpression'>
+type IdentifierNode = NodeOf<'Identifier'>
+type IsTestCallee = (id: IdentifierNode) => boolean
 
 const TEST_NAME = /^(?:it|test|\w+Test)$/
 const TEST_MODIFIERS = new Set([
@@ -45,12 +47,21 @@ function calleePath(node: AnyNode): string[] | undefined {
   return undefined
 }
 
+function calleeRoot(node: AnyNode): IdentifierNode | undefined {
+  if (node.type === 'Identifier') return node
+  if (node.type === 'CallExpression') return calleeRoot(node.callee)
+  if (node.type === 'TaggedTemplateExpression') return calleeRoot(node.tag)
+  if (node.type === 'MemberExpression') return calleeRoot(node.object)
+  return undefined
+}
+
 function testApi(
   call: CallNode,
-  isTestName: (name: string) => boolean
+  isTestCallee: IsTestCallee
 ): 'test' | 'step' | undefined {
   const path = calleePath(call.callee)
-  if (!path || !isTestName(path[0])) return undefined
+  const root = calleeRoot(call.callee)
+  if (!path || !root || !isTestCallee(root)) return undefined
   const [, ...members] = path
   if (members[0] === 'step') return 'step'
   return members.every((member) => TEST_MODIFIERS.has(member))
@@ -60,22 +71,19 @@ function testApi(
 
 function callbackRole(
   fn: FunctionNode,
-  isTestName: (name: string) => boolean
+  isTestCallee: IsTestCallee
 ): 'test' | 'step' | undefined {
   const call = fn.parent
   if (call.type !== 'CallExpression' || call.arguments[0] === fn) return
   if (!call.arguments.includes(fn)) return
-  return testApi(call, isTestName)
+  return testApi(call, isTestCallee)
 }
 
-function isInTestBody(
-  node: AnyNode,
-  isTestName: (name: string) => boolean
-): boolean {
+function isInTestBody(node: AnyNode, isTestCallee: IsTestCallee): boolean {
   for (let current = node.parent; current; current = current.parent) {
     if (current.type === 'Program') return false
     if (!isFunction(current)) continue
-    const role = callbackRole(current, isTestName)
+    const role = callbackRole(current, isTestCallee)
     if (role === 'test') return true
     if (role !== 'step') return false
   }
@@ -100,22 +108,43 @@ export const noConditionalTestLogic: Rule = {
     }
   },
   create(context) {
-    const extendedTests = new Set<string>()
-    const isTestName = (name: string) =>
-      TEST_NAME.test(name) || extendedTests.has(name)
+    function resolve(id: IdentifierNode) {
+      for (
+        let scope: ReturnType<typeof context.sourceCode.getScope> | null =
+          context.sourceCode.getScope(id);
+        scope;
+        scope = scope.upper
+      ) {
+        const variable = scope.set.get(id.name)
+        if (variable) return variable
+      }
+      return undefined
+    }
+    function isTestCallee(
+      id: IdentifierNode,
+      seen = new Set<unknown>()
+    ): boolean {
+      if (TEST_NAME.test(id.name)) return true
+      const variable = resolve(id)
+      if (!variable || seen.has(variable)) return false
+      seen.add(variable)
+      const declarator = variable.defs.at(0)?.node
+      if (declarator?.type !== 'VariableDeclarator') return false
+      const { init } = declarator
+      if (init?.type !== 'CallExpression') return false
+      const base = calleeRoot(init.callee)
+      return (
+        calleePath(init.callee)?.at(-1) === 'extend' &&
+        base !== undefined &&
+        isTestCallee(base, seen)
+      )
+    }
     function check(node: AnyNode, construct: string) {
-      if (isInTestBody(node, isTestName)) {
+      if (isInTestBody(node, isTestCallee)) {
         context.report({ node, messageId: 'conditional', data: { construct } })
       }
     }
     return {
-      VariableDeclarator({ id, init }) {
-        if (id.type !== 'Identifier' || init?.type !== 'CallExpression') return
-        const path = calleePath(init.callee)
-        if (path && path.at(-1) === 'extend' && isTestName(path[0])) {
-          extendedTests.add(id.name)
-        }
-      },
       IfStatement: (node) => check(node, 'if'),
       ConditionalExpression: (node) => check(node, 'ternary'),
       SwitchStatement: (node) => check(node, 'switch'),

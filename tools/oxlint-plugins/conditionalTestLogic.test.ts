@@ -59,6 +59,15 @@ test.fail(() => (a ? true : false), 'r')
 const schema = zBase.extend({})
 schema('x', () => { if (a) {} })
 `
+    },
+    {
+      name: 'a parameter that shadows a fixture name',
+      code: `
+const custom = test.extend({})
+function helper(custom) {
+  custom('label', () => { if (ready) work() })
+}
+`
     }
   ],
   invalid: [
@@ -108,6 +117,11 @@ const withOpener = test.extend({})
 withOpener('i', async () => {
   await withOpener.step('s', () => { switch (a) {} })
 })
+function register() {
+  custom('j', () => { do {} while (a) })
+}
+const custom = withOpener.extend({})
+register()
 `,
       errors: [
         error('if'),
@@ -118,7 +132,8 @@ withOpener('i', async () => {
         error('if'),
         error('for-of'),
         error('while'),
-        error('switch')
+        error('switch'),
+        error('do-while')
       ]
     }
   ]
