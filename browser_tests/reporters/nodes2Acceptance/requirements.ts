@@ -6,8 +6,10 @@ export interface TestRef {
 
 export type Priority = 'MUST' | 'SHOULD' | 'NICE' | 'TBD'
 
+export const WONT_FIX = "WON'T FIX: "
+
 /** A decision not to fix: "WON'T FIX: <reason> (<who decided>, <date>)". */
-export type WontFix = `WON'T FIX: ${string}`
+export type WontFix = `${typeof WONT_FIX}${string}`
 
 export interface Requirement {
   group: string

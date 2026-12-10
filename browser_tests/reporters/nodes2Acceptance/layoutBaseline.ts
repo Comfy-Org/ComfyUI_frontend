@@ -7,6 +7,7 @@ import {
   couldDetect,
   layoutFindings
 } from '@e2e/reporters/nodes2Acceptance/layout'
+import { WONT_FIX } from '@e2e/reporters/nodes2Acceptance/requirements'
 import type { WontFix } from '@e2e/reporters/nodes2Acceptance/requirements'
 
 export interface BaselineEntry {
@@ -65,7 +66,7 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
     typeof entry.summary === 'string' &&
     (entry.punted === undefined ||
       (typeof entry.punted === 'string' &&
-        entry.punted.startsWith("WON'T FIX: "))) &&
+        entry.punted.startsWith(WONT_FIX))) &&
     (entry.causes === undefined ||
       (Array.isArray(entry.causes) &&
         entry.causes.every((code) => typeof code === 'string')))
