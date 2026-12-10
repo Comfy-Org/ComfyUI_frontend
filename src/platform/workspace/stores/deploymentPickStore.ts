@@ -211,6 +211,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const reconcilingProjectSwitch = shallowRef(false)
   let onProjectListingReady: (() => void) | undefined
   let pickNotPermittedRequestCutoff = 0
+  let selectionGeneration = 0
   const isDefaultProject = computed(
     () =>
       projectsStore.available &&
@@ -408,7 +409,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         if (!isNonDefaultProject.value) {
           awaitingProjectListing.value = false
           reconcilingProjectSwitch.value = false
-          onProjectListingReady = undefined
         }
       }
       return false
@@ -476,6 +476,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   }
 
   interface SwitchScope {
+    generation: number
     workspaceId: string
     projectId: string | undefined
     hintProjectId: string | undefined
@@ -484,6 +485,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   function captureSwitchScope(workspaceId: string): SwitchScope {
     return {
+      generation: selectionGeneration,
       workspaceId,
       projectId: currentProjectId(),
       hintProjectId: activeHintProjectId(),
@@ -493,20 +495,39 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   function isSameSwitchScope(scope: SwitchScope): boolean {
     return (
+      selectionGeneration === scope.generation &&
       workspaceStore.workspaceId === scope.workspaceId &&
       currentProjectId() === scope.projectId
     )
   }
 
-  function forgetOwnSwitchProject(scope: SwitchScope): void {
+  function isOwnReloadProjectSaved(
+    project: ReloadProjectSelection | null
+  ): boolean {
     const saved = peekDeploymentSwitchProject()
-    if (
+    if (project === null) return saved === null
+    return (
       saved !== null &&
+      saved.workspaceId === project.workspaceId &&
+      saved.projectId === project.projectId
+    )
+  }
+
+  function forgetOwnSwitchProject(scope: SwitchScope): void {
+    if (
       scope.reloadProject !== null &&
-      saved.workspaceId === scope.reloadProject.workspaceId &&
-      saved.projectId === scope.reloadProject.projectId
+      isOwnReloadProjectSaved(scope.reloadProject)
     ) {
       forgetDeploymentSwitchProject()
+    }
+  }
+
+  function endStaleSwitch(scope: SwitchScope): void {
+    if (
+      selectionGeneration === scope.generation &&
+      state.value.phase === 'switching'
+    ) {
+      dispatch({ type: 'switchFailed' })
     }
   }
 
@@ -516,6 +537,14 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   ): void {
     if (!isSameSwitchScope(scope)) {
       forgetOwnSwitchProject(scope)
+      endStaleSwitch(scope)
+      return
+    }
+    if (
+      !isOwnReloadProjectSaved(scope.reloadProject) &&
+      !prepareDeploymentSwitchReload(scope.reloadProject)
+    ) {
+      dispatch({ type: 'switchFailed' })
       return
     }
     reloadOnto(scope.workspaceId, deploymentId, scope.hintProjectId)
@@ -621,6 +650,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       onProjectListingReady = undefined
       reconcilingProjectSwitch.value = false
       pickNotPermittedRequestCutoff = 0
+      selectionGeneration++
       firstLoad = null
     },
     { flush: 'sync' }
@@ -670,6 +700,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     onListingReady?: () => void
   ): Promise<void> {
     if (!projectsStore.available) return
+    selectionGeneration++
     onProjectListingReady = onListingReady
     dispatch({ type: 'workspaceChanged' })
     heldStatuses.value = new Map()
@@ -858,6 +889,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     ]).finally(() => clearTimeout(timeout))
     if (!isSameSwitchScope(scope)) {
       forgetOwnSwitchProject(scope)
+      endStaleSwitch(scope)
       return { kind: 'unchanged' }
     }
     if (outcome.kind === 'picked') {
@@ -878,7 +910,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     } = {}
   ): string | null {
     forgetOwnSwitchProject(scope)
-    if (!isSameSwitchScope(scope)) return null
+    if (!isSameSwitchScope(scope)) {
+      endStaleSwitch(scope)
+      return null
+    }
     dispatch({ type: 'switchFailed' })
     if (projectsStore.available && isDeploymentNotPermitted(err)) {
       refreshOnNotPermitted(options)
@@ -887,19 +922,27 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     return errorMessage(err)
   }
 
+  function alreadyFollowingTarget(deploymentId: string | null): boolean {
+    if (
+      !projectsStore.available ||
+      !followsWorkspace.value ||
+      sawPickGone.value
+    ) {
+      return false
+    }
+    return (
+      deploymentId === defaultDeploymentId.value &&
+      deploymentId === pickedDeploymentId.value
+    )
+  }
+
   async function pickAndReload(
     workspaceId: string,
     deploymentId: string | null
   ): Promise<string | null> {
     const scope = captureSwitchScope(workspaceId)
     if (!prepareDeploymentSwitchReload(scope.reloadProject)) return null
-    if (
-      projectsStore.available &&
-      deploymentId !== null &&
-      followsWorkspace.value &&
-      deploymentId === defaultDeploymentId.value &&
-      deploymentId === pickedDeploymentId.value
-    ) {
+    if (alreadyFollowingTarget(deploymentId)) {
       dispatch({ type: 'switchStarted', target: deploymentId })
       finishSwitchReload(scope, deploymentId)
       return null
@@ -931,7 +974,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     } catch (err) {
       return handleSwitchError(err, scope)
     }
-    if (!isSameSwitchScope(scope)) return null
+    if (!isSameSwitchScope(scope)) {
+      endStaleSwitch(scope)
+      return null
+    }
     lastApplied = latestRequest
     dispatch({ type: 'followedInPlace' })
     await load()
@@ -1018,7 +1064,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       finishSwitchReload(scope, deploymentId)
       return null
     }
-    if (!isSameSwitchScope(scope)) return null
+    if (!isSameSwitchScope(scope)) {
+      endStaleSwitch(scope)
+      return null
+    }
     lastApplied = latestRequest
     dispatch({ type: 'defaultChanged', defaultDeploymentId: deploymentId })
     await load()

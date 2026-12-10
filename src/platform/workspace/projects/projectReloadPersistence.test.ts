@@ -662,7 +662,7 @@ describe('project selection persistence across deployment-switch reload', () => 
       projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
     })
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { builds_visible: true, items: [DEPLOYMENT] }
+      data: LISTING
     })
 
     let rejectDelete: (err: unknown) => void = () => {}
@@ -679,7 +679,7 @@ describe('project selection persistence across deployment-switch reload', () => 
 
     const picking = store.pickTarget(null)
     useProjectsStore().select(projectB.id)
-    await store.load()
+    await store.reloadForProjectSwitch()
 
     rejectDelete(
       new WorkspaceApiError('Not permitted', 422, 'deployment_not_permitted')
@@ -826,5 +826,80 @@ describe('project selection persistence across deployment-switch reload', () => 
 
     await useProjectsStore().load()
     expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('rejects a stale pick across an A -> B -> A round trip via selection generation (4869176965)', async () => {
+    const projectA = listProjectsByRole.owner.projects[1]
+    const projectB = {
+      ...projectA,
+      id: 'proj-other',
+      name: 'Other Project'
+    }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+    })
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { builds_visible: true, items: [DEPLOYMENT] }
+    })
+
+    let resolvePutA: () => void = () => {}
+    vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePutA = () => resolve({ data: undefined })
+      })
+    )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    const store = useDeploymentPickStore()
+    await store.load()
+
+    const pickA = store.pickTarget(DEPLOYMENT.deployment_id)
+    useProjectsStore().select(projectB.id)
+    await store.reloadForProjectSwitch()
+    useProjectsStore().select(projectA.id)
+    await store.reloadForProjectSwitch()
+
+    resolvePutA()
+    await pickA
+
+    expect(window.location.reload).not.toHaveBeenCalled()
+  })
+
+  it('clears switching phase when a mid-session /projects refresh turns Projects unavailable (4869176983)', async () => {
+    const projectA = listProjectsByRole.owner.projects[1]
+    vi.spyOn(projectsApi, 'list')
+      .mockResolvedValueOnce(listProjectsByRole.owner)
+      .mockRejectedValueOnce(
+        new WorkspaceApiError('Not available', 403, 'projects_not_available')
+      )
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { builds_visible: true, items: [DEPLOYMENT] }
+    })
+
+    let resolvePut: () => void = () => {}
+    vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePut = () => resolve({ data: undefined })
+      })
+    )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    const store = useDeploymentPickStore()
+    await store.load()
+
+    const picking = store.pickTarget(DEPLOYMENT.deployment_id)
+    expect(store.isSwitching).toBe(true)
+
+    await useProjectsStore().load()
+    expect(useProjectsStore().available).toBe(false)
+
+    resolvePut()
+    await picking
+
+    expect(store.isSwitching).toBe(false)
+    expect(window.location.reload).not.toHaveBeenCalled()
   })
 })

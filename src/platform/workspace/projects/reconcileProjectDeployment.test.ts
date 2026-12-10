@@ -933,10 +933,9 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
 
     switchStore.isSwitching = false
     await vi.waitFor(() => {
-      expect(workspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith(
-        'ws-1'
-      )
+      expect(window.location.reload).toHaveBeenCalledOnce()
     })
+    expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
     expect(showProjectDeploymentUnavailableDialog).not.toHaveBeenCalled()
   })
 
@@ -1094,6 +1093,70 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     await reconcileProjectDeploymentOnSwitch('ws-1', undefined, previousPick)
 
     expect(workspaceApi.pickDeployment).not.toHaveBeenCalled()
+    expect(window.location.reload).toHaveBeenCalledOnce()
+  })
+
+  it('keeps reconciliation callback in the default project after a failed switch listing so a later successful listing still reconciles (4869176954)', async () => {
+    await setupProjects([defaultProject, projectA])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    const store = useDeploymentPickStore()
+    store.switcherMounts = 1
+    await store.load()
+    const previousPick = snapshotDeploymentPick()
+
+    useProjectsStore().select(defaultProject.id)
+    vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
+      new WorkspaceApiError('Service unavailable', 503)
+    )
+    await reconcileProjectDeploymentOnSwitch('ws-1', undefined, previousPick)
+    expect(store.noPickReason).toBeNull()
+
+    vi.mocked(showProjectDeploymentPickDialog).mockResolvedValue(undefined)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B]
+    } satisfies WorkspaceDeploymentList)
+    await store.load()
+
+    expect(store.noPickReason).toBe('needsPick')
+    await vi.waitFor(() => {
+      expect(showProjectDeploymentPickDialog).toHaveBeenCalledExactlyOnceWith({
+        projectName: 'Project',
+        sharedCloudAllowed: true,
+        deployments: [DEP_B]
+      })
+    })
+  })
+
+  it('reloads without DELETE when choosing Comfy Cloud and the browser already follows a workspace with no default (4869176973)', async () => {
+    await setupProjects([defaultProject, projectA])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    const store = useDeploymentPickStore()
+    await store.load()
+    const previousPick = snapshotDeploymentPick()
+
+    useProjectsStore().select(defaultProject.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B]
+    } satisfies WorkspaceDeploymentList)
+    vi.mocked(showProjectDeploymentPickDialog).mockResolvedValue(null)
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', undefined, previousPick)
+
+    expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
     expect(window.location.reload).toHaveBeenCalledOnce()
   })
 })

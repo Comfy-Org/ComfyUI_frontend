@@ -355,10 +355,10 @@ function openOnPlatform(path: `/${string}`) {
 
 function choose(event: Event, deploymentId: string | null) {
   if (
-    noPickReason.value === null &&
     deploymentId !== null &&
     deploymentId === defaultDeploymentId.value &&
-    !followsWorkspace.value
+    !followsWorkspace.value &&
+    (noPickReason.value === null || deploymentId !== pickedDeploymentId.value)
   ) {
     event.preventDefault()
     emit('follow', deploymentId)
