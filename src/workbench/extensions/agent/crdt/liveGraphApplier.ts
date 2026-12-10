@@ -1082,8 +1082,9 @@ function deferredSelectors(
 
 /**
  * Document entries for widgets that only exist after `configure`: aliases past
- * the constructed list, and names the constructor did not build but the node
- * now serializes. `constructed` is the serializable list from before
+ * the constructed list (every alias once a selector is deferred, since aliases
+ * are positions in the document's layout under the selected option), and names
+ * the constructor did not build but the node now serializes. `constructed` is the serializable list from before
  * `configure`; a name that still matches nothing is dropped without a report.
  */
 function mountedWidgetValues(
@@ -1107,7 +1108,9 @@ function mountedWidgetValues(
       ? !constructedNames.has(name) ||
           deferred.has(name) ||
           prefixOwners.some((owner) => name.startsWith(`${owner}.`))
-      : overflowWidget(node, name) === undefined || index >= constructed.length
+      : selectors.size > 0 ||
+          overflowWidget(node, name) === undefined ||
+          index >= constructed.length
   })
   return mounted.length === 0 ? undefined : Object.fromEntries(mounted)
 }
@@ -1116,12 +1119,15 @@ function mountedWidgetValues(
  * The document stores an ordinary node's widget values by name; `configure`
  * restores them positionally over the node's serializable widgets, so project
  * the named map into that order, keeping the constructor default for any
- * widget the document does not mention.
+ * widget the document does not mention. With `aliasesAfterConfigure`,
+ * `_extra_i` aliases are left for after `configure`: they index the document's
+ * layout, which a deferred selector has not produced yet.
  */
 function positionalWidgetValues(
   node: LGraphNode,
   widgets: DocNode['widgets'],
-  deferred: ReadonlySet<string>
+  deferred: ReadonlySet<string>,
+  aliasesAfterConfigure = false
 ): WidgetValue[] | undefined {
   if (widgets === undefined) return undefined
   if (Array.isArray(widgets)) {
@@ -1134,7 +1140,9 @@ function positionalWidgetValues(
     const alias = `_extra_${index}`
     const name = Object.hasOwn(widgets, widget.name)
       ? widget.name
-      : overflowWidget(node, alias) === widget && Object.hasOwn(widgets, alias)
+      : !aliasesAfterConfigure &&
+          overflowWidget(node, alias) === widget &&
+          Object.hasOwn(widgets, alias)
         ? alias
         : widget.name
     const value = widgets[name]
@@ -1753,7 +1761,12 @@ export class LiveGraphApplier {
       ...info,
       widgets_values:
         docNode.widgetRecord === undefined
-          ? positionalWidgetValues(node, docNode.widgets, deferred)
+          ? positionalWidgetValues(
+              node,
+              docNode.widgets,
+              deferred,
+              selectors.size > 0
+            )
           : info.widgets_values
     })
     const mounted = mountedWidgetValues(

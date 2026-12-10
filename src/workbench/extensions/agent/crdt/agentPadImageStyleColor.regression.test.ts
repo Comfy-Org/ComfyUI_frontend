@@ -162,6 +162,49 @@ const CATALOG: WidgetCatalog = {
   }
 }
 
+/**
+ * PR #25351 review (ryan-di): a catalog that does not name a DynamicCombo's
+ * option children makes the host address them as `_extra_i` aliases, which are
+ * positions in the document's own layout, i.e. under the selected option.
+ */
+const MODE_CLASS = 'TestModeNode'
+
+const modeSpec: InputSpec = [
+  'COMFY_DYNAMICCOMBO_V3',
+  {
+    options: [
+      { key: 'first', inputs: { required: { a: ['INT', { default: 5 }] } } },
+      { key: 'second', inputs: { required: { b: ['INT', { default: 6 }] } } }
+    ]
+  }
+]
+
+class TestModeNode extends LGraphNode {
+  static override nodeData = {
+    name: MODE_CLASS,
+    inputs: {
+      mode: transformInputSpecV1ToV2(modeSpec, {
+        name: 'mode',
+        isOptional: false
+      })
+    }
+  } as unknown as LGraphNode['constructor']['nodeData']
+
+  constructor() {
+    super('Test Mode')
+    this.widgets = []
+    useLitegraphService().addNodeInput(
+      this,
+      transformInputSpecV1ToV2(modeSpec, { name: 'mode', isOptional: false })
+    )
+    this.serialize_widgets = true
+  }
+}
+
+const MODE_CATALOG: WidgetCatalog = {
+  types: { [MODE_CLASS]: { widget_order: ['mode'] } }
+}
+
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
@@ -191,15 +234,23 @@ function setWidget(nodeId: NodeId, widget: string, value: unknown) {
 }
 
 function addPadImage(nodeId: NodeId, widgetsValues: unknown[]): Op {
+  return addNode(CLASS, nodeId, widgetsValues)
+}
+
+function addNode(
+  classType: string,
+  nodeId: NodeId,
+  widgetsValues: unknown[]
+): Op {
   return {
     ...envelope('add'),
     op: 'add_node',
     node_id: nodeId,
-    class_type: CLASS,
+    class_type: classType,
     pos: [10, 10],
     node: {
       id: nodeId,
-      type: CLASS,
+      type: classType,
       pos: [10, 10],
       size: [300, 200],
       inputs: [],
@@ -210,19 +261,27 @@ function addPadImage(nodeId: NodeId, widgetsValues: unknown[]): Op {
 }
 
 function setup(initialStyle: string = MIRROR) {
-  const graph = new LGraph()
-  const node = withGraphIntentSource('load', () => {
-    const created = LiteGraph.createNode(CLASS)
-    if (!created) throw new Error(`${CLASS} not registered`)
-    graph.add(created)
-    return created
-  })
-  withGraphIntentSource('load', () => {
+  return setupFor(CLASS, CATALOG, (node) => {
     widgetOf(node, 'padding_type').value = PAD_BY
     widgetOf(node, 'padding_style').value = initialStyle
   })
+}
 
-  const host = mint(toWorkflowJson(structuredClone(graph.serialize())), CATALOG)
+function setupFor(
+  classType: string,
+  catalog: WidgetCatalog,
+  prepare: (node: LGraphNode) => void = () => {}
+) {
+  const graph = new LGraph()
+  const node = withGraphIntentSource('load', () => {
+    const created = LiteGraph.createNode(classType)
+    if (!created) throw new Error(`${classType} not registered`)
+    graph.add(created)
+    return created
+  })
+  withGraphIntentSource('load', () => prepare(node))
+
+  const host = mint(toWorkflowJson(structuredClone(graph.serialize())), catalog)
   const follower = new FollowerDoc()
   const projection = new AgentCrdtProjection(() => graph)
   let seq = 0
@@ -241,7 +300,7 @@ function setup(initialStyle: string = MIRROR) {
 
   const hostApplies = (ops: Op[]) => {
     const before = Y.encodeStateVector(host)
-    const { outcomes } = applyOps(host, ops, CATALOG)
+    const { outcomes } = applyOps(host, ops, catalog)
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(
       ops.map(() => 'applied')
     )
@@ -269,6 +328,7 @@ const FILL = '#ff8800'
 
 beforeEach(() => {
   LiteGraph.registerNodeType(CLASS, TestPadImageNode)
+  LiteGraph.registerNodeType(MODE_CLASS, TestModeNode)
 })
 
 describe('an Agent turn that sets Pad Image fill color (FRONT-5195)', () => {
@@ -341,5 +401,19 @@ describe('an Agent turn that sets Pad Image fill color (FRONT-5195)', () => {
     s.hostApplies([setWidget(id, 'padding_style.color', FILL)])
 
     expect(widgetOf(added, 'padding_style.color').value).toBe(FILL)
+  })
+})
+
+describe('add_node with an uncatalogued option child (PR #25351 review)', () => {
+  it('lands an _extra_i alias on the child of the selected option', () => {
+    const s = setupFor(MODE_CLASS, MODE_CATALOG)
+    const id = toNodeId(79)
+
+    s.hostApplies([addNode(MODE_CLASS, id, ['second', 71])])
+
+    const added = s.graph.getNodeById(id)!
+    expect(widgetNames(added)).toEqual(['mode', 'mode.b'])
+    expect(widgetOf(added, 'mode').value).toBe('second')
+    expect(widgetOf(added, 'mode.b').value).toBe(71)
   })
 })
