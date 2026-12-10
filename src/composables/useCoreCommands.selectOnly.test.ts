@@ -12,6 +12,7 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 const GRAPH_MUTATION_COMMANDS = [
   'Comfy.Canvas.ConvertSetGetNodesToNamedLinks',
+  'Comfy.Canvas.ConvertUseEverywhereToNamedLinks',
   'Comfy.Canvas.DeleteSelectedItems',
   'Comfy.Canvas.DeleteSelectedLinks',
   'Comfy.Canvas.HideSelectedLinks',

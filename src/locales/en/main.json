@@ -5813,6 +5813,21 @@
       "refused": "replacement link refused"
     }
   },
+  "useEverywhereConversion": {
+    "title": "Use Everywhere broadcasts",
+    "convertSelected": "Convert {count} Use Everywhere Broadcaster to Named Links | Convert {count} Use Everywhere Broadcasters to Named Links",
+    "convertAll": "Convert Use Everywhere Broadcasts to Named Links",
+    "converted": "Converted {count} Use Everywhere broadcaster to named links | Converted {count} Use Everywhere broadcasters to named links",
+    "leftUnchanged": "Left {count} Use Everywhere broadcaster unchanged: {reasons} | Left {count} Use Everywhere broadcasters unchanged: {reasons}",
+    "reasons": {
+      "inactive": "bypassed or muted",
+      "unrecorded": "never resolved by Use Everywhere in this graph",
+      "stale": "rewired since Use Everywhere last resolved it",
+      "subgraphBoundary": "sends across a subgraph boundary",
+      "unnamable": "source output cannot hold a name",
+      "refused": "replacement link refused"
+    }
+  },
   "rerouteConversion": {
     "title": "Reroute nodes",
     "convertSelected": "Convert to Link Reroute | Convert {count} Reroute Nodes to Link Reroutes",
