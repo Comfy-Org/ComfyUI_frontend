@@ -2,7 +2,7 @@
   <ComboboxRoot
     ref="comboboxRef"
     v-model:open="isOpen"
-    :model-value="selectedKeys"
+    v-model="selectedKeys"
     :multiple
     ignore-filter
     :reset-search-term-on-blur="false"
@@ -95,7 +95,7 @@
           :key="suggestionKey(suggestion, index)"
           :value="suggestionValue(suggestion, index)"
           :data-suggestion-index="index"
-          :aria-label="suggestionLabel(suggestion)"
+          :aria-label="multiple ? undefined : suggestionLabel(suggestion)"
           :class="
             cn(
               'cursor-pointer rounded-sm px-3 py-2 text-sm outline-none',
@@ -103,7 +103,7 @@
               multiple && 'flex items-center gap-2'
             )
           "
-          @select.prevent="onSelectSuggestion(suggestion)"
+          @select="onSelectSuggestion(suggestion, $event)"
         >
           <slot name="suggestion" :suggestion>
             {{ suggestionLabel(suggestion) }}
@@ -160,7 +160,6 @@ const {
   suggestions = [],
   optionLabel,
   optionKey,
-  selectedKeys,
   class: className,
   anchorClass,
   contentStyle
@@ -179,7 +178,6 @@ const {
   suggestions?: T[]
   optionLabel?: keyof T & string
   optionKey?: keyof T & string
-  selectedKeys?: string[]
   class?: HTMLAttributes['class']
   anchorClass?: HTMLAttributes['class']
   contentStyle?: StyleValue
@@ -191,18 +189,22 @@ const emit = defineEmits<{
 }>()
 
 const sizeConfig = computed(() => searchInputSizeConfig[size])
-const multiple = computed(() => selectedKeys !== undefined)
+const selectedKeys = defineModel<string[]>('selectedKeys')
+const multiple = computed(() => selectedKeys.value !== undefined)
 
 const modelValue = defineModel<string>({ required: true })
 
 const comboboxRef = useTemplateRef('comboboxRef')
 const inputRef = ref<InstanceType<typeof ComboboxInput> | null>(null)
 const isOpen = ref(false)
+let stayClosed = false
 const isComposing = ref(false)
 
 function focus({ keepClosed = false }: { keepClosed?: boolean } = {}) {
   inputRef.value?.$el?.focus()
-  if (keepClosed) isOpen.value = false
+  if (!keepClosed) return
+  isOpen.value = false
+  stayClosed = true
 }
 
 function open() {
@@ -241,9 +243,12 @@ function isInputFocused() {
   return document.activeElement === inputRef.value?.$el
 }
 
-function onSelectSuggestion(item: T) {
+function onSelectSuggestion(item: T, event: Event) {
+  if (!multiple.value) {
+    event.preventDefault()
+    isOpen.value = false
+  }
   if (updateModelOnSelect) modelValue.value = suggestionLabel(item)
-  if (!multiple.value) isOpen.value = false
   emit('select', item)
 }
 
@@ -264,12 +269,16 @@ function onEnterKey(e: KeyboardEvent) {
   }
 }
 
+watch(isOpen, (open) => {
+  if (open) stayClosed = false
+})
+
 watch(
   () => suggestions,
   async (items) => {
     isOpen.value =
       items.length > 0 &&
-      (!!modelValue.value || (openOnFocus && isInputFocused()))
+      (!!modelValue.value || (openOnFocus && !stayClosed && isInputFocused()))
     if (isOpen.value) {
       await nextTick()
       comboboxRef.value?.highlightFirstItem?.()

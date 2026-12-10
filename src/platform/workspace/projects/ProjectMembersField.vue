@@ -21,7 +21,8 @@
         open-on-focus
         :update-model-on-select="false"
         :disabled
-        @select="toggle"
+        @update:selected-keys="setPending"
+        @select="query = ''"
       >
         <template #leading>
           <div
@@ -188,13 +189,9 @@ const matches = computed(() => {
   )
 })
 
-function toggle(candidate: { id: string }) {
+function setPending(ids: string[] | undefined) {
   if (disabled) return
-  pendingIds.value = pendingIds.value.includes(candidate.id)
-    ? pendingIds.value.filter((id) => id !== candidate.id)
-    : [...pendingIds.value, candidate.id]
-  query.value = ''
-  search.value?.focus()
+  pendingIds.value = ids ?? []
 }
 
 function focusPicker() {
