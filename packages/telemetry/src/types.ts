@@ -760,6 +760,8 @@ export interface TemplateFilterMetadata {
 export interface UiButtonClickMetadata {
   button_id: string
   element_group: string
+  /** Set on a click that opens Platform: the same id rides the link as `correlation_id`, so Platform's arrival joins this click. */
+  correlation_id?: string
 }
 
 export type RunOnCloudHandoffAction =
@@ -845,6 +847,27 @@ export type RunOnCloudTelemetryEvent =
       readonly properties: {
         readonly action: RunOnCloudHandoffAction
         readonly reason: 'unsaved' | 'modified'
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_CLOSED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** The last screen the dialog showed before it closed; `consent` is the ask before the check. */
+        readonly state:
+          | 'consent'
+          | 'checking'
+          | 'ready'
+          | 'deploy_setup'
+          | 'missing_models'
+        /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
+        readonly outcome: 'done' | 'dismissed' | 'closed'
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED
+      readonly properties: {
+        readonly correlation_id: string
       }
     }
 
@@ -2624,6 +2647,8 @@ export const TelemetryEvents = {
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
+  RUN_ON_CLOUD_DIALOG_CLOSED: 'app:run_on_cloud_dialog_closed',
+  RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED: 'app:run_on_cloud_platform_tab_blocked',
 
   LOCAL_MCP_EXPOSED: 'app:local_mcp_exposed',
   LOCAL_MCP_OPENED: 'app:local_mcp_opened',

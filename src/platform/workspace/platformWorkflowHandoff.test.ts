@@ -231,6 +231,20 @@ describe('openPlatformWithWorkflow', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it("puts the click's hand-off id on the wizard link", () => {
+    openWorkflow()
+    const { wizard, close } = openedWindow()
+    const open = vi.spyOn(window, 'open').mockReturnValue(wizard)
+
+    openPlatformWithWorkflow('deploy-setup-card', 'journey-1')
+    close()
+    vi.advanceTimersByTime(1000)
+
+    expect(
+      new URL(String(open.mock.calls[0][0])).searchParams.get('correlation_id')
+    ).toBe('journey-1')
+  })
+
   it('opens the wizard from a local build through a blank tab that sends no referrer and keeps this tab as its opener, then hands it the open workflow', () => {
     vi.stubGlobal('__DISTRIBUTION__', 'localhost')
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
