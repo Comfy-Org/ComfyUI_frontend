@@ -194,6 +194,44 @@ describe('openCopiedWorkflow', () => {
     ])
   })
 
+  it('shows an error toast and keeps the success toast when switchTo throws before selecting the destination', async () => {
+    await loadProjects()
+    registerCopiedWorkflow()
+    vi.spyOn(useProjectSwitchStore(), 'switchTo').mockRejectedValueOnce(
+      new Error('Storage quota exceeded')
+    )
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(false)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ id: toastId, kind: 'success' }),
+      expect.objectContaining({
+        kind: 'error',
+        title: 'Storage quota exceeded'
+      })
+    ])
+  })
+
+  it('stays silent when switchTo throws an AbortError', async () => {
+    await loadProjects()
+    registerCopiedWorkflow()
+    vi.spyOn(useProjectSwitchStore(), 'switchTo').mockRejectedValueOnce(
+      new DOMException('Switch aborted', 'AbortError')
+    )
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(false)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ id: toastId, kind: 'success' })
+    ])
+  })
+
   it('opens a default-project copy by its userdata path', async () => {
     await loadProjects()
     useProjectsStore().select('proj-studio')
