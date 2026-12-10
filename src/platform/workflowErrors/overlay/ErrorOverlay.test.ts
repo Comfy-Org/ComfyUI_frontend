@@ -602,7 +602,7 @@ describe('ErrorOverlay', () => {
           type: 'missing_node',
           severity: 'missing',
           groupKey: 'missing_node',
-          displayTitle: 'Unsupported Node Packs',
+          displayTitle: 'Missing node packs',
           displayMessage: CLOUD_MISSING_NODES_MESSAGE,
           count: 1,
           priority: 1,

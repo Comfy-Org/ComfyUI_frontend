@@ -62,6 +62,9 @@ const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   canViewAutoTopUpMemberNotice: computed(() =>
     receiveServerFact('can_view_auto_top_up_member_notice', false)
   ),
+  canViewProjectsOwnerNotice: computed(() =>
+    receiveServerFact('can_view_projects_owner_notice', false)
+  ),
   autoTopUpEnabled: computed(() =>
     receiveServerFact('auto_top_up_enabled', false)
   ),
@@ -91,6 +94,10 @@ const capabilities = { ...defaults }
 
 export function canManageBillingFact(granted: boolean) {
   return computed(() => receiveServerFact('can_manage_billing', granted))
+}
+
+export function canOpenPlansFact(granted: boolean) {
+  return computed(() => receiveServerFact('can_open_plans', granted))
 }
 
 export function canManageAutoTopUpFact(granted: boolean) {

@@ -498,6 +498,7 @@ export class LGraph
     'groups',
     'links',
     'state',
+    'last_node_id',
     'reroutes',
     'floatingLinks',
     'id',
@@ -2927,6 +2928,12 @@ export class LGraph
         const nodesData = data.nodes
 
         copyUnhandledCanonicalFields(this, data)
+        const savedLastNodeId =
+          'last_node_id' in data
+            ? runtimeOptional(data.last_node_id)
+            : undefined
+        if (savedLastNodeId != null)
+          observeNodeId(this.state, toNodeId(savedLastNodeId))
 
         // Normalize cloned subgraph definitions before configuring them.
         const subgraphs = data.definitions?.subgraphs

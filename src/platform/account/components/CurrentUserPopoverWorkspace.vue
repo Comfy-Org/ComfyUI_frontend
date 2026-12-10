@@ -82,7 +82,10 @@
 
     <div v-if="!accountActionsOnly" class="flex items-center gap-2 px-4 py-2">
       <i class="icon-[lucide--coins] text-sm text-credit" />
-      <Skeleton v-if="isLoadingBalance" class="h-5 w-16" />
+      <Skeleton
+        v-if="isLoadingBalance || !hasResolvedCapabilities"
+        class="h-5 w-16"
+      />
       <span
         v-else-if="balanceMissingReason"
         class="text-base font-semibold text-muted-foreground"

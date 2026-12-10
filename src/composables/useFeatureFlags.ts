@@ -420,6 +420,21 @@ export function useFeatureFlags() {
       const cloudAssets = isCloud ? (remoteConfig().assets ?? true) : undefined
       return resolveFlag('assets', cloudAssets, false)
     },
+    get assetManagementEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_MANAGEMENT,
+        undefined
+      )
+    },
+    get assetFoldersEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_FOLDERS,
+        undefined
+      )
+    },
+    get assetSearchEnabled(): boolean {
+      return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
+    },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.AGENT_CRDT_DEBUG,
@@ -501,6 +516,9 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,
+      [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
+      [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
+      [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
       assets: flags.assetsEnabled
     }
 
