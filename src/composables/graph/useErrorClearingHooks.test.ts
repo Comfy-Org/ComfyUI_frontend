@@ -1792,6 +1792,55 @@ describe('realtime verification staleness guards', () => {
     expect(captureCanvasState.mock.calls.length > 0).toBe(announced)
   })
 
+  it('still surfaces missing models when saving a replacement throws', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('UNETLoader')
+    graph.add(node)
+    stubAppRootGraph(graph)
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: {
+        captureCanvasState: () => {
+          throw new Error('extension serialize failed')
+        }
+      }
+    })
+    vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
+      {
+        nodeId: String(node.id),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        isAssetSupported: false,
+        name: 'flux1-dev-bf16.safetensors',
+        isMissing: false,
+        rewrittenFrom: 'flux1-dev-fp8.safetensors',
+        replacedAutomatically: true
+      },
+      {
+        nodeId: String(node.id),
+        nodeType: 'UNETLoader',
+        widgetName: 'clip_name',
+        isAssetSupported: false,
+        name: 'absent.safetensors',
+        isMissing: true
+      }
+    ])
+    vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+
+    installErrorClearingHooks(graph)
+    node.mode = LGraphEventMode.ALWAYS
+    graph.onTrigger?.({
+      type: 'node:property:changed',
+      nodeId: node.id,
+      property: 'mode',
+      oldValue: LGraphEventMode.BYPASS,
+      newValue: LGraphEventMode.ALWAYS
+    })
+
+    expect(
+      useMissingModelStore().missingModelCandidates?.map((c) => c.name)
+    ).toEqual(['absent.safetensors'])
+  })
+
   it('skips adding verified media when node is deleted before verification resolved', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('LoadImage')
