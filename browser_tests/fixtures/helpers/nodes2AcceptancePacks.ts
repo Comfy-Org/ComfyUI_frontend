@@ -203,6 +203,10 @@ export function padRect(rect: ClientRect, pad: number): ClientRect {
   }
 }
 
+export async function nodeArea(comfyPage: ComfyPage, nodeId: NodeId) {
+  return padRect(await nodeScreenRect(comfyPage, nodeId), 4)
+}
+
 export async function redrawCanvas(comfyPage: ComfyPage) {
   await comfyPage.page.evaluate(() => window.app!.canvas.setDirty(true, true))
   await comfyPage.nextFrame()
@@ -239,7 +243,7 @@ const NODE_ERROR_OUTLINE_RED: Rgb = [196, 6, 6]
 
 /** Pixels of LiteGraph's error outline in the band just outside the node. */
 export async function errorOutlinePixels(comfyPage: ComfyPage, nodeId: NodeId) {
-  const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
+  const node = await nodeArea(comfyPage, nodeId)
   return (
     (await countColour(comfyPage, padRect(node, 16), NODE_ERROR_OUTLINE_RED)) -
     (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))

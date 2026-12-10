@@ -8,8 +8,7 @@ import {
   countColour,
   dispatchExecuted,
   inputImage,
-  nodeScreenRect,
-  padRect,
+  nodeArea,
   uploadSolidImage
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
@@ -63,7 +62,7 @@ export async function deliverComparerImages(
 export async function greyLabelPixels(comfyPage: ComfyPage, id: NodeId) {
   return countColour(
     comfyPage,
-    padRect(await nodeScreenRect(comfyPage, id), 4),
+    await nodeArea(comfyPage, id),
     REROUTE_LABEL_GREY,
     10
   )
