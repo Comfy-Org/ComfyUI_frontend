@@ -68,6 +68,15 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage({ message: 42 })).toBeUndefined()
   })
 
+  it('returns undefined when reading the message throws', () => {
+    const value = {
+      get message(): string {
+        throw new Error('message unavailable')
+      }
+    }
+    expect(getErrorMessage(value)).toBeUndefined()
+  })
+
   it('returns undefined for null, undefined, numbers, booleans', () => {
     expect(getErrorMessage(null)).toBeUndefined()
     expect(getErrorMessage(undefined)).toBeUndefined()

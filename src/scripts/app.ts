@@ -161,6 +161,7 @@ import type {
   ComfyExtension,
   ComfyWidgetConstructor,
   CustomComfyWidgetConstructor,
+  GraphToPromptOptions,
   LoadGraphDataOptions,
   NodeDefsFetch,
   QueuePromptOptions
@@ -169,7 +170,6 @@ import type { ExtensionManager } from '@/types/extensionTypes'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
-import type { GraphToPromptOptions } from '@/utils/executionUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 import {
   getCnrIdFromProperties,
@@ -1921,7 +1921,7 @@ export class ComfyApp implements IComfyApp {
 
   async graphToPrompt(
     graph = this.rootGraph,
-    options: Pick<GraphToPromptOptions, 'onVirtualNodeFailure'> = {}
+    options: GraphToPromptOptions = {}
   ) {
     return graphToPrompt(graph, {
       ...options,

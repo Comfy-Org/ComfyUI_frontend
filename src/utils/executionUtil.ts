@@ -11,28 +11,11 @@ import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { GraphToPromptOptions } from '@/types/comfy'
 
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
-
-/** The virtual node whose `applyToGraph` did not complete. */
-export interface FailedVirtualNode {
-  id: NodeId | ExecutionId
-  type: string
-}
-
-/** Options for {@link graphToPrompt}. */
-export interface GraphToPromptOptions {
-  /** Sort the serialized nodes by execution order. */
-  sortNodes?: boolean
-  /**
-   * Called when a virtual node's `applyToGraph` throws; the error still
-   * propagates unchanged.
-   */
-  onVirtualNodeFailure?: (node: FailedVirtualNode) => void
-}
 
 type ExportedWidgetValueWrapper = {
   __type__?: unknown
@@ -70,12 +53,13 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
  * @note Node widgets are updated before serialization to prepare queueing.
  *
  * @param graph The graph to convert.
- * @param options See {@link GraphToPromptOptions}.
+ * @param options See {@link GraphToPromptOptions}; `sortNodes` sorts the
+ * workflow's nodes by id.
  * @returns The workflow and node links
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: GraphToPromptOptions = {}
+  options: GraphToPromptOptions & { sortNodes?: boolean } = {}
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false, onVirtualNodeFailure } = options
 

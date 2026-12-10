@@ -68,7 +68,11 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
+import type {
+  ComfyApp,
+  FailedVirtualNode,
+  QueuePromptOptions
+} from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
@@ -76,18 +80,17 @@ import {
   getExecutionIdByNode,
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
-import type { FailedVirtualNode } from '@/utils/executionUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 interface PromptBuild {
-  runErrorKey: string | null
-  startTime: number
-  intent: WorkflowExecutionIntent
-  failedVirtualNode?: FailedVirtualNode
-  shownInOverlay: boolean
+  readonly graph: LGraph
+  readonly runErrorKey: string | null
+  readonly startTime: number
+  readonly intent: WorkflowExecutionIntent
+  failure?: { node: FailedVirtualNode; graphLoadGeneration: number }
 }
 
-function queueHookFailure(
+function virtualNodeFailure(
   node: FailedVirtualNode,
   error?: unknown
 ): Record<string, NodeError> {
@@ -96,7 +99,7 @@ function queueHookFailure(
     [String(node.id)]: {
       class_type: node.type,
       dependent_outputs: [],
-      errors: [{ type: 'queue_hook_failed', message, details: message }]
+      errors: [{ type: 'virtual_node_failed', message, details: message }]
     }
   }
 }
@@ -112,13 +115,21 @@ function recordPromptBuildFailure(
     failureReason: 'prompt_build_failed',
     ...build.intent
   })
-  build.shownInOverlay =
-    !!build.failedVirtualNode &&
+  return (
+    !!build.failure &&
+    !failedBeforeGraphReload(build) &&
     useExecutionErrorStore().surfaceNodeErrors(
-      queueHookFailure(build.failedVirtualNode, error),
+      virtualNodeFailure(build.failure.node, error),
       build.runErrorKey
     )
-  return build.shownInOverlay
+  )
+}
+
+function failedBeforeGraphReload({ graph, failure }: PromptBuild): boolean {
+  return (
+    !!failure &&
+    hasQueueingGraphReloadedInPlace(graph, failure.graphLoadGeneration)
+  )
 }
 
 function ordinaryRunWithoutChat(
@@ -472,19 +483,23 @@ export class QueueSubmission {
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
           const promptBuild: PromptBuild = {
+            graph: queueingGraph,
             runErrorKey: queuedRunErrorKey,
             startTime,
-            intent: workflowExecutionIntent,
-            shownInOverlay: false
+            intent: workflowExecutionIntent
           }
+          let rejectionShownInOverlay: boolean | undefined
           const p = await this.app
             .graphToPrompt(queueingGraph, {
               onVirtualNodeFailure(node) {
-                promptBuild.failedVirtualNode = node
+                promptBuild.failure = {
+                  node,
+                  graphLoadGeneration: getGraphLoadGeneration(queueingGraph)
+                }
               }
             })
             .catch((error: unknown) => {
-              const shownInOverlay = recordPromptBuildFailure(
+              rejectionShownInOverlay = recordPromptBuildFailure(
                 promptBuild,
                 error
               )
@@ -494,10 +509,15 @@ export class QueueSubmission {
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false
               })
-              if (shownInOverlay) return undefined
+              if (
+                rejectionShownInOverlay ||
+                failedBeforeGraphReload(promptBuild)
+              )
+                return undefined
               throw error
             })
           if (
+            !rejectionShownInOverlay &&
             hasQueueingGraphReloadedInPlace(
               queueingGraph,
               queueingGraphGeneration
@@ -508,8 +528,7 @@ export class QueueSubmission {
           }
           if (!p) {
             const shownInOverlay =
-              promptBuild.shownInOverlay ||
-              recordPromptBuildFailure(promptBuild)
+              rejectionShownInOverlay ?? recordPromptBuildFailure(promptBuild)
             if (!shownInOverlay)
               useToast().error(t('toastMessages.failedToQueue'))
             queueResultOverride = false

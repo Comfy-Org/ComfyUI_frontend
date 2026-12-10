@@ -4,6 +4,7 @@ import type { WidgetAugmentation } from '@/platform/extensions/widgetAugmentatio
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import type {
+  ExecutionId,
   LGraph,
   LGraphCanvas,
   LGraphNode,
@@ -26,7 +27,6 @@ import type {
   ProgressWsMessage
 } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
-import type { GraphToPromptOptions } from '@/utils/executionUtil'
 import type {
   DroppedFileKind,
   WorkflowOpenSource,
@@ -46,7 +46,7 @@ import type {
   NodeExecutionId,
   NodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
 import type {
   BottomPanelExtension,
@@ -87,6 +87,21 @@ export interface QueuePromptOptions {
     prepare: (output: ComfyApiWorkflow) => ComfyApiWorkflow | undefined
     settle: (outcome: 'accepted' | 'rejected' | 'unknown') => void
   }
+}
+
+/** The virtual node whose `applyToGraph` did not complete. */
+export interface FailedVirtualNode {
+  id: NodeId | ExecutionId
+  type: string
+}
+
+/** Optional inputs to {@link ComfyApp.graphToPrompt}. */
+export interface GraphToPromptOptions {
+  /**
+   * Called when a virtual node's `applyToGraph` throws; the error still
+   * propagates unchanged.
+   */
+  onVirtualNodeFailure?: (node: FailedVirtualNode) => void
 }
 
 export interface LoadGraphDataOptions {
@@ -209,7 +224,7 @@ export interface ComfyApp {
   }): Promise<MissingModelPipelineResult>
   graphToPrompt(
     graph?: LGraph,
-    options?: Pick<GraphToPromptOptions, 'onVirtualNodeFailure'>
+    options?: GraphToPromptOptions
   ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }>
   queuePrompt(
     number: number,

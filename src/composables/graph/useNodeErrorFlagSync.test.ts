@@ -113,7 +113,7 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
       [String(nodeA.id)]: {
         errors: [
           {
-            type: 'queue_hook_failed',
+            type: 'virtual_node_failed',
             message: 'Preset missing',
             details: 'Preset missing'
           }

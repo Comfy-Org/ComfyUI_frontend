@@ -67,7 +67,11 @@ import type { useWorkflowValidation } from '@/platform/workflow/validation/compo
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
+import {
+  beginGraphLoad,
+  endGraphLoad,
+  isGraphLoading
+} from '@/core/graph/graphLoadState'
 import {
   createTestCanvas,
   createMockCanvasRenderingContext2D,
@@ -3445,11 +3449,11 @@ describe('ComfyApp', () => {
         return vi.spyOn(api, 'queuePrompt')
       }
 
-      function hookFailure(classType: string, message: string) {
+      function virtualNodeFailure(classType: string, message: string) {
         return {
           class_type: classType,
           dependent_outputs: [],
-          errors: [{ type: 'queue_hook_failed', message, details: message }]
+          errors: [{ type: 'virtual_node_failed', message, details: message }]
         }
       }
 
@@ -3496,16 +3500,90 @@ describe('ComfyApp', () => {
         const post = queueThrough(graph)
         useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
           true
+        const trackExecutionOutcome = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackExecutionOutcome })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
 
         await expect(app.queuePrompt(0)).resolves.toBe(false)
 
         expect(post).not.toHaveBeenCalled()
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
-          [String(node.id)]: hookFailure('PresetText|pysssss', thrown.message)
+          [String(node.id)]: virtualNodeFailure(
+            'PresetText|pysssss',
+            thrown.message
+          )
         })
         expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+        expect(useToast().toasts).toEqual([])
+        expect(reportError).toHaveBeenCalledWith(
+          thrown,
+          expect.objectContaining({ errorType: 'error_building_prompt' })
+        )
+        expect(trackExecutionOutcome).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ failureReason: 'prompt_build_failed' })
+        )
         await nextTick()
         expect(node.has_errors).toBe(true)
+      })
+
+      it('reports a failure shown in the errors overlay once when its graph is reloaded in place during the build', async () => {
+        const graph = new LGraph()
+        addPresetText(graph, new Error('missing preset'))
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          beginGraphLoad(graph)
+          endGraphLoad(graph)
+          return await Reflect.apply(original, app, args)
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+        expect(useToast().toasts).toEqual([])
+      })
+
+      it('reports the workflow change instead of marking a node that failed before its graph was reloaded in place', async () => {
+        const graph = new LGraph()
+        const node = addPresetText(graph, new Error('missing preset'))
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          try {
+            return await Reflect.apply(original, app, args)
+          } catch (error) {
+            beginGraphLoad(graph)
+            graph.remove(node)
+            endGraphLoad(graph)
+            throw error
+          }
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(true)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(false)
+        expect(useToast().toasts).toEqual([
+          expect.objectContaining({
+            kind: 'warning',
+            title: t('toastMessages.batchStoppedOnWorkflowChange', {
+              queued: 0,
+              requested: 1
+            })
+          })
+        ])
       })
 
       it('marks a core primitive whose target widget throws and rejects with the same error', async () => {
@@ -3533,16 +3611,23 @@ describe('ComfyApp', () => {
 
         expect(post).not.toHaveBeenCalled()
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
-          [String(primitive.id)]: hookFailure('PrimitiveNode', thrown.message)
+          [String(primitive.id)]: virtualNodeFailure(
+            'PrimitiveNode',
+            thrown.message
+          )
         })
       })
 
       it.for([
-        { errorsTab: true, reportedIn: 'the errors overlay' },
-        { errorsTab: false, reportedIn: 'a toast' }
+        { errorsTab: true, reportedIn: 'the errors overlay', toasts: [] },
+        {
+          errorsTab: false,
+          reportedIn: 'a toast',
+          toasts: [failedToQueueToast()]
+        }
       ])(
         'marks the node without a message, stops the queue and reports it in $reportedIn when an extension wrapper swallows the error, as Use Everywhere does while queueing',
-        async ({ errorsTab }) => {
+        async ({ errorsTab, toasts }) => {
           const graph = new LGraph()
           const node = addPresetText(graph, new Error('swallowed'))
           const post = queueThrough(graph)
@@ -3555,18 +3640,24 @@ describe('ComfyApp', () => {
 
           expect(post).not.toHaveBeenCalled()
           expect(useExecutionErrorStore().lastNodeErrors).toEqual({
-            [String(node.id)]: hookFailure('PresetText|pysssss', '')
+            [String(node.id)]: virtualNodeFailure('PresetText|pysssss', '')
           })
           expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(errorsTab)
-          expect(useToast().toasts).toEqual(
-            errorsTab ? [] : [failedToQueueToast()]
-          )
+          expect(useToast().toasts).toEqual(toasts)
         }
       )
 
       it.for([
         { kind: 'an object without a prototype', thrown: Object.create(null) },
-        { kind: 'a plain object', thrown: { code: 'E_PRESET' } }
+        { kind: 'a plain object', thrown: { code: 'E_PRESET' } },
+        {
+          kind: 'an object whose message getter throws',
+          thrown: {
+            get message(): string {
+              throw new Error('message unavailable')
+            }
+          }
+        }
       ])(
         'rejects with $kind thrown by a pack and marks the node without a message',
         async ({ thrown }) => {
@@ -3577,7 +3668,7 @@ describe('ComfyApp', () => {
           await expect(app.queuePrompt(0)).rejects.toBe(thrown)
 
           expect(useExecutionErrorStore().lastNodeErrors).toEqual({
-            [String(node.id)]: hookFailure('PresetText|pysssss', '')
+            [String(node.id)]: virtualNodeFailure('PresetText|pysssss', '')
           })
         }
       )
@@ -3608,7 +3699,10 @@ describe('ComfyApp', () => {
         await expect(app.queuePrompt(0)).rejects.toBe(thrown)
 
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
-          [String(node.id)]: hookFailure('PresetText|pysssss', thrown.message)
+          [String(node.id)]: virtualNodeFailure(
+            'PresetText|pysssss',
+            thrown.message
+          )
         })
         expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(false)
       })
@@ -3625,7 +3719,7 @@ describe('ComfyApp', () => {
         await expect(app.queuePrompt(0)).rejects.toBe(thrown)
 
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
-          [`${host.id}:${inner.id}`]: hookFailure(
+          [`${host.id}:${inner.id}`]: virtualNodeFailure(
             'PresetText|pysssss',
             thrown.message
           )
@@ -3654,7 +3748,10 @@ describe('ComfyApp', () => {
         await expect(app.queuePrompt(0)).rejects.toBe(thrown)
 
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
-          [String(second.id)]: hookFailure('PresetText|pysssss', thrown.message)
+          [String(second.id)]: virtualNodeFailure(
+            'PresetText|pysssss',
+            thrown.message
+          )
         })
       })
 
@@ -3694,7 +3791,9 @@ describe('ComfyApp', () => {
           true
         const store = useExecutionErrorStore()
         const original = app.graphToPrompt
-        const otherWorkflowErrors = { '9': hookFailure('Other', 'older error') }
+        const otherWorkflowErrors = {
+          '9': virtualNodeFailure('Other', 'older error')
+        }
         Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
           store.setActiveGraph('33333333-3333-4333-8333-333333333333')
           store.recordNodeErrors(otherWorkflowErrors)
