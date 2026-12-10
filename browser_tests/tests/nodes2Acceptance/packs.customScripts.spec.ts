@@ -1,9 +1,7 @@
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   MAGENTA,
   PACK_RENDERERS,
@@ -12,6 +10,7 @@ import {
   addPackNode,
   countColour,
   dispatchExecuted,
+  errorOutlinePixels,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   nodeScreenRect,
@@ -31,7 +30,6 @@ import {
 const MATH_EXPRESSION = 'MathExpression|pysssss'
 const MISSING_PRESET_MESSAGE = `Preset text '${MISSING_PRESET}' not found. Please fix this and queue again.`
 const PREPARE_FAILED = 'failed while the workflow was being prepared'
-const NODE_ERROR_OUTLINE_RED = [196, 6, 6] as const
 const DODGER_BLUE = [30, 144, 255] as const
 const MATH_RESULT = 987654321
 
@@ -130,59 +128,47 @@ for (const renderer of PACK_RENDERERS) {
         )
         const { presetId, encodeId } =
           await addPresetTextWithMissingPreset(comfyPage)
-        async function nodeArea(nodeId: NodeId) {
-          return padRect(await nodeScreenRect(comfyPage, nodeId), 4)
+        async function presetRed() {
+          const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
+          return countColour(comfyPage, area, RED)
         }
-        async function ringPixels(nodeId: NodeId) {
-          const node = await nodeArea(nodeId)
-          return (
-            (await countColour(
-              comfyPage,
-              padRect(node, 16),
-              NODE_ERROR_OUTLINE_RED
-            )) - (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))
-          )
-        }
-        const ringBefore = await ringPixels(presetId)
-        const redBefore = await countColour(
-          comfyPage,
-          await nodeArea(presetId),
-          RED
-        )
+        const ringBefore = await errorOutlinePixels(comfyPage, presetId)
+        const redBefore = await presetRed()
 
         const errorsPanel = await queueAndOpenErrors(comfyPage)
         await expect(
           errorsPanel,
           'the Errors panel lists the failed Preset Text'
         ).toContainText(PREPARE_FAILED)
-        await new PropertiesPanel(comfyPage.page).close()
+        await comfyPage.menu.propertiesPanel.close()
 
         if (comfyPage.isVueNodes) {
           await expect(
-            comfyPage.vueNodes.getNodeLocator(String(presetId))
+            comfyPage.vueNodes.getNodeLocator(presetId)
           ).toHaveAttribute('data-error', 'error')
           await expect(
-            comfyPage.vueNodes.getNodeLocator(String(encodeId))
+            comfyPage.vueNodes.getNodeLocator(encodeId)
           ).not.toHaveAttribute('data-error', 'error')
           return
         }
         expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
         await expect
-          .poll(async () => (await ringPixels(presetId)) - ringBefore, {
-            message: 'error ring around the Preset Text node'
-          })
+          .poll(
+            async () =>
+              (await errorOutlinePixels(comfyPage, presetId)) - ringBefore,
+            {
+              message: 'error ring around the Preset Text node'
+            }
+          )
           .toBeGreaterThan(2_000)
         expect(
-          await ringPixels(encodeId),
+          await errorOutlinePixels(comfyPage, encodeId),
           'no error ring around the CLIP Text Encode node without an error'
         ).toBeLessThan(200)
         await expect
-          .poll(
-            async () =>
-              (await countColour(comfyPage, await nodeArea(presetId), RED)) -
-              redBefore,
-            { message: "the pack's red mark on the Preset Text node" }
-          )
+          .poll(async () => (await presetRed()) - redBefore, {
+            message: "the pack's red mark on the Preset Text node"
+          })
           .toBeGreaterThan(2_400)
       })
 
