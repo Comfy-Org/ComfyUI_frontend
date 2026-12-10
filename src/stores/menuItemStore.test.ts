@@ -277,4 +277,27 @@ describe('menuItemStore', () => {
       setSelectedProjectId(undefined)
     }
   })
+
+  it('keeps separators visible when projects are unavailable even next to hidden items or empty groups', () => {
+    const menuItemStore = useMenuItemStore()
+    menuItemStore.registerMenuGroup(
+      [],
+      [{ key: 'hidden', label: 'Hidden', visible: false, command: () => {} }]
+    )
+    menuItemStore.registerMenuGroup(
+      [],
+      [{ key: 'shown', label: 'Shown', command: () => {} }]
+    )
+    menuItemStore.registerMenuGroup([], [])
+
+    const separators = menuItemStore.menuItems.filter((item) => item.separator)
+    expect(separators).toHaveLength(2)
+    for (const separator of separators) {
+      const visible =
+        typeof separator.visible === 'function'
+          ? separator.visible()
+          : separator.visible
+      expect(visible).toBe(true)
+    }
+  })
 })

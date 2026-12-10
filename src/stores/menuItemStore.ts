@@ -10,6 +10,7 @@ import type { ComfyExtension } from '@/types/comfy'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 const SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS = new Set([
@@ -99,7 +100,9 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     if (currentLevel.length > 0) {
       const separator: AppMenuItem = {
         separator: true,
-        visible: () => isSeparatorVisible(currentLevel, separator)
+        visible: () =>
+          !useProjectsStore().available ||
+          isSeparatorVisible(currentLevel, separator)
       }
       currentLevel.push(separator)
     }
