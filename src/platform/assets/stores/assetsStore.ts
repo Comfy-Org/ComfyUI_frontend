@@ -55,11 +55,12 @@ import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
-const withoutImageCompareCopies = (assets: readonly AssetItem[]) =>
-  assets.filter(
+function withoutImageCompareCopies(assets: readonly AssetItem[]): AssetItem[] {
+  return assets.filter(
     (asset) =>
       !asset.tags.includes('temp') || !asset.name.startsWith('comfy.compare.')
   )
+}
 
 /**
  * Fetch input files from the internal API (OSS version)
