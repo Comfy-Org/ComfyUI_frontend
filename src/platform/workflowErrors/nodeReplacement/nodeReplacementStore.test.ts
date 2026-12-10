@@ -410,7 +410,18 @@ describe('useNodeReplacementStore', () => {
 
   describe('getMissingNodePack', () => {
     beforeEach(() => {
-      store.replacements = { mxSlider: [compatibility] }
+      store.replacements = {
+        mxSlider: [compatibility],
+        OldNode: [
+          {
+            ...compatibility,
+            old_node_id: 'OldNode',
+            new_node_id: 'NewNode',
+            old_pack: 'old-pack',
+            kind: 'deprecated'
+          }
+        ]
+      }
     })
 
     it.for([
@@ -425,6 +436,12 @@ describe('useNodeReplacementStore', () => {
         type: 'mxSlider',
         savedPack: 'comfyui-mxtoolkit',
         expected: 'comfyui-mxtoolkit'
+      },
+      {
+        name: 'the new node of a deprecated entry needs the pack it was saved from',
+        type: 'NewNode',
+        savedPack: 'new-pack',
+        expected: 'new-pack'
       }
     ])('$name', ({ type, savedPack, expected }) => {
       expect(store.getMissingNodePack(type, savedPack)).toBe(expected)
