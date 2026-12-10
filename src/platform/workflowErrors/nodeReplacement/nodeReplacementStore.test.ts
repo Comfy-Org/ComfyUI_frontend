@@ -1,5 +1,10 @@
 import type { NodeReplacement, NodeReplacementResponse } from './types'
 
+import type {
+  ComfyInputsSpec,
+  ComfyNodeDef as ComfyNodeDefV1,
+  InputSpec as InputSpecV1
+} from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
@@ -15,10 +20,13 @@ import { computed } from 'vue'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { addToComboValues } from '@/utils/litegraphUtil'
 import { fetchNodeReplacements } from './nodeReplacementService'
 import { useNodeReplacementStore } from './nodeReplacementStore'
 
@@ -438,6 +446,24 @@ function sliderDef(
   })
 }
 
+type RequiredInputs = NonNullable<ComfyInputsSpec['required']>
+
+function dynamicCombo(files: string[], max: number): InputSpecV1 {
+  return [
+    'COMFY_DYNAMICCOMBO_V3',
+    {
+      options: [
+        {
+          key: 'file',
+          inputs: {
+            required: { file: [files], strength: ['FLOAT', { max }] }
+          }
+        }
+      ]
+    }
+  ]
+}
+
 function compatTarget(options = {}) {
   return sliderDef(
     'mxSlider (Compat)',
@@ -487,6 +513,66 @@ function createPackSwapStore(
   const store = createStore()
   store.replacements = replacements
   return store
+}
+
+function loaderDef(
+  name: string,
+  python_module: string,
+  input: ComfyInputsSpec
+): ComfyNodeDefV1 {
+  return {
+    name,
+    display_name: name,
+    description: '',
+    category: 'loaders',
+    python_module,
+    input,
+    output: ['IMAGE'],
+    output_is_list: [false],
+    output_name: ['IMAGE'],
+    output_node: false
+  }
+}
+
+function loaderDefs(
+  source: ComfyInputsSpec,
+  target: ComfyInputsSpec = structuredClone(source)
+) {
+  return [
+    loaderDef('VideoLoader', 'custom_nodes.video-pack', source),
+    loaderDef(
+      'VideoLoader (Compat)',
+      'custom_nodes.ComfyCompatibilityNodes',
+      target
+    )
+  ]
+}
+
+function installLoaderSwapFixture(
+  source: ComfyInputsSpec,
+  target?: ComfyInputsSpec
+) {
+  const [sourceDef, targetDef] = loaderDefs(source, target).map(
+    (definition) => new ComfyNodeDefImpl(definition)
+  )
+  return installPackSwapFixture({ source: sourceDef, target: targetDef })
+}
+
+async function registerNodeDefs(definitions: ComfyNodeDefV1[]) {
+  for (const definition of definitions) {
+    await useLitegraphService().registerNodeDef(definition.name, definition)
+    onTestFinished(() => {
+      delete LiteGraph.registered_node_types[definition.name]
+    })
+  }
+  useNodeDefStore().updateNodeDefs(definitions)
+}
+
+const loaderSwap: NodeReplacement = {
+  ...compatibility,
+  old_node_id: 'VideoLoader',
+  new_node_id: 'VideoLoader (Compat)',
+  old_pack: 'video-pack'
 }
 
 describe('pack swaps', () => {
@@ -552,41 +638,100 @@ describe('pack swaps', () => {
 
   it('keeps the offer when a reload refreshes a file list', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-    const loaderDef = (name: string, python_module: string, files: string[]) =>
-      new ComfyNodeDefImpl({
-        name,
-        display_name: name,
-        description: '',
-        category: 'loaders',
-        python_module,
-        input: { required: { video: [files] } },
-        output: ['IMAGE'],
-        output_is_list: [false],
-        output_name: ['IMAGE'],
-        output_node: false
-      })
-    const definitions = (files: string[]) => [
-      loaderDef('VideoLoader', 'custom_nodes.video-pack', files),
-      loaderDef(
-        'VideoLoader (Compat)',
-        'custom_nodes.ComfyCompatibilityNodes',
-        files
-      )
-    ]
-    const entry: NodeReplacement = {
-      ...compatibility,
-      old_node_id: 'VideoLoader',
-      new_node_id: 'VideoLoader (Compat)',
-      old_pack: 'video-pack'
-    }
-    const store = createPackSwapStore({ VideoLoader: [entry] })
-    const [source, target] = definitions(['a.mp4'])
-    const node = installPackSwapFixture({ source, target })
+    const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
+    const node = installLoaderSwapFixture({
+      required: { video: [['a.mp4']] }
+    })
 
     LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
-    useNodeDefStore().updateNodeDefs(definitions(['a.mp4', 'b.mp4']))
+    useNodeDefStore().updateNodeDefs(
+      loaderDefs({ required: { video: [['a.mp4', 'b.mp4']] } })
+    )
 
-    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(entry)
+    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(
+      loaderSwap
+    )
+  })
+
+  it.for<{
+    differing: string
+    source: RequiredInputs
+    target: RequiredInputs
+    expected: NodeReplacement | null
+  }>([
+    {
+      differing: 'a combo’s files',
+      source: { file: [['a.mp4'], { default: 'a.mp4' }] },
+      target: { file: [['a.mp4', 'b.mp4'], { default: 'a.mp4' }] },
+      expected: loaderSwap
+    },
+    {
+      differing: 'the options of a COMBO-typed input',
+      source: { file: ['COMBO', { options: ['a.mp4'] }] },
+      target: { file: ['COMBO', { options: ['b.mp4'] }] },
+      expected: loaderSwap
+    },
+    {
+      differing: 'a combo’s files inside a dynamic combo',
+      source: { mode: dynamicCombo(['a.mp4'], 10) },
+      target: { mode: dynamicCombo(['b.mp4'], 10) },
+      expected: loaderSwap
+    },
+    {
+      differing: 'a default a pack set at runtime',
+      source: {
+        file: [['a.mp4'], { default: 'b.mp4' }],
+        value: ['FLOAT', { default: 2 }]
+      },
+      target: { file: [['a.mp4'], { default: 'a.mp4' }], value: ['FLOAT'] },
+      expected: loaderSwap
+    },
+    {
+      differing: 'whether a combo uploads',
+      source: { file: [['a.mp4'], { video_upload: true }] },
+      target: { file: [['a.mp4'], {}] },
+      expected: null
+    },
+    {
+      differing: 'a number’s range inside a dynamic combo',
+      source: { mode: dynamicCombo(['a.mp4'], 10) },
+      target: { mode: dynamicCombo(['a.mp4'], 5) },
+      expected: null
+    }
+  ])(
+    'compares the installed and compatible inputs apart from combo files and defaults: $differing',
+    ({ source, target, expected }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
+      const node = installLoaderSwapFixture(
+        { required: source },
+        { required: target }
+      )
+
+      expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(
+        expected
+      )
+    }
+  )
+
+  it('keeps the offer when a file is uploaded into the node’s optional combo', async () => {
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    await registerNodeDefs(loaderDefs({ optional: { video: [['a.mp4'], {}] } }))
+    const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
+    const node = LiteGraph.createNode('VideoLoader')
+    assert(node, 'VideoLoader was not created')
+    new LGraph().add(node)
+    const video = node.widgets?.find((widget) => widget.name === 'video')
+    assert(video && isComboWidget(video), 'VideoLoader has no video combo')
+    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(
+      loaderSwap
+    )
+
+    addToComboValues(video, 'uploaded.mp4')
+
+    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(
+      loaderSwap
+    )
   })
 
   it('offers no compatible replacement on the classic canvas, but still offers the original back', () => {
