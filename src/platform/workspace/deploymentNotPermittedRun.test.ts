@@ -1,12 +1,15 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick } from 'vue'
+import { nextTick } from 'vue'
 
 import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useAppMode } from '@/composables/useAppMode'
-import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  currentProjectId,
+  setSelectedProjectId
+} from '@/platform/remote/ingest/selectedProject'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
@@ -20,7 +23,6 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
-vi.mock(import('@/composables/useAppMode'))
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -70,22 +72,14 @@ describe('handledDeploymentNotPermitted', () => {
   beforeEach(() => {
     setSelectedProjectId(undefined)
     distribution.isCloud = true
-    vi.mocked(useCurrentUser).mockReturnValue({
-      isApiKeyLogin: computed(() => false)
-    } as ReturnType<typeof useCurrentUser>)
-    vi.mocked(useAppMode).mockReturnValue({
-      isAppMode: computed(() => false)
-    } as ReturnType<typeof useAppMode>)
     Object.assign(useTeamWorkspaceStore(), {
       workspaceId: 'ws-1',
       activeWorkspaceId: 'ws-1'
     })
-    vi.mocked(workspaceApi.listDeployments)
-      .mockReset()
-      .mockResolvedValue({
-        builds_visible: true,
-        items: []
-      } satisfies WorkspaceDeploymentList)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+      builds_visible: true,
+      items: []
+    } satisfies WorkspaceDeploymentList)
   })
 
   it('ignores the refusal when Projects is off', () => {
@@ -93,7 +87,7 @@ describe('handledDeploymentNotPermitted', () => {
       details: 'deployment_not_permitted',
       target: 'shared_cloud'
     })
-    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(workspaceApi.listDeployments).not.toHaveBeenCalled()
   })
 
@@ -127,7 +121,7 @@ describe('handledDeploymentNotPermitted', () => {
       details: 'deployment_not_permitted',
       deployment_id: 'dep-other'
     })
-    expect(handledDeploymentNotPermitted(error)).toBe(true)
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
     expect(store.noPickReason).toBe('needsPick')
     expect(store.switcherOpenAsks).toBe(asksBefore + 1)
     expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(2)
@@ -162,7 +156,7 @@ describe('handledDeploymentNotPermitted', () => {
       details: 'deployment_not_permitted',
       target: 'shared_cloud'
     })
-    expect(handledDeploymentNotPermitted(error)).toBe(true)
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
     expect(store.sharedCloudAllowed).toBe(false)
     expect(listSpy).toHaveBeenCalledTimes(2)
 
@@ -176,9 +170,9 @@ describe('handledDeploymentNotPermitted', () => {
   })
 
   it('still marks pick needed and refreshes in App mode, but returns false so the default error path runs', async () => {
-    vi.mocked(useAppMode).mockReturnValue({
-      isAppMode: computed(() => true)
-    } as ReturnType<typeof useAppMode>)
+    useWorkflowStore().activeWorkflow = fromPartial<
+      NonNullable<ReturnType<typeof useWorkflowStore>['activeWorkflow']>
+    >({ activeMode: 'app' })
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     await useProjectsStore().load()
     useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
@@ -193,7 +187,7 @@ describe('handledDeploymentNotPermitted', () => {
       details: 'deployment_not_permitted',
       target: 'shared_cloud'
     })
-    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(store.noPickReason).toBe('noTargets')
     expect(store.sharedCloudAllowed).toBe(false)
     expect(store.switcherOpenAsks).toBe(asksBefore)
@@ -219,7 +213,7 @@ describe('handledDeploymentNotPermitted', () => {
       details: 'deployment_not_permitted',
       target: 'shared_cloud'
     })
-    expect(handledDeploymentNotPermitted(error)).toBe(true)
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(true)
     await vi.waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
     expect(store.sharedCloudAllowed).toBe(false)
 
@@ -241,7 +235,7 @@ describe('handledDeploymentNotPermitted', () => {
       details: 'deployment_not_permitted',
       target: 'shared_cloud'
     })
-    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(store.noPickReason).toBeNull()
   })
 
@@ -259,7 +253,7 @@ describe('handledDeploymentNotPermitted', () => {
       details: 'deployment_not_permitted',
       deployment_id: 'dep-stale'
     })
-    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
     expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(1)
   })
 
@@ -277,6 +271,26 @@ describe('handledDeploymentNotPermitted', () => {
       details: 'deployment_not_permitted',
       target: 'shared_cloud'
     })
-    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(handledDeploymentNotPermitted(error, currentProjectId())).toBe(false)
+  })
+
+  it('ignores a refusal whose submitted project is no longer selected (4868113393)', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error, undefined)).toBe(false)
+    expect(store.noPickReason).toBeNull()
+    expect(store.sharedCloudAllowed).toBe(true)
+    expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(1)
   })
 })

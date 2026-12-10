@@ -346,6 +346,7 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
     expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
 
+    vi.mocked(showProjectDeploymentPickDialog).mockResolvedValue(undefined)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
       builds_visible: true,
       items: [DEP_B],
@@ -358,8 +359,9 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(store.isVisible).toBe(true)
     expect(store.deployments).toEqual([DEP_B])
     expect(store.pickedDeploymentId).toBe(DEP_B.deployment_id)
-    expect(store.noPickReason).toBeNull()
-    expect(useUnreadyDeploymentRun().unreadyReason.value).toBeNull()
+    expect(store.awaitingProjectListing).toBe(false)
+    expect(store.noPickReason).toBe('needsPick')
+    expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
   })
 
   it.for([403, 404])(
@@ -736,6 +738,55 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(snapshotDeploymentPick(projectB.id)).toEqual({
       kind: 'deployment',
       id: DEP_A.deployment_id
+    })
+  })
+
+  it('snapshots as none when bootDeployment is still undefined (4868113406)', async () => {
+    await setupProjects([defaultProject, projectA, projectB])
+    useProjectsStore().select(projectA.id)
+    const store = useDeploymentPickStore()
+    expect(store.bootDeployment).toBeUndefined()
+
+    expect(snapshotDeploymentPick(projectA.id)).toEqual({ kind: 'none' })
+  })
+
+  it('resumes target reconciliation after a transient listing failure before releasing the run block (4868113415)', async () => {
+    await setupProjects([defaultProject, projectA, projectB])
+    useProjectsStore().select(projectB.id)
+    const store = useDeploymentPickStore()
+    store.switcherMounts = 1
+
+    vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
+      new WorkspaceApiError('Service unavailable', 503)
+    )
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', projectB.id, {
+      kind: 'none'
+    })
+
+    expect(store.state.phase).toBe('hidden')
+    expect(store.isVisible).toBe(false)
+    expect(store.awaitingProjectListing).toBe(true)
+    expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+
+    vi.mocked(showProjectDeploymentPickDialog).mockResolvedValue(undefined)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B]
+    } satisfies WorkspaceDeploymentList)
+
+    await store.load()
+
+    expect(store.awaitingProjectListing).toBe(false)
+    expect(store.noPickReason).toBe('needsPick')
+    expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
+    await vi.waitFor(() => {
+      expect(showProjectDeploymentPickDialog).toHaveBeenCalledExactlyOnceWith({
+        projectName: projectB.name,
+        sharedCloudAllowed: true,
+        deployments: [DEP_B]
+      })
     })
   })
 })

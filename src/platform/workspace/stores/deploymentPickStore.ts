@@ -201,6 +201,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const pickNotPermitted = shallowRef(false)
   const sharedCloudRefusedForProject = shallowRef<string | null>(null)
   const awaitingProjectListing = shallowRef(false)
+  let onProjectListingReady: (() => void) | undefined
   const isDefaultProject = computed(
     () =>
       projectsStore.available &&
@@ -394,10 +395,14 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     dispatch(event)
     listingRefused.value = event.type === 'loadRefused'
     if (event.type === 'loaded') {
-      awaitingProjectListing.value = false
       noteListing(event.gonePickedDeploymentId)
+      const onReady = onProjectListingReady
+      onProjectListingReady = undefined
+      onReady?.()
+      awaitingProjectListing.value = false
     }
     if (event.type === 'loadRefused') {
+      onProjectListingReady = undefined
       awaitingProjectListing.value = false
       if (bootDeployment.value === undefined) bootDeployment.value = null
     }
@@ -537,6 +542,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       awaitingProjectListing.value = false
       listingRefused.value = false
       lastApplied = latestRequest
+      onProjectListingReady = undefined
       firstLoad = null
     },
     { flush: 'sync' }
@@ -592,8 +598,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     refreshOnNotPermitted({ ...options, invalidateCurrentPick: true })
   }
 
+  function onNextProjectListingReady(callback: () => void) {
+    onProjectListingReady = callback
+  }
+
   async function reloadForProjectSwitch(): Promise<void> {
     if (!projectsStore.available) return
+    onProjectListingReady = undefined
     dispatch({ type: 'workspaceChanged' })
     heldStatuses.value = new Map()
     clearHoldTimers(heldStatuses.value)
@@ -901,6 +912,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     load,
     loadOnce,
     reloadForProjectSwitch,
+    onNextProjectListingReady,
     hadNoPickIn,
     markNeedsPickAfterSwitch,
     notePickNotPermitted,

@@ -2,7 +2,9 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
@@ -324,5 +326,58 @@ describe('useUnreadyDeploymentRun', () => {
 
     const { isSwitcherOnScreen } = useUnreadyDeploymentRun()
     expect(isSwitcherOnScreen.value).toBe(false)
+  })
+
+  it('blocks Run, retries listing, and shows warning toast when a non-default project listing failed (4868219057)', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select(listProjectsByRole.owner.projects[1].id)
+
+    const listSpy = vi
+      .spyOn(workspaceApi, 'listDeployments')
+      .mockRejectedValue(new WorkspaceApiError('Service unavailable', 503))
+    const store = useDeploymentPickStore()
+    await store.reloadForProjectSwitch()
+    expect(store.awaitingProjectListing).toBe(true)
+    expect(store.isVisible).toBe(false)
+
+    const { unreadyReason, openSwitcherInsteadOfRun } =
+      useUnreadyDeploymentRun()
+    expect(unreadyReason.value).toBe('noPick')
+
+    const asksBefore = store.switcherOpenAsks
+    const toastsBefore = useToast().toasts.length
+    expect(await openSwitcherInsteadOfRun(runStands)).toBe(true)
+    expect(listSpy).toHaveBeenCalledTimes(2)
+    expect(store.switcherOpenAsks).toBe(asksBefore)
+    expect(useToast().toasts.length).toBe(toastsBefore + 1)
+    expect(useToast().toasts.at(-1)?.kind).toBe('warning')
+  })
+
+  it('keeps an outstanding required pick blocked in App mode and warns instead of submitting (4868113356)', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select(listProjectsByRole.owner.projects[1].id)
+
+    await loadListing(listingWith('ready', null))
+    const store = useDeploymentPickStore()
+    store.markNeedsPickAfterSwitch()
+    useWorkflowStore().activeWorkflow = fromPartial<
+      NonNullable<ReturnType<typeof useWorkflowStore>['activeWorkflow']>
+    >({ activeMode: 'app' })
+
+    const { isSwitcherOnScreen, unreadyReason, openSwitcherInsteadOfRun } =
+      useUnreadyDeploymentRun()
+    expect(isSwitcherOnScreen.value).toBe(false)
+    expect(unreadyReason.value).toBe('noPick')
+
+    const toastsBefore = useToast().toasts.length
+    expect(await openSwitcherInsteadOfRun(runStands)).toBe(true)
+    expect(useToast().toasts.length).toBe(toastsBefore + 1)
+    expect(useToast().toasts.at(-1)?.kind).toBe('warning')
   })
 })

@@ -1,7 +1,9 @@
 import { promiseTimeout } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
+import { t } from '@/i18n'
 
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
@@ -16,6 +18,18 @@ export type UnreadyDeploymentReason =
   | 'notReady'
   | 'noPick'
   | 'noTargets'
+
+export const UNREADY_DEPLOYMENT_TOOLTIP_KEYS: Record<
+  UnreadyDeploymentReason,
+  string
+> = {
+  stopped: 'deploymentSwitcher.runBlocked.stopped',
+  starting: 'deploymentSwitcher.runBlocked.starting',
+  failed: 'deploymentSwitcher.runBlocked.failed',
+  notReady: 'deploymentSwitcher.runBlocked.notReady',
+  noPick: 'deploymentSwitcher.runBlocked.noPick',
+  noTargets: 'deploymentSwitcher.runBlocked.noTargets'
+}
 
 function reasonFor(status: string): UnreadyDeploymentReason | null {
   const tone = deploymentStatusTone(status)
@@ -59,12 +73,12 @@ export function useUnreadyDeploymentRun() {
 
   const unreadyReason = computed<UnreadyDeploymentReason | null>(() => {
     const store = useDeploymentPickStore()
-    if (isSwitcherMounted.value && store.awaitingProjectListing) {
-      return 'noPick'
+    if (useProjectsStore().available && isSwitcherOffered.value) {
+      if (store.awaitingProjectListing) return 'noPick'
+      if (store.noPickReason === 'noTargets') return 'noTargets'
+      if (store.noPickReason !== null) return 'noPick'
     }
     if (!isSwitcherOnScreen.value) return null
-    if (store.noPickReason === 'noTargets') return 'noTargets'
-    if (store.noPickReason !== null) return 'noPick'
     const picked = store.pickedDeployment
     return picked === null ? null : reasonFor(picked.status)
   })
@@ -80,12 +94,15 @@ export function useUnreadyDeploymentRun() {
   async function openSwitcherInsteadOfRun(
     runStillStands: () => boolean
   ): Promise<boolean> {
-    if (!isSwitcherOnScreen.value) return false
+    const startedOnScreen = isSwitcherOnScreen.value
+    const blockedUnderProjects = useProjectsStore().available && isRunBlocked()
+    if (!startedOnScreen && !blockedUnderProjects) return false
     if (pendingRecheck) return true
     if (!isRunBlocked()) return false
     const changedMeanwhile = shallowRef(false)
+    const watchOnScreen = () => isSwitcherOnScreen.value && runStillStands()
     const stopWatchingRun = watch(
-      () => isSwitcherOnScreen.value && runStillStands(),
+      startedOnScreen ? watchOnScreen : runStillStands,
       () => {
         changedMeanwhile.value = true
       },
@@ -93,8 +110,15 @@ export function useUnreadyDeploymentRun() {
     )
     await recheckListingOnce().finally(stopWatchingRun)
     if (changedMeanwhile.value || !runStillStands()) return true
-    if (!isRunBlocked()) return false
-    useDeploymentPickStore().requestSwitcherOpen()
+    const reason = unreadyReason.value
+    if (reason === null) return false
+    if (isSwitcherOnScreen.value) {
+      useDeploymentPickStore().requestSwitcherOpen()
+    } else {
+      useToast().warning(t(UNREADY_DEPLOYMENT_TOOLTIP_KEYS[reason]), {
+        duration: 5000
+      })
+    }
     return true
   }
 

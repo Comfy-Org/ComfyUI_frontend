@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { writeDeploymentSwitchProject } from './deploymentSwitchProject'
 import {
   reloadForDeploymentSwitch,
   takeDeploymentSwitchLanding
@@ -54,5 +56,31 @@ describe('deployment switch reload', () => {
     })
 
     expect(takeDeploymentSwitchLanding()).toBe(false)
+  })
+
+  it('aborts reload and shows failedToSwitch toast when persisting the project selection fails (4868113399)', () => {
+    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+
+    expect(
+      writeDeploymentSwitchProject({
+        workspaceId: 'ws-1',
+        projectId: 'proj-b'
+      })
+    ).toBe('quota-exceeded')
+
+    const onStay = vi.fn()
+    const toastsBefore = useToast().toasts.length
+    reloadForDeploymentSwitch(onStay, {
+      workspaceId: 'ws-1',
+      projectId: 'proj-b'
+    })
+
+    expect(reload).not.toHaveBeenCalled()
+    expect(onStay).toHaveBeenCalledOnce()
+    expect(takeDeploymentSwitchLanding()).toBe(false)
+    expect(useToast().toasts.length).toBe(toastsBefore + 1)
+    expect(useToast().toasts.at(-1)?.kind).toBe('error')
   })
 })

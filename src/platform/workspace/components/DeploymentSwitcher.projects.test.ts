@@ -2,7 +2,7 @@ import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick } from 'vue'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { Project } from '@comfyorg/ingest-types'
@@ -10,13 +10,16 @@ import type {
   WorkspaceDeployment,
   WorkspaceDeploymentList
 } from '@/platform/workspace/api/workspaceApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 
 import enMessages from '@/locales/en/main.json'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  currentProjectId,
+  setSelectedProjectId
+} from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
@@ -27,20 +30,8 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 import DeploymentSwitcher from './DeploymentSwitcher.vue'
 
-const mockWorkspaceApi = vi.hoisted(() => ({
-  listDeployments: vi.fn(),
-  pickDeployment: vi.fn(),
-  startDeployment: vi.fn(),
-  clearDeployment: vi.fn(),
-  setDefaultDeployment: vi.fn(),
-  clearDefaultDeployment: vi.fn(),
-  checkDeploymentCompatibility: vi.fn()
-}))
-
 vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
-  workspaceApi: mockWorkspaceApi
-}))
+vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -134,24 +125,15 @@ describe('DeploymentSwitcher project-scoped states', () => {
       writable: true,
       configurable: true
     })
-    vi.mocked(useCurrentUser).mockReturnValue({
-      isApiKeyLogin: computed(() => false)
-    } as ReturnType<typeof useCurrentUser>)
-    vi.mocked(useFeatureFlags).mockReturnValue({
-      flags: {
-        customDeploymentsEditorEnabled: false,
-        deploymentStartEnabled: true
-      }
-    } as ReturnType<typeof useFeatureFlags>)
+    vi.mocked(useFeatureFlags().flags).deploymentStartEnabled = true
     Object.assign(useTeamWorkspaceStore(), {
       workspaceId: 'ws-1',
       activeWorkspaceId: 'ws-1',
       activeWorkspace: { id: 'ws-1', role: 'owner' }
     })
     vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
-    mockWorkspaceApi.listDeployments.mockReset()
-    mockWorkspaceApi.pickDeployment.mockReset().mockResolvedValue(undefined)
-    mockWorkspaceApi.clearDeployment.mockReset().mockResolvedValue(undefined)
+    vi.mocked(workspaceApi.pickDeployment).mockResolvedValue(undefined)
+    vi.mocked(workspaceApi.clearDeployment).mockResolvedValue(undefined)
   })
 
   it('keeps Projects-off behavior unchanged for gone pick and workspace default', async () => {
@@ -160,7 +142,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
       items: [STUDIO_DEP],
       gone_picked_deployment_id: 'dep-gone'
     }
-    mockWorkspaceApi.listDeployments.mockResolvedValue(reply)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue(reply)
 
     const user = renderSwitcher()
     const trigger = await openMenu(user)
@@ -191,7 +173,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
   it('falls back to Comfy Cloud on default project pick gone with R5h-6 copy and no notice icon', async () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
     await enableProjects([defaultProject, makeProject()])
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [STUDIO_DEP],
       gone_picked_deployment_id: 'dep-gone'
@@ -223,7 +205,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
     const studioB = makeProject({ shared_cloud_allowed: true })
     await enableProjects([defaultProject, studioB], studioB.id)
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
@@ -247,7 +229,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
     const studioB = makeProject({ shared_cloud_allowed: false })
     await enableProjects([defaultProject, studioB], studioB.id)
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
@@ -269,7 +251,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
     const studioB = makeProject({ shared_cloud_allowed: true })
     await enableProjects([defaultProject, studioB], studioB.id)
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [STUDIO_DEP],
       gone_picked_deployment_id: 'dep-gone'
@@ -306,7 +288,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     await user.click(screen.getByTestId('deployment-row-cloud'))
     await waitFor(() =>
-      expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith(
+      expect(workspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith(
         'ws-1'
       )
     )
@@ -316,7 +298,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
     const studioB = makeProject({ shared_cloud_allowed: true })
     await enableProjects([defaultProject, studioB], studioB.id)
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [STUDIO_DEP]
     } satisfies WorkspaceDeploymentList)
@@ -357,7 +339,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
     const studioB = makeProject({ shared_cloud_allowed: false })
     await enableProjects([defaultProject, studioB], studioB.id)
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: []
     } satisfies WorkspaceDeploymentList)
@@ -404,7 +386,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     useProjectsStore().select(studioB.id)
     await nextTick()
 
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [STUDIO_DEP]
     } satisfies WorkspaceDeploymentList)
@@ -422,7 +404,9 @@ describe('DeploymentSwitcher project-scoped states', () => {
       },
       400
     )
-    expect(handledDeploymentNotPermitted(refusal)).toBe(true)
+    expect(handledDeploymentNotPermitted(refusal, currentProjectId())).toBe(
+      true
+    )
 
     await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
     expect(useDeploymentPickStore().sharedCloudAllowed).toBe(false)
@@ -450,13 +434,13 @@ describe('DeploymentSwitcher project-scoped states', () => {
     useProjectsStore().select(studioB.id)
     await nextTick()
 
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
       pick_source: 'browser'
     } satisfies WorkspaceDeploymentList)
-    mockWorkspaceApi.clearDeployment.mockRejectedValueOnce(
+    vi.mocked(workspaceApi.clearDeployment).mockRejectedValueOnce(
       new WorkspaceApiError(
         'Comfy Cloud is not allowed',
         422,

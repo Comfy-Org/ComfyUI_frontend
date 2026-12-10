@@ -1,6 +1,7 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 
 import { isCloud } from '@/platform/distribution/types'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -30,8 +31,12 @@ export function deploymentNotPermittedRefusal(
 }
 
 /** Handles a 400 deployment_not_permitted run refusal by refreshing the project's deployments and opening the Run on menu when on screen. */
-export function handledDeploymentNotPermitted(error: unknown): boolean {
+export function handledDeploymentNotPermitted(
+  error: unknown,
+  submittedProjectId: string | undefined
+): boolean {
   if (!isCloud || !useProjectsStore().available) return false
+  if (submittedProjectId !== currentProjectId()) return false
   const refusal = deploymentNotPermittedRefusal(error)
   if (!refusal) return false
   const store = useDeploymentPickStore()

@@ -1,3 +1,4 @@
+import type { StorageWriteOutcome } from '@/base/storage/safeStorage'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 
 const SWITCH_PROJECT_KEY = 'Comfy.DeploymentSwitch.Project'
@@ -13,12 +14,15 @@ export function forgetDeploymentSwitchProject(): void {
 
 export function writeDeploymentSwitchProject(
   selection?: ReloadProjectSelection | null
-): void {
+): StorageWriteOutcome['result'] {
   if (!selection) {
     forgetDeploymentSwitchProject()
-    return
+    return 'ok'
   }
-  safeSessionStorage.setItem(SWITCH_PROJECT_KEY, JSON.stringify(selection))
+  return safeSessionStorage.setItem(
+    SWITCH_PROJECT_KEY,
+    JSON.stringify(selection)
+  )
 }
 
 function parseReloadProjectSelection(

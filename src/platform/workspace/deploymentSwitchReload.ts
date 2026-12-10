@@ -1,4 +1,6 @@
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import type { ReloadProjectSelection } from '@/platform/workspace/deploymentSwitchProject'
 import {
   forgetDeploymentSwitchProject,
@@ -39,8 +41,15 @@ export function reloadForDeploymentSwitch(
   onStay: () => void,
   project: ReloadProjectSelection | null = currentReloadProjectSelection()
 ): void {
+  if (writeDeploymentSwitchProject(project) !== 'ok') {
+    forgetSwitchLanding()
+    onStay()
+    useToast().error(t('deploymentSwitcher.failedToSwitch'), {
+      duration: 8000
+    })
+    return
+  }
   markSwitchLanding()
-  writeDeploymentSwitchProject(project)
   onNextInteraction(() => {
     forgetSwitchLanding()
     forgetDeploymentSwitchProject()

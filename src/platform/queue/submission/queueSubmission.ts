@@ -51,6 +51,7 @@ import {
   servedRunRefusal,
   withRefusalReason
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
 import {
   handledReleaseChange,
@@ -508,6 +509,7 @@ export class QueueSubmission {
           }
           if (submission && !api.clientId) break
           const runSentAt = Date.now()
+          const runProjectId = currentProjectId()
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
@@ -601,7 +603,7 @@ export class QueueSubmission {
             if (
               handledReleaseChange(error) ||
               handledNotRunningDeployment(error, runSentAt) ||
-              handledDeploymentNotPermitted(error)
+              handledDeploymentNotPermitted(error, runProjectId)
             ) {
               queueResultOverride = false
               break

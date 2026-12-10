@@ -30,19 +30,13 @@ export function snapshotDeploymentPick(
   const previousProject = previousProjectId
     ? projectsStore.projects.find(({ id }) => id === previousProjectId)
     : projectsStore.projects.find(({ is_default }) => is_default)
-  if (store.bootDeployment !== undefined) {
-    if (store.bootDeployment !== null) {
-      return { kind: 'deployment', id: store.bootDeployment.deployment_id }
-    }
-    return store.hadNoPickIn(previousProject)
-      ? { kind: 'none' }
-      : { kind: 'cloud' }
+  if (store.bootDeployment === undefined) return { kind: 'none' }
+  if (store.bootDeployment !== null) {
+    return { kind: 'deployment', id: store.bootDeployment.deployment_id }
   }
-  if (store.hadNoPickIn(previousProject)) return { kind: 'none' }
-  if (store.pickedDeploymentId !== null) {
-    return { kind: 'deployment', id: store.pickedDeploymentId }
-  }
-  return { kind: 'cloud' }
+  return store.hadNoPickIn(previousProject)
+    ? { kind: 'none' }
+    : { kind: 'cloud' }
 }
 
 function isPreviousPickUsable(
@@ -147,6 +141,51 @@ async function resolveProjectTargets(
   await pickTargetWithGuard(workspaceId, targetProjectId, choice)
 }
 
+function prepareTargetResolution(
+  workspaceId: string,
+  targetProjectId: string | undefined,
+  previousPick: PreviousDeploymentPick
+): { projectName: string; sharedCloudAllowed: boolean } | null {
+  const projectsStore = useProjectsStore()
+  const workspaceStore = useTeamWorkspaceStore()
+  const deploymentPickStore = useDeploymentPickStore()
+  if (
+    workspaceStore.activeWorkspaceId !== workspaceId ||
+    currentProjectId() !== targetProjectId ||
+    deploymentPickStore.state.phase !== 'ready'
+  ) {
+    return null
+  }
+
+  const project = projectsStore.selectedProject
+  if (!project || project.is_default) return null
+
+  const deploymentIds = deploymentPickStore.deployments.map(
+    (d) => d.deployment_id
+  )
+  if (
+    isPreviousPickUsable(
+      previousPick,
+      project.shared_cloud_allowed,
+      deploymentPickStore.pickedDeploymentId,
+      deploymentIds
+    )
+  ) {
+    return null
+  }
+
+  const targetCount =
+    (project.shared_cloud_allowed ? 1 : 0) + deploymentIds.length
+  if (targetCount >= 1) {
+    deploymentPickStore.markNeedsPickAfterSwitch()
+  }
+
+  return {
+    projectName: projectLabel(project),
+    sharedCloudAllowed: project.shared_cloud_allowed
+  }
+}
+
 export async function reconcileProjectDeploymentOnSwitch(
   workspaceId: string,
   targetProjectId: string | undefined,
@@ -159,38 +198,55 @@ export async function reconcileProjectDeploymentOnSwitch(
   if (!isCloud || !projectsStore.available) return
 
   await deploymentPickStore.reloadForProjectSwitch()
-  await waitForTabSwap()
 
   if (
     workspaceStore.activeWorkspaceId !== workspaceId ||
-    currentProjectId() !== targetProjectId ||
-    deploymentPickStore.state.phase !== 'ready'
+    currentProjectId() !== targetProjectId
   ) {
     return
   }
 
-  const project = projectsStore.selectedProject
-  if (!project || project.is_default) return
+  if (deploymentPickStore.state.phase !== 'ready') {
+    if (deploymentPickStore.awaitingProjectListing) {
+      deploymentPickStore.onNextProjectListingReady(() => {
+        const pending = prepareTargetResolution(
+          workspaceId,
+          targetProjectId,
+          previousPick
+        )
+        if (!pending) return
+        void waitForTabSwap().then(() => {
+          if (
+            workspaceStore.activeWorkspaceId !== workspaceId ||
+            currentProjectId() !== targetProjectId
+          ) {
+            return
+          }
+          return resolveProjectTargets(
+            workspaceId,
+            targetProjectId,
+            pending.projectName,
+            pending.sharedCloudAllowed
+          )
+        })
+      })
+    }
+    return
+  }
 
-  const deploymentIds = deploymentPickStore.deployments.map(
-    (d) => d.deployment_id
+  await waitForTabSwap()
+
+  const pending = prepareTargetResolution(
+    workspaceId,
+    targetProjectId,
+    previousPick
   )
-
-  if (
-    isPreviousPickUsable(
-      previousPick,
-      project.shared_cloud_allowed,
-      deploymentPickStore.pickedDeploymentId,
-      deploymentIds
-    )
-  ) {
-    return
-  }
+  if (!pending) return
 
   await resolveProjectTargets(
     workspaceId,
     targetProjectId,
-    projectLabel(project),
-    project.shared_cloud_allowed
+    pending.projectName,
+    pending.sharedCloudAllowed
   )
 }
