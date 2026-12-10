@@ -985,10 +985,10 @@ async function probeEachTarget(
   type: string,
   targets: ProbeTarget[],
   imagePath: string,
-  notes: PlacementNotes
+  notes: PlacementNotes,
+  errors: string[]
 ) {
   const probes: ProbeOutcome[] = []
-  const errors: string[] = []
   for (const [index, target] of targets.entries()) {
     try {
       probes.push(
@@ -1012,7 +1012,7 @@ async function probeEachTarget(
       })
     }
   }
-  return { probes, errors }
+  return probes
 }
 
 async function collectSurveyType(
@@ -1042,11 +1042,16 @@ async function collectSurveyType(
       measure = await timed(elapsedMs, 'measure', () =>
         measureSurveyNode(comfyPage, id, imagePath, [], classic)
       )
-    const probed = await timed(elapsedMs, 'probes', () =>
-      probeEachTarget(comfyPage, type, targetsFor(measure), imagePath, notes)
+    probes = await timed(elapsedMs, 'probes', () =>
+      probeEachTarget(
+        comfyPage,
+        type,
+        targetsFor(measure),
+        imagePath,
+        notes,
+        errors
+      )
     )
-    probes = probed.probes
-    errors.push(...probed.errors)
   } catch (error) {
     errors.push(String(error))
   } finally {
