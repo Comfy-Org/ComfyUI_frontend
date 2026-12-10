@@ -8,12 +8,8 @@ import {
   getSlotLinksToHide,
   hideLinks
 } from '@/lib/litegraph/src/canvas/linkVisibility'
-import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  LGraph,
-  LGraphGroup,
-  LGraphNode
-} from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -232,7 +228,13 @@ export function useMoreOptionsMenu() {
       : false
     const options: MenuOption[] = []
 
-    options.push(...getBasicSelectionOptions())
+    options.push(
+      ...getBasicSelectionOptions({
+        canDuplicate: selectedItems.value.some(
+          (item) => !(item instanceof LGraphNode) || item.clonable !== false
+        )
+      })
+    )
 
     if (hasOutputNodesSelected.value && can('project.queue', 'write_own')) {
       const runBranch = getRunBranchOption()
