@@ -3462,6 +3462,8 @@ describe('ComfyApp', () => {
           [String(node.id)]: hookFailure('PresetText|pysssss', thrown.message)
         })
         expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+        await nextTick()
+        expect(node.has_errors).toBe(true)
       })
 
       it('marks a core primitive whose target widget throws and rejects with the same error', async () => {

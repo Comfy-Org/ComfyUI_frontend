@@ -82,7 +82,6 @@ import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 type BuiltPrompt = Awaited<ReturnType<ComfyApp['graphToPrompt']>>
 
 interface PromptBuild {
-  app: ComfyApp
   runErrorKey: string | null
   startTime: number
   intent: WorkflowExecutionIntent
@@ -109,7 +108,6 @@ function recordPromptBuildFailure(build: PromptBuild, error?: unknown) {
       queueHookFailure(build.failedVirtualNode, error),
       build.runErrorKey
     )
-    build.app.canvas.draw(true, true)
   }
   useTelemetry()?.trackExecutionOutcome({
     startTime: build.startTime,
@@ -471,7 +469,6 @@ export class QueueSubmission {
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
           const promptBuild: PromptBuild = {
-            app: this.app,
             runErrorKey: queuedRunErrorKey,
             startTime,
             intent: workflowExecutionIntent

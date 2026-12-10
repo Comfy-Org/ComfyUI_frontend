@@ -102,6 +102,31 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
     expect(nodeA.inputs[1].hasErrors).toBe(false)
   })
 
+  it('marks the canvas dirty after setting has_errors, so the classic canvas draws the error ring', async () => {
+    const { nodeA, store } = setupGraphWithStore()
+    const flagWhenDirtied: Array<boolean | undefined> = []
+    vi.spyOn(nodeA, 'setDirtyCanvas').mockImplementation(() => {
+      flagWhenDirtied.push(nodeA.has_errors)
+    })
+
+    store.recordNodeErrors({
+      [String(nodeA.id)]: {
+        errors: [
+          {
+            type: 'queue_hook_failed',
+            message: 'Preset missing',
+            details: 'Preset missing'
+          }
+        ],
+        dependent_outputs: [],
+        class_type: 'KSampler'
+      }
+    })
+    await nextTick()
+
+    expect(flagWhenDirtied).toEqual([true])
+  })
+
   it('clears has_errors and slot hasErrors when errors are removed', async () => {
     const { nodeA, store } = setupGraphWithStore()
 
