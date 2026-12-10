@@ -69,12 +69,13 @@ test.describe(
   'Asset details filmstrip video thumbnails',
   { tag: '@ui' },
   () => {
-    test.use({ initialFeatureFlags: { asset_management: true } })
-
     test('asks for a video only once its thumbnail scrolls into view', async ({
       comfyPage,
       requestedVideos
     }) => {
+      await comfyPage.featureFlags.setServerFlagsPersistent({
+        asset_management: true
+      })
       const tab = comfyPage.menu.assetsTab
       await tab.open()
       await tab.getAssetCardByName('first').dblclick()
