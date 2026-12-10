@@ -33,7 +33,10 @@ const { widgetId, nodeId } = defineProps<{
 }>()
 
 const canvasEl = ref()
+const rowEl = ref<HTMLElement>()
+const hitAreaEl = ref<HTMLElement>()
 const containerHeight = ref(20)
+const hitAreaHeight = ref(0)
 let drawnHeight = 20
 
 const canvasStore = useCanvasStore()
@@ -44,6 +47,7 @@ let widgetInstance: IBaseWidget | undefined
 let pointer: CanvasPointer | undefined
 let rowGeometry: { y: number; width: number; canvasHeight: number } | undefined
 const scaleFactor = 2
+const CANVAS_BLEED = 8
 
 function findLegacyWidget():
   | {
@@ -79,10 +83,10 @@ function bindWidget() {
 onMounted(() => {
   canvasEl.value.width *= scaleFactor
   bindWidget()
-  if (!widgetInstance) return
-  useResizeObserver(canvasEl.value.parentElement, draw)
+  if (!widgetInstance || !hitAreaEl.value) return
+  useResizeObserver(rowEl, draw)
   watch(() => useThemeStore().activePresetId, draw)
-  pointer = new CanvasPointer(canvasEl.value)
+  pointer = new CanvasPointer(hitAreaEl.value)
 })
 onBeforeUnmount(() => {
   if (widgetInstance) widgetInstance.triggerDraw = () => {}
@@ -139,10 +143,10 @@ function withRowGeometry(run: () => void) {
 }
 
 function draw() {
-  if (!widgetInstance || !node) return
+  if (!widgetInstance || !node || !rowEl.value) return
   const widget = widgetInstance
   const host = node
-  const row = canvasEl.value.parentElement
+  const row = rowEl.value
   const width = row.clientWidth
   const heights = getRowHeights(widget, host, row)
   const { minHeight, height, grows } = heights
@@ -151,13 +155,15 @@ function draw() {
   const drawY = classicDrawY(host, heights)
   rowGeometry = { y: drawY - 1, width, canvasHeight: height }
   if (grows) widget.computedHeight = height
-  canvasEl.value.height = height === 0 ? 0 : (height + 2) * scaleFactor
-  canvasEl.value.width = width * scaleFactor
+  hitAreaHeight.value = height === 0 ? 0 : height + 2
+  canvasEl.value.height =
+    height === 0 ? 0 : (height + 2 + 2 * CANVAS_BLEED) * scaleFactor
+  canvasEl.value.width = (width + 2 * CANVAS_BLEED) * scaleFactor
   withRowGeometry(() => {
     const ctx = canvasEl.value.getContext('2d')
     if (!ctx) return
     ctx.scale(scaleFactor, scaleFactor)
-    ctx.translate(0, 1 - drawY)
+    ctx.translate(CANVAS_BLEED, CANVAS_BLEED + 1 - drawY)
     widget.draw?.(ctx, host, width, drawY, drawnHeight)
   })
 }
@@ -220,16 +226,32 @@ function handleMove(e: PointerEvent) {
 </script>
 <template>
   <div
+    ref="rowEl"
     class="relative -mx-3 min-w-0"
     :style="{ minHeight: `${containerHeight}px` }"
   >
-    <canvas
-      ref="canvasEl"
-      data-testid="legacy-widget-canvas"
-      class="absolute w-full cursor-crosshair"
+    <div
+      ref="hitAreaEl"
+      data-testid="legacy-widget-hit-area"
+      class="absolute inset-x-0 top-0 cursor-crosshair overflow-clip"
+      :style="{
+        height: `${hitAreaHeight}px`,
+        overflowClipMargin: `${CANVAS_BLEED}px`
+      }"
       @pointerdown="handleDown"
       @pointerup="handleUp"
       @pointermove="handleMove"
-    />
+    >
+      <canvas
+        ref="canvasEl"
+        data-testid="legacy-widget-canvas"
+        class="pointer-events-none absolute"
+        :style="{
+          top: `-${CANVAS_BLEED}px`,
+          left: `-${CANVAS_BLEED}px`,
+          width: `calc(100% + ${2 * CANVAS_BLEED}px)`
+        }"
+      />
+    </div>
   </div>
 </template>
