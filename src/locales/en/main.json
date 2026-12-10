@@ -4556,7 +4556,11 @@
       "noResults": "No projects match “{query}”.",
       "escHint": "ESC",
       "disabledReason": "Switching project…",
-      "manageProject": "Manage project"
+      "manageProject": "Manage project",
+      "unsaved": {
+        "message": "These workflows have changes that aren't saved yet.",
+        "tabsStayWithProject": "Open tabs stay with each project."
+      }
     },
     "copy": {
       "menuItem": "Copy to project…",

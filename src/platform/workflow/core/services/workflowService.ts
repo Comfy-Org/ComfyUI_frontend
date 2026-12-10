@@ -31,6 +31,7 @@ import {
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
   ComfyWorkflow,
@@ -338,6 +339,9 @@ export const useWorkflowService = () => {
     if (!activeState) return
 
     const draftKey = projectWorkflowDraftKey(activeWorkflow)
+    if (isUnrecoveredDraftPath(workflowDraftStore.getScope(), draftKey)) {
+      return
+    }
     const savedState = activeWorkflow.changeTracker?.initialState
     try {
       if (
@@ -542,7 +546,10 @@ export const useWorkflowService = () => {
     const occupiedByOther =
       existingWorkflow !== null && toRaw(existingWorkflow) !== toRaw(workflow)
 
-    if (existingWorkflow?.isTemporary && occupiedByOther) {
+    if (
+      (existingWorkflow?.isTemporary && occupiedByOther) ||
+      !workflowStore.isPathClaimable(workflow, newPath)
+    ) {
       toast.error(t('g.error'), {
         description: t('workflowService.pathInUse', { path: newPath })
       })
@@ -609,7 +616,10 @@ export const useWorkflowService = () => {
     const isApp = workflow.initialMode === 'app'
     const expectedPath =
       workflow.directory + '/' + appendWorkflowJsonExt(workflow.filename, isApp)
-    if (workflow.path !== expectedPath) {
+    if (
+      workflow.path !== expectedPath &&
+      workflowStore.isPathClaimable(workflow, expectedPath)
+    ) {
       const existing = workflowStore.getWorkflowByPath(expectedPath)
       if (existing && !existing.isTemporary) {
         if ((await confirmOverwrite(expectedPath)) !== true) {
@@ -1023,6 +1033,7 @@ export const useWorkflowService = () => {
     options: {
       warnIfUnsaved: boolean
       hint?: string
+      keepDraft?: boolean
       onReplacementOpened?: (workflow: ComfyWorkflow) => void
     } = {
       warnIfUnsaved: true
@@ -1121,9 +1132,15 @@ export const useWorkflowService = () => {
         if (!(await loadDefaultAsReplacement())) return false
       }
 
-      await workflowStore.closeWorkflow(workflow)
-      // Only after the close is real: a still-open tab keeps its draft.
-      workflowDraftStore.removeDraft(closingDraftKey)
+      await (options.keepDraft
+        ? workflowStore.closeWorkflow(workflow, { keepDraft: true })
+        : workflowStore.closeWorkflow(workflow))
+      if (
+        !options.keepDraft &&
+        !isUnrecoveredDraftPath(workflowDraftStore.getScope(), closingDraftKey)
+      ) {
+        workflowDraftStore.removeDraft(closingDraftKey)
+      }
       useNodeOutputStore().discardPreviewsForWorkflow(closingPath)
       return true
     } finally {
@@ -1544,7 +1561,12 @@ export const useWorkflowService = () => {
     {
       initiator,
       ...options
-    }: { warnIfUnsaved: boolean; hint?: string; initiator?: 'user' }
+    }: {
+      warnIfUnsaved: boolean
+      hint?: string
+      initiator?: 'user'
+      keepDraft?: boolean
+    }
   ): Promise<void> => {
     const opened: { replacement?: ComfyWorkflow } = {}
     const onReplacementOpened = (replacement: ComfyWorkflow) => {
