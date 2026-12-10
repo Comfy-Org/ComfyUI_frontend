@@ -31,6 +31,22 @@ describe('Workspace run entry', () => {
     })
   })
 
+  it.for(['0.0.0-stage', '0.0.1-contributor.1', '0.1.25-rc.2'])(
+    'retains an official shell prerelease %s',
+    (version) => {
+      const url = new URL(launch)
+      url.searchParams.set('workspace_shell_ui_version', version)
+      const entry = createWorkspaceRunEntry()
+      entry.capture(url)
+      entry.bind(editor)
+
+      expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+        workspace_target: 'workspace_web',
+        product_version: version
+      })
+    }
+  )
+
   it.for([
     'workspace_shell_ui_version=',
     'workspace_shell_ui_version=0.01.24',

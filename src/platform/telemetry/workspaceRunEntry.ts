@@ -7,7 +7,7 @@ const workspaceKey = 'workspaceRunEntryWorkspace'
 const templateKey = 'workspaceRunEntryTemplate'
 const productVersionKey = 'workspaceRunEntryProductVersion'
 const releaseVersion =
-  /^(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})$/
+  /^(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})(?:-(?:alpha|beta|rc|next|stage|contributor)(?:\.(?:0|[1-9]\d{0,5}))?)?$/
 
 export const WORKSPACE_SHELL_VERSION_PARAM = 'workspace_shell_ui_version'
 
