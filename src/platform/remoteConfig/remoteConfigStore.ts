@@ -115,7 +115,8 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
     const identityRejected = authenticated && (status === 401 || status === 403)
     errorStatus.value = identityRejected ? status : null
     if (identityRejected) {
-      publishConfig({})
+      const { assets } = config.value
+      publishConfig(assets === undefined ? {} : { assets })
       clearAgentGrant()
     }
     if (authenticated) authenticatedLoadState.value = 'error'
@@ -124,11 +125,13 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
 
   function invalidate(): void {
     const {
+      assets,
       comfy_api_base_url,
       comfy_cloud_base_url,
       comfy_platform_base_url
     } = config.value
     publishConfig({
+      ...(assets !== undefined && { assets }),
       ...(comfy_api_base_url && { comfy_api_base_url }),
       ...(comfy_cloud_base_url && { comfy_cloud_base_url }),
       ...(comfy_platform_base_url && { comfy_platform_base_url })

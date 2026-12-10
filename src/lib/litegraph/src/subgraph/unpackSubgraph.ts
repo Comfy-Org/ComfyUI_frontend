@@ -41,6 +41,7 @@ export type UnpackedTargetInput =
       kind: 'subgraph'
       id: UUID
     }
+  | { kind: 'name'; name: string }
   | { kind: 'unresolved' }
 
 function inputSlotMarker(
@@ -312,11 +313,14 @@ function positionsOf(items: readonly UnpackedItem[]): Point[] {
   return items.map(({ pos }) => [pos[0], pos[1]])
 }
 
-/** Runs `correct` once every listed node has mounted at its rendered size. */
+/**
+ * Runs `correct` once every listed node has mounted at its rendered size.
+ * `correct` returns whether it moved the contents.
+ */
 export type OnceUnpackedNodesMounted = (
   graph: LGraph,
   nodeIds: readonly NodeId[],
-  correct: () => void
+  correct: () => boolean
 ) => void
 
 /**
@@ -335,7 +339,9 @@ export function settleUnpackedContents(
   if (nodeIds.length === 0) return
   const placed = positionsOf(contents.items)
   onceMounted(contents.graph, nodeIds, () => {
-    if (isEqual(positionsOf(contents.items), placed)) moveClear(contents, moved)
+    if (!isEqual(positionsOf(contents.items), placed)) return false
+    const corrected = moveClear(contents, moved)
+    return corrected[0] !== moved[0] || corrected[1] !== moved[1]
   })
 }
 
@@ -404,7 +410,10 @@ export function captureUnpackedTargetInput(
     ? targetNode.inputs[targetSlotIndex]?._subgraphSlot?.id
     : undefined
   if (input) return { kind: 'input', input, subgraphInputId: id }
-  return id ? { kind: 'subgraph', id } : { kind: 'unresolved' }
+  if (id) return { kind: 'subgraph', id }
+  const { name } = targetSlot
+  const sameName = targetNode.inputs.filter((slot) => slot.name === name)
+  return sameName.length === 1 ? { kind: 'name', name } : { kind: 'unresolved' }
 }
 
 export function resolveUnpackedTargetInput(
@@ -414,6 +423,11 @@ export function resolveUnpackedTargetInput(
 ) {
   if (!targetInput) return fallbackSlot
   if (targetInput.kind === 'unresolved') return -1
+  if (targetInput.kind === 'name') {
+    return targetNode.inputs.findIndex(
+      (input) => input.name === targetInput.name
+    )
+  }
   if (targetInput.kind === 'input') {
     const index = targetNode.inputs.indexOf(targetInput.input)
     if (index !== -1) return index

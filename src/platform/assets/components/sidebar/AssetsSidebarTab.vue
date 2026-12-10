@@ -6,44 +6,12 @@
     v-bind="$attrs"
   >
     <template #alt-title>
-      <div
-        v-if="isInFolderView"
-        class="flex w-full items-center justify-between gap-2"
-      >
-        <div class="flex min-w-0 flex-1 items-center gap-2">
-          <Button
-            :tooltip="$t('sideToolbar.backToAssets')"
-            tooltip-side="bottom"
-            variant="textonly"
-            size="icon"
-            type="button"
-            class="shrink-0"
-            :aria-label="$t('sideToolbar.backToAssets')"
-            @click="exitFolderView"
-          >
-            <i class="icon-[lucide--arrow-left]" />
-          </Button>
-          <span class="shrink-0 font-bold">
-            {{ $t('assetBrowser.jobId') }}:
-          </span>
-          <span class="min-w-0 truncate text-sm">{{ folderJobId }}</span>
-          <Button
-            :tooltip="$t('g.copyJobId')"
-            tooltip-side="bottom"
-            variant="textonly"
-            size="icon"
-            type="button"
-            class="shrink-0"
-            :aria-label="$t('g.copyJobId')"
-            @click="copyFolderJobId"
-          >
-            <i class="icon-[lucide--copy]" />
-          </Button>
-        </div>
-        <div class="shrink-0">
-          <span>{{ formattedExecutionTime }}</span>
-        </div>
-      </div>
+      <AssetsSidebarFolderHeader
+        v-if="folderJobId"
+        :job-id="folderJobId"
+        :execution-time-in-seconds="folderExecutionTime"
+        @back="exitFolderView"
+      />
     </template>
     <template #header>
       <div v-if="!isInFolderView" class="overflow-x-auto px-4 pt-2 pb-px">
@@ -52,12 +20,21 @@
           <Tab value="input">{{ $t('sideToolbar.labels.imported') }}</Tab>
         </TabList>
       </div>
+      <div v-if="isNonDefaultProject" class="px-4 pt-2">
+        <Message severity="secondary" role="note" aria-live="off">
+          <template #icon>
+            <i class="mt-0.5 icon-[lucide--info]" aria-hidden="true" />
+          </template>
+          {{ $t('projects.assetsVisibilityNotice') }}
+        </Message>
+      </div>
       <MediaAssetFilterBar
         v-model:search-query="searchQuery"
         v-model:sort-by="sortBy"
         v-model:view-mode="viewMode"
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
+        :show-filters="isCloud && flags.assetsEnabled"
         :show-generation-time-sort="activeTab === 'output'"
       />
     </template>
@@ -100,9 +77,7 @@
         >
           <AssetsSidebarListView
             v-if="isListView"
-            :asset-items="
-              isInFolderView ? listViewAssetItems : pagedListViewAssets
-            "
+            :asset-items="shownListViewAssets"
             :is-selected
             :selectable-assets="listViewSelectableAssets"
             :is-stack-expanded="isListViewStackExpanded"
@@ -113,7 +88,7 @@
           />
           <div v-else class="size-full">
             <AssetsSidebarGridView
-              :assets="isInFolderView ? filteredAssets : pagedFilteredAssets"
+              :assets="shownGridAssets"
               :is-selected
               :show-output-count
               :get-output-count
@@ -150,6 +125,19 @@
     v-model:active-index="galleryActiveIndex"
     :all-gallery-items="galleryItems"
   />
+  <AssetDetailsModal
+    :asset="assetDetails.asset.value"
+    :assets="detailsAssets"
+    :index="assetDetails.index.value"
+    :more-status="assetDetails.moreStatus.value"
+    :can-delete="canDeleteOpenAsset"
+    @close="assetDetails.close"
+    @step="assetDetails.step"
+    @select="assetDetails.open"
+    @load-more="assetDetails.loadMore"
+    @open-controls="openDedicatedViewer"
+    @delete="deleteFromDetails"
+  />
   <Menu
     :id="contextMenuId"
     v-bind="contextMenuProps"
@@ -158,6 +146,7 @@
 </template>
 
 <script setup lang="ts">
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { unrefElement, useAsyncState } from '@vueuse/core'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
@@ -175,6 +164,7 @@ import { useI18n } from 'vue-i18n'
 
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/load3dViewerDialog'
+import AssetsSidebarFolderHeader from '@/platform/assets/components/sidebar/AssetsSidebarFolderHeader.vue'
 import AssetsSidebarGridView from '@/platform/assets/components/sidebar/AssetsSidebarGridView.vue'
 import AssetsSidebarListView from '@/platform/assets/components/sidebar/AssetsSidebarListView.vue'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
@@ -182,12 +172,13 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import Tab from '@comfyorg/design-system/tab/Tab'
 import TabList from '@comfyorg/design-system/tab/TabList'
-import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import Message from '@comfyorg/design-system/message/Message'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBar.vue'
 import MediaAssetSelectionBar from '@/platform/assets/components/MediaAssetSelectionBar.vue'
 import {
@@ -199,6 +190,7 @@ import type {
   MediaAssetViewMode
 } from '@/platform/assets/components/mediaAssetViewOptions'
 import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
 import { useAssetGridSelection } from '@/platform/assets/composables/useAssetGridSelection'
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
@@ -207,23 +199,28 @@ import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import {
-  getAssetDisplayName,
-  getAssetSubfolder
-} from '@comfyorg/assets-core/metadata'
-import {
-  getAssetInlineMediaUrl,
+  getAssetContentId,
   getAssetViewUrl
 } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  assetToResultItem,
+  isHostedInDetailsModal
+} from '@/platform/assets/utils/assetViewer'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
+import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
+import { isAbortError } from '@/utils/typeGuardUtil'
 import {
-  formatDuration,
   getMediaTypeFromFilename,
   isPreviewableMediaType
 } from '@/utils/formatUtil'
@@ -238,6 +235,7 @@ const Load3dViewerContent = defineAsyncComponent(
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
+const { can } = useProjectPermissions()
 
 const { closable = true } = defineProps<{ closable?: boolean }>()
 
@@ -288,11 +286,13 @@ useDismissableOverlay({
   dismissOnScroll: true
 })
 
-// Determine if delete button should be shown
-// Hide delete button when in input tab and not in cloud (OSS mode - files are from local folders)
 const shouldShowDeleteButton = computed(
-  () => activeTab.value !== 'input' || flags.assetDeletionEnabled
+  () =>
+    (activeTab.value !== 'input' || flags.assetDeletionEnabled) &&
+    can('project.assets', 'write_own')
 )
+
+const toast = useToast()
 
 const showOutputCount = (item: AssetItem): boolean => {
   if (activeTab.value !== 'output' || isInFolderView.value) {
@@ -301,13 +301,16 @@ const showOutputCount = (item: AssetItem): boolean => {
   return getOutputCount(item) > 1
 }
 
-const formattedExecutionTime = computed(() => {
-  if (!folderExecutionTime.value) return ''
-  return formatDuration(folderExecutionTime.value * 1000)
-})
-
-const toast = useToast()
 const assetsStore = useAssetsStore()
+const projectsStore = useProjectsStore()
+const { showItemNotFoundDialog } = useProjectDialogs()
+const isNonDefaultProject = computed(
+  () =>
+    projectsStore.available &&
+    projectsStore.selectedProject !== undefined &&
+    !projectsStore.selectedProject.is_default
+)
+let openAssetRequestId = 0
 
 // Asset selection
 const {
@@ -336,6 +339,7 @@ const marqueePanelRef = computed(() => {
 const {
   downloadAssets,
   deleteAssets,
+  deleteAssetsWithOutcome,
   addWorkflow,
   openWorkflow,
   exportWorkflow,
@@ -395,11 +399,15 @@ const {
 } = useOutputStacks({
   assets: filteredAssets
 })
-const pagedListViewAssets = computed(
-  () => new WrappedList(currentAssets.value, () => listViewAssetItems.value)
+const shownListViewAssets = computed(() =>
+  isInFolderView.value
+    ? listViewAssetItems.value
+    : new WrappedList(currentAssets.value, () => listViewAssetItems.value)
 )
-const pagedFilteredAssets = computed(
-  () => new WrappedList(currentAssets.value, () => filteredAssets.value)
+const shownGridAssets = computed(() =>
+  isInFolderView.value
+    ? filteredAssets.value
+    : new WrappedList(currentAssets.value, () => filteredAssets.value)
 )
 
 const visibleAssets = computed(() => {
@@ -427,6 +435,10 @@ const selectedAssets = computed(() => getSelectedAssets(visibleAssets.value))
 
 const totalOutputCount = computed(() =>
   getTotalOutputCount(selectedAssets.value)
+)
+
+const canLoadMoreAssets = computed(
+  () => !isInFolderView.value && toValue(currentAssets.value.hasMore)
 )
 
 const isFolderLoading = computed(
@@ -465,20 +477,25 @@ watch(galleryActiveIndex, (index) => {
   }
 })
 
-const galleryItems = computed<AugmentedResultItem[]>(() => {
-  return previewableVisibleAssets.value.map((asset) => {
-    const mediaType = getMediaTypeFromFilename(asset.name)
-    return {
-      filename: asset.name,
-      subfolder: getAssetSubfolder(asset),
-      type: 'output',
-      nodeId: '0',
-      mediaType: mediaType === 'image' ? 'images' : mediaType,
-      url: getAssetInlineMediaUrl(asset),
-      filenameIsDisplayName: isCloud
-    }
-  })
-})
+const galleryItems = computed<AugmentedResultItem[]>(() =>
+  previewableVisibleAssets.value.map(assetToResultItem)
+)
+
+function opensInDetailsModal(asset: AssetItem): boolean {
+  return flags.assetManagementEnabled && isHostedInDetailsModal(asset)
+}
+
+const detailsAssets = computed(() =>
+  visibleAssets.value.filter(opensInDetailsModal)
+)
+const assetDetails = useAssetDetails(
+  detailsAssets,
+  () => loading.value || isFolderLoading.value,
+  {
+    hasMore: () => canLoadMoreAssets.value && sortBy.value === 'newest',
+    loadMore: () => currentAssets.value.loadMore()
+  }
+)
 
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
@@ -509,11 +526,46 @@ function handleAssetSelectionToggle(asset: AssetItem) {
   toggleAssetSelection(asset, index, visibleAssets.value)
 }
 
-function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
+function canDeleteAsset(asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
-  const canDelete =
+  return (
     shouldShowDeleteButton.value &&
     (assetType === 'output' || (assetType === 'input' && isCloud))
+  )
+}
+
+const canDeleteOpenAsset = computed(() => {
+  const open = assetDetails.asset.value
+  return open !== undefined && canDeleteAsset(open)
+})
+
+const deletingFromDetails = new Set<string>()
+
+async function deleteFromDetails(asset: AssetItem) {
+  if (deletingFromDetails.has(asset.id)) return
+  deletingFromDetails.add(asset.id)
+  try {
+    const outcome = await deleteAssetsWithOutcome(asset)
+    if (outcome === 'warning') await refreshAssets()
+    if (outcome !== 'success') return
+    assetDetails.leave(asset)
+    await currentAssets.value.invalidate([])
+    if (isInFolderView.value) {
+      folderAssets.value = folderAssets.value.filter(
+        (item) => item.id !== asset.id
+      )
+      return
+    }
+    const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
+    if (stillListed) await refreshAssets()
+  } finally {
+    deletingFromDetails.delete(asset.id)
+  }
+}
+
+function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
+  const assetType = getAssetType(asset.tags)
+  const canDelete = () => canDeleteAsset(asset)
   const selection = selectedAssets.value
   const isBulk = selection.length > 1 && isSelected(asset.id)
 
@@ -542,6 +594,10 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         label: t('mediaAsset.selection.downloadSelectedAll'),
         icon: 'icon-[lucide--download]',
         command: () => handleBulkDownload(selection)
+      },
+      {
+        separator: true,
+        visible: canDelete
       },
       {
         label: t('mediaAsset.selection.deleteSelectedAll'),
@@ -635,28 +691,76 @@ const handleBulkExportWorkflow = async (assets: AssetItem[]) => {
   clearSelection()
 }
 
-const handleZoomClick = (asset: AssetItem) => {
+function openDedicatedViewer(asset: AssetItem): boolean {
   if (isHdrImageFilename(asset.name)) {
     openHdrViewer(getAssetViewUrl(asset))
+    return true
+  }
+  if (getMediaTypeFromFilename(asset.name) !== '3D') return false
+  useDialogStore().showDialog({
+    key: 'asset-3d-viewer',
+    title: getAssetDisplayName(asset),
+    component: Load3dViewerContent,
+    props: {
+      modelUrl: getAssetViewUrl(asset)
+    },
+    dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
+  })
+  return true
+}
+
+async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
+  if (!isNonDefaultProject.value) return true
+  const requestId = ++openAssetRequestId
+  try {
+    const response = await api.fetchApi(`/assets/${getAssetContentId(asset)}`)
+    if (requestId !== openAssetRequestId) return false
+    if (response.status === 404) {
+      showItemNotFoundDialog()
+      return false
+    }
+    if (!response.ok) {
+      reportError(
+        new Error(
+          `Failed to load project asset: server returned ${response.status}`
+        ),
+        {
+          surface: 'assets',
+          errorType: 'error_loading_project_asset',
+          context: { status: response.status }
+        }
+      )
+      toast.error(t('projects.assetOpenError'), {
+        description: t('projects.errors.unknown')
+      })
+      return false
+    }
+    return true
+  } catch (error) {
+    if (isAbortError(error) || requestId !== openAssetRequestId) return false
+    reportError(error, {
+      surface: 'assets',
+      errorType: 'error_loading_project_asset'
+    })
+    toast.error(t('projects.assetOpenError'), {
+      description: t('projects.errors.unknown')
+    })
+    return false
+  }
+}
+
+const handleZoomClick = async (asset: AssetItem) => {
+  if (!(await ensureProjectAssetAvailable(asset))) return
+
+  if (opensInDetailsModal(asset)) {
+    assetDetails.open(asset)
     return
   }
+
+  if (openDedicatedViewer(asset)) return
 
   const mediaType = getMediaTypeFromFilename(asset.name)
   if (!isPreviewableMediaType(mediaType)) {
-    return
-  }
-
-  if (mediaType === '3D') {
-    const dialogStore = useDialogStore()
-    dialogStore.showDialog({
-      key: 'asset-3d-viewer',
-      title: getAssetDisplayName(asset),
-      component: Load3dViewerContent,
-      props: {
-        modelUrl: getAssetViewUrl(asset)
-      },
-      dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
-    })
     return
   }
 
@@ -710,6 +814,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  openAssetRequestId++
   deactivateSelection()
 })
 
@@ -722,24 +827,4 @@ const handleEmptySpaceClick = () => {
     clearSelection()
   }
 }
-
-const copyFolderJobId = async () => {
-  if (folderJobId.value) {
-    try {
-      await navigator.clipboard.writeText(folderJobId.value)
-      toast.success(t('mediaAsset.jobIdToast.copied'), {
-        description: t('mediaAsset.jobIdToast.jobIdCopied'),
-        duration: 2000
-      })
-    } catch (error) {
-      toast.error(t('mediaAsset.jobIdToast.error'), {
-        description: t('mediaAsset.jobIdToast.jobIdCopyFailed')
-      })
-    }
-  }
-}
-
-const canLoadMoreAssets = computed(
-  () => !isInFolderView.value && toValue(currentAssets.value.hasMore)
-)
 </script>
