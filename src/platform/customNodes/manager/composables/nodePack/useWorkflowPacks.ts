@@ -1,5 +1,5 @@
 import { createSharedComposable, useEventListener } from '@vueuse/core'
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -10,6 +10,7 @@ import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import { mapAllNodes } from '@/utils/graphTraversalUtil'
 import { useNodePacks } from '@/platform/customNodes/manager/composables/nodePack/useNodePacks'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 
 export type WorkflowPack = {
   id: ComfyWorkflowJSON['nodes'][number]['properties']['cnr_id']
@@ -28,6 +29,7 @@ const _useWorkflowPacks = () => {
   const nodeDefStore = useNodeDefStore()
   const systemStatsStore = useSystemStatsStore()
   const { inferPackFromNodeName } = useComfyRegistryStore()
+  const nodeReplacementStore = useNodeReplacementStore()
 
   const workflowPacks = ref<WorkflowPack[]>([])
   const unresolvedNodeNames = ref<string[]>([])
@@ -132,6 +134,12 @@ const _useWorkflowPacks = () => {
         if (pack) {
           resolvedPacks.push(pack)
         }
+        const originalPack = nodeReplacementStore.getStandInOriginalPack(
+          node.type
+        )
+        if (originalPack) {
+          resolvedPacks.push({ id: originalPack, version: undefined })
+        }
       })
     )
 
@@ -171,16 +179,26 @@ const _useWorkflowPacks = () => {
     await startFetch()
   }
 
+  function refetchWorkflowPacks() {
+    startFetchWorkflowPacks().catch((err: unknown) => {
+      error.value = err instanceof Error ? err : new Error(String(err))
+    })
+  }
+
   // Retry on `configured`, not on `isGraphReady`: `setup()` installs an empty
   // graph before the workflow is configured into it.
   useEventListener(
     () => (useApp().isGraphReady ? useApp().rootGraph.events : undefined),
     'configured',
     () => {
-      if (!fetchDeferredUntilConfigured) return
-      startFetchWorkflowPacks().catch((err: unknown) => {
-        error.value = err instanceof Error ? err : new Error(String(err))
-      })
+      if (fetchDeferredUntilConfigured) refetchWorkflowPacks()
+    }
+  )
+
+  watch(
+    () => nodeReplacementStore.replacements,
+    () => {
+      if (fetchGeneration > 0) refetchWorkflowPacks()
     }
   )
 

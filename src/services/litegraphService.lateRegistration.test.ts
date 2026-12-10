@@ -10,6 +10,8 @@ import type { LayoutOperation } from '@/renderer/core/layout/types'
 import { installErrorNodeWidgets } from '@/scripts/errorNodeWidgets'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { useLitegraphService } from '@/services/litegraphService'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -172,6 +174,46 @@ describe('registering a node definition while a graph is already loaded', () => 
     expect(registered).toHaveBeenCalledWith(LATE, expect.anything())
     expect(replaced).not.toHaveBeenCalled()
     expect(LiteGraph.registered_node_types[INSTALLED]).toBe(installedClass)
+  })
+
+  it('adds the new definition to the loaded node definition store', async () => {
+    useNodeDefStore().updateNodeDefs([nodeDef(INSTALLED)])
+
+    await installLateDefinition()
+
+    expect(useNodeDefStore().getNodeDefByName(LATE)).toMatchObject({
+      name: LATE,
+      python_module: 'nodes'
+    })
+  })
+
+  it('leaves the node definition store to its first load', async () => {
+    await installLateDefinition()
+
+    expect(useNodeDefStore().getNodeDefByName(LATE)).toBeUndefined()
+  })
+
+  it('keeps a definition the node definition store already holds', async () => {
+    const nodeDefStore = useNodeDefStore()
+    nodeDefStore.updateNodeDefs([{ ...nodeDef(LATE), display_name: 'Held' }])
+
+    await installLateDefinition()
+
+    expect(nodeDefStore.getNodeDefByName(LATE)?.display_name).toBe('Held')
+  })
+
+  it('leaves out a type an extension hides from the node list', async () => {
+    useNodeDefStore().updateNodeDefs([nodeDef(INSTALLED)])
+    useExtensionService().registerExtension({
+      name: 'test.hideLateType',
+      beforeRegisterNodeDef(nodeType) {
+        nodeType.skip_list = true
+      }
+    })
+
+    await installLateDefinition()
+
+    expect(useNodeDefStore().getNodeDefByName(LATE)).toBeUndefined()
   })
 
   it('creates no layout entity operations', async () => {

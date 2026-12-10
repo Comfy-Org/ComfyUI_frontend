@@ -4,13 +4,15 @@ import { expect } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { NodeReplacementResponse } from '@/platform/workflowErrors/nodeReplacement/types'
+import type { ObjectInfoResponse } from '@comfyorg/object-info-parser'
 
 export async function setupNodeReplacement(
   comfyPage: ComfyPage,
   replacements: NodeReplacementResponse
 ): Promise<void> {
-  await comfyPage.page.route('**/api/node_replacements', (route) =>
-    route.fulfill({ json: replacements })
+  await comfyPage.page.route(
+    (url) => url.pathname.endsWith('/api/node_replacements'),
+    (route) => route.fulfill({ json: replacements })
   )
 
   await comfyPage.page.addInitScript(() => {
@@ -67,6 +69,31 @@ export async function setupNodeReplacement(
       )
     )
     .toBe(true)
+}
+
+/** Adds E2E_Slider and its compatible stand-in to `/object_info`, as an
+ * installed pack and the ComfyCompatibilityNodes pack would. */
+export function addCompatibleSliders(objectInfo: ObjectInfoResponse): void {
+  for (const [name, python_module] of [
+    ['E2E_Slider', 'custom_nodes.e2e-sliders'],
+    ['E2E_Slider (Compat)', 'custom_nodes.ComfyCompatibilityNodes']
+  ])
+    objectInfo[name] = {
+      name,
+      display_name: name,
+      description: '',
+      category: 'utils',
+      output_node: false,
+      python_module,
+      input: {
+        required: {
+          value: ['FLOAT', { default: 0.5, min: 0, max: 1, step: 0.01 }]
+        }
+      },
+      output: ['FLOAT'],
+      output_is_list: [false],
+      output_name: ['FLOAT']
+    }
 }
 
 export function getSwapNodesGroup(page: Page): Locator {

@@ -89,6 +89,7 @@ export const TestIds = {
     missingMediaGroup: 'error-group-missing-media',
     swapNodesGroup: 'error-group-swap-nodes',
     deprecatedNodesGroup: 'deprecated-nodes-group',
+    compatibilityOfferGroup: 'compatibility-offer-group',
     swapNodeGroupCount: 'swap-node-group-count',
     missingMediaRow: 'missing-media-row',
     missingMediaLocateButton: 'missing-media-locate-button',
