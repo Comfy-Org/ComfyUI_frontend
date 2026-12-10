@@ -1,4 +1,4 @@
-import { isEqual } from 'es-toolkit'
+import { isEqual, isPlainObject, mapValues, omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -30,9 +30,36 @@ export function isPackSwap(replacement: NodeReplacement): boolean {
   return PACK_SWAP_KINDS.some((kind) => kind === replacement.kind)
 }
 
+const INPUT_SECTIONS = new Set<PropertyKey>(['required', 'optional'])
+
+function interfaceOf(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(interfaceOf)
+  if (!isPlainObject(value)) return value
+  return mapValues(value, (child, key) =>
+    INPUT_SECTIONS.has(key) && isPlainObject(child)
+      ? mapValues(child, inputInterface)
+      : interfaceOf(child)
+  )
+}
+
+function inputInterface(spec: unknown): unknown {
+  if (!Array.isArray(spec)) return spec
+  const [type, options] = spec
+  const isCombo = Array.isArray(type) || type === 'COMBO'
+  return [
+    isCombo ? 'COMBO' : type,
+    interfaceOf(
+      omit(
+        isPlainObject(options) ? options : {},
+        isCombo ? ['default', 'options'] : ['default']
+      )
+    )
+  ]
+}
+
 function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
   return (
-    isEqual(source.input, target.input) &&
+    isEqual(interfaceOf(source.input), interfaceOf(target.input)) &&
     isEqual(source.output, target.output) &&
     isEqual(source.output_is_list, target.output_is_list) &&
     isEqual(source.output_name, target.output_name)
