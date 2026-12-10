@@ -16,8 +16,10 @@ import {
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
+import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+import { addToComboValues, resolveComboValues } from '@/utils/litegraphUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { t } from '@/i18n'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
@@ -434,6 +436,7 @@ function replaceWithMapping(
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
     if (!widget) continue
+    if (isPackSwap(replacement)) keepComboEntry(node, widget, value)
     try {
       if (widget.value !== value) widget.value = value
       widget.callback?.(value)
@@ -498,6 +501,17 @@ function replaceWithMapping(
   }
   graphNodeEvents.dispatch('node:attached', { node: newNode })
   return true
+}
+
+function keepComboEntry(
+  source: LGraphNode,
+  target: IBaseWidget,
+  value: TWidgetValue
+) {
+  const from = source.widgets?.find((widget) => widget.name === target.name)
+  if (typeof value !== 'string' || !from || !isComboWidget(from)) return
+  if (isComboWidget(target) && resolveComboValues(from).includes(value))
+    addToComboValues(target, value)
 }
 
 function removeReplacedServerTypes(
