@@ -1,6 +1,6 @@
 import { isEqual, isPlainObject, mapValues, omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, toRaw } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
@@ -63,11 +63,12 @@ function inputInterface(spec: unknown): unknown {
 }
 
 function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
+  const [from, to] = [toRaw(source), toRaw(target)]
   return (
-    isEqual(interfaceOf(source.input), interfaceOf(target.input)) &&
-    isEqual(source.output, target.output) &&
-    isEqual(source.output_is_list, target.output_is_list) &&
-    isEqual(source.output_name, target.output_name)
+    isEqual(interfaceOf(from.input), interfaceOf(to.input)) &&
+    isEqual(from.output, to.output) &&
+    isEqual(from.output_is_list, to.output_is_list) &&
+    isEqual(from.output_name, to.output_name)
   )
 }
 
@@ -177,7 +178,9 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     if (!node.graph || node.last_serialization) return null
     const installed = nodeDefStore.fromLGraphNode(node)
     const built = nodeDefinition(node)
-    return installed && built && isEqual(slotsOf(built), slotsOf(installed))
+    return installed &&
+      built &&
+      isEqual(slotsOf(toRaw(built)), slotsOf(toRaw(installed)))
       ? installed
       : null
   }
