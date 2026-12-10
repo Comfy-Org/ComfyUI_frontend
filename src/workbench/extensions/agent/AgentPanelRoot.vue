@@ -162,16 +162,8 @@ import { queuedNodesFor } from './stores/agent/promptQueueState'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
 import { useAgentSubmissionPrerequisites } from './composables/agent/useAgentSubmissionPrerequisites'
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
-import {
-  agentRequestFailureFingerprint,
-  describeAgentRequestFailure
-} from './services/agent/agentRequestFailure'
-import {
-  createAgentRestClient,
-  isLoopbackOnlyRefusal
-} from './services/agent/agentRestClient'
-import { useAgentChatDeletion } from './composables/agent/useAgentChatDeletion'
-import { useAgentChatHistoryRefresh } from './composables/agent/useAgentChatHistoryRefresh'
+import { createAgentRestClient } from './services/agent/agentRestClient'
+import { useAgentChatHistoryCommands } from './composables/agent/useAgentChatHistoryCommands'
 import {
   draftKeyForOrigin,
   useAgentChatDrafts
@@ -1573,92 +1565,35 @@ function onFeedback(turnId: string, vote: 'up' | 'down' | null): void {
   })
 }
 
-const warnedIncompleteReasons = new Set<string>()
-
-function warnIncompleteHistory(reason: string, announce: boolean): void {
-  if (warnedIncompleteReasons.has(reason)) return
-  reportError(new Error('Agent thread list ended before its last page'), {
-    surface: 'agent',
-    errorType: 'agent_thread_list_load_failed',
-    tags: { reason }
-  })
-  if (announce) {
-    warnedIncompleteReasons.add(reason)
-    toast.warning(t('agent.historyIncomplete'), { duration: 5000 })
-  }
-  trackAgentError(
-    'thread_list_load_failed',
-    'pre_acceptance',
-    announce ? 'toast' : 'none',
-    { retryable: false }
-  )
-}
-
-const hostFenceMessage = ref<string>()
-const hostFenced = computed(() => hostFenceMessage.value !== undefined)
-let startedRefreshes = 0
-let fencedAtRefresh = 0
-
-const { refreshHistory: runHistoryRefresh, hasCompleteCoverage } =
-  useAgentChatHistoryRefresh({
-    listThreads: rest.listThreads,
-    history,
-    untitledChat: () => t('agent.untitledChat'),
-    onFailure: (failure, uiTreatment) => {
-      if (failure.status === 'incomplete') {
-        warnIncompleteHistory(failure.reason, uiTreatment === 'error_overlay')
-        return
-      }
-      const error = failure.cause
-      const diagnostics = describeAgentRequestFailure(error)
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'agent_thread_list_load_failed',
-        tags: diagnostics,
-        fingerprint: agentRequestFailureFingerprint(
-          'agent_thread_list_load_failed',
-          diagnostics
-        )
-      })
-      const loopbackOnly = isLoopbackOnlyRefusal(error)
-      if (loopbackOnly) {
-        hostFenceMessage.value = error.message
-        fencedAtRefresh = startedRefreshes
-      } else if (uiTreatment === 'error_overlay')
-        surfaceAgentError(
-          'agent_api_failed',
-          error instanceof Error ? error.message : String(error)
-        )
-      trackAgentError(
-        'thread_list_load_failed',
-        'pre_acceptance',
-        loopbackOnly ? 'inline_notice' : uiTreatment,
-        {
-          retryable: isRetryableRequestFailure(error, false),
-          diagnostics
-        }
-      )
-    }
-  })
-
-async function refreshHistory(
-  ...args: Parameters<typeof runHistoryRefresh>
-): ReturnType<typeof runHistoryRefresh> {
-  const refresh = ++startedRefreshes
-  const outcome = await runHistoryRefresh(...args)
-  if (
-    (outcome === 'complete' || outcome === 'incomplete') &&
-    refresh >= fencedAtRefresh
-  )
-    hostFenceMessage.value = undefined
-  return outcome
-}
-
 const provisionalTitles = ref(new Map<string, string>())
 const offscreenFailureToasts = new Map<
   ToastId,
   { clientMessageId: string; workspaceId: string | null }
 >()
+
+const {
+  hostFenceMessage,
+  hostFenced,
+  refreshHistory,
+  hasCompleteCoverage,
+  renameCurrentChat: onRenameChat,
+  renameChat: onRenameHistory,
+  deleteChat
+} = useAgentChatHistoryCommands({
+  rest,
+  history,
+  session: {
+    threadId: () => threadId.value,
+    boundWorkflowId: () => boundWorkflowId.value,
+    forgetChat,
+    discardThread,
+    discardChatDraft: chatDrafts.discardChatDraft
+  },
+  workflowIds: { persistedCloudIdFor, forgetCloudWorkflowId },
+  provisionalTitles,
+  surfaceError: (details) => surfaceAgentError('agent_api_failed', details),
+  leaveDeletedChat: () => onNewChat('history_delete')
+})
 
 void refreshHistory()
 
@@ -2535,129 +2470,9 @@ function onStop(method: AgentStopMethod): void {
   void stopTurn(method)
 }
 
-function onRenameChat(title: string): void {
-  if (threadId.value === null)
-    provisionalTitles.value.set(conversationStore.activeBlankChatId, title)
-  else history.rename(threadId.value, title)
-}
-
-function onRenameHistory(id: string, title: string): void {
-  history.rename(id, title)
-}
-
-const deleteFailureToastIds = new Map<string, ToastId>()
-
-function dismissDeleteFailureToast(id: string): void {
-  const failureToastId = deleteFailureToastIds.get(id)
-  if (failureToastId === undefined) return
-  deleteFailureToastIds.delete(id)
-  toast.dismiss(failureToastId)
-}
-
-function forgetChatLocally(
-  id: string,
-  { discardLiveThread = true }: { discardLiveThread?: boolean } = {}
-): void {
-  dismissDeleteFailureToast(id)
-  forgetChat(id)
-  if (discardLiveThread) {
-    for (const clientMessageId of discardThread(id)) {
-      composerStore.clearPendingSendDraft(clientMessageId)
-      composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
-    }
-  }
-  openChats.forget(id)
-  chatDrafts.discardChatDraft(id)
-}
-
-onBeforeUnmount(() => {
-  for (const toastId of deleteFailureToastIds.values()) toast.dismiss(toastId)
-  deleteFailureToastIds.clear()
-})
-
-const { deleteChat } = useAgentChatDeletion({
-  deleteThread: (id) => rest.deleteThread(id),
-  history,
-  onOptimisticDelete: (id, { previousActiveId }) => {
-    dismissDeleteFailureToast(id)
-    const isCurrent =
-      id === previousActiveId ||
-      (previousActiveId === null && id === threadId.value)
-    if (isCurrent) onNewChat('history_delete')
-  },
-  onCommitDelete: (id) => {
-    forgetChatLocally(id)
-  },
-  onDeleteFailed: (id, retry, error) => {
-    const diagnostics = describeAgentRequestFailure(error)
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'agent_thread_delete_failed',
-      tags: diagnostics,
-      fingerprint: agentRequestFailureFingerprint(
-        'agent_thread_delete_failed',
-        diagnostics
-      )
-    })
-    notifyDeleteChatFailed(id, retry)
-  },
-  onFallbackRefresh: () => {
-    void refreshHistory('none')
-  }
-})
-
-function notifyDeleteChatFailed(id: string, retry: () => void): void {
-  const previous = deleteFailureToastIds.get(id)
-  if (previous !== undefined) toast.dismiss(previous)
-  const toastId = createToastId()
-  deleteFailureToastIds.set(id, toastId)
-  toast.error(t('agent.deleteFailed'), {
-    id: toastId,
-    action: {
-      label: t('g.retry'),
-      onClick: () => {
-        const isCurrentToast = deleteFailureToastIds.get(id) === toastId
-        if (isCurrentToast) deleteFailureToastIds.delete(id)
-        toast.dismiss(toastId)
-        if (!isCurrentToast || history.isDeleted(id)) return
-        retry()
-      }
-    }
-  })
-}
-
 function onDeleteHistory(id: string): void {
   void deleteChat(id)
 }
-
-onBeforeUnmount(
-  workflowStore.$onAction(({ name, args, after }) => {
-    if (name !== 'deleteWorkflow') return
-    const [workflow] = args
-    if (workflow.isTemporary) return
-    const deletedWorkflowId =
-      persistedCloudIdFor(workflow) ??
-      (agentPanelStore.isRetainedTarget(workflow)
-        ? (boundWorkflowId.value ?? undefined)
-        : undefined)
-    if (deletedWorkflowId === undefined) return
-    after(() => {
-      forgetCloudWorkflowId(deletedWorkflowId)
-      bindingStore.unbindWorkflow(deletedWorkflowId)
-      for (const session of history.dropByWorkflow(deletedWorkflowId)) {
-        forgetChatLocally(session.id, {
-          discardLiveThread: session.id !== threadId.value
-        })
-      }
-      const remembered = openChats.recall(deletedWorkflowId)
-      if (remembered !== undefined) {
-        forgetChatLocally(remembered, {
-          discardLiveThread: remembered !== threadId.value
-        })
-      }
-    })
-  })
-)
 
 function resetComposerForChatSwitch(): void {
   if (
