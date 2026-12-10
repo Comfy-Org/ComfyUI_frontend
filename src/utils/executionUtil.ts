@@ -17,13 +17,21 @@ import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
 
+/** The virtual node whose `applyToGraph` did not complete. */
+export interface FailedVirtualNode {
+  id: NodeId | ExecutionId
+  type: string
+}
+
+/** Options for {@link graphToPrompt}. */
 export interface GraphToPromptOptions {
+  /** Sort the serialized nodes by execution order. */
   sortNodes?: boolean
-  /** Called with the virtual node whose `applyToGraph` did not complete; its error still propagates unchanged. */
-  onVirtualNodeFailure?: (node: {
-    id: NodeId | ExecutionId
-    type: string
-  }) => void
+  /**
+   * Called when a virtual node's `applyToGraph` throws; the error still
+   * propagates unchanged.
+   */
+  onVirtualNodeFailure?: (node: FailedVirtualNode) => void
 }
 
 type ExportedWidgetValueWrapper = {
