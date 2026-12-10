@@ -14,6 +14,7 @@ import type { LiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBillin
 import { installLiveCloudBillingRouting } from '@e2e/fixtures/utils/liveCloudBillingContext'
 import {
   getBlockedRequestViolation,
+  getLiveCloudDestinationViolation,
   isLiveCloudMutationAllowed,
   isReportedViolation
 } from '@e2e/fixtures/utils/liveCloudBillingPolicy'
@@ -65,9 +66,16 @@ function guardApiRequests(
 
 function blockAndRecordExternal({ origins, unexpected }: NetworkPolicy) {
   return (route: Route) => {
-    const url = new URL(route.request().url())
+    const request = route.request()
+    const url = new URL(request.url())
     if (!origins.has(url.origin))
-      unexpected.add(getBlockedRequestViolation(url, route.request().method()))
+      unexpected.add(
+        getLiveCloudDestinationViolation(
+          url,
+          origins,
+          request.isNavigationRequest()
+        ) ?? getBlockedRequestViolation(url, request.method())
+      )
     return route.abort('blockedbyclient')
   }
 }
