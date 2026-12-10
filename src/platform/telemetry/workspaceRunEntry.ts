@@ -122,6 +122,36 @@ function readProductVersion(value: unknown): string | null {
   return null
 }
 
+function resolveWorkspaceLaunch(
+  launch: WorkspaceLaunch,
+  state: Record<string, unknown>,
+  versions: string[]
+) {
+  const recorded = {
+    template: recordedTarget(state, templateKey),
+    workspace: recordedTarget(state, workspaceKey),
+    deployment: recordedTarget(state, deploymentKey)
+  }
+  const replacesRecordedLaunch =
+    templateKey in state &&
+    (['template', 'workspace', 'deployment'] as const).some(
+      (key) => launch[key] !== null && launch[key] !== recorded[key]
+    )
+  const suppliedVersion = versions.length === 1 ? versions[0] : null
+  if (replacesRecordedLaunch)
+    return { ...launch, productVersion: readProductVersion(suppliedVersion) }
+  if (state[consumedKey] === true) return
+
+  return {
+    template: launch.template ?? recorded.template,
+    workspace: launch.workspace ?? recorded.workspace,
+    deployment: launch.deployment ?? recorded.deployment,
+    productVersion: readProductVersion(
+      versions.length === 0 ? state[productVersionKey] : suppliedVersion
+    )
+  }
+}
+
 type LaunchContext = Pick<
   EditorStartup,
   'activeWorkspaceId' | 'activeDeploymentId'
@@ -170,35 +200,26 @@ export function createWorkspaceRunEntry() {
       if (entry.value.kind !== 'initial') return
       entry.value = { kind: 'closed' }
       const state = readHistoryState(history)
-      if (state[consumedKey] === true) return
       const launch = readWorkspaceLaunch(url)
       if (!launch) return
-      const template = launch.template ?? recordedTarget(state, templateKey)
-      const workspace = launch.workspace ?? recordedTarget(state, workspaceKey)
-      const deployment =
-        launch.deployment ?? recordedTarget(state, deploymentKey)
       const versions = url.searchParams.getAll(WORKSPACE_SHELL_VERSION_PARAM)
-      const productVersion =
-        versions.length === 0
-          ? readProductVersion(state[productVersionKey])
-          : readProductVersion(versions.length === 1 ? versions[0] : null)
+      const targets = resolveWorkspaceLaunch(launch, state, versions)
+      if (!targets) return
       if (
         history &&
         (versions.length > 0 ||
           Object.values(launch).some((target) => target !== null))
       )
         writeHistoryState(history, {
-          [templateKey]: template,
-          [workspaceKey]: workspace,
-          [deploymentKey]: deployment,
-          [productVersionKey]: productVersion
+          [templateKey]: targets.template,
+          [workspaceKey]: targets.workspace,
+          [deploymentKey]: targets.deployment,
+          [productVersionKey]: targets.productVersion,
+          [consumedKey]: false
         })
       entry.value = {
         kind: 'pending',
-        template,
-        workspace,
-        deployment,
-        productVersion
+        ...targets
       }
     },
     bind(startup: EditorStartup): boolean {

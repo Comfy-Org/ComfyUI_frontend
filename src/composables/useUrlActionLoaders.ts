@@ -191,6 +191,22 @@ const PAYMENT_LINK_NAMESPACES = [
   PRESERVED_QUERY_NAMESPACES.PRICING
 ]
 
+const STARTUP_ACTION_NAMESPACES = [
+  PRESERVED_QUERY_NAMESPACES.INVITE,
+  PRESERVED_QUERY_NAMESPACES.PRICING,
+  PRESERVED_QUERY_NAMESPACES.TOPUP
+]
+
+function readStartupActionQuery(query: LocationQuery): LocationQueryRaw {
+  return STARTUP_ACTION_NAMESPACES.reduce<LocationQueryRaw>(
+    (merged, namespace) => {
+      hydratePreservedQuery(namespace)
+      return mergePreservedQueryIntoQuery(namespace, merged) ?? merged
+    },
+    query
+  )
+}
+
 function rememberPaymentLinkStep(
   router: ReturnType<typeof useRouter>
 ): UrlActionStep {
@@ -398,6 +414,9 @@ export function useUrlActionLoaders() {
   const router = useRouter()
   const startupRoute = router.currentRoute.value
   const launchHistoryPosition = window.history.state?.position
+  const startupActionQuery = isCloud
+    ? readStartupActionQuery(startupRoute.query)
+    : startupRoute.query
 
   const workflowLinkUrlLoader = useIfCloud(useWorkflowLinkUrlLoader)
   const deploymentUrlLoader = useIfCloud(useDeploymentUrlLoader)
@@ -520,9 +539,19 @@ export function useUrlActionLoaders() {
   }
 
   async function runUrlActionLoaders({ skipStartupTargets = false } = {}) {
-    const ownsActions = () =>
-      isLinkedTemplateRouteCurrent() &&
-      (skipStartupTargets || !leftStartupEntry)
+    const ownsActions = () => {
+      const { query } = router.currentRoute.value
+      return (
+        isLinkedTemplateRouteCurrent() &&
+        (skipStartupTargets || !leftStartupEntry) &&
+        ['invite', 'pricing', 'stop', 'cycle', 'topup'].every(
+          (param) =>
+            !(param in query) ||
+            JSON.stringify(query[param]) ===
+              JSON.stringify(startupActionQuery[param])
+        )
+      )
+    }
     if (!ownsActions()) return
     if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
     const reloading = !skipStartupTargets && (await runEarlyUrlActionTargets())

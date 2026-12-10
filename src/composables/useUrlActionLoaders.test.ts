@@ -745,6 +745,32 @@ describe('useUrlActionLoaders', () => {
     expect(router.currentRoute.value.query).toEqual(replacement)
   })
 
+  it('preserves a replacement top-up while the deployment lookup is pending', async () => {
+    const destination = { workspace: 'workspace-a', deployment: 'dep-1' }
+    await router.replace({ query: { ...destination, pricing: '1' } })
+    const replacement = { ...destination, topup: '1' }
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      await router.replace({ query: replacement })
+      return false
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(mocks.loadTopUp).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual(replacement)
+  })
+
+  it('preserves a replacement invite while the original invite settles', async () => {
+    await router.replace({ query: { invite: 'original' } })
+    mocks.loadInvite.mockImplementationOnce(async () => {
+      await router.replace({ query: { invite: 'replacement' } })
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(router.currentRoute.value.query.invite).toBe('replacement')
+  })
+
   it('finishes the workflow-id link after navigation and clears the URL and stash', async () => {
     await router.replace({ query: { workflowId: 'workflow-id', keep: 'yes' } })
     workflowLinkUrlLoader.isLinkSettled.mockReturnValue(true)
