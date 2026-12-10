@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 
 import type { AppMode } from '@comfyorg/graph-model/appMode'
+import type { ChangeTracker } from '@/scripts/changeTracker'
 import type {
   ComfyApiWorkflow,
   ComfyNode,
@@ -246,6 +247,15 @@ export class WorkflowHelper {
       const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
         .activeWorkflow
       return workflow?.changeTracker.undoQueue.length
+    })
+  }
+
+  async waitForHistorySettled(): Promise<void> {
+    await this.comfyPage.page.waitForFunction(() => {
+      const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
+        .activeWorkflow
+      const tracker = workflow?.changeTracker as ChangeTracker | undefined
+      return tracker && !tracker.squashState.isPending.value
     })
   }
 

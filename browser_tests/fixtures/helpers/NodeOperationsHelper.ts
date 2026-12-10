@@ -187,6 +187,54 @@ export class NodeOperationsHelper {
     }
   }
 
+  async boxSelectNodes(nodeIds: string[]): Promise<void> {
+    const { from, to } = await this.page.evaluate((ids) => {
+      const corners = ids.flatMap((id) => {
+        const node = window.app!.graph.nodes.find(
+          (candidate) => String(candidate.id) === id
+        )
+        if (!node) throw new Error(`Node ${id} not found`)
+        const [x, y, width, height] = node.getBounding()
+        return [
+          window.app!.canvasPosToClientPos([x, y]),
+          window.app!.canvasPosToClientPos([x + width, y + height])
+        ]
+      })
+      const xs = corners.map(([x]) => x)
+      const ys = corners.map(([, y]) => y)
+      return {
+        from: { x: Math.min(...xs) - 20, y: Math.min(...ys) - 20 },
+        to: { x: Math.max(...xs) + 20, y: Math.max(...ys) + 20 }
+      }
+    }, nodeIds)
+    await this.comfyPage.canvasOps.dragAndDrop(from, to)
+  }
+
+  async getNodeLinkSnapshot() {
+    return this.page.evaluate(() => {
+      const graph = window.app!.graph
+      return {
+        nodes: graph.nodes
+          .map((node) => ({
+            id: String(node.id),
+            type: node.type,
+            position: [node.pos[0], node.pos[1]],
+            widgets: (node.widgets ?? []).map(({ name, value }) => ({
+              name,
+              value: value ?? null
+            }))
+          }))
+          .sort((left, right) => left.id.localeCompare(right.id)),
+        links: [...graph.links.values()]
+          .map(
+            (link) =>
+              `${link.origin_id}:${link.origin_slot}->${link.target_id}:${link.target_slot}`
+          )
+          .sort()
+      }
+    })
+  }
+
   async getSerializedGraph(): Promise<ComfyWorkflowJSON> {
     return this.page.evaluate(
       () => window.app!.graph.serialize() as ComfyWorkflowJSON
