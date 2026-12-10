@@ -14,10 +14,8 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
-import {
-  getNodeRepairItems,
-  toRepairMenuOptions
-} from '@/platform/graphRepair/repairMenu'
+import { getNodeRepairItems } from '@/platform/graphRepair/repairMenu'
+import type { RepairMenuItem } from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
@@ -51,6 +49,14 @@ interface NodeOptionsContext {
 }
 
 const invocationContext = ref<NodeOptionsContext>()
+
+function toRepairMenuOptions(items: readonly RepairMenuItem[]): MenuOption[] {
+  return items.map((item) => ({
+    id: `repair:${item.id}`,
+    label: item.label,
+    action: item.action
+  }))
+}
 
 /**
  * Toggle the node options popover
