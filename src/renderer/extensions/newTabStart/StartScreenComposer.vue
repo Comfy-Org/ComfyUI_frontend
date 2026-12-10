@@ -16,14 +16,16 @@
       "
       can-attach
       has-workflow-target
-      :available-workflows="references.availableWorkflows.value"
-      :select-workflow-reference="references.selectWorkflowReference"
-      @request-workflow-references="references.requestWorkflowReferences"
+      :available-workflows="workflowResolver.availableWorkflowReferences.value"
+      :select-workflow-reference="
+        (option) => workflowSelection.selectReference(option, draftKey)
+      "
+      @request-workflow-references="workflowSelection.requestReferences"
       @manage-skills="emit('manageSkills')"
       @send="onSend"
       @attach="fileInputRef?.click()"
-      @attach-files="attachment.addFiles"
-      @remove-attachment="attachment.cancelUpload"
+      @attach-files="attachments.addFiles"
+      @remove-attachment="attachments.cancelUpload"
     />
     <div
       v-if="fileDragActive"
@@ -55,8 +57,14 @@ import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useTelemetry } from '@comfyorg/telemetry'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
-import { useAgentAttachmentUploads } from '@/workbench/extensions/agent/composables/agent/useAgentAttachmentUploads'
+import { useAgentAttachments } from '@/workbench/extensions/agent/composables/agent/useAgentAttachments'
+import { useAgentWorkflowOpenNotices } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowNavigation'
+import { useAgentWorkflowResolver } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver'
+import { useAgentWorkflowSelection } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowSelection'
+import { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
@@ -70,7 +78,6 @@ import {
   COMPOSER_TEXT_INSET,
   COMPOSER_TEXT_INSET_FILLED
 } from './startScreenStyles'
-import { useStartScreenWorkflowReferences } from './useStartScreenWorkflowReferences'
 
 const { uploadScope, draftKey } = defineProps<{
   uploadScope: string
@@ -83,18 +90,36 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const references = useStartScreenWorkflowReferences(() => draftKey)
+const rest = createAgentRestClient()
+const attachments = useAgentAttachments({
+  uploadImage: rest.uploadImage,
+  draftScope: () => uploadScope,
+  userId: () => undefined
+})
+const { warnWorkflowUnavailable, warnRestoreFailed } =
+  useAgentWorkflowOpenNotices()
+const workflowResolver = useAgentWorkflowResolver({
+  workflows: useWorkflowStore(),
+  bindings: useAgentWorkflowTabBindingStore(),
+  listCloudWorkflows: () => rest.listCloudWorkflows(),
+  getCloudWorkflow: (workflowId) => rest.getCloudWorkflow(workflowId),
+  getWorkflowDraft: (workflowId) => rest.getWorkflowDraft(workflowId),
+  getWorkflowContent: (workflowId) => rest.getWorkflowContent(workflowId),
+  getWorkflowSidebarFile: (workflowId) =>
+    rest.getWorkflowSidebarFile(workflowId)
+})
+const workflowSelection = useAgentWorkflowSelection({
+  resolver: workflowResolver,
+  warnWorkflowUnavailable,
+  warnRestoreFailed
+})
 
 const composerRef = useTemplateRef<{
   focus: () => void
   hasContent: boolean
 }>('composerRef')
-/** Once the draft has anything in it, the leading icon and its inset go away. */
 const hasContent = computed(() => composerRef.value?.hasContent ?? false)
 const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
-const { attachment } = useAgentAttachmentUploads({
-  draftScope: () => uploadScope
-})
 
 let fileDragDepth = 0
 const fileDragActive = ref(false)
@@ -136,7 +161,7 @@ async function onDrop(event: DragEvent): Promise<void> {
   const files = Array.from(event.dataTransfer?.files ?? [])
   if (files.length === 0) return
   event.preventDefault()
-  if (await attachment.addFiles(files))
+  if (await attachments.addFiles(files))
     useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
 }
 
@@ -151,7 +176,7 @@ function onSend(
 async function onFilesPicked(): Promise<void> {
   const input = fileInputRef.value
   if (!input?.files?.length) return
-  await attachment.addFiles([...input.files])
+  await attachments.addFiles([...input.files])
   input.value = ''
 }
 

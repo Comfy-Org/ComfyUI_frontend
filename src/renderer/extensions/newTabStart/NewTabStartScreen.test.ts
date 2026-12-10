@@ -12,7 +12,7 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
-import { useAgentAttachmentUploads } from '@/workbench/extensions/agent/composables/agent/useAgentAttachmentUploads'
+import { useAgentAttachments } from '@/workbench/extensions/agent/composables/agent/useAgentAttachments'
 
 import NewTabStartScreen from './NewTabStartScreen.vue'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
@@ -83,17 +83,18 @@ vi.mock(import('./useStartScreenComposerDraft'), () => ({
 }))
 
 vi.mock(
-  import('@/workbench/extensions/agent/composables/agent/useAgentAttachmentUploads'),
+  import('@/workbench/extensions/agent/composables/agent/useAgentAttachments'),
   () => ({
-    useAgentAttachmentUploads: vi.fn()
+    useAgentAttachments: vi.fn()
   })
 )
 
 function mountStartScreen(initialVisible = true) {
   vi.spyOn(api, 'getSystemStats').mockReturnValue(new Promise(() => {}))
   const addFiles = vi.fn(async () => true)
-  vi.mocked(useAgentAttachmentUploads).mockReturnValue({
-    attachment: { addFiles, cancelUpload: vi.fn() }
+  vi.mocked(useAgentAttachments).mockReturnValue({
+    addFiles,
+    cancelUpload: vi.fn()
   } as never)
 
   const visible = ref(initialVisible)
