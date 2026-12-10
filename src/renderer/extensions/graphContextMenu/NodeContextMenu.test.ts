@@ -38,13 +38,14 @@ describe('NodeContextMenu', () => {
     })
   })
 
-  it('renders French core actions in order without losing a same-label extension or protected Delete', async () => {
+  it('renders French core actions in order under the node type without losing a same-label extension or protected Delete', async () => {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
       skip_events: true,
       skip_render: true
     })
     const node = new LGraphNode('Protected node')
+    node.type = 'ProtectedNodeType'
     node.removable = false
     node.getExtraMenuOptions = () => [
       {
@@ -73,6 +74,7 @@ describe('NodeContextMenu', () => {
     )
     await screen.findByRole('menu')
 
+    expect(screen.getByRole('menu')).toHaveTextContent(/^ProtectedNodeType/)
     expect(
       screen
         .getAllByRole('menuitem')
