@@ -75,7 +75,6 @@ import type {
   PageVisibilityMetadata,
   RunButtonProperties,
   RunImageOutputMetadata,
-  RunImageOutputOutcome,
   LocalMcpTelemetryEvent,
   RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
@@ -111,6 +110,7 @@ import {
   hostProactiveGreetingProperties,
   reportHostProactiveGreetingFailure
 } from '@/platform/telemetry/hostProactiveGreeting'
+import { getDesktopRunImageOutputBridge } from '@/platform/telemetry/desktopRunImageOutput'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -280,20 +280,7 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackRunImageOutput(metadata: RunImageOutputMetadata): void {
-    const bridge:
-      | (ComfyDesktop2TelemetryBridge & {
-          captureRunImageOutput?: (
-            name:
-              | typeof TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_STARTED
-              | typeof TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED,
-            payload: {
-              started_at_unix_ms: number
-              duration_ms: number
-              outcome?: RunImageOutputOutcome
-            }
-          ) => void
-        })
-      | undefined = window.__comfyDesktop2?.Telemetry
+    const bridge = getDesktopRunImageOutputBridge()
     const { started_at_unix_ms, duration_ms } = metadata
     bridge?.captureRunImageOutput?.(
       metadata.phase === 'started'

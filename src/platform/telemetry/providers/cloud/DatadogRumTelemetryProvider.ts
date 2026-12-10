@@ -17,6 +17,7 @@ import { datadogRum } from '@datadog/browser-rum'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
+import { isDesktopRunImageOutputHost } from '@/platform/telemetry/desktopRunImageOutput'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
 import type {
@@ -188,7 +189,7 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
   }
 
   trackRunImageOutput(metadata: RunImageOutputMetadata): void {
-    if (window.__comfyDesktop2?.Telemetry) return
+    if (isDesktopRunImageOutputHost()) return
     const { started_at_unix_ms, duration_ms, phase, ...context } = metadata
     datadogRum.addDurationVital(
       phase === 'started'

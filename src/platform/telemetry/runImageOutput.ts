@@ -9,10 +9,11 @@ import type {
 const DEADLINE_MS = 120_000
 const MAX_EARLY_OUTCOMES = 32
 
-type ObservedOutcome = Extract<
+type ImageOutcome = Extract<
   RunImageOutputOutcome,
-  'visible' | 'execution_failed' | 'cancelled'
+  'visible' | 'freshness_unknown'
 >
+type ObservedOutcome = ImageOutcome | 'execution_failed' | 'cancelled'
 type Observation = {
   at: number
   outcome: ObservedOutcome | 'execution_completed'
@@ -49,7 +50,10 @@ function isPersistedImage(image: unknown): image is object {
 }
 
 export function createRunImageOutputTracker() {
-  const images = new WeakMap<object, { promptId: string }>()
+  const images = new WeakMap<
+    object,
+    { promptId: string; outcome: ImageOutcome }
+  >()
   const accepted = new Map<string, (observation: Observation) => void>()
   const early = new Map<string, Observation>()
   const cachedNodes = new Map<string, Set<string>>()
@@ -183,10 +187,13 @@ export function createRunImageOutputTracker() {
   function recordOutput(
     promptId: string,
     node: string | number,
-    output: unknown
+    output: unknown,
+    source: 'live' | 'replay' = 'live'
   ): void {
     const cached = cachedNodes.get(promptId)
-    if (!cached || cached.has(String(node))) return
+    if (cached?.has(String(node))) return
+    if (!cached && (source !== 'replay' || !accepted.has(promptId))) return
+    const outcome = cached ? 'visible' : 'freshness_unknown'
     if (
       !output ||
       typeof output !== 'object' ||
@@ -197,9 +204,10 @@ export function createRunImageOutputTracker() {
     const outputImages: readonly unknown[] = output.images
     for (const image of outputImages) {
       if (!isPersistedImage(image)) continue
-      freshOutputPrompts.add(promptId)
+      if (cached) freshOutputPrompts.add(promptId)
       const raw = toRaw(image)
-      if (images.get(raw)?.promptId !== promptId) images.set(raw, { promptId })
+      if (images.get(raw)?.promptId !== promptId)
+        images.set(raw, { promptId, outcome })
     }
   }
 
@@ -264,8 +272,8 @@ export function createRunImageOutputTracker() {
   }
 
   function observeVisibleImage(image: ResultItem): void {
-    const promptId = images.get(toRaw(image))?.promptId
-    if (promptId) observe(promptId, 'visible')
+    const origin = images.get(toRaw(image))
+    if (origin) observe(origin.promptId, origin.outcome)
   }
 
   function observeExecutionCompleted(promptId: string): void {
@@ -274,7 +282,7 @@ export function createRunImageOutputTracker() {
 
   function observeFailure(
     promptId: string,
-    outcome: Exclude<ObservedOutcome, 'visible'>
+    outcome: Exclude<ObservedOutcome, ImageOutcome>
   ): void {
     observe(promptId, outcome)
   }
