@@ -90,6 +90,78 @@ describe('useLitegraphService().registerNodeDef preview ownership', () => {
   })
 })
 
+describe('registered node named restoration', () => {
+  beforeEach(() => {
+    const original = LiteGraph.namedValuesRestore
+    LiteGraph.namedValuesRestore = false
+    return () => {
+      LiteGraph.namedValuesRestore = original
+    }
+  })
+
+  it('restores backend widget values by name on opt-in', async () => {
+    const nodeName = 'NamedRestoreBackend'
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({
+        name: nodeName,
+        input: { required: { steps: ['INT', { default: 0 }] } }
+      })
+    )
+    const node = LiteGraph.createNode(nodeName)
+    assert.exists(node)
+
+    node.configure(
+      {
+        ...node.serialize(),
+        widgets_values: [11],
+        widgets_values_named: { steps: 22 }
+      },
+      { restoreNamed: true }
+    )
+
+    expect(node.widgets?.map(({ value }) => value)).toEqual([22])
+    expect(LiteGraph.namedValuesRestore).toBe(false)
+  })
+
+  it('restores registered subgraph widget values by name on opt-in', () => {
+    const root = createTestRootGraph()
+    const subgraph = root.createSubgraph(
+      createTestSubgraphData({
+        inputs: [{ id: 'seed-slot', name: 'seed', type: 'INT' }]
+      })
+    )
+    const interior = new LGraphNode('Interior')
+    const input = interior.addInput('value', 'INT')
+    input.widget = { name: 'value' }
+    interior.addWidget('number', 'value', 0, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(input, interior)
+    useLitegraphService().registerSubgraphNodeDef(
+      createNodeDefV1({ name: subgraph.id }),
+      subgraph,
+      subgraphInstanceData(subgraph.id)
+    )
+    const node = LiteGraph.createNode(subgraph.id, undefined, {
+      targetGraph: root
+    })
+    assert.instanceOf(node, SubgraphNode)
+    root.add(node)
+
+    node.configure(
+      {
+        ...node.serialize(),
+        widgets_values: [17],
+        widgets_values_named: { seed: 83 }
+      },
+      { restoreNamed: true }
+    )
+
+    expect(node.widgets.map(({ value }) => value)).toEqual([83])
+    expect(LiteGraph.namedValuesRestore).toBe(false)
+  })
+})
+
 describe('useLitegraphService().registerNodeDef overlapping registrations', () => {
   it('keeps the class from the registration that started last', async () => {
     const nodeName = 'TestOverlappingRegistration'

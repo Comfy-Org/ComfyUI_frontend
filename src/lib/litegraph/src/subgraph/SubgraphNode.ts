@@ -14,9 +14,13 @@ import cloneDeep from 'es-toolkit/compat/cloneDeep'
 
 import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'
 
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import {
+  createWidgetRestorationState,
+  LGraphNode
+} from '@/lib/litegraph/src/LGraphNode'
 import type { DrawTitleBoxOptions } from '@/lib/litegraph/src/LGraphNode'
 import { LLink } from '@/lib/litegraph/src/LLink'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
@@ -495,7 +499,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     }
   }
 
-  override configure(info: ExportedSubgraphInstance): void {
+  override configure(
+    info: ExportedSubgraphInstance,
+    options?: Parameters<LGraphNode['configure']>[1]
+  ): void {
     for (const input of this.inputs) {
       this._clearPromotedWidget(input)
       if (
@@ -546,9 +553,15 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       )
     )
 
-    super.configure(info)
-    if (!info.widgets_values_named || !LiteGraph.namedValuesRestore)
-      this._applyPromotedWidgetValues(info.widgets_values)
+    super.configure(info, options)
+    const { restoreNamed } = createWidgetRestorationState(
+      info,
+      nodeDefinition(this)?.fallbackWidgetsValuesNames,
+      options
+    )
+    this._applyPromotedWidgetValues(
+      restoreNamed ? undefined : info.widgets_values
+    )
   }
 
   private _applyPromotedWidgetValues(

@@ -1755,42 +1755,55 @@ describe('SubgraphWidgetPromotion', () => {
         expect(byName.get('steps')).toBe(8)
       })
 
-      it('applies a null quarantined host value instead of falling through to widgets_values', () => {
-        const subgraph = createTestSubgraph({
-          inputs: [{ name: 'value', type: 'STRING' }]
-        })
-        const { node: interiorNode } = createNodeWithWidget(
-          'Interior',
-          'text',
-          'interior default',
-          'STRING'
-        )
-        subgraph.add(interiorNode)
-        subgraph.inputNode.slots[0].connect(
-          interiorNode.inputs[0],
-          interiorNode
-        )
+      it.for([
+        { mode: 'positional', fallbackNames: undefined },
+        { mode: 'named via fallback names', fallbackNames: ['value'] }
+      ])(
+        'restores a null quarantined host value with $mode restoration',
+        ({ fallbackNames }) => {
+          const subgraph = createTestSubgraph({
+            inputs: [{ name: 'value', type: 'STRING' }]
+          })
+          const { node: interiorNode } = createNodeWithWidget(
+            'Interior',
+            'text',
+            'interior default',
+            'STRING'
+          )
+          subgraph.add(interiorNode)
+          subgraph.inputNode.slots[0].connect(
+            interiorNode.inputs[0],
+            interiorNode
+          )
 
-        const hostNode = createTestSubgraphNode(subgraph)
-        const serialized = hostNode.serialize()
-        serialized.widgets_values = ['stale value']
-        serialized.properties = {
-          ...serialized.properties,
-          proxyWidgetErrorQuarantine: [
-            {
-              originalEntry: ['-1', 'value'] as SerializedProxyWidgetTuple,
-              reason: 'missingSourceNode',
-              hostValue: null,
-              attemptedAtVersion: 1
+          const hostNode = createTestSubgraphNode(subgraph)
+          const serialized = hostNode.serialize()
+          serialized.widgets_values = ['stale value']
+          serialized.widgets_values_named = { value: 'named value' }
+          serialized.properties = {
+            ...serialized.properties,
+            proxyWidgetErrorQuarantine: [
+              {
+                originalEntry: ['-1', 'value'] as SerializedProxyWidgetTuple,
+                reason: 'missingSourceNode',
+                hostValue: null,
+                attemptedAtVersion: 1
+              }
+            ]
+          }
+
+          class Host extends SubgraphNode {
+            static override nodeData = {
+              name: 'Host',
+              fallbackWidgetsValuesNames: fallbackNames
             }
-          ]
+          }
+          const reloaded = new Host(subgraph.rootGraph, subgraph, serialized)
+          reloaded.configure(serialized)
+
+          expect(promotedWidgetStateByName(reloaded, 'value').value).toBeNull()
         }
-
-        const reloaded = createTestSubgraphNode(subgraph)
-        reloaded.configure(serialized)
-
-        expect(promotedWidgetStateByName(reloaded, 'value').value).toBeNull()
-      })
+      )
 
       it('keeps an edit made after migration when the workflow is saved and reopened', () => {
         const subgraph = createTestSubgraph({

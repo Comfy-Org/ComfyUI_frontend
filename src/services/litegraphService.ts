@@ -653,7 +653,10 @@ export const useLitegraphService = () => {
         return unbindPromotedDynamicInput(this, input)
       }
 
-      override configure(data: ISerialisedNode): void {
+      override configure(
+        data: ISerialisedNode,
+        options?: Parameters<LGraphNode['configure']>[1]
+      ): void {
         const RESERVED_KEYS = ['name', 'type', 'shape', 'localized_name']
 
         const inputByName = new Map<string, ISerialisableNodeInput>(
@@ -695,7 +698,7 @@ export const useLitegraphService = () => {
           data.widgets_values ?? []
         )
 
-        super.configure(data)
+        super.configure(data, options)
       }
     }
 
@@ -743,11 +746,10 @@ export const useLitegraphService = () => {
         extensionService.invokeNodeCreated(this)
       }
 
-      /**
-       * Configure the node from a serialised node. Keep 'name', 'type', 'shape',
-       * and 'localized_name' information from the original node definition.
-       */
-      override configure(data: ISerialisedNode): void {
+      override configure(
+        data: ISerialisedNode,
+        options?: Parameters<LGraphNode['configure']>[1]
+      ): void {
         const RESERVED_KEYS = ['name', 'type', 'shape', 'localized_name']
 
         const inputByName = new Map<string, ISerialisableNodeInput>(
@@ -789,7 +791,7 @@ export const useLitegraphService = () => {
           data.widgets_values ?? []
         )
 
-        super.configure(data)
+        super.configure(data, options)
       }
     }
 
