@@ -362,7 +362,7 @@ describe('NodeContextMenu', () => {
       )
     })
 
-    it('keeps selection actions for a node selected with a group', async () => {
+    it('keeps selection actions and extension items for a node selected with a group', async () => {
       const store = useCanvasStore()
       const canvas = store.getCanvas()
       const group = new LGraphGroup()
@@ -377,8 +377,24 @@ describe('NodeContextMenu', () => {
         await screen.findByRole('menuitem', { name: 'contextMenu.Copy' })
       ).toBeVisible()
       expect(
-        screen.queryByRole('menuitem', { name: 'Native action' })
-      ).not.toBeInTheDocument()
+        screen.getByRole('menuitem', { name: 'Native action' })
+      ).toBeVisible()
+    })
+
+    it('keeps extension items when two nodes are selected', async () => {
+      const store = useCanvasStore()
+      const canvas = store.getCanvas()
+      const other = new LGraphNode('Other node')
+      store.currentGraph?.add(other)
+      canvas.selectedItems.add(other)
+      await nextTick()
+      renderWithControls()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      expect(
+        await screen.findByRole('menuitem', { name: 'Native action' })
+      ).toBeVisible()
     })
 
     it('keeps a node-owned menu replacement authoritative', async () => {
