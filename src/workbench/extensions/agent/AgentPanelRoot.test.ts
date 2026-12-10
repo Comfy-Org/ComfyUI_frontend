@@ -842,70 +842,55 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(screen.queryByTestId('user-message-bubble')).not.toBeInTheDocument()
   })
 
-  it('sends a pending start screen prompt as the first message', async () => {
-    const posted: string[] = []
+  function mockMessagePost() {
+    const requests: { url: string; body: string }[] = []
     vi.mocked(fetch).mockImplementation(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         if (init?.method === 'POST' && String(input).includes('/messages')) {
-          posted.push(String(init.body))
-          return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+          requests.push({ url: String(input), body: String(init.body) })
+          return json(202, {
+            thread_id: `th-${requests.length}`,
+            message_id: `m-${requests.length}`
+          })
         }
         return json(200, agentThreadList())
       }
     )
-    workflowStore.activeWorkflow = addTab('workflows/blank.json')
-    renderWithSelectedTarget()
-    await screen.findByRole('textbox')
-    useAgentPanelStore().pendingSendPrompt = {
-      text: 'A knitted octopus playing jazz',
-      tab: workflowStore.activeWorkflow
-    }
+    return requests
+  }
 
-    await screen.findByRole('button', { name: 'Stop' })
-    await waitFor(() => expect(posted).toHaveLength(1))
-    expect(await screen.findByTestId('user-message-bubble')).toHaveTextContent(
-      'A knitted octopus playing jazz'
-    )
-    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
-  })
-
-  it('sends a start screen prompt set before the panel mounts', async () => {
-    const posted: string[] = []
-    vi.mocked(fetch).mockImplementation(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (init?.method === 'POST' && String(input).includes('/messages')) {
-          posted.push(String(init.body))
-          return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+  it.for([
+    { name: 'after mount', setBeforeMount: false },
+    { name: 'before mount', setBeforeMount: true }
+  ])(
+    'sends a pending start screen prompt set $name as the first message',
+    async ({ setBeforeMount }) => {
+      const requests = mockMessagePost()
+      workflowStore.activeWorkflow = addTab('workflows/blank.json')
+      const queue = () => {
+        useAgentPanelStore().pendingSendPrompt = {
+          text: 'A knitted octopus playing jazz',
+          tab: workflowStore.activeWorkflow
         }
-        return json(200, agentThreadList())
       }
-    )
-    workflowStore.activeWorkflow = addTab('workflows/blank.json')
-    useAgentPanelStore().pendingSendPrompt = {
-      text: 'A knitted octopus playing jazz',
-      tab: workflowStore.activeWorkflow
-    }
-    renderWithSelectedTarget()
+      if (setBeforeMount) queue()
+      renderWithSelectedTarget()
+      if (!setBeforeMount) {
+        await screen.findByRole('textbox')
+        queue()
+      }
 
-    await screen.findByRole('button', { name: 'Stop' })
-    await waitFor(() => expect(posted).toHaveLength(1))
-    expect(await screen.findByTestId('user-message-bubble')).toHaveTextContent(
-      'A knitted octopus playing jazz'
-    )
-    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
-  })
+      await screen.findByRole('button', { name: 'Stop' })
+      await waitFor(() => expect(requests).toHaveLength(1))
+      expect(
+        await screen.findByTestId('user-message-bubble')
+      ).toHaveTextContent('A knitted octopus playing jazz')
+      expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+    }
+  )
 
   it('drops a start screen prompt once its tab is no longer active, instead of sending it on a later visit', async () => {
-    const posted: string[] = []
-    vi.mocked(fetch).mockImplementation(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (init?.method === 'POST' && String(input).includes('/messages')) {
-          posted.push(String(init.body))
-          return json(202, { thread_id: 'th-1', message_id: 'm-1' })
-        }
-        return json(200, agentThreadList())
-      }
-    )
+    const requests = mockMessagePost()
     const asking = addTab('workflows/asking.json')
     const other = addTab('workflows/other.json')
     workflowStore.activeWorkflow = other
@@ -917,32 +902,17 @@ describe('AgentPanelRoot first-use experience', () => {
       tab: asking
     }
     await nextTick()
-    expect(posted).toHaveLength(0)
-
+    expect(requests).toHaveLength(0)
     expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
 
     workflowStore.activeWorkflow = asking
     await nextTick()
     await nextTick()
-    expect(posted).toHaveLength(0)
+    expect(requests).toHaveLength(0)
   })
 
   it("sends a start screen prompt into its own tab's new chat, not the chat the panel showed", async () => {
-    const requests: { url: string; body: string }[] = []
-    let threadCount = 0
-    vi.mocked(fetch).mockImplementation(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (init?.method === 'POST' && String(input).includes('/messages')) {
-          requests.push({ url: String(input), body: String(init.body) })
-          threadCount++
-          return json(202, {
-            thread_id: `th-${threadCount}`,
-            message_id: `m-${threadCount}`
-          })
-        }
-        return json(200, agentThreadList())
-      }
-    )
+    const requests = mockMessagePost()
     const first = addTab('workflows/first.json')
     workflowStore.activeWorkflow = first
     renderWithSelectedTarget()
@@ -955,8 +925,7 @@ describe('AgentPanelRoot first-use experience', () => {
     useAgentPanelStore().pendingSendPrompt = { text: 'second ask', tab: second }
     await waitFor(() => expect(requests).toHaveLength(2))
 
-    const secondRequest = requests[1]
-    expect(secondRequest.url + secondRequest.body).not.toContain('th-1')
+    expect(requests[1].url + requests[1].body).not.toContain('th-1')
   })
 
   it('opens directly to the composer without another dialog', async () => {

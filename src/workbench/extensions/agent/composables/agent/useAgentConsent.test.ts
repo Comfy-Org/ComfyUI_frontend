@@ -812,73 +812,65 @@ describe('useAgentConsent', () => {
     expect(panel.pendingCloudHandoff).toBe('Run on Cloud')
   })
 
-  it('sends the hand-off prompt instead of pre-filling it in send mode', async ({
-    onTestFinished
-  }) => {
-    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
-    const panel = useAgentPanelStore()
-    panel.enabled = true
-    const scope = effectScope()
-    onTestFinished(() => scope.stop())
-    const opener = scope.run(() => useOpenAgentPanel('new_tab'))
-    assert.exists(opener)
+  it.for<{
+    name: string
+    prompt: string | AgentPromptDraft
+    expected: AgentPromptDraft
+  }>([
+    {
+      name: 'a string prompt',
+      prompt: 'A knitted octopus',
+      expected: { text: 'A knitted octopus' }
+    },
+    {
+      name: 'a full composer draft',
+      prompt: {
+        text: 'Make it rain',
+        attachments: [],
+        workflowReferences: [
+          { id: 'wf-1', name: 'Street night', textOffset: 0 }
+        ]
+      },
+      expected: {
+        text: 'Make it rain',
+        attachments: [],
+        workflowReferences: [
+          { id: 'wf-1', name: 'Street night', textOffset: 0 }
+        ]
+      }
+    },
+    {
+      name: 'a reference-only draft',
+      prompt: {
+        text: '',
+        workflowReferences: [
+          { id: 'wf-1', name: 'Street night', textOffset: 0 }
+        ]
+      },
+      expected: {
+        text: '',
+        workflowReferences: [
+          { id: 'wf-1', name: 'Street night', textOffset: 0 }
+        ]
+      }
+    }
+  ])(
+    'queues $name for send instead of prefill in send mode',
+    async ({ prompt, expected }, { onTestFinished }) => {
+      fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
+      const panel = useAgentPanelStore()
+      panel.enabled = true
+      const scope = effectScope()
+      onTestFinished(() => scope.stop())
+      const opener = scope.run(() => useOpenAgentPanel('new_tab'))
+      assert.exists(opener)
 
-    await expect(
-      opener.open('A knitted octopus', () => true, 'send')
-    ).resolves.toBe(true)
+      await expect(opener.open(prompt, () => true, 'send')).resolves.toBe(true)
 
-    expect(panel.pendingSendPrompt).toMatchObject({ text: 'A knitted octopus' })
-    expect(panel.pendingCloudHandoff).toBeNull()
-  })
-
-  it('hands the whole composer draft to the panel in send mode', async ({
-    onTestFinished
-  }) => {
-    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
-    const panel = useAgentPanelStore()
-    panel.enabled = true
-    const scope = effectScope()
-    onTestFinished(() => scope.stop())
-    const opener = scope.run(() => useOpenAgentPanel('new_tab'))
-    assert.exists(opener)
-    const workflowReferences: AgentPromptDraft['workflowReferences'] = [
-      { id: 'wf-1', name: 'Street night', textOffset: 0 }
-    ]
-
-    await opener.open(
-      { text: 'Make it rain', attachments: [], workflowReferences },
-      () => true,
-      'send'
-    )
-
-    expect(panel.pendingSendPrompt).toMatchObject({
-      text: 'Make it rain',
-      attachments: [],
-      workflowReferences
-    })
-  })
-
-  it('hands a draft with only a workflow reference to the panel in send mode', async ({
-    onTestFinished
-  }) => {
-    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
-    const panel = useAgentPanelStore()
-    panel.enabled = true
-    const scope = effectScope()
-    onTestFinished(() => scope.stop())
-    const opener = scope.run(() => useOpenAgentPanel('new_tab'))
-    assert.exists(opener)
-    const workflowReferences: AgentPromptDraft['workflowReferences'] = [
-      { id: 'wf-1', name: 'Street night', textOffset: 0 }
-    ]
-
-    await opener.open({ text: '', workflowReferences }, () => true, 'send')
-
-    expect(panel.pendingSendPrompt).toMatchObject({
-      text: '',
-      workflowReferences
-    })
-  })
+      expect(panel.pendingSendPrompt).toMatchObject(expected)
+      expect(panel.pendingCloudHandoff).toBeNull()
+    }
+  )
 
   it('does not show consent when the panel becomes unavailable during the consent read', async ({
     onTestFinished
