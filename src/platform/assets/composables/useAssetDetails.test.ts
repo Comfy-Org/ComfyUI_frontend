@@ -338,6 +338,61 @@ describe('useAssetDetails', () => {
       return { list, more, details }
     }
 
+    function reloadedToFirstPage(openAt: number, pages: AssetItem[][]) {
+      const all = assetsNamed('n', 250)
+      const list = shallowRef(all)
+      const loading = ref(false)
+      const remaining = [...pages]
+      const loadMore = vi.fn(async () => {
+        const page = remaining.shift()
+        if (!page) return false
+        list.value = [...list.value, ...page]
+        return true
+      })
+      const details = useAssetDetails(list, loading, {
+        hasMore: ref(true),
+        loadMore
+      })
+      details.open(all[openAt])
+      async function reload() {
+        loading.value = true
+        list.value = []
+        await flushPromises()
+        list.value = all.slice(0, 100)
+        await flushPromises()
+        loading.value = false
+        await flushPromises()
+      }
+      return { all, details, loadMore, reload }
+    }
+
+    it('loads pages until an asset a reload dropped is in the list again', async () => {
+      const all = assetsNamed('n', 250)
+      const { details, loadMore, reload } = reloadedToFirstPage(150, [
+        all.slice(100, 200),
+        all.slice(200, 250)
+      ])
+
+      await reload()
+
+      expect(loadMore).toHaveBeenCalledOnce()
+      expect(details.index.value).toBe(150)
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
+    it('stops looking for a dropped asset once the list is past where it was', async () => {
+      const { details, loadMore, reload } = reloadedToFirstPage(150, [
+        assetsNamed('other', 100),
+        assetsNamed('further', 100)
+      ])
+
+      await reload()
+
+      expect(loadMore).toHaveBeenCalledOnce()
+      expect(details.index.value).toBe(-1)
+      expect(details.asset.value?.id).toBe('n150')
+    })
+
     it('loads nothing while the modal is closed', async () => {
       const { more } = paged(5, [30])
 

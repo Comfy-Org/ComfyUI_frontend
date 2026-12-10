@@ -103,9 +103,17 @@ export function useAssetDetails(
 
   let isAskedForMore = false
 
+  function isLostAfterReload() {
+    const length = toValue(assets).length
+    const isMissing = openAsset.value !== null && index.value === -1
+    const mayBeFurtherOn = length > 0 && length <= lastIndex + LOAD_MORE_WITHIN
+    return isMissing && !toValue(isLoading) && mayBeFurtherOn
+  }
+
   function wantsPage(hasMore: boolean) {
-    const isAsked = isAskedForMore && hasMore && index.value !== -1
-    return isAsked || isNearEnd(hasMore)
+    if (!hasMore) return false
+    const isAsked = isAskedForMore && index.value !== -1
+    return isAsked || isNearEnd(hasMore) || isLostAfterReload()
   }
 
   async function loadWhileNearEnd() {
@@ -153,7 +161,8 @@ export function useAssetDetails(
         index,
         () => toValue(assets).length,
         () => toValue(more.hasMore),
-        () => toValue(assets).at(-1)?.id
+        () => toValue(assets).at(-1)?.id,
+        () => toValue(isLoading)
       ],
       ([, , hasMore, last], [, , , lastBefore]) => {
         const hasStopped =
