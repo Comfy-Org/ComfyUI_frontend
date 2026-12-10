@@ -7541,16 +7541,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       const elem: PanelWidget = document.createElement('div')
       elem.className = 'property'
-      elem.innerHTML =
-        "<span class='property_name'></span><span class='property_value'></span>"
-      const nameSpan = elem.querySelector('.property_name')
-      if (!nameSpan) throw new TypeError('Property name element was null.')
-
+      const nameSpan = document.createElement('span')
+      nameSpan.className = 'property_name'
       nameSpan.textContent = options.label || name
-      const value_element: HTMLSpanElement | null =
-        elem.querySelector('.property_value')
-      if (!value_element) throw new TypeError('Property name element was null.')
+      const value_element = document.createElement('span')
+      value_element.className = 'property_value'
       value_element.textContent = str_value
+      elem.append(nameSpan, value_element)
       elem.dataset['property'] = name
       elem.dataset['type'] = options.type || type
       elem.options = options
@@ -7667,21 +7664,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       panel.addHTML('<h3>Properties</h3>')
 
       const fUpdate: PanelWidgetCallback = (name, value) => {
-        if (!this.graph) throw new NullGraphError()
-        if (!name) return
-        this.graph.beforeChange(node)
+        const { graph } = this
+        if (!graph || !name) return
+        graph.beforeChange(node)
         switch (name) {
           case 'Title':
-            if (typeof value !== 'string')
-              throw new TypeError(
-                'Attempting to set title to non-string value.'
-              )
-
-            node.title = value
+            if (typeof value === 'string') node.title = value
             break
           case 'Mode': {
-            if (typeof value !== 'string')
-              throw new TypeError('Attempting to set mode to non-string value.')
+            if (typeof value !== 'string') break
 
             const kV = Object.values(LiteGraph.NODE_MODES).indexOf(value)
             if (kV !== -1 && LiteGraph.NODE_MODES[kV]) {
@@ -7692,10 +7683,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             break
           }
           case 'Color':
-            if (typeof value !== 'string')
-              throw new TypeError(
-                'Attempting to set colour to non-string value.'
-              )
+            if (typeof value !== 'string') break
 
             node.color = LGraphCanvas.node_colors[value].color
             node.bgcolor = LGraphCanvas.node_colors[value].bgcolor
@@ -7704,7 +7692,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             node.setProperty(name, value)
             break
         }
-        this.graph.afterChange()
+        graph.afterChange()
         this.dirty_canvas = true
       }
 
@@ -7752,8 +7740,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       panel.footer.innerHTML = ''
       panel
         .addButton('Delete', function () {
-          if (node.block_delete) return
-          if (!node.graph) throw new NullGraphError()
+          if (node.block_delete || !node.graph) return
 
           node.graph.remove(node)
           panel.close()
@@ -7799,9 +7786,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     inner_refresh()
 
-    if (!this.canvas.parentNode)
-      throw new TypeError('showNodePanel - this.canvas.parentNode was null')
-    this.canvas.parentNode.append(panel)
+    this.canvas.parentNode?.append(panel)
   }
 
   checkPanels(): void {
