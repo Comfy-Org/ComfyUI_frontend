@@ -85,6 +85,27 @@ describe('storageKeys', () => {
     })
   })
 
+  describe('getWorkflowPersistenceScope', () => {
+    it.for([
+      { projectId: undefined, scope: 'ws-abc-123' },
+      { projectId: 'proj-studio', scope: 'ws-abc-123~proj-studio' }
+    ])(
+      'scopes drafts and tabs to project $projectId',
+      async ({ projectId, scope }) => {
+        sessionStorage.setItem(
+          'Comfy.Workspace.Current',
+          JSON.stringify({ type: 'team', id: 'ws-abc-123' })
+        )
+        const { setSelectedProjectId } =
+          await import('@/platform/remote/ingest/selectedProject')
+        setSelectedProjectId(projectId)
+        const { getWorkflowPersistenceScope } = await import('./storageKeys')
+
+        expect(getWorkflowPersistenceScope()).toBe(scope)
+      }
+    )
+  })
+
   describe('StorageKeys', () => {
     it('generates draftIndex key with workspace scope', async () => {
       const { StorageKeys } = await import('./storageKeys')
@@ -121,6 +142,26 @@ describe('storageKeys', () => {
       const { StorageKeys } = await import('./storageKeys')
       expect(StorageKeys.openPaths('client-abc')).toBe(
         'Comfy.Workflow.OpenPaths:client-abc'
+      )
+    })
+
+    it('scopes Agent persistence keys to the workspace', async () => {
+      const { StorageKeys } = await import('./storageKeys')
+
+      expect(StorageKeys.agentThread('ws-123')).toBe(
+        'Comfy.Agent.ThreadId:ws-123'
+      )
+      expect(StorageKeys.agentWorkflowTabBindings('ws-123')).toBe(
+        'Comfy.Agent.WorkflowTabBindings:ws-123'
+      )
+      expect(StorageKeys.agentChatTitles('ws-123')).toBe(
+        'Comfy.Agent.ChatTitles:ws-123'
+      )
+      expect(StorageKeys.agentDeletedThreads('ws-123')).toBe(
+        'Comfy.Agent.DeletedThreads:ws-123'
+      )
+      expect(StorageKeys.agentPendingSendDraft('ws-123')).toBe(
+        'Comfy.Agent.PendingSendDraft:ws-123'
       )
     })
 

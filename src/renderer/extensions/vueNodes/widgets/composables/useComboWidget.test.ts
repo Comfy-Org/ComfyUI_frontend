@@ -1,6 +1,5 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import axios from 'axios'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -10,16 +9,17 @@ import {
   LGraphNode,
   isComboWidget
 } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { assetService } from '@/platform/assets/services/assetService'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   scanNodeModelCandidates,
   verifyAssetSupportedCandidates
-} from '@/platform/missingModel/missingModelScan'
+} from '@/platform/workflowErrors/missingModel/missingModelScan'
+import { t } from '@/i18n'
 import { useComboWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useComboWidget'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import { addValueControlWidgets } from '@/scripts/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 
 function createMockAssetItem(overrides: Partial<AssetItem> = {}): AssetItem {
   return {
@@ -38,8 +38,10 @@ function createMockAssetItem(overrides: Partial<AssetItem> = {}): AssetItem {
 
 const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 
-vi.mock(import('@/scripts/widgets'), () => ({
-  addValueControlWidgets: vi.fn()
+vi.mock(import('@/core/graph/widgets/valueControlWidgets'), () => ({
+  addValueControlWidget: vi.fn(),
+  addValueControlWidgets: vi.fn(),
+  updateControlWidgetLabel: vi.fn()
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -48,23 +50,15 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
-vi.mock(import('@/composables/useFeatureFlags'), () => ({
-  useFeatureFlags: () =>
-    fromPartial({
-      flags: { assetsEnabled: false }
-    })
-}))
+vi.mock(import('@/composables/useFeatureFlags'))
 
-vi.mock(import('@/i18n'), () => ({
-  t: vi.fn((key: string) =>
-    key === 'widgets.selectModel' ? 'Select model' : key
-  )
-}))
+vi.mock(import('@/i18n'))
 
 vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
   assetService: {
     isAssetBrowserEligible: vi.fn(() => false),
-    shouldUseWidgetAssetPicker: vi.fn(() => false)
+    shouldUseWidgetAssetPicker: vi.fn(() => false),
+    onAssetsChanged: vi.fn(() => () => {})
   }
 }))
 
@@ -129,6 +123,9 @@ function createMockInputSpec(overrides: Partial<InputSpec> = {}): InputSpec {
 }
 
 beforeEach(() => {
+  vi.mocked(t).mockImplementation((key) =>
+    key === 'widgets.selectModel' ? 'Select model' : String(key)
+  )
   vi.spyOn(useAssetsStore().inputAssets, 'loadMore').mockImplementation(
     async () => {
       useAssetsStore().inputAssets.hasMore = false
@@ -273,9 +270,10 @@ describe('useComboWidget', () => {
         options: ['model1.safetensors', 'model2.safetensors']
       })
 
-      expect(
-        vi.mocked(assetService.shouldUseWidgetAssetPicker)
-      ).toHaveBeenCalledWith('CheckpointLoaderSimple', 'ckpt_name')
+      expect(assetService.shouldUseWidgetAssetPicker).toHaveBeenCalledWith(
+        'CheckpointLoaderSimple',
+        'ckpt_name'
+      )
       expect(mockNode.addWidget).toHaveBeenCalledWith(
         'asset',
         'ckpt_name',
@@ -691,7 +689,7 @@ describe('useComboWidget', () => {
       }
 
       const result = options.getOptionLabel(scenario.assetHash)
-      expect(vi.mocked(useAssetsStore().getInputName)).toHaveBeenCalledWith(
+      expect(useAssetsStore().getInputName).toHaveBeenCalledWith(
         scenario.assetHash
       )
       expect(result).toBe('Beautiful Sunset.png')
@@ -797,9 +795,7 @@ describe('useComboWidget', () => {
 
       constructor(mockNode, inputSpec)
 
-      expect(
-        vi.mocked(useAssetsStore().inputAssets.loadMore)
-      ).toHaveBeenCalledTimes(1)
+      expect(useAssetsStore().inputAssets.loadMore).toHaveBeenCalledTimes(1)
     })
 
     it('should stop lazy loading when pagination cannot advance', async () => {
@@ -857,9 +853,7 @@ describe('useComboWidget', () => {
 
       const widget = constructor(mockNode, inputSpec)
 
-      expect(
-        vi.mocked(useAssetsStore().inputAssets.loadMore)
-      ).toHaveBeenCalledTimes(1)
+      expect(useAssetsStore().inputAssets.loadMore).toHaveBeenCalledTimes(1)
       expect(getInputWidgetDefault(mockNode)).toBe('')
       expect(widget.value).toBe('')
 
@@ -893,9 +887,7 @@ describe('useComboWidget', () => {
 
       constructor(mockNode, inputSpec)
 
-      expect(
-        vi.mocked(useAssetsStore().inputAssets.loadMore)
-      ).not.toHaveBeenCalled()
+      expect(useAssetsStore().inputAssets.loadMore).not.toHaveBeenCalled()
     })
   })
 })

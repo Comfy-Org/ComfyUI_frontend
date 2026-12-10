@@ -1,14 +1,31 @@
-import type { AgentWsEvent } from '../../schemas/agentApiSchema'
+import { isEqual } from 'es-toolkit'
 
-import { STALE_AFTER_MS } from '../../crdt/agentCrdtDocLifecycle'
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+
+import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type {
+  AskUserResolution,
   AssistantMessage,
-  RunApprovalPart,
   TextPart,
   ThinkingPart,
-  ToolPart
+  ToolPart,
+  TurnWaitHint
 } from './agentMessageParts'
-import { snapshotMessage } from './agentMessageParts'
+import {
+  askIdOf,
+  creditsFromChargeMicroUsd,
+  retireAskParts,
+  snapshotMessage,
+  toAskOrNoticePart,
+  toAskResolution
+} from './agentMessageParts'
+import { toolCanMutateCanvas } from './agentToolClassification'
+import { canonicalAgentWorkflowId } from './agentWorkflowId'
+import type {
+  UndeliverableAskContext,
+  UndeliverableAskReason
+} from './undeliverableAskReporter'
+import { createUndeliverableAskReporter } from './undeliverableAskReporter'
 
 export type AgentChatEvent = Extract<
   AgentWsEvent,
@@ -18,16 +35,36 @@ export type AgentChatEvent = Extract<
       | 'agent_tool_call'
       | 'agent_message_delta'
       | 'agent_message_draft'
+      | 'agent_thinking_draft'
       | 'agent_message_done'
       | 'agent_active_tab'
       | 'agent_ask'
       | 'agent_ask_resolved'
+      | 'agent_extension_changed'
+      | 'agent_turn_status'
   }
 >
+type AgentNonTerminalEvent = Exclude<
+  AgentChatEvent,
+  { type: 'agent_message_done' }
+>
+type AgentWorkEvent = Exclude<
+  AgentNonTerminalEvent,
+  { type: 'agent_turn_status' }
+>
+type AgentTurnStatusEvent = Extract<
+  AgentChatEvent,
+  { type: 'agent_turn_status' }
+>
+type WorkEventOutcome = 'none' | 'publish' | 'work'
 
 type AgentToolCallEvent = Extract<AgentChatEvent, { type: 'agent_tool_call' }>
 type AgentActiveTabEvent = Extract<AgentChatEvent, { type: 'agent_active_tab' }>
 type AgentAskEvent = Extract<AgentChatEvent, { type: 'agent_ask' }>
+type AgentExtensionChangedEvent = Extract<
+  AgentChatEvent,
+  { type: 'agent_extension_changed' }
+>
 type AgentThinkingEvent = Extract<AgentChatEvent, { type: 'agent_thinking' }>
 type AgentAskResolvedEvent = Extract<
   AgentChatEvent,
@@ -37,48 +74,48 @@ type AgentMessageDeltaEvent = Extract<
   AgentChatEvent,
   { type: 'agent_message_delta' }
 >
+type AgentThinkingDraftEvent = Extract<
+  AgentChatEvent,
+  { type: 'agent_thinking_draft' }
+>
 type AgentMessageDraftEvent = Extract<
   AgentChatEvent,
   { type: 'agent_message_draft' }
 >
 
-/**
- * PM-1575: tool names whose execution can plausibly land a CRDT `doc_update`
- * -- the only case `resolveToolCallState` below has anything to wait on. Most
- * agent tools are read-only or purely navigational (`print_workflow`,
- * `list_slots`, `switch_tab`, `remember`, ...) and never touch the doc at
- * all: gating those the same way as a real graph edit strands them at the
- * spinner glyph for the full `STALE_AFTER_MS`, since nothing -- no later
- * `notifyCanvasCaughtUp()` in that turn, ever -- settles them early. Confirmed
- * against every recorded conversation under
- * `browser_tests/fixtures/data/agent/conversations/`: a read-only turn (e.g.
- * `agent-rec-text-only-answer`'s `switch_tab` + `print_workflow`) carries no
- * `graph_ops` at all, so this is not a hypothetical.
- */
-const CANVAS_MUTATING_TOOLS = new Set([
-  'add_node',
-  'delete_node',
-  'set_widget',
-  'connect',
-  'disconnect',
-  'clear_canvas',
-  'apply_ops',
-  'insert_workflow',
-  'define_subgraph'
-])
+export type CanvasConfirmation = 'none' | 'awaiting' | 'unavailable'
+
+export interface CanvasSyncEvidence {
+  workflowId: string
+  opIds: readonly string[]
+  isLive: boolean
+}
+
+const MAX_OBSERVED_CANVAS_WORKFLOWS = 8
+const MAX_OBSERVED_CANVAS_OPS_PER_WORKFLOW = 512
+
+interface PendingCanvasSync {
+  timer: ReturnType<typeof setTimeout>
+  correlation?: CanvasCorrelation
+}
+
+interface CanvasCorrelation {
+  workflowId: string
+  opIds: ReadonlySet<string>
+}
+
+export interface TurnWaitEpisodeSeed {
+  episode: number
+  active: boolean
+}
 
 export interface AgentEventTransport {
   ingest: (event: AgentChatEvent) => void
   settle: () => void
-  /**
-   * PM-1575: called whenever the bound workflow's CRDT follower applies a
-   * fresh doc update, so any tool-call parts this transport held back
-   * pending canvas catch-up (see `shouldAwaitCanvasSync` below) can settle to
-   * `done`. A no-op when nothing is pending.
-   */
-  notifyCanvasCaughtUp: () => void
-  /** Whether any tool-call part is currently held pending canvas catch-up. */
+  notifyCanvasCaughtUp: (evidence?: CanvasSyncEvidence) => void
   hasPendingCanvasSync: () => boolean
+  retireAskPart: (askId: string, resolution: AskUserResolution) => void
+  waitEpisodeSeed: () => TurnWaitEpisodeSeed
   /**
    * Tears the transport down for a reason other than natural completion
    * (abort, drop, reset, hydrate). Flushes any tool-call parts held pending
@@ -89,47 +126,71 @@ export interface AgentEventTransport {
   dispose: () => void
 }
 
+const TOOLS_THAT_KEEP_ANSWER_DRAFT: ReadonlySet<string> = new Set([
+  'remember',
+  'forget'
+])
+
+function updateSkill(
+  part: ToolPart,
+  skill: string | null | undefined
+): boolean {
+  if (!skill || part.skill === skill) return false
+  part.skill = skill
+  return true
+}
+
+function updateComparePairs(
+  part: ToolPart,
+  pairs: ToolPart['comparePairs'] | undefined
+): boolean {
+  if (!pairs || isEqual(part.comparePairs, pairs)) return false
+  part.comparePairs = pairs
+  return true
+}
+
+function updateDownload(
+  part: ToolPart,
+  data: AgentToolCallEvent['data']
+): boolean {
+  const before = [part.download, part.downloadBytes, part.downloadTotalBytes]
+  const { download, download_bytes: bytes, download_total_bytes: total } = data
+  const fileChanged = download && part.download && download !== part.download
+
+  if (download) part.download = download
+  if (fileChanged || data.status !== 'running') {
+    delete part.downloadBytes
+    delete part.downloadTotalBytes
+  }
+  if (data.status === 'running') {
+    if (bytes !== undefined) part.downloadBytes = bytes
+    if (total !== undefined) part.downloadTotalBytes = total
+    else if (bytes !== undefined) delete part.downloadTotalBytes
+  }
+  const after = [part.download, part.downloadBytes, part.downloadTotalBytes]
+  return after.some((value, index) => value !== before[index])
+}
+
 export function createAgentEventTransport(
   message: AssistantMessage,
   emit: (m: AssistantMessage) => void,
-  /**
-   * PM-1575: an `agent_tool_call` frame's own `status` says nothing about
-   * whether the effect it describes has actually reached the canvas -- that
-   * travels a separate, unrelated CRDT doc_update. When this returns `true`
-   * at the moment a tool call reports done, its part's chat-visible `state`
-   * is held at `'streaming'` (matching the in-progress icon/label) instead of
-   * flipping straight to `'done'`, until `notifyCanvasCaughtUp` is called or
-   * `STALE_AFTER_MS` elapses, whichever comes first -- reusing the same
-   * bound the CRDT follower's own passive heartbeat uses
-   * (`agentCrdtDocLifecycle.ts`), rather than inventing a new one. Defaults
-   * to never deferring, so a caller with no canvas to catch up on (or that
-   * never wires this up) keeps the immediate-done behavior.
-   */
-  shouldAwaitCanvasSync: () => boolean = () => false,
-  /**
-   * PM-1575: the bound workflow's CRDT `outcomes.appliedLive` counter (or an
-   * equivalent monotonic count of LIVE frames actually applied to the doc --
-   * deliberately excluding a subscribe's own catch-up frame, which is
-   * unrelated to any tool call and would otherwise look like "the matching
-   * update already arrived" to whichever tool call happens to be first after
-   * a (re)subscribe), read fresh whenever this transport needs it -- see
-   * `canvasSyncBaseline` below for why. Defaults to a constant so a caller
-   * with no counter to offer (e.g. a caller that also leaves
-   * `shouldAwaitCanvasSync` at its default) never spuriously looks "caught
-   * up".
-   */
-  getCanvasSyncOutcomeCount: () => number = () => 0
+  canvasConfirmation: (workflowId?: string) => CanvasConfirmation = () =>
+    'none',
+  getCanvasSyncOutcomeCount: () => number = () => 0,
+  reportUndeliverableAsk: (
+    data: AgentAskEvent['data'],
+    reason: UndeliverableAskReason,
+    context?: UndeliverableAskContext
+  ) => void = createUndeliverableAskReporter().report,
+  initialCanvasSyncOutcomeCount?: number,
+  initialWaitEpisode?: TurnWaitEpisodeSeed
 ): AgentEventTransport {
   let openText: TextPart | null = null
-  // The answer the model is still writing. Provisional: the round's first tool
-  // call shows it was narration, and the final answer supersedes it.
   let draft: TextPart | null = null
+  let answerToolRunning = false
   let openThinking: ThinkingPart | null = null
   let openThinkingStartedAt = 0
-  // Seeded from any tool parts already on `message` (a hydrated pending row
-  // restores its tool_calls before this transport exists) so the next live
-  // `agent_tool_call` for an already-restored call updates that part in
-  // place instead of pushing a duplicate.
+  let thinkingDraft: ThinkingPart | null = null
   const tools = new Map<string, ToolPart>(
     message.parts
       .filter((part): part is ToolPart => part.type === 'tool')
@@ -137,159 +198,263 @@ export function createAgentEventTransport(
   )
   let settled = false
   let lastTabTargetKey: string | undefined
-  // Tool parts whose frame reported done but whose displayed state is held at
-  // 'streaming' pending canvas catch-up. Each has its own bounded timer so a
-  // part that never gets a `notifyCanvasCaughtUp` call still settles.
-  const pendingCanvasSync = new Map<ToolPart, ReturnType<typeof setTimeout>>()
-  // PM-1575: the outcome count as of the last time some tool part actually
-  // claimed a canvas catch-up (see `claimCanvasSyncOutcome` below), starting
-  // at this transport's own creation. `canvasSyncBaseline` below hands each
-  // NEW tool part this shared watermark rather than a fresh
-  // `getCanvasSyncOutcomeCount()` read, because that read is worthless when a
-  // tool call's first-ever frame is already its terminal one (the common
-  // case -- recorded conversations never send a `running` frame at all,
-  // see the file header): capturing the baseline and checking it happen in
-  // the same synchronous call, so a fresh read is trivially equal to itself
-  // regardless of whether a `doc_update` already landed moments earlier. The
-  // watermark instead stays stale across that no-op `notifyCanvasCaughtUp()`
-  // call, so the next part created can see the count has moved since the
-  // watermark was last claimed and settle immediately.
-  let canvasSyncOutcomeWatermark = getCanvasSyncOutcomeCount()
-  // The outcome-count watermark handed to each tool part when it is first
-  // seen (see `canvasSyncOutcomeWatermark` above).
+  const pendingCanvasSync = new Map<ToolPart, PendingCanvasSync>()
+  const observedCanvasOps = new Map<string, Set<string>>()
+  const canvasSyncOutcomeAtStart =
+    initialCanvasSyncOutcomeCount ?? getCanvasSyncOutcomeCount()
   const canvasSyncBaseline = new Map<ToolPart, number>()
 
-  function claimCanvasSyncOutcome(): void {
-    canvasSyncOutcomeWatermark = getCanvasSyncOutcomeCount()
-  }
-
   function clearPendingCanvasSyncTimer(part: ToolPart): void {
-    const timer = pendingCanvasSync.get(part)
-    if (timer !== undefined) clearTimeout(timer)
+    const pending = pendingCanvasSync.get(part)
+    if (pending !== undefined) clearTimeout(pending.timer)
     pendingCanvasSync.delete(part)
   }
 
-  function settlePendingCanvasSync(part: ToolPart): void {
+  function observedCanvasOutcome(
+    correlation: CanvasCorrelation | undefined
+  ): true | undefined {
+    return correlation === undefined ? undefined : true
+  }
+
+  function settlePendingCanvasSync(
+    part: ToolPart,
+    { canvasConfirmed }: { canvasConfirmed: boolean | undefined }
+  ): void {
     clearPendingCanvasSyncTimer(part)
     part.state = 'done'
+    part.canvasConfirmed = canvasConfirmed
   }
 
   function flushPendingCanvasSync(): void {
     if (pendingCanvasSync.size === 0) return
-    for (const part of pendingCanvasSync.keys()) settlePendingCanvasSync(part)
-    claimCanvasSyncOutcome()
+    for (const part of pendingCanvasSync.keys())
+      settlePendingCanvasSync(part, { canvasConfirmed: false })
     emit(snapshotMessage(message))
   }
 
-  function notifyCanvasCaughtUp(): void {
-    flushPendingCanvasSync()
+  function correlationFrom(
+    data: AgentToolCallEvent['data']
+  ): CanvasCorrelation | undefined {
+    if (!data.workflow_id || !data.op_ids?.length) return undefined
+    return {
+      workflowId: canonicalAgentWorkflowId(data.workflow_id),
+      opIds: new Set(data.op_ids)
+    }
+  }
+
+  function correlationObserved(correlation: CanvasCorrelation): boolean {
+    const observed = observedCanvasOps.get(correlation.workflowId)
+    return (
+      observed !== undefined &&
+      [...correlation.opIds].every((opId) => observed.has(opId))
+    )
+  }
+
+  function rememberCanvasEvidence(evidence: CanvasSyncEvidence): void {
+    const workflowId = canonicalAgentWorkflowId(evidence.workflowId)
+    let observed = observedCanvasOps.get(workflowId)
+    if (observed === undefined) {
+      if (observedCanvasOps.size === MAX_OBSERVED_CANVAS_WORKFLOWS)
+        observedCanvasOps.delete(observedCanvasOps.keys().next().value!)
+      observed = new Set()
+      observedCanvasOps.set(workflowId, observed)
+    }
+    for (const opId of evidence.opIds) {
+      observed.delete(opId)
+      observed.add(opId)
+      if (observed.size > MAX_OBSERVED_CANVAS_OPS_PER_WORKFLOW)
+        observed.delete(observed.values().next().value!)
+    }
+  }
+
+  function shouldSettlePendingCanvasSync(
+    pending: PendingCanvasSync,
+    evidence: CanvasSyncEvidence | undefined
+  ): boolean {
+    if (pending.correlation === undefined)
+      return evidence === undefined || evidence.isLive
+    return evidence !== undefined && correlationObserved(pending.correlation)
+  }
+
+  function notifyCanvasCaughtUp(evidence?: CanvasSyncEvidence): void {
+    if (evidence !== undefined) rememberCanvasEvidence(evidence)
+
+    let changed = false
+    for (const [part, pending] of pendingCanvasSync) {
+      if (shouldSettlePendingCanvasSync(pending, evidence)) {
+        settlePendingCanvasSync(part, {
+          canvasConfirmed: observedCanvasOutcome(pending.correlation)
+        })
+        changed = true
+      }
+    }
+    if (!changed) return
+    emit(snapshotMessage(message))
   }
 
   function hasPendingCanvasSync(): boolean {
     return pendingCanvasSync.size > 0
   }
 
-  function dispose(): void {
-    flushPendingCanvasSync()
-  }
-
-  /**
-   * PM-1575: applies a finished tool-call frame's outcome to its part, then
-   * decides whether the part's displayed `state` can flip straight to
-   * `'done'` or must be held at `'streaming'` pending canvas catch-up (see
-   * `shouldAwaitCanvasSync` above). Pulled out of `ingest` so that switch's
-   * `agent_tool_call` branch stays a simple call instead of an inline gate.
-   *
-   * Only a `'success'` outcome can be waited on: it is the only case where a
-   * matching `doc_update` might still be in flight. An `'error'` outcome
-   * means the tool never mutated anything, so there is no forthcoming canvas
-   * change to catch up to -- deferring it anyway just strands the part at the
-   * spinner glyph for up to `STALE_AFTER_MS` (30s) instead of showing the
-   * failure immediately, and, for a turn whose other tool calls also never
-   * touch the canvas, `notifyCanvasCaughtUp` may never fire at all to rescue
-   * it early.
-   *
-   * Even a successful outcome is only worth waiting on when the tool itself
-   * is one that can mutate the doc (`CANVAS_MUTATING_TOOLS` above) -- the
-   * same stranding risk applies to e.g. a successful `print_workflow` or
-   * `switch_tab`, which never produces a `doc_update` at all.
-   */
-  function resolveToolCallState(
-    part: ToolPart,
-    status: 'success' | 'error',
-    durationMs: number | undefined
-  ): void {
-    part.ok = status === 'success'
-    part.durationMs = durationMs
-    // A duplicate or redelivered terminal frame (e.g. a websocket retry) must
-    // not leave a stale timer racing the one this call is about to arm --
-    // clearing unconditionally, before either branch below, is what keeps
-    // that impossible regardless of which branch runs.
-    clearPendingCanvasSyncTimer(part)
-    const baseline = canvasSyncBaseline.get(part)
-    canvasSyncBaseline.delete(part)
-    if (
-      status === 'success' &&
-      CANVAS_MUTATING_TOOLS.has(part.name) &&
-      shouldAwaitCanvasSync()
-    ) {
-      if (baseline !== undefined && getCanvasSyncOutcomeCount() > baseline) {
-        // The matching doc_update already applied -- either while the tool
-        // was still running, or before this tool call's first frame ever
-        // reached the transport -- see `canvasSyncBaseline` above. Nothing
-        // left to wait on.
-        part.state = 'done'
-        claimCanvasSyncOutcome()
-      } else {
-        pendingCanvasSync.set(
-          part,
-          setTimeout(() => {
-            settlePendingCanvasSync(part)
-            emit(snapshotMessage(message))
-          }, STALE_AFTER_MS)
-        )
-      }
-    } else {
+  function settleUnresolvedToolParts(): void {
+    for (const part of message.parts) {
+      if (
+        part.type !== 'tool' ||
+        part.state !== 'streaming' ||
+        part.ok !== undefined
+      )
+        continue
       part.state = 'done'
     }
   }
 
-  /**
-   * Applies one `agent_tool_call` frame: finds or creates the part it
-   * targets, updates its name, and (once the frame reports a terminal
-   * status) resolves its displayed state via `resolveToolCallState`. Pulled
-   * out of `ingest`'s switch so that case is a single call.
-   */
-  function handleToolCallEvent(data: AgentToolCallEvent['data']): void {
+  function dispose(): void {
+    settled = true
+    flushPendingCanvasSync()
+  }
+
+  function canvasConfirmationFor(
+    part: ToolPart,
+    status: 'success' | 'error',
+    correlation: CanvasCorrelation | undefined
+  ): CanvasConfirmation {
+    if (status !== 'success' || !toolCanMutateCanvas(part.name)) return 'none'
+    return canvasConfirmation(correlation?.workflowId)
+  }
+
+  function canvasWasObserved(
+    correlation: CanvasCorrelation | undefined,
+    baseline: number | undefined
+  ): boolean {
+    if (correlation !== undefined) return correlationObserved(correlation)
+    return baseline !== undefined && getCanvasSyncOutcomeCount() > baseline
+  }
+
+  function isRunApprovalBlocked(
+    part: ToolPart,
+    status: 'success' | 'error',
+    data: AgentToolCallEvent['data']
+  ): boolean {
+    return (
+      status === 'error' &&
+      part.name === 'run' &&
+      data.error_code === 'approval_required'
+    )
+  }
+
+  function resolveToolCallState(
+    part: ToolPart,
+    status: 'success' | 'error',
+    durationMs: number | undefined,
+    data: AgentToolCallEvent['data']
+  ): boolean {
+    const approvalBlocked = isRunApprovalBlocked(part, status, data)
+    const markedApprovalBlocked = approvalBlocked && !part.runApprovalBlocked
+    if (markedApprovalBlocked) part.runApprovalBlocked = true
+    if (part.state === 'done' && part.ok === (status === 'success'))
+      return markedApprovalBlocked
+    part.runApprovalBlocked = approvalBlocked || undefined
+    part.ok = status === 'success'
+    part.durationMs = durationMs
+    clearPendingCanvasSyncTimer(part)
+    const baseline = canvasSyncBaseline.get(part)
+    canvasSyncBaseline.delete(part)
+    const correlation = correlationFrom(data)
+    const confirmation = canvasConfirmationFor(part, status, correlation)
+    if (confirmation === 'none') {
+      part.state = 'done'
+      return true
+    }
+    if (confirmation === 'unavailable') {
+      settlePendingCanvasSync(part, { canvasConfirmed: false })
+      return true
+    }
+    if (canvasWasObserved(correlation, baseline)) {
+      settlePendingCanvasSync(part, {
+        canvasConfirmed: observedCanvasOutcome(correlation)
+      })
+      return true
+    }
+    pendingCanvasSync.set(part, {
+      correlation,
+      timer: setTimeout(() => {
+        settlePendingCanvasSync(part, { canvasConfirmed: false })
+        emit(snapshotMessage(message))
+      }, STALE_AFTER_MS)
+    })
+    return true
+  }
+
+  function isCompletedToolReplay(data: AgentToolCallEvent['data']): boolean {
+    const existing = tools.get(data.tool_call_id)
+    if (existing?.state !== 'done') return false
+    return (
+      data.status === 'running' || existing.ok === (data.status === 'success')
+    )
+  }
+
+  function clearThinkingState(): boolean {
+    if (!message.thinking && message.thinkingText === undefined) return false
+    message.thinking = false
+    message.thinkingText = undefined
+    return true
+  }
+
+  function handleToolCallEvent(data: AgentToolCallEvent['data']): boolean {
     let part = tools.get(data.tool_call_id)
+    let changed = false
     if (!part) {
       part = {
         type: 'tool',
         callId: data.tool_call_id,
         name: data.tool_name,
-        state: 'streaming'
+        state: 'streaming',
+        ...(data.status === 'running' && { startedAtMs: Date.now() })
       }
       tools.set(data.tool_call_id, part)
       message.parts.push(part)
-      canvasSyncBaseline.set(part, canvasSyncOutcomeWatermark)
+      canvasSyncBaseline.set(part, canvasSyncOutcomeAtStart)
+      changed = true
     }
-    part.name = data.tool_name
+    if (part.name !== data.tool_name) {
+      part.name = data.tool_name
+      changed = true
+    }
+    changed = updateSkill(part, data.skill) || changed
+    changed = updateDownload(part, data) || changed
+    changed = updateComparePairs(part, data.compare_pairs) || changed
     if (data.status !== 'running') {
-      resolveToolCallState(part, data.status, data.duration_ms)
+      changed =
+        resolveToolCallState(part, data.status, data.duration_ms, data) ||
+        changed
     }
+    return changed
   }
 
-  /**
-   * Applies one `agent_active_tab` frame. The agent re-announces the same
-   * tab as it keeps working on it, with text and tool calls in between, so
-   * only a change of tab is worth another link in the transcript. Returns
-   * `false` when this frame repeats the last-announced tab and was
-   * otherwise a no-op, mirroring `ingest`'s early `return` for that case.
-   */
+  function handleToolCallFrame(
+    data: AgentToolCallEvent['data']
+  ): WorkEventOutcome {
+    const completedReplay = isCompletedToolReplay(data)
+    let changed: boolean
+    if (TOOLS_THAT_KEEP_ANSWER_DRAFT.has(data.tool_name)) {
+      if (!completedReplay) answerToolRunning = data.status === 'running'
+      changed = dropThinkingDraft()
+    } else {
+      changed = dropDrafts()
+    }
+    changed = closeOpenText() || changed
+    changed = closeOpenThinking() || changed
+    changed = clearThinkingState() || changed
+    changed = handleToolCallEvent(data) || changed
+    if (!changed) return 'none'
+    return completedReplay ? 'publish' : 'work'
+  }
+
   function handleActiveTabEvent(data: AgentActiveTabEvent['data']): boolean {
     const targetKey = `${data.workflow_id}\u0000${data.node_locator_id ?? ''}`
     if (lastTabTargetKey === targetKey) return false
     lastTabTargetKey = targetKey
+    dropThinkingDraft()
     closeOpenText()
     closeOpenThinking()
     message.thinking = false
@@ -303,60 +468,137 @@ export function createAgentEventTransport(
     return true
   }
 
-  /**
-   * Applies one `agent_ask` frame. Only the `run_approval` kind renders a
-   * part; returns `false` for any other kind, mirroring `ingest`'s early
-   * `return` for that case.
-   */
-  function handleAskEvent(data: AgentAskEvent['data']): boolean {
-    if (data.kind !== 'run_approval') return false
-    dropDraft()
+  function handleExtensionChangedEvent(
+    data: AgentExtensionChangedEvent['data']
+  ): void {
+    dropThinkingDraft()
     closeOpenText()
     closeOpenThinking()
     message.thinking = false
     message.thinkingText = undefined
-    const part: RunApprovalPart = {
-      type: 'runApproval',
-      askId: data.ask_id,
-      workflowId: data.context?.workflow_id || undefined,
-      workflowName: data.context?.workflow_name || undefined
+    message.parts.push({
+      type: 'extensionChange',
+      action: data.action,
+      pack: data.pack,
+      agentCreated: data.agent_created,
+      restartRequired: data.restart_required
+    })
+  }
+
+  function reportUnrenderedAsk(data: AgentAskEvent['data']): void {
+    reportUndeliverableAsk(
+      data,
+      data.kind === 'unknown' ? 'unknown-kind' : 'unrendered-kind'
+    )
+  }
+
+  function handleAskEvent(data: AgentAskEvent['data']): boolean {
+    const shown = message.parts.find((part) => askIdOf(part) === data.ask_id)
+    if (shown) {
+      if (shown.type === 'askUnavailable') reportUnrenderedAsk(data)
+      return false
     }
+    const part = toAskOrNoticePart(data)
+    if (part.type === 'askUnavailable') reportUnrenderedAsk(data)
+    if (!answerToolRunning) dropDraft()
+    dropThinkingDraft()
+    closeOpenText()
+    closeOpenThinking()
+    message.thinking = false
+    message.thinkingText = undefined
     message.parts.push(part)
     return true
   }
 
-  /** Applies one `agent_thinking` frame: appends its delta to the open
-   * thinking part, opening one first if none is open. */
-  function handleThinkingEvent(data: AgentThinkingEvent['data']): void {
-    closeOpenText()
-    message.thinking = true
-    ;(openThinking ?? openNewThinking()).text += data.delta
-    message.thinkingText = openThinking?.text
-  }
-
-  /** Applies one `agent_ask_resolved` frame: drops the matching run-approval
-   * part, since its ask is no longer pending. */
-  function handleAskResolvedEvent(data: AgentAskResolvedEvent['data']): void {
-    message.parts = message.parts.filter(
-      (part) => part.type !== 'runApproval' || part.askId !== data.ask_id
+  function roundWasRestored(toolCallId: string | undefined): boolean {
+    if (!toolCallId) return false
+    return message.parts.some(
+      (part) => part.type === 'thinking' && part.toolCallId === toolCallId
     )
   }
 
-  /** Applies one `agent_message_delta` frame: appends its delta to the open
-   * text part, opening one first if none is open. */
+  function handleThinkingEvent(
+    data: AgentThinkingEvent['data']
+  ): WorkEventOutcome {
+    if (roundWasRestored(data.tool_call_id))
+      return dropThinkingDraft() ? 'publish' : 'none'
+    closeOpenText()
+    adoptThinkingDraft()
+    message.thinking = true
+    ;(openThinking ?? openNewThinking()).text += data.delta
+    message.thinkingText = openThinking?.text
+    return 'work'
+  }
+
+  function adoptThinkingDraft(): void {
+    if (!thinkingDraft) return
+    thinkingDraft.text = ''
+    thinkingDraft.state = 'streaming'
+    openThinking = thinkingDraft
+    thinkingDraft = null
+  }
+
+  function handleThinkingDraftEvent(
+    data: AgentThinkingDraftEvent['data']
+  ): WorkEventOutcome {
+    if (!data.text) return dropThinkingDraft() ? 'publish' : 'none'
+    if (!thinkingDraft) {
+      closeOpenText()
+      closeOpenThinking()
+      thinkingDraft = openNewThinking()
+      keepAnswerDraftLast()
+    }
+    thinkingDraft.state = 'streaming'
+    openThinking = thinkingDraft
+    thinkingDraft.text = data.text
+    message.thinking = true
+    message.thinkingText = data.text
+    return 'work'
+  }
+
+  function keepAnswerDraftLast(): void {
+    if (!draft || message.parts.at(-1) === draft) return
+    const answer = draft
+    message.parts = [...message.parts.filter((part) => part !== answer), answer]
+  }
+
+  function dropThinkingDraft(): boolean {
+    if (!thinkingDraft) return false
+    const stale = thinkingDraft
+    if (openThinking === stale) openThinking = null
+    message.parts = message.parts.filter((part) => part !== stale)
+    thinkingDraft = null
+    message.thinking = false
+    message.thinkingText = undefined
+    return true
+  }
+
+  function handleAskResolvedEvent(
+    data: AgentAskResolvedEvent['data']
+  ): boolean {
+    const parts = retireAskParts(
+      message.parts,
+      data.ask_id,
+      toAskResolution(data)
+    )
+    if (parts === message.parts) return false
+    message.parts = parts
+    return true
+  }
+
   function handleMessageDeltaEvent(data: AgentMessageDeltaEvent['data']): void {
-    dropDraft()
+    dropDrafts()
     closeOpenThinking()
     message.thinking = false
     message.thinkingText = undefined
     ;(openText ?? openNewText()).text += data.delta
   }
 
-  function closeOpenText(): void {
-    if (openText) {
-      openText.state = 'done'
-      openText = null
-    }
+  function closeOpenText(): boolean {
+    if (!openText) return false
+    openText.state = 'done'
+    openText = null
+    return true
   }
 
   function openNewText(): TextPart {
@@ -366,18 +608,26 @@ export function createAgentEventTransport(
     return part
   }
 
-  function dropDraft(): void {
-    if (!draft) return
+  function dropDraft(): boolean {
+    if (!draft) return false
     const stale = draft
     message.parts = message.parts.filter((part) => part !== stale)
     draft = null
+    return true
   }
 
-  /** Applies one `agent_message_draft` frame: the whole reply so far replaces
-   * the last draft, and an empty one withdraws it. */
-  function handleMessageDraftEvent(data: AgentMessageDraftEvent['data']): void {
-    if (data.text) showDraft(data.text)
-    else dropDraft()
+  function dropDrafts(): boolean {
+    const droppedAnswer = dropDraft()
+    const droppedThinking = dropThinkingDraft()
+    return droppedAnswer || droppedThinking
+  }
+
+  function handleMessageDraftEvent(
+    data: AgentMessageDraftEvent['data']
+  ): WorkEventOutcome {
+    if (!data.text) return dropDraft() ? 'publish' : 'none'
+    showDraft(data.text)
+    return 'work'
   }
 
   function showDraft(text: string): void {
@@ -392,13 +642,13 @@ export function createAgentEventTransport(
     draft.text = text
   }
 
-  function closeOpenThinking(): void {
-    if (openThinking) {
-      openThinking.state = 'done'
-      const durationMs = Date.now() - openThinkingStartedAt
-      if (durationMs > 0) openThinking.durationMs = durationMs
-      openThinking = null
-    }
+  function closeOpenThinking(): boolean {
+    if (!openThinking) return false
+    openThinking.state = 'done'
+    const durationMs = Date.now() - openThinkingStartedAt
+    if (durationMs > 0) openThinking.durationMs = durationMs
+    openThinking = null
+    return true
   }
 
   function openNewThinking(): ThinkingPart {
@@ -413,62 +663,147 @@ export function createAgentEventTransport(
     return part
   }
 
-  /**
-   * Applies one chat event to `message` by dispatching to the per-type
-   * handler above, and reports whether `ingest` should emit a fresh
-   * snapshot afterwards. Most event types always want a snapshot; a
-   * repeated `agent_active_tab` or a non-`run_approval` `agent_ask` is a
-   * no-op (mirroring their handlers' own `false` return), and
-   * `agent_message_done` already emits via `settle()` so it says no too.
-   */
-  function applyChatEvent(event: AgentChatEvent): boolean {
-    switch (event.type) {
-      case 'agent_thinking':
-        handleThinkingEvent(event.data)
-        return true
-      case 'agent_tool_call':
-        dropDraft()
-        closeOpenText()
-        closeOpenThinking()
-        message.thinking = false
-        message.thinkingText = undefined
-        handleToolCallEvent(event.data)
-        return true
-      case 'agent_active_tab':
-        return handleActiveTabEvent(event.data)
-      case 'agent_ask':
-        return handleAskEvent(event.data)
-      case 'agent_ask_resolved':
-        handleAskResolvedEvent(event.data)
-        return true
-      case 'agent_message_delta':
-        handleMessageDeltaEvent(event.data)
-        return true
-      case 'agent_message_draft':
-        handleMessageDraftEvent(event.data)
-        return true
-      case 'agent_message_done':
-        settle()
-        return false
+  let waitEpisode = initialWaitEpisode?.episode ?? 0
+  let resumedWaitEpisode =
+    initialWaitEpisode?.active && waitEpisode > 0 ? waitEpisode : null
+
+  function waitEpisodeSeed(): TurnWaitEpisodeSeed {
+    return {
+      episode: waitEpisode,
+      active: message.waitHint !== undefined || resumedWaitEpisode !== null
     }
   }
 
+  function sameWaitHint(
+    current: TurnWaitHint | undefined,
+    data: AgentTurnStatusEvent['data']
+  ): boolean {
+    return (
+      current !== undefined &&
+      current.messageId === data.message_id &&
+      current.reason === data.reason &&
+      current.position === data.position &&
+      current.limit === data.limit
+    )
+  }
+
+  function applyTurnStatusEvent(data: AgentTurnStatusEvent['data']): boolean {
+    if (data.phase === 'wait') {
+      const current = message.waitHint
+      if (sameWaitHint(current, data)) return false
+      const episode = current?.episode ?? resumedWaitEpisode ?? ++waitEpisode
+      resumedWaitEpisode = null
+      message.waitHint = {
+        messageId: data.message_id,
+        reason: data.reason,
+        position: data.position,
+        ...(data.limit !== undefined && { limit: data.limit }),
+        episode
+      }
+      return true
+    }
+    resumedWaitEpisode = null
+    if (message.waitHint === undefined) return false
+    message.waitHint = undefined
+    return true
+  }
+
+  function applyContentEvent(
+    event: Extract<
+      AgentWorkEvent,
+      | { type: 'agent_thinking' }
+      | { type: 'agent_thinking_draft' }
+      | { type: 'agent_message_delta' }
+      | { type: 'agent_message_draft' }
+    >
+  ): WorkEventOutcome {
+    switch (event.type) {
+      case 'agent_thinking':
+        return handleThinkingEvent(event.data)
+      case 'agent_message_delta':
+        handleMessageDeltaEvent(event.data)
+        return 'work'
+      case 'agent_message_draft':
+        return handleMessageDraftEvent(event.data)
+      case 'agent_thinking_draft':
+        return handleThinkingDraftEvent(event.data)
+    }
+  }
+
+  function applyWorkEvent(event: AgentWorkEvent): WorkEventOutcome {
+    switch (event.type) {
+      case 'agent_tool_call':
+        return handleToolCallFrame(event.data)
+      case 'agent_active_tab':
+        return handleActiveTabEvent(event.data) ? 'work' : 'none'
+      case 'agent_ask':
+        return handleAskEvent(event.data) ? 'work' : 'none'
+      case 'agent_ask_resolved':
+        return handleAskResolvedEvent(event.data) ? 'work' : 'none'
+      case 'agent_extension_changed':
+        handleExtensionChangedEvent(event.data)
+        return 'work'
+      default:
+        return applyContentEvent(event)
+    }
+  }
+
+  function applyChatEvent(event: AgentNonTerminalEvent): boolean {
+    if (event.type === 'agent_turn_status')
+      return applyTurnStatusEvent(event.data)
+    const outcome = applyWorkEvent(event)
+    if (outcome === 'work') {
+      message.waitHint = undefined
+      resumedWaitEpisode = null
+    }
+    return outcome !== 'none'
+  }
+
   function ingest(event: AgentChatEvent): void {
-    if (settled) return
+    if (settled) {
+      if (event.type === 'agent_ask')
+        reportUndeliverableAsk(event.data, 'settled-turn')
+      return
+    }
+    if (event.type === 'agent_message_done') {
+      message.creditsUsed = creditsFromChargeMicroUsd(
+        event.data.usage?.charge_micro_usd
+      )
+      settle()
+      return
+    }
     if (applyChatEvent(event)) emit(snapshotMessage(message))
   }
 
   function settle(): void {
     if (settled) return
     settled = true
-    dropDraft()
+    dropDrafts()
     closeOpenText()
     closeOpenThinking()
+    settleUnresolvedToolParts()
     message.thinking = false
     message.thinkingText = undefined
+    resumedWaitEpisode = null
+    message.waitHint = undefined
     message.streaming = false
     emit(snapshotMessage(message))
   }
 
-  return { ingest, settle, notifyCanvasCaughtUp, hasPendingCanvasSync, dispose }
+  function retireAskPart(askId: string, resolution: AskUserResolution): void {
+    const parts = retireAskParts(message.parts, askId, resolution)
+    if (parts === message.parts) return
+    message.parts = parts
+    emit(snapshotMessage(message))
+  }
+
+  return {
+    ingest,
+    settle,
+    notifyCanvasCaughtUp,
+    hasPendingCanvasSync,
+    dispose,
+    retireAskPart,
+    waitEpisodeSeed
+  }
 }

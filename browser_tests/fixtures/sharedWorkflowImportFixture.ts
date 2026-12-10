@@ -1,3 +1,4 @@
+import { assetRequestIncludesTag } from '@e2e/fixtures/assetApiFixture'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import type { Page } from '@playwright/test'
 import type {
@@ -50,6 +51,7 @@ const defaultInputAsset: Asset & { hash?: string } = {
   size: 1_024,
   mime_type: 'image/png',
   tags: ['input'],
+  can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
   last_access_time: '2026-05-01T00:00:00Z'
@@ -62,6 +64,7 @@ const importedInputAsset: Asset & { hash?: string } = {
   size: 1_024,
   mime_type: 'image/png',
   tags: ['input'],
+  can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
   last_access_time: '2026-05-01T00:00:00Z'
@@ -177,7 +180,7 @@ async function mockSharedWorkflowImportFlow(
   await page.route(/\/api\/assets(?=\?|$)/, async (route) => {
     const url = new URL(route.request().url())
     const includeTags = getTagParam(url, 'include_tags')
-    const isInputAssetRequest = includeTags.includes('input')
+    const isInputAssetRequest = assetRequestIncludesTag(url.href, 'input')
 
     if (isInputAssetRequest) {
       recordRequestEvent(

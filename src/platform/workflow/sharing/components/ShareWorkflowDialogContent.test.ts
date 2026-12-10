@@ -1,26 +1,17 @@
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@/platform/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import ShareWorkflowDialogContent from '@/platform/workflow/sharing/components/ShareWorkflowDialogContent.vue'
 
-vi.mock(import('@/platform/telemetry'))
-
-const mockToast = vi.hoisted(() => ({ add: vi.fn() }))
-
-vi.mock<unknown>(
-  import('primevue/usetoast'), // eslint-disable-line primevue-removal/no-imports
-
-  () => ({
-    useToast: () => mockToast
-  })
-)
+vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@formkit/auto-animate/vue'), () => ({
   vAutoAnimate: {}
@@ -38,15 +29,7 @@ vi.mock<unknown>(
   })
 )
 
-vi.mock<unknown>(
-  import('@/platform/workflow/core/services/workflowService'),
-  () => ({
-    useWorkflowService: () => ({
-      saveWorkflow: vi.fn(),
-      renameWorkflow: vi.fn()
-    })
-  })
-)
+vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
 const mockShareServiceData = vi.hoisted(() => ({
   items: [
@@ -170,6 +153,7 @@ describe('ShareWorkflowDialogContent', () => {
       }
     ]
     mockPublishWorkflow.mockResolvedValue({
+      ok: true,
       shareId: 'test-123',
       shareUrl: 'https://comfy.org/shared/test-123',
       publishedAt: new Date('2026-01-15')
@@ -477,9 +461,31 @@ describe('ShareWorkflowDialogContent', () => {
       await flushPromises()
 
       expect(container.textContent).toContain('Create link')
-      expect(mockToast.add).toHaveBeenCalledWith({
-        severity: 'error',
-        summary: 'Failed to load publish status'
+      expect(useToast().error).toHaveBeenCalledWith(
+        'Failed to load publish status'
+      )
+    })
+
+    it('shows error toast and stays unshared on project_content_not_publishable refusal', async () => {
+      mockGetShareableAssets.mockResolvedValue([])
+
+      const { container } = renderComponent()
+      await flushPromises()
+
+      mockPublishWorkflow.mockResolvedValue({
+        ok: false,
+        reason: 'project_content_not_publishable',
+        message: 'Content in a project cannot be published.'
+      })
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /Create link/i })
+      )
+      await flushPromises()
+
+      expect(container.textContent).not.toContain('Anyone with this link...')
+      expect(useToast().error).toHaveBeenCalledWith('Error', {
+        description: 'Content in a project cannot be published.'
       })
     })
 
@@ -498,10 +504,8 @@ describe('ShareWorkflowDialogContent', () => {
       await flushPromises()
 
       expect(container.textContent).not.toContain('Anyone with this link...')
-      expect(mockToast.add).toHaveBeenCalledWith({
-        severity: 'error',
-        summary: 'Error',
-        detail: 'Publish failed'
+      expect(useToast().error).toHaveBeenCalledWith('Error', {
+        description: 'Publish failed'
       })
     })
 

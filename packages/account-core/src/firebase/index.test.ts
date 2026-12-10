@@ -1,22 +1,35 @@
+import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Auth, User, UserCredential } from 'firebase/auth'
 
-import type { FirebaseIdentityConfig } from './index.js'
+import type { FirebaseIdentityConfig } from './index'
 
 const sdk = vi.hoisted(() => {
   const unsubscribe = vi.fn()
   const listeners: Array<(user: unknown) => void> = []
   const tokenListeners: Array<(user: unknown) => void> = []
-  const resolvedAuth: { currentUser: unknown } = { currentUser: null }
+  const resolvedAuth: {
+    currentUser: unknown
+    authStateReady: () => Promise<void>
+  } = { currentUser: null, authStateReady: async () => {} }
   return {
     unsubscribe,
     listeners,
     tokenListeners,
     resolvedAuth,
-    browserPopupRedirectResolver: { resolver: 'popup' },
+    browserPopupRedirectResolver: class BrowserPopupRedirectResolver {},
+    indexedDBLocalPersistence: { persistence: 'indexedDB' },
+    browserLocalPersistence: { persistence: 'local' },
+    browserSessionPersistence: { persistence: 'session' },
     getAuth: vi.fn(() => resolvedAuth),
     initializeAuth: vi.fn(() => resolvedAuth),
+    inMemoryPersistence: { persistence: 'memory' },
+    updateCurrentUser: vi.fn(
+      async (auth: { currentUser: unknown }, user: unknown) => {
+        auth.currentUser = user
+      }
+    ),
     onAuthStateChanged: vi.fn(
       (_auth: unknown, next: (user: unknown) => void) => {
         listeners.push(next)
@@ -28,6 +41,7 @@ const sdk = vi.hoisted(() => {
       return unsubscribe
     }),
     signInWithEmailAndPassword: vi.fn(() => new Promise(() => {})),
+    signInWithCustomToken: vi.fn(() => new Promise(() => {})),
     createUserWithEmailAndPassword: vi.fn(() => new Promise(() => {})),
     sendPasswordResetEmail: vi.fn(() => new Promise(() => {})),
     signInWithPopup: vi.fn(() => new Promise(() => {})),
@@ -38,12 +52,60 @@ const sdk = vi.hoisted(() => {
 
 const app = vi.hoisted(() => ({
   existing: [] as Array<{ name: string; options?: unknown }>,
-  initializeApp: vi.fn((_options: unknown, name: string) => ({ name }))
+  initializeApp: vi.fn((_options: unknown, name: string) => ({ name })),
+  deleteApp: vi.fn(async () => {})
 }))
 
 vi.mock<unknown>(import('firebase/app'), () => ({
+  FirebaseError: class FirebaseError extends Error {
+    constructor(
+      readonly code: string,
+      message: string
+    ) {
+      super(message)
+    }
+  },
+  deleteApp: app.deleteApp,
   getApps: () => app.existing,
   initializeApp: app.initializeApp
+}))
+
+/**
+ * A stand-in for the popup watch (tested on its own in popupWatch.test.ts):
+ * it records the rules the identity hands over, so a test can play the popup
+ * closing and a result arriving late in any order.
+ */
+const watch = vi.hoisted(() => {
+  const state: {
+    options?: {
+      onAbandoned?: () => void
+      onResumed?: () => void
+      discardLateResult?: () => boolean
+    }
+  } = {}
+  return {
+    state,
+    resolver: class WatchingResolver {},
+    abandon: () => state.options?.onAbandoned?.(),
+    /** The watch's rule for a late result: discard, or resume and deliver. */
+    lateResult(): 'discarded' | 'kept' {
+      if (state.options?.discardLateResult?.()) return 'discarded'
+      state.options?.onResumed?.()
+      return 'kept'
+    }
+  }
+})
+
+vi.mock<unknown>(import('./popupWatch'), () => ({
+  watchedPopupRedirectResolver: watch.resolver,
+  runWatchedPopup: (
+    _provider: object,
+    signIn: () => Promise<unknown>,
+    callbacks: typeof watch.state.options
+  ) => {
+    watch.state.options = callbacks
+    return signIn()
+  }
 }))
 
 vi.mock<unknown>(import('firebase/auth'), () => ({
@@ -56,12 +118,18 @@ vi.mock<unknown>(import('firebase/auth'), () => ({
     setCustomParameters() {}
   },
   browserPopupRedirectResolver: sdk.browserPopupRedirectResolver,
+  indexedDBLocalPersistence: sdk.indexedDBLocalPersistence,
+  browserLocalPersistence: sdk.browserLocalPersistence,
+  browserSessionPersistence: sdk.browserSessionPersistence,
   getAuth: sdk.getAuth,
   initializeAuth: sdk.initializeAuth,
+  inMemoryPersistence: sdk.inMemoryPersistence,
+  updateCurrentUser: sdk.updateCurrentUser,
   onAuthStateChanged: sdk.onAuthStateChanged,
   onIdTokenChanged: sdk.onIdTokenChanged,
   signInWithPopup: sdk.signInWithPopup,
   signInWithEmailAndPassword: sdk.signInWithEmailAndPassword,
+  signInWithCustomToken: sdk.signInWithCustomToken,
   createUserWithEmailAndPassword: sdk.createUserWithEmailAndPassword,
   sendPasswordResetEmail: sdk.sendPasswordResetEmail,
   signOut: sdk.signOut,
@@ -69,18 +137,21 @@ vi.mock<unknown>(import('firebase/auth'), () => ({
 }))
 
 async function makeIdentity() {
-  const { createFirebaseIdentity } = await import('./index.js')
+  const { createFirebaseIdentity } = await import('./index')
   return createFirebaseIdentity({ options: { apiKey: 'test' } })
 }
 
-const hostAuth = { name: 'host-auth' } as Partial<Auth> as Auth
+const hostAuth = {
+  name: 'host-auth',
+  authStateReady: async () => {}
+} as Partial<Auth> as Auth
 
 const localStore = { type: 'LOCAL', store: 'localStorage' } as const
 const indexedDbStore = { type: 'LOCAL', store: 'indexedDB' } as const
 const sessionStore = { type: 'SESSION', store: 'sessionStorage' } as const
 
 async function makeHostBoundIdentity() {
-  const { createFirebaseIdentity } = await import('./index.js')
+  const { createFirebaseIdentity } = await import('./index')
   return createFirebaseIdentity({ auth: hostAuth })
 }
 
@@ -110,6 +181,7 @@ beforeEach(() => {
   sdk.listeners.length = 0
   sdk.tokenListeners.length = 0
   sdk.resolvedAuth.currentUser = null
+  sdk.resolvedAuth.authStateReady = async () => {}
   app.existing.length = 0
   app.initializeApp.mockClear()
   vi.useFakeTimers()
@@ -117,7 +189,7 @@ beforeEach(() => {
 
 describe('createFirebaseIdentity over package-initialized Firebase', () => {
   it('initializes the app under the explicit default name, so a persisted session keyed by [DEFAULT] is restored', async () => {
-    const { createFirebaseIdentity } = await import('./index.js')
+    const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({
       options: { apiKey: 'test' },
       appName: '[DEFAULT]'
@@ -134,7 +206,7 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
   it('reuses an app another entry already created under that name', async () => {
     const existingApp = { name: '[DEFAULT]', options: { apiKey: 'test' } }
     app.existing.push(existingApp)
-    const { createFirebaseIdentity } = await import('./index.js')
+    const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({
       options: { apiKey: 'test' },
       appName: '[DEFAULT]'
@@ -149,7 +221,7 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
   it("applies the host persistence to an app another script already created, so its Auth is not left on platform defaults or silently on that script's dependencies", async () => {
     const existingApp = { name: '[DEFAULT]', options: { apiKey: 'test' } }
     app.existing.push(existingApp)
-    const { createFirebaseIdentity } = await import('./index.js')
+    const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({
       options: { apiKey: 'test' },
       appName: '[DEFAULT]',
@@ -171,7 +243,7 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
     const options = vi.fn(() => {
       throw new Error('remote config not loaded')
     })
-    const { createFirebaseIdentity } = await import('./index.js')
+    const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({ options, appName: '[DEFAULT]' })
 
     expect(() => identity.initialize()).toThrow('remote config not loaded')
@@ -183,7 +255,7 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
       name: '[DEFAULT]',
       options: { apiKey: 'other', projectId: 'other-project' }
     })
-    const { createFirebaseIdentity } = await import('./index.js')
+    const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({
       options: { apiKey: 'test', projectId: 'this-project' },
       appName: '[DEFAULT]'
@@ -203,7 +275,7 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
   ])(
     'initializes Auth with $shape as the host listed it plus the popup resolver, since initializeAuth wires none and popup sign-in would throw auth/argument-error',
     async ({ persistence }) => {
-      const { createFirebaseIdentity } = await import('./index.js')
+      const { createFirebaseIdentity } = await import('./index')
       const identity = createFirebaseIdentity({
         options: { apiKey: 'test' },
         persistence
@@ -233,7 +305,7 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
 
   it('reads an options thunk only when the app first resolves, and once', async () => {
     const options = vi.fn(() => ({ apiKey: 'from-thunk' }))
-    const { createFirebaseIdentity } = await import('./index.js')
+    const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({ options })
 
     expect(options).not.toHaveBeenCalled()
@@ -257,6 +329,302 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
 
     expect(app.initializeApp).toHaveBeenCalledOnce()
     expect(sdk.getAuth).toHaveBeenCalledOnce()
+  })
+})
+
+describe('popup sign-in with the popup watched', () => {
+  const otherUser = { uid: 'user-2' } as Partial<User> as User
+
+  /** The Firebase popup call, settled by the test. */
+  function pendingPopup() {
+    const popup = deferred<UserCredential>()
+    sdk.signInWithPopup.mockReturnValueOnce(popup.promise)
+    return popup
+  }
+
+  async function watchedIdentity() {
+    const { createFirebaseIdentity } = await import('./index')
+    return createFirebaseIdentity({
+      options: { apiKey: 'test' },
+      watchPopupSignIn: true
+    })
+  }
+
+  beforeEach(() => {
+    watch.state.options = undefined
+    sdk.initializeAuth.mockImplementation(() => sdk.resolvedAuth)
+    sdk.signInWithEmailAndPassword.mockResolvedValue(testCredential)
+  })
+
+  it('creates Auth with the watching resolver and the persistence getAuth would pick', async () => {
+    const identity = await watchedIdentity()
+
+    identity.initialize()
+
+    expect(sdk.getAuth).not.toHaveBeenCalled()
+    expect(sdk.initializeAuth).toHaveBeenCalledWith(
+      { name: 'comfy-account' },
+      {
+        persistence: [
+          sdk.indexedDBLocalPersistence,
+          sdk.browserLocalPersistence,
+          sdk.browserSessionPersistence
+        ],
+        popupRedirectResolver: watch.resolver
+      }
+    )
+  })
+
+  it('keeps the host persistence when it chose one', async () => {
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({
+      options: { apiKey: 'test' },
+      persistence: [localStore],
+      watchPopupSignIn: true
+    })
+
+    identity.initialize()
+
+    expect(sdk.initializeAuth).toHaveBeenCalledWith(
+      { name: 'comfy-account' },
+      { persistence: [localStore], popupRedirectResolver: watch.resolver }
+    )
+  })
+
+  it('reuses an Auth that already exists for the app instead of failing, when it only asked for the watch', async () => {
+    sdk.initializeAuth.mockImplementation(() => {
+      throw Object.assign(new Error('already'), {
+        code: 'auth/already-initialized'
+      })
+    })
+    sdk.getAuth.mockImplementation(() => sdk.resolvedAuth)
+    const identity = await watchedIdentity()
+
+    expect(() => identity.initialize()).not.toThrow()
+    expect(sdk.getAuth).toHaveBeenCalledWith({ name: 'comfy-account' })
+  })
+
+  it('still refuses an existing Auth when the host chose its own persistence', async () => {
+    sdk.initializeAuth.mockImplementation(() => {
+      throw Object.assign(new Error('already'), {
+        code: 'auth/already-initialized'
+      })
+    })
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({
+      options: { apiKey: 'test' },
+      persistence: [localStore],
+      watchPopupSignIn: true
+    })
+
+    expect(() => identity.initialize()).toThrow('already')
+  })
+
+  it('still signs in, discarding late results, on an Auth that cannot say when its session restored', async () => {
+    sdk.resolvedAuth.authStateReady = undefined as never
+    pendingPopup()
+    const identity = await watchedIdentity()
+    const outcome = identity.signInWithGoogle({ onResumed: vi.fn() })
+    await vi.advanceTimersByTimeAsync(0)
+
+    watch.abandon()
+
+    await expect(outcome).rejects.toMatchObject({
+      code: 'auth/popup-closed-by-user'
+    })
+    expect(watch.lateResult()).toBe('discarded')
+  })
+
+  it('keeps a late result when the only change since the popup opened is the session restoring', async () => {
+    let restored!: () => void
+    sdk.resolvedAuth.authStateReady = () =>
+      new Promise<void>((resolve) => {
+        restored = resolve
+      })
+    pendingPopup()
+    const identity = await watchedIdentity()
+    void identity.signInWithGoogle({ onResumed: vi.fn() }).catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+
+    sdk.resolvedAuth.currentUser = { uid: 'restored-user' }
+    restored()
+    await vi.advanceTimersByTimeAsync(0)
+    watch.abandon()
+
+    expect(watch.lateResult()).toBe('kept')
+  })
+
+  it('rejects with Firebase’s own dismissal the moment the popup closes with no result', async () => {
+    pendingPopup()
+    const identity = await watchedIdentity()
+    const outcome = identity.signInWithGoogle()
+    await vi.advanceTimersByTimeAsync(0)
+
+    watch.abandon()
+
+    await expect(outcome).rejects.toMatchObject({
+      code: 'auth/popup-closed-by-user'
+    })
+  })
+
+  it('resolves with the credential when the popup completes', async () => {
+    const popup = pendingPopup()
+    const identity = await watchedIdentity()
+    const outcome = identity.signInWithGitHub()
+
+    popup.resolve(testCredential)
+
+    await expect(outcome).resolves.toBe(testCredential)
+  })
+
+  it('swallows Firebase’s own rejection of a popup it already reported as closed', async () => {
+    const popup = pendingPopup()
+    const identity = await watchedIdentity()
+    const outcome = identity.signInWithGoogle()
+    await vi.advanceTimersByTimeAsync(0)
+    watch.abandon()
+    await expect(outcome).rejects.toMatchObject({
+      code: 'auth/popup-closed-by-user'
+    })
+
+    // Settling Firebase's own call afterwards must not surface anywhere; an
+    // unhandled rejection would fail this run.
+    popup.reject({ code: 'auth/popup-closed-by-user' })
+    await vi.advanceTimersByTimeAsync(10_000)
+  })
+
+  it('rejects with Firebase’s own error when a watched popup fails for another reason', async () => {
+    const popup = pendingPopup()
+    const identity = await watchedIdentity()
+    const outcome = identity.signInWithGoogle({ onResumed: vi.fn() })
+
+    popup.reject({ code: 'auth/popup-blocked' })
+
+    await expect(outcome).rejects.toMatchObject({ code: 'auth/popup-blocked' })
+  })
+
+  it('hands a late result to the host to finish when nothing else happened', async () => {
+    const popup = pendingPopup()
+    const onResumed = vi.fn()
+    const identity = await watchedIdentity()
+    void identity.signInWithGoogle({ onResumed }).catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    watch.abandon()
+
+    expect(watch.lateResult()).toBe('kept')
+    popup.resolve(testCredential)
+
+    expect(onResumed).toHaveBeenCalledOnce()
+    await expect(onResumed.mock.calls[0][0]).resolves.toBe(testCredential)
+  })
+
+  it('discards a late result no host asked to finish', async () => {
+    pendingPopup()
+    const identity = await watchedIdentity()
+    void identity.signInWithGoogle().catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    watch.abandon()
+
+    expect(watch.lateResult()).toBe('discarded')
+  })
+
+  it.for([
+    [
+      'an email sign-in',
+      (identity: Awaited<ReturnType<typeof watchedIdentity>>) =>
+        identity.signInWithEmail('a@b.co', 'pw')
+    ],
+    [
+      'an account creation',
+      (identity: Awaited<ReturnType<typeof watchedIdentity>>) =>
+        identity.createUserWithEmail('a@b.co', 'pw')
+    ],
+    [
+      'another popup',
+      (identity: Awaited<ReturnType<typeof watchedIdentity>>) =>
+        identity.signInWithGitHub()
+    ]
+  ] as const)(
+    'discards a late result once %s has started since',
+    async ([, startAnother]) => {
+      pendingPopup()
+      const onResumed = vi.fn()
+      const identity = await watchedIdentity()
+      void identity.signInWithGoogle({ onResumed }).catch(() => {})
+      await vi.advanceTimersByTimeAsync(0)
+      watch.abandon()
+      const lateResultRules = watch.state.options
+
+      void startAnother(identity).catch(() => {})
+      watch.state.options = lateResultRules
+
+      expect(watch.lateResult()).toBe('discarded')
+      expect(onResumed).not.toHaveBeenCalled()
+    }
+  )
+
+  it('discards a late result once somebody else is signed in, such as from another tab', async () => {
+    pendingPopup()
+    const onResumed = vi.fn()
+    const identity = await watchedIdentity()
+    void identity.signInWithGoogle({ onResumed }).catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    watch.abandon()
+
+    sdk.resolvedAuth.currentUser = otherUser
+
+    expect(watch.lateResult()).toBe('discarded')
+  })
+
+  it('keeps a late result that replaces the account being switched away from', async () => {
+    sdk.resolvedAuth.currentUser = otherUser
+    pendingPopup()
+    const onResumed = vi.fn()
+    const identity = await watchedIdentity()
+    void identity.signInWithGoogle({ onResumed }).catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    watch.abandon()
+
+    expect(watch.lateResult()).toBe('kept')
+  })
+
+  it('discards a late result the host no longer wants', async () => {
+    pendingPopup()
+    const identity = await watchedIdentity()
+    void identity
+      .signInWithGoogle({ onResumed: vi.fn(), keepLateResult: () => false })
+      .catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    watch.abandon()
+
+    expect(watch.lateResult()).toBe('discarded')
+  })
+
+  it('watches popups on a host-owned Auth the host created with the watched resolver', async () => {
+    const { createFirebaseIdentity, watchedPopupRedirectResolver } =
+      await import('./index')
+    expect(watchedPopupRedirectResolver).toBe(watch.resolver)
+    pendingPopup()
+    const identity = createFirebaseIdentity({
+      auth: hostAuth,
+      watchPopupSignIn: true
+    })
+    const outcome = identity.signInWithGoogle()
+    await vi.advanceTimersByTimeAsync(0)
+
+    watch.abandon()
+
+    await expect(outcome).rejects.toMatchObject({
+      code: 'auth/popup-closed-by-user'
+    })
+  })
+
+  it('leaves popups unwatched on an identity that did not ask', async () => {
+    sdk.signInWithPopup.mockResolvedValueOnce(testCredential)
+    const identity = await makeIdentity()
+
+    await expect(identity.signInWithGoogle()).resolves.toBe(testCredential)
+    expect(watch.state.options).toBeUndefined()
   })
 })
 
@@ -414,6 +782,152 @@ describe('sign-in and sign-out delegation', () => {
     ).rejects.toThrow('auth/wrong-password')
   })
 
+  it('signs in with a custom token on the identity Auth', async () => {
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    const identity = await makeIdentity()
+
+    await expect(identity.signInWithCustomToken('custom-token')).resolves.toBe(
+      testCredential
+    )
+    expect(sdk.signInWithCustomToken).toHaveBeenLastCalledWith(
+      sdk.resolvedAuth,
+      'custom-token'
+    )
+  })
+
+  it('promotes a completed custom-token sign-in from in-memory Firebase Auth', async () => {
+    const primary = {
+      currentUser: null,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    } as unknown as Auth
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({ auth: primary })
+
+    const result = await identity.signInWithCustomToken(
+      'custom-token',
+      new AbortController().signal
+    )
+
+    expect(sdk.initializeAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: expect.stringMatching(/^primary-custom-token-/)
+      }),
+      { persistence: sdk.inMemoryPersistence }
+    )
+    expect(sdk.signInWithCustomToken).toHaveBeenCalledWith(
+      sdk.resolvedAuth,
+      'custom-token'
+    )
+    expect(sdk.updateCurrentUser).toHaveBeenCalledWith(primary, testUser)
+    expect(result.user).toBe(primary.currentUser)
+    expect(app.deleteApp).toHaveBeenCalledOnce()
+  })
+
+  it('discards a custom-token result that arrives after a manual sign-in', async () => {
+    const manualUser = { uid: 'manual' }
+    const primary = {
+      currentUser: null as unknown,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    }
+    const pending = deferred<UserCredential>()
+    sdk.signInWithCustomToken.mockImplementationOnce(() => pending.promise)
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({
+      auth: primary as unknown as Auth
+    })
+    const controller = new AbortController()
+    const result = identity.signInWithCustomToken(
+      'custom-token',
+      controller.signal
+    )
+
+    controller.abort()
+    primary.currentUser = manualUser
+    pending.resolve(testCredential)
+
+    await expect(result).rejects.toBe(controller.signal.reason)
+    expect(primary.currentUser).toBe(manualUser)
+    expect(sdk.updateCurrentUser).not.toHaveBeenCalled()
+    expect(app.deleteApp).toHaveBeenCalledOnce()
+  })
+
+  it('restores the remembered user when Firebase changes the account but rejects persistence', async () => {
+    const remembered = { uid: 'remembered' }
+    const primary = {
+      currentUser: remembered as unknown,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    }
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    sdk.updateCurrentUser.mockImplementationOnce(async () => {
+      primary.currentUser = testUser
+      throw new Error('persistence failed')
+    })
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({
+      auth: primary as unknown as Auth
+    })
+
+    await expect(
+      identity.signInWithCustomToken(
+        'custom-token',
+        new AbortController().signal
+      )
+    ).rejects.toThrow('persistence failed')
+    expect(primary.currentUser).toBe(remembered)
+  })
+
+  it('does not report a successful sign-in when Firebase finishes promotion after cancellation', async () => {
+    const primary = {
+      currentUser: null as unknown,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    }
+    const promotion = deferred<void>()
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    sdk.updateCurrentUser.mockImplementationOnce(async () => {
+      await promotion.promise
+      primary.currentUser = testUser
+    })
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({
+      auth: primary as unknown as Auth
+    })
+    const controller = new AbortController()
+    const result = identity.signInWithCustomToken(
+      'custom-token',
+      controller.signal
+    )
+    await vi.waitFor(() => expect(sdk.updateCurrentUser).toHaveBeenCalledOnce())
+    controller.abort()
+    promotion.resolve()
+
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+    expect(primary.currentUser).toBe(testUser)
+  })
+
+  it('rejects cancellation while the isolated Firebase app is being cleaned up', async () => {
+    const primary = {
+      currentUser: null,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    } as unknown as Auth
+    const cleanup = deferred<void>()
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    app.deleteApp.mockReturnValueOnce(cleanup.promise)
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({ auth: primary })
+    const controller = new AbortController()
+    const result = identity.signInWithCustomToken(
+      'custom-token',
+      controller.signal
+    )
+
+    await vi.waitFor(() => expect(app.deleteApp).toHaveBeenCalledOnce())
+    controller.abort()
+    cleanup.resolve()
+
+    await expect(result).rejects.toBe(controller.signal.reason)
+  })
+
   it('signs out through the SDK', async () => {
     const identity = await makeIdentity()
 
@@ -456,7 +970,7 @@ describe('sign-in and sign-out delegation', () => {
 
   it('updates the password of the signed-in user through the SDK', async () => {
     const user = { uid: 'u1' } as Partial<User> as User
-    const { createFirebaseIdentity } = await import('./index.js')
+    const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({
       auth: { ...hostAuth, currentUser: user } as Partial<Auth> as Auth
     })
@@ -566,13 +1080,13 @@ describe('resolveFirebaseIdentity', () => {
     appId: '1:1:web:1'
   }
 
-  function jsonFetch(body: unknown, status = 200): typeof fetch {
-    return vi.fn(async () => new Response(JSON.stringify(body), { status }))
-  }
+  const FEATURES_URL = 'https://cloud.example/api/features'
 
   it('resolves a ready, initialized identity from a well-formed /api/features response', async () => {
-    vi.stubGlobal('fetch', jsonFetch({ firebase_config: VALID_CONFIG }))
-    const { resolveFirebaseIdentity } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({ firebase_config: VALID_CONFIG })
+    )
+    const { resolveFirebaseIdentity } = await import('./index')
 
     const identity = await resolveFirebaseIdentity({
       cloudBaseUrl: 'https://cloud.example',
@@ -587,31 +1101,25 @@ describe('resolveFirebaseIdentity', () => {
   it.for([
     [
       'a non-OK response',
-      () => jsonFetch({ firebase_config: VALID_CONFIG }, 500)
+      () => Response.json({ firebase_config: VALID_CONFIG }, { status: 500 })
     ],
-    [
-      'a malformed body',
-      () => vi.fn(async () => new Response('not json', { status: 200 }))
-    ],
+    ['a malformed body', () => new Response('not json', { status: 200 })],
     [
       'a missing required field',
       () =>
-        jsonFetch({
+        Response.json({
           firebase_config: { ...VALID_CONFIG, apiKey: undefined }
         })
     ],
     [
       'a network failure',
-      () =>
-        vi.fn(async () => {
-          throw new TypeError('Failed to fetch')
-        })
+      () => Promise.reject(new TypeError('Failed to fetch'))
     ]
   ] as const)(
     'settles no identity, never a rejection, on %s',
-    async ([label, makeFetch]) => {
-      vi.stubGlobal('fetch', makeFetch())
-      const { resolveFirebaseIdentity } = await import('./index.js')
+    async ([label, respond]) => {
+      respondToFetch(FEATURES_URL, respond)
+      const { resolveFirebaseIdentity } = await import('./index')
 
       await expect(
         resolveFirebaseIdentity({
@@ -623,16 +1131,15 @@ describe('resolveFirebaseIdentity', () => {
   )
 
   it('settles no identity when the fetch outruns the timeout', async () => {
-    const fetchImpl = vi.fn(
-      (_url: string, init?: RequestInit) =>
+    vi.mocked(fetch).mockImplementation(
+      (_url, init) =>
         new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => {
             reject(new DOMException('The operation was aborted', 'AbortError'))
           })
         })
     )
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveFirebaseIdentity } = await import('./index.js')
+    const { resolveFirebaseIdentity } = await import('./index')
 
     const result = resolveFirebaseIdentity({
       cloudBaseUrl: 'https://cloud.example',
@@ -651,8 +1158,10 @@ describe('resolveFirebaseIdentity', () => {
       name: 'bad-init',
       options: { apiKey: 'other', projectId: 'other-project' }
     })
-    vi.stubGlobal('fetch', jsonFetch({ firebase_config: VALID_CONFIG }))
-    const { resolveFirebaseIdentity } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({ firebase_config: VALID_CONFIG })
+    )
+    const { resolveFirebaseIdentity } = await import('./index')
 
     await expect(
       resolveFirebaseIdentity({
@@ -663,9 +1172,10 @@ describe('resolveFirebaseIdentity', () => {
   })
 
   it('fetches once and shares the resolved identity across concurrent callers with the same pair', async () => {
-    const fetchImpl = jsonFetch({ firebase_config: VALID_CONFIG })
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveFirebaseIdentity } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({ firebase_config: VALID_CONFIG })
+    )
+    const { resolveFirebaseIdentity } = await import('./index')
     const options = {
       cloudBaseUrl: 'https://cloud.example',
       appName: 'memo-app'
@@ -676,22 +1186,18 @@ describe('resolveFirebaseIdentity', () => {
       resolveFirebaseIdentity(options)
     ])
 
-    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
     expect(first).toBe(second)
   })
 
   it('keys memoization by cloudBaseUrl: two origins under the same app name do not share a result', async () => {
-    const fetchImpl = vi.fn(async (url: string) => {
-      const projectId = new URL(url).hostname
-      return new Response(
-        JSON.stringify({
-          firebase_config: { ...VALID_CONFIG, projectId }
-        }),
-        { status: 200 }
-      )
-    })
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveFirebaseIdentity } = await import('./index.js')
+    respondToFetch('https://one.example/api/features', () =>
+      Response.json({ firebase_config: { ...VALID_CONFIG, projectId: 'one' } })
+    )
+    respondToFetch('https://two.example/api/features', () =>
+      Response.json({ firebase_config: { ...VALID_CONFIG, projectId: 'two' } })
+    )
+    const { resolveFirebaseIdentity } = await import('./index')
 
     const [fromOne, fromTwo] = await Promise.all([
       resolveFirebaseIdentity({
@@ -704,21 +1210,16 @@ describe('resolveFirebaseIdentity', () => {
       })
     ])
 
-    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(2)
     expect(fromOne).not.toBe(fromTwo)
   })
 
   it('does not cache a failed resolution: a later call re-fetches and can succeed', async () => {
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response('not json', { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ firebase_config: VALID_CONFIG }), {
-          status: 200
-        })
-      )
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveFirebaseIdentity } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({ firebase_config: VALID_CONFIG })
+    )
+    respondToFetch(FEATURES_URL, () => new Response('not json'), { times: 1 })
+    const { resolveFirebaseIdentity } = await import('./index')
     const options = {
       cloudBaseUrl: 'https://cloud.example',
       appName: 'evict-on-failure'
@@ -728,15 +1229,14 @@ describe('resolveFirebaseIdentity', () => {
     expect(first).toBeUndefined()
     const second = await resolveFirebaseIdentity(options)
 
-    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(2)
     expect(second).toBeDefined()
   })
 
   it('shares one in-flight fetch even when it will end in failure', async () => {
     const response = deferred<Response>()
-    const fetchImpl = vi.fn<typeof fetch>(() => response.promise)
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveFirebaseIdentity } = await import('./index.js')
+    vi.mocked(fetch).mockReturnValueOnce(response.promise)
+    const { resolveFirebaseIdentity } = await import('./index')
     const options = {
       cloudBaseUrl: 'https://cloud.example',
       appName: 'concurrent-failure'
@@ -747,15 +1247,16 @@ describe('resolveFirebaseIdentity', () => {
     response.resolve(new Response('not json', { status: 200 }))
 
     const [a, b] = await Promise.all([callA, callB])
-    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
     expect(a).toBeUndefined()
     expect(b).toBeUndefined()
   })
 
   it('keeps a successful resolution cached: a later call does not re-fetch', async () => {
-    const fetchImpl = jsonFetch({ firebase_config: VALID_CONFIG })
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveFirebaseIdentity } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({ firebase_config: VALID_CONFIG })
+    )
+    const { resolveFirebaseIdentity } = await import('./index')
     const options = {
       cloudBaseUrl: 'https://cloud.example',
       appName: 'stays-cached'
@@ -764,19 +1265,19 @@ describe('resolveFirebaseIdentity', () => {
     const first = await resolveFirebaseIdentity(options)
     const second = await resolveFirebaseIdentity(options)
 
-    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
     expect(first).toBe(second)
   })
 })
 
 describe('resolveStripePublishableKey', () => {
-  function jsonFetch(body: unknown, status = 200): typeof fetch {
-    return vi.fn(async () => new Response(JSON.stringify(body), { status }))
-  }
+  const FEATURES_URL = 'https://cloud.example/api/features'
 
   it('resolves the key from a well-formed /api/features response', async () => {
-    vi.stubGlobal('fetch', jsonFetch({ stripe_publishable_key: 'pk_live_123' }))
-    const { resolveStripePublishableKey } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({ stripe_publishable_key: 'pk_live_123' })
+    )
+    const { resolveStripePublishableKey } = await import('./index')
 
     await expect(
       resolveStripePublishableKey({ cloudBaseUrl: 'https://cloud.example' })
@@ -784,8 +1285,8 @@ describe('resolveStripePublishableKey', () => {
   })
 
   it('settles undefined, never a rejection, when the server has no key configured', async () => {
-    vi.stubGlobal('fetch', jsonFetch({}))
-    const { resolveStripePublishableKey } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () => Response.json({}))
+    const { resolveStripePublishableKey } = await import('./index')
 
     await expect(
       resolveStripePublishableKey({ cloudBaseUrl: 'https://cloud.example' })
@@ -793,18 +1294,19 @@ describe('resolveStripePublishableKey', () => {
   })
 
   it('shares one /api/features fetch with resolveFirebaseIdentity on the same cloudBaseUrl and timeoutMs', async () => {
-    const fetchImpl = jsonFetch({
-      firebase_config: {
-        apiKey: 'api-key',
-        authDomain: 'cloud.firebaseapp.com',
-        projectId: 'cloud',
-        appId: '1:1:web:1'
-      },
-      stripe_publishable_key: 'pk_live_123'
-    })
-    vi.stubGlobal('fetch', fetchImpl)
+    respondToFetch('https://shared.example/api/features', () =>
+      Response.json({
+        firebase_config: {
+          apiKey: 'api-key',
+          authDomain: 'cloud.firebaseapp.com',
+          projectId: 'cloud',
+          appId: '1:1:web:1'
+        },
+        stripe_publishable_key: 'pk_live_123'
+      })
+    )
     const { resolveFirebaseIdentity, resolveStripePublishableKey } =
-      await import('./index.js')
+      await import('./index')
     const options = {
       cloudBaseUrl: 'https://shared.example',
       timeoutMs: 4000
@@ -815,31 +1317,25 @@ describe('resolveStripePublishableKey', () => {
       resolveStripePublishableKey(options)
     ])
 
-    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
     expect(identity).toBeDefined()
     expect(key).toBe('pk_live_123')
   })
 
   it('does not cache a failed features fetch across consumers: a later call on the same pair re-fetches and succeeds', async () => {
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response('not json', { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            firebase_config: {
-              apiKey: 'api-key',
-              authDomain: 'cloud.firebaseapp.com',
-              projectId: 'cloud',
-              appId: '1:1:web:1'
-            }
-          }),
-          { status: 200 }
-        )
-      )
-    vi.stubGlobal('fetch', fetchImpl)
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({
+        firebase_config: {
+          apiKey: 'api-key',
+          authDomain: 'cloud.firebaseapp.com',
+          projectId: 'cloud',
+          appId: '1:1:web:1'
+        }
+      })
+    )
+    respondToFetch(FEATURES_URL, () => new Response('not json'), { times: 1 })
     const { resolveFirebaseIdentity, resolveStripePublishableKey } =
-      await import('./index.js')
+      await import('./index')
     const options = { cloudBaseUrl: 'https://cloud.example' }
 
     const failedKey = await resolveStripePublishableKey(options)
@@ -849,64 +1345,113 @@ describe('resolveStripePublishableKey', () => {
       appName: 'evict-across-consumers'
     })
 
-    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(2)
     expect(identity).toBeDefined()
   })
 
   it('recovers the Stripe key the same way: a failed fetch, then a later resolution yields the server key', async () => {
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response('not json', { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ stripe_publishable_key: 'pk_live_123' }),
-          { status: 200 }
-        )
-      )
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveStripePublishableKey } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({ stripe_publishable_key: 'pk_live_123' })
+    )
+    respondToFetch(FEATURES_URL, () => new Response('not json'), { times: 1 })
+    const { resolveStripePublishableKey } = await import('./index')
     const options = { cloudBaseUrl: 'https://cloud.example' }
 
     const first = await resolveStripePublishableKey(options)
     expect(first).toBeUndefined()
     const second = await resolveStripePublishableKey(options)
 
-    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(2)
     expect(second).toBe('pk_live_123')
   })
 
   it('shares one in-flight fetch across concurrent callers on the same pair', async () => {
     const response = deferred<Response>()
-    const fetchImpl = vi.fn<typeof fetch>(() => response.promise)
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveStripePublishableKey } = await import('./index.js')
+    vi.mocked(fetch).mockReturnValueOnce(response.promise)
+    const { resolveStripePublishableKey } = await import('./index')
     const options = { cloudBaseUrl: 'https://cloud.example' }
 
     const callA = resolveStripePublishableKey(options)
     const callB = resolveStripePublishableKey(options)
-    response.resolve(
-      new Response(JSON.stringify({ stripe_publishable_key: 'pk_live_123' }), {
-        status: 200
-      })
-    )
+    response.resolve(Response.json({ stripe_publishable_key: 'pk_live_123' }))
 
     const [a, b] = await Promise.all([callA, callB])
-    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
     expect(a).toBe('pk_live_123')
     expect(b).toBe('pk_live_123')
   })
 
   it('keeps a successful features fetch cached: a later call does not re-fetch', async () => {
-    const fetchImpl = jsonFetch({ stripe_publishable_key: 'pk_live_123' })
-    vi.stubGlobal('fetch', fetchImpl)
-    const { resolveStripePublishableKey } = await import('./index.js')
+    respondToFetch(FEATURES_URL, () =>
+      Response.json({ stripe_publishable_key: 'pk_live_123' })
+    )
+    const { resolveStripePublishableKey } = await import('./index')
     const options = { cloudBaseUrl: 'https://cloud.example' }
 
     const first = await resolveStripePublishableKey(options)
     const second = await resolveStripePublishableKey(options)
 
-    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
     expect(first).toBe('pk_live_123')
     expect(second).toBe('pk_live_123')
+  })
+})
+
+describe.for([
+  ['resolveWebSessionProbe', 'web_session_probe'],
+  ['resolveSsoEnabled', 'sso_enabled']
+] as const)('%s', ([resolver, key]) => {
+  it.for([
+    { body: { stripe_publishable_key: 'pk' }, expected: false },
+    { body: { stripe_publishable_key: 'pk', [key]: false }, expected: false },
+    { body: { stripe_publishable_key: 'pk', [key]: true }, expected: true }
+  ])(
+    'reads $body from the fetch resolveStripePublishableKey already shares',
+    async ({ body, expected }) => {
+      respondToFetch('https://probe.example/api/features', () =>
+        Response.json(body)
+      )
+      const index = await import('./index')
+      const options = { cloudBaseUrl: 'https://probe.example', timeoutMs: 4000 }
+
+      const [, flag] = await Promise.all([
+        index.resolveStripePublishableKey(options),
+        index[resolver](options)
+      ])
+
+      expect(flag).toBe(expected)
+      expect(fetch).toHaveBeenCalledOnce()
+    }
+  )
+})
+
+describe('resolveCloudTelemetryConfig', () => {
+  it('reads the PostHog settings from the fetch resolveStripePublishableKey already shares', async () => {
+    respondToFetch('https://telemetry.example/api/features', () =>
+      Response.json({
+        stripe_publishable_key: 'pk',
+        posthog_project_token: 'phc_project',
+        posthog_api_host: 'https://t.comfy.org',
+        telemetry_disabled_events: ['billing.operation.started']
+      })
+    )
+    const { resolveStripePublishableKey, resolveCloudTelemetryConfig } =
+      await import('./index')
+    const options = {
+      cloudBaseUrl: 'https://telemetry.example',
+      timeoutMs: 4000
+    }
+
+    const [, config] = await Promise.all([
+      resolveStripePublishableKey(options),
+      resolveCloudTelemetryConfig(options)
+    ])
+
+    expect(config).toEqual({
+      posthogProjectToken: 'phc_project',
+      posthogApiHost: 'https://t.comfy.org',
+      telemetryDisabledEvents: ['billing.operation.started']
+    })
+    expect(fetch).toHaveBeenCalledOnce()
   })
 })

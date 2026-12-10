@@ -4,28 +4,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import messages from '@/locales/en/main.json'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { createNodeLocatorId } from '@/types/nodeIdentification'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetImageCompare from './WidgetImageCompare.vue'
 
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: { apiURL: (path: string) => `/api${path}` }
-}))
-
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: {
-    rootGraph: undefined,
-    canvas: { graph: undefined },
-    getRandParam: () => '',
-    getPreviewFormatParam: () => '',
-    nodeOutputs: {},
-    nodePreviewImages: {}
-  }
-}))
+vi.mock(import('@/scripts/api'))
+vi.mock(import('@/scripts/app'))
 
 const savedItems = (filenames: string[]) =>
   filenames.map((filename) => ({ filename, type: 'temp' as const }))
@@ -34,14 +25,13 @@ const savedUrl = (filename: string) =>
   `/api/view?filename=${filename}&type=temp`
 
 function buildGraph() {
-  const graph = new LGraph()
+  const graph = app.rootGraph
 
   const compare = new LGraphNode('ImageCompare')
   compare.addInput('image_a', 'IMAGE')
   compare.addInput('image_b', 'IMAGE')
   graph.add(compare)
 
-  Object.assign(app, { rootGraph: graph, canvas: { graph } })
   return { compare, graph }
 }
 
@@ -65,15 +55,16 @@ const i18n = createI18n({
 })
 
 function renderWidget(compare: LGraphNode) {
+  const id = widgetId(app.rootGraph.id, compare.id, 'compare_view')
+  useWidgetValueStore().registerWidget(id, {
+    type: 'imagecompare',
+    value: [],
+    options: {}
+  })
   return render(WidgetImageCompare, {
     global: { plugins: [i18n] },
     props: {
-      widget: {
-        name: 'compare_view',
-        type: 'imagecompare',
-        value: [],
-        nodeLocatorId: createNodeLocatorId(null, compare.id)
-      },
+      widgetId: id,
       nodeId: compare.id
     }
   })
@@ -81,6 +72,8 @@ function renderWidget(compare: LGraphNode) {
 
 describe('WidgetImageCompare', () => {
   beforeEach(() => {
+    useCanvasStore().currentGraph = app.rootGraph
+    vi.mocked(api.apiURL).mockImplementation((path) => `/api${path}`)
     useNodeOutputStore().resetAllOutputsAndPreviews()
   })
 

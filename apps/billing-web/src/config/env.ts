@@ -30,11 +30,17 @@ export function resolveBillingWebEnv(value: unknown): BillingWebEnv {
   return BILLING_WEB_ENVS.find((env) => env === value) ?? 'test'
 }
 
+const HOST_ENVS: Record<string, BillingWebEnv> = {
+  'billing.comfy.org': 'production',
+  'stagingbilling.comfy.org': 'staging',
+  'testbilling.comfy.org': 'test'
+}
+
 /** Exact hostnames only: a suffix or substring match would let a lookalike domain claim production. */
-function resolveHostEnv(
+export function resolveHostEnv(
   hostname: string | undefined
 ): BillingWebEnv | undefined {
-  return hostname === 'billing.comfy.org' ? 'production' : undefined
+  return hostname === undefined ? undefined : HOST_ENVS[hostname]
 }
 
 /** Never throws: this module also loads under happy-dom and in plain Node, where `location` can be missing or unusable. */
@@ -71,6 +77,12 @@ export function cloudBaseUrlFor(env: BillingWebEnv): string {
   return CLOUD_BASE_URLS[env]
 }
 
+const PLATFORM_BASE_URLS: Record<BillingWebEnv, string> = {
+  production: 'https://platform.comfy.org',
+  staging: 'https://stagingplatform.comfy.org',
+  test: 'https://testplatform.comfy.org'
+}
+
 type EnvSource = Record<string, unknown>
 
 function readString(source: EnvSource, name: string): string | undefined {
@@ -85,6 +97,8 @@ export const BILLING_WEB_ENV: BillingEnvironment = resolveDeployedBillingWebEnv(
 )
 
 export const CLOUD_BASE_URL = cloudBaseUrlFor(BILLING_WEB_ENV)
+
+export const PLATFORM_BASE_URL = PLATFORM_BASE_URLS[BILLING_WEB_ENV]
 
 /**
  * Absent in a deployment that configures no key: the checkout form then
