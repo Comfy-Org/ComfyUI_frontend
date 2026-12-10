@@ -312,7 +312,6 @@ describe('Autogrow', () => {
     expect(
       unpacked.inputs.map((_, slot) => unpacked.isInputConnected(slot))
     ).toStrictEqual([false, true, true, true, false])
-    LiteGraph.unregisterNodeType('test/autogrow-unpack')
   })
   const inputsSpec = { required: { image: ['IMAGE', {}] } }
   test('Can name by prefix', () => {
