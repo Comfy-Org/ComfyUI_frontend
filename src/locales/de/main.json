@@ -4588,7 +4588,6 @@
     "replaceWarning": "Dadurch wird der Workflow dauerhaft geändert. Speichern Sie im Zweifel zuerst eine Kopie.",
     "replaceable": "Ersetzbar",
     "replaced": "Ersetzt",
-    "replacedAllNodes": "{count} Node-Typ(en) ersetzt",
     "replacedNode": "Ersetzter Node: {nodeType}",
     "selectAll": "Alle auswählen",
     "skipForNow": "Vorerst überspringen",

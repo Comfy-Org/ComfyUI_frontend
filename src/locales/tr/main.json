@@ -4588,7 +4588,6 @@
     "replaceWarning": "Bu işlem iş akışını kalıcı olarak değiştirecek. Emin değilseniz önce bir kopyasını kaydedin.",
     "replaceable": "Değiştirilebilir",
     "replaced": "Değiştirildi",
-    "replacedAllNodes": "{count} düğüm türü değiştirildi",
     "replacedNode": "Değiştirilen düğüm: {nodeType}",
     "selectAll": "Tümünü Seç",
     "skipForNow": "Şimdilik Atla",

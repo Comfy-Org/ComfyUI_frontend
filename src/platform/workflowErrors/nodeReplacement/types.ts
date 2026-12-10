@@ -15,12 +15,17 @@ interface OutputMap {
   old_idx: number
 }
 
+/** The kind that only swaps two installed nodes: the fetch asks for it and the missing and deprecated lookups skip it. */
+export const PACK_SWAP_KIND = 'compatibility'
+
 export interface NodeReplacement {
   new_node_id: string
   old_node_id: string
   old_widget_ids: string[] | null
   input_mapping: InputMap[] | null
   output_mapping: OutputMap[] | null
+  old_pack?: string | null
+  kind?: 'unknown' | 'deprecated' | 'equivalent' | typeof PACK_SWAP_KIND
 }
 
 export type NodeReplacementResponse = Record<string, NodeReplacement[]>

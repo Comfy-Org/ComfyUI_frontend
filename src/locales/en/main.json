@@ -5904,7 +5904,7 @@
     "selectAll": "Select All",
     "replaceSelected": "Replace Selected ({count})",
     "replacedNode": "Replaced node: {nodeType}",
-    "replacedAllNodes": "Replaced {count} node type(s)",
+    "replacedNodes": "Replaced {count} node | Replaced {count} nodes",
     "replaceFailed": "Failed to replace nodes",
     "instructionMessage": "You must install these nodes or replace them with installed alternatives to run the workflow. Missing nodes are highlighted in {red} on the canvas. Some nodes cannot be swapped and must be installed via Node Manager.",
     "redHighlight": "red",

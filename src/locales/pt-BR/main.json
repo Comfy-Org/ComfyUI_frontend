@@ -4588,7 +4588,6 @@
     "replaceWarning": "Isso modificará permanentemente o fluxo de trabalho. Salve uma cópia antes se não tiver certeza.",
     "replaceable": "Substituível",
     "replaced": "Substituído",
-    "replacedAllNodes": "Substituídos {count} tipo(s) de nó",
     "replacedNode": "Nó substituído: {nodeType}",
     "selectAll": "Selecionar Tudo",
     "skipForNow": "Pular por enquanto",

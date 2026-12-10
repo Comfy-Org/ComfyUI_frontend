@@ -4588,7 +4588,6 @@
     "replaceWarning": "פעולה זו תשנה לצמיתות את תהליך העבודה. שמור עותק תחילה אם אינך בטוח.",
     "replaceable": "ניתן להחלפה",
     "replaced": "הוחלף",
-    "replacedAllNodes": "הוחלפו {count} סוגי צמתים",
     "replacedNode": "הצומת הוחלף: {nodeType}",
     "selectAll": "בחירת הכול",
     "skipForNow": "דלג לעת עתה",

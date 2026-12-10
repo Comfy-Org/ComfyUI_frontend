@@ -4588,7 +4588,6 @@
     "replaceWarning": "此操作将永久修改工作流。如不确定，请先保存副本。",
     "replaceable": "可替换",
     "replaced": "已替换",
-    "replacedAllNodes": "已替换 {count} 种节点类型",
     "replacedNode": "已替换节点：{nodeType}",
     "selectAll": "全选",
     "skipForNow": "暂时跳过",
