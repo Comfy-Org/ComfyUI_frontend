@@ -281,7 +281,7 @@ watch(
   (currentAsset) => {
     metadataStore.syncAsset(currentAsset)
   },
-  { flush: 'sync' }
+  { flush: 'sync', immediate: true }
 )
 
 watch(isEditable, (editable) => {
