@@ -1,11 +1,18 @@
-import { NODE_MENU_SECTIONS } from '@/renderer/extensions/graphContextMenu/nodeMenu'
-import type { NodeMenuItemId } from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import {
+  NODE_MENU_SECTIONS,
+  isWidgetItems
+} from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import type {
+  NodeMenuItemId,
+  NodeMenuLayout
+} from '@/renderer/extensions/graphContextMenu/nodeMenu'
 
 import type { MenuOption } from './menuOption'
 
 export function buildStructuredMenu(
   options: MenuOption[],
-  extensionsLabel: string
+  extensionsLabel: string,
+  layout: NodeMenuLayout = NODE_MENU_SECTIONS
 ): MenuOption[] {
   const core = new Map<NodeMenuItemId, MenuOption>()
   const extensions: MenuOption[] = []
@@ -15,15 +22,18 @@ export function buildStructuredMenu(
     else extensions.push(option)
   }
 
-  const { delete: deleteIds, ...sections } = NODE_MENU_SECTIONS
-  const itemsFor = (ids: readonly NodeMenuItemId[]) =>
-    ids.flatMap((id) => {
-      const option = core.get(id)
+  const { delete: deleteIds, ...sections } = layout
+  const widgetItems = [...core.values()].filter((option) =>
+    option.id?.startsWith('widget:')
+  )
+  const itemsFor = (entries: NodeMenuLayout[string]) =>
+    entries.flatMap((entry) => {
+      if (isWidgetItems(entry)) return widgetItems
+      const option = core.get(entry)
       return option ? [option] : []
     })
   const groups = [
     ...Object.values(sections).map(itemsFor),
-    [...core.values()].filter((option) => option.id?.startsWith('widget:')),
     extensions.length
       ? [
           {
