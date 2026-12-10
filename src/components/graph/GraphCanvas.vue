@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute inset-0 isolate">
+  <div class="absolute inset-0 isolate" :inert="projectSwitch.isSwitching">
     <canvas
       id="graph-canvas"
       ref="canvasRef"
@@ -22,7 +22,6 @@
         :key="nodeData.id"
         :node-data
         :data-node-id="nodeData.id"
-        :auto-full-resolution="nodeData.id === viewportPreviewNode"
       />
     </TransformPane>
     <LinkOverlayCanvas
@@ -63,11 +62,16 @@
   <LiteGraphCanvasSplitterOverlay v-if="comfyAppReady">
     <template v-if="showUI" #workflow-tabs>
       <div
-        v-if="workflowTabsPosition === 'Topbar'"
-        data-testid="topbar-workflow-tabs"
+        v-if="showTopbarRow"
+        :data-testid="
+          workflowTabsPosition === 'Topbar'
+            ? 'topbar-workflow-tabs'
+            : 'topbar-project-switcher'
+        "
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
-        <WorkflowTabs />
+        <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
+        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
       </div>
     </template>
     <template #side-toolbar>
@@ -156,7 +160,7 @@ import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
 import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import LinkOverlayCanvas from '@/components/graph/LinkOverlayCanvas.vue'
 import NodeTooltip from '@/components/graph/NodeTooltip.vue'
-import NodeContextMenu from '@/components/graph/NodeContextMenu.vue'
+import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
 import NodeDragPreview from '@/components/graph/NodeDragPreview.vue'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
@@ -168,14 +172,17 @@ import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useA
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
-import { useGroupContextMenu } from '@/composables/graph/useGroupContextMenu'
+import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
 import { useNodeEmphasis } from '@/systems/nodeEmphasisSystem'
 import { useTextPreviewSystem } from '@/systems/textPreviewSystem'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
-import { useContextMenuTranslation } from '@/composables/useContextMenuTranslation'
+import { useContextMenuTranslation } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
 import { useGlobalLitegraph } from '@/composables/useGlobalLitegraph'
 import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
 import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget'
@@ -286,8 +293,15 @@ const { isReady: isSettingsReady, error: settingsError } =
 const betaMenuEnabled = computed(
   () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
 )
+const projectsStore = useProjectsStore()
+const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
   settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
+)
+const showTopbarRow = computed(
+  () =>
+    workflowTabsPosition.value === 'Topbar' ||
+    (projectsStore.available && Boolean(projectsStore.selectedProject))
 )
 const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')
@@ -378,7 +392,7 @@ const allNodes = computed((): NodeState[] => {
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
 
-const viewportPreviewNode = useViewportPreview({
+useViewportPreview({
   canvasElement: () => canvasRef.value,
   enabled: () =>
     shouldRenderVueNodes.value &&

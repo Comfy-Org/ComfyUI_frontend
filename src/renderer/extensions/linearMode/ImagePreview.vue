@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { ref } from 'vue'
 
 import ZoomPane from '@comfyorg/design-system/media/ZoomPane'
-import { useExecutionStatus } from '@/renderer/extensions/linearMode/useExecutionStatus'
 import { cn } from '@comfyorg/tailwind-utils'
+
+import { useExecutionStatus } from '@/renderer/extensions/linearMode/useExecutionStatus'
 
 const { executionStatusMessage } = useExecutionStatus()
 
@@ -16,33 +17,37 @@ const { src, showSize = true } = defineProps<{
   showSize?: boolean
 }>()
 
-const imageRef = useTemplateRef('imageRef')
-const width = ref<number | null>(null)
-const height = ref<number | null>(null)
+const natural = ref({ width: 0, height: 0 })
 
-function onImageLoad() {
-  if (!imageRef.value || !showSize) return
-  width.value = imageRef.value.naturalWidth
-  height.value = imageRef.value.naturalHeight
+function onImageLoad(event: Event) {
+  if (event.target instanceof HTMLImageElement) {
+    const { naturalWidth, naturalHeight } = event.target
+    natural.value = { width: naturalWidth, height: naturalHeight }
+  }
 }
 </script>
 <template>
-  <ZoomPane
+  <div
     v-if="!mobile"
-    v-slot="slotProps"
-    :class="cn('w-full flex-1', $attrs.class as string)"
+    :class="cn('flex w-full flex-1 contain-size', $attrs.class as string)"
   >
-    <img
-      ref="imageRef"
-      :src
-      v-bind="slotProps"
-      class="size-full object-contain"
-      @load="onImageLoad"
-    />
-  </ZoomPane>
+    <ZoomPane
+      v-slot="{ style }"
+      :natural
+      data-testid="linear-image-zoom-pane"
+      class="min-w-0 flex-1"
+    >
+      <img
+        :src
+        :style
+        draggable="false"
+        class="absolute top-0 left-0 max-w-none"
+        @load="onImageLoad"
+      />
+    </ZoomPane>
+  </div>
   <img
     v-else
-    ref="imageRef"
     class="grow object-contain contain-size"
     :src
     @load="onImageLoad"
@@ -53,8 +58,11 @@ function onImageLoad() {
   >
     {{ executionStatusMessage }}
   </span>
-  <span v-else-if="width && height" class="self-center md:z-10">
-    {{ `${width} x ${height}` }}
+  <span
+    v-else-if="showSize && natural.width && natural.height"
+    class="self-center md:z-10"
+  >
+    {{ `${natural.width} x ${natural.height}` }}
     <template v-if="label"> | {{ label }}</template>
   </span>
 </template>

@@ -1,0 +1,77 @@
+<template>
+  <ul
+    ref="strip"
+    class="m-0 flex scrollbar-hide max-w-full min-w-0 list-none gap-1.5 overflow-x-auto px-12 py-1"
+    :style="{ maskImage: EDGE_FADE }"
+    :aria-label="$t('assetDetails.filmstrip')"
+  >
+    <li v-for="item in assets" :key="item.id" class="shrink-0">
+      <Button
+        variant="secondary"
+        size="unset"
+        :aria-label="getAssetDisplayName(item)"
+        :aria-current="item.id === currentId || undefined"
+        class="size-13 overflow-hidden rounded-lg p-0 text-muted-foreground opacity-55 hover:opacity-90 aria-[current]:opacity-100 aria-[current]:outline-2 aria-[current]:outline-offset-2 aria-[current]:outline-white"
+        @click="emit('select', item)"
+      >
+        <img
+          v-if="thumbnailSrc(item)"
+          :src="thumbnailSrc(item)"
+          alt=""
+          loading="lazy"
+          class="size-full object-cover"
+          :draggable="false"
+        />
+        <i
+          v-else
+          :class="
+            cn(iconForMediaType(getMediaTypeFromFilename(item.name)), 'size-5')
+          "
+        />
+      </Button>
+    </li>
+  </ul>
+</template>
+
+<script setup lang="ts">
+import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import Button from '@comfyorg/design-system/button/Button'
+import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
+
+import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
+import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
+
+const { assets, index } = defineProps<{
+  assets: readonly AssetItem[]
+  index: number
+}>()
+
+const emit = defineEmits<{
+  select: [asset: AssetItem]
+}>()
+
+const EDGE_FADE =
+  'linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent)'
+
+const strip = useTemplateRef('strip')
+const currentId = computed(() => assets[index]?.id)
+
+watch(
+  [currentId, () => index],
+  async () => {
+    await nextTick()
+    strip.value
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  },
+  { immediate: true }
+)
+
+function thumbnailSrc(asset: AssetItem): string {
+  if (getMediaTypeFromFilename(asset.name) !== 'image') return ''
+  return resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
+}
+</script>

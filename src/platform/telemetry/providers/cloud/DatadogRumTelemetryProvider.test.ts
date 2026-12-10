@@ -74,6 +74,14 @@ describe('DatadogRumTelemetryProvider', () => {
     )
   })
 
+  it('sends a RUM action when the session returns to the template catalog', () => {
+    new DatadogRumTelemetryProvider().trackCatalogTemplatesRecovered()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_recovered'
+    )
+  })
+
   it.for([
     { paletteId: 'dark', expectedScheme: 'dark' },
     { paletteId: 'light', expectedScheme: 'light' },
