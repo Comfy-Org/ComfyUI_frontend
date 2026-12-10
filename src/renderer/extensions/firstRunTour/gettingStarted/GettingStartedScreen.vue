@@ -118,7 +118,6 @@
 </template>
 
 <script setup lang="ts">
-import { take, uniqBy } from 'es-toolkit'
 import { FocusScope } from 'reka-ui'
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -141,6 +140,7 @@ import {
   CURATED_TEMPLATE_IDS,
   FALLBACK_TEMPLATE_IDS,
   TUTORIAL_BADGE_ICON,
+  resolveCuratedTemplates,
   tutorialCards
 } from './tutorialCards'
 
@@ -176,26 +176,9 @@ const resolvingCards = ref(false)
 
 const screenRef = useTemplateRef<HTMLElement>('screenRef')
 
-function resolveTemplates(ids: readonly string[]) {
-  return ids
-    .map((id) => templatesStore.getTemplateByName(id))
-    .filter((template) => template !== undefined)
-}
-
 /** Backfills past the pinned ids so a template-package skew cannot empty the grid. */
 const cards = computed(() =>
-  take(
-    uniqBy(
-      [
-        ...resolveTemplates(CURATED_TEMPLATE_IDS),
-        ...resolveTemplates(FALLBACK_TEMPLATE_IDS),
-        ...templatesStore.enhancedTemplates,
-        ...templatesStore.catalogTemplateList
-      ],
-      (template) => template.name
-    ),
-    CURATED_TEMPLATE_IDS.length
-  )
+  resolveCuratedTemplates(templatesStore, CURATED_TEMPLATE_IDS.length)
 )
 
 const showCards = computed(
