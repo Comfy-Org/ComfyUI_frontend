@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
@@ -5,6 +7,8 @@ import {
   logMeasurement,
   recordMeasurement
 } from '@e2e/fixtures/utils/perfReporter'
+import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
+import { alignCanvasWithExport } from '@e2e/fixtures/utils/workflowImageExport'
 
 test.describe('Performance', { tag: ['@perf'] }, () => {
   test('canvas idle style recalculations', async ({ comfyPage }) => {
@@ -327,6 +331,54 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       await comfyPage.workflow.loadWorkflow('large-graph-workflow')
     })
 
+    test.describe('workflow image', () => {
+      test.use({ initialSettings: { 'Comfy.PromptFilename': false } })
+
+      test('export', async ({ comfyPage }, testInfo) => {
+        const download = comfyPage.page.waitForEvent('download')
+        await comfyPage.perf.startMeasuring()
+        await comfyPage.command.executeCommand('Comfy.ExportWorkflowImage')
+        const file = await download
+
+        const m = await comfyPage.perf.stopMeasuring(
+          'vue-large-graph-export-workflow-image'
+        )
+        recordMeasurement(m)
+        logMeasurement('Vue large graph workflow image export', m, [
+          'durationMs',
+          'taskDurationMs',
+          'scriptDurationMs',
+          'styleRecalcs',
+          'layouts',
+          'domNodes'
+        ])
+
+        await test.step('far-edge node matches the exported pixels', async () => {
+          const exported = await readFile(await file.path())
+          const farNode = await comfyPage.nodeOps.getNodeRefById('245')
+          await comfyPage.setFocusMode(true)
+          const framed = await alignCanvasWithExport(
+            comfyPage,
+            exported,
+            await farNode.getBounding()
+          )
+          const live = await comfyPage.page.screenshot({ clip: framed.clip })
+          await testInfo.attach('large-workflow.png', {
+            body: exported,
+            contentType: 'image/png'
+          })
+          await expectPngsToMatch(
+            comfyPage.page,
+            testInfo,
+            'far-edge-node',
+            framed.exported,
+            live,
+            { maxDiffPixelRatio: 0.001 }
+          )
+        })
+      })
+    })
+
     test('idle', async ({ comfyPage }) => {
       await comfyPage.perf.startMeasuring()
 
@@ -423,16 +475,20 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       // isNodeTooSmall / isNodeInViewport matches in the repo are stale
       // comments in this file. The helper sent wheel events over an overlay,
       // leaving the workflow's 0.5 scale unchanged; the old <0.02 assertion
-      // was also below the real ds.min_scale clamp (0.1). This kept the perf
+      // was also below the then ds.min_scale clamp (0.1). This kept the perf
       // job red and the baseline pipeline dead (issue #15545).
       //
       // Until renderer-owned LOD lands (PR #15031 replaces Vue widget DOM
       // below the readable-font threshold, reachable at production zoom),
       // this measures the honest current behavior: frame cost at maximum
       // supported zoom-out with all Vue node DOM still mounted.
-      // Zoom out to the ds.min_scale clamp (0.1) before measuring so the
-      // metric captures only idle frames at minimum scale, not zoom
-      // input/render cost.
+      // Zoom out to a 0.1 clamp before measuring so the metric captures only
+      // idle frames at minimum scale, not zoom input/render cost. #24525
+      // lowered the production floor to 0.01; pin 0.1 here so this metric
+      // stays comparable with its baseline history.
+      await comfyPage.page.evaluate(() => {
+        window.app!.canvas.ds.min_scale = 0.1
+      })
       const box = await comfyPage.canvas.boundingBox()
       if (!box) throw new Error('Canvas bounding box not available')
       await comfyPage.page.mouse.move(

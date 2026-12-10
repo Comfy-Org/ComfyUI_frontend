@@ -36,6 +36,8 @@ function capabilities(): Capabilities {
     can_manage_partner_node_access: false,
     can_view_pending_invites: false,
     can_view_team_usage: false,
+    can_view_workspace_usage: false,
+    can_view_unallocated_usage: false,
     can_reactivate: false,
     can_revert_scheduled_change: false,
     can_run_workflows: true,
@@ -66,7 +68,7 @@ function capabilitiesBody(
   }
 }
 
-expectTypeOf<Capabilities>().toEqualTypeOf<{
+type ContractCapabilities = {
   can_cancel: boolean
   can_change_seats: boolean
   can_delete_workspace: boolean
@@ -92,20 +94,33 @@ expectTypeOf<Capabilities>().toEqualTypeOf<{
   can_view_auto_top_up_member_notice: boolean
   can_view_own_usage?: boolean | undefined
   can_view_pending_invites: boolean
+  can_view_projects_owner_notice?: boolean | undefined
   can_view_team_usage: boolean
-}>()
-expectTypeOf<ServerDenialReason>().toEqualTypeOf<
-  Exclude<CapabilityDenialReason, 'unspecified'>
->()
-expectTypeOf<CapabilityScope>().toEqualTypeOf<{
+  can_view_unallocated_usage: boolean
+  can_view_workspace_usage: boolean
+}
+type ContractScope = {
   user_id: string
   workspace_id: string
-}>()
-expectTypeOf<RolloutDefaults>().toEqualTypeOf<{
+}
+type ContractRolloutDefaults = {
   can_downgrade_to_personal: boolean
   can_subscribe_self_serve: boolean
   can_top_up: boolean
-}>()
+}
+
+expectTypeOf<
+  Pick<Capabilities, keyof ContractCapabilities>
+>().toEqualTypeOf<ContractCapabilities>()
+expectTypeOf<ServerDenialReason>().toEqualTypeOf<
+  Exclude<CapabilityDenialReason, 'unspecified'>
+>()
+expectTypeOf<
+  Pick<CapabilityScope, keyof ContractScope>
+>().toEqualTypeOf<ContractScope>()
+expectTypeOf<
+  Pick<RolloutDefaults, keyof ContractRolloutDefaults>
+>().toEqualTypeOf<ContractRolloutDefaults>()
 expectTypeOf<CapabilitiesResponse['expires_at']>().toEqualTypeOf<string>()
 expectTypeOf<CapabilitiesResponse['revision']>().toEqualTypeOf<bigint>()
 

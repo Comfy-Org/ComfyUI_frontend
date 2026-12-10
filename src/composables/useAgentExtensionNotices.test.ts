@@ -29,7 +29,9 @@ describe('useAgentExtensionNotices', () => {
   it('waits for settings and late registration, then announces only unseen extensions', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    const setSetting = vi.spyOn(settingStore, 'set').mockResolvedValue()
+    const setSetting = vi
+      .spyOn(settingStore, 'set')
+      .mockResolvedValue({ status: 'saved' })
     vi.mocked(api.getSettings).mockResolvedValue({
       'Comfy.Extension.SeenAgentExtensions': [
         'agent.tools.seen',
@@ -72,7 +74,7 @@ describe('useAgentExtensionNotices', () => {
   it('announces nothing before settings arrive, with no late registration hold', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    vi.spyOn(settingStore, 'set').mockResolvedValue()
+    vi.spyOn(settingStore, 'set').mockResolvedValue({ status: 'saved' })
     vi.mocked(api.getSettings).mockResolvedValue({
       'Comfy.Extension.SeenAgentExtensions': ['agent.tools.early']
     } as Partial<Settings> as Settings)
@@ -111,7 +113,9 @@ describe('useAgentExtensionNotices', () => {
   it('announces an extension when no seen history exists yet', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    const setSetting = vi.spyOn(settingStore, 'set').mockResolvedValue()
+    const setSetting = vi
+      .spyOn(settingStore, 'set')
+      .mockResolvedValue({ status: 'saved' })
     vi.mocked(api.getSettings).mockResolvedValue({} as Settings)
     await settingStore.load()
     extensionStore.registerExtension({ name: 'agent.tools.first' })
@@ -128,7 +132,7 @@ describe('useAgentExtensionNotices', () => {
     )
   })
 
-  it('keeps the page open and reports an explicitly refused disable', async () => {
+  it('keeps the page open and the unconfirmed disable when the save returns 403', async () => {
     const settingStore = useSettingStore()
     vi.mocked(api.getSettings).mockResolvedValue({} as Settings)
     vi.mocked(api.storeSetting).mockResolvedValue(new Response())
@@ -137,6 +141,7 @@ describe('useAgentExtensionNotices', () => {
       .thenResolve(new Response(null, { status: 403, statusText: 'Forbidden' }))
     await settingStore.load()
     settingStore.settingValues['Comfy.Extension.SeenAgentExtensions'] = []
+    settingStore.settingValues['Comfy.Extension.Disabled'] = []
     const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
     renderNotices()
 
@@ -146,15 +151,16 @@ describe('useAgentExtensionNotices', () => {
     await notice.actions[1].onClick()
 
     expect(reload).not.toHaveBeenCalled()
-    expect(settingStore.get('Comfy.Extension.Disabled')).toBeUndefined()
+    expect(settingStore.get('Comfy.Extension.Disabled')).toEqual([
+      'agent.tools.sidebar'
+    ])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Failed to disable extension: 403 Forbidden'
+        message: 'Failed to store disabled extension names: 403 Forbidden'
       }),
       {
         surface: 'platform',
-        errorType: 'failure_disabling_agent_extension',
-        context: { extension_name: 'agent.tools.sidebar' }
+        errorType: 'failure_saving_extension_name_setting'
       }
     )
     expect(useToast().toasts.at(-1)).toMatchObject({

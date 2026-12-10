@@ -9,7 +9,7 @@ import {
 } from '@/platform/billing/utils/checkoutJourney'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
@@ -59,7 +59,9 @@ beforeEach(() => {
 describe('billingOperationStore', () => {
   beforeEach(() => {
     mockDistributionTypes.isCloud = true
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-1' })
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-1'
+    })
   })
 
   it.for([
@@ -126,7 +128,11 @@ describe('billingOperationStore', () => {
       waitMs: 2_000,
       expected: [
         { operation: 'operation', stage: 'started', billing_client: 'legacy' },
-        { operation: 'operation', stage: 'succeeded', billing_client: 'legacy' }
+        {
+          operation: 'operation',
+          stage: 'succeeded',
+          billing_client: 'legacy'
+        }
       ]
     },
     {
@@ -581,7 +587,9 @@ describe('billingOperationStore', () => {
           await vi.advanceTimersByTimeAsync(31_000)
 
           expect(billingApi.getBillingOpStatus).toHaveBeenCalledTimes(2)
-          await expect(terminal).resolves.toMatchObject({ status: 'succeeded' })
+          await expect(terminal).resolves.toMatchObject({
+            status: 'succeeded'
+          })
         })
 
         it('settles on a succeeded read requested before the link was adopted', async () => {
@@ -1485,8 +1493,9 @@ describe('billingOperationStore', () => {
         status: 'succeeded',
         started_at: new Date().toISOString()
       })
+      const error = new Error('reconcile failed')
       refreshed.mockImplementationOnce(() => {
-        throw new Error('reconcile failed')
+        throw error
       })
 
       const store = useBillingOperationStore()
@@ -1495,6 +1504,43 @@ describe('billingOperationStore', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       await expect(terminal).resolves.toMatchObject({ status: 'succeeded' })
+      expect(mockReportError).toHaveBeenCalledWith(error, {
+        surface: 'billing',
+        errorType: 'failure_handling_billing_operation_success',
+        context: { billing_op_id: 'op-1' }
+      })
+    })
+
+    it('keeps success effects running if telemetry dispatch throws', async () => {
+      vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+        id: 'op-1',
+        status: 'succeeded',
+        started_at: new Date().toISOString()
+      })
+      const error = new Error('telemetry failed')
+      const telemetry = useTelemetry()
+      assert.exists(telemetry)
+
+      const store = useBillingOperationStore()
+      const terminal = store.startOperation('op-1', 'subscription')
+      vi.mocked(telemetry.trackBillingEvent).mockImplementationOnce(() => {
+        throw error
+      })
+
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(terminal).resolves.toMatchObject({ status: 'succeeded' })
+      expect(refreshed.mock.calls).toEqual([['subscription']])
+      expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
+      expect(useToast().success).toHaveBeenCalledWith(
+        'billingOperation.subscriptionSuccess',
+        { duration: 5000 }
+      )
+      expect(mockReportError).toHaveBeenCalledWith(error, {
+        surface: 'billing',
+        errorType: 'failure_tracking_billing_operation_success_telemetry',
+        context: { billing_op_id: 'op-1' }
+      })
     })
   })
 

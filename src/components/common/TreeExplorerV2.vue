@@ -17,7 +17,7 @@
         <TreeVirtualizer
           v-slot="{ item }"
           :estimate-size="36"
-          :text-content="(item) => item.value.label ?? ''"
+          :text-content="(item) => item.label ?? ''"
         >
           <TreeExplorerV2Node
             :item="
@@ -54,7 +54,7 @@ import {
   TreeVirtualizer
 } from 'reka-ui'
 import type { FlattenedItem } from 'reka-ui'
-import { computed, provide, ref } from 'vue'
+import { computed, provide, ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import MenuItems from '@comfyorg/design-system/menu/MenuItems'
@@ -103,24 +103,37 @@ const isCurrentNodeUserBlueprint = computed(() =>
   subgraphStore.isUserBlueprint(contextMenuNode.value?.data?.name)
 )
 
-const menuItems = computed<MenuItem[]>(() => [
-  {
-    label: isCurrentNodeBookmarked.value
-      ? t('sideToolbar.nodeLibraryTab.sections.unfavoriteNode')
-      : t('sideToolbar.nodeLibraryTab.sections.favoriteNode'),
-    icon: isCurrentNodeBookmarked.value
-      ? 'icon-[ph--star-fill]'
-      : 'icon-[lucide--star]',
-    command: handleToggleBookmark
-  },
-  {
-    label: t('g.delete'),
-    icon: 'icon-[lucide--trash-2]',
-    visible: isCurrentNodeUserBlueprint.value,
-    class: 'text-destructive',
-    command: handleDeleteBlueprint
-  }
-])
+const menuItems = computed<MenuItem[]>(() => {
+  const precedingItems: MenuItem[] = [
+    {
+      label: isCurrentNodeBookmarked.value
+        ? t('sideToolbar.nodeLibraryTab.sections.unfavoriteNode')
+        : t('sideToolbar.nodeLibraryTab.sections.favoriteNode'),
+      icon: isCurrentNodeBookmarked.value
+        ? 'icon-[ph--star-fill]'
+        : 'icon-[lucide--star]',
+      command: handleToggleBookmark
+    }
+  ]
+  const hasDelete = isCurrentNodeUserBlueprint.value
+  const hasPrecedingVisibleItem = precedingItems.some(
+    (item) => !item.separator && toValue(item.visible) !== false
+  )
+  return [
+    ...precedingItems,
+    {
+      separator: true,
+      visible: hasDelete && hasPrecedingVisibleItem
+    },
+    {
+      label: t('g.delete'),
+      icon: 'icon-[lucide--trash-2]',
+      visible: hasDelete,
+      class: 'text-destructive',
+      command: handleDeleteBlueprint
+    }
+  ]
+})
 
 function preventEmptyContextMenu(event: Event) {
   if (!contextMenuNode.value?.data) event.preventDefault()

@@ -15,6 +15,7 @@ export class Topbar {
   readonly workflowPopover: Locator
   public readonly menuRoot: Locator
   readonly workflowOverflowButton: Locator
+  readonly overwriteDialog: Locator
 
   constructor(public readonly page: Page) {
     this.menuRoot = page.locator('.comfy-command-menu')
@@ -36,6 +37,9 @@ export class Topbar {
       exact: true,
       includeHidden: true
     })
+    this.overwriteDialog = page
+      .getByRole('dialog')
+      .filter({ hasText: 'Overwrite' })
   }
 
   async openBlankWorkflows(count: number) {
@@ -151,9 +155,13 @@ export class Topbar {
     return this._saveWorkflow(workflowName, 'Export')
   }
 
+  exportWorkflowImage(workflowName: string): Promise<void> {
+    return this._saveWorkflow(workflowName, 'Export (Workflow Image)')
+  }
+
   async _saveWorkflow(
     workflowName: string,
-    command: 'Save' | 'Save As' | 'Export'
+    command: 'Save' | 'Save As' | 'Export' | 'Export (Workflow Image)'
   ) {
     await this.triggerTopbarCommand(['File', command])
     await this.getSaveDialog().fill(workflowName)
@@ -161,30 +169,41 @@ export class Topbar {
 
     await this.getSaveDialog().waitFor({ state: 'hidden' })
 
-    if (command === 'Export') return
+    if (command === 'Export' || command === 'Export (Workflow Image)') return
 
-    const confirmationDialog = this.page
-      .getByRole('dialog')
-      .filter({ hasText: 'Overwrite' })
     await expect
-      .poll(async () => {
-        if (await confirmationDialog.isVisible()) return true
-        return this.page.evaluate(
-          (name) => {
-            const store = (window.app!.extensionManager as WorkspaceStore)
-              .workflow
-            const workflow = store.activeWorkflow
-            return (
-              workflow?.filename === name &&
-              workflow.isPersisted &&
-              !workflow.isModified &&
-              !store.isBusy
-            )
-          },
-          workflowName.replace(/\.json$/, '')
-        )
-      })
+      .poll(
+        async () =>
+          (await this.overwriteDialog.isVisible()) ||
+          this.isSavedAs(workflowName)
+      )
       .toBe(true)
+  }
+
+  async saveWorkflowOverwriting(workflowName: string): Promise<void> {
+    await this.saveWorkflow(workflowName)
+    if (!(await this.overwriteDialog.isVisible())) return
+    await this.overwriteDialog
+      .getByRole('button', { name: 'Overwrite' })
+      .click()
+    await expect(this.overwriteDialog).toBeHidden()
+    await expect.poll(() => this.isSavedAs(workflowName)).toBe(true)
+  }
+
+  private isSavedAs(workflowName: string): Promise<boolean> {
+    return this.page.evaluate(
+      (name) => {
+        const store = (window.app!.extensionManager as WorkspaceStore).workflow
+        const workflow = store.activeWorkflow
+        return (
+          workflow?.filename === name &&
+          workflow.isPersisted &&
+          !workflow.isModified &&
+          !store.isBusy
+        )
+      },
+      workflowName.replace(/\.json$/, '')
+    )
   }
 
   async dismissWorkflowPopover() {

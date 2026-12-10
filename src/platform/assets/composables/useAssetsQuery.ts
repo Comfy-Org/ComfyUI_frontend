@@ -3,12 +3,14 @@ import { computed, ref } from 'vue'
 import { fromZodError } from 'zod-validation-error'
 import type { ListAssetsData } from '@comfyorg/ingest-types'
 
-import { assetResponseSchema } from '@/platform/assets/schemas/assetSchema'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
+import { assetResponseSchema } from '@comfyorg/assets-core/schema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
 import { api } from '@/scripts/api'
 import { getPagedList, usePreemptableQueue } from '@/utils/pagedList'
 import type { SharedPagedListState, PagedList } from '@/utils/pagedList'
-import { encodeParams } from '@/utils/requestUtil'
+import { encodeParams } from '@comfyorg/assets-core/query'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 interface QueryOptions {
   onError?: (reason: string, error?: unknown) => void
@@ -16,6 +18,7 @@ interface QueryOptions {
 
 const BASE_PARAMS = {
   include_public: false,
+  include_total: false,
   limit: 100,
   sort: 'created_at',
   tags_none: ['missing']
@@ -136,18 +139,27 @@ function assetsQueryInternal(
     return operation
   }
 
+  function handleFetchError(error: unknown, signal?: AbortSignal) {
+    if (isAbortError(error)) return
+    onError('asset fetch failed', error)
+    if (!signal?.aborted) backingOff.value = true
+  }
+
   async function doQuery(
     overrideParams: ListAssetsData['query'],
     signal?: AbortSignal
   ) {
-    const requestOptions = { signal }
-    const query = encodeParams({ ...BASE_PARAMS, ...params, ...overrideParams })
-    const resp = await api
-      .fetchApi(`/assets?${query}`, requestOptions)
-      .catch((e) => onError('asset fetch failed', e))
-
-    if (!resp) {
-      if (!signal?.aborted) backingOff.value = true
+    const query = encodeParams({
+      ...BASE_PARAMS,
+      ...params,
+      ...overrideParams,
+      ...cappedTotalParams()
+    })
+    let resp: Response
+    try {
+      resp = await api.fetchApi(`/assets?${query}`, { signal })
+    } catch (e) {
+      handleFetchError(e, signal)
       return
     }
     if (!resp.ok) {

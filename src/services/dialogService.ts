@@ -4,12 +4,16 @@ import { merge } from 'es-toolkit/compat'
 import type { Component } from 'vue'
 import type { ComponentAttrs } from 'vue-component-type-helpers'
 
-import { assert } from '@/base/assert'
 import ConfirmationDialogContent from '@/components/dialog/content/ConfirmationDialogContent.vue'
 import ErrorDialogContent from '@/components/dialog/content/ErrorDialogContent.vue'
 import PromptDialogContent from '@/components/dialog/content/PromptDialogContent.vue'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
+import {
+  servedRunRefusal,
+  withRefusalReason
+} from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { RunErrorMessageSource } from '@/platform/workflowErrors/errorCatalog/types'
 import type { PromptError } from '@comfyorg/api-client/types'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -18,14 +22,13 @@ import { useDialogStore } from '@/stores/dialogStore'
 import type {
   ConfirmOptions,
   CoreDialogService,
-  ExecutionErrorDialogInput,
-  ExtensionDialogService
+  ExecutionErrorDialogInput
 } from '@/services/dialogServiceTypes'
 import type {
   DialogComponentProps,
   ShowDialogOptions
 } from '@/stores/dialogStore'
-import { tryExtractValidationError } from '@/utils/executionErrorUtil'
+import { cloudValidationErrorOf } from '@/utils/executionErrorUtil'
 
 const GLOBAL_PROMPT_KEY = 'global-prompt'
 
@@ -51,6 +54,7 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
   if (!parsed.success) return []
 
   const promptError = getCatalogPromptError(parsed.data.error)
+  const { flags } = useFeatureFlags()
   const nodeErrors: Record<string, unknown> = isPlainObject(
     parsed.data.node_errors
   )
@@ -59,7 +63,21 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
 
   return [
     ...(promptError
-      ? [{ kind: 'prompt' as const, error: promptError, isCloud }]
+      ? [
+          {
+            kind: 'prompt' as const,
+            error:
+              isCloud && flags.billingNewUxEnabled
+                ? withRefusalReason(
+                    promptError,
+                    servedRunRefusal(response, {
+                      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+                    })
+                  )
+                : promptError,
+            isCloud
+          }
+        ]
       : []),
     ...Object.entries(nodeErrors).flatMap(([nodeId, value]) => {
       if (!isPlainObject(value)) return []
@@ -100,10 +118,10 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
 }
 
 function formatDialogError(error: Error): string {
+  if (!(error instanceof PromptExecutionError)) return error.toString()
   try {
     return error.toString()
-  } catch (cause) {
-    if (!(error instanceof PromptExecutionError)) throw cause
+  } catch {
     return JSON.stringify(error.response)
   }
 }
@@ -113,7 +131,7 @@ function formatDialogError(error: Error): string {
 // would never settle. Serialize FIFO per key; distinct keys stay concurrent.
 const promptTails = new Map<string, Promise<unknown>>()
 
-function enqueuePrompt<T>(
+export function enqueuePrompt<T>(
   key: string,
   show: (resolve: (value: T) => void) => void
 ): Promise<T> {
@@ -134,9 +152,7 @@ export const useDialogService = (): CoreDialogService => {
   const dialogStore = useDialogStore()
 
   function showExecutionErrorDialog(executionError: ExecutionErrorDialogInput) {
-    const validationError = tryExtractValidationError(
-      executionError.exception_message
-    )
+    const validationError = cloudValidationErrorOf(executionError)
     const validationSources = getPromptErrorSources(validationError)
     const props: ComponentAttrs<typeof ErrorDialogContent> = {
       errorSources: validationSources.length
@@ -390,19 +406,3 @@ export type {
   ExecutionErrorDialogInput,
   ExtensionDialogService
 } from '@/services/dialogServiceTypes'
-
-let extensionDialogService: ExtensionDialogService | undefined
-
-export function registerExtensionDialogService(
-  service: ExtensionDialogService
-) {
-  extensionDialogService = service
-}
-
-export function useExtensionDialogService(): ExtensionDialogService {
-  assert(
-    extensionDialogService,
-    'Extension dialog service accessed before registerExtensionDialogService'
-  )
-  return extensionDialogService
-}

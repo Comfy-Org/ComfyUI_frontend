@@ -50,6 +50,12 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
     meta: { defersDesktopLoginRedemption: true },
     children: [
       {
+        path: 'workspace-account',
+        name: 'cloud-workspace-account',
+        component: () =>
+          import('@/platform/cloud/onboarding/CloudWorkspaceAccountView.vue')
+      },
+      {
         path: 'login',
         name: 'cloud-login',
         component: () =>
@@ -58,7 +64,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
@@ -76,7 +82,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
@@ -106,10 +112,27 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, hideHero: true }
       },
       {
+        path: 'desktop-login',
+        name: 'cloud-desktop-login',
+        component: () =>
+          import('@/platform/cloud/onboarding/CloudDesktopLoginView.vue'),
+        meta: {
+          requiresAuth: true,
+          hideHero: true,
+          defersDesktopLoginRedemption: false
+        }
+      },
+      {
         path: 'sorry-contact-support',
         name: 'cloud-sorry-contact-support',
         component: () =>
           import('@/platform/cloud/onboarding/CloudSorryContactSupportView.vue')
+      },
+      {
+        path: 'account-deleted',
+        name: 'cloud-account-deleted',
+        component: () =>
+          import('@/platform/account/deletion/CloudAccountDeletedView.vue')
       },
       {
         path: 'auth-timeout',

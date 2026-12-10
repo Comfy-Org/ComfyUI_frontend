@@ -1,5 +1,5 @@
 import { until } from '@vueuse/core'
-import { delay } from 'es-toolkit'
+import { delay, omit } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import { computed, watch } from 'vue'
 import {
@@ -19,6 +19,12 @@ import { readSsoError, ssoStartUrl } from '@comfyorg/account-core/sso'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { CloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
+import {
+  isWorkspaceSsoReturn,
+  needsWorkspaceAccountChoice,
+  settleWorkspaceSsoReturn,
+  WORKSPACE_SSO_RETURN_PARAM
+} from '@/platform/auth/session/workspaceSignInHandoff'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import {
   hasRecentSsoReentry,
@@ -26,20 +32,20 @@ import {
   readSsoHint
 } from '@/platform/auth/session/ssoReentryStorage'
 import { trackSsoRequiredShown } from '@/platform/auth/sso/ssoTelemetry'
-import { remoteConfigState } from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
 
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
-import { SSO_ENTRY_OPEN_QUERY } from '@/platform/cloud/onboarding/sso/ssoEntryQuery'
+import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
 import { decideSsoReentry } from '@/platform/cloud/onboarding/sso/ssoReentry'
 import {
   hasPendingDesktopLoginCode,
@@ -48,6 +54,7 @@ import {
 import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 
 /**
@@ -104,7 +111,7 @@ export async function createAppRouter(): Promise<Router> {
           {
             path: 'user-select',
             name: 'UserSelectView',
-            component: () => import('@/views/UserSelectView.vue')
+            component: () => import('@/platform/localUsers/UserSelectView.vue')
           }
         ]
       },
@@ -136,6 +143,7 @@ export async function createAppRouter(): Promise<Router> {
 }
 
 const PUBLIC_ROUTE_SIGN_IN_TIMEOUT_MS = 3_000
+const WORKSPACE_SSO_SIGN_IN_TIMEOUT_MS = 15_000
 const AUTHORITATIVE_CONFIG_STATES = new Set(['anonymous', 'authenticated'])
 const RECOVERING_SESSION_PHASES = new Set([
   'reading',
@@ -144,20 +152,25 @@ const RECOVERING_SESSION_PHASES = new Set([
 ])
 
 function installCloudAuthGuards(router: Router): void {
-  const { flags } = useFeatureFlags()
-  const PUBLIC_ROUTE_NAMES = new Set([
+  const WORKSPACE_ACCOUNT_AUTH_ROUTES = new Set([
     'cloud-login',
     'cloud-signup',
-    'cloud-forgot-password',
+    'cloud-forgot-password'
+  ])
+  const PUBLIC_ROUTE_NAMES = new Set([
+    ...WORKSPACE_ACCOUNT_AUTH_ROUTES,
+    'cloud-workspace-account',
     'cloud-oauth-consent',
-    'cloud-sorry-contact-support'
+    'cloud-sorry-contact-support',
+    'cloud-account-deleted'
   ])
   const PUBLIC_ROUTE_PATHS = new Set([
     '/cloud/login',
     '/cloud/signup',
     '/cloud/forgot-password',
     '/oauth/consent',
-    '/cloud/sorry-contact-support'
+    '/cloud/sorry-contact-support',
+    '/cloud/account-deleted'
   ])
 
   function isPublicRoute(to: RouteLocationNormalized) {
@@ -172,6 +185,12 @@ function installCloudAuthGuards(router: Router): void {
       delay(PUBLIC_ROUTE_SIGN_IN_TIMEOUT_MS).then(() => 'signed_out' as const)
     ])
   }
+  async function workspaceSsoSignIn(): Promise<CloudSignIn> {
+    return Promise.race([
+      cloudSignIn({ requireWebSession: true }),
+      delay(WORKSPACE_SSO_SIGN_IN_TIMEOUT_MS).then(() => 'pending' as const)
+    ])
+  }
   async function signInOrCurrentUser(
     check: () => Promise<CloudSignIn>
   ): Promise<CloudSignIn> {
@@ -184,8 +203,34 @@ function installCloudAuthGuards(router: Router): void {
         level: 'warning'
       })
       const { useCurrentUser } =
-        await import('@/composables/auth/useCurrentUser')
+        await import('@/platform/auth/composables/useCurrentUser')
       return useCurrentUser().isLoggedIn.value ? 'signed_in' : 'signed_out'
+    }
+  }
+  function recoverWorkspaceSso(
+    to: RouteLocationNormalized,
+    query: LocationQueryRaw,
+    signIn: CloudSignIn,
+    ssoError: ReturnType<typeof readSsoError>
+  ): NavigationGuardReturn {
+    const isAuthRoute = WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+    const destination = isAuthRoute
+      ? (getSafePreviousFullPath(to.query) ?? '/')
+      : router.resolve({ path: to.path, query, hash: to.hash }).fullPath
+    const previousFullPath = encodeURIComponent(destination)
+    if (ssoError && !isAuthRoute) {
+      return {
+        name: 'cloud-login',
+        query: { previousFullPath, switchAccount: 'true', sso_error: ssoError },
+        replace: true
+      }
+    }
+    if (signIn === 'pending' && !ssoError) {
+      return {
+        name: 'cloud-workspace-account',
+        query: { previousFullPath },
+        replace: true
+      }
     }
   }
   const watchedSessions = new WeakSet<object>()
@@ -210,6 +255,8 @@ function installCloudAuthGuards(router: Router): void {
     watchedAccounts.add(authStore)
     const apiKeyAuthStore = useApiKeyAuthStore()
     const webSession = useCloudWebSessionStore()
+    const remoteConfigStore = useRemoteConfigStore()
+    const { flags: accountFlags } = useFeatureFlags()
     const account = computed(() => {
       if (authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated)
         return 'signed_in'
@@ -223,8 +270,8 @@ function installCloudAuthGuards(router: Router): void {
     watch(
       [
         account,
-        () => flags.signedOutRerouteEnabled,
-        remoteConfigState,
+        () => accountFlags.signedOutRerouteEnabled,
+        () => remoteConfigStore.loadState,
         () => authStore.currentUser?.uid
       ],
       ([state, enabled, configState, uid]) => {
@@ -251,6 +298,7 @@ function installCloudAuthGuards(router: Router): void {
     to: RouteLocationNormalized,
     query: LocationQueryRaw
   ): NavigationGuardReturn {
+    const { flags } = useFeatureFlags()
     const ssoError = flags.ssoEnabled
       ? readSsoError(to.query.sso_error)
       : undefined
@@ -296,9 +344,48 @@ function installCloudAuthGuards(router: Router): void {
       }
     }
 
-    let signIn = await signInOrCurrentUser(() =>
-      isPublicRoute(to) ? publicRouteSignIn() : cloudSignIn()
-    )
+    const ssoReturn = to.query[WORKSPACE_SSO_RETURN_PARAM]
+    const workspaceSsoReturn = isWorkspaceSsoReturn(ssoReturn)
+    const ssoError = readSsoError(to.query.sso_error)
+    const returningFromSso = workspaceSsoReturn && !to.query.sso_error
+    const webSession = useCloudWebSessionStore()
+    let signIn = await signInOrCurrentUser(() => {
+      if (returningFromSso) return workspaceSsoSignIn()
+      return isPublicRoute(to) ? publicRouteSignIn() : cloudSignIn()
+    })
+    if (ssoReturn) {
+      settleWorkspaceSsoReturn(
+        ssoReturn,
+        to.query.sso_error,
+        signIn === 'signed_in' ? webSession.signedInUser : undefined
+      )
+      const query = omit(to.query, [WORKSPACE_SSO_RETURN_PARAM, 'sso_error'])
+      if (workspaceSsoReturn) {
+        const recovery = recoverWorkspaceSso(to, query, signIn, ssoError)
+        if (recovery) return recovery
+      }
+      return {
+        path: to.path,
+        query: omit(to.query, [WORKSPACE_SSO_RETURN_PARAM]),
+        hash: to.hash,
+        replace: true
+      }
+    }
+    if (to.name === 'cloud-workspace-account') {
+      return needsWorkspaceAccountChoice()
+        ? undefined
+        : (getSafePreviousFullPath(to.query) ?? '/')
+    }
+    if (
+      needsWorkspaceAccountChoice() &&
+      !WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+    ) {
+      return {
+        name: 'cloud-workspace-account',
+        replace: true,
+        query: { previousFullPath: encodeURIComponent(to.fullPath) }
+      }
+    }
     if (signIn === 'pending' && !isPublicRoute(to)) {
       signIn = await signInOrCurrentUser(async () => {
         await useCloudWebSessionStore().whenDecided()
@@ -354,22 +441,25 @@ function installCloudAuthGuards(router: Router): void {
     }
 
     if (!isDesktop && to.path === '/') {
-      if (!flags.onboardingSurveyEnabled) {
-        return
-      }
-      const { getSurveyCompletedStatus } =
-        await import('@/platform/cloud/onboarding/auth')
-      try {
-        const surveyCompleted = await getSurveyCompletedStatus(
-          useAuthStore().userId
-        )
+      if (useFeatureFlags().flags.onboardingSurveyEnabled) {
+        const { getSurveyCompletedStatus } =
+          await import('@/platform/cloud/onboarding/auth')
+        try {
+          const surveyCompleted = await getSurveyCompletedStatus(
+            useAuthStore().userId
+          )
 
-        if (!surveyCompleted) {
-          return { name: 'cloud-survey' }
+          if (!surveyCompleted) {
+            return { name: 'cloud-survey' }
+          }
+        } catch (error) {
+          console.error('Failed to check user status:', error)
+          return { name: 'cloud-user-check' }
         }
-      } catch (error) {
-        console.error('Failed to check user status:', error)
-        return { name: 'cloud-user-check' }
+      }
+
+      if (authStore.currentUser !== null && hasPendingDesktopLoginCode()) {
+        return { name: 'cloud-desktop-login', query: to.query, hash: to.hash }
       }
     }
 

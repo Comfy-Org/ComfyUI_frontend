@@ -1,5 +1,6 @@
 import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -13,6 +14,7 @@ import type {
   BalanceInfo,
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
+import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import CreditsTile from '@/platform/billing/subscription/components/CreditsTile.vue'
@@ -58,6 +60,7 @@ const state = vi.hoisted(() => ({
   tier: null as SubscriptionInfo['tier'],
   currentTeamCreditStop: null as TeamStop | null,
   isLoading: false,
+  balanceReadFailed: false,
   type: 'workspace' as 'workspace' | 'unknown',
   telemetryUnavailable: false
 }))
@@ -67,6 +70,8 @@ vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
+
+vi.mock(import('@/platform/billing/composables/useAddCreditsAutoTopUpOffer'))
 
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
@@ -104,7 +109,13 @@ const i18n = createI18n({
         }
       },
       workspacePanel: {
-        billingStatus: { updatePayment: 'Update payment' }
+        billingStatus: { updatePayment: 'Update payment' },
+        billingTab: { tryAgain: 'Try again' }
+      },
+      profileMenu: {
+        balanceUnavailable: "Couldn't load your balance.",
+        balanceHiddenFromMembers:
+          'Only workspace owners and workspace admins can see the balance.'
       },
       subscription: {
         totalCredits: 'Total credits',
@@ -232,6 +243,7 @@ describe('CreditsTile', () => {
     billing.tier = computed(() => state.tier)
     billing.currentTeamCreditStop = computed(() => state.currentTeamCreditStop)
     billing.isLoading = computed(() => state.isLoading)
+    billing.balanceReadFailed = computed(() => state.balanceReadFailed)
     billing.type = computed(() => state.type)
     useSubscription().isYearlySubscription = computed(
       () => state.personalIsYearly
@@ -251,6 +263,7 @@ describe('CreditsTile', () => {
     state.tier = null
     state.currentTeamCreditStop = null
     state.isLoading = false
+    state.balanceReadFailed = false
 
     state.type = 'workspace'
     state.telemetryUnavailable = false
@@ -799,6 +812,157 @@ describe('CreditsTile', () => {
     )
   })
 
+  it('shows a failed balance read as unavailable, not as 0 credits', () => {
+    activeProSubscription()
+    state.balance = null
+    state.balanceReadFailed = true
+    renderTile()
+    expect(screen.getByTestId('credits-total-unavailable')).toHaveTextContent(
+      '—'
+    )
+    expect(screen.getByText("Couldn't load your balance.")).toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.queryByText(/left of/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Additional credits')).not.toBeInTheDocument()
+  })
+
+  it('shows the balance once Try again reads it', async () => {
+    activeProSubscription()
+    const loaded = state.balance
+    const readBalance = ref<Balance | null>(null)
+    const readFailed = ref(true)
+    const billing = useBillingContext()
+    billing.balance = computed(() =>
+      readBalance.value ? { currency: 'USD', ...readBalance.value } : null
+    )
+    billing.balanceReadFailed = computed(() => readFailed.value)
+    renderTile()
+    vi.mocked(billing.fetchBalance).mockImplementation(async () => {
+      readBalance.value = loaded
+      readFailed.value = false
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('1,055')).toBeInTheDocument()
+    expect(
+      screen.queryByText("Couldn't load your balance.")
+    ).not.toBeInTheDocument()
+  })
+
+  it('tells a member who may not see the balance why it is missing, with no retry', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+    activeProSubscription()
+    state.balance = null
+    renderTile()
+
+    expect(screen.getByTestId('credits-total-unavailable')).toHaveTextContent(
+      '—'
+    )
+    expect(
+      screen.getByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('holds the balance behind a skeleton until the capability is known', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      ),
+      hasResolvedCapabilities: computed(() => false)
+    })
+    activeProSubscription()
+    renderTile()
+
+    expect(
+      screen.queryByTestId('credits-total-unavailable')
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a hidden member no credit figures on an inactive plan', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+    activeProSubscription()
+    state.balance = null
+    const { container } = renderTile({ inactivePlan: true })
+
+    expect(screen.getByTestId('credits-total-unavailable')).toBeInTheDocument()
+    expect(container.textContent).not.toContain('Additional credits')
+  })
+
+  it('does not report an unread balance as failed before any read failed', () => {
+    activeProSubscription()
+    state.balance = null
+    renderTile()
+    expect(
+      screen.queryByTestId('credits-total-unavailable')
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a failed balance read as unavailable in the zero state too', () => {
+    activeProSubscription()
+    state.balance = null
+    state.balanceReadFailed = true
+    renderTile({ zeroState: true })
+    expect(screen.getByTestId('credits-total-unavailable')).toHaveTextContent(
+      '—'
+    )
+  })
+
+  it('does not tell an inactive plan its credits ended when the read failed', () => {
+    activeProSubscription()
+    state.balance = null
+    state.balanceReadFailed = true
+    renderTile({ inactivePlan: true })
+    expect(screen.getByTestId('credits-total-unavailable')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Reactivate your plan to use these credits')
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the skeleton, not the unavailable state, while the balance loads', () => {
+    activeProSubscription()
+    state.balance = null
+    state.balanceReadFailed = true
+    state.isLoading = true
+    renderTile()
+    expect(
+      screen.queryByTestId('credits-total-unavailable')
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps a known zero balance as 0', () => {
+    activeProSubscription()
+    state.balance = {
+      amountMicros: 0,
+      cloudCreditBalanceMicros: 0,
+      prepaidBalanceMicros: 0
+    }
+    renderTile()
+    expect(
+      screen.queryByTestId('credits-total-unavailable')
+    ).not.toBeInTheDocument()
+    expect(screen.getAllByText('0').length).toBeGreaterThan(0)
+  })
+
   it('suppresses the depletion notice until the balance has loaded', () => {
     activeProSubscription()
     state.balance = null
@@ -1198,5 +1362,11 @@ describe('CreditsTile', () => {
     await waitFor(() =>
       expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(failure)
     )
+  })
+
+  it('starts the Add credits auto top-up reads before Add credits is clicked', () => {
+    renderTile()
+
+    expect(usePrefetchAddCreditsAutoTopUpOffer).toHaveBeenCalledOnce()
   })
 })
