@@ -138,6 +138,20 @@ const previewableCountJobDetail: JobDetail = {
   }
 }
 
+const unmatchedJob = createRouteMockJob({
+  id: '00000000-0000-4000-a000-000000000005',
+  create_time: routeMockJobTimestamp - 5_000,
+  execution_start_time: routeMockJobTimestamp - 5_000,
+  execution_end_time: routeMockJobTimestamp,
+  preview_output: {
+    filename: 'unmatched-output.png',
+    subfolder: '',
+    type: 'output',
+    nodeId: '5',
+    mediaType: 'images'
+  }
+})
+
 const generatedJobs: RawJobListItem[] = [alphaJob, betaJob]
 
 const viewFiles = {
@@ -147,7 +161,8 @@ const viewFiles = {
   'multi-output-a.png': {},
   'multi-output-b.png': {},
   'previewable-count-a.png': {},
-  'previewable-count-b.png': {}
+  'previewable-count-b.png': {},
+  'unmatched-output.png': {}
 }
 
 const previewableCountCloudAssets: ListAssetsResponse = {
@@ -176,13 +191,13 @@ const touchControlsCloudAssets: ListAssetsResponse = {
     ...previewableCountCloudAssets.assets,
     {
       id: '00000000-0000-4000-b000-000000000010',
-      name: 'alpha.png',
-      job_id: alphaJob.id,
+      name: 'unmatched-output.png',
+      job_id: unmatchedJob.id,
       mime_type: 'image/png',
       tags: ['output'],
-      preview_url: '/api/view?filename=alpha.png&type=output',
-      created_at: new Date(alphaJob.create_time).toISOString(),
-      updated_at: new Date(alphaJob.create_time).toISOString()
+      preview_url: '/api/view?filename=unmatched-output.png&type=output',
+      created_at: new Date(unmatchedJob.create_time).toISOString(),
+      updated_at: new Date(unmatchedJob.create_time).toISOString()
     }
   ],
   total: 3,
@@ -406,7 +421,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
           await assets.mockCloudAssets(touchControlsCloudAssets)
           const jobsRoutes = new JobsRouteMocker(page)
           await jobsRoutes.mockJobsQueue([])
-          await jobsRoutes.mockJobsHistory([previewableCountJob, alphaJob])
+          await jobsRoutes.mockJobsHistory([previewableCountJob, unmatchedJob])
           await jobsRoutes.mockJobDetail(
             previewableCountJob.id,
             previewableCountJobDetail
@@ -420,7 +435,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
     const touchControlNames = {
       assetName: 'previewable-count-a',
       groupedAssetName: 'previewable-count-b',
-      unmatchedAssetName: 'alpha'
+      unmatchedAssetName: 'unmatched-output'
     }
 
     test('@mobile list, filter, group, select, and delete controls remain usable', async ({
