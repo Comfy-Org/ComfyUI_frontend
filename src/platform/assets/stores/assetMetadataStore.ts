@@ -39,7 +39,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
     let targetAsset = initialAsset
     let targetCacheKey = initialCacheKey
     let saving = false
-    const draft = { updates, queue }
+    const draft = { updates, queue, sync }
 
     const flush = useDebounceFn(async () => {
       if (
@@ -88,7 +88,19 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
       void flush()
     }
 
+    function sync(currentAsset: AssetItem) {
+      targetAsset = currentAsset
+      if (!canEditAssetMetadata(currentAsset)) {
+        updates.value = {}
+        drafts.delete(initialAsset.id)
+      }
+    }
+
     return draft
+  }
+
+  function syncAsset(asset: AssetItem) {
+    drafts.get(asset.id)?.sync(asset)
   }
 
   function queueUpdate(
@@ -109,5 +121,5 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
     return drafts.get(assetId)?.updates.value ?? {}
   }
 
-  return { queueUpdate, getPendingUpdates }
+  return { queueUpdate, getPendingUpdates, syncAsset }
 })

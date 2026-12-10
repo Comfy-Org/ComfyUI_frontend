@@ -746,6 +746,76 @@ describe('ModelInfoPanel', () => {
       }
     })
 
+    it('drops a queued description edit when the asset refreshes with can_modify false before the debounce flushes', async () => {
+      vi.useFakeTimers()
+      try {
+        const asset = createMockAsset({
+          can_modify: true,
+          is_immutable: false
+        })
+        const saveSpy = vi
+          .spyOn(useAssetsStore(), 'updateAssetMetadata')
+          .mockResolvedValue(true)
+        const { rerender } = renderPanel(asset)
+
+        const textarea = screen.getByPlaceholderText(
+          'assetBrowser.modelInfo.descriptionPlaceholder'
+        )
+        await fireEvent.update(textarea, 'Pending description')
+        await rerender({
+          asset: createMockAsset({
+            id: asset.id,
+            can_modify: false,
+            is_immutable: false
+          })
+        })
+        await vi.advanceTimersByTimeAsync(500)
+
+        expect(saveSpy).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('still saves a queued description edit when the asset refreshes and keeps permission', async () => {
+      vi.useFakeTimers()
+      try {
+        const asset = createMockAsset({
+          can_modify: true,
+          is_immutable: false
+        })
+        const refreshedAsset = createMockAsset({
+          id: asset.id,
+          can_modify: true,
+          is_immutable: false,
+          user_metadata: { name: 'Refreshed name' }
+        })
+        const saveSpy = vi
+          .spyOn(useAssetsStore(), 'updateAssetMetadata')
+          .mockResolvedValue(true)
+        const { rerender } = renderPanel(asset)
+
+        const textarea = screen.getByPlaceholderText(
+          'assetBrowser.modelInfo.descriptionPlaceholder'
+        )
+        await fireEvent.update(textarea, 'Queued description')
+        await rerender({ asset: refreshedAsset })
+        await vi.advanceTimersByTimeAsync(500)
+
+        expect(saveSpy).toHaveBeenCalledOnce()
+        expect(saveSpy).toHaveBeenCalledWith(
+          refreshedAsset,
+          expect.objectContaining({
+            name: 'Refreshed name',
+            user_description: 'Queued description'
+          }),
+          undefined
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('blames core rather than immutability off-cloud when can_modify is true and is_immutable is missing', () => {
       mockDistribution.isCloud = false
       renderPanel(

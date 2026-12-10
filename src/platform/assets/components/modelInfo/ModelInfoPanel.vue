@@ -276,8 +276,19 @@ watch(
   }
 )
 
+watch(
+  () => asset,
+  (currentAsset) => {
+    metadataStore.syncAsset(currentAsset)
+  },
+  { flush: 'sync' }
+)
+
 watch(isEditable, (editable) => {
-  if (!editable) isEditingDisplayName.value = false
+  if (!editable) {
+    isEditingDisplayName.value = false
+    metadataStore.syncAsset(asset)
+  }
 })
 
 function handleDisplayNameEdit(newName: string) {
