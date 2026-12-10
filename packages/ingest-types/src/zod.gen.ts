@@ -993,6 +993,7 @@ export const zAgentAttachmentError = z.discriminatedUnion('type', [
 export const zAsset = z.object({
   blocked_by_model_policy: z.boolean().optional(),
   can_edit: z.boolean().optional(),
+  can_modify: z.boolean(),
   created_at: z.iso.datetime(),
   display_name: z.string().nullish(),
   file_path: z.string().nullish(),
@@ -2692,9 +2693,12 @@ export const zCccStaffPermissions = z.object({
   display_name: z.string().max(200).optional(),
   updated_at: z.iso.datetime(),
   updated_by: z.string(),
-  version: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-  })
+  version: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
 })
 
 export const zCccStagingMediaUse = z.object({
@@ -5121,6 +5125,7 @@ export const zProjectRole = z.enum(['viewer', 'editor', 'project_admin'])
  * A private, invite-only space inside a workspace, or the workspace's default project.
  */
 export const zProject = z.object({
+  can_cancel_runs: z.boolean(),
   capabilities: zProjectCapabilities,
   create_time: z.iso.datetime(),
   created_by_user_id: z.string().optional(),
@@ -7278,6 +7283,7 @@ export const zWorkflowResponse = z.object({
   created_at: z.iso.datetime(),
   created_by: z.string(),
   default_view: z.enum(['workflow', 'app']).optional(),
+  delete_restorable: z.boolean().optional(),
   description: z.string().optional(),
   forked_from: zWorkflowForkedFrom.optional(),
   id: z.string(),
@@ -7640,6 +7646,7 @@ export const zListWorkspacesResponse = z.object({
 export const zAssetWritable = z.object({
   blocked_by_model_policy: z.boolean().optional(),
   can_edit: z.boolean().optional(),
+  can_modify: z.boolean(),
   created_at: z.iso.datetime(),
   display_name: z.string().nullish(),
   file_path: z.string().nullish(),
@@ -10673,9 +10680,12 @@ export const zGetCccPublicCacheAuthorityResponse = z.object({
 })
 
 export const zGetCccRevisionItemPath = z.object({
-  rev: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-  }),
+  rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
   uid: z.uuid()
 })
 
