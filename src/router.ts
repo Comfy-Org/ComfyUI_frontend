@@ -22,6 +22,7 @@ import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import {
   isWorkspaceSsoReturn,
   needsWorkspaceAccountChoice,
+  requireWorkspaceAccountChoice,
   settleWorkspaceSsoReturn,
   WORKSPACE_SSO_RETURN_PARAM
 } from '@/platform/auth/session/workspaceSignInHandoff'
@@ -328,6 +329,8 @@ function installCloudAuthGuards(router: Router): void {
   }
 
   router.beforeEach(async (to, from) => {
+    if (to.name === 'cloud-auth-timeout') return
+
     rerouteWhenSignedOutElsewhere()
     rerouteWhenAccountLeaves()
     const authStore = useAuthStore()
@@ -335,10 +338,18 @@ function installCloudAuthGuards(router: Router): void {
     if (!authStore.isInitialized) {
       try {
         const { isInitialized } = storeToRefs(authStore)
-        await until(isInitialized).toBe(true, { timeout: 16_000 })
+        await until(isInitialized).toBe(true, {
+          timeout: 16_000,
+          throwOnTimeout: true
+        })
       } catch (error) {
         console.error('Auth initialization failed:', error)
-        return { name: 'cloud-auth-timeout' }
+        const destination = getSafePreviousFullPath(to.query) ?? to.fullPath
+        return {
+          name: 'cloud-auth-timeout',
+          query: { previousFullPath: encodeURIComponent(destination) },
+          replace: true
+        }
       }
     }
 
@@ -351,6 +362,41 @@ function installCloudAuthGuards(router: Router): void {
       if (returningFromSso) return workspaceSsoSignIn()
       return isPublicRoute(to) ? publicRouteSignIn() : cloudSignIn()
     })
+    if (to.query.desktop_open_cloud === '1') {
+      const query = omit(to.query, ['desktop_open_cloud'])
+      if (to.path === '/' && query.workspace && !query.deployment)
+        query.workspace_open = '1'
+      const destination = {
+        path: to.path,
+        query,
+        hash: to.hash,
+        replace: true
+      }
+      const desktop = window.__comfyDesktop2?.Auth
+      if (desktop?.getCloudLaunchAccount && signIn !== 'signed_out') {
+        const desktopAccount = await desktop
+          .getCloudLaunchAccount()
+          .catch(() => null)
+        if (
+          signIn !== 'signed_in' ||
+          desktopAccount === null ||
+          desktopAccount !== (webSession.signedInUser?.id ?? authStore.userId)
+        ) {
+          requireWorkspaceAccountChoice()
+          return {
+            name: 'cloud-workspace-account',
+            query: {
+              desktopLaunch: '1',
+              previousFullPath: encodeURIComponent(
+                router.resolve(destination).fullPath
+              )
+            },
+            replace: true
+          }
+        }
+      }
+      return destination
+    }
     if (ssoReturn) {
       settleWorkspaceSsoReturn(
         ssoReturn,

@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { User } from 'firebase/auth'
 import { computed } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
+import { resolveWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
 import { createAppRouter } from '@/router'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -41,6 +44,42 @@ function failSignInCheck(isLoggedIn: boolean): DOMException {
 }
 
 describe('cloud sign-in guard', () => {
+  afterEach(() => {
+    resolveWorkspaceAccountChoice()
+  })
+
+  it.for([
+    { desktopAccount: 'desktop-user', route: 'cloud-workspace-account' },
+    { desktopAccount: 'cloud-user', route: 'cloud-user-check' }
+  ])(
+    'routes an explicit launch from $desktopAccount to $route',
+    async ({ desktopAccount, route }) => {
+      vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
+      useAuthStore().isInitialized = true
+      useAuthStore().currentUser = fromPartial<User>({ uid: 'cloud-user' })
+      vi.stubGlobal('__comfyDesktop2', {
+        Auth: { getCloudLaunchAccount: async () => desktopAccount }
+      })
+      const router = await createAppRouter()
+
+      await router.push(
+        '/cloud/user-check?workspace=team-a&desktop_open_cloud=1'
+      )
+
+      expect(router.currentRoute.value.name).toBe(route)
+      if (route === 'cloud-workspace-account') {
+        expect(router.currentRoute.value.query).toEqual({
+          desktopLaunch: '1',
+          previousFullPath: encodeURIComponent(
+            '/cloud/user-check?workspace=team-a'
+          )
+        })
+      } else {
+        expect(router.currentRoute.value.query).toEqual({ workspace: 'team-a' })
+      }
+    }
+  )
+
   it.for(['/', '/cloud/login'])(
     'lands %s on sign-in when the sign-in check throws',
     async (path) => {
@@ -56,6 +95,42 @@ describe('cloud sign-in guard', () => {
       )
     }
   )
+
+  it('keeps the workspace picker path available after account choice', async () => {
+    vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
+    useAuthStore().isInitialized = true
+    useAuthStore().currentUser = fromPartial<User>({ uid: 'cloud-user' })
+    vi.stubGlobal('__comfyDesktop2', {
+      Auth: { getCloudLaunchAccount: async () => 'desktop-user' }
+    })
+    const router = await createAppRouter()
+
+    await router.push('/?workspace=team-a&desktop_open_cloud=1')
+
+    expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
+    expect(router.currentRoute.value.query.previousFullPath).toBe(
+      encodeURIComponent('/?workspace=team-a&workspace_open=1')
+    )
+  })
+
+  it('keeps an Open Cloud destination on the auth timeout screen', async () => {
+    vi.useFakeTimers()
+    try {
+      useAuthStore().isInitialized = false
+      const router = await createAppRouter()
+      const openCloud = '/?workspace=team-a&workspace_open=1'
+      const navigation = router.push(openCloud)
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-auth-timeout')
+      expect(router.currentRoute.value.query.previousFullPath).toBe(
+        encodeURIComponent(openCloud)
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('lets a still signed-in user through when the sign-in check throws', async () => {
     failSignInCheck(true)

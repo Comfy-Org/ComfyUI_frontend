@@ -3184,6 +3184,8 @@
     "continueToCloud": "Continue to Comfy Cloud instead"
   },
   "workspaceSignIn": {
+    "desktopAccountDetail": "Choose which account to use to open the workspace from Desktop.",
+    "signInWithDesktopAccount": "Sign in with your Desktop account",
     "chooseAccount": "Choose a Cloud account",
     "failedDetail": "Cloud couldn't confirm your Comfy Workspace account.",
     "reloadDetail": "Workspace sign-in took too long. Reload Cloud to choose an account safely.",
