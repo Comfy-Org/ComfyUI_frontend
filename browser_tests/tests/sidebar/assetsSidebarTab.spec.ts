@@ -424,14 +424,14 @@ test.describe('FE-130 assets sidebar route mocks', () => {
       test(`${tag} selection bar keeps the Delete action fully on screen`, async ({
         comfyPage
       }) => {
-        test.fail(
-          true,
-          'Known defect: at phone width the Delete button overflows the selection bar and the sidebar clips about a quarter of it'
-        )
         const tab = comfyPage.menu.assetsTab
         await tab.open()
 
         await tab.getAssetCardByName(touchControlNames.assetName).tap()
+        test.fail(
+          true,
+          'Known defect: at phone width the Delete button overflows the selection bar and the sidebar clips about a quarter of it'
+        )
         await expect(tab.selectionFooter).toBeInViewport({ ratio: 1 })
         await expect(tab.deleteSelectedButton).toBeInViewport({ ratio: 1 })
       })
