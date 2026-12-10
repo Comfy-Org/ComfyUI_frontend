@@ -33,16 +33,14 @@ const HEAD = 'b'.repeat(40)
 const OLD = 'a'.repeat(40)
 const AUTHORIZED_BASES = ['core/1.59', 'core/1.60', 'core/2.0']
 const UNAUTHORIZED_BASES = [
-  'cloud/1.56',
-  'cloud/1.57',
-  'cloud/1.58',
-  'cloud/1.59',
-  'cloud/1.54',
   'core/1.54',
-  'cloud/1.55',
   'core/1.55',
-  'cloud/1.60',
-  'core/1.58'
+  'core/1.56',
+  'core/1.57',
+  'core/1.58',
+  'core/1.590',
+  'release/1.59',
+  'main'
 ]
 
 const fakeGh = `#!/usr/bin/env bash

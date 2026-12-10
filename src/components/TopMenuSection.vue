@@ -359,10 +359,13 @@ const isErrorsTabEnabled = computed(() =>
   settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
 )
 
+const hasErrorsToShow = computed(
+  () => isErrorsTabEnabled.value && hasAnyError.value
+)
+
 const showErrorIndicatorOnPanelButton = computed(
   () =>
-    isErrorsTabEnabled.value &&
-    hasAnyError.value &&
+    hasErrorsToShow.value &&
     !isPropertiesPanelOpen.value &&
     !isErrorOverlayOpen.value
 )
@@ -374,7 +377,7 @@ function openPropertiesPanel() {
     button_id: 'right_side_panel_opened',
     element_group: 'top_menu'
   })
-  propertiesPanelStore.togglePanel()
+  propertiesPanelStore.openPanel(hasErrorsToShow.value ? 'errors' : undefined)
 }
 
 const legacyCommandsContainerRef = ref<HTMLElement>()

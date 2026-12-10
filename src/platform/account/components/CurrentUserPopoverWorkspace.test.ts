@@ -375,7 +375,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       renderComponent()
 
       expect(
-        await screen.findByRole('button', { name: 'Project' })
+        await screen.findByRole('button', { name: 'New project' })
       ).toBeInTheDocument()
     })
 
@@ -388,7 +388,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       await screen.findByTestId('workspace-switcher-trigger')
       await waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
       expect(
-        screen.queryByRole('button', { name: 'Project' })
+        screen.queryByRole('button', { name: 'New project' })
       ).not.toBeInTheDocument()
     })
 
@@ -396,7 +396,7 @@ describe('CurrentUserPopoverWorkspace', () => {
       renderComponent('personal', true)
 
       expect(
-        screen.queryByRole('button', { name: 'Project' })
+        screen.queryByRole('button', { name: 'New project' })
       ).not.toBeInTheDocument()
       expect(projectsApi.list).not.toHaveBeenCalled()
     })

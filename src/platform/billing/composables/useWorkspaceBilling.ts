@@ -329,9 +329,13 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   )
 
   watch(
-    () => useBillingCapabilities().canViewWorkspaceUsage.value,
-    (canView) => {
-      if (canView) return
+    () => {
+      const capabilities = useBillingCapabilities()
+      if (!capabilities.hasResolvedCapabilities.value) return false
+      return !capabilities.canViewWorkspaceUsage.value
+    },
+    (hidden) => {
+      if (!hidden) return
       latestBillingReadIds.balance++
       balanceData.value = null
       lastBalanceReadFailed.value = false
@@ -449,11 +453,18 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     const requestId = ++latestBillingReadIds.balance
     const workspaceId = workspaceStore.activeWorkspace?.id
     const capabilities = useBillingCapabilities()
-    if (!capabilities.canViewWorkspaceUsage.value) {
-      balanceData.value = null
-      lastBalanceReadFailed.value = false
-      isLoading.value = false
-      return
+    if (!capabilities.hasResolvedCapabilities.value) {
+      isLoading.value = true
+      await capabilities.initialize()
+      if (isStaleBillingRead('balance', requestId, workspaceId)) return
+    }
+    if (capabilities.hasResolvedCapabilities.value) {
+      if (!capabilities.canViewWorkspaceUsage.value) {
+        balanceData.value = null
+        lastBalanceReadFailed.value = false
+        isLoading.value = false
+        return
+      }
     }
     const rail: BillingReadRail | null = useBillingReadRail()
     isLoading.value = true
@@ -474,10 +485,13 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       if (isBalanceRefused(err)) {
         await capabilities.refresh()
         if (isStaleBillingRead('balance', requestId, workspaceId)) return
-        if (!useBillingCapabilities().canViewWorkspaceUsage.value) {
-          balanceData.value = null
-          lastBalanceReadFailed.value = false
-          return
+        const refreshed = useBillingCapabilities()
+        if (refreshed.hasResolvedCapabilities.value) {
+          if (!refreshed.canViewWorkspaceUsage.value) {
+            balanceData.value = null
+            lastBalanceReadFailed.value = false
+            return
+          }
         }
       }
       lastBalanceReadFailed.value = true

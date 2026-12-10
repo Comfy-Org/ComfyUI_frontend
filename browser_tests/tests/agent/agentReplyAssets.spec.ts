@@ -47,6 +47,7 @@ async function mockReplyAssetPreviews(
       id: `asset-${name}`,
       name,
       hash: name,
+      can_modify: true,
       preview_id:
         seen <= (previewMissesBefore[name] ?? 0) ? null : `preview-${name}`,
       created_at: '2026-10-01T00:00:00Z',

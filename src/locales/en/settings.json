@@ -88,8 +88,8 @@
     "name": "Enable dev mode options (API save, etc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Disable default float widget rounding (deprecated).",
-    "tooltip": "(requires page reload) Deprecated and on by default. Turning it off rounds edited float values to the decimal places of the widget step. Rounding declared by the node always applies."
+    "name": "Disable default float widget rounding (deprecated)",
+    "tooltip": "Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node."
   },
   "Comfy_DisableSliders": {
     "name": "Disable node widget sliders"
@@ -125,9 +125,13 @@
       "taesd": "taesd"
     }
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Hide trailing zeros in float widgets",
+    "tooltip": "Shows 1.50 as 1.5 and 2.00 as 2."
+  },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Float widget rounding decimal places [0 = auto].",
-    "tooltip": "(requires page reload)"
+    "name": "Float widget decimal places override (deprecated)",
+    "tooltip": "Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Auto-pan speed",
@@ -511,6 +515,15 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "Show missing media in the issues tab",
     "tooltip": "When disabled, input images, videos and audio that are not found are not listed in the issues tab and their nodes are not highlighted."
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Graph loaded when no workflow is open",
+    "options": {
+      "Default": "Default",
+      "Empty": "Empty",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "Sort node IDs when saving workflow"

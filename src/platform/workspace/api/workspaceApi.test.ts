@@ -576,6 +576,20 @@ describe('workspaceApi', () => {
       })
     })
 
+    it('startDeployment() keeps the body of a refusal on the WorkspaceApiError', async () => {
+      const body = {
+        code: 'PAYMENT_REQUIRED',
+        message: "This deployment's budget has been reached.",
+        error_type: 'budget_exceeded',
+        denied_reason: 'deployment_cap_exceeded'
+      }
+      mockAxiosInstance.post.mockRejectedValue(axiosRejection(402, body))
+
+      await expect(
+        workspaceApi.startDeployment('ws-1', 'dep-1')
+      ).rejects.toMatchObject({ status: 402, response: body })
+    })
+
     it('createDeploymentModelUpload() sends POST /workspaces/:id/deployments/:deployment/model-uploads with the file', async () => {
       const data = {
         blobId: 'blob-1',
