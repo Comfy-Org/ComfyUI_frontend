@@ -19,7 +19,7 @@ import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
 import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
-import { addToComboValues, resolveComboValues } from '@/utils/litegraphUtil'
+import { addToComboValues } from '@/utils/litegraphUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { t } from '@/i18n'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
@@ -436,8 +436,8 @@ function replaceWithMapping(
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
     if (!widget) continue
-    if (isPackSwap(replacement)) keepComboEntry(node, widget, value)
     try {
+      if (isPackSwap(replacement)) keepComboEntry(node, widget, value)
       if (widget.value !== value) widget.value = value
       widget.callback?.(value)
     } catch (error) {
@@ -509,8 +509,13 @@ function keepComboEntry(
   value: TWidgetValue
 ) {
   const from = source.widgets?.find((widget) => widget.name === target.name)
-  if (typeof value !== 'string' || !from || !isComboWidget(from)) return
-  if (isComboWidget(target) && resolveComboValues(from).includes(value))
+  const listed = from && isComboWidget(from) ? from.options.values : undefined
+  if (
+    typeof value === 'string' &&
+    isComboWidget(target) &&
+    Array.isArray(listed) &&
+    listed.includes(value)
+  )
     addToComboValues(target, value)
 }
 

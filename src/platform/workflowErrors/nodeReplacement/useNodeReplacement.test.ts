@@ -2615,85 +2615,120 @@ describe('useNodeReplacement', () => {
   })
 })
 
-describe('pack swap after an upload', () => {
-  function registerVideoFixture(type: string, module: string) {
-    const files = ['a.mp4']
-    class VideoNode extends LGraphNode {
-      static override nodeData = new ComfyNodeDefImpl({
-        name: type,
-        display_name: type,
-        description: '',
-        category: 'loaders',
-        python_module: module,
-        input: { required: { video: [files, { video_upload: true }] } },
-        output: ['IMAGE'],
-        output_is_list: [false],
-        output_name: ['IMAGE'],
-        output_node: false
-      })
-
-      constructor() {
-        super(type, type)
-        this.serialize_widgets = true
-        this.addWidget('combo', 'video', 'a.mp4', () => {}, { values: files })
-        this.addOutput('IMAGE', 'IMAGE')
-      }
-    }
-    LiteGraph.registered_node_types[type] = VideoNode
-    useNodeDefStore().addNodeDef(VideoNode.nodeData)
-    onTestFinished(() => {
-      delete LiteGraph.registered_node_types[type]
+function registerComboFixture(
+  type: string,
+  module: string,
+  values: string[] | ((node: LGraphNode) => string[])
+) {
+  class ComboNode extends LGraphNode {
+    static override nodeData = new ComfyNodeDefImpl({
+      name: type,
+      display_name: type,
+      description: '',
+      category: 'loaders',
+      python_module: module,
+      input: {
+        required: { file: [Array.isArray(values) ? values : [], {}] }
+      },
+      output: ['IMAGE'],
+      output_is_list: [false],
+      output_name: ['IMAGE'],
+      output_node: false
     })
-    return VideoNode
-  }
 
+    constructor() {
+      super(type, type)
+      this.serialize_widgets = true
+      this.addWidget('combo', 'file', 'a.mp4', () => {}, {
+        values: Array.isArray(values) ? values : () => values(this)
+      })
+      this.addOutput('IMAGE', 'IMAGE')
+    }
+  }
+  LiteGraph.registered_node_types[type] = ComboNode
+  useNodeDefStore().addNodeDef(ComboNode.nodeData)
+  onTestFinished(() => {
+    delete LiteGraph.registered_node_types[type]
+  })
+  return ComboNode
+}
+
+const comboPackSwap: NodeReplacement = {
+  new_node_id: 'ComboLoader (Compat)',
+  old_node_id: 'ComboLoader',
+  old_widget_ids: null,
+  input_mapping: null,
+  output_mapping: null,
+  old_pack: 'combo-pack',
+  kind: 'compatibility'
+}
+
+function setUpComboSwap(
+  replacement: NodeReplacement,
+  values: string[] | ((node: LGraphNode) => string[]) = ['a.mp4']
+) {
+  useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+  useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+  const SourceNode = registerComboFixture(
+    replacement.old_node_id,
+    'custom_nodes.combo-pack',
+    values
+  )
+  const TargetNode = registerComboFixture(
+    replacement.new_node_id,
+    'custom_nodes.ComfyCompatibilityNodes',
+    ['a.mp4']
+  )
+  useNodeReplacementStore().replacements = {
+    [replacement.old_node_id]: [replacement]
+  }
+  const graph = createCanvasGraph()
+  const source = new SourceNode()
+  const target = new TargetNode()
+  graph.add(source)
+  vi.mocked(LiteGraph.createNode).mockReturnValue(target)
+  const file = source.widgets?.find((widget) => widget.name === 'file')
+  assert(file && isComboWidget(file), 'The source node has no file combo')
+  return { graph, source, target, file }
+}
+
+function swapInstalled(source: LGraphNode) {
+  useNodeReplacement().replaceInstalledNodes([source], (node) =>
+    useNodeReplacementStore().getInstalledPackSwap(node, 'compatibility')
+  )
+}
+
+describe('swapping a node with a combo', () => {
   it.for([
     { value: 'uploaded.mp4', expected: ['a.mp4', 'uploaded.mp4'] },
     { value: 'missing.mp4', expected: ['a.mp4'] }
   ])(
     'lists $value in the stand-in’s combo only if the node’s combo has it',
     ({ value, expected }) => {
-      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
-      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-      const SourceNode = registerVideoFixture(
-        'VideoLoader',
-        'custom_nodes.video-pack'
-      )
-      const TargetNode = registerVideoFixture(
-        'VideoLoader (Compat)',
-        'custom_nodes.ComfyCompatibilityNodes'
-      )
-      const store = useNodeReplacementStore()
-      store.replacements = {
-        VideoLoader: [
-          {
-            new_node_id: 'VideoLoader (Compat)',
-            old_node_id: 'VideoLoader',
-            old_widget_ids: null,
-            input_mapping: null,
-            output_mapping: null,
-            old_pack: 'video-pack',
-            kind: 'compatibility'
-          }
-        ]
-      }
-      const graph = createCanvasGraph()
-      const source = new SourceNode()
-      const target = new TargetNode()
-      graph.add(source)
-      vi.mocked(LiteGraph.createNode).mockReturnValue(target)
-      const video = source.widgets?.find((widget) => widget.name === 'video')
-      assert(video && isComboWidget(video), 'VideoLoader has no video combo')
-      addToComboValues(video, 'uploaded.mp4')
-      video.value = value
+      const { graph, source, file } = setUpComboSwap(comboPackSwap)
+      addToComboValues(file, 'uploaded.mp4')
+      file.value = value
 
-      useNodeReplacement().replaceInstalledNodes([source], (node) =>
-        store.getInstalledPackSwap(node, 'compatibility')
-      )
+      swapInstalled(source)
 
       expect(graph.getNodeById(source.id)?.widgets?.[0].options.values).toEqual(
         expected
       )
     }
   )
+
+  it('finishes a pack swap when the node’s combo list reads its graph', () => {
+    const { graph, source, target } = setUpComboSwap(comboPackSwap, (node) => {
+      if (!node.graph) throw new TypeError('The node has no graph')
+      return node.graph.nodes.map(({ id }) => String(id))
+    })
+    const onAdded = vi.fn()
+    target.onAdded = onAdded
+
+    swapInstalled(source)
+
+    expect(graph.getNodeById(source.id)).toBe(target)
+    expect(onAdded).toHaveBeenCalledOnce()
+    expect(reportError).not.toHaveBeenCalled()
+  })
 })
