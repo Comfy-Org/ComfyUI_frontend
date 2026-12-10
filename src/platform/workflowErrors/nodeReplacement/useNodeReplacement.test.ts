@@ -2717,6 +2717,23 @@ describe('swapping a node with a combo', () => {
     }
   )
 
+  it('leaves the target’s combo list to a swap that is not a pack swap', () => {
+    const equivalent: NodeReplacement = {
+      ...comboPackSwap,
+      new_node_id: 'LoadCombo',
+      old_pack: null,
+      kind: 'equivalent'
+    }
+    const { graph, source, target, file } = setUpComboSwap(equivalent)
+    addToComboValues(file, 'uploaded.mp4')
+    file.value = 'uploaded.mp4'
+
+    useNodeReplacement().replaceInstalledNodes([source], () => equivalent)
+
+    expect(graph.getNodeById(source.id)).toBe(target)
+    expect(target.widgets?.[0].options.values).toEqual(['a.mp4'])
+  })
+
   it('finishes a pack swap when the node’s combo list reads its graph', () => {
     const { graph, source, target } = setUpComboSwap(comboPackSwap, (node) => {
       if (!node.graph) throw new TypeError('The node has no graph')
