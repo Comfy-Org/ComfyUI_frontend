@@ -5,6 +5,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
@@ -36,6 +37,20 @@ function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
     isEqual(source.output_is_list, target.output_is_list) &&
     isEqual(source.output_name, target.output_name)
   )
+}
+
+function slotsOf({
+  inputs,
+  outputs
+}: Pick<ComfyNodeDefImpl, 'inputs' | 'outputs'>) {
+  return [
+    Object.values(inputs).map(({ name, type, isOptional }) => [
+      name,
+      type,
+      isOptional
+    ]),
+    outputs.map(({ name, type, is_list }) => [name, type, is_list])
+  ]
 }
 
 function serializeForReplacement(node: LGraphNode) {
@@ -115,7 +130,11 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
 
   function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
     if (!node.graph || node.last_serialization) return null
-    return nodeDefStore.fromLGraphNode(node)
+    const installed = nodeDefStore.fromLGraphNode(node)
+    const built = nodeDefinition(node)
+    return installed && built && isEqual(slotsOf(built), slotsOf(installed))
+      ? installed
+      : null
   }
 
   function isCoreTarget(type: string): boolean {

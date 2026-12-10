@@ -511,6 +511,26 @@ describe('pack swaps', () => {
       reloaded: 'without the node’s definition',
       definitions: [compatTarget()],
       expected: null
+    },
+    {
+      reloaded: 'with new widget options',
+      definitions: [
+        sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92', {
+          max: 5
+        }),
+        compatTarget({ max: 5 })
+      ],
+      expected: compatibility
+    },
+    {
+      reloaded: 'with slots the node was not built with',
+      definitions: [
+        sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92', {
+          output: ['INT']
+        }),
+        compatTarget({ output: ['INT'] })
+      ],
+      expected: null
     }
   ])(
     'follows the node definitions when they are reloaded $reloaded',
@@ -529,6 +549,45 @@ describe('pack swaps', () => {
       expect(offer.value).toEqual(expected)
     }
   )
+
+  it('keeps the offer when a reload refreshes a file list', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    const loaderDef = (name: string, python_module: string, files: string[]) =>
+      new ComfyNodeDefImpl({
+        name,
+        display_name: name,
+        description: '',
+        category: 'loaders',
+        python_module,
+        input: { required: { video: [files] } },
+        output: ['IMAGE'],
+        output_is_list: [false],
+        output_name: ['IMAGE'],
+        output_node: false
+      })
+    const definitions = (files: string[]) => [
+      loaderDef('VideoLoader', 'custom_nodes.video-pack', files),
+      loaderDef(
+        'VideoLoader (Compat)',
+        'custom_nodes.ComfyCompatibilityNodes',
+        files
+      )
+    ]
+    const entry: NodeReplacement = {
+      ...compatibility,
+      old_node_id: 'VideoLoader',
+      new_node_id: 'VideoLoader (Compat)',
+      old_pack: 'video-pack'
+    }
+    const store = createPackSwapStore({ VideoLoader: [entry] })
+    const [source, target] = definitions(['a.mp4'])
+    const node = installPackSwapFixture({ source, target })
+
+    LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+    useNodeDefStore().updateNodeDefs(definitions(['a.mp4', 'b.mp4']))
+
+    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(entry)
+  })
 
   it('offers no compatible replacement on the classic canvas, but still offers the original back', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
