@@ -31,8 +31,6 @@ type MockResultItem = AugmentedResultItem & {
 }
 
 describe('MediaLightbox', () => {
-  // Every viewer stub takes the same `result` contract as the component it
-  // stands in for, declared once so a stub cannot quietly drift from it.
   const resultProp = {
     result: { type: Object as PropType<AugmentedResultItem>, required: true }
   } as const
@@ -279,11 +277,9 @@ describe('MediaLightbox', () => {
         )
         await nextTick()
 
-        expect(screen.getByTestId(expectedTestId)).toBeInTheDocument()
-        for (const testId of viewerTestIds) {
-          if (testId === expectedTestId) continue
-          expect(screen.queryByTestId(testId)).not.toBeInTheDocument()
-        }
+        expect(
+          viewerTestIds.filter((testId) => screen.queryByTestId(testId))
+        ).toEqual([expectedTestId])
       }
     )
 
