@@ -142,6 +142,7 @@ import {
   watchEffect
 } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 import {
   isMiddleButtonEvent,
@@ -196,6 +197,12 @@ import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { isCloud } from '@/platform/distribution/types'
 import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForDeploymentPick'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import {
+  markWorkspaceRunEntryConsumed,
+  workspaceRunEntry
+} from '@/platform/telemetry/workspaceRunEntry'
+import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -271,6 +278,15 @@ const { isBuilderMode } = useAppMode()
 const canvasStore = useCanvasStore()
 const promptPanelStore = usePromptPanelStore()
 const workflowStore = useWorkflowStore()
+if (isCloud) {
+  watch(
+    () => workflowStore.activeWorkflow?.instanceId,
+    (id) => workspaceRunEntry.leaveWorkflow(id),
+    { flush: 'sync' }
+  )
+  const route = useRoute()
+  watch(() => route.fullPath, workspaceRunEntry.leaveRoute, { flush: 'sync' })
+}
 const nodeProgressCanvasSync = createNodeProgressCanvasSync(
   workflowStore.nodeToNodeLocatorId
 )
@@ -614,6 +630,21 @@ function showDeploymentLookupToast() {
   })
 }
 
+function finishWorkspaceRunEntry(
+  reloading: boolean | undefined,
+  loadedTemplateId?: string
+) {
+  if (isCloud && !reloading && !disposed && activeStartup === startupOwner) {
+    const settledWorkspaceEntry = workspaceRunEntry.bind({
+      workflowId: workflowStore.activeWorkflow?.instanceId,
+      graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph),
+      loadedTemplateId,
+      activeDeploymentId: useDeploymentPickStore().pickedDeploymentId
+    })
+    if (settledWorkspaceEntry) markWorkspaceRunEntryConsumed(window.history)
+  }
+}
+
 onMounted(async () => {
   activeStartup = startupOwner
   bootstrapTracer.resumeWatchdog()
@@ -710,7 +741,8 @@ onMounted(async () => {
   const sharedStatus =
     await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
 
-  await runUrlActionLoaders()
+  const reloading = await runUrlActionLoaders()
+  finishWorkspaceRunEntry(reloading, urlTemplateId)
 
   const { useReleaseStore } =
     await import('@/platform/updates/common/releaseStore')
@@ -734,6 +766,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (isCloud && activeStartup === startupOwner) workspaceRunEntry.close()
   disposed = true
   lateCustomNodeWork.abort()
   void nextTick(() => {

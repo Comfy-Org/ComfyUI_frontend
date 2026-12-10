@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import { createWorkspaceRunEntry } from './workspaceRunEntry'
+
+const launch = new URL(
+  'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+)
+const editor = { workflowId: 'initial-tab', graphGeneration: 3 }
+
+describe('Workspace run entry', () => {
+  it('attributes repeated eligible runs while the original editor workflow remains active', () => {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(launch)
+    entry.bind(editor)
+    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toBe(
+      'workspace_web'
+    )
+    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toBe(
+      'workspace_web'
+    )
+    entry.leaveRoute()
+    expect(
+      entry.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+  })
+
+  it.for([
+    'https://cloud.comfy.org/?workspace_sign_in=1',
+    'https://cloud.comfy.org/?utm_source=comfy_desktop&utm_medium=product&utm_campaign=workspace',
+    `${launch.href}&utm_source=comfy_desktop`,
+    launch.href.replace('cloud.comfy.org', 'cloud.comfy.org.example.test'),
+    launch.href.replace('https:', 'http:')
+  ])('leaves unverified entry %s unattributed', (url) => {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(new URL(url))
+    entry.bind(editor)
+    expect(
+      entry.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+  })
+
+  it('ignores old launch tags after the browser reloads a settled entry', () => {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(launch, { workspaceRunEntryConsumed: true })
+    expect(entry.bind(editor)).toBe(false)
+    expect(
+      entry.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+  })
+
+  it('requires the linked template or deployment to be the active entry', () => {
+    const template = createWorkspaceRunEntry()
+    template.capture(new URL(`${launch.href}&template=image`))
+    template.bind({ ...editor, loadedTemplateId: 'image' })
+    expect(template.forRun(editor.workflowId, editor.graphGeneration)).toBe(
+      'workspace_web'
+    )
+
+    const failedTemplate = createWorkspaceRunEntry()
+    failedTemplate.capture(new URL(`${launch.href}&template=image`))
+    failedTemplate.bind(editor)
+    expect(
+      failedTemplate.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+
+    const deployment = createWorkspaceRunEntry()
+    deployment.capture(new URL(`${launch.href}&deployment=expected`))
+    deployment.bind({ ...editor, activeDeploymentId: 'other' })
+    expect(
+      deployment.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+  })
+
+  it('does not attribute a later run if an eligible run precedes editor readiness', () => {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(launch)
+    expect(
+      entry.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+    expect(entry.bind(editor)).toBe(true)
+    expect(
+      entry.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+  })
+
+  it('forgets the entry after a workflow switch or in-place graph replacement', () => {
+    const switched = createWorkspaceRunEntry()
+    switched.capture(launch)
+    switched.bind(editor)
+    switched.leaveWorkflow('another-tab')
+    switched.bind(editor)
+    expect(
+      switched.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+
+    const replaced = createWorkspaceRunEntry()
+    replaced.capture(launch)
+    replaced.bind(editor)
+    expect(replaced.forRun(editor.workflowId, 4)).toBeUndefined()
+    expect(
+      replaced.forRun(editor.workflowId, editor.graphGeneration)
+    ).toBeUndefined()
+  })
+})

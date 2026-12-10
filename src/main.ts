@@ -41,6 +41,7 @@ import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
 import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import App from './App.vue'
 // Intentionally relative import to ensure the CSS is loaded in the right order (after litegraph.css)
 import './assets/css/style.css'
@@ -196,6 +197,11 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   captureSafeExtensionBoot()
 
   if (isCloud) {
+    if (!hasHostTelemetryBridge)
+      workspaceRunEntry.capture(
+        new URL(window.location.href),
+        window.history.state
+      )
     stripPaymentReturnParams()
     captureSignInHandoff()
     installCloudApiAuth()

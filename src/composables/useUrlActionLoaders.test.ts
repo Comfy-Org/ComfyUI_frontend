@@ -617,7 +617,7 @@ describe('useUrlActionLoaders', () => {
     mocks.loadWorkspace.mockResolvedValueOnce(true)
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
-    await runUrlActionLoaders()
+    await expect(runUrlActionLoaders()).resolves.toBe(true)
 
     expect(mocks.loadInvite).not.toHaveBeenCalled()
     expect(mocks.loadCreateWorkspace).not.toHaveBeenCalled()

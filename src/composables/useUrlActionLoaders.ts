@@ -365,7 +365,7 @@ export function useUrlActionLoaders() {
     // context are already stale, so starting recovery here could adopt or
     // poll the old workspace's pending checkout. The next boot, once the
     // reload lands, gets a clean pass at it.
-    if (reloading) return
+    if (reloading) return true
     schedulePendingCheckoutRecovery(subscriptionDialog)
   }
 

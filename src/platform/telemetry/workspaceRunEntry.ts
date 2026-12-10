@@ -1,0 +1,134 @@
+import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
+
+const consumedKey = 'workspaceRunEntryConsumed'
+const workspaceLaunchTags = [
+  ['utm_source', 'comfy_platform'],
+  ['utm_medium', 'product'],
+  ['utm_campaign', 'workspace']
+] as const
+
+interface EditorStartup {
+  workflowId?: string
+  graphGeneration: number
+  loadedTemplateId?: string
+  activeDeploymentId?: string | null
+}
+
+type Entry =
+  | { kind: 'initial' | 'closed' | 'abandoned' }
+  | { kind: 'pending'; template: string | null; deployment: string | null }
+  | { kind: 'bound'; workflowId: string; graphGeneration: number }
+
+function wasConsumed(historyState: unknown): boolean {
+  return (
+    historyState !== null &&
+    typeof historyState === 'object' &&
+    consumedKey in historyState &&
+    historyState[consumedKey] === true
+  )
+}
+
+function isCloudLanding(url: URL): boolean {
+  return (
+    url.protocol === 'https:' &&
+    !url.port &&
+    url.pathname === '/' &&
+    Boolean(resolveDeployEnv(url.hostname))
+  )
+}
+
+function readWorkspaceLaunch(
+  url: URL
+): Extract<Entry, { kind: 'pending' }> | undefined {
+  if (!isCloudLanding(url)) return
+  const params = url.searchParams
+  const matched = workspaceLaunchTags.every(([key, value]) => {
+    const values = params.getAll(key)
+    return values.length === 1 && values[0] === value
+  })
+  if (!matched) return
+  if (
+    params.getAll('template').length > 1 ||
+    params.getAll('deployment').length > 1
+  )
+    return
+  return {
+    kind: 'pending',
+    template: params.get('template'),
+    deployment: params.get('deployment')
+  }
+}
+
+export function createWorkspaceRunEntry() {
+  let entry: Entry = { kind: 'initial' }
+
+  return {
+    capture(url: URL, historyState?: unknown): void {
+      if (entry.kind !== 'initial') return
+      entry = { kind: 'closed' }
+      if (!wasConsumed(historyState)) entry = readWorkspaceLaunch(url) ?? entry
+    },
+    bind({
+      workflowId,
+      graphGeneration,
+      loadedTemplateId,
+      activeDeploymentId
+    }: EditorStartup): boolean {
+      if (entry.kind === 'abandoned') {
+        entry = { kind: 'closed' }
+        return true
+      }
+      if (entry.kind !== 'pending') return false
+      const { template, deployment } = entry
+      entry = { kind: 'closed' }
+      const expectedDeployment = deployment === 'standard' ? null : deployment
+      if (
+        workflowId &&
+        (template === null || loadedTemplateId === template) &&
+        (deployment === null || activeDeploymentId === expectedDeployment)
+      ) {
+        entry = { kind: 'bound', workflowId, graphGeneration }
+      }
+      return true
+    },
+    leaveWorkflow(workflowId: string | undefined): void {
+      if (entry.kind === 'bound' && entry.workflowId !== workflowId)
+        entry = { kind: 'closed' }
+    },
+    leaveRoute(): void {
+      if (entry.kind === 'bound') entry = { kind: 'closed' }
+    },
+    close(): void {
+      entry = { kind: 'closed' }
+    },
+    forRun(
+      workflowId: string | undefined,
+      graphGeneration: number
+    ): 'workspace_web' | undefined {
+      if (entry.kind === 'pending') entry = { kind: 'abandoned' }
+      if (entry.kind !== 'bound') return
+      const matches =
+        entry.workflowId === workflowId &&
+        entry.graphGeneration === graphGeneration
+      if (matches) return 'workspace_web'
+      entry = { kind: 'closed' }
+    }
+  }
+}
+
+export function markWorkspaceRunEntryConsumed(history: History): void {
+  const state: unknown = history.state
+  try {
+    history.replaceState(
+      {
+        ...(state && typeof state === 'object' ? state : {}),
+        [consumedKey]: true
+      },
+      ''
+    )
+  } catch {
+    return
+  }
+}
+
+export const workspaceRunEntry = createWorkspaceRunEntry()
