@@ -158,18 +158,24 @@ function withDefinedSlots(
     data.inputs?.map((input) => [input.name, input]) ?? []
   )
   const definedInputNames = new Set(node.inputs.map((input) => input.name))
-  const definedInputs = node.inputs.map((input, index) => {
-    const inputData = inputByName.get(input.name)
-    return inputData
-      ? {
-          ...inputData,
-          ...pick(input, RESERVED_SLOT_KEYS),
-          ...('widget' in input && {
-            widget: input.widget && { name: input.widget.name }
-          })
-        }
-      : { ...inputAsSerialisable(input, node, index), link: null }
-  })
+  const definedInputs = node.inputs.map(
+    (input, index): ISerialisableNodeInput => {
+      const inputData = inputByName.get(input.name)
+      return inputData
+        ? {
+            ...inputData,
+            ...pick(input, RESERVED_SLOT_KEYS),
+            ...('widget' in input && {
+              widget: input.widget && { name: input.widget.name }
+            })
+          }
+        : {
+            ...inputAsSerialisable(input, node, index),
+            ...(input.pos && { pos: [input.pos[0], input.pos[1]] }),
+            link: null
+          }
+    }
+  )
   const extraInputs =
     data.inputs?.filter((input) => !definedInputNames.has(input.name)) ?? []
 

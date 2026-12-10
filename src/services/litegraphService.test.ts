@@ -1081,6 +1081,20 @@ describe('configuring a generated node from a saved payload', () => {
     }).toEqual({ steps: 33, held: before })
   })
 
+  it('keeps the position of a widget input the saved node leaves out', () => {
+    const node = LiteGraph.createNode(nodeName)
+    assert.exists(node)
+    const steps = node.inputs.find((input) => input.name === 'steps')
+    assert.exists(steps)
+    steps.pos = [20, 60]
+
+    node.configure(savedNode())
+
+    expect(node.inputs.find((input) => input.name === 'steps')?.pos).toEqual([
+      20, 60
+    ])
+  })
+
   it('leaves the caller payload untouched when a node configures from it', () => {
     const saved = savedNode()
     const before = structuredClone(saved)
