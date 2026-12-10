@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createWorkspaceRunEntry } from './workspaceRunEntry'
 
 const launch = new URL(
@@ -44,12 +44,38 @@ describe('Workspace run entry', () => {
 
   it('ignores old launch tags after the browser reloads a settled entry', () => {
     const entry = createWorkspaceRunEntry()
-    entry.capture(launch, { workspaceRunEntryConsumed: true })
+    entry.capture(launch, {
+      state: { workspaceRunEntryConsumed: true },
+      replaceState: vi.fn()
+    })
     expect(entry.bind(editor)).toBe(false)
     expect(
       entry.forRun(editor.workflowId, editor.graphGeneration)
     ).toBeUndefined()
   })
+
+  it.for([
+    { activeDeploymentId: 'linked', attribution: 'workspace_web' },
+    { activeDeploymentId: 'fallback', attribution: undefined }
+  ])(
+    'checks the linked deployment after the loader strips it and reloads ($activeDeploymentId)',
+    ({ activeDeploymentId, attribution }) => {
+      const historyState: unknown = window.history.state
+      onTestFinished(() => window.history.replaceState(historyState, ''))
+
+      createWorkspaceRunEntry().capture(
+        new URL(`${launch.href}&deployment=linked`),
+        window.history
+      )
+      const reloaded = createWorkspaceRunEntry()
+      reloaded.capture(launch, window.history)
+      reloaded.bind({ ...editor, activeDeploymentId })
+
+      expect(reloaded.forRun(editor.workflowId, editor.graphGeneration)).toBe(
+        attribution
+      )
+    }
+  )
 
   it('requires the linked template or deployment to be the active entry', () => {
     const template = createWorkspaceRunEntry()

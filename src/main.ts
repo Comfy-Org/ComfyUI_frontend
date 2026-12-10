@@ -198,10 +198,7 @@ async function bootstrap(pinia: Pinia): Promise<void> {
 
   if (isCloud) {
     if (!hasHostTelemetryBridge)
-      workspaceRunEntry.capture(
-        new URL(window.location.href),
-        window.history.state
-      )
+      workspaceRunEntry.capture(new URL(window.location.href), window.history)
     stripPaymentReturnParams()
     captureSignInHandoff()
     installCloudApiAuth()

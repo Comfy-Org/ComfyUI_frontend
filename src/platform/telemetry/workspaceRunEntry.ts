@@ -1,6 +1,7 @@
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 
 const consumedKey = 'workspaceRunEntryConsumed'
+const deploymentKey = 'workspaceRunEntryDeployment'
 const workspaceLaunchTags = [
   ['utm_source', 'comfy_platform'],
   ['utm_medium', 'product'],
@@ -20,13 +21,22 @@ type Entry =
   | { kind: 'pending'; template: string | null; deployment: string | null }
   | { kind: 'bound'; workflowId: string; graphGeneration: number }
 
-function wasConsumed(historyState: unknown): boolean {
-  return (
-    historyState !== null &&
-    typeof historyState === 'object' &&
-    consumedKey in historyState &&
-    historyState[consumedKey] === true
-  )
+type EntryHistory = Pick<History, 'state' | 'replaceState'>
+
+function readHistoryState(history?: EntryHistory): Record<string, unknown> {
+  const state: unknown = history?.state
+  return state && typeof state === 'object' ? { ...state } : {}
+}
+
+function writeHistoryState(
+  history: EntryHistory,
+  fields: Record<string, unknown>
+): void {
+  try {
+    history.replaceState({ ...readHistoryState(history), ...fields }, '')
+  } catch {
+    return
+  }
 }
 
 function isCloudLanding(url: URL): boolean {
@@ -64,10 +74,24 @@ export function createWorkspaceRunEntry() {
   let entry: Entry = { kind: 'initial' }
 
   return {
-    capture(url: URL, historyState?: unknown): void {
+    capture(url: URL, history?: EntryHistory): void {
       if (entry.kind !== 'initial') return
       entry = { kind: 'closed' }
-      if (!wasConsumed(historyState)) entry = readWorkspaceLaunch(url) ?? entry
+      const state = readHistoryState(history)
+      if (state[consumedKey] === true) return
+      const launch = readWorkspaceLaunch(url)
+      if (!launch) return
+      const previousDeployment = state[deploymentKey]
+      if (launch.deployment === null && typeof previousDeployment === 'string')
+        launch.deployment = previousDeployment
+      // The link loader removes deployment from the URL before it can reload.
+      if (
+        history &&
+        launch.deployment !== null &&
+        launch.deployment !== previousDeployment
+      )
+        writeHistoryState(history, { [deploymentKey]: launch.deployment })
+      entry = launch
     },
     bind({
       workflowId,
@@ -120,18 +144,7 @@ export function createWorkspaceRunEntry() {
 }
 
 export function markWorkspaceRunEntryConsumed(history: History): void {
-  const state: unknown = history.state
-  try {
-    history.replaceState(
-      {
-        ...(state && typeof state === 'object' ? state : {}),
-        [consumedKey]: true
-      },
-      ''
-    )
-  } catch {
-    return
-  }
+  writeHistoryState(history, { [consumedKey]: true })
 }
 
 export const workspaceRunEntry = createWorkspaceRunEntry()
