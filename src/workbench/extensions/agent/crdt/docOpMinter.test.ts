@@ -368,7 +368,8 @@ describe('attachDocOpMinter', () => {
   let docRoutesInterior: (
     hostId: unknown,
     definitionId: string,
-    interiorNodeId: unknown
+    interiorNodeId: unknown,
+    interiorLinkIds?: readonly unknown[]
   ) => boolean
   let graphAvailable: boolean
   let unbound: boolean
@@ -404,7 +405,9 @@ describe('attachDocOpMinter', () => {
     seededPromotedDocs = new Set()
     dynamicComboDocs = new Set()
     unboundLocalIntents = 0
-    boundWorkflow = fromPartial<ComfyWorkflow>({ path: 'workflows/bound.json' })
+    boundWorkflow = fromPartial<ComfyWorkflow>({
+      path: 'workflows/bound.json'
+    })
     unboundVisibleIntentRootGraphIds = []
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
@@ -423,8 +426,18 @@ describe('attachDocOpMinter', () => {
       mayWritePromotedHost: () => mayWrite,
       isPreMintBinding: () => preMint,
       docHasSubgraphDefinition: (id) => docDefinitionIds.has(id),
-      docRoutesInteriorThroughHost: (hostId, definitionId, interiorNodeId) =>
-        docRoutesInterior(hostId, definitionId, interiorNodeId),
+      docRoutesInteriorThroughHost: (
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) =>
+        docRoutesInterior(
+          hostId,
+          definitionId,
+          interiorNodeId,
+          interiorLinkIds
+        ),
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName])
     })
@@ -776,7 +789,12 @@ describe('attachDocOpMinter', () => {
         act: ({ sink, link }: Seeded) => {
           sink.disconnectInput(0)
           return [
-            { op: 'disconnect', link_id: link.id, to_node: sink.id, to_slot: 0 }
+            {
+              op: 'disconnect',
+              link_id: link.id,
+              to_node: sink.id,
+              to_slot: 0
+            }
           ]
         }
       },
@@ -3769,7 +3787,10 @@ describe('attachDocOpMinter', () => {
   it.for(['ImageScaleToTotalPixels', 'TestSource'])(
     'keeps document bookkeeping out of live and minted %s nodes',
     async (type) => {
-      const properties = { [NODE_INCARNATION_KEY]: 'user-owned', label: 'kept' }
+      const properties = {
+        [NODE_INCARNATION_KEY]: 'user-owned',
+        label: 'kept'
+      }
       const { doc, collector } = followedDoc(
         {
           nodes: [
@@ -4110,6 +4131,22 @@ describe('attachDocOpMinter', () => {
         }
       ])
       expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('asks the document about the link ids the interior delete names', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+      const linkId = sink.inputs[0].link
+      const asked: unknown[] = []
+      docRoutesInterior = (_hostId, _definitionId, _interiorNodeId, links) => {
+        asked.push(links)
+        return false
+      }
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(asked).toEqual([[linkId]])
+      expect(minted).toEqual([])
     })
 
     it('mints the interior delete before the host delete in the same tick', async () => {

@@ -653,9 +653,9 @@ describe('docRoutesInteriorThroughHost', () => {
   it('routes through the sole legacy host, and the applier accepts that route', () => {
     const { definition, doc } = seedHosts(1)
 
-    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
-      true
-    )
+    expect(
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['5'])
+    ).toBe(true)
 
     const result = applyOps(
       doc,
@@ -731,6 +731,32 @@ describe('docRoutesInteriorThroughHost', () => {
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
       false
     )
+  })
+
+  it('skips a non-map root entry when counting instances', () => {
+    const { definition, doc } = seedHosts(1)
+    doc.getMap<unknown>('nodes').set('30', 'not-a-node')
+
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
+      true
+    )
+  })
+
+  it('refuses a link id outside the definition', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['9'])
+    ).toBe(false)
+  })
+
+  it('refuses an interior link id that a root link also uses', () => {
+    const { definition, doc } = seedHosts(1)
+    doc.getMap<unknown>('links').set('5', new Y.Map<unknown>())
+
+    expect(
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['5'])
+    ).toBe(false)
   })
 
   it('refuses a host with a non-legacy incarnation', () => {

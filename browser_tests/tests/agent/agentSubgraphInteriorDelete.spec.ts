@@ -24,11 +24,6 @@ import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-prom
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
 
-// Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/25187
-// (review https://github.com/Comfy-Org/ComfyUI_frontend/pull/25187#discussion_r4849027453).
-// Before that PR a node deleted inside a subgraph had no wire op: it vanished
-// from the canvas but stayed in the shared document, so the next sync or
-// reload brought it back.
 test.describe(
   'Agent subgraph-interior node delete',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },

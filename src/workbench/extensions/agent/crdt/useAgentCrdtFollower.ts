@@ -659,12 +659,14 @@ export function useAgentCrdtFollower(
     docRoutesInteriorThroughHost: (
       hostId: NodeId,
       definitionId: string,
-      interiorNodeId: NodeId | string
+      interiorNodeId: NodeId | string,
+      interiorLinkIds?: readonly (NodeId | string)[]
     ) =>
       follower.value?.docRoutesInteriorThroughHost(
         hostId,
         definitionId,
-        interiorNodeId
+        interiorNodeId,
+        interiorLinkIds
       ) ?? false,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
@@ -1775,13 +1777,16 @@ function startAgentCrdtFollower(
     docRoutesInteriorThroughHost: (
       hostId: NodeId,
       definitionId: string,
-      interiorNodeId: NodeId | string
+      interiorNodeId: NodeId | string,
+      interiorLinkIds: readonly (NodeId | string)[] = []
     ) =>
+      bridge.isSubscribeBaselineIntegrated &&
       docRoutesInteriorThroughHost(
         bridge.follower.doc,
         String(hostId),
         definitionId,
-        String(interiorNodeId)
+        String(interiorNodeId),
+        interiorLinkIds.map(String)
       ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
