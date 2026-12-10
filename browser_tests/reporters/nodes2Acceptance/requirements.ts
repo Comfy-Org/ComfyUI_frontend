@@ -145,7 +145,7 @@ const INPUTS: Requirement[] = [
     group: 'Size and layout',
     text: 'widget.last_y is the top of the drawn row',
     punted:
-      "WON'T FIX: Nodes 2.0 has no last_y emulation; packs that rely on it move to canvas or Vue widgets (FRONT-4471) (Ben and Alex, 8 Dec)",
+      "WON'T FIX: Nodes 2.0 sets no last_y on Vue widgets such as cfg; packs that rely on it move to canvas or Vue widgets (FRONT-4471) (Ben and Alex, 8 Dec)",
     tests: [againstConstant('widget.last_y is the top of the drawn widget row')]
   },
   {
