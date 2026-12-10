@@ -179,7 +179,9 @@ export function asksForItsOwnTab(event: MouseEvent): boolean {
 export function handOverWorkflowOnClick(
   event: MouseEvent,
   surface: PlatformLinkSurface
-): void {
-  if (asksForItsOwnTab(event)) return
-  if (openPlatformWithWorkflow(surface)) event.preventDefault()
+): boolean {
+  if (asksForItsOwnTab(event) || !openPlatformWithWorkflow(surface))
+    return false
+  event.preventDefault()
+  return true
 }

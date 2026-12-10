@@ -201,8 +201,7 @@ function openSavedPlatform(): boolean {
 
 async function openPlatform(event: MouseEvent, closes = true) {
   trackPlatformClick()
-  if (closes) handOverWorkflowOnClick(event, 'deploy-setup-card')
-  if (event.defaultPrevented) {
+  if (closes && handOverWorkflowOnClick(event, 'deploy-setup-card')) {
     emit('done')
     return
   }

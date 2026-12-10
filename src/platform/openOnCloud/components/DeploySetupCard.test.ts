@@ -74,9 +74,10 @@ async function clickPlatformDuringSave() {
 
 describe('DeploySetupCard', () => {
   it('closes without saving once the open workflow is handed to the build wizard', async () => {
-    vi.mocked(handOverWorkflowOnClick).mockImplementation((event) =>
+    vi.mocked(handOverWorkflowOnClick).mockImplementation((event) => {
       event.preventDefault()
-    )
+      return true
+    })
     handoff.needsSave.mockReturnValue(true)
     const open = vi.spyOn(window, 'open')
     const view = renderCard()

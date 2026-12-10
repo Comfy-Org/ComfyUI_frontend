@@ -462,6 +462,18 @@ describe('openPlatformWithWorkflow', () => {
     }
   )
 
+  it('closes the blank tab a local build cannot reach into', () => {
+    openWorkflow()
+    vi.stubGlobal('__DISTRIBUTION__', 'localhost')
+    const { wizard } = openedWindow()
+    const close = vi.fn()
+    Object.assign(wizard, { close })
+    vi.spyOn(window, 'open').mockReturnValue(wizard)
+
+    expect(openPlatformWithWorkflow('deploy-setup-card')).toBe(false)
+    expect(close).toHaveBeenCalledOnce()
+  })
+
   it('reports a workflow that cannot be captured and leaves the opening to the link', () => {
     const failure = new Error('A custom node failed to serialize')
     openWorkflow(() => {
