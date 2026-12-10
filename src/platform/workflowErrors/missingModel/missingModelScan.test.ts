@@ -342,6 +342,36 @@ describe('scanNodeModelCandidates', () => {
     ])
   })
 
+  it.for([
+    {
+      saved: 'SDXL/juggernaut.safetensors',
+      listed: 'SDXL\\juggernaut.safetensors'
+    },
+    {
+      saved: 'SDXL\\nested\\juggernaut.safetensors',
+      listed: 'SDXL/nested/juggernaut.safetensors'
+    }
+  ])(
+    'rewrites $saved to the listed $listed when only separators differ',
+    ({ saved, listed }) => {
+      const graph = makeGraph([])
+      const widget = makeComboWidget('ckpt_name', saved, [
+        'SDXL\\other.safetensors',
+        listed
+      ])
+      const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
+
+      const [candidate] = scanNodeModelCandidates(graph, node, noAssetSupport)
+
+      expect(widget.value).toBe(listed)
+      expect(candidate).toMatchObject({
+        name: listed,
+        isMissing: false,
+        rewrittenFrom: saved
+      })
+    }
+  )
+
   it('returns empty array for node with no widgets', () => {
     const graph = makeGraph([])
     const node = makeNode(1, 'EmptyNode', [])
