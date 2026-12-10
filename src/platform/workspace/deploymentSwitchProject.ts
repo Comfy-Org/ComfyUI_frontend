@@ -25,25 +25,21 @@ export function writeDeploymentSwitchProject(
   )
 }
 
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
 function parseReloadProjectSelection(
   raw: string | null
 ): ReloadProjectSelection | null {
   if (raw === null) return null
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      'workspaceId' in parsed &&
-      'projectId' in parsed &&
-      typeof parsed.workspaceId === 'string' &&
-      typeof parsed.projectId === 'string' &&
-      parsed.workspaceId.length > 0 &&
-      parsed.projectId.length > 0
-    ) {
-      return { workspaceId: parsed.workspaceId, projectId: parsed.projectId }
-    }
-    return null
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const record = parsed as Record<string, unknown>
+    const workspaceId = nonEmptyString(record.workspaceId)
+    const projectId = nonEmptyString(record.projectId)
+    return workspaceId && projectId ? { workspaceId, projectId } : null
   } catch {
     return null
   }

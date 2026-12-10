@@ -458,6 +458,45 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     )
   }
 
+  interface SwitchScope {
+    workspaceId: string
+    projectId: string | undefined
+    hintProjectId: string | undefined
+    reloadProject: ReloadProjectSelection | null
+  }
+
+  function captureSwitchScope(workspaceId: string): SwitchScope {
+    return {
+      workspaceId,
+      projectId: currentProjectId(),
+      hintProjectId: activeHintProjectId(),
+      reloadProject: currentReloadProjectSelection()
+    }
+  }
+
+  function isSameSwitchScope(scope: SwitchScope): boolean {
+    return (
+      workspaceStore.workspaceId === scope.workspaceId &&
+      currentProjectId() === scope.projectId
+    )
+  }
+
+  function finishSwitchReload(
+    scope: SwitchScope,
+    deploymentId: string | null
+  ): void {
+    if (!isSameSwitchScope(scope)) {
+      forgetDeploymentSwitchProject()
+      return
+    }
+    reloadOnto(
+      scope.workspaceId,
+      deploymentId,
+      scope.hintProjectId,
+      scope.reloadProject
+    )
+  }
+
   function reloadOnto(
     workspaceId: string,
     deploymentId: string | null,
@@ -631,25 +670,43 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     await load()
   }
 
+  async function loadProjectsAttempt(
+    workspaceId: string,
+    attempt: number,
+    reportFailure: boolean
+  ) {
+    let outcome =
+      attempt === 0
+        ? await projectsStore.ensureLoaded({ reportFailure })
+        : await projectsStore.load({ reportFailure })
+    while (
+      outcome === 'superseded' &&
+      workspaceStore.workspaceId === workspaceId
+    ) {
+      outcome = await projectsStore.ensureLoaded({ reportFailure })
+    }
+    return outcome
+  }
+
   async function resolvePendingReloadProject(
     workspaceId: string
   ): Promise<boolean> {
     for (let attempt = 0; ; attempt++) {
       const reportFailure = attempt >= DEPLOYMENT_LISTING_RETRY_DELAYS_MS.length
-      let outcome =
-        attempt === 0
-          ? await projectsStore.ensureLoaded({ reportFailure })
-          : await projectsStore.load({ reportFailure })
-      while (
-        outcome === 'superseded' &&
-        workspaceStore.workspaceId === workspaceId
-      ) {
-        outcome = await projectsStore.ensureLoaded({ reportFailure })
-      }
+      const outcome = await loadProjectsAttempt(
+        workspaceId,
+        attempt,
+        reportFailure
+      )
       if (workspaceStore.workspaceId !== workspaceId) return false
-      if (outcome === 'loaded' || outcome === 'not_available') return true
-      if (!hasPendingDeploymentSwitchProject()) return true
-      if (attempt >= DEPLOYMENT_LISTING_RETRY_DELAYS_MS.length) {
+      if (
+        outcome === 'loaded' ||
+        outcome === 'not_available' ||
+        !hasPendingDeploymentSwitchProject()
+      ) {
+        return true
+      }
+      if (reportFailure) {
         takeDeploymentSwitchProject()
         dispatch({ type: 'loadFailed' })
         return false
@@ -753,10 +810,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     workspaceId: string,
     deploymentId: string | null
   ): Promise<LinkPickOutcome> {
-    const projectId = currentProjectId()
-    const hintProjectId = activeHintProjectId()
-    const reloadProject = currentReloadProjectSelection()
-    if (!prepareDeploymentSwitchReload(reloadProject)) {
+    const scope = captureSwitchScope(workspaceId)
+    if (!prepareDeploymentSwitchReload(scope.reloadProject)) {
       return { kind: 'unchanged' }
     }
     dispatch({ type: 'switchStarted', target: deploymentId })
@@ -785,15 +840,12 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         }, DEPLOYMENT_LISTING_BACKSTOP_MS)
       })
     ]).finally(() => clearTimeout(timeout))
-    if (
-      workspaceStore.workspaceId !== workspaceId ||
-      currentProjectId() !== projectId
-    ) {
+    if (!isSameSwitchScope(scope)) {
       forgetDeploymentSwitchProject()
       return { kind: 'unchanged' }
     }
     if (outcome.kind === 'picked') {
-      reloadOnto(workspaceId, deploymentId, hintProjectId, reloadProject)
+      finishSwitchReload(scope, deploymentId)
     } else {
       forgetDeploymentSwitchProject()
       dispatch({ type: 'switchFailed' })
@@ -821,10 +873,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     workspaceId: string,
     deploymentId: string | null
   ): Promise<string | null> {
-    const projectId = currentProjectId()
-    const hintProjectId = activeHintProjectId()
-    const reloadProject = currentReloadProjectSelection()
-    if (!prepareDeploymentSwitchReload(reloadProject)) return null
+    const scope = captureSwitchScope(workspaceId)
+    if (!prepareDeploymentSwitchReload(scope.reloadProject)) return null
     dispatch({ type: 'switchStarted', target: deploymentId })
     try {
       if (deploymentId === null) {
@@ -840,14 +890,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         invalidateCurrentPick: deploymentId === pickedDeploymentId.value
       })
     }
-    if (
-      workspaceStore.workspaceId !== workspaceId ||
-      currentProjectId() !== projectId
-    ) {
-      forgetDeploymentSwitchProject()
-      return null
-    }
-    reloadOnto(workspaceId, deploymentId, hintProjectId, reloadProject)
+    finishSwitchReload(scope, deploymentId)
     return null
   }
 
@@ -875,27 +918,34 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (defaultDeploymentId.value === pickedDeploymentId.value) {
       return followInPlace(id)
     }
-    const projectId = currentProjectId()
-    const hintProjectId = activeHintProjectId()
-    const reloadProject = currentReloadProjectSelection()
-    if (!prepareDeploymentSwitchReload(reloadProject)) return null
+    const scope = captureSwitchScope(id)
+    if (!prepareDeploymentSwitchReload(scope.reloadProject)) return null
     dispatch({ type: 'switchStarted', target: defaultDeploymentId.value })
     try {
       await workspaceApi.clearDeployment(id, { follow: 'workspace' })
     } catch (err) {
       return handleSwitchError(err)
     }
-    if (workspaceStore.workspaceId !== id || currentProjectId() !== projectId) {
-      forgetDeploymentSwitchProject()
-      return null
-    }
-    reloadOnto(id, defaultDeploymentId.value, hintProjectId, reloadProject)
+    finishSwitchReload(scope, defaultDeploymentId.value)
     return null
   }
 
   /** True when this default would change what this browser runs on. */
   function defaultMovesThisBrowser(deploymentId: string | null): boolean {
     return followsWorkspace.value && deploymentId !== pickedDeploymentId.value
+  }
+
+  async function writeWorkspaceDefault(
+    workspaceId: string,
+    deploymentId: string | null
+  ): Promise<void> {
+    if (deploymentId === null) {
+      await workspaceApi.clearDefaultDeployment(workspaceId)
+      return
+    }
+    await workspaceApi.setDefaultDeployment(workspaceId, {
+      deployment_id: deploymentId
+    })
   }
 
   /**
@@ -917,21 +967,16 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       defaultDeploymentId.value ?? goneDefaultDeploymentId.value
     if (deploymentId === recordedDefault) return null
     const movesThisBrowser = defaultMovesThisBrowser(deploymentId)
-    const projectId = currentProjectId()
-    const hintProjectId = activeHintProjectId()
-    const reloadProject = currentReloadProjectSelection()
-    if (movesThisBrowser && !prepareDeploymentSwitchReload(reloadProject)) {
+    const scope = captureSwitchScope(id)
+    if (
+      movesThisBrowser &&
+      !prepareDeploymentSwitchReload(scope.reloadProject)
+    ) {
       return null
     }
     dispatch({ type: 'switchStarted', target: pickedDeploymentId.value })
     try {
-      if (deploymentId === null) {
-        await workspaceApi.clearDefaultDeployment(id)
-      } else {
-        await workspaceApi.setDefaultDeployment(id, {
-          deployment_id: deploymentId
-        })
-      }
+      await writeWorkspaceDefault(id, deploymentId)
     } catch (err) {
       return handleSwitchError(err, {
         sharedCloudRefused: false,
@@ -939,14 +984,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       })
     }
     if (movesThisBrowser) {
-      if (
-        workspaceStore.workspaceId !== id ||
-        currentProjectId() !== projectId
-      ) {
-        forgetDeploymentSwitchProject()
-        return null
-      }
-      reloadOnto(id, deploymentId, hintProjectId, reloadProject)
+      finishSwitchReload(scope, deploymentId)
       return null
     }
     lastApplied = latestRequest

@@ -87,6 +87,16 @@ export function useUnreadyDeploymentRun() {
     return unreadyReason.value !== null
   }
 
+  function surfaceBlockedRun(reason: UnreadyDeploymentReason): void {
+    if (isSwitcherOnScreen.value) {
+      useDeploymentPickStore().requestSwitcherOpen()
+      return
+    }
+    useToast().warning(t(UNREADY_DEPLOYMENT_TOOLTIP_KEYS[reason]), {
+      duration: 5000
+    })
+  }
+
   /**
    * Opens the Run on menu in place of a Run the deployment would refuse; false when Run may go ahead.
    * The listing is read again first. A Run made during that read, or one that no longer stands after it, is dropped.
@@ -95,8 +105,9 @@ export function useUnreadyDeploymentRun() {
     runStillStands: () => boolean
   ): Promise<boolean> {
     const startedOnScreen = isSwitcherOnScreen.value
-    const blockedUnderProjects = useProjectsStore().available && isRunBlocked()
-    if (!startedOnScreen && !blockedUnderProjects) return false
+    if (!startedOnScreen && !(useProjectsStore().available && isRunBlocked())) {
+      return false
+    }
     if (pendingRecheck) return true
     if (!isRunBlocked()) return false
     const changedMeanwhile = shallowRef(false)
@@ -112,13 +123,7 @@ export function useUnreadyDeploymentRun() {
     if (changedMeanwhile.value || !runStillStands()) return true
     const reason = unreadyReason.value
     if (reason === null) return false
-    if (isSwitcherOnScreen.value) {
-      useDeploymentPickStore().requestSwitcherOpen()
-    } else {
-      useToast().warning(t(UNREADY_DEPLOYMENT_TOOLTIP_KEYS[reason]), {
-        duration: 5000
-      })
-    }
+    surfaceBlockedRun(reason)
     return true
   }
 
