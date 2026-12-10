@@ -14,9 +14,10 @@ test.describe('PerformanceHelper', { tag: '@perf' }, () => {
     try {
       await perf.startMeasuring()
       await page.evaluate(() => {
-        const end = performance.now() + 80
-        let now = performance.now()
-        while (now < end) now = performance.now()
+        const end = performance.now() + 160
+        while (performance.now() < end) {
+          continue
+        }
       })
       const measurement = await perf.stopMeasuring('immediate-block')
 

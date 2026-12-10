@@ -54,6 +54,7 @@
       :bounds
       :negative-balance-credits
       :plan-line
+      :can-choose-plan
       :support-url
       :translate
       :format
@@ -61,6 +62,7 @@
       @preset="pickPreset"
       @type="typeAmount"
       @continue="dialog.continueToCheckout"
+      @choose-plan="emit('choosePlan')"
     >
       <template #description><slot name="description" /></template>
       <template #autoTopUp>
@@ -184,6 +186,7 @@ const {
   quoteScope,
   pendingTopup,
   planLine,
+  canChoosePlan = false,
   autoTopUp = { kind: 'hidden' },
   billingUrl,
   autoTopUpSetupHidden = false,
@@ -205,6 +208,7 @@ const {
   quoteScope?: string
   pendingTopup?: AddCreditsPendingTopup
   planLine?: AddCreditsPlanLine
+  canChoosePlan?: boolean
   autoTopUp?: AddCreditsAutoTopUpOffer
   billingUrl?: string
   autoTopUpSetupHidden?: boolean
@@ -222,6 +226,7 @@ const emit = defineEmits<{
   setUpAutoTopUp: []
   declineAutoTopUp: []
   openBilling: []
+  choosePlan: []
 }>()
 
 function linkTo<Url extends string | undefined>(

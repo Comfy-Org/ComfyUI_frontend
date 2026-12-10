@@ -156,8 +156,16 @@
     </template>
 
     <template #content>
+      <div v-if="!isLoading && !activeDetail" class="px-6 pb-4 empty:hidden">
+        <TemplateCatalogNotice />
+      </div>
       <div
-        v-if="!activeDetail && !isLoading && filteredTemplates.length === 0"
+        v-if="
+          !activeDetail &&
+          !isLoading &&
+          !serverView?.refreshing &&
+          shownTemplates.length === 0
+        "
         class="flex h-64 flex-col items-center justify-center px-6 text-muted-foreground"
       >
         <i class="mb-4 icon-[lucide--search] size-12 opacity-50" />
@@ -195,10 +203,22 @@
           v-if="isLoading"
           class="inline-block h-8 w-48 animate-pulse rounded-sm bg-muted"
         ></span>
+        <i
+          v-else-if="serverView?.refreshing"
+          class="icon-[lucide--loader-2] size-5 animate-spin text-muted-foreground"
+          role="status"
+          :aria-label="$t('templateWorkflows.loading')"
+        />
 
         <div
           :key="templateListKey"
-          class="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2"
+          :class="
+            cn(
+              '-mx-2 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2',
+              serverView?.refreshing && 'opacity-50'
+            )
+          "
+          :aria-busy="serverView?.refreshing"
           data-testid="template-workflows-content"
         >
           <CardContainer
@@ -361,7 +381,7 @@
           </CardContainer>
 
           <CardContainer
-            v-for="n in isLoadingMore ? 6 : 0"
+            v-for="n in loadingMoreTemplates ? 6 : 0"
             :key="`skeleton-${n}`"
             size="compact"
             variant="ghost"
@@ -388,12 +408,12 @@
       </div>
 
       <div
-        v-if="!isLoading && hasMoreTemplates"
+        v-if="!isLoading && canLoadMoreTemplates"
         v-show="!activeDetail"
         ref="loadTrigger"
         class="mt-4 flex h-4 w-full items-center justify-center px-6"
       >
-        <div v-if="isLoadingMore" class="text-sm text-muted-foreground">
+        <div v-if="loadingMoreTemplates" class="text-sm text-muted-foreground">
           {{ $t('templateWorkflows.loadingMore', 'Loading more...') }}
         </div>
       </div>
@@ -405,8 +425,8 @@
       >
         {{
           $t('templateWorkflows.resultsCount', {
-            count: filteredCount,
-            total: totalCount
+            count: serverView?.total ?? filteredCount,
+            total: serverView?.scopeTotal ?? totalCount
           })
         }}
       </div>
@@ -470,6 +490,7 @@ import WorkflowTemplateDetail from '@/platform/workflow/templates/components/Wor
 import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import TemplatePreview from '@/platform/workflow/templates/components/thumbnails/TemplatePreview.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import TemplateCatalogNotice from '@/platform/workflow/templates/components/TemplateCatalogNotice.vue'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
@@ -481,7 +502,9 @@ import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
 import { useIntersectionObserver } from '@/composables/useIntersectionObserver'
 import { useLazyPagination } from '@/platform/workflow/templates/composables/useLazyPagination'
 import { useTemplateFiltering } from '@/platform/workflow/templates/composables/useTemplateFiltering'
-import type { TemplateSortMode } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import type { LocalTelemetryMode } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import { useServerTemplateBrowse } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
 import { isCloud } from '@/platform/distribution/types'
@@ -617,6 +640,11 @@ const openTutorial = (template: TemplateInfo) => {
 
 const PLACEHOLDER_ID = /^placeholder:(all|basics|[123])$/
 
+const sidebarItems = computed(
+  () =>
+    serverBrowse.navItems.value ?? workflowTemplatesStore.navGroupedTemplates
+)
+
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
   if (isLoading.value) {
     return [
@@ -657,7 +685,7 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
       }
     ]
   }
-  return workflowTemplatesStore.navGroupedTemplates
+  return sidebarItems.value
 })
 
 const allTemplates = computed(() => {
@@ -712,10 +740,35 @@ const {
   availableRunsOn,
   filteredCount,
   totalCount,
-  resetFilters
-} = useTemplateFiltering(typeFilteredTemplates)
+  resetFilters,
+  reportCatalogAnswer,
+  holdUnanswered,
+  flushHeld
+} = useTemplateFiltering(typeFilteredTemplates, {
+  telemetryMode: () => localTelemetryMode.value
+})
 
 const searchInput = ref(searchQuery.value)
+
+const serverBrowse = useServerTemplateBrowse(
+  {
+    navItem: selectedNavItem,
+    type: selectedType,
+    search: searchQuery,
+    models: selectedModels,
+    tags: selectedUseCases,
+    runsOn: selectedRunsOn,
+    sort: sortSelection
+  },
+  {
+    onAnswer: reportCatalogAnswer,
+    onUnansweredFallback: (pending) => {
+      holdUnanswered(pending)
+      if (localTelemetryMode.value === 'send') flushHeld()
+    }
+  }
+)
+const serverView = serverBrowse.view
 
 const applySearchQuery = async (query: string) => {
   searchQuery.value = query
@@ -780,14 +833,28 @@ const toSelectOptions = (values: string[]): SelectOption[] =>
   values.map((value) => ({ name: value, value }))
 
 const selectedModelObjects = computed({
-  get: () => toSelectOptions(activeModels.value),
+  get: () =>
+    toSelectOptions(
+      serverView.value
+        ? selectedModels.value.filter((model) =>
+            serverView.value?.models.includes(model)
+          )
+        : activeModels.value
+    ),
   set: (value: SelectOption[]) => {
     selectedModels.value = value.map((item) => item.value)
   }
 })
 
 const selectedUseCaseObjects = computed({
-  get: () => toSelectOptions(activeUseCases.value),
+  get: () =>
+    toSelectOptions(
+      serverView.value
+        ? selectedUseCases.value.filter((useCase) =>
+            serverView.value?.tags.includes(useCase)
+          )
+        : activeUseCases.value
+    ),
   set: (value: SelectOption[]) => {
     selectedUseCases.value = value.map((item) => item.value)
   }
@@ -866,21 +933,21 @@ const templateListKey = ref(0)
 const modelSearchText = ref<string>('')
 
 const modelOptions = computed(() =>
-  availableModels.value.map((model) => ({
+  (serverView.value?.models ?? availableModels.value).map((model) => ({
     name: model,
     value: model
   }))
 )
 
 const useCaseOptions = computed(() =>
-  availableUseCases.value.map((useCase) => ({
+  (serverView.value?.tags ?? availableUseCases.value).map((useCase) => ({
     name: useCase,
     value: useCase
   }))
 )
 
 const runsOnOptions = computed(() =>
-  availableRunsOn.value.map((runsOn) => ({
+  (serverView.value?.runsOn ?? availableRunsOn.value).map((runsOn) => ({
     name: runsOn,
     value: runsOn
   }))
@@ -994,16 +1061,34 @@ const {
   reset: resetPagination
 } = useLazyPagination(filteredTemplates, { itemsPerPage: 24 })
 
+const shownTemplates = computed(
+  () => serverView.value?.templates ?? filteredTemplates.value
+)
+
 const displayTemplates = computed(() =>
-  (shouldUsePagination.value
-    ? paginatedTemplates.value
-    : filteredTemplates.value
+  (serverView.value
+    ? serverView.value.templates
+    : shouldUsePagination.value
+      ? paginatedTemplates.value
+      : filteredTemplates.value
   ).map((template) => ({ template, tags: getTemplateTags(template) }))
+)
+
+const canLoadMoreTemplates = computed(() =>
+  serverView.value ? serverView.value.hasMore : hasMoreTemplates.value
+)
+
+const loadingMoreTemplates = computed(
+  () => serverView.value?.loadingMore ?? isLoadingMore.value
 )
 
 useIntersectionObserver(loadTrigger, (entries) => {
   if (!entries.some((entry) => entry.isIntersecting)) return
 
+  if (serverView.value) {
+    serverBrowse.loadMore()
+    return
+  }
   if (
     shouldUsePagination.value &&
     hasMoreTemplates.value &&
@@ -1147,7 +1232,8 @@ function getPreparedSampleInputs(
     data.json,
     getPendingTemplateSampleInputs(inputs, inputAssets),
     {
-      restoreNamed: useSettingStore().get('Comfy.Workflow.NamedValuesRestore')
+      restoreNamed: useSettingStore().get('Comfy.Workflow.NamedValuesRestore'),
+      inputUrls: data.template?.inputUrls
     }
   )
   return [...files.keys()]
@@ -1587,14 +1673,14 @@ const activeDetailCloudUrl = computed(() => {
 function categoryForPlaceholder(placeholderId: string) {
   const basics =
     placeholderId === 'placeholder:basics'
-      ? workflowTemplatesStore.navGroupedTemplates.find(
+      ? sidebarItems.value.find(
           (item) => 'id' in item && item.id.startsWith('basics-')
         )
       : undefined
   return basics && 'id' in basics ? basics.id : 'all'
 }
 
-const { isLoading } = useAsyncState(
+const { isLoading: isLoadingTemplates } = useAsyncState(
   async () => {
     await Promise.all([
       loadTemplates(),
@@ -1603,10 +1689,24 @@ const { isLoading } = useAsyncState(
     return true
   },
   false,
-  {
-    immediate: true
-  }
+  { immediate: true }
 )
+
+const isLoading = computed(
+  () =>
+    isLoadingTemplates.value ||
+    workflowTemplatesStore.loadingStaticTemplates ||
+    serverView.value?.firstLoad === true
+)
+
+const localTelemetryMode = computed<LocalTelemetryMode>(() => {
+  if (serverView.value) return 'skip'
+  return serverBrowse.fellBack.value && isLoading.value ? 'hold' : 'send'
+})
+
+watch(localTelemetryMode, (mode) => {
+  if (mode === 'send') flushHeld()
+})
 
 whenever(
   () => !isLoading.value && workflowTemplatesStore.isLoaded,
@@ -1615,8 +1715,10 @@ whenever(
     if (selected && PLACEHOLDER_ID.test(selected)) {
       selectedNavItem.value = categoryForPlaceholder(selected)
     } else if (selected === initialCategory) {
-      selectedNavItem.value =
-        workflowTemplatesStore.resolveCategoryId(initialCategory)
+      selectedNavItem.value = workflowTemplatesStore.resolveCategoryId(
+        initialCategory,
+        sidebarItems.value
+      )
     }
   },
   { once: true }

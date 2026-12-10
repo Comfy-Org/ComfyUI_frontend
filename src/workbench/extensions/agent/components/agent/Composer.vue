@@ -10,7 +10,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   AgentSkillSelectionSource,
@@ -54,6 +53,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import AssetTray from './composer/AssetTray.vue'
 import ComposerAddMenu from './composer/ComposerAddMenu.vue'
 import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
+import ComposerSkillsMenu from './composer/ComposerSkillsMenu.vue'
 import MentionMenuList from './composer/MentionMenuList.vue'
 import MentionMenuStatus from './composer/MentionMenuStatus.vue'
 import ComposerSendCluster from './composer/ComposerSendCluster.vue'
@@ -157,7 +157,7 @@ const composer = useComposer({
   isRunning: () => running.value,
   onStop: () => emit('stop', 'button')
 })
-const showStop = computed(
+const hideSend = computed(
   () =>
     running.value &&
     !editing.value &&
@@ -166,6 +166,10 @@ const showStop = computed(
       workflowSelecting ||
       derivingWorkflow ||
       openingChat)
+)
+
+const showStop = computed(
+  () => running.value && (!openingChat || !editing.value)
 )
 
 const editorRef =
@@ -179,7 +183,10 @@ const { workflowReferences } = composer
 
 function withErrorContext(text: string): string {
   const context = composer.errorContext.value
-  return context ? formatAgentErrorContext(context, text) : text
+  if (!context) return text
+  return formatAgentErrorContext(context, text, {
+    reportAttached: composer.errorReportAttached.value
+  })
 }
 
 const placeholderLabel = computed(() =>
@@ -489,27 +496,13 @@ function skillsEmptyLabel(): string {
   return t('agent.noSkillsFound')
 }
 
-function openReferenceMenu(): void {
-  const editor = editorRef.value
-  if (!editor) return
-  const { start } = editor.selection()
-  const needsSeparator =
-    start > 0 && !/\s/.test(composer.draft.value[start - 1] ?? '')
-  editor.insertText(needsSeparator ? ' @' : '@')
-  editor.focus()
-  syncMention()
-}
-
 function onEnter(event: KeyboardEvent): void {
   if (event.isComposing || event.shiftKey) return
   event.preventDefault()
-  if (showStop.value || !composer.canSend.value) return
+  if (hideSend.value || !composer.canSend.value) return
   composer.submit('keyboard')
 }
 
-const primaryActionLabel = computed(() =>
-  showStop.value ? t('agent.stop') : t('agent.send')
-)
 const SEND_BLOCKED_MESSAGES = {
   'invalid-video': 'agent.sendBlockedByInvalidVideo',
   'unsupported-type': 'agent.sendBlockedByUnsupportedType'
@@ -520,7 +513,7 @@ const sendBlockedReason = computed(() => {
     ({ name, validationError }) =>
       validationError ? [{ name, validationError }] : []
   )
-  if (showStop.value || invalid.length === 0) return undefined
+  if (invalid.length === 0) return undefined
   if (invalid.length > 1)
     return t('agent.sendBlockedByInvalidAttachments', {
       count: invalid.length
@@ -529,7 +522,7 @@ const sendBlockedReason = computed(() => {
   return t(SEND_BLOCKED_MESSAGES[validationError], { name })
 })
 const primaryActionTooltip = computed(
-  () => sendBlockedReason.value ?? primaryActionLabel.value
+  () => sendBlockedReason.value ?? t('agent.send')
 )
 const primaryActionAriaDisabled = computed(() =>
   sendBlockedReason.value ? true : undefined
@@ -537,8 +530,7 @@ const primaryActionAriaDisabled = computed(() =>
 const primaryActionDisabled = computed(
   () =>
     openingChat ||
-    (!showStop.value &&
-      !sendBlockedReason.value &&
+    (!sendBlockedReason.value &&
       (!hasWorkflowTarget ||
         workflowSelecting ||
         derivingWorkflow ||
@@ -552,14 +544,22 @@ const activeMentionDescendant = computed(() =>
     ? `agent-reference-item-${mentionActive.value}`
     : undefined
 )
-const primaryActionShortcut = computed(() =>
-  showStop.value ? t('agent.stopShortcut') : undefined
-)
+function onStopButton(): void {
+  if (openingChat || !running.value) return
+  emit('stop', 'button')
+  editorRef.value?.focusAtEnd()
+}
 
-function onPrimaryAction(): void {
+function onPrimaryAction(event: MouseEvent): void {
   if (openingChat) return
-  if (showStop.value) emit('stop', 'button')
-  else composer.submit('explicit')
+  if (
+    event.currentTarget === document.activeElement &&
+    !primaryActionDisabled.value &&
+    !primaryActionAriaDisabled.value
+  ) {
+    focusEditor()
+  }
+  composer.submit('explicit')
 }
 
 const composerContainerRef = useTemplateRef<HTMLDivElement>(
@@ -880,30 +880,36 @@ defineExpose({
               @manage-skills="emit('manageSkills')"
               @focus-prompt="focusEditor"
             />
-            <Button
-              :tooltip="t('agent.reference')"
-              type="button"
-              variant="muted-textonly"
-              size="icon"
-              :aria-label="t('agent.reference')"
-              @click="openReferenceMenu"
-            >
-              <span class="text-base/4 font-medium">@</span>
-            </Button>
+            <ComposerSkillsMenu
+              v-if="skills.enabled"
+              :skills="skills.packs"
+              :status="skillsMenuStatus"
+              :status-message="skillsMenuStatusMessage"
+              :comfy-skills="builtinSkills.visibleSkills"
+              :comfy-status="comfySkillsMenuStatus"
+              :comfy-status-message="comfySkillsMenuStatusMessage"
+              @opened="requestSkills"
+              @retry="skills.ensurePacks()"
+              @retry-comfy="builtinSkills.refreshSkills()"
+              @pick="pickSkill($event, 'skills_button')"
+              @manage="emit('manageSkills')"
+              @focus-prompt="focusEditor"
+            />
           </div>
 
           <ComposerSendCluster
             :editing
             :show-stop="showStop"
+            :hide-send="hideSend"
+            :stop-disabled="openingChat"
             :tooltip="primaryActionTooltip"
-            :label="primaryActionLabel"
-            :shortcut="primaryActionShortcut"
             :blocked-reason="sendBlockedReason"
             :aria-disabled="primaryActionAriaDisabled"
             :cancel-edit-disabled="derivingWorkflow"
             :disabled="primaryActionDisabled"
             @cancel-edit="promptQueue.cancelEdit()"
             @primary="onPrimaryAction"
+            @stop="onStopButton"
           />
         </div>
       </div>

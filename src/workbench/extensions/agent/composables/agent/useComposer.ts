@@ -28,6 +28,7 @@ export function useComposer(options: UseComposerOptions) {
     workflowReferences,
     promptEpoch,
     errorContext,
+    errorReportAttached,
     pendingCaret
   } = storeToRefs(store)
   if (getCurrentScope()) onScopeDispose(store.releaseUnusedAssets)
@@ -102,6 +103,7 @@ export function useComposer(options: UseComposerOptions) {
     prompt,
     promptEpoch,
     errorContext,
+    errorReportAttached,
     pendingCaret,
     clearPendingCaret: store.clearPendingCaret,
     setErrorContext: store.setErrorContext,

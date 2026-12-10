@@ -34,7 +34,10 @@ async function settle() {
   await nextTick()
 }
 
-function setup(initialTour: string | null = null) {
+function setup(
+  initialTour: string | null = null,
+  emit?: (event: LifecycleEvent) => void
+) {
   const activeTour = shallowRef<string | null>(initialTour)
   const stepSettled = shallowRef(false)
   const lastEnding = shallowRef<Ending | null>(null)
@@ -44,7 +47,10 @@ function setup(initialTour: string | null = null) {
   let id = 0
   const tracker = createAttemptTracker(
     { installId: 'install-1' },
-    (event) => events.push(event),
+    (event) => {
+      events.push(event)
+      emit?.(event)
+    },
     () => `id-${++id}`
   )
   const stop = holdPushedSlotDuringTours(
@@ -88,6 +94,31 @@ describe('holdPushedSlotDuringTours', () => {
     t.activeTour.value = 'firstRun'
     await settle()
 
+    expect(await t.otherTabClaim()).toEqual({
+      claimed: false,
+      reason: 'slot_held'
+    })
+
+    t.stepSettled.value = true
+    await settle()
+    t.endTour({ tour: 'firstRun', outcome: 'completed' })
+    await settle()
+
+    const later = await t.otherTabClaim()
+    expect(later.claimed).toBe(true)
+    if (later.claimed) later.claim.release()
+  })
+
+  it('keeps the slot until the tour ends when eligibility telemetry fails', async () => {
+    const emit = vi.fn(() => {
+      throw new Error('Telemetry unavailable')
+    })
+    const t = setup('firstRun', emit)
+    await settle()
+
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'eligible' })
+    )
     expect(await t.otherTabClaim()).toEqual({
       claimed: false,
       reason: 'slot_held'
@@ -223,7 +254,9 @@ describe('holdPushedSlotDuringTours', () => {
         store,
         today: () => DAY,
         now: () => 1,
-        tracker: createAttemptTracker({ installId: 'i' }, (e) => events.push(e))
+        tracker: createAttemptTracker({ installId: 'i' }, (e) => {
+          events.push(e)
+        })
       }
     )
     await settle()

@@ -6,7 +6,7 @@ import type { CheckResult } from './types'
 export async function checkPlaywright(): Promise<CheckResult> {
   try {
     const executablePath = execSync(
-      'pnpm exec node -e "process.stdout.write(require(\'playwright-core\').chromium.executablePath())"',
+      'pnpm exec node -e "process.stdout.write(require(\'@playwright/test\').chromium.executablePath())"',
       { encoding: 'utf-8', stdio: 'pipe' }
     ).trim()
     if (!executablePath || !existsSync(executablePath)) {

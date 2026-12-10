@@ -1,18 +1,25 @@
 import { ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import { isEmbeddedWebView } from '@comfyorg/account-core/webviewDetection'
+import type { UserCredential } from 'firebase/auth'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
+import { confirmedCloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
+import {
+  needsWorkspaceAccountChoice,
+  resolveWorkspaceAccountChoice
+} from '@/platform/auth/session/workspaceSignInHandoff'
 import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { useSsoRequiredInlineHost } from '@/platform/auth/sso/ssoRequiredInline'
 import { resolveSsoReturnTo } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 import { usePostAuthRedirect } from '@/platform/cloud/onboarding/composables/usePostAuthRedirect'
-import { SSO_ENTRY_OPEN_QUERY } from '@/platform/cloud/onboarding/sso/ssoEntryQuery'
-import { useAuthStore } from '@/stores/authStore'
+import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 type AuthMode = 'social' | 'email' | 'sso'
 
@@ -21,6 +28,7 @@ export function useCloudAuthPage(options: {
   successSummary: string
   defaultRedirect: () => RouteLocationRaw
 }) {
+  const { t } = useI18n()
   const route = useRoute()
   const router = useRouter()
   const { flags } = useFeatureFlags()
@@ -40,7 +48,7 @@ export function useCloudAuthPage(options: {
     defaultRedirect: options.defaultRedirect
   })
 
-  async function onAuthSuccess() {
+  async function onAuthSuccess(credential: UserCredential) {
     if (flags.ssoEnabled && (await useSessionCookie().sessionRequiresSso())) {
       const authStore = useAuthStore()
       presentSsoRequired('firebase_sign_in', {
@@ -49,6 +57,13 @@ export function useCloudAuthPage(options: {
       })
       await authStore.logout()
       return
+    }
+    if (needsWorkspaceAccountChoice()) {
+      if (!(await confirmedCloudSignIn(credential.user.uid))) {
+        authError.value = t('oauth.consent.sessionError')
+        return
+      }
+      resolveWorkspaceAccountChoice()
     }
     await redirectAfterAuth()
   }

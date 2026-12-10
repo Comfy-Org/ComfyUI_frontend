@@ -1,9 +1,9 @@
 import type { Token } from 'marked'
 
-import { isMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
+import { isMediaRoute } from '@comfyorg/api-client/mediaRoute'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
-import { isLoopbackHost } from '@/utils/hostWhitelist'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { MediaType } from '@/utils/formatUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
@@ -15,6 +15,8 @@ export interface ReplyAsset {
   filename: string
   kind: ReplyAssetKind
   label?: string
+  subfolder?: string
+  type?: ReplyResultItemType
 }
 
 export type ReplyVisualAsset = ReplyAsset & {
@@ -181,7 +183,31 @@ export function classifyAssetUrl(
   if (!filename) return null
   const kind = getMediaTypeFromFilename(filename)
   if (!isReplyAssetKind(kind)) return null
-  return { url: resolveAgentAssetUrl(href), filename, kind }
+  const resolved = resolveAgentAssetUrl(href)
+  return {
+    url: resolved,
+    filename,
+    kind,
+    ...replyAssetViewLocation(resolved, baseUrl)
+  }
+}
+
+function isOwnViewRoute(url: URL, baseUrl: string): boolean {
+  return [api.apiURL('/view'), api.fileURL('/view')].some((route) => {
+    const own = parseUrl(route, baseUrl)
+    return own?.origin === url.origin && own.pathname === url.pathname
+  })
+}
+
+export function replyAssetViewLocation(
+  href: string,
+  baseUrl = window.location.origin
+): Pick<ReplyAsset, 'subfolder' | 'type'> {
+  const url = parseUrl(href, baseUrl)
+  if (!url || !isOwnViewRoute(url, baseUrl)) return {}
+  const subfolder = url.searchParams.get('subfolder') ?? ''
+  const type = url.searchParams.get('type')
+  return isResultItemType(type) ? { subfolder, type } : { subfolder }
 }
 
 type InlineToken = {

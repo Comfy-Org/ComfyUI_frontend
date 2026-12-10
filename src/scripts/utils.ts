@@ -18,7 +18,7 @@ export function clone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj))
 }
 
-/** @deprecated */
+/** @deprecated Use `applyTextReplacements` from `@/utils/searchAndReplace` instead */
 export function applyTextReplacements(
   app: { rootGraph: LGraph },
   value: string

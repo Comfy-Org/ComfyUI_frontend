@@ -925,6 +925,18 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
     if (a === b) return true
+    if (!Array.isArray(a.nodes) || !Array.isArray(b.nodes)) {
+      reportWorkflowStateAnomaly(
+        'ChangeTracker.graphEqual() called with a state missing its nodes',
+        'ChangeTracker.graphEqual:nodes',
+        undefined,
+        {
+          firstHasNodes: Array.isArray(a.nodes),
+          secondHasNodes: Array.isArray(b.nodes)
+        }
+      )
+      return false
+    }
 
     if (
       !_.isEqualWith(

@@ -10,6 +10,7 @@ const THREE_D_ASSET: Asset = {
   id: '3d-asset-001',
   name: 'output_3d-001.glb',
   tags: ['output'],
+  can_modify: true,
   preview_id: '54e35f35-63ae-4983-b43e-defe504869c1',
   preview_url: `/api/view?filename=${PREVIEW_FILENAME}&type=output`,
   created_at: new Date().toISOString(),

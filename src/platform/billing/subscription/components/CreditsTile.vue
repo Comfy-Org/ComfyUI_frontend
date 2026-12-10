@@ -23,18 +23,20 @@
       <div class="text-sm text-muted-foreground">
         {{ $t('subscription.totalCredits') }}
       </div>
-      <Skeleton v-if="isLoadingBalance" class="h-8 w-32" />
-      <template v-else-if="isBalanceUnavailable">
+      <Skeleton
+        v-if="isLoadingBalance || !hasResolvedCapabilities"
+        class="h-8 w-32"
+      />
+      <template v-else-if="balanceMissingReason">
         <span
           class="text-2xl leading-none font-bold text-muted-foreground"
           data-testid="credits-total-unavailable"
           >—</span
         >
         <span class="flex flex-wrap items-center gap-1 text-sm">
-          <span class="text-muted-foreground">{{
-            $t('profileMenu.balanceUnavailable')
-          }}</span>
+          <span class="text-muted-foreground">{{ balanceMissingReason }}</span>
           <Button
+            v-if="canViewWorkspaceUsage"
             variant="link"
             size="link"
             class="py-0 text-foreground underline"
@@ -173,7 +175,7 @@
       </div>
     </template>
 
-    <template v-else-if="showsInactivePlanState && !isBalanceUnavailable">
+    <template v-else-if="showsInactivePlanState && !balanceMissingReason">
       <div class="h-px w-full bg-border" />
       <div class="flex flex-col gap-2 text-sm">
         <div class="flex items-center justify-between gap-2">
@@ -305,6 +307,7 @@ const {
   canTopUp,
   topUpDenial,
   hasResolvedCapabilities,
+  canViewWorkspaceUsage,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
 const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
@@ -477,6 +480,11 @@ const isBalanceUnavailable = computed(
   () =>
     balanceReadFailed.value && !isLoadingBalance.value && balance.value == null
 )
+const balanceMissingReason = computed(() => {
+  if (!canViewWorkspaceUsage.value)
+    return t('profileMenu.balanceHiddenFromMembers')
+  return isBalanceUnavailable.value ? t('profileMenu.balanceUnavailable') : ''
+})
 const isRetryingBalance = ref(false)
 async function retryBalance() {
   isRetryingBalance.value = true
@@ -492,7 +500,7 @@ const showBreakdown = computed(
     canAccessSubscriptionFeatures.value &&
     !zeroState &&
     !showsInactivePlanState.value &&
-    !isBalanceUnavailable.value
+    !balanceMissingReason.value
 )
 const showBar = computed(
   () =>

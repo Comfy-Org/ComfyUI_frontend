@@ -17,7 +17,7 @@ const branches = [
   'core/1.61',
   'core/2.0',
   'core/feature',
-  'cloud/1.59'
+  'release/1.59'
 ]
 
 function repository(pins: { hoursAgo: number; version: string }[]) {
@@ -95,7 +95,9 @@ describe('core release eligibility', () => {
       expect(result.active).toContain('core/1.60')
       expect(result.active).toContain('core/1.61')
       expect(result.retired).toContain('core/1.9')
-      expect([...result.active, ...result.retired]).not.toContain('cloud/1.59')
+      expect([...result.active, ...result.retired]).not.toContain(
+        'release/1.59'
+      )
     }
   )
 
@@ -128,6 +130,29 @@ describe('core release eligibility', () => {
       'core/2.0'
     ])
     expect(result.retired).toEqual(['core/1.9', 'core/1.58'])
+  })
+
+  it('retires a skipped line even while ComfyUI pins it', () => {
+    const { directory } = repository([
+      { hoursAgo: 240, version: '1.59.8' },
+      { hoursAgo: 100, version: '1.60.1' },
+      { hoursAgo: 1, version: '1.60.2' }
+    ])
+
+    const result = resolveCoreTargets({
+      comfyuiPath: directory,
+      branches,
+      skipped: ['core/1.60'],
+      now: NOW
+    })
+
+    expect(result.active).toEqual(['core/1.61', 'core/2.0'])
+    expect(result.retired).toEqual([
+      'core/1.9',
+      'core/1.58',
+      'core/1.59',
+      'core/1.60'
+    ])
   })
 
   it('does not restart the retirement window for patch updates', () => {

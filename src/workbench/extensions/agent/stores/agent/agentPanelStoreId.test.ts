@@ -6,7 +6,7 @@ import { useAgentPanelStore } from './agentPanelStore'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 describe('the agentPanel store id is registered once, even when the dock mount instantiates first', () => {
   beforeEach(() => {
