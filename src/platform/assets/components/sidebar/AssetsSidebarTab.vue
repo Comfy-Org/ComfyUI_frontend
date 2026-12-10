@@ -537,9 +537,9 @@ function handleAssetSelectionToggle(asset: AssetItem) {
 
 function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
-  const canDelete =
-    shouldShowDeleteButton.value &&
-    (assetType === 'output' || (assetType === 'input' && isCloud))
+  const canDeleteAssetType =
+    assetType === 'output' || (assetType === 'input' && isCloud)
+  const canDelete = () => canDeleteAssetType && shouldShowDeleteButton.value
   const selection = selectedAssets.value
   const isBulk = selection.length > 1 && isSelected(asset.id)
 

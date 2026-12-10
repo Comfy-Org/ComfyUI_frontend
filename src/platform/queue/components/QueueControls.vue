@@ -1,6 +1,6 @@
 <template>
   <Button
-    v-if="can('project.queue', 'write_own')"
+    v-if="canCancelQueue()"
     :tooltip="t('menu.interrupt')"
     tooltip-side="bottom"
     :variant="canInterrupt ? 'destructive' : 'secondary'"
@@ -67,7 +67,7 @@ const { t, n } = useI18n()
 const commandStore = useCommandStore()
 const queueStore = useQueueStore()
 const sidebarTabStore = useSidebarTabStore()
-const { can } = useProjectPermissions()
+const { canCancelQueue } = useProjectPermissions()
 const { interruptibleJobId, canInterrupt } = useInterruptibleJob()
 const { activeJobsCount } = storeToRefs(queueStore)
 const { activeSidebarTabId } = storeToRefs(sidebarTabStore)
@@ -93,7 +93,7 @@ const queueContextMenuItems = computed<MenuItem[]>(() => [
     label: t('sideToolbar.queueProgressOverlay.clearQueueTooltip'),
     icon: 'icon-[lucide--list-x] text-destructive',
     class: '*:text-destructive',
-    visible: can('project.queue', 'write_own'),
+    visible: canCancelQueue(),
     disabled: queueStore.pendingTasks.length === 0,
     command: () => {
       void commandStore.execute('Comfy.ClearPendingTasks')

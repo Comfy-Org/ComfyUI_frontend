@@ -224,4 +224,36 @@ describe('ComfyActionbar project permissions', () => {
       }
     }
   )
+
+  it('restores saved floating position for a viewer when the Run button is hidden', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
+    localStorage.setItem('Comfy.MenuPosition.Docked', 'false')
+    localStorage.setItem(
+      'Comfy.MenuPosition.Floating',
+      JSON.stringify({ x: 240, y: 180 })
+    )
+    onTestFinished(() => {
+      setSelectedProjectId(undefined)
+      localStorage.clear()
+      vi.restoreAllMocks()
+    })
+
+    vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+      listProjectsByRole.viewer
+    )
+    const store = useProjectsStore()
+    await store.load()
+    store.select('proj-studio')
+
+    const { dockedProgressContainer, rendered } = renderActionbar(false)
+    onTestFinished(() => dockedProgressContainer.remove())
+    await nextTick()
+    await nextTick()
+
+    expect(rendered.queryByText('Run')).toBeNull()
+    const panel = rendered.getByTestId('actionbar-panel')
+    expect(panel.style.left).toBe('240px')
+    expect(panel.style.top).toBe('180px')
+  })
 })

@@ -78,7 +78,7 @@ import {
   watchDebounced
 } from '@vueuse/core'
 import { clamp } from 'es-toolkit/compat'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PartnerNodesRunCaption from '@/platform/auth/partnerNode/PartnerNodesRunCaption.vue'
@@ -190,6 +190,12 @@ async function comfyRunButtonResolved() {
   await nextTick()
   setInitialPosition()
 }
+
+onMounted(() => {
+  if (!can('project.queue', 'write_own')) {
+    void nextTick(setInitialPosition)
+  }
+})
 
 watch(visible, async (newVisible) => {
   if (newVisible) {

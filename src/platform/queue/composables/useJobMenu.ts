@@ -43,7 +43,7 @@ export function useJobMenu(
   onInspectAsset?: (item: JobListItem) => void
 ) {
   const queueStore = useQueueStore()
-  const { can } = useProjectPermissions()
+  const { can, canCancelQueue } = useProjectPermissions()
   const executionStore = useExecutionStore()
   const { copyToClipboard } = useCopyToClipboard()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
@@ -374,13 +374,13 @@ export function useJobMenu(
       {
         separator: true,
         key: 'd2',
-        visible: can('project.queue', 'write_own')
+        visible: canCancelQueue()
       },
       {
         key: 'cancel-job',
         label: jobMenuCancelLabel.value,
         icon: 'icon-[lucide--x]',
-        visible: can('project.queue', 'write_own'),
+        visible: canCancelQueue(),
         command: () => cancelJob()
       }
     ])

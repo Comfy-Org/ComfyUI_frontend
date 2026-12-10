@@ -311,11 +311,10 @@ function renamedWorkflowPath(
 }
 
 function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
-  const canWriteWorkflow = can('project.workflow', 'write_own')
   const duplicate: MenuItem = {
     label: t('g.duplicate'),
     icon: 'icon-[lucide--file-output]',
-    visible: canWriteWorkflow,
+    visible: canWriteWorkflow(workflow),
     command: () =>
       workflowService.duplicateWorkflow(workflow, { initiator: 'user' })
   }
@@ -333,7 +332,7 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
 }
 
 const projectsStore = useProjectsStore()
-const { can } = useProjectPermissions()
+const { canWriteWorkflow } = useProjectPermissions()
 const { showCopyToProjectDialog } = useProjectDialogs()
 
 function copyToProjectItem(workflow: ComfyWorkflow): MenuItem | undefined {
@@ -361,12 +360,11 @@ function workflowLeafActions(
   workflow: ComfyWorkflow,
   type: WorkflowTreeType
 ): Partial<TreeExplorerNode<ComfyWorkflow>> {
-  const canWriteWorkflow = can('project.workflow', 'write_own')
   const actions: Partial<TreeExplorerNode<ComfyWorkflow>> = {
     contextMenuItems: () => workflowContextMenuItems(workflow),
     draggable: true
   }
-  if (canWriteWorkflow) {
+  if (canWriteWorkflow(workflow)) {
     actions.handleRename = async (newName: string) => {
       await workflowService.renameWorkflow(
         workflow,

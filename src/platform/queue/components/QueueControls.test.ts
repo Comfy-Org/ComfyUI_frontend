@@ -7,7 +7,11 @@ import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { i18n } from '@/i18n'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import {
+  frozenProject,
+  listProjectsAtLimit,
+  listProjectsByRole
+} from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -130,6 +134,7 @@ describe('QueueControls', () => {
       'proj-default',
       true
     ],
+    ['frozen project', listProjectsAtLimit, frozenProject.id, true],
     ['projects off', null, null, true]
   ] as const)(
     'gates interrupt button by project.queue permission for %s',

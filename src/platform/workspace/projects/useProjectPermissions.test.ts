@@ -13,6 +13,10 @@ import {
   projectRoles
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   satisfiesProjectPermission,
@@ -54,6 +58,7 @@ async function loadAndSelect(
 
 beforeEach(() => {
   setSelectedProjectId(undefined)
+  clearProjectWorkflowMeta()
 })
 
 describe('satisfiesProjectPermission', () => {
@@ -66,6 +71,8 @@ describe('satisfiesProjectPermission', () => {
   >([
     [undefined, 'read', false],
     [undefined, 'read_own', false],
+    ['unknown_level' as ProjectPermissionLevel, 'read', false],
+    ['write_all', 'unknown_level' as ProjectPermissionLevel, false],
     ['read', 'read', true],
     ['read', 'read_own', true],
     ['read', 'read_all', true],
@@ -299,5 +306,71 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
     expect(can('project.workflow', 'write_own')).toBe(false)
     expect(can('project.assets', 'write_own')).toBe(false)
     expect(can('project.members', 'read')).toBe(false)
+  })
+
+  it('allows cancelling runs in a frozen project while still denying submission and history deletion', async () => {
+    await loadAndSelect(listProjectsAtLimit, frozenProject.id)
+    const { can, canCancelQueue } = useProjectPermissions()
+
+    expect(can('project.queue', 'write_own')).toBe(false)
+    expect(canCancelQueue()).toBe(true)
+  })
+
+  it('denies cancelling runs for a viewer in an active project', async () => {
+    await loadAndSelect(listProjectsByRole.viewer, 'proj-studio')
+    const { can, canCancelQueue } = useProjectPermissions()
+
+    expect(can('project.queue', 'write_own')).toBe(false)
+    expect(canCancelQueue()).toBe(false)
+  })
+
+  it('checks existing workflows against their recorded project rather than the selected project', async () => {
+    const writableStudio = {
+      ...listProjectsByRole.editor.projects[1],
+      id: 'proj-writable',
+      name: 'Writable'
+    }
+    const readOnlyStudio = {
+      ...listProjectsByRole.viewer.projects[1],
+      id: 'proj-readonly',
+      name: 'ReadOnly'
+    }
+    const response: ListProjectsResponse = {
+      ...listProjectsByRole.editor,
+      projects: [
+        listProjectsByRole.editor.projects[0],
+        writableStudio,
+        readOnlyStudio
+      ]
+    }
+    await loadAndSelect(response, 'proj-readonly')
+    const { can, canIn, canWriteWorkflow } = useProjectPermissions()
+
+    setProjectWorkflowMeta('wf-from-writable', {
+      id: 'remote-1',
+      projectId: 'proj-writable',
+      latestVersion: 1
+    })
+    setProjectWorkflowMeta('wf-from-readonly', {
+      id: 'remote-2',
+      projectId: 'proj-readonly',
+      latestVersion: 1
+    })
+
+    expect(can('project.workflow', 'write_own')).toBe(false)
+    expect(canIn('proj-writable', 'project.workflow', 'write_own')).toBe(true)
+    expect(canIn('proj-unknown', 'project.workflow', 'write_own')).toBe(true)
+    expect(
+      canWriteWorkflow({ instanceId: 'wf-from-writable', isPersisted: true })
+    ).toBe(true)
+    expect(
+      canWriteWorkflow({ instanceId: 'wf-from-default', isPersisted: true })
+    ).toBe(true)
+    expect(
+      canWriteWorkflow({ instanceId: 'wf-from-readonly', isPersisted: true })
+    ).toBe(false)
+    expect(
+      canWriteWorkflow({ instanceId: 'wf-unsaved', isPersisted: false })
+    ).toBe(false)
   })
 })

@@ -13,6 +13,10 @@ import { useEnterBuilder } from '@/components/builder/useEnterBuilder'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useWorkflowActionsMenu as useWorkflowActionsMenuComposable } from '@/composables/useWorkflowActionsMenu'
 import * as lazyDeployToComfyApiDialog from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
@@ -479,6 +483,16 @@ describe('useWorkflowActionsMenu', () => {
           const store = useProjectsStore()
           await store.load()
           store.select(projectId)
+          if (projectId === 'proj-studio' && mockWorkflowStore.activeWorkflow) {
+            setProjectWorkflowMeta(
+              mockWorkflowStore.activeWorkflow.instanceId,
+              {
+                id: 'wf-studio',
+                projectId: 'proj-studio',
+                latestVersion: 1
+              }
+            )
+          }
         }
         const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
         const visibleIds = menuItems.value
@@ -490,8 +504,55 @@ describe('useWorkflowActionsMenu', () => {
         }
         expect(visibleIds).toContain('export')
       } finally {
+        clearProjectWorkflowMeta()
         setSelectedProjectId(undefined)
       }
     }
   )
+
+  it('keeps workflow write items visible for a retained workflow from a writable project after switching to a read-only project', async () => {
+    try {
+      const writableProject = {
+        ...listProjectsByRole.editor.projects[1],
+        id: 'proj-writable',
+        name: 'Writable'
+      }
+      const readOnlyProject = {
+        ...listProjectsByRole.viewer.projects[1],
+        id: 'proj-readonly',
+        name: 'ReadOnly'
+      }
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
+        ...listProjectsByRole.editor,
+        projects: [
+          listProjectsByRole.editor.projects[0],
+          writableProject,
+          readOnlyProject
+        ]
+      })
+      const store = useProjectsStore()
+      await store.load()
+      store.select('proj-readonly')
+
+      if (mockWorkflowStore.activeWorkflow) {
+        setProjectWorkflowMeta(mockWorkflowStore.activeWorkflow.instanceId, {
+          id: 'wf-writable',
+          projectId: 'proj-writable',
+          latestVersion: 1
+        })
+      }
+
+      const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+      const visibleIds = menuItems.value
+        .filter((item) => !('separator' in item) && item.visible !== false)
+        .map((item) => ('id' in item ? item.id : undefined))
+
+      for (const id of ['rename', 'duplicate', 'save', 'save-as', 'delete']) {
+        expect(visibleIds).toContain(id)
+      }
+    } finally {
+      clearProjectWorkflowMeta()
+      setSelectedProjectId(undefined)
+    }
+  })
 })

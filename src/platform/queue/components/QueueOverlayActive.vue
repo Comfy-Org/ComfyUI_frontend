@@ -46,7 +46,7 @@
             }}</span>
           </span>
           <Button
-            v-if="runningCount > 0 && can('project.queue', 'write_own')"
+            v-if="runningCount > 0 && canCancelQueue()"
             :tooltip="t('sideToolbar.queueProgressOverlay.cancelJobTooltip')"
             variant="destructive"
             size="icon"
@@ -65,7 +65,7 @@
             }}</span>
           </span>
           <Button
-            v-if="queuedCount > 0 && can('project.queue', 'write_own')"
+            v-if="queuedCount > 0 && canCancelQueue()"
             :tooltip="t('sideToolbar.queueProgressOverlay.clearQueueTooltip')"
             variant="destructive"
             size="icon"
@@ -117,5 +117,5 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { can } = useProjectPermissions()
+const { canCancelQueue } = useProjectPermissions()
 </script>

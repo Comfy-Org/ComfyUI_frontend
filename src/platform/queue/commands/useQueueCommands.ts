@@ -44,7 +44,7 @@ export function useQueueCommands(
   const { getSelectedNodes } = useSelectedLiteGraphItems()
   const settingStore = useSettingStore()
   const workflowStore = useWorkflowStore()
-  const { can } = useProjectPermissions()
+  const { can, canCancelQueue } = useProjectPermissions()
   const { openSwitcherInsteadOfRun } = useUnreadyDeploymentRun()
 
   function activeWorkflowTarget(): readonly unknown[] {
@@ -98,7 +98,7 @@ export function useQueueCommands(
       label: 'Interrupt',
       category: 'essentials',
       function: async (metadata?: Record<string, unknown>) => {
-        if (!can('project.queue', 'write_own')) return
+        if (!canCancelQueue()) return
         const requestedJobId = metadata?.jobId
         const jobId =
           typeof requestedJobId === 'string' && requestedJobId.length > 0
@@ -117,7 +117,7 @@ export function useQueueCommands(
       label: 'Clear Pending Tasks',
       category: 'essentials',
       function: async () => {
-        if (!can('project.queue', 'write_own')) return
+        if (!canCancelQueue()) return
         if (!(await useQueueStore().clear(['queue']))) {
           toast.error(t('queue.failedToClearJobs'))
           return

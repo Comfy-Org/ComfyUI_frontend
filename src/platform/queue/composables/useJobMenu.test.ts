@@ -88,7 +88,11 @@ vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
 }))
 
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import {
+  frozenProject,
+  listProjectsAtLimit,
+  listProjectsByRole
+} from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
@@ -1045,4 +1049,30 @@ describe('useJobMenu', () => {
       }
     }
   )
+
+  it('keeps cancel visible while hiding delete on a frozen project', async () => {
+    try {
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(listProjectsAtLimit)
+      const store = useProjectsStore()
+      await store.load()
+      store.select(frozenProject.id)
+      const { jobMenuEntries } = mountJobMenu()
+
+      setCurrentItem(createJobItem({ state: 'running' }))
+      await nextTick()
+      expect(
+        jobMenuEntries.value.find((entry) => entry.key === 'cancel-job')
+          ?.visible !== false
+      ).toBe(true)
+
+      setCurrentItem(createJobItem({ state: 'failed' }))
+      await nextTick()
+      expect(
+        jobMenuEntries.value.find((entry) => entry.key === 'delete')
+          ?.visible !== false
+      ).toBe(false)
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
 })

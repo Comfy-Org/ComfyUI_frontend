@@ -4,12 +4,13 @@ import type {
 } from '@comfyorg/ingest-types'
 import { computed } from 'vue'
 
+import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
 export type ProjectPermissionResource = keyof ProjectPermissions
 
 type PermissionVerb = 'read' | 'write'
-type PermissionScope = 'own' | 'all' | 'none'
+type PermissionScope = 'own' | 'all' | 'unrestricted'
 
 interface ParsedPermissionLevel {
   verb: PermissionVerb
@@ -17,28 +18,33 @@ interface ParsedPermissionLevel {
 }
 
 const PARSED_LEVELS: Record<ProjectPermissionLevel, ParsedPermissionLevel> = {
-  read: { verb: 'read', scope: 'none' },
-  write: { verb: 'write', scope: 'none' },
+  read: { verb: 'read', scope: 'unrestricted' },
+  write: { verb: 'write', scope: 'unrestricted' },
   read_own: { verb: 'read', scope: 'own' },
   read_all: { verb: 'read', scope: 'all' },
   write_own: { verb: 'write', scope: 'own' },
   write_all: { verb: 'write', scope: 'all' }
 }
 
-/** Whether a granted permission level satisfies the required level (write >= read, all >= own). */
+/** Whether a granted permission level satisfies the required level (write >= read, all >= own; unqualified levels are unrestricted; unknown levels fail closed). */
 export function satisfiesProjectPermission(
   actual: ProjectPermissionLevel | undefined,
   required: ProjectPermissionLevel
 ): boolean {
   if (!actual) return false
-  const granted = PARSED_LEVELS[actual]
-  const needed = PARSED_LEVELS[required]
+  const granted = Object.hasOwn(PARSED_LEVELS, actual)
+    ? PARSED_LEVELS[actual]
+    : undefined
+  const needed = Object.hasOwn(PARSED_LEVELS, required)
+    ? PARSED_LEVELS[required]
+    : undefined
+  if (!granted || !needed) return false
   if (needed.verb === 'write' && granted.verb !== 'write') return false
   if (needed.scope === 'own') return true
   return granted.scope !== 'own'
 }
 
-/** Reactive permission check for the selected project; `can()` returns true when no project permissions are loaded. */
+/** Reactive permission checks for the selected project or a workflow's recorded project; defaults to true when no project permissions are loaded. */
 export function useProjectPermissions() {
   const projectsStore = useProjectsStore()
 
@@ -56,8 +62,49 @@ export function useProjectPermissions() {
     return satisfiesProjectPermission(permissions.value[resource], required)
   }
 
+  function canIn(
+    projectId: string | undefined,
+    resource: ProjectPermissionResource,
+    required: ProjectPermissionLevel
+  ): boolean {
+    if (!projectsStore.available) return true
+    if (projectId === undefined) return can(resource, required)
+    const project = projectsStore.projects.find(({ id }) => id === projectId)
+    if (!project) return true
+    return satisfiesProjectPermission(project.permissions[resource], required)
+  }
+
+  function canWriteWorkflow(
+    workflow?: { instanceId: string; isPersisted?: boolean } | null
+  ): boolean {
+    if (!projectsStore.available) return true
+    if (!workflow) return can('project.workflow', 'write_own')
+    const meta = getProjectWorkflowMeta(workflow.instanceId)
+    if (meta) return canIn(meta.projectId, 'project.workflow', 'write_own')
+    if (workflow.isPersisted) {
+      const defaultProject = projectsStore.projects.find(
+        ({ is_default }) => is_default
+      )
+      return defaultProject
+        ? canIn(defaultProject.id, 'project.workflow', 'write_own')
+        : true
+    }
+    return can('project.workflow', 'write_own')
+  }
+
+  function canCancelQueue(): boolean {
+    if (can('project.queue', 'write_own')) return true
+    const project = projectsStore.available
+      ? projectsStore.selectedProject
+      : undefined
+    return project?.writable === false
+  }
+
   return {
     permissions,
-    can
+    can,
+    canIn,
+    canWriteWorkflow,
+    canCancelQueue
   }
 }

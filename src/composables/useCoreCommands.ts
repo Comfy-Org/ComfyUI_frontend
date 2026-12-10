@@ -96,7 +96,7 @@ export function useCoreCommands(): ComfyCommand[] {
   const telemetry = useTelemetry()
   const { staticUrls, buildDocsUrl } = useExternalLink()
   const settingStore = useSettingStore()
-  const { can } = useProjectPermissions()
+  const { can, canWriteWorkflow } = useProjectPermissions()
 
   const bottomPanelStore = useBottomPanelStore()
 
@@ -167,8 +167,8 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Save',
       category: 'essentials' as const,
       function: async () => {
-        if (!can('project.workflow', 'write_own')) return
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
+        if (!canWriteWorkflow(workflow)) return
         await workflowService.saveWorkflow(workflow)
       }
     },
@@ -189,8 +189,8 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Save As',
       category: 'essentials' as const,
       function: async () => {
-        if (!can('project.workflow', 'write_own')) return
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
+        if (!canWriteWorkflow(workflow)) return
         await workflowService.saveWorkflowAs(workflow)
       }
     },
@@ -200,9 +200,9 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Rename Workflow',
       menubarLabel: 'Rename',
       function: async () => {
-        if (!can('project.workflow', 'write_own')) return
         const workflow = workflowStore.activeWorkflow
         if (!workflow || !workflow.isPersisted) return
+        if (!canWriteWorkflow(workflow)) return
 
         const newName = await dialogService.prompt({
           title: t('g.rename'),
@@ -747,8 +747,9 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Duplicate Current Workflow',
       versionAdded: '1.6.15',
       function: async () => {
-        if (!can('project.workflow', 'write_own')) return
-        await workflowService.duplicateWorkflow(workflowStore.activeWorkflow!, {
+        const workflow = workflowStore.activeWorkflow
+        if (!workflow || !canWriteWorkflow(workflow)) return
+        await workflowService.duplicateWorkflow(workflow, {
           initiator: 'user'
         })
       }
