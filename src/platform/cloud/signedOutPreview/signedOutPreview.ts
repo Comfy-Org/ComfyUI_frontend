@@ -222,7 +222,16 @@ export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
   }).finally(() => clearTimeout(timer))
 }
 
+function guestMediaUrl(route: string): string | undefined {
+  const [path, query = ''] = route.split('?')
+  if (path !== '/view' && path !== '/viewvideo') return undefined
+  const filename = new URLSearchParams(query).get('filename')
+  return filename ? guestShareFiles.get(filename) : undefined
+}
+
 function installGuestApi() {
   api.fetchApi = guestFetchApi
+  const apiURL = api.apiURL.bind(api)
+  api.apiURL = (route) => guestMediaUrl(route) ?? apiURL(route)
   api.init = async () => {}
 }

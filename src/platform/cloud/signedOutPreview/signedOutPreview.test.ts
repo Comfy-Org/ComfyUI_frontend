@@ -26,6 +26,7 @@ async function load() {
 
 beforeEach(() => {
   sessionStorage.clear()
+  mockApi.apiURL = (route: string) => `/api${route}`
   mockApi.fetchApi = vi.fn()
   mockApi.init = vi.fn()
   fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
@@ -520,5 +521,39 @@ describe('guestShareFileUrl', () => {
     preview.rememberGuestShareFiles(assets)
 
     expect(preview.guestShareFileUrl('mouse.png')).toBeUndefined()
+  })
+})
+
+describe('guest media links', () => {
+  const signed =
+    'https://storage.example.com/input/7a83ffab8.png?X-Goog-Signature=abc'
+  const assets = [
+    fromPartial<AssetInfo>({ name: 'mouse.png', preview_url: signed })
+  ]
+
+  it.for([
+    { route: '/view?filename=mouse.png&type=input&subfolder=', want: signed },
+    { route: '/view?filename=7a83ffab8.png&type=input', want: signed },
+    { route: '/viewvideo?filename=mouse.png', want: signed },
+    {
+      route: '/view?filename=other.png&type=input',
+      want: '/api/view?filename=other.png&type=input'
+    },
+    { route: '/object_info', want: '/api/object_info' }
+  ])('sends a guest $route to $want', async ({ route, want }) => {
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    preview.rememberGuestShareFiles(assets)
+
+    expect(mockApi.apiURL(route)).toBe(want)
+  })
+
+  it('leaves the links of a visitor who is not a guest alone', async () => {
+    const preview = await load()
+    preview.rememberGuestShareFiles(assets)
+
+    expect(mockApi.apiURL('/view?filename=mouse.png')).toBe(
+      '/api/view?filename=mouse.png'
+    )
   })
 })
