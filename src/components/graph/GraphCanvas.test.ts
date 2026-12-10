@@ -219,9 +219,9 @@ vi.mock(
   })
 )
 vi.mock(
-  import('@/renderer/extensions/graphContextMenu/useGroupContextMenu'),
+  import('@/renderer/extensions/graphContextMenu/useCanvasContextMenus'),
   () => ({
-    useGroupContextMenu: vi.fn()
+    useCanvasContextMenus: vi.fn()
   })
 )
 

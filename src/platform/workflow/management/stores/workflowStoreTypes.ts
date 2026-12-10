@@ -42,6 +42,7 @@ export interface WorkflowStore {
     path?: string,
     workflowData?: ComfyWorkflowJSON
   ) => ComfyWorkflow
+  isPathClaimable: (workflow: ComfyWorkflow, path: string) => boolean
   renameWorkflow: (
     workflow: ComfyWorkflow,
     newPath: string

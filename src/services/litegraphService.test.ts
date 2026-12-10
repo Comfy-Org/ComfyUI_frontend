@@ -25,6 +25,7 @@ import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/media
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { app } from '@/scripts/app'
+import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
@@ -87,6 +88,34 @@ describe('useLitegraphService().registerNodeDef preview ownership', () => {
       false,
       false
     ])
+  })
+})
+
+describe('useLitegraphService().registerNodeDef overlapping registrations', () => {
+  it('keeps the class from the registration that started last', async () => {
+    const nodeName = 'TestOverlappingRegistration'
+    const stale = createNodeDefV1({ name: nodeName, display_name: 'Stale' })
+    const fresh = createNodeDefV1({ name: nodeName, display_name: 'Fresh' })
+    let releaseStale = () => {}
+    const staleHeld = new Promise<void>((resolve) => {
+      releaseStale = resolve
+    })
+    useExtensionStore().registerExtension({
+      name: 'Test.OverlappingRegistration',
+      async beforeRegisterNodeDef(_nodeType, nodeData) {
+        if (nodeData === stale) await staleHeld
+      }
+    })
+
+    const staleRegistration = useLitegraphService().registerNodeDef(
+      nodeName,
+      stale
+    )
+    await useLitegraphService().registerNodeDef(nodeName, fresh)
+    releaseStale()
+    await staleRegistration
+
+    expect(LiteGraph.registered_node_types[nodeName]?.title).toBe('Fresh')
   })
 })
 
@@ -648,6 +677,23 @@ describe('useLitegraphService().addNodeOnGraph', () => {
     expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
     expect(createNode).not.toHaveBeenCalled()
     expect(announced).toEqual([])
+  })
+
+  it('refuses to add a registered node while a project switch is in progress and allows it afterwards', () => {
+    const rootGraph = app.rootGraph
+    setProjectSwitching(true)
+    try {
+      expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+      expect(rootGraph.nodes).toEqual([])
+      expect(announced).toEqual([])
+    } finally {
+      setProjectSwitching(false)
+    }
+
+    const node = useLitegraphService().addNodeOnGraph(nodeDef)
+    expect(node).not.toBeNull()
+    expect(rootGraph.nodes).toContain(node)
+    expect(announced).toEqual([nodeDef.display_name])
   })
 })
 
