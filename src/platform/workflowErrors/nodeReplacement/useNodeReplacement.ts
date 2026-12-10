@@ -573,16 +573,15 @@ function replacePlaceholder(
 
   const hasMapping =
     replacement.input_mapping != null || replacement.output_mapping != null
-  const effectiveReplacement =
-    hasMapping || isPackSwap(replacement)
-      ? replacement
-      : {
-          ...replacement,
-          ...generateDefaultMapping(
-            node.last_serialization ?? node.serialize(),
-            newNode
-          )
-        }
+  const effectiveReplacement = hasMapping
+    ? replacement
+    : {
+        ...replacement,
+        ...generateDefaultMapping(
+          node.last_serialization ?? node.serialize(),
+          newNode
+        )
+      }
   return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
 }
 
