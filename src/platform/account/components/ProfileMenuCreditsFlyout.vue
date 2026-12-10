@@ -35,7 +35,7 @@
         :class="flyoutRowClass"
         :loading="isUpdatingPayment"
         data-testid="update-payment-button"
-        @click="updatePayment"
+        @click="updatePayment('credits_flyout')"
       >
         <i
           v-if="!isUpdatingPayment"
@@ -147,7 +147,9 @@ const {
   hasResolvedCapabilities,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile('credits_flyout', paymentRecoveryAvailable)
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const { payment: processingPayment } = useProcessingTopupPayment(() => true)
 

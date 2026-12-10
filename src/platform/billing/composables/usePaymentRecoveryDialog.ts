@@ -1,5 +1,8 @@
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { PaymentRecoverySurface } from '@comfyorg/telemetry/types'
 import type { BillingPortalOutcome } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -22,9 +25,10 @@ export function isTopUpDeniedPastDue(denial: string | undefined): boolean {
 
 /** Opens the Update payment dialog, offering the portal only with `can_manage_billing`. */
 export function usePaymentRecoveryDialog() {
-  const { manageSubscription } = useBillingContext()
+  const { manageSubscription, renewalInvoice } = useBillingContext()
   const {
     canManageBilling,
+    hasResolvedCapabilities,
     paymentRecoveryAvailable,
     runWorkflowsDenial,
     refresh: refreshCapabilities
@@ -77,8 +81,36 @@ export function usePaymentRecoveryDialog() {
     return outcome
   }
 
+  function reportShown(surface: PaymentRecoverySurface) {
+    useTelemetry()?.trackPaymentRecoveryShown({
+      surface,
+      can_manage_billing: canManageBilling.value,
+      renewal_invoice_available: renewalInvoice.value !== null
+    })
+  }
+
+  /** Reports `surface` as shown each time `shown` turns true once capabilities have resolved. */
+  function reportShownWhile(
+    surface: PaymentRecoverySurface,
+    shown: MaybeRefOrGetter<boolean>
+  ) {
+    watch(
+      () => toValue(shown) && hasResolvedCapabilities.value,
+      (visible) => {
+        if (visible) reportShown(surface)
+      },
+      { immediate: true }
+    )
+  }
+
   /** Opens the billing portal once at a time; the dialog closes only when the portal opened. */
-  function updatePayment(): Promise<BillingPortalOutcome> {
+  function updatePayment(
+    surface: PaymentRecoverySurface
+  ): Promise<BillingPortalOutcome> {
+    useTelemetry()?.trackPaymentRecoveryClicked({
+      surface,
+      action: 'update_payment'
+    })
     paymentPortalRequest.value ??= openPaymentPortal().finally(() => {
       paymentPortalRequest.value = null
     })
@@ -86,12 +118,13 @@ export function usePaymentRecoveryDialog() {
   }
 
   async function updatePaymentFromDialog(onPortalOpened?: () => void) {
-    const outcome = await updatePayment()
+    const outcome = await updatePayment('paused_dialog')
     if (outcome.ok) onPortalOpened?.()
   }
 
   /** `onPortalOpened` runs each time the billing portal opens from this dialog. */
   function showPaymentRecoveryDialog(onPortalOpened?: () => void) {
+    reportShown('paused_dialog')
     return dialogService.showLayoutDialog({
       key: DIALOG_KEY,
       component: SubscriptionPausedDialog,
@@ -111,6 +144,7 @@ export function usePaymentRecoveryDialog() {
   return {
     showPaymentRecoveryDialog,
     updatePayment,
+    reportShownWhile,
     isUpdatingPayment,
     paymentRecoveryLock,
     refreshCapabilities

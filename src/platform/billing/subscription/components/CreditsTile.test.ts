@@ -272,6 +272,7 @@ describe('CreditsTile', () => {
     vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
       showPaymentRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
+      reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),
       paymentRecoveryLock: computed(() => null),
       refreshCapabilities: vi.fn(async () => undefined)
@@ -653,7 +654,9 @@ describe('CreditsTile', () => {
       screen.getByRole('button', { name: 'Update payment' })
     )
 
-    expect(usePaymentRecoveryDialog().updatePayment).toHaveBeenCalledOnce()
+    expect(
+      usePaymentRecoveryDialog().updatePayment
+    ).toHaveBeenCalledExactlyOnceWith('credits_tile')
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
   })
 

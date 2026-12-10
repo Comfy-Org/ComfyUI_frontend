@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, toValue } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
@@ -80,6 +80,9 @@ const mockPermissions = ref({
 const mockDistributionTypes = vi.hoisted(() => ({ isCloud: true }))
 const mockApiPlans = vi.hoisted(() => ({ value: [] as Plan[] }))
 const mockUpdatePayment = vi.hoisted(() => vi.fn())
+const mockReportShownWhile = vi.hoisted(() =>
+  vi.fn<ReturnType<typeof usePaymentRecoveryDialog>['reportShownWhile']>()
+)
 const mockRefreshCapabilities = vi.hoisted(() => vi.fn())
 const mockPaymentRecoveryLock = ref<'owner' | 'member' | null>(null)
 const mockSignupPaymentRecovery = ref<SubscriptionPaymentRecovery | null>(null)
@@ -123,6 +126,7 @@ vi.mock(
     > => ({
       showPaymentRecoveryDialog: vi.fn(),
       updatePayment: mockUpdatePayment,
+      reportShownWhile: mockReportShownWhile,
       isUpdatingPayment: computed(() => false),
       paymentRecoveryLock: computed(() => mockPaymentRecoveryLock.value),
       refreshCapabilities: mockRefreshCapabilities
@@ -1210,8 +1214,25 @@ describe('UnifiedPricingTable past-due notice', () => {
 
     expect(screen.getByRole('status').textContent).toContain(OWNER_COPY)
     await user.click(screen.getByRole('button', { name: 'Update payment' }))
-    expect(mockUpdatePayment).toHaveBeenCalledOnce()
+    expect(mockUpdatePayment).toHaveBeenCalledExactlyOnceWith('pricing_notice')
   })
+
+  it.for([
+    { lock: 'owner', shown: true },
+    { lock: 'member', shown: true },
+    { lock: null, shown: false }
+  ] as const)(
+    'reports the notice as shown ($shown) for the $lock recovery lock',
+    ({ lock, shown }) => {
+      mockPaymentRecoveryLock.value = lock
+
+      renderComponent()
+
+      const [surface, isShown] = mockReportShownWhile.mock.calls[0]
+      expect(surface).toBe('pricing_notice')
+      expect(toValue(isShown)).toBe(shown)
+    }
+  )
 
   it('hides the notice when no payment recovery is offered', () => {
     renderComponent()

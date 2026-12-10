@@ -112,6 +112,8 @@ import type {
   SearchQueryMetadata,
   PageViewMetadata,
   PageVisibilityMetadata,
+  PaymentRecoveryClickedMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
   RunOnCloudTelemetryEvent,
@@ -643,6 +645,14 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackResubscribeClicked(metadata: ResubscribeClickMetadata): void {
     this.trackEvent(TelemetryEvents.RESUBSCRIBE_BUTTON_CLICKED, metadata)
+  }
+
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.trackEvent(TelemetryEvents.PAYMENT_RECOVERY_SHOWN, metadata)
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.trackEvent(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
   }
 
   trackApiCreditTopupButtonPurchaseClicked(amount: number): void {

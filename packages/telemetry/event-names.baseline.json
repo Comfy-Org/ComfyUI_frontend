@@ -43,6 +43,8 @@
     "TelemetryEvents.BEGIN_CHECKOUT": "begin_checkout",
     "TelemetryEvents.AGENT_PAYWALL_SHOWN": "app:agent_paywall_shown",
     "TelemetryEvents.AGENT_PAYWALL_CTA_CLICKED": "app:agent_paywall_cta_clicked",
+    "TelemetryEvents.PAYMENT_RECOVERY_SHOWN": "billing:payment_recovery_shown",
+    "TelemetryEvents.PAYMENT_RECOVERY_CLICKED": "billing:payment_recovery_clicked",
     "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_RECEIVED": "billing.subscription_checkout.checkout_received",
     "TelemetryEvents.BILLING_TOPUP_CHECKOUT_RECEIVED": "billing.topup.checkout_received",
     "TelemetryEvents.BILLING_SUBSCRIPTION_CHECKOUT_REQUEST_SENT": "billing.subscription_checkout.request_sent",

@@ -26,7 +26,7 @@
       size="md"
       class="shrink-0"
       :loading="isUpdatingPayment"
-      @click="updatePayment"
+      @click="updatePayment('billing_tab_banner')"
     >
       {{ $t('workspacePanel.billingStatus.updatePayment') }}
     </Button>

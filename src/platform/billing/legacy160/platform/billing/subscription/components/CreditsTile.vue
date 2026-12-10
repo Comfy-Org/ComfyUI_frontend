@@ -231,7 +231,7 @@
         size="lg"
         class="w-full font-normal"
         :loading="isUpdatingPayment"
-        @click="updatePayment"
+        @click="updatePayment('credits_tile')"
       >
         {{ $t('workspacePanel.billingStatus.updatePayment') }}
       </Button>

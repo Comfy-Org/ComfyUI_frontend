@@ -1,5 +1,7 @@
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { computed, effectScope, nextTick, ref } from 'vue'
+
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import type { BillingPortalOutcome } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -19,6 +21,7 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/services/dialogService'))
 vi.mock(import('@/composables/useErrorHandling'))
+vi.mock(import('@comfyorg/telemetry'))
 
 describe('usePaymentRecoveryDialog', () => {
   beforeEach(() => {
@@ -102,7 +105,9 @@ describe('usePaymentRecoveryDialog', () => {
   })
 
   it('closes the recovery dialog once the billing portal opens', async () => {
-    await expect(usePaymentRecoveryDialog().updatePayment()).resolves.toEqual({
+    await expect(
+      usePaymentRecoveryDialog().updatePayment('status_banner')
+    ).resolves.toEqual({
       ok: true
     })
 
@@ -121,9 +126,9 @@ describe('usePaymentRecoveryDialog', () => {
         reason
       })
 
-      await expect(usePaymentRecoveryDialog().updatePayment()).resolves.toEqual(
-        { ok: false, reason }
-      )
+      await expect(
+        usePaymentRecoveryDialog().updatePayment('status_banner')
+      ).resolves.toEqual({ ok: false, reason })
 
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
       expect(reportError).not.toHaveBeenCalled()
@@ -137,7 +142,7 @@ describe('usePaymentRecoveryDialog', () => {
     )
     const recovery = usePaymentRecoveryDialog()
 
-    await expect(recovery.updatePayment()).resolves.toEqual({
+    await expect(recovery.updatePayment('status_banner')).resolves.toEqual({
       ok: false,
       reason: 'failed'
     })
@@ -152,7 +157,7 @@ describe('usePaymentRecoveryDialog', () => {
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     expect(recovery.isUpdatingPayment.value).toBe(false)
 
-    await recovery.updatePayment()
+    await recovery.updatePayment('status_banner')
     expect(useBillingContext().manageSubscription).toHaveBeenCalledTimes(2)
   })
 
@@ -164,7 +169,7 @@ describe('usePaymentRecoveryDialog', () => {
       })
     )
     const recovery = usePaymentRecoveryDialog()
-    const request = recovery.updatePayment()
+    const request = recovery.updatePayment('status_banner')
 
     recovery.showPaymentRecoveryDialog()
 
@@ -188,8 +193,8 @@ describe('usePaymentRecoveryDialog', () => {
     )
     const recovery = usePaymentRecoveryDialog()
 
-    const first = recovery.updatePayment()
-    const second = recovery.updatePayment()
+    const first = recovery.updatePayment('status_banner')
+    const second = recovery.updatePayment('status_banner')
 
     expect(recovery.isUpdatingPayment.value).toBe(true)
     expect(billing.manageSubscription).toHaveBeenCalledOnce()
@@ -198,5 +203,92 @@ describe('usePaymentRecoveryDialog', () => {
     await Promise.all([first, second])
 
     expect(recovery.isUpdatingPayment.value).toBe(false)
+  })
+
+  it.for([true, false])(
+    'reports the recovery dialog as shown when billing management is %s',
+    (granted) => {
+      useBillingCapabilities().canManageBilling = canManageBillingFact(granted)
+
+      usePaymentRecoveryDialog().showPaymentRecoveryDialog()
+
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'paused_dialog',
+        can_manage_billing: granted,
+        renewal_invoice_available: false
+      })
+    }
+  )
+
+  it('reports Update payment in the dialog as a paused_dialog click', async () => {
+    usePaymentRecoveryDialog().showPaymentRecoveryDialog()
+    const [args] = vi.mocked(useDialogService().showLayoutDialog).mock.calls[0]
+    assert('onUpdatePayment' in args.props)
+    assert(typeof args.props.onUpdatePayment === 'function')
+
+    await args.props.onUpdatePayment()
+
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'paused_dialog',
+      action: 'update_payment'
+    })
+  })
+
+  it('reports each Update payment click with its surface, even while one is in flight', async () => {
+    const recovery = usePaymentRecoveryDialog()
+
+    await Promise.all([
+      recovery.updatePayment('status_banner'),
+      recovery.updatePayment('credits_flyout')
+    ])
+
+    const clicked = useTelemetry()?.trackPaymentRecoveryClicked
+    expect(clicked).toHaveBeenNthCalledWith(1, {
+      surface: 'status_banner',
+      action: 'update_payment'
+    })
+    expect(clicked).toHaveBeenNthCalledWith(2, {
+      surface: 'credits_flyout',
+      action: 'update_payment'
+    })
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+  })
+
+  it('reports a surface each time it appears once capabilities resolve, with the served renewal invoice', async () => {
+    const resolved = ref(false)
+    useBillingCapabilities().hasResolvedCapabilities = computed(
+      () => resolved.value
+    )
+    useBillingContext().renewalInvoice = computed(() => ({
+      amount_due: 2000,
+      currency: 'usd',
+      hosted_invoice_url: 'https://invoice.stripe.test/i'
+    }))
+    const shown = ref(true)
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('status_banner', shown)
+    )
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+    expect(reported).not.toHaveBeenCalled()
+
+    resolved.value = true
+    await nextTick()
+    shown.value = false
+    await nextTick()
+    shown.value = true
+    await nextTick()
+    scope.stop()
+
+    expect(reported).toHaveBeenCalledTimes(2)
+    expect(reported).toHaveBeenLastCalledWith({
+      surface: 'status_banner',
+      can_manage_billing: true,
+      renewal_invoice_available: true
+    })
   })
 })

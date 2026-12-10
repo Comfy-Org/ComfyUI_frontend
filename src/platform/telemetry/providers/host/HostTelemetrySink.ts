@@ -84,6 +84,8 @@ import type {
   ShareFlowMetadata,
   ShareLinkOpenedMetadata,
   SharedWorkflowRunMetadata,
+  PaymentRecoveryClickedMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   SubscriptionCancellationMetadata,
   SubscriptionMetadata,
@@ -250,6 +252,14 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackResubscribeClicked(metadata: ResubscribeClickMetadata): void {
     this.capture(TelemetryEvents.RESUBSCRIBE_BUTTON_CLICKED, metadata)
+  }
+
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.capture(TelemetryEvents.PAYMENT_RECOVERY_SHOWN, metadata)
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.capture(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
   }
 
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {

@@ -170,6 +170,7 @@ describe('CurrentUserPopoverWorkspace', () => {
     vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
       showPaymentRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
+      reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),
       paymentRecoveryLock: computed(() => null),
       refreshCapabilities: vi.fn(async () => undefined)
@@ -667,7 +668,9 @@ describe('CurrentUserPopoverWorkspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'Update payment' }))
 
-    expect(usePaymentRecoveryDialog().updatePayment).toHaveBeenCalledOnce()
+    expect(
+      usePaymentRecoveryDialog().updatePayment
+    ).toHaveBeenCalledExactlyOnceWith('workspace_popover')
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
   })
 

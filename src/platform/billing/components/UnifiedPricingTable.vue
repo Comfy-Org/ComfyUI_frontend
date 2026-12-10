@@ -402,7 +402,7 @@
           type="button"
           class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
           :disabled="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('pricing_notice')"
         >
           {{ t('subscription.paymentRecovery.ownerCta') }}
         </button>
@@ -719,6 +719,7 @@ watch(
 
 const {
   updatePayment,
+  reportShownWhile,
   isUpdatingPayment,
   paymentRecoveryLock,
   refreshCapabilities
@@ -736,6 +737,10 @@ const {
 } = useSubscriptionPaymentRecovery()
 const showSignupPaymentNotice = computed(
   () => isCloud && subscriptionPaymentRecovery.value !== null
+)
+reportShownWhile(
+  'pricing_notice',
+  () => showPastDueNotice.value && !showSignupPaymentNotice.value
 )
 const signupPaymentTitle = computed(() => {
   const tierKey = recoveryPlanTier.value && toTierKey(recoveryPlanTier.value)

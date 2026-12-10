@@ -849,6 +849,34 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures payment recovery impressions and clicks by surface', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackPaymentRecoveryShown({
+        surface: 'paused_dialog',
+        can_manage_billing: true,
+        renewal_invoice_available: false
+      })
+      provider.trackPaymentRecoveryClicked({
+        surface: 'paused_dialog',
+        action: 'update_payment'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:payment_recovery_shown',
+        {
+          surface: 'paused_dialog',
+          can_manage_billing: true,
+          renewal_invoice_available: false
+        }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:payment_recovery_clicked',
+        { surface: 'paused_dialog', action: 'update_payment' }
+      )
+    })
+
     it('captures version update surface impressions with metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

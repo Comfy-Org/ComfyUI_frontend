@@ -51,7 +51,7 @@
           variant="inverted"
           size="md"
           :loading="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('credit_banner')"
         >
           {{ $t('workspacePanel.billingStatus.updatePayment') }}
         </Button>
