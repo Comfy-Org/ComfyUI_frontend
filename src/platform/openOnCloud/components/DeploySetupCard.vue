@@ -230,8 +230,8 @@ async function openPlatform(event: MouseEvent, closes = true) {
     saved = await saveActiveWorkflow()
   } finally {
     saving = false
+    startNextHandoff()
   }
-  startNextHandoff()
   if (!saved || !isActive) return
   const opened = openSavedPlatform(platformUrlFor(id))
   if (!opened) {

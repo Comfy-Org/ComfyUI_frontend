@@ -34,10 +34,14 @@ vi.mock(import('@/platform/openOnCloud/useRunOnCloudHandoff'), () => ({
     fromPartial<ReturnType<typeof useRunOnCloudHandoff>>(handoff)
 }))
 
-function renderCard(props: ComponentProps<typeof DeploySetupCard> = {}) {
+function renderCard(
+  props: ComponentProps<typeof DeploySetupCard> = {},
+  errorHandler?: () => void
+) {
   return render(DeploySetupCard, {
     props,
     global: {
+      config: { errorHandler },
       plugins: [
         createI18n({
           legacy: false,
@@ -128,6 +132,26 @@ describe('DeploySetupCard', () => {
         new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
       ).not.toBe(firstId)
     )
+  })
+
+  it('gives the next click a new hand-off id when the save throws', async () => {
+    handoff.needsSave.mockReturnValue(true)
+    handoff.saveActiveWorkflow.mockRejectedValue(new Error('save failed'))
+    const reported = vi.fn()
+    renderCard({}, reported)
+    const link = screen.getByRole('link', { name: 'Deploy on Platform' })
+    const firstId = new URL(link.getAttribute('href')!).searchParams.get(
+      'correlation_id'
+    )
+
+    await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
+
+    await vi.waitFor(() =>
+      expect(
+        new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
+      ).not.toBe(firstId)
+    )
+    expect(reported).toHaveBeenCalledOnce()
   })
 
   it('opens the Deploy page on the platform, set for custom nodes on Comfy Cloud, in a new tab that sends no referrer from a local build', () => {
