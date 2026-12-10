@@ -99,7 +99,7 @@ jobs:
           PLAYWRIGHT_SHARD_PLAN_DIR: ${{ runner.temp }}/playwright-shard-plans/chromium
 
       - name: Share shard plans
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-shard-plans
           path: ${{ runner.temp }}/playwright-shard-plans
@@ -231,7 +231,7 @@ jobs:
           node_cache: 'false'
 
       - name: Download shard plans
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: playwright-shard-plans
           path: ${{ runner.temp }}/playwright-shard-plans
@@ -314,7 +314,7 @@ jobs:
           node_cache: 'false'
 
       - name: Download shard plans
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: playwright-shard-plans
           path: ${{ runner.temp }}/playwright-shard-plans

@@ -28,3 +28,16 @@ ignore_actions:
     ref: 'v\d+'
   - name: actions/github-script
     ref: 'v\d+'
+
+rules:
+  - ignore: true
+    conditions:
+      - expr: >-
+          ActionName == "Comfy-Org/github-workflows/.github/workflows/cursor-review.yml" &&
+          ActionVersion == "6697609c6635d1ca25dc20dc6e9a2b3a3b12baf9"
+      - expr: >-
+          ActionName == "Comfy-Org/github-workflows/.github/workflows/pr-risk.yml" &&
+          ActionVersion == "ba2e67b68ddbf28c0d3af05a0213b12822a3bf68"
+      - expr: >-
+          ActionName == "Comfy-Org/github-workflows/.github/workflows/telemetry-cost-contract.yml" &&
+          ActionVersion == "7d17ca5e443bd7767ef5bb8e4ceb94c79077056e"
