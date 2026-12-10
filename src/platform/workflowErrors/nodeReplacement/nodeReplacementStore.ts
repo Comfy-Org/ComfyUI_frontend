@@ -177,10 +177,10 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
 
   function isBuiltWith(node: LGraphNode, installed: ComfyNodeDefImpl) {
     const built = nodeDefinition(node)
-    return (
-      built instanceof ComfyNodeDefImpl &&
-      isEqual(slotsOf(built), slotsOf(installed))
-    )
+    if (!built) return false
+    const definition =
+      built instanceof ComfyNodeDefImpl ? built : new ComfyNodeDefImpl(built)
+    return isEqual(slotsOf(definition), slotsOf(installed))
   }
 
   function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {

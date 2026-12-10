@@ -461,7 +461,7 @@ describe('useNodeReplacementStore', () => {
   })
 })
 
-function sliderDef(
+function sliderSpec(
   name: string,
   python_module: string,
   {
@@ -470,8 +470,8 @@ function sliderDef(
     output_is_list = [false],
     output_name = ['FLOAT']
   } = {}
-) {
-  return new ComfyNodeDefImpl({
+): ComfyNodeDefV1 {
+  return {
     name,
     display_name: name,
     description: '',
@@ -482,7 +482,11 @@ function sliderDef(
     output_is_list,
     output_name,
     output_node: false
-  })
+  }
+}
+
+function sliderDef(...args: Parameters<typeof sliderSpec>) {
+  return new ComfyNodeDefImpl(sliderSpec(...args))
 }
 
 type RequiredInputs = NonNullable<ComfyInputsSpec['required']>
@@ -673,22 +677,32 @@ describe('pack swaps', () => {
     }
   )
 
-  it('offers no compatible replacement for a node whose class carries the raw server definition', () => {
-    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-    const store = createPackSwapStore()
-    installPackSwapFixture()
-    const Override = Object.assign(class extends LGraphNode {}, {
-      nodeData: loaderDef(
-        'mxSlider',
-        'custom_nodes.ComfyUI-mxToolkit@0.9.92',
-        {}
-      )
-    })
-    const node = new Override('mxSlider', 'mxSlider')
-    new LGraph().add(node)
+  it.for([
+    {
+      slots: 'the installed slots',
+      output: ['FLOAT'],
+      expected: compatibility
+    },
+    { slots: 'other slots', output: ['INT'], expected: null }
+  ])(
+    'compares the raw server definition a node’s class carries: built with $slots',
+    ({ output, expected }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      const store = createPackSwapStore()
+      installPackSwapFixture()
+      const Override = Object.assign(class extends LGraphNode {}, {
+        nodeData: sliderSpec(
+          'mxSlider',
+          'custom_nodes.ComfyUI-mxToolkit@0.9.92',
+          { output }
+        )
+      })
+      const node = new Override('mxSlider', 'mxSlider')
+      new LGraph().add(node)
 
-    expect(store.getInstalledPackSwap(node)).toBeNull()
-  })
+      expect(store.getInstalledPackSwap(node)).toEqual(expected)
+    }
+  )
 
   it('keeps the offer when a reload refreshes a file list', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
