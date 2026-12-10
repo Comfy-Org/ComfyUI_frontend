@@ -10,6 +10,7 @@ import {
   redrawCanvas,
   widgetState
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
 import { nodeLocalRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 
 export const BLACK: Rgb = [0, 0, 0]
@@ -74,13 +75,9 @@ async function canvasWidgetRect(
     const local = await widgetLocalRect(comfyPage, id, name)
     return local && nodeLocalRect(comfyPage, id, local)
   }
-  const canvas = comfyPage.vueNodes
-    .getNodeLocator(id)
-    .locator(
-      `[data-widget-name="${name}"] [data-testid="legacy-widget-canvas"]`
-    )
-  await expect(canvas).toBeVisible()
-  return (await canvas.boundingBox()) ?? undefined
+  const row = legacyWidgetRow(comfyPage.vueNodes.getNodeLocator(id), name)
+  await expect(row).toBeVisible()
+  return (await row.boundingBox()) ?? undefined
 }
 
 /** Screen rect of the gradient bar: in the editor widget when there is one, else where the pack paints it in onDrawBackground. */

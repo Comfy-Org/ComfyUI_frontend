@@ -11,6 +11,8 @@ import { z } from 'zod'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { decodePngBuffer } from '@e2e/fixtures/helpers/decodedImage'
 import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
+import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
+import { TestIds } from '@e2e/fixtures/selectors'
 import {
   probeEachTarget,
   timed,
@@ -469,69 +471,82 @@ async function measureInPage(
 }
 
 async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
-  return comfyPage.page.evaluate((id) => {
-    const node = window.app!.graph.getNodeById(id)
-    const nodeElement = document.querySelector(
-      `[data-node-id="${CSS.escape(String(id))}"]`
-    )
-    const padding = 400
-    const result: Record<string, number> = {}
-    const errors: string[] = []
-    for (const widget of node?.widgets ?? []) {
-      const draw = widget.draw
-      const strip = nodeElement?.querySelector<HTMLCanvasElement>(
-        `[data-widget-name="${CSS.escape(widget.name)}"] canvas[data-testid="legacy-widget-canvas"]`
+  return comfyPage.page.evaluate(
+    ({ id, testIds }) => {
+      const node = window.app!.graph.getNodeById(id)
+      const nodeElement = document.querySelector(
+        `[data-node-id="${CSS.escape(String(id))}"]`
       )
-      if (typeof draw !== 'function' || !strip || !widget.triggerDraw) continue
-      let drawArgs: Parameters<typeof draw> | undefined
-      widget.draw = function (...args) {
-        drawArgs = args
-        return draw.apply(this, args)
-      }
-      try {
-        widget.triggerDraw()
-      } catch (error) {
-        errors.push(
-          `Widget ${widget.name} redraw unavailable: ${String(error)}`
+      const padding = 400
+      const result: Record<string, number> = {}
+      const errors: string[] = []
+      for (const widget of node?.widgets ?? []) {
+        const draw = widget.draw
+        const row = `[data-widget-name="${CSS.escape(widget.name)}"]`
+        const strip = nodeElement?.querySelector<HTMLCanvasElement>(
+          `${row} canvas[data-testid="${testIds.legacyCanvas}"]`
         )
-        continue
-      } finally {
-        widget.draw = draw
-      }
-      if (!drawArgs) continue
-      const [, owner, width, y, height] = drawArgs
-      const band = strip.height / 2
-      const probe = document.createElement('canvas')
-      probe.width = Math.ceil(width) + padding * 2
-      probe.height = Math.ceil(band) + padding * 2
-      const context = probe.getContext('2d', { willReadFrequently: true })!
-      context.translate(padding, padding + 1 - y)
-      try {
-        draw.call(widget, context, owner, width, y, height)
-      } catch (error) {
-        errors.push(
-          `Widget ${widget.name} clipping unavailable: ${String(error)}`
+        const hitArea = nodeElement?.querySelector<HTMLElement>(
+          `${row} [data-testid="${testIds.legacyHitArea}"]`
         )
-        continue
-      }
-      const pixels = context.getImageData(0, 0, probe.width, probe.height).data
-      const spill = 2
-      const left = padding - spill
-      const right = padding + width + spill
-      const top = padding - spill
-      const bottom = padding + band + spill
-      let outside = 0
-      for (let py = 0; py < probe.height; py++) {
-        const rowInBand = py >= top && py < bottom
-        for (let px = 0; px < probe.width; px++) {
-          if (pixels[(py * probe.width + px) * 4 + 3] < 32) continue
-          if (!rowInBand || px < left || px >= right) outside++
+        if (typeof draw !== 'function' || !strip || !widget.triggerDraw)
+          continue
+        let drawArgs: Parameters<typeof draw> | undefined
+        widget.draw = function (...args) {
+          drawArgs = args
+          return draw.apply(this, args)
         }
+        try {
+          widget.triggerDraw()
+        } catch (error) {
+          errors.push(
+            `Widget ${widget.name} redraw unavailable: ${String(error)}`
+          )
+          continue
+        } finally {
+          widget.draw = draw
+        }
+        if (!drawArgs) continue
+        const [, owner, width, y, height] = drawArgs
+        const band = hitArea ? hitArea.offsetHeight : strip.height / 2
+        const probe = document.createElement('canvas')
+        probe.width = Math.ceil(width) + padding * 2
+        probe.height = Math.ceil(band) + padding * 2
+        const context = probe.getContext('2d', { willReadFrequently: true })!
+        context.translate(padding, padding + 1 - y)
+        try {
+          draw.call(widget, context, owner, width, y, height)
+        } catch (error) {
+          errors.push(
+            `Widget ${widget.name} clipping unavailable: ${String(error)}`
+          )
+          continue
+        }
+        const pixels = context.getImageData(
+          0,
+          0,
+          probe.width,
+          probe.height
+        ).data
+        const spill = 2
+        const left = padding - spill
+        const right = padding + width + spill
+        const top = padding - spill
+        const bottom = padding + band + spill
+        let outside = 0
+        for (let py = 0; py < probe.height; py++) {
+          const rowInBand = py >= top && py < bottom
+          for (let px = 0; px < probe.width; px++) {
+            if (pixels[(py * probe.width + px) * 4 + 3] < 32) continue
+            if (!rowInBand || px < left || px >= right) outside++
+          }
+        }
+        result[widget.name] = outside
       }
-      result[widget.name] = outside
-    }
-    return { pixels: result, errors }
-  }, id)
+      return { pixels: result, errors }
+    },
+    { id, testIds: TestIds.widgets }
+  )
 }
 
 async function setDrawHooksEnabled(
@@ -863,16 +878,8 @@ async function targetRect(
   const match = measure.widgets.find((candidate) => candidate.name === widget)
   if (!match?.visible || !match.rect) return null
   if (!(await surveyUsesVueNodes(comfyPage))) return match.rect
-  const escapedName = await comfyPage.page.evaluate(
-    (name) => CSS.escape(name),
-    widget
-  )
-  const strip = comfyPage.vueNodes
-    .getNodeLocator(id)
-    .locator(
-      `[data-widget-name="${escapedName}"] canvas[data-testid="legacy-widget-canvas"]`
-    )
-  return (await strip.count()) ? await strip.boundingBox() : match.rect
+  const row = legacyWidgetRow(comfyPage.vueNodes.getNodeLocator(id), widget)
+  return (await row.count()) ? await row.boundingBox() : match.rect
 }
 
 const changedKeys = (before: NodeState, after: NodeState) =>

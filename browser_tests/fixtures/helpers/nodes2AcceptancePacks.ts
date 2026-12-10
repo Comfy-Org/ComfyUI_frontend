@@ -14,6 +14,7 @@ import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import packData from '@e2e/fixtures/data/nodes2AcceptancePacks.json' with { type: 'json' }
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
 import { swapForCompatibleReplacement } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 
 export type ClientRect = Bounds
@@ -368,12 +369,13 @@ export async function legacyWidgetPoint(
   y: number
 ) {
   if (comfyPage.isVueNodes) {
-    const canvas = comfyPage.vueNodes
-      .getNodeLocator(nodeId)
-      .locator(`[data-widget-name="${widgetName}"] canvas`)
-    await expect(canvas).toBeVisible()
-    const box = await canvas.boundingBox()
-    if (!box) throw new Error(`Widget ${widgetName} has no canvas box`)
+    const row = legacyWidgetRow(
+      comfyPage.vueNodes.getNodeLocator(nodeId),
+      widgetName
+    )
+    await expect(row).toBeVisible()
+    const box = await row.boundingBox()
+    if (!box) throw new Error(`Widget ${widgetName} has no box`)
     return { x: box.x + x, y: box.y + 1 + y }
   }
   const drawnTop = () =>
