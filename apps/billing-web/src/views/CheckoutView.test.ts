@@ -265,6 +265,43 @@ describe('CheckoutView', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('offers a status recheck when a recovered upgrade times out before checkout observes it', async () => {
+    const fake = await renderCheckout(
+      `${CHECKOUT_PATH}&operation=op_previous`,
+      {
+        preview: { status: 'ok', value: upgradeQuote() },
+        recover: { status: 'error', code: 'REQUEST_FAILED' }
+      }
+    )
+    fake.recover.mockResolvedValueOnce({
+      status: 'ok',
+      value: serverPhasePendingOperation(
+        'awaiting_payment_method',
+        'op_upgrade'
+      )
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+
+    fake.publishOperation(unresolvedOperation('timed_out', 'op_upgrade'))
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    fake.recover.mockResolvedValueOnce({ status: 'ok', value: undefined })
+    await userEvent.click(retry)
+
+    expect(fake.recover).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        operation: { id: 'op_upgrade', kind: 'subscription' }
+      })
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Confirm upgrade' })
+    ).toBeEnabled()
+  })
+
   it('offers support when the declined signup is still pending and cannot be canceled', async () => {
     await renderCheckout(
       CHECKOUT_PATH,

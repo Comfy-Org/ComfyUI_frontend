@@ -297,8 +297,10 @@ export function useSubscriptionPaymentRecovery(
     if (!live() || !exact) return
     const key = cancelKey(workspaceId, id)
     if (exact.status === 'pending' && request !== 'refused') {
-      if (request === 'unanswered' && mayRetryCancellation(exact))
+      if (request === 'unanswered' && mayRetryCancellation(exact)) {
+        latestCancellationRead.set(workspaceId, exact)
         cancelingOperations.set(key, { phase: 'retry' })
+      }
       return
     }
     if ((await refreshAfterCancellation()) && live()) {

@@ -635,6 +635,48 @@ describe('useSubscriptionPaymentRecovery', () => {
     }
   })
 
+  it('shares the verified cancel retry with a billing surface that opened during the POST', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-shared-cancel-retry'
+    })
+    const context = serveRecovery(true)
+    context.statusPaymentRecovery = context.subscriptionPaymentRecovery
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...PENDING_SIGNUP_OPERATION,
+      cancelable: true
+    })
+    let failPost = () => {}
+    vi.mocked(billingApi.cancelBillingOp).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        failPost = () => reject(new Error('request lost'))
+      })
+    )
+    const pricing = effectScope()
+    onTestFinished(() => pricing.stop())
+    const first = pricing.run(() => useSubscriptionPaymentRecovery())!
+    await nextTick()
+
+    vi.useFakeTimers()
+    try {
+      const cancel = first.cancelPayment()
+      const billing = effectScope()
+      onTestFinished(() => billing.stop())
+      const second = billing.run(() =>
+        useSubscriptionPaymentRecovery('status')
+      )!
+      expect(second.isCanceling.value).toBe(true)
+      failPost()
+      await vi.advanceTimersByTimeAsync(1500)
+      await cancel
+      pricing.stop()
+
+      expect(second.canCancel.value).toBe(true)
+      expect(second.recoveryPaymentPage.value.kind).toBe('unavailable')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('allows a safe cancel retry after an ambiguous request without reopening payment', async () => {
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'ws-cancel-retry'

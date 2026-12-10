@@ -196,10 +196,11 @@ function applySignupRecovery(
 
 async function recoverSignup() {
   const uncertainId = uncertainCancellationId.value
+  const recoveryId = awaitingRecoveredOperation.value ?? uncertainId
   const named =
-    uncertainId === undefined
+    recoveryId === undefined
       ? namedSignup.recoverOptions(entry.value)
-      : { operation: { id: uncertainId, kind: 'subscription' as const } }
+      : { operation: { id: recoveryId, kind: 'subscription' as const } }
   if (named.operation !== undefined) namedRecovery.value = 'checking'
   const result = await lifecycle
     .recover(
@@ -683,15 +684,14 @@ const paying = computed(
     (operationHoldsConfirm.value && !succeeded.value)
 )
 
-const showSignupRecovery = computed(
-  () => isNewSubscription.value && !succeeded.value
-)
 const canReplacePayment = computed(
   () =>
     Boolean(replacementOperationId.value) && !collectingNewPaymentMethod.value
 )
 const showCancelPayment = computed(
-  () => paymentCancelable.value || cancelingPayment.value
+  () =>
+    isNewSubscription.value &&
+    (paymentCancelable.value || cancelingPayment.value)
 )
 const canRetryRecovery = computed(
   () =>
@@ -699,6 +699,10 @@ const canRetryRecovery = computed(
     (namedRecovery.value === 'failed' ||
       uncertainCancellationId.value !== undefined ||
       awaitingRecoveredOperation.value !== undefined)
+)
+
+const showSignupRecovery = computed(
+  () => !succeeded.value && (isNewSubscription.value || canRetryRecovery.value)
 )
 
 const heldDecline = computed(
