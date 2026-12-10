@@ -58,7 +58,7 @@ describe('HostTelemetrySink', () => {
       outcome: 'visible'
     })
     expect(captureRunImageOutput).toHaveBeenCalledExactlyOnceWith(
-      'workflow_run_image_output_resolved',
+      'app:workflow_run_image_output_resolved',
       { started_at_unix_ms: 100, duration_ms: 9, outcome: 'visible' }
     )
     expect(capture).not.toHaveBeenCalled()

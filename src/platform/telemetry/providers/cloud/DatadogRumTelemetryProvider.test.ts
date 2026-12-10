@@ -90,12 +90,12 @@ describe('DatadogRumTelemetryProvider', () => {
     })
     expect(addDurationVital).toHaveBeenNthCalledWith(
       1,
-      'workflow_run_image_output_started',
+      'app:workflow_run_image_output_started',
       { startTime: started_at_unix_ms, duration: 1, context }
     )
     expect(addDurationVital).toHaveBeenNthCalledWith(
       2,
-      'workflow_run_image_output_resolved',
+      'app:workflow_run_image_output_resolved',
       {
         startTime: started_at_unix_ms,
         duration: 123,
