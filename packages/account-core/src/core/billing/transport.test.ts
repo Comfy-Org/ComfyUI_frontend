@@ -131,7 +131,7 @@ function jsonResponse(
   })
 }
 
-function stallingFetch(): MockedFunction<typeof fetch> {
+function fetchWhoseBodyStallsUntilAborted(): MockedFunction<typeof fetch> {
   return vi.fn<typeof fetch>(
     async (_input, init) =>
       new Response(
@@ -296,7 +296,7 @@ describe('createSessionBillingTransport', () => {
   )
 
   it('shares one timeout budget across minting, re-minting, and retry', async () => {
-    const fetchImpl = stallingFetch()
+    const fetchImpl = fetchWhoseBodyStallsUntilAborted()
     fetchImpl.mockResolvedValueOnce(jsonResponse(401, {}))
     const { transport } = makeTransport({
       ensureFreshDelayMs: 300,
@@ -600,7 +600,9 @@ describe('createSessionBillingTransport', () => {
   })
 
   it('times out a body that never arrives', async () => {
-    const { transport } = makeTransport({ fetchImpl: stallingFetch() })
+    const { transport } = makeTransport({
+      fetchImpl: fetchWhoseBodyStallsUntilAborted()
+    })
 
     const pending = transport({
       method: 'GET',
@@ -616,7 +618,9 @@ describe('createSessionBillingTransport', () => {
   })
 
   it('cancels a body that never arrives when the caller aborts', async () => {
-    const { transport } = makeTransport({ fetchImpl: stallingFetch() })
+    const { transport } = makeTransport({
+      fetchImpl: fetchWhoseBodyStallsUntilAborted()
+    })
     const caller = new AbortController()
 
     const pending = transport({
@@ -785,7 +789,9 @@ describe('createCredentialedBillingTransport', () => {
   })
 
   it('times out a body that never arrives', async () => {
-    const { transport } = makeTransport({ fetchImpl: stallingFetch() })
+    const { transport } = makeTransport({
+      fetchImpl: fetchWhoseBodyStallsUntilAborted()
+    })
 
     const pending = transport({
       method: 'GET',
@@ -801,7 +807,9 @@ describe('createCredentialedBillingTransport', () => {
   })
 
   it('cancels a body that never arrives when the caller aborts', async () => {
-    const { transport } = makeTransport({ fetchImpl: stallingFetch() })
+    const { transport } = makeTransport({
+      fetchImpl: fetchWhoseBodyStallsUntilAborted()
+    })
     const caller = new AbortController()
 
     const pending = transport({

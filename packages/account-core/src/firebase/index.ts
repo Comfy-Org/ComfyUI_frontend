@@ -253,11 +253,11 @@ export function createFirebaseIdentity(
     const provider = createProvider()
     const signIn = () => signInWithPopup(auth(), provider)
     if (!config.watchPopupSignIn) return signIn()
-    let userAtStart: string | null | undefined = null
+    let restoredUserAtStart: string | null | undefined = null
     void Promise.resolve()
       .then(() => auth().authStateReady())
       .then(() => {
-        userAtStart = auth().currentUser?.uid
+        restoredUserAtStart = auth().currentUser?.uid
       })
       .catch(() => {})
     return new Promise((resolve, reject) => {
@@ -272,7 +272,7 @@ export function createFirebaseIdentity(
         discardLateResult: () =>
           !options?.onResumed ||
           signInsStarted !== started ||
-          auth().currentUser?.uid !== userAtStart ||
+          auth().currentUser?.uid !== restoredUserAtStart ||
           options.keepLateResult?.() === false,
         onResumed: () => options?.onResumed?.(firebaseCall)
       })

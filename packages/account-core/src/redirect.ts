@@ -1,4 +1,4 @@
-function hasControlChar(value: string): boolean {
+function hasUrlStrippedControlChar(value: string): boolean {
   for (let i = 0; i < value.length; i++) {
     if (value.charCodeAt(i) <= 0x1f) return true
   }
@@ -15,7 +15,7 @@ export function safeInternalPath(
     !raw.startsWith('/') ||
     raw.startsWith('//') ||
     raw.startsWith('/\\') ||
-    hasControlChar(raw)
+    hasUrlStrippedControlChar(raw)
   ) {
     return fallback
   }

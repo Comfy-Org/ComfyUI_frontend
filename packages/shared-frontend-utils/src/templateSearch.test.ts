@@ -179,12 +179,15 @@ describe('searchTemplates', () => {
   })
 
   it('matches a CJK term inside an unspaced CJK title', () => {
+    const imageUpscale = '图像放大'
+    const videoInterpolation = '视频补帧'
+    const upscale = '放大'
     const index = buildIndex([
-      buildTemplate({ name: 'zh_upscale', title: '图像放大' }),
-      buildTemplate({ name: 'zh_video', title: '视频补帧' })
+      buildTemplate({ name: 'zh_upscale', title: imageUpscale }),
+      buildTemplate({ name: 'zh_video', title: videoInterpolation })
     ])
-    expect(searchTemplates(index, '放大')).toContain('zh_upscale')
-    expect(searchTemplates(index, '放大')).not.toContain('zh_video')
+    expect(searchTemplates(index, upscale)).toContain('zh_upscale')
+    expect(searchTemplates(index, upscale)).not.toContain('zh_video')
   })
 
   it('matches a single CJK character that ends an unspaced run', () => {

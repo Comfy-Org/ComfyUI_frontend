@@ -1,14 +1,18 @@
-export function getEffectiveBrushSize(size: number, hardness: number): number {
-  const MAX_SCALE = 1.5
-  const scale = 1.0 + (1.0 - hardness) * (MAX_SCALE - 1.0)
-  return size * scale
+export function getEffectiveBrushSize(
+  radius: number,
+  hardness: number
+): number {
+  const SCALE_AT_ZERO_HARDNESS = 1.5
+  const softnessGrowth = (1.0 - hardness) * (SCALE_AT_ZERO_HARDNESS - 1.0)
+  return radius * (1.0 + softnessGrowth)
 }
 
 export function getEffectiveHardness(
-  size: number,
+  radius: number,
   hardness: number,
-  effectiveSize: number
+  effectiveRadius: number
 ): number {
-  if (effectiveSize <= 0) return 0
-  return (size * hardness) / effectiveSize
+  if (effectiveRadius <= 0) return 0
+  const hardCoreRadius = radius * hardness
+  return hardCoreRadius / effectiveRadius
 }

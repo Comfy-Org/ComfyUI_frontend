@@ -13,7 +13,7 @@ export function gapAfterTravel(
   ordered: VisualBox[],
   axis: Axis,
   index: number,
-  travel: number
+  canvasTravel: number
 ): number {
   const gap = evenGap(ordered, axis) ?? 0
   const gapCount = ordered.length - 1
@@ -21,7 +21,7 @@ export function gapAfterTravel(
     start: 1 / (index + 0.5),
     end: -1 / (gapCount - index - 0.5)
   }[fixedEnd(index, gapCount)]
-  return gap + travel * rate
+  return gap + canvasTravel * rate
 }
 
 export function setGap(

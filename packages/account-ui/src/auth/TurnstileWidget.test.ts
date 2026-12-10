@@ -181,7 +181,10 @@ describe('TurnstileWidget', () => {
     render(Host)
     await flush()
     await vi.advanceTimersByTimeAsync(9_000)
-    expect(unavailableUpdates.at(-1)).toBe(true)
+    expect(
+      unavailableUpdates.at(-1),
+      "the load timeout marks the widget unavailable first, so the reset's second chance is a real false transition"
+    ).toBe(true)
 
     widgetRef.value!.reset()
     await flush()

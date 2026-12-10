@@ -289,6 +289,12 @@ interface WebSessionOn {
 
 type CloudAuth = { onSession: WebSessionOn } | { authHeader: AuthHeader | null }
 
+function closeSocketAlreadyTerminatingQuietly(socket: WebSocket) {
+  try {
+    socket.close()
+  } catch {}
+}
+
 function addHeaderEntry(headers: HeadersInit, key: string, value: string) {
   if (Array.isArray(headers)) {
     headers.push([key, value])
@@ -877,7 +883,7 @@ export class ComfyApi extends EventTarget {
     return super.dispatchEvent(event)
   }
 
-  private _pollQueue() {
+  private pollQueueWhenWebSocketsAreUnsupported() {
     setInterval(async () => {
       try {
         const resp = await this.fetchApi('/prompt')
@@ -1002,7 +1008,7 @@ export class ComfyApi extends EventTarget {
       if (this.socket !== socket) return
       socket.close()
       if (!sessionRequests && !isReconnect && !opened) {
-        this._pollQueue()
+        this.pollQueueWhenWebSocketsAreUnsupported()
       }
     })
 
@@ -1253,9 +1259,7 @@ export class ComfyApi extends EventTarget {
     this.lastServerCloseReason = undefined
     this.socket = null
     if (previous && previous.readyState !== WebSocket.CLOSED) {
-      try {
-        previous.close()
-      } catch {}
+      closeSocketAlreadyTerminatingQuietly(previous)
     }
     await this.createSocket()
   }

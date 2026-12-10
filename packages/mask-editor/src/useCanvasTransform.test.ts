@@ -16,6 +16,22 @@ interface IMockContext {
   drawImage: ReturnType<typeof vi.fn>
 }
 
+const RED = [255, 0, 0, 255]
+const GREEN = [0, 255, 0, 255]
+const BLUE = [0, 0, 255, 255]
+const YELLOW = [255, 255, 0, 255]
+
+const createCornerColorPattern = () => {
+  const topLeftTopRightBottomLeftBottomRight = [
+    ...RED,
+    ...GREEN,
+    ...BLUE,
+    ...YELLOW
+  ]
+  const data = new Uint8ClampedArray(topLeftTopRightBottomLeftBottomRight)
+  return { data, width: 2, height: 2 } as ImageData
+}
+
 let mockStore: ReturnType<typeof useMaskEditorStore>
 let mockCanvasHistory: ReturnType<typeof useMaskEditorStore>['canvasHistory']
 
@@ -234,52 +250,16 @@ describe('useCanvasTransform', () => {
       mockMaskCanvas.width = 2
       mockMaskCanvas.height = 2
 
-      const createTestPattern = () => {
-        const data = new Uint8ClampedArray(2 * 2 * 4)
-        data[0] = 255
-        data[1] = 0
-        data[2] = 0
-        data[3] = 255
-        data[4] = 0
-        data[5] = 255
-        data[6] = 0
-        data[7] = 255
-        data[8] = 0
-        data[9] = 0
-        data[10] = 255
-        data[11] = 255
-        data[12] = 255
-        data[13] = 255
-        data[14] = 0
-        data[15] = 255
-        return { data, width: 2, height: 2 } as ImageData
-      }
-
-      mockMaskCtx.getImageData = vi.fn(() => createTestPattern())
+      mockMaskCtx.getImageData = vi.fn(() => createCornerColorPattern())
       const transform = useCanvasTransform()
       await transform.rotateClockwise()
 
       const result = mockMaskCtx.putImageData.mock.calls[0][0] as ImageData
 
-      expect(result.data[0]).toBe(0)
-      expect(result.data[1]).toBe(0)
-      expect(result.data[2]).toBe(255)
-      expect(result.data[3]).toBe(255)
-
-      expect(result.data[4]).toBe(255)
-      expect(result.data[5]).toBe(0)
-      expect(result.data[6]).toBe(0)
-      expect(result.data[7]).toBe(255)
-
-      expect(result.data[8]).toBe(255)
-      expect(result.data[9]).toBe(255)
-      expect(result.data[10]).toBe(0)
-      expect(result.data[11]).toBe(255)
-
-      expect(result.data[12]).toBe(0)
-      expect(result.data[13]).toBe(255)
-      expect(result.data[14]).toBe(0)
-      expect(result.data[15]).toBe(255)
+      expect(
+        Array.from(result.data),
+        'clockwise: TL <- old BL, TR <- old TL, BL <- old BR, BR <- old TR'
+      ).toEqual([...BLUE, ...RED, ...YELLOW, ...GREEN])
     })
   })
 
@@ -303,52 +283,16 @@ describe('useCanvasTransform', () => {
       mockMaskCanvas.width = 2
       mockMaskCanvas.height = 2
 
-      const createTestPattern = () => {
-        const data = new Uint8ClampedArray(2 * 2 * 4)
-        data[0] = 255
-        data[1] = 0
-        data[2] = 0
-        data[3] = 255
-        data[4] = 0
-        data[5] = 255
-        data[6] = 0
-        data[7] = 255
-        data[8] = 0
-        data[9] = 0
-        data[10] = 255
-        data[11] = 255
-        data[12] = 255
-        data[13] = 255
-        data[14] = 0
-        data[15] = 255
-        return { data, width: 2, height: 2 } as ImageData
-      }
-
-      mockMaskCtx.getImageData = vi.fn(() => createTestPattern())
+      mockMaskCtx.getImageData = vi.fn(() => createCornerColorPattern())
       const transform = useCanvasTransform()
       await transform.rotateCounterclockwise()
 
       const result = mockMaskCtx.putImageData.mock.calls[0][0] as ImageData
 
-      expect(result.data[0]).toBe(0)
-      expect(result.data[1]).toBe(255)
-      expect(result.data[2]).toBe(0)
-      expect(result.data[3]).toBe(255)
-
-      expect(result.data[4]).toBe(255)
-      expect(result.data[5]).toBe(255)
-      expect(result.data[6]).toBe(0)
-      expect(result.data[7]).toBe(255)
-
-      expect(result.data[8]).toBe(255)
-      expect(result.data[9]).toBe(0)
-      expect(result.data[10]).toBe(0)
-      expect(result.data[11]).toBe(255)
-
-      expect(result.data[12]).toBe(0)
-      expect(result.data[13]).toBe(0)
-      expect(result.data[14]).toBe(255)
-      expect(result.data[15]).toBe(255)
+      expect(
+        Array.from(result.data),
+        'counterclockwise: TL <- old TR, TR <- old BR, BL <- old TL, BR <- old BL'
+      ).toEqual([...GREEN, ...YELLOW, ...RED, ...BLUE])
     })
 
     it('should produce different result than clockwise rotation', async () => {
@@ -419,37 +363,16 @@ describe('useCanvasTransform', () => {
       mockMaskCanvas.width = 2
       mockMaskCanvas.height = 2
 
-      const createTestPattern = () => {
-        const data = new Uint8ClampedArray(2 * 2 * 4)
-        data[0] = 255
-        data[1] = 0
-        data[2] = 0
-        data[3] = 255
-        data[4] = 0
-        data[5] = 255
-        data[6] = 0
-        data[7] = 255
-        data[8] = 0
-        data[9] = 0
-        data[10] = 255
-        data[11] = 255
-        data[12] = 255
-        data[13] = 255
-        data[14] = 0
-        data[15] = 255
-        return { data, width: 2, height: 2 } as ImageData
-      }
-
-      mockMaskCtx.getImageData = vi.fn(() => createTestPattern())
+      mockMaskCtx.getImageData = vi.fn(() => createCornerColorPattern())
       const transform = useCanvasTransform()
       await transform.mirrorHorizontal()
 
       const result = mockMaskCtx.putImageData.mock.calls[0][0] as ImageData
 
-      expect(result.data[0]).toBe(0)
-      expect(result.data[1]).toBe(255)
-      expect(result.data[4]).toBe(255)
-      expect(result.data[5]).toBe(0)
+      expect(
+        Array.from(result.data.slice(0, 8)),
+        'horizontal flip: TL <- old TR, TR <- old TL'
+      ).toEqual([...GREEN, ...RED])
     })
   })
 
@@ -479,22 +402,7 @@ describe('useCanvasTransform', () => {
       mockMaskCanvas.width = 2
       mockMaskCanvas.height = 2
 
-      const RED = [255, 0, 0, 255]
-      const GREEN = [0, 255, 0, 255]
-      const BLUE = [0, 0, 255, 255]
-      const YELLOW = [255, 255, 0, 255]
-
-      const createTestPattern = () => {
-        const data = new Uint8ClampedArray([
-          ...RED,
-          ...GREEN,
-          ...BLUE,
-          ...YELLOW
-        ])
-        return { data, width: 2, height: 2 } as ImageData
-      }
-
-      mockMaskCtx.getImageData = vi.fn(() => createTestPattern())
+      mockMaskCtx.getImageData = vi.fn(() => createCornerColorPattern())
       const transform = useCanvasTransform()
       await transform.mirrorVertical()
 
@@ -545,13 +453,20 @@ describe('useCanvasTransform', () => {
       mockMaskCanvas.width = 1
       mockMaskCanvas.height = 1
 
+      const alpha = 128
+      const straightRgb = [200, 100, 50]
       const createSemiTransparentImageData = () => {
-        const data = new Uint8ClampedArray(1 * 1 * 4)
-        data[0] = 200
-        data[1] = 100
-        data[2] = 50
-        data[3] = 128
+        const data = new Uint8ClampedArray([...straightRgb, alpha])
         return { data, width: 1, height: 1 } as ImageData
+      }
+      const expectAlphaPremultiplied = (gpuData: ArrayLike<number>) => {
+        straightRgb.forEach((channel, index) => {
+          expect(
+            gpuData[index],
+            'RGB channels are premultiplied: channel * alpha / 255'
+          ).toBeCloseTo((channel * alpha) / 255, 0)
+        })
+        expect(gpuData[3], 'alpha is preserved').toBe(alpha)
       }
 
       mockMaskCtx.getImageData = vi.fn(() => createSemiTransparentImageData())
@@ -562,19 +477,10 @@ describe('useCanvasTransform', () => {
       await transform.rotateClockwise()
 
       expect(mockStore.pendingGPUMaskData).not.toBeNull()
-      const maskData = mockStore.pendingGPUMaskData!
-
-      expect(maskData[0]).toBeCloseTo(100, 0)
-      expect(maskData[1]).toBeCloseTo(50, 0)
-      expect(maskData[2]).toBeCloseTo(25, 0)
-      expect(maskData[3]).toBe(128)
+      expectAlphaPremultiplied(mockStore.pendingGPUMaskData!)
 
       expect(mockStore.pendingGPURgbData).not.toBeNull()
-      const rgbData = mockStore.pendingGPURgbData!
-      expect(rgbData[0]).toBeCloseTo(100, 0)
-      expect(rgbData[1]).toBeCloseTo(50, 0)
-      expect(rgbData[2]).toBeCloseTo(25, 0)
-      expect(rgbData[3]).toBe(128)
+      expectAlphaPremultiplied(mockStore.pendingGPURgbData!)
     })
   })
 })

@@ -153,7 +153,10 @@ describe('SplatModelAdapter', () => {
       expect(bounds).toBeInstanceOf(THREE.Box3)
       expect(splatMeshSpies.getBoundingBox).toHaveBeenCalledWith(false)
       expect(splatMeshSpies.updateWorldMatrix).toHaveBeenCalledWith(true, false)
-      expect(bounds!.min.x).toBeCloseTo(9)
+      expect(
+        bounds!.min.x,
+        'the local [-1, 1] box is translated +10 on X by the world matrix'
+      ).toBeCloseTo(9)
       expect(bounds!.max.x).toBeCloseTo(11)
     })
 
