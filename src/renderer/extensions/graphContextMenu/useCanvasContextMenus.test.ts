@@ -10,7 +10,7 @@ import {
 } from 'vitest'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
-import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
+import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
 import type { getCanvasContextMenuTarget } from '@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import type { CanvasPointerEvent, Reroute } from '@/lib/litegraph/src/litegraph'
@@ -62,7 +62,7 @@ interface StubCanvas {
   selectedItems: Set<unknown>
 }
 
-describe('useGroupContextMenu', () => {
+describe('useCanvasContextMenus', () => {
   const event = fromPartial<CanvasPointerEvent>({ canvasX: 10, canvasY: 20 })
   let group: LGraphGroup
   let stubCanvas: StubCanvas
@@ -74,7 +74,7 @@ describe('useGroupContextMenu', () => {
     graph.add(group)
     mockGetCanvasContextMenuTarget.mockReturnValue({ group })
 
-    useGroupContextMenu()
+    useCanvasContextMenus()
 
     stubCanvas = {
       graph,
@@ -221,11 +221,44 @@ describe('useGroupContextMenu', () => {
     expect(canvas.groupSelectChildren).toBe(false)
   })
 
-  it('falls through to the legacy menu when a node is under the cursor', () => {
-    expect(openMenu(stubCanvas, fromPartial<LGraphNode>({}))).toBe(false)
+  it.for([
+    { place: 'body', at: [150, 250], vueMenu: true },
+    { place: 'input slot', at: 'slot', vueMenu: false }
+  ] as const)(
+    'a right-click on a canvas node $place opens the Vue node menu: $vueMenu',
+    ({ at, vueMenu }) => {
+      LiteGraph.vueNodesMode = false
+      const graph = new LGraph()
+      const canvas = createTestCanvas(
+        graph,
+        createMockCanvasRenderingContext2D()
+      )
+      const node = new LGraphNode('Target')
+      node.addInput('in', 'INT')
+      node.pos = [100, 200]
+      node.size = [200, 100]
+      graph.add(node)
+      const nativeMenu = vi
+        .spyOn(LiteGraph, 'ContextMenu')
+        .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+      const [canvasX, canvasY] = at === 'slot' ? node.getInputPos(0) : at
+      const rightClick = fromPartial<CanvasPointerEvent>({ canvasX, canvasY })
+
+      canvas.processContextMenu(node, rightClick)
+
+      expect(mockShowNodeOptions.mock.calls).toEqual(
+        vueMenu
+          ? [[rightClick, { nodeId: node.id, widgetName: undefined }]]
+          : []
+      )
+      expect(nativeMenu).toHaveBeenCalledTimes(vueMenu ? 0 : 1)
+    }
+  )
+
+  it('leaves node right-clicks out of the group menu hook', () => {
+    expect(openMenu(stubCanvas, new LGraphNode('Body'))).toBe(false)
 
     expect(mockGetCanvasContextMenuTarget).not.toHaveBeenCalled()
-    expect(mockShowNodeOptions).not.toHaveBeenCalled()
   })
 
   it('falls through to the legacy menu in legacy (non-Nodes 2.0) mode', () => {

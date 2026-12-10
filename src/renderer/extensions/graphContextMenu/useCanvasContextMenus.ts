@@ -6,11 +6,8 @@ import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
-function shouldUseLegacyContextMenu(
-  canvas: LGraphCanvas,
-  node: LGraphNode | undefined
-) {
-  return Boolean(node) || !LiteGraph.vueNodesMode || !canvas.graph
+function shouldUseLegacyGroupMenu(canvas: LGraphCanvas) {
+  return !LiteGraph.vueNodesMode || !canvas.graph
 }
 
 function groupUnderBareCursor(canvas: LGraphCanvas, x: number, y: number) {
@@ -22,12 +19,19 @@ function groupUnderBareCursor(canvas: LGraphCanvas, x: number, y: number) {
   return reroute || link || stack ? undefined : group
 }
 
-function openGroupMenu(
-  canvas: LGraphCanvas,
-  node: LGraphNode | undefined,
+function openNodeMenu(
+  _canvas: LGraphCanvas,
+  node: LGraphNode,
   event: CanvasPointerEvent
-): boolean {
-  if (shouldUseLegacyContextMenu(canvas, node)) return false
+) {
+  showNodeOptions(event, {
+    nodeId: node.id,
+    widgetName: node.getWidgetOnPos(event.canvasX, event.canvasY, true)?.name
+  })
+}
+
+function openGroupMenu(canvas: LGraphCanvas, event: CanvasPointerEvent) {
+  if (shouldUseLegacyGroupMenu(canvas)) return false
 
   const group = groupUnderBareCursor(canvas, event.canvasX, event.canvasY)
   if (!group) return false
@@ -51,10 +55,16 @@ function openGroupMenu(
   return true
 }
 
-/**
- * Routes Nodes 2.0 group right-clicks to Vue while nodes, reroutes,
- * background, and legacy mode stay on litegraph.
- */
-export function useGroupContextMenu() {
-  graphMenuHooks.openContextMenu = openGroupMenu
+function openContextMenu(
+  canvas: LGraphCanvas,
+  node: LGraphNode | undefined,
+  event: CanvasPointerEvent
+): boolean {
+  return !node && openGroupMenu(canvas, event)
+}
+
+/** Opens right-clicks on canvas-drawn nodes, and on groups in Nodes 2.0 mode, in the Vue node menu. */
+export function useCanvasContextMenus() {
+  graphMenuHooks.openNodeMenu = openNodeMenu
+  graphMenuHooks.openContextMenu = openContextMenu
 }

@@ -6,6 +6,7 @@ import {
   createTimeoutSignal
 } from '@comfyorg/api-client/abortSignal'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { isCloud } from '@/platform/distribution/types'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
@@ -141,17 +142,27 @@ export const useQueueStore = defineStore('queue', () => {
         const existingByJobId = new Map(
           currentHistory.map((impl) => [impl.jobId, impl])
         )
+        const hasHistoryJobChanged = (
+          existing: TaskItemImpl,
+          job: JobListItem
+        ): boolean => {
+          if (existing.outputsCount !== (job.outputs_count ?? undefined)) {
+            return true
+          }
+          if (
+            existing.previewableOutputsCount !==
+            (job.previewable_outputs_count ?? undefined)
+          ) {
+            return true
+          }
+          if (existing.job.can_cancel !== job.can_cancel) return true
+          if (existing.job.can_delete !== job.can_delete) return true
+          return !isEqual(existing.job.deployment, job.deployment)
+        }
         const nextHistoryTasks = sortedHistory.map((job) => {
           const existing = existingByJobId.get(job.id)
           if (!existing) return new TaskItemImpl(job)
-          if (
-            existing.outputsCount !== (job.outputs_count ?? undefined) ||
-            existing.previewableOutputsCount !==
-              (job.previewable_outputs_count ?? undefined) ||
-            !isEqual(existing.job.deployment, job.deployment)
-          ) {
-            return new TaskItemImpl(job)
-          }
+          if (hasHistoryJobChanged(existing, job)) return new TaskItemImpl(job)
           return existing
         })
         const isHistoryUnchanged =
