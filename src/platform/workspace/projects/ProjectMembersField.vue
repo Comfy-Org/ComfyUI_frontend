@@ -198,8 +198,7 @@ function toggle(candidate: { id: string }) {
 }
 
 function focusPicker() {
-  search.value?.focus()
-  search.value?.close()
+  search.value?.focus({ keepClosed: true })
 }
 
 defineExpose({ focus: focusPicker })

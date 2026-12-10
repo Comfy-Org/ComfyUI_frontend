@@ -124,10 +124,7 @@ async function pickMember(
   query: string,
   name: RegExp
 ) {
-  await user.type(
-    screen.getByRole('combobox', { name: 'projects.members.searchLabel' }),
-    query
-  )
+  await user.type(memberSearch(), query)
   await user.click(await screen.findByRole('option', { name }))
 }
 

@@ -3,7 +3,7 @@
     ref="comboboxRef"
     v-model:open="isOpen"
     :model-value="selectedKeys"
-    :multiple="selectedKeys !== undefined"
+    :multiple
     ignore-filter
     :reset-search-term-on-blur="false"
     :reset-search-term-on-select="false"
@@ -100,7 +100,7 @@
             cn(
               'cursor-pointer rounded-sm px-3 py-2 text-sm outline-none',
               'data-highlighted:bg-accent',
-              selectedKeys && 'flex items-center gap-2'
+              multiple && 'flex items-center gap-2'
             )
           "
           @select.prevent="onSelectSuggestion(suggestion)"
@@ -109,10 +109,13 @@
             {{ suggestionLabel(suggestion) }}
           </slot>
           <ComboboxItemIndicator
-            v-if="selectedKeys"
-            class="ml-auto flex shrink-0"
+            v-if="multiple"
+            class="ml-auto flex shrink-0 items-center justify-center"
           >
-            <i class="icon-[lucide--check]" aria-hidden="true" />
+            <i
+              class="icon-[lucide--check] text-foreground"
+              aria-hidden="true"
+            />
           </ComboboxItemIndicator>
         </ComboboxItem>
       </ComboboxContent>
@@ -188,6 +191,7 @@ const emit = defineEmits<{
 }>()
 
 const sizeConfig = computed(() => searchInputSizeConfig[size])
+const multiple = computed(() => selectedKeys !== undefined)
 
 const modelValue = defineModel<string>({ required: true })
 
@@ -196,19 +200,16 @@ const inputRef = ref<InstanceType<typeof ComboboxInput> | null>(null)
 const isOpen = ref(false)
 const isComposing = ref(false)
 
-function focus() {
+function focus({ keepClosed = false }: { keepClosed?: boolean } = {}) {
   inputRef.value?.$el?.focus()
+  if (keepClosed) isOpen.value = false
 }
 
 function open() {
   isOpen.value = true
 }
 
-function close() {
-  isOpen.value = false
-}
-
-defineExpose({ focus, open, close })
+defineExpose({ focus, open })
 
 function clearSearch() {
   modelValue.value = ''
@@ -233,7 +234,7 @@ function suggestionKey(item: T, index: number): string {
 }
 
 function suggestionValue(item: T, index: number): string {
-  return selectedKeys ? suggestionKey(item, index) : suggestionLabel(item)
+  return multiple.value ? suggestionKey(item, index) : suggestionLabel(item)
 }
 
 function isInputFocused() {
@@ -242,7 +243,7 @@ function isInputFocused() {
 
 function onSelectSuggestion(item: T) {
   if (updateModelOnSelect) modelValue.value = suggestionLabel(item)
-  if (!selectedKeys) isOpen.value = false
+  if (!multiple.value) isOpen.value = false
   emit('select', item)
 }
 
