@@ -1696,13 +1696,25 @@ describe('deployment model options at startup', () => {
     const router = await mountGraphCanvas({}, undefined, {
       initialPath: '/?deployment=standard&template=linked'
     })
+    mocks.clearLinkedTemplateRetry.mockImplementation(async () => {
+      const { query, hash } = router.currentRoute.value
+      const cleared = { ...query }
+      delete cleared.deployment
+      delete cleared.template
+      await router.replace({ query: cleared, hash })
+    })
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
     await router.replace('/')
-    await router.replace('/?deployment=standard&template=linked')
     completeDownload()
+    await vi.advanceTimersByTimeAsync(0)
+    await router.replace('/?deployment=standard&template=linked&unrelated=keep')
     await vi.advanceTimersByTimeAsync(0)
 
     expect(mayActivate).toHaveBeenCalledExactlyOnceWith(false)
+    expect(router.currentRoute.value.query).toEqual({ unrelated: 'keep' })
+    expect(window.history.state).toEqual(
+      expect.objectContaining({ workspaceRunEntryConsumed: true })
+    )
   })
 
   it('cancels the deferred pick when the launch destination changes', async () => {

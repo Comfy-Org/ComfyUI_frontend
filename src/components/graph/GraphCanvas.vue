@@ -622,19 +622,11 @@ const {
   isLinkedTemplateRouteCurrent,
   clearLinkedTemplateRetry
 } = useUrlActionLoaders()
-let startupTemplateAbandoned = false
+let startupTemplateNavigation: 'pending' | 'abandoned' | 'settled' = 'pending'
 if (isCloud) {
-  watch(
-    () => startupRoute.fullPath,
-    () => {
-      if (
-        workspaceRunEntry.hasLinkedTemplateNavigation &&
-        !isStartupTemplateRouteCurrent()
-      )
-        startupTemplateAbandoned = true
-    },
-    { flush: 'sync' }
-  )
+  watch(() => startupRoute.fullPath, updateStartupTemplateNavigation, {
+    flush: 'sync'
+  })
 }
 useCanvasDrop(canvasRef)
 useCanvasDrop(vueNodeDropTarget)
@@ -796,14 +788,44 @@ async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
 
 function isStartupTemplateRouteCurrent() {
   return (
+    startupTemplateNavigation === 'pending' && matchesStartupTemplateRoute()
+  )
+}
+
+function matchesStartupTemplateRoute() {
+  return (
     !disposed &&
-    !startupTemplateAbandoned &&
     !hasNewerWorkflowLink() &&
     isLinkedTemplateRouteCurrent() &&
     ['workflowId', 'template', 'source', 'mode'].every(
       (param) => startupRoute.query[param] === startupTemplateQuery[param]
     )
   )
+}
+
+function updateStartupTemplateNavigation() {
+  if (startupTemplateNavigation === 'abandoned') {
+    if (
+      matchesStartupTemplateRoute() &&
+      startupRoute.query.workspace === startupTemplateQuery.workspace &&
+      startupRoute.query.deployment === startupTemplateQuery.deployment
+    ) {
+      markWorkspaceRunEntryConsumed(window.history)
+      void clearLinkedTemplateRetry()
+    }
+    return
+  }
+  if (
+    !workspaceRunEntry.hasLinkedTemplateNavigation ||
+    startupTemplateNavigation === 'settled' ||
+    matchesStartupTemplateRoute()
+  )
+    return
+
+  startupTemplateNavigation = 'abandoned'
+  retainedTemplateRetry.value = undefined
+  workspaceRunEntry.close()
+  void clearLinkedTemplateRetry()
 }
 
 async function loadStartupTemplate(
@@ -939,9 +961,9 @@ async function loadStartupLinks(
   try {
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
+    if (startupTemplateNavigation === 'abandoned') return sharedStatus
     const reloading = (await runUrlActionLoaders()) === true
-    if (disposed || startupTemplateAbandoned || hasNewerWorkflowLink())
-      return sharedStatus
+    if (disposed || hasNewerWorkflowLink()) return sharedStatus
 
     const canRetry =
       deferTemplateCleanup &&
@@ -954,7 +976,10 @@ async function loadStartupLinks(
 
     if (deferTemplateCleanup && !isStartupTemplateRouteCurrent())
       return sharedStatus
-    if (deferTemplateCleanup) await workflowPersistence.clearTemplateUrlIntent()
+    if (deferTemplateCleanup) {
+      startupTemplateNavigation = 'settled'
+      await workflowPersistence.clearTemplateUrlIntent()
+    }
     attributionStarted = true
     void finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
     return sharedStatus
