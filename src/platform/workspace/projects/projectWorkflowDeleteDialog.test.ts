@@ -1,4 +1,5 @@
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +21,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
@@ -38,7 +40,8 @@ const i18n = createI18n({
 function row(
   id: string,
   name: string,
-  createdBy = 'u-alice'
+  createdBy = 'u-alice',
+  deleteRestorable?: boolean
 ): WorkflowResponse {
   return {
     id,
@@ -47,6 +50,9 @@ function row(
     project_id: 'proj-studio',
     created_at: '2026-01-01T00:00:00Z',
     created_by: createdBy,
+    ...(deleteRestorable !== undefined
+      ? { delete_restorable: deleteRestorable }
+      : {}),
     updated_at: '2026-01-01T00:00:00Z'
   }
 }
@@ -299,5 +305,32 @@ describe('project workflow delete confirmation dialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await deletePromise).toBe(false)
     expect(api.deleteUserData).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
+  })
+
+  it('tracks projects:workflow_deleted using server delete_restorable in a non-default project', async () => {
+    const user = userEvent.setup()
+    mountDialogHost()
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-server-flag', 'server-flag', 'u-alice', true)
+    ])
+
+    const workflowStore = useWorkflowStore()
+    await workflowStore.syncWorkflows()
+    const workflow = workflowStore.persistedWorkflows[0]
+
+    const confirmPromise = useWorkflowService().deleteWorkflow(workflow)
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete workflow?'
+    })
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete workflow' })
+    )
+    expect(await confirmPromise).toBe(true)
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:workflow_deleted',
+      properties: { restorable: true }
+    })
   })
 })

@@ -14,7 +14,10 @@ import {
   reconcileRememberedDraftKeys,
   restoreTemporaryWorkflowsFromDrafts
 } from '@/platform/workflow/persistence/workflowRecovery'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import {
+  confirmUnsavedWorkBeforeSwitch,
+  unsavedWorkflows
+} from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import {
   applyRecoveryMarks,
@@ -25,6 +28,7 @@ import {
   setProjectSwitching
 } from '@/platform/workspace/projects/projectSwitchState'
 import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { trackProjectSwitched } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useApp } from '@/scripts/appInstance'
@@ -384,6 +388,12 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     const to = projectsStore.projects.find(({ id }) => id === projectId)
     if (!from || !to || from.id === to.id) return false
     isSwitching.value = true
+    const switchProps = {
+      to_default: to.is_default,
+      from_default: from.is_default,
+      had_unsaved: unsavedWorkflows().length > 0
+    }
+    let outcomeRecorded = false
     try {
       const discardedDrafts = new Map<string, string>()
       const proceed = await confirmUnsavedWorkBeforeSwitch(projectLabel(to), {
@@ -397,15 +407,28 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
           }
         }
       })
-      if (!proceed) return false
-      return await swapProjectTabs(
+      if (!proceed) {
+        outcomeRecorded = true
+        trackProjectSwitched({ ...switchProps, outcome: 'stayed' })
+        return false
+      }
+      const switched = await swapProjectTabs(
         from.id,
         to.id,
         [...workflowStore.openWorkflows],
         workflowStore.activeWorkflow,
         discardedDrafts
       )
+      outcomeRecorded = true
+      trackProjectSwitched({
+        ...switchProps,
+        outcome: switched ? 'switched' : 'failed'
+      })
+      return switched
     } finally {
+      if (!outcomeRecorded) {
+        trackProjectSwitched({ ...switchProps, outcome: 'failed' })
+      }
       isSwitching.value = false
     }
   }

@@ -5,6 +5,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { trackUnsavedDialogResolved } from '@/platform/workspace/projects/projectsTelemetry'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 
 /** Open workflows with changes a switch reload would leave unsaved. */
@@ -102,6 +103,15 @@ async function askThenSave(
     denyLabel: t(keys.deny),
     confirmLabel: t(keys.confirm)
   })
+  if (kind === 'project') {
+    const choice =
+      confirmed === null
+        ? 'stay'
+        : confirmed
+          ? 'save_and_switch'
+          : 'switch_without_saving'
+    trackUnsavedDialogResolved(choice, workflows.length)
+  }
   if (confirmed === null) return false
   if (!confirmed) {
     prompt.onDiscard?.(workflows)

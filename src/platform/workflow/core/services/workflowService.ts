@@ -29,6 +29,7 @@ import {
   projectWorkflowDraftKey
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackWorkflowDeleted } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
@@ -1211,6 +1212,16 @@ export const useWorkflowService = () => {
     )
   }
 
+  const isProjectWorkflowDeleteRestorable = (
+    workflow: ComfyWorkflow
+  ): boolean => {
+    const deleteRestorable = getProjectWorkflowMeta(
+      workflow.instanceId
+    )?.deleteRestorable
+    if (typeof deleteRestorable === 'boolean') return deleteRestorable
+    return hasDifferentProjectWorkflowCreator(workflow)
+  }
+
   const confirmProjectWorkflowDelete = (
     workflowName: string,
     showRestoreNotice: boolean
@@ -1298,7 +1309,12 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
+    const projectDelete = isProjectWorkflowDelete(workflow)
+    const restorable = projectDelete
+      ? isProjectWorkflowDeleteRestorable(workflow)
+      : false
     const unbookmarked = await workflowStore.deleteWorkflow(workflow)
+    if (projectDelete) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))
     } else if (!silent) {
