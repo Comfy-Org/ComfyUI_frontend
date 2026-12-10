@@ -533,10 +533,10 @@ function swapPack(
   if (saved.title != null) newNode.title = saved.title
   newNode.properties = { ...newNode.properties, ...saved.properties }
   newNode.has_errors = false
+  for (const widget of newNode.widgets ?? []) keepComboEntry(node, widget)
   if (!takePlace(node, newNode, nodeGraph, idx, { updates: [], removals: [] }))
     return false
 
-  for (const widget of newNode.widgets ?? []) keepComboEntry(node, widget)
   try {
     newNode.onAdded?.(nodeGraph)
   } catch (error) {
