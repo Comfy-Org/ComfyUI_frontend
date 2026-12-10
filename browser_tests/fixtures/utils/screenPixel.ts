@@ -1,6 +1,18 @@
 import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 import type { Position } from '@e2e/fixtures/types'
+
+export const magentaPixel = [
+  expect.closeTo(255, -1),
+  expect.closeTo(0, -1),
+  expect.closeTo(255, -1),
+  255
+]
+
+export function isMagenta([red, green, blue]: number[]): boolean {
+  return red > 200 && green < 60 && blue > 200
+}
 
 export async function screenPixelAt(
   page: Page,
