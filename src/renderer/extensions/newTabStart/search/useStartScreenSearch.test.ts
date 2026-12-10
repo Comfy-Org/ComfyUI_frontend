@@ -3,8 +3,8 @@ import { effectScope, nextTick, ref } from 'vue'
 
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
-import type { RecentRow } from './useRecentWorkflows'
-import { useStartScreenSearch } from './useStartScreenSearch'
+import type { RecentRow } from './recentWorkflows'
+import { useStartScreenSearch, useSteadyLoading } from './useStartScreenSearch'
 
 function template(name: string, title: string, extra = {}) {
   return {
@@ -30,18 +30,17 @@ function recent(path: string, editedAt = 0): RecentRow {
   }
 }
 
-function flushPromises(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve))
-}
-
-function setup(recentRows: RecentRow[] = [], canAskAgent = true) {
+function setup({
+  recentRows = ref<RecentRow[]>([]),
+  canAskAgent = true,
+  active = ref(true)
+} = {}) {
   const query = ref('')
-  const scope = effectScope()
-  const search = scope.run(() =>
+  const search = effectScope().run(() =>
     useStartScreenSearch(query, {
-      recentRows: ref(recentRows),
+      recentRows,
       canAskAgent: ref(canAskAgent),
-      active: ref(true)
+      active
     })
   )!
   return { query, search }
@@ -64,19 +63,13 @@ describe('useStartScreenSearch', () => {
   it('still offers recent work and the agent when the template catalog load ends without a catalog', async () => {
     const store = useWorkflowTemplatesStore()
     store.isLoaded = false
-    vi.mocked(store.loadWorkflowTemplates).mockResolvedValue(undefined)
-    const query = ref('')
-    const search = effectScope().run(() =>
-      useStartScreenSearch(query, {
-        recentRows: ref([recent('workflows/street-night.json')]),
-        canAskAgent: ref(true),
-        active: ref(true)
-      })
-    )!
+    const { query, search } = setup({
+      recentRows: ref([recent('workflows/street-night.json')])
+    })
     await vi.waitFor(() =>
       expect(store.loadWorkflowTemplates).toHaveBeenCalled()
     )
-    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve))
 
     query.value = 'street'
     await nextTick()
@@ -92,13 +85,7 @@ describe('useStartScreenSearch', () => {
     const store = useWorkflowTemplatesStore()
     store.isLoaded = false
     const active = ref(false)
-    effectScope().run(() =>
-      useStartScreenSearch(ref(''), {
-        recentRows: ref([]),
-        canAskAgent: ref(true),
-        active
-      })
-    )
+    setup({ active })
 
     expect(store.loadWorkflowTemplates).not.toHaveBeenCalled()
 
@@ -115,8 +102,10 @@ describe('useStartScreenSearch', () => {
     expect(search.results.value.targets).toEqual([])
   })
 
-  it('groups matching recent workflows and templates, with the agent last', async () => {
-    const { query, search } = setup([recent('workflows/street-night.json')])
+  it('groups matching recent workflows and non-app templates with the agent last', async () => {
+    const { query, search } = setup({
+      recentRows: ref([recent('workflows/street-night.json')])
+    })
 
     query.value = 'street'
     await nextTick()
@@ -129,19 +118,10 @@ describe('useStartScreenSearch', () => {
     expect(targets.at(-1)).toEqual({ kind: 'agent' })
   })
 
-  it('leaves apps out of the templates', async () => {
-    const { query, search } = setup()
-
-    query.value = 'street'
-    await nextTick()
-
-    expect(search.results.value.templates.map((t) => t.name)).not.toContain(
-      'street_app'
-    )
-  })
-
-  it('moves one highlight with the keyboard and the pointer, wrapping round', async () => {
-    const { query, search } = setup([recent('workflows/street-night.json')])
+  it('moves one highlight with the keyboard and pointer, wrapping round', async () => {
+    const { query, search } = setup({
+      recentRows: ref([recent('workflows/street-night.json')])
+    })
     query.value = 'street'
     await nextTick()
 
@@ -157,37 +137,69 @@ describe('useStartScreenSearch', () => {
     expect(search.activeTarget.value).toEqual({ kind: 'agent' })
   })
 
-  it('puts the highlight back on the first row when the results change', async () => {
+  it('resets the highlight to the first row when results or query change', async () => {
     const recentRows = ref<RecentRow[]>([])
-    const query = ref('street')
-    const search = effectScope().run(() =>
-      useStartScreenSearch(query, {
-        recentRows,
-        canAskAgent: ref(true),
-        active: ref(true)
-      })
-    )!
+    const { query, search } = setup({ recentRows })
+    query.value = 'street'
     await nextTick()
     search.move(1)
 
     recentRows.value = [recent('workflows/street-night.json')]
     await nextTick()
-
     expect(search.activeTarget.value?.kind).toBe('recent')
-  })
 
-  it('puts the highlight back on the first row when the query changes', async () => {
-    const { query, search } = setup()
-    query.value = 'street'
-    await nextTick()
     search.move(1)
-
     query.value = 'wan'
     await nextTick()
-
     expect(search.activeTarget.value).toMatchObject({
       kind: 'template',
       template: { name: 'wan_video' }
     })
+  })
+})
+
+describe('useSteadyLoading', () => {
+  function setupSteady(loading: boolean) {
+    vi.useFakeTimers()
+    const isLoading = ref(loading)
+    const scope = effectScope()
+    const shown = scope.run(() =>
+      useSteadyLoading(isLoading, { delayMs: 150, minVisibleMs: 200 })
+    )!
+    return { isLoading, shown, stop: () => scope.stop() }
+  }
+
+  it('skips quick loads, shows loads past the delay, and holds them for minVisibleMs', async () => {
+    const quick = setupSteady(true)
+    await vi.advanceTimersByTimeAsync(100)
+    quick.isLoading.value = false
+    await vi.advanceTimersByTimeAsync(500)
+    expect(quick.shown.value).toBe(false)
+
+    const slow = setupSteady(true)
+    await vi.advanceTimersByTimeAsync(149)
+    expect(slow.shown.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(slow.shown.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(10)
+    slow.isLoading.value = false
+    await nextTick()
+    expect(slow.shown.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(189)
+    expect(slow.shown.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(slow.shown.value).toBe(false)
+  })
+
+  it('leaves no timer behind when its scope ends mid-delay', async () => {
+    const { shown, stop } = setupSteady(true)
+
+    stop()
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(shown.value).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

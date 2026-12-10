@@ -135,23 +135,17 @@ import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentP
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
-import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
-import { isTemplateVisibleForDistributions } from '@/platform/workflow/templates/composables/useTemplateFiltering'
-import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
-import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 import StartScreenChips from './StartScreenChips.vue'
 import StartScreenRecentList from './StartScreenRecentList.vue'
 import StartScreenResultRow from './StartScreenResultRow.vue'
 import StartScreenResults from './StartScreenResults.vue'
 import StartScreenSearchBox from './StartScreenSearchBox.vue'
-import { resultsAnnouncement } from './search/resultsAnnouncement'
+import type { RecentRow } from './search/recentWorkflows'
+import { useRecentWorkflows } from './search/recentWorkflows'
 import type { StartScreenTarget } from './search/startScreenResults'
-import { sameTarget } from './search/startScreenResults'
+import { resultsAnnouncement, sameTarget } from './search/startScreenResults'
 import { resultOptionId } from './startScreenIds'
-import type { RecentRow } from './search/useRecentWorkflows'
-import { useRecentWorkflows } from './search/useRecentWorkflows'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
 import { isPlainEscape, startScreenEscape } from './startScreenEscape'
 import { releaseLeavingScreen, startScreenExitClasses } from './startScreenExit'
@@ -174,12 +168,9 @@ import { useStartScreenComposerDraft } from './useStartScreenComposerDraft'
 import { useStartScreenTracking } from './useStartScreenTracking'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
 
-const POPULAR_ROWS = 15
-
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
 const workflowStore = useWorkflowStore()
-const templatesStore = useWorkflowTemplatesStore()
 const { visible } = useStartScreenVisibility()
 useBlockCanvasWheel(visible, () => canvasStore.canvas?.canvas)
 const {
@@ -211,26 +202,7 @@ watch(
 )
 
 const { rows: recentRows, loaded: recentsLoaded } = useRecentWorkflows()
-const systemStatsStore = useSystemStatsStore()
-const popular = computed(() => {
-  const distributions = templateDistributions(
-    () => systemStatsStore.systemStats?.system.os
-  )
-  const opens = (template: TemplateInfo) =>
-    !template.isApp &&
-    isTemplateVisibleForDistributions(template, distributions)
-  return resolveCuratedTemplates(
-    {
-      getTemplateByName: (name) => {
-        const template = templatesStore.getTemplateByName(name)
-        return template && opens(template) ? template : undefined
-      },
-      enhancedTemplates: templatesStore.enhancedTemplates.filter(opens)
-    },
-    POPULAR_ROWS
-  )
-})
-const { results, isPending, isShown, activeTarget, move, highlight } =
+const { popular, results, isPending, isShown, activeTarget, move, highlight } =
   useStartScreenSearch(query, { recentRows, canAskAgent, active: visible })
 const activeOptionId = computed(() => {
   const index = results.value.targets.findIndex((target) =>

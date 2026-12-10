@@ -79,13 +79,3 @@ export function templateResultDetailParts(
     parts.push({ kind: 'partner', text: t('newTabStart.partner') })
   return parts
 }
-
-/** A template result's second line as one string. */
-export function templateResultDetails(
-  template: TemplateInfo,
-  options: FormatOptions & { downloadBytes?: number }
-): string {
-  return templateResultDetailParts(template, options)
-    .map((part) => part.text)
-    .join(' · ')
-}

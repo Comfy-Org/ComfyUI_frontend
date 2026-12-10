@@ -76,9 +76,8 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import StartScreenResultRow from './StartScreenResultRow.vue'
 import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
-import { recentLabel } from './recentLabel'
-import { workflowFolder } from './search/recentWorkflows'
-import type { RecentRow } from './search/useRecentWorkflows'
+import type { RecentRow } from './search/recentWorkflows'
+import { recentLabel, workflowFolder } from './search/recentWorkflows'
 import { SECTION_LABEL, START_SCREEN_INTERACTIVE } from './startScreenStyles'
 
 const RECENT_ROWS = 15

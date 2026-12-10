@@ -1,3 +1,9 @@
+import { computed, onMounted, ref } from 'vue'
+
+import { i18n, t } from '@/i18n'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
@@ -13,6 +19,8 @@ export interface RecentWorkflowRow<W = unknown> {
   unsaved: boolean
   workflow: W
 }
+
+export type RecentRow = RecentWorkflowRow<ComfyWorkflow>
 
 /** Most recently edited first. */
 export function byLastEdit<T extends { editedAt: number }>(
@@ -70,4 +78,58 @@ export function formatEditedAgo(
     return relative.format(-Math.floor(elapsed / MINUTE), 'minute')
   if (elapsed < DAY) return relative.format(-Math.floor(elapsed / HOUR), 'hour')
   return relative.format(-Math.floor(elapsed / DAY), 'day')
+}
+
+/** "Edited 12m ago", "Open · Edited 12m ago", or "Open" for an unsaved open tab. */
+export function recentLabel(row: RecentWorkflowRow): string {
+  const edited = () =>
+    t('newTabStart.editedAgo', {
+      time: formatEditedAgo(row.editedAt, {
+        now: Date.now(),
+        justNow: t('newTabStart.justNow'),
+        locale: i18n.global.locale.value
+      })
+    })
+  if (!row.open) return edited()
+  if (row.unsaved) return t('newTabStart.openInTab')
+  return `${t('newTabStart.openInTab')} · ${edited()}`
+}
+
+/** Saved workflows and unsaved open tabs, newest edit first, without the active tab. */
+export function useRecentWorkflows() {
+  const workflowStore = useWorkflowStore()
+
+  const loaded = ref(false)
+  onMounted(async () => {
+    try {
+      await workflowStore.loadWorkflows()
+    } finally {
+      loaded.value = true
+    }
+  })
+
+  const rows = computed<RecentRow[]>(() => {
+    const active = workflowStore.activeWorkflow
+    const open = workflowStore.openWorkflows.filter((tab) => tab !== active)
+    const openPaths = new Set(open.map((tab) => tab.path))
+    const all = [
+      ...workflowStore.persistedWorkflows.filter(
+        (w) => w.path !== active?.path
+      ),
+      ...open.filter((tab) => tab.isTemporary)
+    ]
+    return byLastEdit(
+      all.map((workflow) => ({
+        key: workflow.path,
+        name: workflow.filename,
+        path: workflow.path,
+        editedAt: workflow.lastModified,
+        open: openPaths.has(workflow.path),
+        unsaved: workflow.isTemporary,
+        workflow
+      }))
+    )
+  })
+
+  return { rows, loaded }
 }

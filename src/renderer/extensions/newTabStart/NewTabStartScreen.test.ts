@@ -48,15 +48,18 @@ vi.mock(import('./useStartScreenArea'), () => ({
     computed(() => ({ top: '0px', left: '0px', width: '0px', height: '0px' }))
 }))
 
-vi.mock(import('./search/useRecentWorkflows'), () => ({
+vi.mock(import('./search/recentWorkflows'), () => ({
   useRecentWorkflows: () => ({
     rows: computed(() => []),
     loaded: ref(true)
-  })
+  }),
+  recentLabel: () => '',
+  workflowFolder: () => undefined
 }))
 
 vi.mock(import('./search/useStartScreenSearch'), () => ({
   useStartScreenSearch: () => ({
+    popular: computed(() => []),
     results: computed(() => ({ recent: [], templates: [], targets: [] })),
     isPending: ref(false),
     isShown: computed(() => false),

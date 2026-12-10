@@ -8,7 +8,7 @@ import { i18n } from '@/i18n'
 import StartScreenResults from './StartScreenResults.vue'
 import type { StartScreenTarget } from './search/startScreenResults'
 import { groupStartScreenResults } from './search/startScreenResults'
-import type { RecentRow } from './search/useRecentWorkflows'
+import type { RecentRow } from './search/recentWorkflows'
 
 function template(
   name: string,

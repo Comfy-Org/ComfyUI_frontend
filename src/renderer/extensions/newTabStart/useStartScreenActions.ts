@@ -24,7 +24,7 @@ import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentP
 import { hasAgentPromptDraftContent } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-import type { RecentRow } from './search/useRecentWorkflows'
+import type { RecentRow } from './search/recentWorkflows'
 import {
   fitWhenSidePanelReturns,
   holdSidePanelWhileLoading

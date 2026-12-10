@@ -1,17 +1,19 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import {
   createTemplateSearchIndex,
   searchTemplates
 } from '@comfyorg/shared-frontend-utils/templateSearch'
 import { isTemplateVisibleForDistributions } from '@/platform/workflow/templates/composables/useTemplateFiltering'
-import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
+import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 import { matchRecentWorkflows } from './recentWorkflows'
-import type { RecentRow } from './useRecentWorkflows'
+import type { RecentRow } from './recentWorkflows'
 import type { StartScreenTarget } from './startScreenResults'
 import {
   NO_RESULTS,
@@ -19,10 +21,46 @@ import {
   groupStartScreenResults,
   sameTarget
 } from './startScreenResults'
-import { useSteadyLoading } from './useSteadyLoading'
 
 const LOADING_DELAY_MS = 150
 const LOADING_MIN_VISIBLE_MS = 200
+const POPULAR_ROWS = 15
+
+/** A loading flag that skips quick loads and, once shown, stays up long enough not to flash. */
+export function useSteadyLoading(
+  isLoading: Readonly<Ref<boolean>>,
+  { delayMs, minVisibleMs }: { delayMs: number; minVisibleMs: number }
+): Readonly<Ref<boolean>> {
+  const shown = ref(false)
+  let shownAt = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  function schedule(callback: () => void, ms: number): void {
+    clearTimeout(timer)
+    timer = setTimeout(callback, ms)
+  }
+
+  watch(
+    isLoading,
+    (loading) => {
+      if (loading) {
+        if (shown.value) return clearTimeout(timer)
+        schedule(() => {
+          shown.value = true
+          shownAt = Date.now()
+        }, delayMs)
+        return
+      }
+      if (!shown.value) return clearTimeout(timer)
+      const remaining = minVisibleMs - (Date.now() - shownAt)
+      schedule(() => (shown.value = false), Math.max(remaining, 0))
+    },
+    { immediate: true }
+  )
+  onScopeDispose(() => clearTimeout(timer))
+
+  return shown
+}
 
 /** One query over the templates index and the Workflows sidebar's path match, grouped. */
 export function useStartScreenSearch(
@@ -55,30 +93,48 @@ export function useStartScreenSearch(
   )
 
   const trimmed = computed(() => query.value.trim())
-  const isCatalogLoading = isFetchingCatalog
-  const isPending = useSteadyLoading(isCatalogLoading, {
+  const isPending = useSteadyLoading(isFetchingCatalog, {
     delayMs: LOADING_DELAY_MS,
     minVisibleMs: LOADING_MIN_VISIBLE_MS
   })
   const isShown = computed(
-    () => trimmed.value !== '' && (isPending.value || !isCatalogLoading.value)
+    () => trimmed.value !== '' && (isPending.value || !isFetchingCatalog.value)
   )
 
-  const searchIndex = computed(() => {
+  const openable = computed(() => {
     const distributions = templateDistributions(
       () => systemStatsStore.systemStats?.system.os
     )
-    return createTemplateSearchIndex(
-      templatesStore.enhancedTemplates.filter(
-        (template) =>
-          !template.isApp &&
-          isTemplateVisibleForDistributions(template, distributions)
-      )
-    )
+    const canOpen = (template: TemplateInfo) =>
+      !template.isApp &&
+      isTemplateVisibleForDistributions(template, distributions)
+    return {
+      canOpen,
+      templates: templatesStore.enhancedTemplates.filter(canOpen)
+    }
   })
 
+  const popular = computed(() =>
+    resolveCuratedTemplates(
+      {
+        getTemplateByName: (name) => {
+          const template = templatesStore.getTemplateByName(name)
+          return template && openable.value.canOpen(template)
+            ? template
+            : undefined
+        },
+        enhancedTemplates: openable.value.templates
+      },
+      POPULAR_ROWS
+    )
+  )
+
+  const searchIndex = computed(() =>
+    createTemplateSearchIndex(openable.value.templates)
+  )
+
   const results = computed(() => {
-    if (!trimmed.value || isCatalogLoading.value) return NO_RESULTS
+    if (!trimmed.value || isFetchingCatalog.value) return NO_RESULTS
     return groupStartScreenResults({
       recent: matchRecentWorkflows(
         recentRows.value,
@@ -111,5 +167,13 @@ export function useStartScreenSearch(
     if (index >= 0) activeIndex.value = index
   }
 
-  return { results, isPending, isShown, activeTarget, move, highlight }
+  return {
+    popular,
+    results,
+    isPending,
+    isShown,
+    activeTarget,
+    move,
+    highlight
+  }
 }

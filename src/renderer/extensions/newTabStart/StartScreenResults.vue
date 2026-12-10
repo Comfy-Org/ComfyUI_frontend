@@ -124,7 +124,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import StartScreenResultRow from './StartScreenResultRow.vue'
 import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
-import { recentLabel } from './recentLabel'
+import { recentLabel } from './search/recentWorkflows'
 import type {
   StartScreenResults,
   StartScreenTarget

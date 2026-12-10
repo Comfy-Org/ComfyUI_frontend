@@ -1,6 +1,6 @@
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
-import type { RecentRow } from './useRecentWorkflows'
+import type { RecentRow } from './recentWorkflows'
 
 const RESULT_ROWS = 5
 /** Recent never takes more than this many of the rows. */
@@ -41,10 +41,9 @@ export function groupStartScreenResults({
     templates: templateRows,
     targets: [
       ...recentRows.map((row): StartScreenTarget => ({ kind: 'recent', row })),
-      ...templateRows.map((template): StartScreenTarget => ({
-        kind: 'template',
-        template
-      })),
+      ...templateRows.map(
+        (template): StartScreenTarget => ({ kind: 'template', template })
+      ),
       ...(canAskAgent ? [{ kind: 'agent' } as const] : [])
     ]
   }
@@ -59,4 +58,26 @@ export function sameTarget(
     return a.template.name === b.template.name
   if (a.kind === 'recent' && b.kind === 'recent') return a.row.key === b.row.key
   return true
+}
+
+type Translate = (
+  key: string,
+  values?: Record<string, number>,
+  plural?: number
+) => string
+
+/** Screen-reader summary for the open results menu. */
+export function resultsAnnouncement(
+  results: StartScreenResults,
+  t: Translate
+): string {
+  const count = results.recent.length + results.templates.length
+  const canAskAgent = results.targets.some(({ kind }) => kind === 'agent')
+  if (canAskAgent)
+    return count
+      ? t('newTabStart.resultCountOrAskAgent', { count }, count)
+      : t('newTabStart.noMatchesAskAgent')
+  return count
+    ? t('newTabStart.resultCount', { count }, count)
+    : t('newTabStart.noMatches')
 }
