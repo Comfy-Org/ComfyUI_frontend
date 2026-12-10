@@ -16,6 +16,7 @@ import { useUserStore } from '@/platform/localUsers/userStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 
+import { rememberWorkspaceLaunch } from '@/platform/workspace/utils/workspaceReturn'
 import SideToolbar from './SideToolbar.vue'
 vi.mock(import('firebase/auth'))
 
@@ -53,7 +54,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: { sideToolbar: { backToWorkspace: 'Back to Workspace' } } }
 })
 
 type SideToolbarProps = ComponentProps<typeof SideToolbar>
@@ -116,6 +117,28 @@ describe('SideToolbar', () => {
     Object.assign(useUserStore(), { isMultiUserServer: false })
     useSidebarTabStore().sidebarTabs = [assetsTab, workflowsTab]
     useSidebarTabStore().activeSidebarTabId = null
+  })
+
+  it('shows Back to Workspace as a same-tab link only after a Cloud handoff', () => {
+    vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', 'https://workspace.example.com')
+    sessionStorage.clear()
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+      sessionStorage.clear()
+    })
+
+    distribution.isCloud = true
+    const direct = renderToolbar()
+    expect(
+      screen.queryByRole('link', { name: 'Back to Workspace' })
+    ).not.toBeInTheDocument()
+    direct.unmount()
+
+    rememberWorkspaceLaunch()
+    renderToolbar()
+    const link = screen.getByRole('link', { name: 'Back to Workspace' })
+    expect(link).toHaveAttribute('href', 'https://workspace.example.com/')
+    expect(link).not.toHaveAttribute('target')
   })
 
   it('renders only the tabs listed in visibleTabIds', () => {

@@ -4,6 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { workspaceReturnHref } from '@/platform/workspace/utils/workspaceReturn'
 
 import {
   cancelWorkspaceSignInHandoff,
@@ -78,11 +79,30 @@ const codeReply: Reply = {
 
 describe('workspace sign-in handoff', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     resolveWorkspaceAccountChoice()
     vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', WORKSPACE_ORIGIN)
     vi.mocked(useAuthStore().loginWithCustomToken).mockResolvedValue(
       fromPartial({ user: { uid: 'uid-b' } })
     )
+  })
+
+  it('offers a return to the active workspace after a marked editor launch and reload', () => {
+    openFromWorkspace('/?workspace=ws-1&deployment=dep-1&workspace_sign_in=1')
+    openFromWorkspace('/')
+
+    const href = workspaceReturnHref('ws-2')
+    expect(href).not.toBeNull()
+    const url = new URL(href!)
+    expect(url.origin).toBe(WORKSPACE_ORIGIN)
+    expect(url.pathname).toBe('/')
+    expect(url.searchParams.get('workspace')).toBe('ws-2')
+    expect(url.searchParams.has('deployment')).toBe(false)
+  })
+
+  it('omits the return link on a direct editor visit', () => {
+    openFromWorkspace('/?workspace=ws-1')
+    expect(workspaceReturnHref('ws-1')).toBeNull()
   })
 
   it('keeps account choice for a marked launch when the Cloud build disables redemption', async () => {

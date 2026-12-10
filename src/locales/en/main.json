@@ -1013,6 +1013,7 @@
     "box": "Box"
   },
   "sideToolbar": {
+    "backToWorkspace": "Back to Workspace",
     "sidebar": "Sidebar",
     "closeSidebar": "Close sidebar",
     "themeToggle": "Toggle Theme",

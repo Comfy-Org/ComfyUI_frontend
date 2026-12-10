@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
 import { api } from '@/scripts/api'
+import { rememberWorkspaceLaunch } from '@/platform/workspace/utils/workspaceReturn'
 import { clearInteractiveSignIn } from '@/platform/auth/session/interactiveSignInMarker'
 import { isSsoSession } from '@/platform/auth/session/ssoReentryStorage'
 
@@ -145,6 +146,7 @@ export function captureSignInHandoff(): void {
   const url = new URL(globalThis.location.href)
   const markedLaunch = url.searchParams.has(START_PARAM)
   if (markedLaunch) {
+    rememberWorkspaceLaunch()
     url.searchParams.delete(START_PARAM)
     globalThis.history.replaceState(globalThis.history.state, '', url)
   }

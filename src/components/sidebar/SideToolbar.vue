@@ -38,6 +38,13 @@
         :class="groupClasses"
       >
         <ComfyMenuButton />
+        <SidebarIcon
+          v-if="returnHref"
+          :href="returnHref"
+          icon="icon-[lucide--house]"
+          :label="t('sideToolbar.backToWorkspace')"
+          :is-small
+        />
         <SidebarExtensionTabButton
           v-for="tab in tabs"
           :key="tab.id"
@@ -110,6 +117,9 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { workspaceReturnHref } from '@/platform/workspace/utils/workspaceReturn'
+import SidebarIcon from './SidebarIcon.vue'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -136,6 +146,13 @@ const NightlySurveyController =
     : undefined
 
 const { t } = useI18n()
+const workspaceIdentity = isCloud ? useWorkspaceIdentity() : null
+const returnHref = computed(() =>
+  workspaceIdentity
+    ? workspaceReturnHref(workspaceIdentity.activeWorkspaceId)
+    : null
+)
+
 const workspaceStore = useWorkspaceStore()
 const settingStore = useSettingStore()
 const userStore = useUserStore()
