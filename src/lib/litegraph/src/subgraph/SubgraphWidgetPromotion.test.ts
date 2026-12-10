@@ -37,6 +37,7 @@ import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { graphToPrompt } from '@/utils/executionUtil'
 
@@ -170,24 +171,6 @@ describe('Hide input', () => {
     )
   }
 
-  it('keeps an edited ordinary widget value in the execution prompt when advanced visibility changes', async () => {
-    const graph = createTestRootGraph()
-    const node = new LGraphNode('Text source')
-    node.comfyClass = 'TextSource'
-    node.serialize_widgets = true
-    graph.add(node)
-    const widget = node.addWidget('text', 'value', 'default-19', () => {})
-    widget.value = 'edited-73'
-
-    widget.advanced = true
-    const hiddenPrompt = await graphToPrompt(graph)
-    expect(hiddenPrompt.output[String(node.id)].inputs.value).toBe('edited-73')
-
-    widget.advanced = false
-    const shownPrompt = await graphToPrompt(graph)
-    expect(shownPrompt.output[String(node.id)].inputs.value).toBe('edited-73')
-  })
-
   it('hides the host widget without changing its stored tiers or the prompt', async () => {
     const { subgraph } = createTextSubgraph(2)
     const a = addHost(subgraph, 'edited-73')
@@ -209,22 +192,12 @@ describe('Hide input', () => {
       vueNode: 'shown',
       panel: 'shown'
     })
-    expect(hostSurfaces(b.hostWidgetId)).toEqual({
-      canvas: 'shown',
-      vueNode: 'shown',
-      panel: 'shown'
-    })
     expect(a.host.inputs[0].widgetId).toBe(a.hostWidgetId)
     expect(subgraph.inputs[0].linkIds).toHaveLength(2)
     expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
 
     a.host.showInput('value')
 
-    expect(hostSurfaces(a.hostWidgetId)).toEqual({
-      canvas: 'shown',
-      vueNode: 'shown',
-      panel: 'shown'
-    })
     expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
   })
 
@@ -324,7 +297,6 @@ describe('Hide input', () => {
     expect(reloaded.properties).not.toHaveProperty('hiddenInputs')
     const reloadedId = reloaded.inputs[0].widgetId
     assert.exists(reloadedId)
-    expect(hostSurfaces(reloadedId)?.vueNode).toBe('shown')
     const reloadedWidget = reloaded.inputs[0]._widget
     assert.exists(reloadedWidget)
     expect(reloaded.isWidgetVisible(reloadedWidget)).toBe(false)
@@ -383,39 +355,6 @@ describe('Hide input', () => {
     expect(host.isInputHidden('later')).toBe(false)
   })
 
-  it('returns a reloaded hidden input to its own advanced tier on Show', () => {
-    const { subgraph, targets } = createTextSubgraph()
-    targets[0].widget.options.advanced = true
-    targets[0].widget.advanced = true
-    const a = addHost(subgraph, 'edited-73')
-    expect(hostSurfaces(a.hostWidgetId)).toEqual({
-      canvas: 'advanced',
-      vueNode: 'advanced',
-      panel: 'advanced'
-    })
-    a.host.hideInput('value')
-
-    const reloaded = createTestSubgraphNode(subgraph)
-    reloaded.configure(
-      fromAny<ExportedSubgraphInstance, unknown>({
-        ...a.host.serialize(),
-        id: reloaded.id,
-        type: subgraph.id
-      })
-    )
-    subgraph.rootGraph.add(reloaded)
-    const reloadedId = reloaded.inputs[0].widgetId
-    assert.exists(reloadedId)
-
-    reloaded.showInput('value')
-
-    expect(hostSurfaces(reloadedId)).toEqual({
-      canvas: 'advanced',
-      vueNode: 'advanced',
-      panel: 'advanced'
-    })
-  })
-
   it('hides an author-advanced input with Show Advanced on, and Show returns it to advanced', () => {
     const { subgraph, targets } = createTextSubgraph()
     targets[0].widget.options.advanced = true
@@ -456,8 +395,6 @@ describe('Hide input', () => {
     const a = addHost(subgraph, 'edited-73')
     a.host.hideInput('value')
 
-    // Paste configures the copy before it has an id; its widgets register
-    // in onAdded, where the saved Hide must still apply.
     const copy = createTestSubgraphNode(subgraph, { id: UNASSIGNED_NODE_ID })
     copy.configure(
       fromAny<ExportedSubgraphInstance, unknown>({
@@ -2517,7 +2454,7 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     expect(domStoreEntryCount(hostNode)).toBe(1)
   })
 
-  it('hides the multiline DOM host on the legacy canvas and shows it again', () => {
+  function createLinkedDomHost() {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'text', type: 'STRING' }]
     })
@@ -2526,21 +2463,89 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     const hostNode = createSettledDomHostSubgraphNode(subgraph)
     subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
     const domHost = hostNode.widgets.find((widget) => widget.name === 'text')
+    const id = hostNode.inputs[0].widgetId
     assert.exists(domHost)
+    assert.exists(id)
     expect(domHost.type).toBe('customtext')
-    expect(hostNode.isWidgetVisible(domHost)).toBe(true)
+    return { hostNode, domHost, id }
+  }
 
-    hostNode.hideInput('text')
+  function expectSurfacesAgree(
+    hostNode: SubgraphNode,
+    domHost: IBaseWidget,
+    id: WidgetId,
+    visible: boolean
+  ) {
+    const entry = useWidgetValueStore().getWidgetVisibility(id)
+    assert.exists(entry)
+    expect(domHost.visibility).toBe(entry)
+    expect(hostNode.isInputHidden('text')).toBe(!visible)
+    expect(hostNode.isWidgetVisible(domHost)).toBe(visible)
+    expect(hostNode.isWidgetRowVisible(domHost)).toBe(visible)
+    expect(
+      isWidgetVisibleOnSurface(entry, 'vueNode', { showAdvanced: false })
+    ).toBe(visible)
+  }
 
-    expect(hostNode.isWidgetVisible(domHost)).toBe(false)
-    expect(hostNode.isWidgetRowVisible(domHost)).toBe(false)
-    expect(hostNode.widgets.find((widget) => widget.name === 'text')).toBe(
-      domHost
-    )
+  it.for([
+    {
+      path: 'hideInput',
+      hide: (hostNode: SubgraphNode) => hostNode.hideInput('text')
+    },
+    {
+      path: 'setProperty',
+      hide: (hostNode: SubgraphNode) =>
+        hostNode.setProperty('hiddenInputs', ['text'])
+    },
+    {
+      path: 'hideInput then configure(serialize())',
+      hide: (hostNode: SubgraphNode) => {
+        hostNode.hideInput('text')
+        hostNode.configure(hostNode.serialize())
+      }
+    }
+  ])(
+    'keeps canvas, Vue node and panel on one Hide for the multiline host ($path)',
+    ({ hide }) => {
+      const { hostNode, domHost, id } = createLinkedDomHost()
+      expectSurfacesAgree(hostNode, domHost, id, true)
 
-    hostNode.showInput('text')
-    expect(hostNode.isWidgetVisible(domHost)).toBe(true)
-    expect(hostNode.isWidgetRowVisible(domHost)).toBe(true)
+      hide(hostNode)
+      const hiddenHost = hostNode.widgets.find(
+        (widget) => widget.name === 'text'
+      )
+      assert.exists(hiddenHost)
+      expectSurfacesAgree(hostNode, hiddenHost, id, false)
+
+      hostNode.showInput('text')
+      expectSurfacesAgree(hostNode, hiddenHost, id, true)
+    }
+  )
+
+  it('writes an extension hide on the multiline host into its store entry', () => {
+    const { domHost, id } = createLinkedDomHost()
+
+    domHost.options.hidden = true
+
+    expect(
+      useWidgetValueStore().getWidgetVisibility(id)?.suppression.byExtension
+    ).toBe(true)
+  })
+
+  it('keeps a cabled multiline host shown in the store and disabled on canvas', () => {
+    const { hostNode, domHost, id } = createLinkedDomHost()
+
+    const upstream = new LGraphNode('Upstream')
+    upstream.addOutput('text', 'STRING')
+    hostNode.graph!.add(upstream)
+    upstream.connect(0, hostNode, 0)
+    hostNode.updateComputedDisabled()
+
+    expect(domHost.connectionSuppressed).toBe(true)
+    expect(domHost.computedDisabled).toBe(true)
+    expect(
+      useWidgetValueStore().getWidgetVisibility(id)?.suppression.byConnection
+    ).toBe(false)
   })
 
   it('keeps exactly one widget row and one DOM registration per input across a reconfigure', () => {

@@ -137,8 +137,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    */
   invalidatePromotedViews(): void {}
 
-  private _pendingHiddenInputNames: ReadonlySet<string> | undefined
-
   private _hostWidgetVisibility(
     name: string
   ): WidgetVisibilityComponent | undefined {
@@ -161,29 +159,11 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
 
   private _setInputHidden(name: string, hidden: boolean): void {
-    const input = this.inputs.find((candidate) => candidate.name === name)
     const visibility = this._hostWidgetVisibility(name)
-    if (!input || !visibility) return
+    if (!visibility) return
     if (visibility.suppression.byUser === hidden) return
     visibility.suppression.byUser = hidden
-    this._syncHostWidgetHide(input)
     this.setDirtyCanvas(true, true)
-  }
-
-  private _clearInputHide(input: INodeInputSlot): void {
-    if (!input.widgetId) return
-    const visibility = useWidgetValueStore().getWidgetVisibility(input.widgetId)
-    if (!visibility?.suppression.byUser) return
-    visibility.suppression.byUser = false
-    this._syncHostWidgetHide(input)
-  }
-
-  private _syncHostWidgetHide(input: INodeInputSlot): void {
-    const hostVisibility = input._widget?.visibility
-    if (!hostVisibility || !input.widgetId) return
-    const visibility = useWidgetValueStore().getWidgetVisibility(input.widgetId)
-    if (!visibility || hostVisibility === visibility) return
-    hostVisibility.suppression.byUser = visibility.suppression.byUser
   }
 
   private _hostWidgetVisibilityFrom(
@@ -206,23 +186,21 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     )
   }
 
-  private _applyPendingHiddenInputs(): void {
-    const pending = this._pendingHiddenInputNames
-    if (!pending || this.id === UNASSIGNED_NODE_ID) return
+  /** Applies and removes `properties.hiddenInputs`; an absent key shows every input. */
+  private _applyHiddenInputsProperty(): void {
+    if (this.id === UNASSIGNED_NODE_ID) return
+    const hidden = this._parseHiddenInputNames(this.properties.hiddenInputs)
+    delete this.properties.hiddenInputs
     for (const input of this.inputs) {
-      if (!input.widgetId) continue
-      this._setInputHidden(input.name, pending.has(input.name))
+      if (input.widgetId)
+        this._setInputHidden(input.name, hidden.has(input.name))
     }
-    this._pendingHiddenInputNames = undefined
   }
 
   override setProperty(name: string, value: TWidgetValue): void {
     if (name !== 'hiddenInputs') return super.setProperty(name, value)
-    const next = this._parseHiddenInputNames(value)
-    for (const input of this.inputs) {
-      if (input.widgetId) this._setInputHidden(input.name, next.has(input.name))
-    }
-    delete this.properties.hiddenInputs
+    this.properties.hiddenInputs = value
+    this._applyHiddenInputsProperty()
   }
 
   private _eventAbortController: AbortController
@@ -307,7 +285,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         const widget = input?._widget ?? e.detail.input._widget
         const id = input?.widgetId
         if (input) {
-          this._clearInputHide(input)
           input._listenerController?.abort()
           this.unbindDynamicInput(input)
         }
@@ -462,7 +439,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         input.shape = this.getSlotShape(subgraphInput, e.detail.input)
         const rewired = input._pendingDemotionToken !== undefined
         input._pendingDemotionToken = undefined
-        if (rewired) this._clearInputHide(input)
+        if (rewired) this.showInput(input.name)
         if (!e.detail.node) return
         if (this.bindDynamicInput(input, e.detail.node, e.detail.input)) return
         if (rewired) this.unbindDynamicInput(input)
@@ -523,7 +500,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (id && !this.inputs.some((i) => i !== input && i.widgetId === id))
       store.removeNodeWidgetOrder(id)
 
-    this._clearInputHide(input)
+    this.showInput(input.name)
     input.pos = undefined
     input.widget = undefined
     input.widgetId = undefined
@@ -638,12 +615,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       )
     )
 
-    this._pendingHiddenInputNames = this._parseHiddenInputNames(
-      info.properties?.hiddenInputs
-    )
     super.configure(info)
-    delete this.properties.hiddenInputs
-    this._applyPendingHiddenInputs()
+    if (info.properties?.hiddenInputs === undefined)
+      delete this.properties.hiddenInputs
+    this._applyHiddenInputsProperty()
     if (!info.widgets_values_named || !LiteGraph.namedValuesRestore)
       this._applyPromotedWidgetValues(info.widgets_values)
   }
@@ -883,11 +858,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (inputWidget) Object.setPrototypeOf(input.widget, inputWidget)
 
     if (this.id === UNASSIGNED_NODE_ID) {
-      // Registering now would key the store under a construction-time id
-      // shared by every not-yet-added SubgraphNode (e.g. a clipboard clone
-      // that gets discarded), letting a later unrelated instance inherit
-      // this value. onAdded() performs the deferred registration once a
-      // real id is assigned.
       input.widgetId = undefined
       return
     }
@@ -934,7 +904,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const hostWidget = this.createPromotedHostWidget(input, id, interiorWidget)
     if (hostWidget) registered.type = hostWidget.type
     input._widget = hostWidget ?? this._projectPromotedWidget(input)
-    this._syncHostWidgetHide(input)
     orderHostWidgetsByInputs(this)
     store.setWidgetRenderFacts(id, {
       renderer: input._widget && widgetRenderer(input._widget)
@@ -988,9 +957,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     for (const input of this.inputs) {
       const previousId = input.widgetId
       if (!previousId) {
-        // Registration deferred by _setWidget while this.id was still
-        // UNASSIGNED_NODE_ID (e.g. widget resolution during construction).
-        // Perform it now that a real id is assigned.
         if (input._subgraphSlot)
           this._resolveInputWidget(input._subgraphSlot, input)
         continue
@@ -1021,7 +987,8 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       }
       input._widget ??= this._projectPromotedWidget(input)
     }
-    this._applyPendingHiddenInputs()
+    if (this.properties.hiddenInputs !== undefined)
+      this._applyHiddenInputsProperty()
   }
 
   /**
@@ -1288,7 +1255,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     }
 
     const hiddenInputs = this.inputs
-      .filter((input) => input.widgetId && this.isInputHidden(input.name))
+      .filter((input) => this.isInputHidden(input.name))
       .map((input) => input.name)
     if (hiddenInputs.length === 0) {
       delete serializedProperties.hiddenInputs
