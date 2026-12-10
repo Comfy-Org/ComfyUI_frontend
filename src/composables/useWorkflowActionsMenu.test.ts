@@ -510,52 +510,94 @@ describe('useWorkflowActionsMenu', () => {
     }
   )
 
-  it('keeps in-place workflow actions visible and hides Save As and Duplicate for a retained workflow after switching to a read-only project', async () => {
-    try {
-      const writableProject = {
-        ...listProjectsByRole.editor.projects[1],
-        id: 'proj-writable',
-        name: 'Writable'
-      }
-      const readOnlyProject = {
-        ...listProjectsByRole.viewer.projects[1],
-        id: 'proj-readonly',
-        name: 'ReadOnly'
-      }
-      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
-        ...listProjectsByRole.editor,
-        projects: [
-          listProjectsByRole.editor.projects[0],
-          writableProject,
-          readOnlyProject
-        ]
-      })
-      const store = useProjectsStore()
-      await store.load()
-      store.select('proj-readonly')
+  it.for([
+    [
+      'unmodified saved workflow from writable project with read-only selected',
+      'proj-writable',
+      'proj-readonly',
+      false,
+      ['rename', 'save', 'delete', 'duplicate'],
+      ['save-as']
+    ],
+    [
+      'modified workflow from writable project with read-only selected',
+      'proj-writable',
+      'proj-readonly',
+      true,
+      ['rename', 'save', 'delete'],
+      ['duplicate', 'save-as']
+    ],
+    [
+      'unmodified saved workflow from read-only project with writable selected',
+      'proj-readonly',
+      'proj-writable',
+      false,
+      ['save-as'],
+      ['rename', 'save', 'delete', 'duplicate']
+    ]
+  ] as const)(
+    'gates retained-workflow actions for %s',
+    async ([
+      ,
+      sourceProjectId,
+      selectedProjectId,
+      isModified,
+      expectedVisible,
+      expectedHidden
+    ]) => {
+      try {
+        const writableProject = {
+          ...listProjectsByRole.editor.projects[1],
+          id: 'proj-writable',
+          name: 'Writable'
+        }
+        const readOnlyProject = {
+          ...listProjectsByRole.viewer.projects[1],
+          id: 'proj-readonly',
+          name: 'ReadOnly'
+        }
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
+          ...listProjectsByRole.editor,
+          projects: [
+            listProjectsByRole.editor.projects[0],
+            writableProject,
+            readOnlyProject
+          ]
+        })
+        const store = useProjectsStore()
+        await store.load()
+        store.select(selectedProjectId)
 
-      if (mockWorkflowStore.activeWorkflow) {
-        setProjectWorkflowMeta(mockWorkflowStore.activeWorkflow.instanceId, {
-          id: 'wf-writable',
-          projectId: 'proj-writable',
+        mockWorkflowStore.activeWorkflow = fromPartial<
+          NonNullable<typeof mockWorkflowStore.activeWorkflow>
+        >({
+          instanceId: 'wf-retained',
+          path: 'retained.json',
+          isPersisted: true,
+          isTemporary: false,
+          isModified
+        })
+        setProjectWorkflowMeta('wf-retained', {
+          id: 'wf-remote',
+          projectId: sourceProjectId,
           latestVersion: 1
         })
-      }
 
-      const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
-      const visibleIds = menuItems.value
-        .filter((item) => !('separator' in item) && item.visible !== false)
-        .map((item) => ('id' in item ? item.id : undefined))
+        const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+        const visibleIds = menuItems.value
+          .filter((item) => !('separator' in item) && item.visible !== false)
+          .map((item) => ('id' in item ? item.id : undefined))
 
-      for (const id of ['rename', 'save', 'delete']) {
-        expect(visibleIds).toContain(id)
+        for (const id of expectedVisible) {
+          expect(visibleIds).toContain(id)
+        }
+        for (const id of expectedHidden) {
+          expect(visibleIds).not.toContain(id)
+        }
+      } finally {
+        clearProjectWorkflowMeta()
+        setSelectedProjectId(undefined)
       }
-      for (const id of ['duplicate', 'save-as']) {
-        expect(visibleIds).not.toContain(id)
-      }
-    } finally {
-      clearProjectWorkflowMeta()
-      setSelectedProjectId(undefined)
     }
-  })
+  )
 })

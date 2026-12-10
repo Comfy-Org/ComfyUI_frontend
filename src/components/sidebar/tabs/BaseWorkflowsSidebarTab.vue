@@ -314,7 +314,7 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
   const duplicate: MenuItem = {
     label: t('g.duplicate'),
     icon: 'icon-[lucide--file-output]',
-    visible: can('project.workflow', 'write_own'),
+    visible: canDuplicateWorkflow(workflow),
     command: () =>
       workflowService.duplicateWorkflow(workflow, { initiator: 'user' })
   }
@@ -332,7 +332,7 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
 }
 
 const projectsStore = useProjectsStore()
-const { can, canWriteWorkflow } = useProjectPermissions()
+const { canWriteWorkflow, canDuplicateWorkflow } = useProjectPermissions()
 const { showCopyToProjectDialog } = useProjectDialogs()
 
 function copyToProjectItem(workflow: ComfyWorkflow): MenuItem | undefined {

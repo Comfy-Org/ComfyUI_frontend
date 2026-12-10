@@ -51,7 +51,8 @@ export function useWorkflowActionsMenu(
   const workflowService = useWorkflowService()
   const bookmarkStore = useWorkflowBookmarkStore()
   const commandStore = useCommandStore()
-  const { can, canWriteWorkflow } = useProjectPermissions()
+  const { can, canWriteWorkflow, canDuplicateWorkflow } =
+    useProjectPermissions()
   const subgraphStore = useSubgraphStore()
   const appModeStore = useAppModeStore()
   const { pruneLinearData } = appModeStore
@@ -129,7 +130,7 @@ export function useWorkflowActionsMenu(
           })
         }
       },
-      visible: isRoot && !isBlueprint && canCreateInSelected
+      visible: isRoot && !isBlueprint && canDuplicateWorkflow(workflow)
     })
 
     addItem({

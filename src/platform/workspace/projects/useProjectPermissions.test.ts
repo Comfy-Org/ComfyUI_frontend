@@ -406,4 +406,101 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       canWriteWorkflow({ instanceId: 'wf-unsaved', isPersisted: false })
     ).toBe(false)
   })
+
+  it('checks canDuplicateWorkflow against the source project for unmodified saved project workflows and the selected project otherwise', async () => {
+    const writableStudio = {
+      ...listProjectsByRole.editor.projects[1],
+      id: 'proj-writable',
+      name: 'Writable'
+    }
+    const readOnlyStudio = {
+      ...listProjectsByRole.viewer.projects[1],
+      id: 'proj-readonly',
+      name: 'ReadOnly'
+    }
+    const response: ListProjectsResponse = {
+      ...listProjectsByRole.editor,
+      projects: [
+        listProjectsByRole.editor.projects[0],
+        writableStudio,
+        readOnlyStudio
+      ]
+    }
+    const store = await loadAndSelect(response, 'proj-readonly')
+    const { canDuplicateWorkflow } = useProjectPermissions()
+
+    setProjectWorkflowMeta('wf-from-writable', {
+      id: 'remote-1',
+      projectId: 'proj-writable',
+      latestVersion: 1
+    })
+    setProjectWorkflowMeta('wf-from-readonly', {
+      id: 'remote-2',
+      projectId: 'proj-readonly',
+      latestVersion: 1
+    })
+
+    expect(
+      canDuplicateWorkflow({
+        instanceId: 'wf-from-writable',
+        isModified: false,
+        isTemporary: false
+      })
+    ).toBe(true)
+    expect(
+      canDuplicateWorkflow({
+        instanceId: 'wf-from-writable',
+        isModified: true,
+        isTemporary: false
+      })
+    ).toBe(false)
+    expect(
+      canDuplicateWorkflow({
+        instanceId: 'wf-from-writable',
+        isModified: false,
+        isTemporary: true
+      })
+    ).toBe(false)
+    expect(
+      canDuplicateWorkflow({
+        instanceId: 'wf-no-meta',
+        isModified: false,
+        isTemporary: false
+      })
+    ).toBe(false)
+
+    store.select('proj-writable')
+
+    expect(
+      canDuplicateWorkflow({
+        instanceId: 'wf-from-readonly',
+        isModified: false,
+        isTemporary: false
+      })
+    ).toBe(false)
+    expect(
+      canDuplicateWorkflow({
+        instanceId: 'wf-from-readonly',
+        isModified: true,
+        isTemporary: false
+      })
+    ).toBe(true)
+  })
+
+  it('returns true for canDuplicateWorkflow when projects are unavailable', async () => {
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('off', 403, 'projects_not_available')
+    )
+    const store = useProjectsStore()
+    await store.load()
+    const { canDuplicateWorkflow } = useProjectPermissions()
+
+    expect(
+      canDuplicateWorkflow({
+        instanceId: 'wf-any',
+        isModified: false,
+        isTemporary: false
+      })
+    ).toBe(true)
+  })
 })

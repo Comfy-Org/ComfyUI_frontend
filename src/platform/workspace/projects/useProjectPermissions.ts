@@ -94,6 +94,21 @@ export function useProjectPermissions() {
     return can('project.workflow', 'write_own')
   }
 
+  function canDuplicateWorkflow(
+    workflow?: {
+      instanceId: string
+      isModified?: boolean
+      isTemporary?: boolean
+    } | null
+  ): boolean {
+    if (!projectsStore.available) return true
+    if (workflow && !workflow.isModified && !workflow.isTemporary) {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (meta) return canIn(meta.projectId, 'project.workflow', 'write_own')
+    }
+    return can('project.workflow', 'write_own')
+  }
+
   function canCancelQueue(): boolean {
     if (!projectsStore.available) return true
     if (can('project.queue', 'write_own')) return true
@@ -112,6 +127,7 @@ export function useProjectPermissions() {
     can,
     canIn,
     canWriteWorkflow,
+    canDuplicateWorkflow,
     canCancelQueue
   }
 }

@@ -14,8 +14,7 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 
 const SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS = new Set([
   'Comfy.NewBlankWorkflow',
-  'Comfy.SaveWorkflowAs',
-  'Comfy.DuplicateWorkflow'
+  'Comfy.SaveWorkflowAs'
 ])
 
 const EXISTING_WORKFLOW_WRITE_COMMANDS = new Set([
@@ -32,7 +31,8 @@ export type AppMenuItem = MenuItem | CommandMenuItem
 export const useMenuItemStore = defineStore('menuItem', () => {
   const commandStore = useCommandStore()
   const workflowStore = useWorkflowStore()
-  const { can, canWriteWorkflow } = useProjectPermissions()
+  const { can, canWriteWorkflow, canDuplicateWorkflow } =
+    useProjectPermissions()
   const menuItems = ref<AppMenuItem[]>([])
 
   const registerMenuGroup = (path: string[], items: AppMenuItem[]) => {
@@ -83,11 +83,14 @@ export const useMenuItemStore = defineStore('menuItem', () => {
       tooltip: command.tooltip,
       commandId: command.id,
       checked: command.active,
-      visible: SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS.has(command.id)
-        ? () => can('project.workflow', 'write_own')
-        : EXISTING_WORKFLOW_WRITE_COMMANDS.has(command.id)
-          ? () => canWriteWorkflow(workflowStore.activeWorkflow)
-          : undefined,
+      visible:
+        command.id === 'Comfy.DuplicateWorkflow'
+          ? () => canDuplicateWorkflow(workflowStore.activeWorkflow)
+          : SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS.has(command.id)
+            ? () => can('project.workflow', 'write_own')
+            : EXISTING_WORKFLOW_WRITE_COMMANDS.has(command.id)
+              ? () => canWriteWorkflow(workflowStore.activeWorkflow)
+              : undefined,
       shortcut: () => command.keybinding?.combo.toString(),
       pressAndHoldInterval:
         command.id === 'Comfy.Canvas.ZoomIn' ||

@@ -96,7 +96,8 @@ export function useCoreCommands(): ComfyCommand[] {
   const telemetry = useTelemetry()
   const { staticUrls, buildDocsUrl } = useExternalLink()
   const settingStore = useSettingStore()
-  const { can, canWriteWorkflow } = useProjectPermissions()
+  const { can, canWriteWorkflow, canDuplicateWorkflow } =
+    useProjectPermissions()
 
   const bottomPanelStore = useBottomPanelStore()
 
@@ -748,7 +749,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.6.15',
       function: async () => {
         const workflow = workflowStore.activeWorkflow
-        if (!workflow || !can('project.workflow', 'write_own')) return
+        if (!workflow || !canDuplicateWorkflow(workflow)) return
         await workflowService.duplicateWorkflow(workflow, {
           initiator: 'user'
         })
