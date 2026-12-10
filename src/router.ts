@@ -409,6 +409,7 @@ function installCloudAuthGuards(router: Router): void {
     preserveLoggedOutShareAuthAttribution(to.query, isLoggedIn)
 
     if (isPublicRoute(to)) {
+      removeShareSnapshot()
       return
     }
 

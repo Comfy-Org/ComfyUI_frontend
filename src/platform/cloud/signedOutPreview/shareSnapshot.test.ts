@@ -166,9 +166,9 @@ describe('the saved copy loader in index.html', () => {
     (script) => script.textContent
   ).find((text) => text.includes('__SHARE_SNAPSHOT__'))
 
-  function runLoader(search: string) {
+  function runLoader(search: string, path = '/') {
     if (!loaderSource) throw new Error('index.html has no saved copy loader')
-    window.history.replaceState({}, '', `/${search}`)
+    window.history.replaceState({}, '', `${path}${search}`)
     onTestFinished(() =>
       document.head
         .querySelectorAll('style[data-share-snapshot-document]')
@@ -245,9 +245,14 @@ describe('the saved copy loader in index.html', () => {
       case: 'for an upper-case share id',
       search: '?share=702E6DA4BCCF&preview=1'
     },
-    { case: 'without a share', search: '?preview=1' }
-  ])('asks for nothing $case', ({ search }) => {
-    runLoader(search)
+    { case: 'without a share', search: '?preview=1' },
+    {
+      case: 'on another page, such as sign-up',
+      search: `?share=${SHARE_ID}&preview=1`,
+      path: '/cloud/signup'
+    }
+  ])('asks for nothing $case', ({ search, path }) => {
+    runLoader(search, path)
 
     expect(fetch).not.toHaveBeenCalled()
     expect(window.__SHARE_SNAPSHOT__).toBeUndefined()

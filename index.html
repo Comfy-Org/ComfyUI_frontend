@@ -161,6 +161,7 @@
       ;(function () {
         var params = new URLSearchParams(location.search)
         var shareId = params.get('share') || ''
+        if (location.pathname !== '/') return
         if (params.get('preview') !== '1') return
         if (!/^[0-9a-f]{12}$/.test(shareId)) return
         var deadline = new AbortController()
