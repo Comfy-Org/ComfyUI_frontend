@@ -29,13 +29,21 @@ export const promptTokenColors: Record<PromptTokenKind, string> = {
   audio: getSlotColor('AUDIO', 'var(--color-jade-400)'),
   subject: 'var(--color-magenta-300)',
   object: getSlotColor('MASK', 'var(--color-ocean-300)'),
-  control: 'var(--muted-foreground)'
+  control: 'var(--muted-foreground)',
+  section: 'var(--foreground)'
+}
+
+export function promptTokenIssueColor(token: PromptToken) {
+  if (!token.issue) return undefined
+  return token.issue === 'openTag' ? 'var(--warning)' : 'var(--destructive)'
 }
 
 export function promptTokenNote(token: PromptToken, format?: string) {
   if (token.issue === 'missingVariable')
     return t('promptComposition.missingVariable')
   if (token.issue === 'unclosed') return t('promptComposition.unclosedTag')
+  if (token.issue === 'openTag')
+    return t('promptComposition.openTag', { name: token.text.slice(1, -1) })
   if (token.issue === 'outOfRange')
     return token.max === undefined
       ? t('promptComposition.countsFromOne', {

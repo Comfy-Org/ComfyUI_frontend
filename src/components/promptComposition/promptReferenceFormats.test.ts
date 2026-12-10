@@ -60,6 +60,22 @@ describe('model reference formats', () => {
       ]
     },
     {
+      name: 'MiniMax H3 marks dialogue tags, warns on open pairs and finds headings',
+      format: 'minimax-h3',
+      text: 'summary: A cup\n  detailed_description : more\nnot summary: x <pause>\n<d>[English] <whisper>hi</whisper> <pause> <i>oh <smacks lips> <shout></d>',
+      expected: [
+        'summary::section',
+        'detailed_description ::section',
+        '<d>:control',
+        '<whisper>:control',
+        '</whisper>:control',
+        '<pause>:control',
+        '<i>:control:openTag',
+        '<smacks lips>:control',
+        '</d>:control'
+      ]
+    },
+    {
       name: 'partner nodes accept any case',
       format: 'partner-at',
       text: '@image2 @Video1 @AUDIO3 email@Image1',

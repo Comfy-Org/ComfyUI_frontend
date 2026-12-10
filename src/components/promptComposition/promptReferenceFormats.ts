@@ -1,3 +1,5 @@
+import { findLastIndex } from '@/utils/arrayUtil'
+
 import { localReferencePattern } from './promptComposition'
 
 export type PromptTokenKind =
@@ -8,11 +10,12 @@ export type PromptTokenKind =
   | 'subject'
   | 'object'
   | 'control'
+  | 'section'
 
 type ReferencePattern = {
   prefix: string
   suffix: string
-  kind: Exclude<PromptTokenKind, 'variable' | 'control'>
+  kind: Exclude<PromptTokenKind, 'variable' | 'control' | 'section'>
   base: 0 | 1
   max?: number
 }
@@ -23,6 +26,7 @@ type ReferenceFormat = {
   references: readonly ReferencePattern[]
   ignoreCase?: boolean
   dialogue?: boolean
+  sections?: readonly string[]
 }
 
 export type PromptToken = {
@@ -30,7 +34,7 @@ export type PromptToken = {
   to: number
   text: string
   kind: PromptTokenKind
-  issue?: 'outOfRange' | 'unclosed' | 'missingVariable'
+  issue?: 'outOfRange' | 'unclosed' | 'openTag' | 'missingVariable'
   variableId?: string
   index?: number
   max?: number
@@ -69,6 +73,14 @@ export const promptReferenceFormats: readonly ReferenceFormat[] = [
     id: 'minimax-h3',
     label: 'MiniMax H3',
     dialogue: true,
+    sections: [
+      'subject_definitions',
+      'summary',
+      'retention_analysis',
+      'detailed_description',
+      'overall_soundscape',
+      'non_diegetic_music'
+    ],
     references: [
       { prefix: '<Picture ', suffix: '>', kind: 'image', base: 1 },
       { prefix: '<Video ', suffix: '>', kind: 'video', base: 1, max: 3 },
@@ -94,6 +106,31 @@ export const promptReferenceFormats: readonly ReferenceFormat[] = [
 ]
 
 const dialogueControls = ['<scenetrans>', '<cutoff>', '<|cutoff|>']
+const dialogueTags = new Set([
+  'pause',
+  'long pause',
+  'breath',
+  'inhale',
+  'exhale',
+  'catches breath',
+  'deep breath',
+  'laughs',
+  'chuckle',
+  'sighs',
+  'uh',
+  'stutter',
+  'gasp',
+  'coughs',
+  'clears throat',
+  'sniff',
+  'pant',
+  'pants',
+  'softer',
+  'mhm',
+  'phew',
+  'smacks lips'
+])
+const pairedDialogueTags = new Set(['i', 'whisper', 'humming'])
 
 export function referenceFormat(id: string | undefined) {
   return promptReferenceFormats.find((format) => format.id === id)
@@ -140,28 +177,77 @@ function formatTokens(text: string, format: ReferenceFormat): PromptToken[] {
   )
 }
 
+type DialogueScan = {
+  tokens: PromptToken[]
+  dialogue?: PromptToken
+  openTags: PromptToken[]
+}
+
+function endDialogue(scan: DialogueScan) {
+  for (const token of scan.openTags) token.issue = 'openTag'
+  scan.openTags = []
+  scan.dialogue = undefined
+}
+
+function toggleDialogue(
+  scan: DialogueScan,
+  token: PromptToken,
+  closing: boolean
+) {
+  const unclosed = closing ? !scan.dialogue && token : scan.dialogue
+  if (unclosed) unclosed.issue = 'unclosed'
+  endDialogue(scan)
+  if (!closing) scan.dialogue = token
+  scan.tokens.push(token)
+}
+
+function addDialogueTag(
+  scan: DialogueScan,
+  token: PromptToken,
+  name: string,
+  closing: boolean
+) {
+  if (!pairedDialogueTags.has(name)) {
+    if (!closing && dialogueTags.has(name)) scan.tokens.push(token)
+    return
+  }
+  const opened = findLastIndex(
+    scan.openTags,
+    ({ text }) => text === `<${name}>`
+  )
+  if (!closing) scan.openTags.push(token)
+  else if (opened >= 0) scan.openTags.splice(opened, 1)
+  scan.tokens.push(token)
+}
+
 function dialogueTokens(text: string): PromptToken[] {
-  const tokens: PromptToken[] = []
-  const tags = /<\/?d>|<scenetrans>|<\|?cutoff\|?>/g
-  let open: PromptToken | undefined
-  for (const match of text.matchAll(tags)) {
+  const scan: DialogueScan = { tokens: [], openTags: [] }
+  for (const match of text.matchAll(
+    /<(\/?)(\|cutoff\||[a-z]+(?: [a-z]+)?)>/g
+  )) {
+    const [tag, slash, name] = match
     const token: PromptToken = {
       from: match.index,
-      to: match.index + match[0].length,
-      text: match[0],
+      to: match.index + tag.length,
+      text: tag,
       kind: 'control'
     }
-    if (match[0] === '<d>') {
-      if (open) open.issue = 'unclosed'
-      open = token
-    } else if (match[0] === '</d>') {
-      if (!open) token.issue = 'unclosed'
-      open = undefined
-    } else if (!dialogueControls.includes(match[0])) continue
-    tokens.push(token)
+    if (name === 'd') toggleDialogue(scan, token, !!slash)
+    else if (dialogueControls.includes(tag)) scan.tokens.push(token)
+    else if (scan.dialogue) addDialogueTag(scan, token, name, !!slash)
   }
-  if (open) open.issue = 'unclosed'
-  return tokens
+  if (scan.dialogue) scan.dialogue.issue = 'unclosed'
+  endDialogue(scan)
+  return scan.tokens
+}
+
+function sectionTokens(text: string, sections: readonly string[]) {
+  const heading = new RegExp(`^[ \\t]*(${sections.join('|')})[ \\t]*:`, 'gm')
+  return [...text.matchAll(heading)].map((match): PromptToken => {
+    const from = match.index + match[0].indexOf(match[1])
+    const to = match.index + match[0].length
+    return { from, to, text: text.slice(from, to), kind: 'section' }
+  })
 }
 
 function localTokens(
@@ -188,7 +274,8 @@ export function promptTokens(
   const candidates = [
     ...localTokens(text, variableIds),
     ...(format ? formatTokens(text, format) : []),
-    ...(format?.dialogue ? dialogueTokens(text) : [])
+    ...(format?.dialogue ? dialogueTokens(text) : []),
+    ...(format?.sections ? sectionTokens(text, format.sections) : [])
   ]
   const kept: PromptToken[] = []
   for (const token of candidates) {

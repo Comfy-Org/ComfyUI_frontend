@@ -8,7 +8,11 @@ import Tag from '@comfyorg/design-system/chip/Tag'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 
 import type { PromptVariableSample } from './promptComposition'
-import { promptTokenColors, promptTokenNote } from './promptEditorUi'
+import {
+  promptTokenColors,
+  promptTokenIssueColor,
+  promptTokenNote
+} from './promptEditorUi'
 import type { PromptToken, PromptTokenKind } from './promptReferenceFormats'
 
 const {
@@ -55,10 +59,10 @@ function toReference(token: PromptToken) {
       token.text,
     issue: token.issue && promptTokenNote(token, formatLabel),
     marker: token.issue
-      ? 'icon-[lucide--circle-alert] size-3.5 text-destructive'
+      ? 'icon-[lucide--circle-alert] size-3.5'
       : 'size-2 shrink-0 rounded-full',
     markerStyle: token.issue
-      ? undefined
+      ? { color: promptTokenIssueColor(token) }
       : { backgroundColor: promptTokenColors[token.kind] },
     activatable: !!token.variableId && !token.issue,
     creatable: token.issue === 'missingVariable'
@@ -66,9 +70,13 @@ function toReference(token: PromptToken) {
 }
 
 const references = computed(() =>
-  sortBy(uniqBy(tokens, (token) => token.text).map(toReference), [
-    (reference) => kindOrder.indexOf(reference.kind)
-  ])
+  sortBy(
+    uniqBy(
+      tokens.filter(({ kind }) => kind !== 'section'),
+      (token) => token.text
+    ).map(toReference),
+    [(reference) => kindOrder.indexOf(reference.kind)]
+  )
 )
 </script>
 

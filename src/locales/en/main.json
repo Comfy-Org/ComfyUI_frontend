@@ -5020,6 +5020,7 @@
     "referenceFormat": "Model reference format",
     "noFormat": "None",
     "unclosedTag": "Unclosed dialogue tag",
+    "openTag": "Close this {name} tag before the dialogue ends",
     "outOfRange": "{format} takes up to {count} {noun}",
     "countsFromOne": "{format} numbers {noun} from 1",
     "referenceNoun": {
@@ -5036,7 +5037,8 @@
       "audio": "Audio reference",
       "subject": "Subject",
       "object": "Layout box",
-      "control": "Control tag"
+      "control": "Dialogue tag",
+      "section": "Prompt section"
     }
   },
   "widgetFileUpload": {

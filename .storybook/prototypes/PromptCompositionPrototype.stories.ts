@@ -24,7 +24,7 @@ export const Default: Story = {}
 export const WithReferences: Story = {
   args: {
     initialText:
-      'Replace the subject in <Video 1> with [[subject]] from <Picture 1>.\nKeep the original camera movement and <Audio 1>.\n<d>[English] Hello there.</d> <Video 4>',
+      'summary: Replace the subject in <Video 1> with [[subject]] from <Picture 1>.\nKeep the original camera movement and <Audio 1>.\n<d>[English] <whisper>Hello there. <pause> Over here.</d> <Video 4>',
     initialReferenceFormat: 'minimax-h3',
     initialVariables: [
       {
