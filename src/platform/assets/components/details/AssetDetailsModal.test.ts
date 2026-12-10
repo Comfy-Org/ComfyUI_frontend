@@ -8,8 +8,12 @@ import { createI18n } from 'vue-i18n'
 
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false,
+  get isCloud() {
+    return distribution.isCloud
+  },
   isDesktop: false,
   isNightly: false
 }))
@@ -17,11 +21,31 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
+  escapeParameter: true,
   messages: {
     en: {
+      sideToolbar: { labels: { generated: 'Generated', imported: 'Imported' } },
       g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
       assetDetails: {
+        assetDetails: 'Asset details',
         controls: 'Controls',
+        createdOn: 'Created {date}',
+        dateCreated: 'Date created',
+        details: 'Details',
+        duration: 'Duration',
+        fileFacts: 'File facts',
+        fps: '{fps} fps',
+        frameRate: 'Frame rate',
+        frames: 'Frames',
+        kind: {
+          audio: 'Audio',
+          file: 'File',
+          image: 'Image',
+          model: '3D model',
+          text: 'Text',
+          video: 'Video'
+        },
+        savedIn: 'Saved in',
         filmstrip: 'Assets in this list',
         fit: 'Fit',
         zoom: 'Zoom',
@@ -31,14 +55,15 @@ const i18n = createI18n({
   }
 })
 
-function asset(name: string): AssetItem {
+function asset(name: string, fields: Partial<AssetItem> = {}): AssetItem {
   return {
     id: name,
     name,
     tags: ['output'],
     preview_url: `/thumb/${name}`,
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z'
+    created_at: '2026-01-01T12:00:00',
+    updated_at: '2026-01-01T12:00:00',
+    ...fields
   }
 }
 
@@ -171,7 +196,9 @@ describe('AssetDetailsModal', () => {
 
   it('keeps stepping after a step leaves the focus outside the dialog', async () => {
     const { onStep, rerender } = await renderModal(image)
-    screen.getByRole('button', { name: 'Close' }).blur()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveFocus()
+    dialog.blur()
     expect(document.body).toHaveFocus()
 
     await rerender({ asset: video, index: assets.indexOf(video) })
@@ -303,5 +330,222 @@ describe('AssetDetailsModal', () => {
     expect(
       screen.queryByRole('button', { name: 'Controls' })
     ).not.toBeInTheDocument()
+  })
+
+  describe('info panel', () => {
+    function info() {
+      return within(screen.getByTestId('asset-details-info'))
+    }
+
+    function facts() {
+      return within(info().getByRole('list', { name: 'File facts' }))
+        .getAllByRole('listitem')
+        .map((fact) => fact.textContent.trim())
+    }
+
+    function rows() {
+      const terms = info().queryAllByRole('term')
+      const values = info().queryAllByRole('definition')
+      return terms.map((term, i) => [term.textContent, values[i].textContent])
+    }
+
+    async function loadImage(naturalWidth: number, naturalHeight: number) {
+      const picture = screen.getByTestId('asset-details-image')
+      Object.defineProperties(picture, {
+        naturalWidth: { value: naturalWidth },
+        naturalHeight: { value: naturalHeight }
+      })
+      await fireEvent.load(picture)
+    }
+
+    it('shows the kind, when it was made and the file facts', async () => {
+      vi.stubEnv('TZ', 'America/Los_Angeles')
+      const open = asset('photo.png', {
+        size: 2048,
+        metadata: { width: 1024, height: 768 }
+      })
+      await renderModal(open, [open])
+
+      expect(
+        info().getByText('Image · Created 1/1/2026, 4:00:00 AM')
+      ).toBeVisible()
+      expect(facts()).toEqual(['PNG', '1024 × 768', '2 KB'])
+      expect(rows()).toEqual([
+        ['Date created', expect.stringMatching(/^1\/1\/2026, 4:00\sAM$/)]
+      ])
+    })
+
+    it.for([
+      {
+        name: 'the loaded image when the record has none',
+        metadata: undefined,
+        expected: '640 × 480'
+      },
+      {
+        name: 'the record even after the image loads at another size',
+        metadata: { width: 1024, height: 768 },
+        expected: '1024 × 768'
+      }
+    ])('reads the size from $name', async ({ metadata, expected }) => {
+      const open = asset('photo.png', { metadata })
+      await renderModal(open, [open])
+
+      await loadImage(640, 480)
+
+      expect(facts()).toEqual(['PNG', expected])
+    })
+
+    it.for([
+      {
+        name: 'duration, frame rate and frame count',
+        metadata: { duration: 63, fps: 23.976, frame_count: 1510 },
+        expectedRows: [
+          ['Duration', '1:03'],
+          ['Frame rate', '23.98 fps'],
+          ['Frames', '1,510']
+        ]
+      },
+      {
+        name: 'hours for a long video',
+        metadata: { duration: 4503.6 },
+        expectedRows: [['Duration', '1:15:04']]
+      }
+    ])('shows $name for a video', async ({ metadata, expectedRows }) => {
+      const open = asset('clip.mp4', { metadata })
+      await renderModal(open, [open])
+
+      expect(rows().slice(1)).toEqual(expectedRows)
+    })
+
+    it('reads the file type after the last folder of a nested name', async () => {
+      const open = asset('renders.v2/final', { size: 0 })
+      await renderModal(open, [open])
+
+      expect(info().queryByRole('list', { name: 'File facts' })).toBeNull()
+    })
+
+    it('leaves out what the asset does not have', async () => {
+      const open = asset('voice.flac', { size: 0 })
+      await renderModal(open, [open])
+
+      expect(facts()).toEqual(['FLAC'])
+      expect(rows()).toHaveLength(1)
+    })
+
+    it('starts the next asset at the top of the details, without the size of the last one', async () => {
+      const first = asset('a.png')
+      const second = asset('b.png')
+      const { rerender } = await renderModal(first, [first, second])
+      const details = info().getByRole('group', { name: 'Details' })
+      details.scrollTop = 120
+      await loadImage(640, 480)
+      expect(facts()).toEqual(['PNG', '640 × 480'])
+
+      await rerender({ asset: second, index: 1 })
+
+      expect(details.scrollTop).toBe(0)
+      expect(facts()).toEqual(['PNG'])
+
+      await loadImage(320, 200)
+
+      expect(facts()).toEqual(['PNG', '320 × 200'])
+    })
+
+    it('leaves out where a Cloud asset is saved', async () => {
+      distribution.isCloud = true
+      onTestFinished(() => {
+        distribution.isCloud = false
+      })
+      const open = asset('a.png', { size: 2048 })
+      await renderModal(open, [open])
+
+      expect(facts()).toEqual(['PNG', '2 KB'])
+      expect(
+        info().queryByRole('region', { name: 'Saved in' })
+      ).not.toBeInTheDocument()
+    })
+
+    it.for([
+      {
+        name: 'generated into the output root',
+        fields: { preview_url: '/view?filename=a.png' },
+        folder: 'output',
+        source: 'Generated'
+      },
+      {
+        name: 'generated into a subfolder',
+        fields: { preview_url: '/view?filename=a.png&subfolder=portraits' },
+        folder: 'output/portraits',
+        source: 'Generated'
+      },
+      {
+        name: 'imported',
+        fields: { tags: ['input'] },
+        folder: 'input',
+        source: 'Imported'
+      },
+      {
+        name: 'imported into a folder known only from its loader path',
+        fields: { tags: ['input'], loader_path: 'portraits/a.png' },
+        folder: 'input/portraits',
+        source: 'Imported'
+      },
+      {
+        name: 'stored by hash in a nested folder',
+        fields: {
+          hash: 'blake3:abc',
+          loader_path: 'renders/day-2/a.png',
+          preview_url: '/api/assets/a/content'
+        },
+        folder: 'output/renders/day-2',
+        source: 'Generated'
+      },
+      {
+        name: 'generated into a folder that differs from its loader path',
+        fields: {
+          loader_path: 'raw/a.png',
+          user_metadata: { subfolder: 'curated' }
+        },
+        folder: 'output/curated',
+        source: 'Generated'
+      },
+      {
+        name: 'generated as a temporary preview',
+        fields: { preview_url: '/view?filename=a.png&type=temp' },
+        folder: 'temp',
+        source: 'Generated'
+      },
+      {
+        name: 'generated as a temporary preview tagged by the assets API',
+        fields: { tags: ['output', 'temp'] },
+        folder: 'temp',
+        source: 'Generated'
+      },
+      {
+        name: 'imported, even when it also carries a temp tag',
+        fields: { tags: ['input', 'temp'] },
+        folder: 'input',
+        source: 'Imported'
+      },
+      {
+        name: 'imported, even when its preview is served from temp',
+        fields: {
+          tags: ['input'],
+          preview_url: '/view?filename=a.png&type=temp'
+        },
+        folder: 'input',
+        source: 'Imported'
+      }
+    ])(
+      'says where an asset $name is saved',
+      async ({ fields, folder, source }) => {
+        const open = asset('a.png', fields)
+        await renderModal(open, [open])
+        const savedIn = within(info().getByRole('region', { name: 'Saved in' }))
+
+        expect(savedIn.getByText(folder)).toBeVisible()
+        expect(savedIn.getByText(source)).toBeVisible()
+      }
+    )
   })
 })
