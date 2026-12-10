@@ -139,7 +139,7 @@ export function bindMultilineTextareaWidget(
 }
 
 /**
- * A promoted textarea shares its host's widget store entry. A cable on the
+ * A promoted textarea shares its host's widget store visibility. A cable on the
  * host input disables the textarea without suppressing it in the store, so the
  * Vue node keeps drawing the disabled textarea.
  */
@@ -209,7 +209,8 @@ export function createPromotedMultilineWidget(
     }
   })
 
-  widget.bindRegisteredState(subgraphNode.id)
+  const visibility = widgetStore.getWidgetVisibility(widgetId)
+  if (visibility) widget.bindVisibility(visibility)
   bindMultilineTextareaWidget(widget, element)
   useDomWidgetStore().registerWidget(widget)
 

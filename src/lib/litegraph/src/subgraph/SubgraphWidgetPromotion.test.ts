@@ -2522,6 +2522,15 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     }
   )
 
+  it('shares only visibility with the store entry, not the label', () => {
+    const { domHost, id } = createLinkedDomHost()
+
+    expect(domHost.visibility).toBe(
+      useWidgetValueStore().getWidgetVisibility(id)
+    )
+    expect(domHost.label).toBeUndefined()
+  })
+
   it('writes an extension hide on the multiline host into its store entry', () => {
     const { domHost, id } = createLinkedDomHost()
 
