@@ -484,21 +484,21 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   /**
    * Records `nodeErrors`, of job `jobId` when given, under `key` and opens
-   * the error overlay when that run is on screen.
+   * the error overlay when that run is on screen. Returns whether it opened
+   * the overlay.
    */
   function surfaceNodeErrors(
     nodeErrors: Record<string, NodeError>,
     key: string | null,
     jobId: string | null = null
-  ) {
+  ): boolean {
     recordNodeErrors(nodeErrors, key, jobId)
-    if (
+    const opensOverlay =
       key === activeRunErrorKey.value &&
       hasNodeError.value &&
       useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
-    ) {
-      showErrorOverlay()
-    }
+    if (opensOverlay) showErrorOverlay()
+    return opensOverlay
   }
 
   function recordExecutionError(

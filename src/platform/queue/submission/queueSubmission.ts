@@ -92,13 +92,12 @@ import {
 import type { FailedVirtualNode } from '@/utils/executionUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
-type BuiltPrompt = Awaited<ReturnType<ComfyApp['graphToPrompt']>>
-
 interface PromptBuild {
   runErrorKey: string | null
   startTime: number
   intent: WorkflowExecutionIntent
   failedVirtualNode?: FailedVirtualNode
+  shownInOverlay: boolean
 }
 
 function queueHookFailure(
@@ -116,12 +115,12 @@ function queueHookFailure(
 }
 
 function recordPromptBuildFailure(build: PromptBuild, error?: unknown) {
-  if (build.failedVirtualNode) {
+  build.shownInOverlay =
+    !!build.failedVirtualNode &&
     useExecutionErrorStore().surfaceNodeErrors(
       queueHookFailure(build.failedVirtualNode, error),
       build.runErrorKey
     )
-  }
   useTelemetry()?.trackExecutionOutcome({
     startTime: build.startTime,
     endTime: performance.now(),
@@ -547,9 +546,10 @@ export class QueueSubmission {
           const promptBuild: PromptBuild = {
             runErrorKey: queuedRunErrorKey,
             startTime,
-            intent: workflowExecutionIntent
+            intent: workflowExecutionIntent,
+            shownInOverlay: false
           }
-          const p = (await this.app
+          const p = await this.app
             .graphToPrompt(queueingGraph, {
               onVirtualNodeFailure(node) {
                 promptBuild.failedVirtualNode = node
@@ -563,8 +563,9 @@ export class QueueSubmission {
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false
               })
+              if (promptBuild.shownInOverlay) return undefined
               throw error
-            })) as BuiltPrompt | undefined
+            })
           if (
             hasQueueingGraphReloadedInPlace(
               queueingGraph,
@@ -575,7 +576,8 @@ export class QueueSubmission {
             break
           }
           if (!p) {
-            recordPromptBuildFailure(promptBuild)
+            if (!promptBuild.shownInOverlay)
+              recordPromptBuildFailure(promptBuild)
             queueResultOverride = false
             break
           }
