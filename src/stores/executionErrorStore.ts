@@ -484,7 +484,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   /**
    * Records `nodeErrors` under `key` and opens the error overlay when that run
-   * is on screen and the errors tab is on. Returns whether it opened it.
+   * is on screen and the errors tab is on. Returns true if the overlay shows.
    */
   function surfaceNodeErrors(
     nodeErrors: Record<string, NodeError>,
