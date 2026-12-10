@@ -18141,6 +18141,31 @@ describe('useAgentSession send across a local agent restart', () => {
     session.stop()
   })
 
+  it('keeps a held send retryable when the panel closes before reconnect', async () => {
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const { session } = await newChatDuringDrop(postMessage)
+
+    const sending = session.sendMessage(
+      'hello',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-closed'
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    session.stop()
+
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-closed')
+    ).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'network', retryable: true }
+    })
+  })
+
   it('leaves a retryable failure when a held new-chat send times out', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>()
     const { session } = await newChatDuringDrop(postMessage)
