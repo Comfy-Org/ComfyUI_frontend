@@ -266,7 +266,10 @@ describe('ImagePreview', () => {
     notify(true)
     expect(emit).toHaveBeenCalledTimes(1)
 
+    observe.mockClear()
     hits.mockReturnValue([coveringNode, preview])
+    window.dispatchEvent(new Event('resize'))
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)
     expect(emit).toHaveBeenCalledTimes(2)

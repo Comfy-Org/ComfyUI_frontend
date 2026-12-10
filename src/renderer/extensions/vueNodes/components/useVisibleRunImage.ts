@@ -55,6 +55,7 @@ function watchBlockedRechecks(recheck: () => void) {
   if (visibilityChanges) return
   visibilityChanges = new MutationObserver(scheduleBlockedRechecks)
   visibilityChanges.observe(document.body, visibilityMutationOptions)
+  window.addEventListener('resize', scheduleBlockedRechecks)
   for (const event of visibilityEvents)
     document.addEventListener(event, scheduleBlockedRechecks, true)
 }
@@ -65,6 +66,7 @@ function unwatchBlockedRechecks(recheck: () => void) {
   if (blockedRechecks.size) return
   visibilityChanges?.disconnect()
   visibilityChanges = undefined
+  window.removeEventListener('resize', scheduleBlockedRechecks)
   for (const event of visibilityEvents)
     document.removeEventListener(event, scheduleBlockedRechecks, true)
 }
