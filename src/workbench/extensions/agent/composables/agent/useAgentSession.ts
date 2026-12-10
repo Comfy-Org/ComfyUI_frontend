@@ -3149,7 +3149,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
   function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
-    return !isCloud && params.threadAtSend !== 'new' && connection === 'dropped'
+    return !isCloud && connection === 'dropped'
       ? postLocalTurnAfterReconnect(params)
       : dispatchPreparedTurn(params)
   }
