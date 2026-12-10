@@ -12,6 +12,18 @@ const SEARCH_TERM = 'HtmlEscapingProbe'
 const XSS_FLAG = '__nodeSearchXss'
 const HTML_PAYLOAD = `${SEARCH_TERM} <img src=x onerror="window.${XSS_FLAG} = true">`
 
+test('Is not vulnerable to xss in the subgraph type', async ({ comfyPage }) => {
+  await comfyPage.workflow.loadWorkflow('xss/xss-e1-subgraph-type')
+  const node = await comfyPage.nodeOps.getNodeRefById(10)
+  await node.click('title', { button: 'right' })
+  await comfyPage.contextMenu.clickMenuEntry('Properties Panel')
+  await expect(
+    comfyPage.page.locator('.litegraph.dialog'),
+    'the node properties panel opens'
+  ).toBeVisible()
+  await expect(comfyPage.page.getByText('XSS E1')).toBeHidden()
+})
+
 /**
  * QA test plan "cloud 1.50 → 1.51", Node Search Highlights (#14789): search
  * results must render HTML characters literally rather than as markup.
