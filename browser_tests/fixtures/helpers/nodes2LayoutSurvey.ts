@@ -11,7 +11,11 @@ import { z } from 'zod'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { decodePngBuffer } from '@e2e/fixtures/helpers/decodedImage'
 import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
-import { probeEachTarget, timed } from '@e2e/fixtures/helpers/nodes2SurveySteps'
+import {
+  probeEachTarget,
+  timed,
+  unavailableProbe
+} from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import type {
   ClientBox,
   ElapsedMs,
@@ -901,21 +905,15 @@ export async function probeNode(
   popupImagePath: string,
   notes?: PlacementNotes
 ): Promise<ProbeOutcome> {
-  const unavailable = (reason: string): ProbeOutcome => ({
-    ...probe,
-    changed: [],
-    popup: false,
-    pixels: 0,
-    unavailable: reason
-  })
   const id = await placeSurveyNode(comfyPage, type, notes)
-  if (id === null) return unavailable('Node could not be placed')
+  if (id === null) return unavailableProbe(probe, 'Node could not be placed')
   await selectNode(comfyPage, id)
   await comfyPage.nextFrame()
   const target = await targetRect(comfyPage, id, probe.target)
   const placed = await measureInPage(comfyPage, id)
   const clip = placed.rect && viewportClip(comfyPage, placed.rect)
-  if (!target || !clip) return unavailable('Target has no visible rectangle')
+  if (!target || !clip)
+    return unavailableProbe(probe, 'Target has no visible rectangle')
   const x = target.x + target.width * probe.x
   const y = target.y + target.height * probe.y
   const viewport = comfyPage.page.viewportSize()
@@ -928,9 +926,10 @@ export async function probeNode(
     x >= viewport.width ||
     y >= viewport.height
   )
-    return unavailable('Probe point is outside the viewport')
+    return unavailableProbe(probe, 'Probe point is outside the viewport')
   if (probe.target === NODE_BODY && onWidgetRow(placed.widgets, x, y))
-    return unavailable(
+    return unavailableProbe(
+      probe,
       'Body point is occupied by a widget; click intentionally skipped'
     )
   await comfyPage.page.mouse.move(x, y)
@@ -969,8 +968,9 @@ export async function probeNode(
 }
 
 function collectPageErrors(page: Page, errors: string[]) {
-  const collect = (error: Error) =>
+  function collect(error: Error) {
     errors.push(error.message.split('\n')[0].slice(0, 200))
+  }
   page.on('pageerror', collect)
   return () => page.off('pageerror', collect)
 }
@@ -987,8 +987,9 @@ function recordingNotes() {
   }
 }
 
-const probeImagePath = (imagePath: string, index: number) =>
-  imagePath.replace(/\.png$/, `.probe${index}.popup.png`)
+function probeImagePath(imagePath: string, index: number) {
+  return imagePath.replace(/\.png$/, `.probe${index}.popup.png`)
+}
 
 async function collectSurveyType(
   comfyPage: ComfyPage,

@@ -18,10 +18,22 @@ export async function timed<T>(
   }
 }
 
+export function unavailableProbe(
+  target: ProbeTarget,
+  reason: string
+): ProbeOutcome {
+  return {
+    ...target,
+    changed: [],
+    popup: false,
+    pixels: 0,
+    unavailable: reason
+  }
+}
+
 /**
- * Probes each target in turn. A probe that throws becomes an unavailable
- * outcome, and its error joins `errors` when it happens, in order with the
- * page errors collected into the same list.
+ * Probes each target in turn; a probe that throws is unavailable and its error
+ * joins `errors` when it happens, in order with the page errors there.
  */
 export async function probeEachTarget(
   targets: ProbeTarget[],
@@ -35,13 +47,7 @@ export async function probeEachTarget(
     } catch (error) {
       const reason = String(error)
       errors.push(reason)
-      probes.push({
-        ...target,
-        changed: [],
-        popup: false,
-        pixels: 0,
-        unavailable: reason
-      })
+      probes.push(unavailableProbe(target, reason))
     }
   }
   return probes
