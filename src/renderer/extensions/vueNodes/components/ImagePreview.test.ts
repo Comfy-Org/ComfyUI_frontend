@@ -233,8 +233,7 @@ describe('ImagePreview', () => {
 
     observe.mockClear()
     covered = false
-    coveringNode.dispatchEvent(new Event('transitionend', { bubbles: true }))
-    expect(observe).toHaveBeenCalledWith(image)
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)
     expect(emit).toHaveBeenCalledTimes(2)

@@ -1,5 +1,4 @@
-import { useEventListener } from '@vueuse/core'
-import { onScopeDispose, watch } from 'vue'
+import { onScopeDispose } from 'vue'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   canObserveVisibleRunImage,
@@ -12,6 +11,27 @@ type PendingImage = {
   image: AugmentedResultItem
   currentImage: () => AugmentedResultItem | undefined
   src: string
+  stopTracking?: () => void
+}
+
+const scheduledRechecks = new Set<() => void>()
+let recheckFrame: number | undefined
+
+function scheduleRecheck(recheck: () => void) {
+  scheduledRechecks.add(recheck)
+  recheckFrame ??= requestAnimationFrame(() => {
+    recheckFrame = undefined
+    const callbacks = [...scheduledRechecks]
+    scheduledRechecks.clear()
+    for (const callback of callbacks) callback()
+  })
+}
+
+function cancelRecheck(recheck: () => void) {
+  scheduledRechecks.delete(recheck)
+  if (scheduledRechecks.size || recheckFrame === undefined) return
+  cancelAnimationFrame(recheckFrame)
+  recheckFrame = undefined
 }
 
 function hasExposedSample(
@@ -54,48 +74,33 @@ function hasExposedSample(
 
 export function useVisibleRunImage() {
   const pending = new Map<HTMLImageElement, PendingImage>()
+  const blocked = new Set<HTMLImageElement>()
   let observer: IntersectionObserver | undefined
-  let visibilityObserver: MutationObserver | undefined
-  let stopMotionListeners: (() => void) | undefined
   let disposed = false
   const dialogs = useDialogStore()
 
-  function stopVisibilityObserver() {
-    visibilityObserver?.disconnect()
-    visibilityObserver = undefined
-    stopMotionListeners?.()
-    stopMotionListeners = undefined
+  function reobserve(element: HTMLImageElement) {
+    observer?.unobserve(element)
+    observer?.observe(element)
   }
 
-  function waitForVisibilityChange() {
-    if (visibilityObserver) return
-    visibilityObserver = new MutationObserver(reobserveVisiblePreviews)
-    stopMotionListeners = useEventListener(
-      document,
-      ['transitionend', 'transitioncancel', 'animationend', 'animationcancel'],
-      reobserveVisiblePreviews,
-      { capture: true }
-    )
-    visibilityObserver.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: [
-        'aria-hidden',
-        'aria-modal',
-        'class',
-        'data-state',
-        'hidden',
-        'open',
-        'style'
-      ]
-    })
+  function recheckBlocked() {
+    for (const element of blocked) reobserve(element)
+  }
+
+  function reobserveOnVisible() {
+    if (document.visibilityState !== 'visible') return
+    for (const element of pending.keys()) reobserve(element)
   }
 
   function stop(element: HTMLImageElement) {
+    pending.get(element)?.stopTracking?.()
     pending.delete(element)
+    blocked.delete(element)
     observer?.unobserve(element)
-    if (!pending.size) stopVisibilityObserver()
+    if (!blocked.size) cancelRecheck(recheckBlocked)
+    if (!pending.size)
+      document.removeEventListener('visibilitychange', reobserveOnVisible)
   }
 
   function observeIntersections(entries: IntersectionObserverEntry[]) {
@@ -105,6 +110,7 @@ export function useVisibleRunImage() {
       if (!(element instanceof HTMLImageElement)) continue
       const candidate = pending.get(element)
       if (!candidate) continue
+      blocked.delete(element)
       if (
         !isCurrentImage(element, candidate) ||
         !runImageOutput.hasTrackedImage(candidate.image)
@@ -127,7 +133,8 @@ export function useVisibleRunImage() {
         isModalOpen(dialogs.dialogStack.length) ||
         !hasExposedSample(element, entry)
       ) {
-        waitForVisibilityChange()
+        blocked.add(element)
+        scheduleRecheck(recheckBlocked)
         continue
       }
       stop(element)
@@ -152,33 +159,10 @@ export function useVisibleRunImage() {
     )
   }
 
-  function reobserveVisiblePreviews() {
-    for (const [element, candidate] of pending) {
-      if (
-        !isCurrentImage(element, candidate) ||
-        !runImageOutput.hasTrackedImage(candidate.image)
-      )
-        stop(element)
-    }
-    if (!pending.size || isModalOpen(dialogs.dialogStack.length)) return
-    stopVisibilityObserver()
-    if (document.visibilityState !== 'visible') return
-    for (const element of pending.keys()) {
-      observer?.unobserve(element)
-      observer?.observe(element)
-    }
-  }
-
-  useEventListener(document, 'visibilitychange', reobserveVisiblePreviews)
-  watch(() => dialogs.dialogStack.length, reobserveVisiblePreviews, {
-    flush: 'post'
-  })
-
   onScopeDispose(() => {
     disposed = true
+    for (const element of pending.keys()) stop(element)
     observer?.disconnect()
-    stopVisibilityObserver()
-    pending.clear()
   })
 
   async function observeImage(
@@ -192,7 +176,11 @@ export function useVisibleRunImage() {
       !canObserveVisibleRunImage()
     )
       return
-    const candidate = { image, currentImage, src: element.currentSrc }
+    const candidate: PendingImage = {
+      image,
+      currentImage,
+      src: element.currentSrc
+    }
     if (!isCurrentImage(element, candidate)) return
     try {
       await element.decode()
@@ -208,9 +196,14 @@ export function useVisibleRunImage() {
     observer ??= new IntersectionObserver(observeIntersections, {
       threshold: [0, 0.001]
     })
+    stop(element)
+    if (!pending.size)
+      document.addEventListener('visibilitychange', reobserveOnVisible)
     pending.set(element, candidate)
-    observer.unobserve(element)
-    observer.observe(element)
+    candidate.stopTracking = runImageOutput.watchTrackedImage(image, () =>
+      stop(element)
+    )
+    reobserve(element)
   }
 
   return observeImage

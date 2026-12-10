@@ -32,10 +32,7 @@ type AttemptState =
 
 export interface RunImageOutputAttempt {
   beginSubmission(saveImageNodeIds: readonly string[]): void
-  accept(
-    promptId: string | undefined,
-    nodeErrors?: Record<string, unknown>
-  ): void
+  accept(promptId: string | undefined, nodeErrors?: unknown): void
   rejectSubmission(): void
 }
 
@@ -58,7 +55,13 @@ function isPersistedImage(image: unknown): image is object {
   )
 }
 
-function skippedOutputIds(nodeErrors: Record<string, unknown> = {}) {
+function skippedOutputIds(nodeErrors: unknown = {}) {
+  if (
+    !nodeErrors ||
+    typeof nodeErrors !== 'object' ||
+    Array.isArray(nodeErrors)
+  )
+    return
   const ids = new Set<string>()
   for (const [id, error] of Object.entries(nodeErrors)) {
     if (
@@ -71,8 +74,8 @@ function skippedOutputIds(nodeErrors: Record<string, unknown> = {}) {
     ids.add(id)
     const outputs: readonly unknown[] = error.dependent_outputs
     for (const output of outputs) {
-      if (typeof output === 'string' || typeof output === 'number')
-        ids.add(String(output))
+      if (typeof output !== 'string' && typeof output !== 'number') return
+      ids.add(String(output))
     }
   }
   return ids
@@ -83,6 +86,7 @@ export function createRunImageOutputTracker() {
   const accepted = new Map<string, AcceptedAttempt>()
   const early = new Map<string, Observation[]>()
   const cachedNodes = new Map<string, ReadonlySet<string>>()
+  const trackingListeners = new Set<(finishedPrompt?: string) => void>()
   let pendingSubmissions = 0
 
   function observe(promptId: string, event: ObservationEvent): void {
@@ -111,6 +115,10 @@ export function createRunImageOutputTracker() {
       : pendingSubmissions > 0
   }
 
+  function notifyTrackingChanged(finishedPrompt?: string): void {
+    for (const listener of trackingListeners) listener(finishedPrompt)
+  }
+
   function start(
     executionMode: RunImageOutputMetadata['execution_mode'],
     emit: (event: RunImageOutputMetadata) => void,
@@ -130,9 +138,10 @@ export function createRunImageOutputTracker() {
       emit({ ...cohort, phase: 'started', duration_ms: 1 })
     }
 
-    function closeAttempt() {
+    function closeAttempt(finishedPrompt?: string) {
       state = { kind: 'resolved' }
       window.clearTimeout(timer)
+      notifyTrackingChanged(finishedPrompt)
     }
 
     function releaseSubmission() {
@@ -146,14 +155,15 @@ export function createRunImageOutputTracker() {
       at = performance.now()
     ): void {
       if (state.kind === 'resolved') return
-      const started = state.kind === 'accepted'
+      const finishedPrompt =
+        state.kind === 'accepted' ? state.promptId : undefined
       if (state.kind === 'submitting') releaseSubmission()
       if (state.kind === 'accepted') {
         accepted.delete(state.promptId)
         cachedNodes.delete(state.promptId)
       }
-      closeAttempt()
-      if (!started) emitStart()
+      closeAttempt(finishedPrompt)
+      if (!finishedPrompt) emitStart()
       const elapsed = at - startedAt
       const timedOut = outcome === 'timed_out' || elapsed >= DEADLINE_MS
       emit({
@@ -206,7 +216,7 @@ export function createRunImageOutputTracker() {
       },
       accept(promptId, nodeErrors) {
         if (state.kind === 'submittingWithoutImage') {
-          if (promptId) closeAttempt()
+          if (promptId) closeAttempt(promptId)
           else resolve('submission_failed')
           return
         }
@@ -221,10 +231,11 @@ export function createRunImageOutputTracker() {
         const observed = early.get(promptId)
         early.delete(promptId)
         releaseSubmission()
-        if (!saveImageNodeIds.length) return closeAttempt()
+        if (!saveImageNodeIds.length) return closeAttempt(promptId)
 
         state = { kind: 'accepted', promptId, saveImageNodeIds }
         accepted.set(promptId, { saveImageNodeIds, settle: settleObservation })
+        notifyTrackingChanged()
         emitStart()
         for (const observation of observed ?? [])
           if (observation.at >= submissionAt) settleObservation(observation)
@@ -329,6 +340,20 @@ export function createRunImageOutputTracker() {
     )
   }
 
+  function watchTrackedImage(image: ResultItem, stop: () => void): () => void {
+    const origin = images.get(toRaw(image))
+    const listener = (finishedPrompt?: string) => {
+      if (
+        !origin ||
+        origin.promptId === finishedPrompt ||
+        !isTrackedOutputNode(origin.promptId, origin.nodeId)
+      )
+        stop()
+    }
+    trackingListeners.add(listener)
+    return () => trackingListeners.delete(listener)
+  }
+
   function isSameTrackedImage(
     image: ResultItem,
     current: ResultItem | undefined
@@ -365,6 +390,7 @@ export function createRunImageOutputTracker() {
     mirrorImageOrigins,
     projectImage,
     hasTrackedImage,
+    watchTrackedImage,
     isSameTrackedImage,
     observeVisibleImage,
     observeExecutionCompleted,
