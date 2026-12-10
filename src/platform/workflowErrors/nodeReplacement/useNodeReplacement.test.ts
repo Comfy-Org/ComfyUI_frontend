@@ -683,30 +683,50 @@ describe('useNodeReplacement', () => {
       ])
     })
 
-    it.for<{ hook: 'onAdded' | 'onConfigure'; errorType: string }>([
-      {
-        hook: 'onAdded',
-        errorType: 'failure_notifying_replacement_node_added'
-      },
-      { hook: 'onConfigure', errorType: 'failure_configuring_pack_swap' }
-    ])(
-      'swaps and reports a stand-in $hook that throws',
-      ({ hook, errorType }) => {
-        const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
-          target[hook] = () => {
-            throw new Error(`${hook} failed`)
-          }
+    it('swaps and reports a stand-in onAdded that throws', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
+        target.onAdded = () => {
+          throw new Error('onAdded failed')
+        }
+      })
+
+      swap()
+
+      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'onAdded failed' }),
+        expect.objectContaining({
+          errorType: 'failure_notifying_replacement_node_added'
         })
+      )
+      expect(useToast().error).not.toHaveBeenCalled()
+    })
 
-        swap()
+    it('tells the user when the stand-in fails to configure, leaving one undo step', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
+        target.onPropertyChanged = () => {
+          throw new Error('onPropertyChanged failed')
+        }
+      })
+      source.properties.label = 'slider'
+      const setDirtyCanvas = vi.spyOn(graph, 'setDirtyCanvas')
+      const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
+      assert.exists(changeTracker)
 
-        expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
-        expect(reportError).toHaveBeenCalledWith(
-          expect.objectContaining({ message: `${hook} failed` }),
-          expect.objectContaining({ errorType })
-        )
-      }
-    )
+      swap()
+
+      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      expect(useToast().error).toHaveBeenCalledOnce()
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'onPropertyChanged failed' }),
+        expect.objectContaining({
+          errorType: 'failure_replacing_installed_node'
+        })
+      )
+      expect(setDirtyCanvas).toHaveBeenCalledWith(true, true)
+      expect(changeTracker.beforeChange).toHaveBeenCalledOnce()
+      expect(changeTracker.afterChange).toHaveBeenCalledOnce()
+    })
 
     it('keeps a link on the second of two outputs that share a name', () => {
       const { graph, source, swap } = setUpCompatibilitySwap(

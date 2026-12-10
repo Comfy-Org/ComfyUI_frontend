@@ -548,15 +548,10 @@ function swapPack(
   }
   try {
     newNode.configure(saved)
-  } catch (error) {
-    reportError(error, {
-      surface: 'graph',
-      errorType: 'failure_configuring_pack_swap',
-      tags: { node_type: newNode.type }
-    })
+  } finally {
+    bindWidgets(newNode)
+    announceReplacement(newNode, nodeGraph)
   }
-  bindWidgets(newNode)
-  announceReplacement(newNode, nodeGraph)
   newNode.onGraphConfigured?.()
   newNode.onAfterGraphConfigured?.()
   loadSerialisedNode(nodeGraph, { configuredNode: newNode })
@@ -664,22 +659,20 @@ export function useNodeReplacement() {
         const replacement = resolve(node)
         if (!replacement) continue
         try {
-          if (!replacePlaceholder(node, replacement)) {
-            failed = true
-            continue
-          }
-          replaced = true
-          const newNode = graph.getNodeById(node.id)
-          if (newNode && canvas.selectedItems.has(node)) {
-            canvas.deselect(node)
-            canvas.selectItems([newNode], true)
-          }
+          if (!replacePlaceholder(node, replacement)) failed = true
         } catch (error) {
           failed = true
           reportError(error, {
             surface: 'graph',
             errorType: 'failure_replacing_installed_node'
           })
+        }
+        const newNode = graph.getNodeById(node.id)
+        if (newNode === node) continue
+        replaced = true
+        if (newNode && canvas.selectedItems.has(node)) {
+          canvas.deselect(node)
+          canvas.selectItems([newNode], true)
         }
       }
       if (replaced) {
