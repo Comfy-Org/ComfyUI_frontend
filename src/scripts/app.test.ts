@@ -105,6 +105,8 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { PrimitiveNode } from '@/extensions/core/widgetInputs'
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
@@ -3400,6 +3402,75 @@ describe('ComfyApp', () => {
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       return workflow
     }
+
+    describe('when a virtual node throws while the prompt is built', () => {
+      function queueThrough(graph: LGraph) {
+        prepareEmptyPromptQueue(app, graph)
+        vi.mocked(app.graphToPrompt).mockRestore()
+        return vi.spyOn(api, 'queuePrompt')
+      }
+
+      function hookFailure(classType: string, message: string) {
+        return {
+          class_type: classType,
+          dependent_outputs: [],
+          errors: [{ type: 'queue_hook_failed', message, details: '' }]
+        }
+      }
+
+      it("marks a pack's node with the thrown message and rejects with the same error", async () => {
+        const graph = new LGraph()
+        const thrown = new Error(
+          "Preset text 'portrait' not found. Please fix this and queue again."
+        )
+        class PresetText extends LGraphNode {
+          override isVirtualNode = true
+          override applyToGraph() {
+            throw thrown
+          }
+        }
+        const node = new PresetText('Preset Text')
+        node.type = 'PresetText|pysssss'
+        graph.add(node)
+        const post = queueThrough(graph)
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(post).not.toHaveBeenCalled()
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(node.id)]: hookFailure('PresetText|pysssss', thrown.message)
+        })
+      })
+
+      it('marks a core primitive whose target widget throws and rejects with the same error', async () => {
+        const graph = new LGraph()
+        const target = new LGraphNode('Target')
+        graph.add(target)
+        target.addInput('seed', 'INT')
+        target.inputs[0].widget = {
+          name: 'seed',
+          [GET_CONFIG]: () => ['INT', {}]
+        }
+        const thrown = new Error('seed rejected')
+        let armed = false
+        target.addWidget('number', 'seed', 111, () => {
+          if (armed) throw thrown
+        })
+        const primitive = new PrimitiveNode('Primitive')
+        primitive.type = 'PrimitiveNode'
+        graph.add(primitive)
+        primitive.connect(0, target, 0)
+        armed = true
+        const post = queueThrough(graph)
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(post).not.toHaveBeenCalled()
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(primitive.id)]: hookFailure('PrimitiveNode', thrown.message)
+        })
+      })
+    })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {
       prepareEmptyPromptQueue()
