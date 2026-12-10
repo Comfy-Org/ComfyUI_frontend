@@ -993,6 +993,34 @@ export function useFullPageCheckout() {
     }
   })
 
+  async function finishChallengeRelease(
+    pending: NonNullable<typeof release>,
+    current: () => boolean
+  ): Promise<boolean> {
+    const { operationId, workspace } = pending
+    const answer = await (pending.answer ??= releaseChallenge(
+      operationId,
+      workspace
+    ))
+    if (!current()) return false
+    if (
+      answer === undefined ||
+      answer.status === 'cancel_requested' ||
+      answer.status === 'error' ||
+      (answer.status === 'not_canceled' && answer.code === 'PAYMENT_IN_FLIGHT')
+    ) {
+      pending.answer = undefined
+      dispatch({
+        type: 'payFailed',
+        outcome: { kind: 'processing_error', operationId }
+      })
+      if (answer?.status === 'not_canceled') void reconcile()
+      return false
+    }
+    if (release === pending) release = undefined
+    return true
+  }
+
   function settleCancel(operationId: string, answer: CancelOperationResult) {
     if (answer.status === 'canceled') {
       payGeneration++
@@ -1041,30 +1069,12 @@ export function useFullPageCheckout() {
     let result: SubscriptionCommandResult
     try {
       const pendingRelease = release
-      if (pendingRelease && pendingRelease.workspace === workspace) {
-        const { operationId } = pendingRelease
-        const answer = await (pendingRelease.answer ??= releaseChallenge(
-          operationId,
-          workspace
-        ))
-        if (!isCurrent()) return
-        if (
-          answer === undefined ||
-          answer.status === 'cancel_requested' ||
-          answer.status === 'error' ||
-          (answer.status === 'not_canceled' &&
-            answer.code === 'PAYMENT_IN_FLIGHT')
-        ) {
-          pendingRelease.answer = undefined
-          dispatch({
-            type: 'payFailed',
-            outcome: { kind: 'processing_error', operationId }
-          })
-          if (answer?.status === 'not_canceled') void reconcile()
-          return
-        }
-        if (release === pendingRelease) release = undefined
-      }
+      if (
+        pendingRelease?.workspace === workspace &&
+        pendingRelease &&
+        !(await finishChallengeRelease(pendingRelease, isCurrent))
+      )
+        return
       namedSignup.replaced(arrival)
       generation++
       result = await attempts.run(checkoutAttemptOf(quoted, arrival), () =>
