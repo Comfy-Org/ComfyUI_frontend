@@ -1,6 +1,7 @@
 import { useDialogService } from '@/services/dialogService'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { pick } from 'es-toolkit'
@@ -24,6 +25,7 @@ import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStor
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import * as projectPermissions from '@/platform/workspace/projects/useProjectPermissions'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -904,6 +906,20 @@ describe('useCoreCommands', () => {
       })
     })
 
+    it('Comfy.NewBlankWorkflow opens the new tab on the start screen', async () => {
+      Object.assign(app.rootGraph, { _nodes: [] })
+      const tab = fromPartial<LoadedComfyWorkflow>({
+        path: 'workflows/Unsaved Workflow.json'
+      })
+      vi.mocked(useWorkflowService().loadBlankWorkflow).mockResolvedValueOnce(
+        tab
+      )
+
+      await findCmd('Comfy.NewBlankWorkflow').function()
+
+      expect(useNewTabStartStore().offer).toHaveBeenCalledWith(tab)
+    })
+
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {
       Object.assign(app.rootGraph, { _nodes: [] })
 
@@ -1320,6 +1336,24 @@ describe('useCoreCommands', () => {
           intent: metadata,
           runImageClickedAt: 25
         })
+      }
+    )
+
+    it.for(['Comfy.QueuePrompt', 'Comfy.QueuePromptFront'])(
+      '%s does not queue or track a button Run without project queue permission',
+      async (id) => {
+        const permissions = projectPermissions.useProjectPermissions()
+        const can = vi.fn().mockReturnValue(false)
+        vi.spyOn(projectPermissions, 'useProjectPermissions').mockReturnValue({
+          ...permissions,
+          can
+        })
+
+        await findCmd(id).function({ trigger_source: 'button' })
+
+        expect(can).toHaveBeenCalledWith('project.queue', 'write_own')
+        expect(app.queuePrompt).not.toHaveBeenCalled()
+        expect(useTelemetry()?.trackWorkflowExecution).not.toHaveBeenCalled()
       }
     )
 

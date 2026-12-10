@@ -31,7 +31,7 @@
         class="flex items-center justify-between px-4 pb-2 text-xs leading-none"
       >
         <span class="text-muted-foreground">{{ activeQueueSummary }}</span>
-        <div class="flex items-center gap-2">
+        <div v-if="canCancelQueue()" class="flex items-center gap-2">
           <span>
             {{ t('sideToolbar.queueProgressOverlay.clearQueueTooltip') }}
           </span>
@@ -87,6 +87,7 @@ import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActions
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import {
   getVisibleJobTabs,
   jobTabLabelKeys
@@ -113,6 +114,7 @@ const Load3dViewerContent = defineAsyncComponent(
 )
 
 const { t, n } = useI18n()
+const { canCancelQueue } = useProjectPermissions()
 const commandStore = useCommandStore()
 const dialogStore = useDialogStore()
 const queueStore = useQueueStore()
