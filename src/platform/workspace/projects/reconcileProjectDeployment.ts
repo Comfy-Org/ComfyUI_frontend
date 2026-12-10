@@ -1,7 +1,14 @@
+import { until } from '@vueuse/core'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { skipLeavePromptOnce } from '@/platform/workflow/management/leavePrompt'
+import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   showProjectDeploymentPickDialog,
@@ -23,6 +30,14 @@ export function snapshotDeploymentPick(
   const previousProject = previousProjectId
     ? projectsStore.projects.find(({ id }) => id === previousProjectId)
     : projectsStore.projects.find(({ is_default }) => is_default)
+  if (store.bootDeployment !== undefined) {
+    if (store.bootDeployment !== null) {
+      return { kind: 'deployment', id: store.bootDeployment.deployment_id }
+    }
+    return store.hadNoPickIn(previousProject)
+      ? { kind: 'none' }
+      : { kind: 'cloud' }
+  }
   if (store.hadNoPickIn(previousProject)) return { kind: 'none' }
   if (store.pickedDeploymentId !== null) {
     return { kind: 'deployment', id: store.pickedDeploymentId }
@@ -46,13 +61,47 @@ function isPreviousPickUsable(
   )
 }
 
-async function pickTargetWithToast(deploymentId: string | null): Promise<void> {
-  const refusal = await useDeploymentPickStore().pickTarget(deploymentId)
+function targetLabelFor(deploymentId: string | null): string {
+  if (deploymentId === null) return t('deploymentSwitcher.comfyCloud')
+  const deployment = useDeploymentPickStore().deployments.find(
+    (d) => d.deployment_id === deploymentId
+  )
+  return deployment
+    ? fullDeploymentLabel(deployment)
+    : t('deploymentSwitcher.comfyCloud')
+}
+
+async function pickTargetWithGuard(
+  workspaceId: string,
+  targetProjectId: string | undefined,
+  deploymentId: string | null
+): Promise<void> {
+  const store = useDeploymentPickStore()
+  if (!(await confirmUnsavedWorkBeforeSwitch(targetLabelFor(deploymentId)))) {
+    store.markNeedsPickAfterSwitch()
+    return
+  }
+  if (
+    useTeamWorkspaceStore().activeWorkspaceId !== workspaceId ||
+    currentProjectId() !== targetProjectId
+  ) {
+    return
+  }
+  const keepLeavePrompt = skipLeavePromptOnce()
+  const refusal = await store.pickTarget(deploymentId)
+  if (!store.isSwitching) keepLeavePrompt()
   if (refusal !== null) {
     useToast().error(t('deploymentSwitcher.failedToSwitch'), {
       description: refusal,
       duration: 8000
     })
+  }
+}
+
+async function waitForTabSwap(): Promise<void> {
+  const switchStore = useProjectSwitchStore()
+  if (switchStore.isSwitching) {
+    await until(() => !switchStore.isSwitching).toBe(true)
   }
 }
 
@@ -76,7 +125,7 @@ async function resolveProjectTargets(
   }
 
   if (targets.length === 1) {
-    await pickTargetWithToast(targets[0])
+    await pickTargetWithGuard(workspaceId, targetProjectId, targets[0])
     return
   }
 
@@ -95,7 +144,7 @@ async function resolveProjectTargets(
     return
   }
 
-  await pickTargetWithToast(choice)
+  await pickTargetWithGuard(workspaceId, targetProjectId, choice)
 }
 
 export async function reconcileProjectDeploymentOnSwitch(
@@ -107,15 +156,10 @@ export async function reconcileProjectDeploymentOnSwitch(
   const workspaceStore = useTeamWorkspaceStore()
   const deploymentPickStore = useDeploymentPickStore()
 
-  if (
-    !projectsStore.available ||
-    (!deploymentPickStore.isVisible &&
-      !deploymentPickStore.awaitingProjectListing)
-  ) {
-    return
-  }
+  if (!isCloud || !projectsStore.available) return
 
   await deploymentPickStore.reloadForProjectSwitch()
+  await waitForTabSwap()
 
   if (
     workspaceStore.activeWorkspaceId !== workspaceId ||

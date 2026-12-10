@@ -21,15 +21,9 @@ export function writeDeploymentSwitchProject(
   safeSessionStorage.setItem(SWITCH_PROJECT_KEY, JSON.stringify(selection))
 }
 
-/** True when a non-default project selection is waiting to be restored after a switch reload. */
-export function hasPendingDeploymentSwitchProject(): boolean {
-  return safeSessionStorage.getItem(SWITCH_PROJECT_KEY) !== null
-}
-
-/** Reads and clears the project selection saved before a deployment-switch reload. */
-export function takeDeploymentSwitchProject(): ReloadProjectSelection | null {
-  const raw = safeSessionStorage.getItem(SWITCH_PROJECT_KEY)
-  safeSessionStorage.removeItem(SWITCH_PROJECT_KEY)
+function parseReloadProjectSelection(
+  raw: string | null
+): ReloadProjectSelection | null {
   if (raw === null) return null
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -49,4 +43,23 @@ export function takeDeploymentSwitchProject(): ReloadProjectSelection | null {
   } catch {
     return null
   }
+}
+
+/** True when a non-default project selection is waiting to be restored after a switch reload. */
+export function hasPendingDeploymentSwitchProject(): boolean {
+  return safeSessionStorage.getItem(SWITCH_PROJECT_KEY) !== null
+}
+
+/** Reads the saved reload project selection without clearing it. */
+export function peekDeploymentSwitchProject(): ReloadProjectSelection | null {
+  return parseReloadProjectSelection(
+    safeSessionStorage.getItem(SWITCH_PROJECT_KEY)
+  )
+}
+
+/** Reads and clears the project selection saved before a deployment-switch reload. */
+export function takeDeploymentSwitchProject(): ReloadProjectSelection | null {
+  const raw = safeSessionStorage.getItem(SWITCH_PROJECT_KEY)
+  safeSessionStorage.removeItem(SWITCH_PROJECT_KEY)
+  return parseReloadProjectSelection(raw)
 }

@@ -7,20 +7,27 @@ import {
   hasDeploymentLink,
   readDeploymentHint
 } from '@/platform/workspace/deploymentHint'
-import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import { peekDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 function bootHint(): DeploymentHint {
   if (hasDeploymentLink()) return 'deployment'
-  if (hasPendingDeploymentSwitchProject()) return 'unknown'
+  const workspaceId = useTeamWorkspaceStore().workspaceId
+  const pending = peekDeploymentSwitchProject()
+  if (pending) {
+    if (pending.workspaceId !== workspaceId) return 'unknown'
+    return readDeploymentHint(workspaceId, pending.projectId) === 'deployment'
+      ? 'deployment'
+      : 'unknown'
+  }
   const projectsStore = useProjectsStore()
   const project = projectsStore.available
     ? projectsStore.selectedProject
     : undefined
   const projectId = project && !project.is_default ? project.id : undefined
-  return readDeploymentHint(useTeamWorkspaceStore().workspaceId, projectId)
+  return readDeploymentHint(workspaceId, projectId)
 }
 
 /** Whether this page may boot on a deployment: the boot listing's answer, else false only for a confirmed Comfy Cloud hint. */

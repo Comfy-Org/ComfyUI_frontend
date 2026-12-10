@@ -15,6 +15,7 @@ import {
   DEPLOYMENT_LISTING_RETRY_DELAYS_MS
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   hasDeploymentLink,
@@ -32,7 +33,10 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
-import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import {
+  hasPendingDeploymentSwitchProject,
+  takeDeploymentSwitchProject
+} from '@/platform/workspace/deploymentSwitchProject'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import type {
   HeldStatuses,
@@ -343,8 +347,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   async function loadListing(retryDelaysMs: readonly number[]): Promise<void> {
     const id = workspaceStore.workspaceId
     if (!id) return
+    const projectId = currentProjectId()
     const request = ++latestRequest
     let requestedAt = Date.now()
+    const stillSameScope = () =>
+      workspaceStore.workspaceId === id && currentProjectId() === projectId
     const event = await listingEvent(
       id,
       {
@@ -352,14 +359,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         refusedDeploymentIds: openHolds(Date.now())
       },
       retryDelaysMs,
-      () => workspaceStore.workspaceId === id,
+      stillSameScope,
       (err) => noteLoadFailure(id, err),
       () => {
         requestedAt = Date.now()
       }
     )
-    const workspaceChangedMeanwhile = workspaceStore.workspaceId !== id
-    if (workspaceChangedMeanwhile) return
+    if (!stillSameScope()) return
     if (event.type === 'loaded') forgetSettledStarts(request, event.deployments)
     if (applyAnswer(id, request, event) && event.type === 'loaded') {
       heldStatuses.value = releaseHeldStatuses(
@@ -457,7 +463,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   function noteListing(gonePickedDeploymentId: string | null) {
     if (gonePickedDeploymentId !== null) sawPickGone.value = true
-    else if (pickedDeployment.value !== null) sawPickGone.value = false
+    else if (pickedDeployment.value !== null) {
+      sawPickGone.value = false
+      pickNotPermitted.value = false
+    }
     if (bootDeployment.value === undefined) {
       bootDeployment.value = pickedDeployment.value
     }
@@ -562,16 +571,25 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     { flush: 'sync' }
   )
 
-  function notePickNotPermitted(
-    options: { sharedCloudRefused?: boolean } = {}
+  function refreshOnNotPermitted(
+    options: {
+      sharedCloudRefused?: boolean
+      invalidateCurrentPick?: boolean
+    } = {}
   ) {
     if (!projectsStore.available) return
-    pickNotPermitted.value = true
+    if (options.invalidateCurrentPick) pickNotPermitted.value = true
     const projectId = projectsStore.selectedProject?.id ?? null
     if (options.sharedCloudRefused && projectId) {
       sharedCloudRefusedForProject.value = projectId
     }
     void projectsStore.load()
+  }
+
+  function notePickNotPermitted(
+    options: { sharedCloudRefused?: boolean } = {}
+  ) {
+    refreshOnNotPermitted({ ...options, invalidateCurrentPick: true })
   }
 
   async function reloadForProjectSwitch(): Promise<void> {
@@ -584,7 +602,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     needsPickAfterSwitch.value = false
     pickNotPermitted.value = false
     sharedCloudRefusedForProject.value = null
-    awaitingProjectListing.value = true
+    awaitingProjectListing.value = isNonDefaultProject.value
     lastApplied = latestRequest
     await load()
   }
@@ -601,6 +619,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       if (outcome === 'loaded' || outcome === 'not_available') return true
       if (!hasPendingDeploymentSwitchProject()) return true
       if (attempt >= DEPLOYMENT_LISTING_RETRY_DELAYS_MS.length) {
+        takeDeploymentSwitchProject()
         dispatch({ type: 'loadFailed' })
         return false
       }
@@ -737,11 +756,14 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   function handleSwitchError(
     err: unknown,
-    options: { sharedCloudRefused?: boolean } = {}
+    options: {
+      sharedCloudRefused?: boolean
+      invalidateCurrentPick?: boolean
+    } = {}
   ): string {
     dispatch({ type: 'switchFailed' })
     if (projectsStore.available && isDeploymentNotPermitted(err)) {
-      notePickNotPermitted(options)
+      refreshOnNotPermitted(options)
       void load()
     }
     return errorMessage(err)
@@ -762,7 +784,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       }
     } catch (err) {
       return handleSwitchError(err, {
-        sharedCloudRefused: deploymentId === null
+        sharedCloudRefused: deploymentId === null,
+        invalidateCurrentPick: deploymentId === pickedDeploymentId.value
       })
     }
     reloadOnto(workspaceId, deploymentId)
@@ -837,7 +860,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       }
     } catch (err) {
       return handleSwitchError(err, {
-        sharedCloudRefused: deploymentId === null
+        sharedCloudRefused: false,
+        invalidateCurrentPick: false
       })
     }
     if (defaultMovesThisBrowser(deploymentId)) {

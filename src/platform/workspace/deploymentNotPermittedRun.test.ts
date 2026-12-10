@@ -103,6 +103,21 @@ describe('handledDeploymentNotPermitted', () => {
     useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
     await nextTick()
 
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+      builds_visible: true,
+      items: [
+        {
+          deployment_id: 'dep-other',
+          release_id: 'r-1',
+          status: 'ready',
+          can_start: false,
+          created_at: '2026-10-01T00:00:00Z'
+        }
+      ],
+      picked_deployment_id: 'dep-other',
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+
     const store = useDeploymentPickStore()
     await store.load()
     store.switcherMounts = 1
@@ -211,5 +226,57 @@ describe('handledDeploymentNotPermitted', () => {
     await useProjectsStore().load()
     expect(listSpy).toHaveBeenCalledTimes(3)
     expect(store.sharedCloudAllowed).toBe(true)
+  })
+
+  it('returns false in the default project so the normal error shows (4868094995)', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(store.noPickReason).toBeNull()
+  })
+
+  it('returns false when the refused deployment_id does not match the current pickedDeploymentId (4868094995)', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      deployment_id: 'dep-stale'
+    })
+    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns false when switcherMounts > 0 but listing is not visible (4868094949)', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    store.switcherMounts = 1
+    expect(store.isVisible).toBe(false)
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error)).toBe(false)
   })
 })

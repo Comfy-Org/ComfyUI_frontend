@@ -11,6 +11,10 @@ import {
   currentProjectId,
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
+import {
+  DEPLOYMENT_LISTING_BACKSTOP_MS,
+  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
+} from '@/platform/workspace/api/deploymentListingTimeouts'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
@@ -240,7 +244,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     }
   })
 
-  it('defers boot /deployments and keeps the marker when /projects fails across all retries', async () => {
+  it('drops the reload marker when /projects fails across all retries so a later load does not restore mid-session (4868094955)', async () => {
     vi.useFakeTimers()
     try {
       const studioProject = listProjectsByRole.owner.projects[1]
@@ -250,7 +254,9 @@ describe('project selection persistence across deployment-switch reload', () => 
       })
       resetFreshSession('ws-1')
 
-      vi.spyOn(projectsApi, 'list').mockRejectedValue(new Error('503'))
+      const listSpy = vi
+        .spyOn(projectsApi, 'list')
+        .mockRejectedValue(new Error('503'))
       const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
         data: LISTING
       })
@@ -259,9 +265,13 @@ describe('project selection persistence across deployment-switch reload', () => 
       await vi.runAllTimersAsync()
       await loading
 
-      expect(hasPendingDeploymentSwitchProject()).toBe(true)
+      expect(hasPendingDeploymentSwitchProject()).toBe(false)
       expect(getSpy).not.toHaveBeenCalled()
       expect(useDeploymentPickStore().bootDeployment).toBeUndefined()
+
+      listSpy.mockResolvedValueOnce(listProjectsByRole.owner)
+      await useProjectsStore().load()
+      expect(currentProjectId()).toBeUndefined()
     } finally {
       vi.useRealTimers()
     }
@@ -378,5 +388,46 @@ describe('project selection persistence across deployment-switch reload', () => 
     expect(await waitForDeploymentPick()).toBe(true)
     expect(useDeploymentPickStore().bootDeployment).toBeNull()
     expect(getSpy).not.toHaveBeenCalled()
+  })
+
+  it('peeks the pending reload marker to keep the long backstop for a project deployment hint (4868094974)', async () => {
+    vi.useFakeTimers()
+    try {
+      localStorage.clear()
+      const studioProject = listProjectsByRole.owner.projects[1]
+      setDeploymentHint('ws-1', null)
+      setDeploymentHint('ws-1', DEPLOYMENT.deployment_id, studioProject.id)
+      reloadForDeploymentSwitch(() => {}, {
+        workspaceId: 'ws-1',
+        projectId: studioProject.id
+      })
+      resetFreshSession('ws-1')
+
+      let resolveDeployments: (value: {
+        data: WorkspaceDeploymentList
+      }) => void = () => {}
+      vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+      vi.spyOn(ingestApiClient, 'get').mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveDeployments = resolve
+        })
+      )
+
+      const waiting = waitForDeploymentPick()
+      await vi.advanceTimersByTimeAsync(
+        DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 100
+      )
+
+      expect(useDeploymentPickStore().bootDeployment).toBeUndefined()
+
+      resolveDeployments({ data: LISTING })
+      expect(await waiting).toBe(true)
+      expect(useDeploymentPickStore().bootDeployment).toEqual(DEPLOYMENT)
+      expect(DEPLOYMENT_LISTING_BACKSTOP_MS).toBeGreaterThan(
+        DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

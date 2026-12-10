@@ -35,11 +35,22 @@ export function handledDeploymentNotPermitted(error: unknown): boolean {
   const refusal = deploymentNotPermittedRefusal(error)
   if (!refusal) return false
   const store = useDeploymentPickStore()
+  if (
+    refusal.kind === 'deployment' &&
+    refusal.deploymentId !== store.pickedDeploymentId
+  ) {
+    return false
+  }
   store.notePickNotPermitted({
     sharedCloudRefused: refusal.kind === 'shared_cloud'
   })
   void store.load()
-  if (!useUnreadyDeploymentRun().isSwitcherOnScreen.value) return false
+  if (
+    store.noPickReason === null ||
+    !useUnreadyDeploymentRun().isSwitcherOnScreen.value
+  ) {
+    return false
+  }
   store.requestSwitcherOpen()
   return true
 }

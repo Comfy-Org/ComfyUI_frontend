@@ -43,16 +43,23 @@ export function useUnreadyDeploymentRun() {
   const isSwitcherOffered = useDeploymentSwitcherOffered()
   const { isAppMode } = useAppMode()
 
-  const isSwitcherOnScreen = computed(
+  const isSwitcherMounted = computed(
     () =>
       isSwitcherOffered.value &&
       !isAppMode.value &&
       useDeploymentPickStore().switcherMounts > 0
   )
 
+  const isSwitcherOnScreen = computed(
+    () => isSwitcherMounted.value && useDeploymentPickStore().isVisible
+  )
+
   const unreadyReason = computed<UnreadyDeploymentReason | null>(() => {
-    if (!isSwitcherOnScreen.value) return null
     const store = useDeploymentPickStore()
+    if (isSwitcherMounted.value && store.awaitingProjectListing) {
+      return 'noPick'
+    }
+    if (!isSwitcherOnScreen.value) return null
     if (store.noPickReason === 'noTargets') return 'noTargets'
     if (store.noPickReason !== null) return 'noPick'
     const picked = store.pickedDeployment
