@@ -115,6 +115,27 @@ describe('useGLSLUniforms', () => {
     expect(floatValues.value).toEqual([0.25, 0.75])
   })
 
+  it('reads a float from a legacy Primitive node with a control after generate widget', () => {
+    const graph = createTestRootGraph()
+    const primitive = addNode(graph, 'PrimitiveNode')
+    primitive.isVirtualNode = true
+    primitive.addOutput('FLOAT', 'FLOAT')
+    setWidget(primitive, 'value', 0.25)
+    useWidgetValueStore().registerWidget(
+      widgetId(graph.id, primitive.id, 'control_after_generate'),
+      { type: 'combo', value: 'fixed', options: {} }
+    )
+    const shader = addShader(graph, { 'floats.u_float0': 'FLOAT' })
+    primitive.connect(0, shader, 0)
+
+    const { floatValues } = uniformsOf({
+      node: shader,
+      renderedNodeId: shader.id
+    })
+
+    expect(floatValues.value).toEqual([0.25])
+  })
+
   describe('inside a subgraph whose float is promoted to the host', () => {
     function promotedFloat() {
       const rootGraph = createTestRootGraph()
