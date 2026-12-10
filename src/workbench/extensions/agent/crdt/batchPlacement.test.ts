@@ -4,7 +4,8 @@ import type { Bounds as PlacementRect } from '@comfyorg/shared-frontend-utils/ge
 import {
   DISCONNECTED_GAP_PX,
   PLACEMENT_GUTTER_PX,
-  placementOffset
+  placementOffset,
+  separateBatch
 } from './batchPlacement'
 
 const rect = (
@@ -193,5 +194,54 @@ describe('placementOffset', () => {
       dx: 400 + PLACEMENT_GUTTER_PX - 5000,
       dy: -5000
     })
+  })
+})
+
+describe('separateBatch', () => {
+  it('keeps a batch whose nodes are already clear exactly as planned', () => {
+    expect(separateBatch([rect(0, 0)], [rect(400, 0), rect(400, 300)])).toEqual(
+      [
+        { dx: 0, dy: 0 },
+        { dx: 0, dy: 0 }
+      ]
+    )
+  })
+
+  it('moves only the later of two batch nodes that land on each other', () => {
+    const [first, second] = separateBatch(
+      [],
+      [rect(0, 0, 400, 262), rect(0, 240, 400, 262)]
+    )
+    expect(first).toEqual({ dx: 0, dy: 0 })
+    const moved = rect(second.dx, 240 + second.dy, 400, 262)
+    expect(
+      moved.y >= 262 + PLACEMENT_GUTTER_PX ||
+        moved.x >= 400 + PLACEMENT_GUTTER_PX ||
+        moved.x + moved.width <= -PLACEMENT_GUTTER_PX ||
+        moved.y + moved.height <= -PLACEMENT_GUTTER_PX
+    ).toBe(true)
+  })
+
+  it('never moves existing content and clears it as well as earlier nodes', () => {
+    const existing = [rect(0, 0, 400, 262)]
+    const incoming = [rect(0, 200, 400, 262), rect(0, 200, 400, 262)]
+    const offsets = separateBatch(existing, incoming)
+    const placed = incoming.map((r, i) => ({
+      ...r,
+      x: r.x + offsets[i].dx,
+      y: r.y + offsets[i].dy
+    }))
+    const all = [...existing, ...placed]
+    for (let i = 0; i < all.length; i++)
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i]
+        const b = all[j]
+        expect(
+          a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height
+        ).toBe(false)
+      }
   })
 })

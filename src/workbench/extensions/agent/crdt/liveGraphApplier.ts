@@ -78,7 +78,7 @@ import type {
   ReadOnlyRect,
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { placementOffset } from './batchPlacement'
+import { placementOffset, separateBatch } from './batchPlacement'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -2595,13 +2595,14 @@ export class LiveGraphApplier {
       createdNodes.length > 0 &&
       placedGroups.length === 0 &&
       hasLinkToExistingNode(graph, createdSet)
+    const existing = [
+      ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
+      ...graph.groups
+        .filter((group) => !placedGroups.includes(group))
+        .map(groupRect)
+    ]
     const offset = placementOffset({
-      existing: [
-        ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
-        ...graph.groups
-          .filter((group) => !placedGroups.includes(group))
-          .map(groupRect)
-      ],
+      existing,
       viewport: this.deps.viewportBounds?.() ?? null,
       incoming: [
         ...createdBounds.map(toPlacementRect),
@@ -2610,10 +2611,22 @@ export class LiveGraphApplier {
       moveCollisions,
       connectedBatch
     })
-    if (!offset) return
-    for (const item of incoming) {
-      item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+    if (offset) {
+      for (const item of incoming) {
+        item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+      }
     }
+    // A group frames the nodes it was built around, so a batch with groups
+    // keeps its internal layout.
+    if (!moveCollisions || placedGroups.length > 0) return
+    const separations = separateBatch(
+      existing,
+      createdNodes.map((node) => toPlacementRect(measureNow(node)))
+    )
+    createdNodes.forEach((node, index) => {
+      const { dx, dy } = separations[index]
+      if (dx !== 0 || dy !== 0) node.pos = [node.pos[0] + dx, node.pos[1] + dy]
+    })
   }
 }
 
