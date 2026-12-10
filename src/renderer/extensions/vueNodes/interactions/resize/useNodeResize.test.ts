@@ -1,9 +1,10 @@
 import type { MockInstance } from 'vitest'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { CompassCorners } from '@/lib/litegraph/src/interfaces'
+import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 
+import { useNodeResize } from './useNodeResize'
 import type { ResizeCallbackPayload } from './useNodeResize'
 
 type ResizeCallback = (
@@ -11,64 +12,43 @@ type ResizeCallback = (
   element: HTMLElement
 ) => void
 
-// Capture pointermove/pointerup handlers registered via useEventListener
-const eventHandlers = vi.hoisted(() => ({
-  pointermove: null as ((e: PointerEvent) => void) | null,
-  pointerup: null as ((e: PointerEvent) => void) | null
-}))
-
-vi.mock('@vueuse/core', () => ({
-  useEventListener: vi.fn(
-    (eventName: string, handler: (...args: unknown[]) => void) => {
-      if (eventName === 'pointermove' || eventName === 'pointerup') {
-        eventHandlers[eventName] = handler as (e: PointerEvent) => void
-      }
-      return vi.fn()
-    }
-  )
-}))
-
-vi.mock('@/renderer/core/layout/transform/useTransformState', () => ({
-  useTransformState: () => ({
-    camera: { x: 0, y: 0, z: 1 }
-  })
-}))
+vi.mock(import('@/renderer/core/layout/transform/useTransformState'))
 
 const snapState = vi.hoisted(() => ({
   shouldSnap: false,
-  applySnapToPosition: (pos: { x: number; y: number }) => pos,
-  applySnapToSize: (size: { width: number; height: number }) => size
+  gridSize: 0
 }))
 
-vi.mock('@/renderer/extensions/vueNodes/composables/useNodeSnap', () => ({
-  useNodeSnap: () => ({
-    shouldSnap: vi.fn(() => snapState.shouldSnap),
-    applySnapToPosition: vi.fn((pos: { x: number; y: number }) =>
-      snapState.applySnapToPosition(pos)
-    ),
-    applySnapToSize: vi.fn((size: { width: number; height: number }) =>
-      snapState.applySnapToSize(size)
-    )
+vi.mock<unknown>(
+  import('@/renderer/extensions/vueNodes/composables/useNodeSnap'),
+  () => ({
+    useNodeSnap: () => ({
+      shouldSnap: vi.fn(() => snapState.shouldSnap),
+      gridSize: {
+        get value() {
+          return snapState.gridSize
+        }
+      }
+    })
   })
-}))
+)
 
-vi.mock('@/renderer/extensions/vueNodes/composables/useShiftKeySync', () => ({
-  useShiftKeySync: () => ({
-    trackShiftKey: vi.fn(() => vi.fn())
-  })
-}))
+vi.mock(
+  import('@/renderer/extensions/vueNodes/composables/useShiftKeySync'),
+  async () => {
+    const { shallowRef } = await import('vue')
+    return {
+      useShiftKeySync: () => ({
+        trackShiftKey: vi.fn(() => vi.fn()),
+        isShiftHeld: shallowRef(false)
+      })
+    }
+  }
+)
 
-vi.mock('@/renderer/core/canvas/canvasStore', () => ({
-  useCanvasStore: () => ({ rootGraphId: 'root-graph' })
-}))
-
-vi.mock('@/renderer/core/layout/store/layoutStore', () => ({
+vi.mock<unknown>(import('@/renderer/core/layout/store/layoutStore'), () => ({
   layoutStore: {
-    isResizingVueNodes: { value: false },
-    getNodeLayout: vi.fn(() => ({
-      position: { x: 100, y: 200 },
-      size: { width: 300, height: 400 }
-    }))
+    isResizingVueNodes: { value: false }
   }
 }))
 
@@ -78,8 +58,7 @@ function createMockNodeElement(
   minContentHeight = 150
 ): HTMLElement {
   const element = document.createElement('div')
-  element.setAttribute('data-node-id', 'test-node')
-  element.style.setProperty('min-width', `${MIN_NODE_WIDTH}px`)
+  element.style.setProperty('--min-node-width', `${MIN_NODE_WIDTH}px`)
   element.getBoundingClientRect = () => {
     const nodeHeight = element.style.getPropertyValue('--node-height')
     const h = nodeHeight === '0px' ? minContentHeight : height
@@ -93,7 +72,7 @@ function createMockNodeElement(
       right: width,
       bottom: h,
       toJSON: () => {}
-    } as DOMRect
+    }
   }
   return element
 }
@@ -124,7 +103,7 @@ function createPointerEvent(
 }
 
 function startResizeAt(
-  startResize: (event: PointerEvent, corner: CompassCorners) => void,
+  startResize: ReturnType<typeof useNodeResize>['startResize'],
   handle: HTMLElement,
   corner: CompassCorners,
   clientX = 500,
@@ -134,8 +113,12 @@ function startResizeAt(
     currentTarget: handle,
     clientX,
     clientY
-  } as Partial<PointerEvent>)
-  startResize(downEvent, corner)
+  })
+  assert.exists(handle.parentElement)
+  startResize(downEvent, corner, {
+    element: handle.parentElement,
+    position: { x: 100, y: 200 }
+  })
 }
 
 function simulateMove(
@@ -148,7 +131,7 @@ function simulateMove(
     clientX: startX + deltaX,
     clientY: startY + deltaY
   })
-  eventHandlers.pointermove?.(moveEvent)
+  window.dispatchEvent(new PointerEvent('pointermove', moveEvent))
 }
 
 describe('useNodeResize', () => {
@@ -156,19 +139,18 @@ describe('useNodeResize', () => {
   let nodeElement: HTMLElement
   let handle: HTMLElement
 
-  beforeEach(async () => {
-    eventHandlers.pointermove = null
-    eventHandlers.pointerup = null
+  afterEach(() => {
+    window.dispatchEvent(new PointerEvent('pointercancel'))
+  })
+
+  beforeEach(() => {
     snapState.shouldSnap = false
-    snapState.applySnapToPosition = (pos) => pos
-    snapState.applySnapToSize = (size) => size
+    snapState.gridSize = 0
 
     callback = vi.fn<ResizeCallback>()
     nodeElement = createMockNodeElement()
     handle = createMockHandle(nodeElement)
 
-    // Need fresh import after mocks are set up
-    const { useNodeResize } = await import('./useNodeResize')
     const { startResize } = useNodeResize(callback)
 
     // Store startResize for access in tests
@@ -294,8 +276,7 @@ describe('useNodeResize', () => {
       getMinContentHeight: () => number
     ): HTMLElement {
       const element = document.createElement('div')
-      element.setAttribute('data-node-id', 'test-node')
-      element.style.setProperty('min-width', `${MIN_NODE_WIDTH}px`)
+      element.style.setProperty('--min-node-width', `${MIN_NODE_WIDTH}px`)
       element.getBoundingClientRect = () => {
         const nodeHeight = element.style.getPropertyValue('--node-height')
         const h = nodeHeight === '0px' ? getMinContentHeight() : height
@@ -309,19 +290,16 @@ describe('useNodeResize', () => {
           right: width,
           bottom: h,
           toJSON: () => {}
-        } as DOMRect
+        }
       }
       return element
     }
 
     async function setupDynamic(getMinContentHeight: () => number) {
       vi.clearAllMocks()
-      eventHandlers.pointermove = null
-      eventHandlers.pointerup = null
       const cb = vi.fn<ResizeCallback>()
       const el = makeReflowingElement(300, 400, getMinContentHeight)
       const h = createMockHandle(el)
-      const { useNodeResize } = await import('./useNodeResize')
       const { startResize } = useNodeResize(cb)
       return { cb, el, handle: h, startResize }
     }
@@ -338,7 +316,7 @@ describe('useNodeResize', () => {
 
       // First move: clamp uses initial minContentHeight = 150
       simulateMove(0, -300)
-      const firstPayload = cb.mock.calls.at(-1)![0] as ResizeCallbackPayload
+      const firstPayload = cb.mock.calls.at(-1)![0]
       expect(firstPayload.size.height).toBe(150)
 
       // Content reflows taller (e.g. painter switches to compact layout)
@@ -347,7 +325,7 @@ describe('useNodeResize', () => {
       // Second move at the same position must reflect the new minimum,
       // not the value captured at drag start.
       simulateMove(0, -300)
-      const secondPayload = cb.mock.calls.at(-1)![0] as ResizeCallbackPayload
+      const secondPayload = cb.mock.calls.at(-1)![0]
       expect(secondPayload.size.height).toBe(280)
     })
 
@@ -362,14 +340,14 @@ describe('useNodeResize', () => {
       startResizeAt(startResize, h, 'NW')
 
       simulateMove(0, 500)
-      const firstPayload = cb.mock.calls.at(-1)![0] as ResizeCallbackPayload
+      const firstPayload = cb.mock.calls.at(-1)![0]
       expect(firstPayload.size.height).toBe(150)
       expect(firstPayload.position!.y).toBe(450) // 200 + 400 - 150
 
       currentMinHeight = 220
 
       simulateMove(0, 500)
-      const secondPayload = cb.mock.calls.at(-1)![0] as ResizeCallbackPayload
+      const secondPayload = cb.mock.calls.at(-1)![0]
       expect(secondPayload.size.height).toBe(220)
       expect(secondPayload.position!.y).toBe(380) // 200 + 400 - 220
     })
@@ -387,11 +365,29 @@ describe('useNodeResize', () => {
       const callsBeforeUp = cb.mock.calls.length
 
       const upEvent = createPointerEvent('pointerup', { pointerId: 1 })
-      eventHandlers.pointerup?.(upEvent)
+      window.dispatchEvent(new PointerEvent('pointerup', upEvent))
 
       // Subsequent moves should be ignored after cleanup
       simulateMove(40, 40)
       expect(cb.mock.calls.length).toBe(callsBeforeUp)
+    })
+
+    it('ends the previous resize when a second one starts before pointerup', async () => {
+      const { cb, handle: h, startResize } = await setupDynamic(() => 150)
+      function release() {
+        return window.dispatchEvent(
+          new PointerEvent('pointerup', createPointerEvent('pointerup'))
+        )
+      }
+
+      startResizeAt(startResize, h, 'SE')
+      startResizeAt(startResize, h, 'SE')
+      release()
+      release()
+
+      startResizeAt(startResize, h, 'SE')
+      simulateMove(20, 20)
+      expect(cb).toHaveBeenCalledTimes(1)
     })
 
     it('handles releasePointerCapture throwing without breaking cleanup', async () => {
@@ -404,7 +400,9 @@ describe('useNodeResize', () => {
       simulateMove(10, 10)
 
       const upEvent = createPointerEvent('pointerup', { pointerId: 1 })
-      expect(() => eventHandlers.pointerup?.(upEvent)).not.toThrow()
+      expect(() =>
+        window.dispatchEvent(new PointerEvent('pointerup', upEvent))
+      ).not.toThrow()
 
       // Further moves are ignored — cleanup still ran.
       const callsAfterUp = cb.mock.calls.length
@@ -413,46 +411,30 @@ describe('useNodeResize', () => {
       expect(el).toBeDefined()
     })
 
-    it('applies snap-to-grid on SE (size only)', async () => {
+    it('rounds the size up to the grid on SE', async () => {
       snapState.shouldSnap = true
-      snapState.applySnapToSize = ({ width, height }) => ({
-        width: Math.round(width / 10) * 10,
-        height: Math.round(height / 10) * 10
-      })
+      snapState.gridSize = 10
 
       const { cb, handle: h, startResize } = await setupDynamic(() => 50)
       startResizeAt(startResize, h, 'SE')
       simulateMove(53, 27)
 
-      const payload = cb.mock.calls.at(-1)![0] as ResizeCallbackPayload
-      expect(payload.size.width).toBe(350) // 353 -> 350
-      expect(payload.size.height).toBe(430) // 427 -> 430
+      const payload = cb.mock.calls.at(-1)![0]
+      expect(payload.size).toEqual({ width: 360, height: 430 })
       expect(payload.position).toBeUndefined()
     })
 
-    it('applies snap-to-grid on NW (position + size compensation)', async () => {
+    it('snaps the dragged corner to the grid on NW and keeps the opposite corner', async () => {
       snapState.shouldSnap = true
-      // Snap position down to nearest 10
-      snapState.applySnapToPosition = ({ x, y }) => ({
-        x: Math.floor(x / 10) * 10,
-        y: Math.floor(y / 10) * 10
-      })
-      snapState.applySnapToSize = ({ width, height }) => ({
-        width: Math.round(width / 10) * 10,
-        height: Math.round(height / 10) * 10
-      })
+      snapState.gridSize = 10
 
       const { cb, handle: h, startResize } = await setupDynamic(() => 50)
       startResizeAt(startResize, h, 'NW')
-      // delta: x=-53, y=-27 -> raw newX=47, newY=173
-      // applySnapToPosition floors -> {40, 170}
-      // size compensated: width += 47-40=7 (-> 360), height += 173-170=3 (-> 430)
-      // applySnapToSize rounds -> 360, 430
       simulateMove(-53, -27)
 
-      const payload = cb.mock.calls.at(-1)![0] as ResizeCallbackPayload
-      expect(payload.position).toEqual({ x: 40, y: 170 })
-      expect(payload.size).toEqual({ width: 360, height: 430 })
+      const payload = cb.mock.calls.at(-1)![0]
+      expect(payload.position).toEqual({ x: 50, y: 170 })
+      expect(payload.size).toEqual({ width: 350, height: 430 })
     })
 
     it('restores --node-height after measuring (does not clobber state)', async () => {
@@ -471,8 +453,7 @@ describe('useNodeResize', () => {
       // 280; when width >= 350, content fits in 150.
       const breakpointAwareElement = (() => {
         const element = document.createElement('div')
-        element.setAttribute('data-node-id', 'test-node')
-        element.style.setProperty('min-width', `${MIN_NODE_WIDTH}px`)
+        element.style.setProperty('--min-node-width', `${MIN_NODE_WIDTH}px`)
         element.getBoundingClientRect = () => {
           const nodeHeight = element.style.getPropertyValue('--node-height')
           if (nodeHeight === '0px') {
@@ -487,7 +468,6 @@ describe('useNodeResize', () => {
       })()
       const cb = vi.fn<ResizeCallback>()
       const h = createMockHandle(breakpointAwareElement)
-      const { useNodeResize } = await import('./useNodeResize')
       const { startResize } = useNodeResize(cb)
 
       // Start at width=300 (still narrow side, but the breakpoint logic
@@ -498,7 +478,7 @@ describe('useNodeResize', () => {
       // First move drives newWidth to 340 (below breakpoint). Probe must use
       // 340, not the DOM's currently-applied 400, to return 280.
       simulateMove(-60, -300)
-      const payload = cb.mock.calls.at(-1)![0] as ResizeCallbackPayload
+      const payload = cb.mock.calls.at(-1)![0]
       expect(payload.size.height).toBe(280)
     })
 

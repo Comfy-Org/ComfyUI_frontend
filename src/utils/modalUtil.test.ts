@@ -1,138 +1,144 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { isModalOpen } from '@/utils/modalUtil'
+import { isModalOpen } from './modalUtil'
 
-const NO_MANAGED_DIALOGS = 0
-
-function render(html: string): void {
-  document.body.insertAdjacentHTML('beforeend', html)
+function disableCheckVisibility(element: Element): void {
+  Object.defineProperty(element, 'checkVisibility', { value: undefined })
 }
 
-afterEach(() => {
-  document.body.innerHTML = ''
-})
-
 describe('isModalOpen', () => {
-  it('is false on a bare page', () => {
-    expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(false)
+  it('detects a visible dialog when checkVisibility is unavailable', () => {
+    document.body.innerHTML = '<div role="dialog" aria-modal="true"></div>'
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(true)
   })
 
-  it('is true while the app has a managed dialog on the stack', () => {
-    expect(isModalOpen(1)).toBe(true)
-  })
-
-  describe('overlays that block the page', () => {
-    it('counts an ARIA modal', () => {
-      render('<div role="dialog" aria-modal="true"></div>')
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(true)
-    })
-
-    it('counts an open Reka dialog', () => {
-      render('<div role="dialog" data-state="open"></div>')
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(true)
-    })
-
-    it('counts an open native dialog', () => {
-      render('<dialog open></dialog>')
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(true)
-    })
-
-    it('counts a visible legacy ComfyDialog', () => {
-      render('<div class="comfy-modal" style="display: flex"></div>')
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(true)
-    })
-  })
-
-  describe('overlays that do not block the page', () => {
-    it('ignores a hidden legacy ComfyDialog', () => {
-      render('<div class="comfy-modal" style="display: none"></div>')
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(false)
-    })
-
-    it('ignores a Reka popover', () => {
-      render(`
-        <div data-reka-popper-content-wrapper>
-          <div role="dialog" data-state="open"></div>
-        </div>
-      `)
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(false)
-    })
-
-    // Regression: hovering a workflow tab renders a PrimeVue Popover, which
-    // declares aria-modal="true" despite being a non-blocking hover preview.
-    it('ignores a PrimeVue popover that declares itself modal', () => {
-      render('<div class="p-popover" role="dialog" aria-modal="true"></div>')
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(false)
-    })
-
-    // Most Popover call sites pass `unstyled`, which drops the theme class
-    // and leaves data-pc-name as the only marker.
-    it('ignores an unstyled PrimeVue popover', () => {
-      render(
-        '<div data-pc-name="popover" role="dialog" aria-modal="true"></div>'
-      )
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(false)
-    })
-
-    it('ignores content nested inside a popover', () => {
-      render(`
-        <div class="p-popover">
-          <div role="dialog" aria-modal="true"></div>
-        </div>
-      `)
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(false)
-    })
-  })
-
-  describe('overlays left in the DOM after closing', () => {
-    it('ignores a dialog hidden by its own display', () => {
-      render(
-        '<div role="dialog" aria-modal="true" style="display: none"></div>'
-      )
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(false)
-    })
-
-    // Regression: ComfyUI-Manager hides only the mask on close, leaving its
-    // aria-modal dialog node in the DOM for the rest of the session.
-    it('ignores a dialog hidden by an ancestor mask', () => {
-      render(`
-        <div class="p-dialog-mask" style="display: none">
-          <div role="dialog" aria-modal="true" style="display: flex"></div>
-        </div>
-      `)
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(false)
-    })
-
-    it('still counts a dialog inside a visible mask', () => {
-      render(`
-        <div class="p-dialog-mask" style="display: flex">
-          <div role="dialog" aria-modal="true" style="display: flex"></div>
-        </div>
-      `)
-
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(true)
-    })
-
-    it('still counts a sibling dialog that is genuinely open', () => {
-      render(`
-        <div class="p-dialog-mask" style="display: none">
-          <div role="dialog" aria-modal="true" style="display: flex"></div>
-        </div>
+  it('ignores a dialog hidden by an ancestor when checkVisibility is unavailable', () => {
+    document.body.innerHTML = `
+      <div style="display: none">
         <div role="dialog" aria-modal="true"></div>
-      `)
+      </div>
+    `
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
 
-      expect(isModalOpen(NO_MANAGED_DIALOGS)).toBe(true)
-    })
+    expect(isModalOpen(0)).toBe(false)
+  })
+
+  it('ignores a dialog with hidden visibility when checkVisibility is unavailable', () => {
+    document.body.innerHTML = `
+      <div role="dialog" aria-modal="true" style="visibility: hidden"></div>
+    `
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(false)
+  })
+
+  it('detects a visible dialog that overrides an ancestor hidden visibility', () => {
+    document.body.innerHTML = `
+      <div style="visibility: hidden">
+        <div role="dialog" aria-modal="true" style="visibility: visible"></div>
+      </div>
+    `
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(true)
+  })
+
+  it.for([
+    {
+      name: 'itself',
+      markup:
+        '<div role="dialog" aria-modal="true" style="content-visibility: hidden"></div>'
+    },
+    {
+      name: 'an ancestor',
+      markup:
+        '<div style="content-visibility: hidden"><div role="dialog" aria-modal="true"></div></div>'
+    }
+  ])('ignores a dialog hidden by content-visibility on $name', ({ markup }) => {
+    document.body.innerHTML = markup
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(false)
+  })
+
+  it('ignores a dialog whose own display is contents', () => {
+    document.body.innerHTML = `
+      <div role="dialog" aria-modal="true" style="display: contents"></div>
+    `
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(false)
+  })
+
+  it('detects a dialog below a display contents ancestor', () => {
+    document.body.innerHTML = `
+      <div style="display: contents">
+        <div role="dialog" aria-modal="true"></div>
+      </div>
+    `
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(true)
+  })
+
+  it('ignores a dialog inside closed details content', () => {
+    document.body.innerHTML = `
+      <details>
+        <summary>Advanced</summary>
+        <div role="dialog" aria-modal="true"></div>
+      </details>
+    `
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(false)
+  })
+
+  it('detects a dialog inside the summary of closed details', () => {
+    document.body.innerHTML = `
+      <details>
+        <summary><div role="dialog" aria-modal="true"></div></summary>
+      </details>
+    `
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(true)
+  })
+
+  it('detects a dialog inside open details content', () => {
+    document.body.innerHTML = `
+      <details open>
+        <summary>Advanced</summary>
+        <div role="dialog" aria-modal="true"></div>
+      </details>
+    `
+    const dialog = document.querySelector('[role="dialog"]')!
+    disableCheckVisibility(dialog)
+
+    expect(isModalOpen(0)).toBe(true)
+  })
+
+  it('leaves out the dialog it is told to skip, and still sees another one', () => {
+    document.body.innerHTML = `
+      <div role="dialog" aria-modal="true" data-state="open" id="closing"></div>
+      <div role="dialog" aria-modal="true" data-state="open" id="other"></div>`
+    const closing = document.getElementById('closing')!
+    const other = document.getElementById('other')!
+    disableCheckVisibility(closing)
+    disableCheckVisibility(other)
+
+    expect(isModalOpen(0, closing)).toBe(true)
+    other.remove()
+    expect(isModalOpen(0, closing)).toBe(false)
   })
 })

@@ -1,48 +1,34 @@
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { useDialogStore } from '@/stores/dialogStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import AssetCard from '@/platform/assets/components/AssetCard.vue'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import userEvent from '@testing-library/user-event'
+import * as resolveModelNodeFromAsset from '@/platform/assets/integration/resolveModelNodeFromAsset'
 
-vi.mock('@/platform/settings/settingStore', () => ({
-  useSettingStore: () => ({
-    get: () => 0
+vi.mock(
+  import('@/platform/assets/integration/resolveModelNodeFromAsset'),
+  () => ({
+    canCreateNodeForAsset: vi.fn(() => true)
   })
-}))
+)
 
-vi.mock('@/stores/assetDownloadStore', () => ({
-  useAssetDownloadStore: () => ({
-    isDownloadedThisSession: () => false,
-    acknowledgeAsset: vi.fn()
-  })
-}))
-
-vi.mock('@/stores/dialogStore', () => ({
-  useDialogStore: () => ({
-    closeDialog: vi.fn()
-  })
-}))
-
-vi.mock('@/platform/assets/services/assetService', () => ({
+vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
   assetService: {
     deleteAsset: vi.fn()
   }
 }))
 
-vi.mock('@/components/dialog/confirm/confirmDialog', () => ({
+vi.mock(import('@/components/dialog/confirm/confirmDialog'), () => ({
   showConfirmDialog: vi.fn()
 }))
-
-vi.mock('@vueuse/core', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>('@vueuse/core')
-  return {
-    ...actual,
-    useImage: () => ({ isLoading: false, error: null })
-  }
-})
 
 const HASH = 'blake3:abc123def456'
 const ORIGINAL_FILENAME = 'sunset_photo.png'
@@ -65,7 +51,10 @@ function createDisplayAsset(
   })
 }
 
-function renderCard(asset: AssetDisplayItem) {
+function renderCard(
+  asset: AssetDisplayItem,
+  { requireNodeProvider = false }: { requireNodeProvider?: boolean } = {}
+) {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
@@ -74,24 +63,93 @@ function renderCard(asset: AssetDisplayItem) {
     fallbackWarn: false
   })
   return render(AssetCard, {
-    props: { asset, interactive: true },
+    props: { asset, interactive: true, requireNodeProvider },
     global: {
-      plugins: [i18n],
-      stubs: {
-        AssetBadgeGroup: true,
-        IconGroup: true,
-        MoreButton: true,
-        StatusBadge: true,
-        Button: { template: '<button><slot /></button>' }
-      },
-      directives: {
-        tooltip: {}
-      }
+      plugins: [i18n]
     }
   })
 }
 
+beforeEach(() => {
+  vi.mocked(resolveModelNodeFromAsset.canCreateNodeForAsset).mockReturnValue(
+    true
+  )
+  vi.mocked(useSettingStore().get).mockImplementation(() => 0)
+  vi.mocked(useAssetDownloadStore().isDownloadedThisSession).mockImplementation(
+    () => false
+  )
+  vi.mocked(useAssetDownloadStore().acknowledgeAsset).mockImplementation(
+    () => undefined
+  )
+  vi.mocked(useDialogStore().closeDialog).mockImplementation(() => undefined)
+})
+
 describe('AssetCard', () => {
+  it.for([true, false])(
+    'shows Library origin only for library cards: %s',
+    (isWorkspaceLibrary) => {
+      renderCard(createDisplayAsset({ isWorkspaceLibrary }))
+      expect(screen.queryByText('assetBrowser.library') !== null).toBe(
+        isWorkspaceLibrary
+      )
+    }
+  )
+
+  it('closes the asset menu before opening the delete confirmation', async () => {
+    renderCard(createDisplayAsset({ is_immutable: false }))
+
+    await userEvent.click(screen.getAllByRole('button')[1])
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'g.delete' })
+    )
+
+    expect(showConfirmDialog).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('menuitem', { name: 'g.delete' })).toBeNull()
+  })
+
+  it('allows widget assignment without a node provider', async () => {
+    const user = userEvent.setup()
+    vi.mocked(resolveModelNodeFromAsset.canCreateNodeForAsset).mockReturnValue(
+      false
+    )
+
+    const { emitted } = renderCard(createDisplayAsset())
+    await user.click(screen.getByRole('button', { name: 'g.use' }))
+
+    expect(emitted()).toHaveProperty('select')
+  })
+
+  it('exposes and blocks node creation when the asset has no provider', async () => {
+    const user = userEvent.setup()
+    vi.mocked(resolveModelNodeFromAsset.canCreateNodeForAsset).mockReturnValue(
+      false
+    )
+
+    const { emitted } = renderCard(createDisplayAsset(), {
+      requireNodeProvider: true
+    })
+    const useButton = screen.getByRole('button', {
+      name: 'g.use: assetBrowser.useDisabledNoProvider'
+    })
+
+    expect(useButton).toHaveAttribute('aria-disabled', 'true')
+    await user.click(useButton)
+    expect(emitted()).not.toHaveProperty('select')
+    expect(emitted()).toHaveProperty('focus')
+  })
+
+  it('keeps keyboard selection from acknowledging a newly imported asset', async () => {
+    const user = userEvent.setup()
+    const acknowledgeAsset = vi.mocked(useAssetDownloadStore().acknowledgeAsset)
+    const { emitted } = renderCard(createDisplayAsset())
+
+    screen.getByTestId('asset-card').focus()
+    await user.keyboard('{Enter}')
+
+    expect(emitted()).toHaveProperty('select')
+    expect(acknowledgeAsset).not.toHaveBeenCalled()
+  })
+
   describe('FE-228: filename rendering', () => {
     it('renders the human-readable filename instead of hash when asset.name equals hash', () => {
       const asset = createDisplayAsset()

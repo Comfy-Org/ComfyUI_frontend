@@ -6,9 +6,25 @@ import {
   jobsRouteFixture
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
-import type { RawJobListItem } from '@/platform/remote/comfyui/jobs/jobTypes'
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 
-const test = mergeTests(comfyPageFixture, jobsRouteFixture)
+const test = mergeTests(
+  comfyPageFixture,
+  jobsRouteFixture,
+  webSocketFixture
+).extend<{
+  mockInitialJobs: void
+}>({
+  mockInitialJobs: [
+    async ({ jobsRoutes }, use) => {
+      await jobsRoutes.mockJobsScenario({ history: MOCK_JOBS, queue: [] })
+      await use()
+    },
+    { auto: true }
+  ]
+})
 const mockJobTimestamp = Date.UTC(2026, 0, 1, 12)
 
 const MOCK_JOBS: RawJobListItem[] = [
@@ -47,11 +63,11 @@ const MOCK_JOBS: RawJobListItem[] = [
 ]
 
 test.describe('Queue overlay', () => {
-  test.beforeEach(async ({ comfyPage, jobsRoutes }) => {
-    await jobsRoutes.mockJobsScenario({ history: MOCK_JOBS, queue: [] })
-    await comfyPage.settings.setSetting('Comfy.Minimap.Visible', false)
-    await comfyPage.settings.setSetting('Comfy.Queue.QPOV2', false)
-    await comfyPage.setup()
+  test.use({
+    initialSettings: {
+      'Comfy.Minimap.Visible': false,
+      'Comfy.Queue.QPOV2': false
+    }
   })
 
   test('Toggle button opens expanded queue overlay', async ({ comfyPage }) => {
@@ -174,5 +190,51 @@ test.describe('Queue overlay', () => {
         )
       })
       .toBe(true)
+  })
+
+  test.describe('View on a completed job', () => {
+    test.beforeEach(async ({ jobsRoutes }) => {
+      // The overlay reads a 64-job page; the Assets sidebar reads the default
+      // page size, so serve the same history there too.
+      await jobsRoutes.mockJobsHistory(MOCK_JOBS)
+    })
+
+    test('opens Assets with exactly that job selected and keeps canvas outputs', async ({
+      comfyPage,
+      getWebSocket
+    }) => {
+      const viewableJob = MOCK_JOBS[0]
+      const firstNode = await comfyPage.nodeOps.getFirstNodeRef()
+      if (!firstNode) throw new Error('The default workflow has no nodes')
+      const nodeId = String(firstNode.id)
+      const output = {
+        images: [
+          { filename: 'workflow-output.png', subfolder: '', type: 'output' }
+        ]
+      }
+      const readOutput = () =>
+        comfyPage.page.evaluate((id) => window.app!.nodeOutputs[id], nodeId)
+
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const runningJobId = await execution.run()
+      execution.executed(runningJobId, nodeId, output)
+      await expect.poll(readOutput).toEqual(output)
+
+      const assets = comfyPage.menu.assetsTab
+      await expect(assets.generatedTab).toBeHidden()
+
+      await comfyPage.page.getByTestId(TestIds.queue.overlayToggle).click()
+      const jobRow = comfyPage.page.locator(`[data-job-id="${viewableJob.id}"]`)
+      await jobRow.hover()
+      await jobRow.getByRole('button', { name: 'View' }).click()
+
+      await expect(assets.generatedTab).toHaveAttribute('aria-selected', 'true')
+      await expect(assets.selectedCards).toHaveCount(1)
+      await expect(assets.selectedCards).toHaveAttribute(
+        'data-asset-id',
+        viewableJob.id
+      )
+      await expect.poll(readOutput).toEqual(output)
+    })
   })
 })

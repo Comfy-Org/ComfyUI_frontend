@@ -1,32 +1,35 @@
-import { composeStories, setProjectAnnotations } from '@storybook/vue3'
+import { composeStories } from '@storybook/vue3'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import PrimeDialog from 'primevue/dialog'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { App, Component } from 'vue'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import type { Component } from 'vue'
 import { defineComponent, ref } from 'vue'
 
-import * as moreButtonStories from '@/components/button/MoreButton.stories'
-import * as jobDetailsPopoverStories from '@/components/queue/job/JobDetailsPopover.stories'
-import * as colorPickerStories from '@/components/ui/color-picker/ColorPicker.stories'
-import * as dialogStories from '@/components/ui/dialog/Dialog.stories'
-import * as baseModalLayoutStories from '@/components/widget/layout/BaseModalLayout.stories'
+import Dialog from '@comfyorg/design-system/dialog/Dialog'
+import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
+import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
+import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import * as assetBrowserModalStories from '@/platform/assets/components/AssetBrowserModal.stories'
 import * as mediaLightboxStories from '@/platform/assets/components/MediaLightbox.stories'
 import * as assetBrowserDialogStories from '@/platform/assets/composables/useAssetBrowserDialog.stories'
+import * as jobDetailsPopoverStories from '@/platform/queue/components/job/JobDetailsPopover.stories'
+import { i18n } from '@/i18n'
 import { ComfyDialog } from '@/scripts/ui/dialog'
+import { registerStorybookApp } from '@/storybook/mocks/app'
 import { isModalOpen } from '@/utils/modalUtil'
-
-import * as storybookPreview from '../../.storybook/preview'
 
 /**
  * `isModalOpen` recognises overlays by their rendered markup, so hand-written
  * DOM fixtures only ever test it against what their author believed the
  * components emit. #15639 is what that gap costs: a PrimeVue `Popover`
- * announces `aria-modal="true"`, nobody knew, and Ctrl+S stopped saving
- * whenever one was on screen.
+ * announced `aria-modal="true"`, nobody knew, and Ctrl+S stopped saving
+ * whenever one was on screen. PrimeVue has since been removed, but the same
+ * question applies to every overlay vocabulary that replaced it.
  *
  * These cases mount the real components and pin whether each must suppress the
  * app's global keybindings. `modalUtil.test.ts` covers the predicate's logic;
@@ -39,10 +42,8 @@ const NO_MANAGED_DIALOGS = 0
  * The overlay vocabularies in use, keyed by how a component reaches for one.
  * Every overlay in the app is one of these composed into something bigger, and
  * the gate reads attributes each library emits unconditionally, so one case
- * pins how the gate treats every component built on that vocabulary - which
- * `MoreButton`, a PrimeVue `Popover` one layer down, is here to demonstrate.
- * That is also why the gate must never key on anything a call site can switch
- * off, as `.p-popover` was until `unstyled` call sites proved otherwise.
+ * pins how the gate treats every component built on that vocabulary. That is
+ * also why the gate must never key on anything a call site can switch off.
  *
  * What it does not pin is whether that treatment is still *right* for a call
  * site that changes the surface's blocking semantics. Reka's `modal` prop is
@@ -56,12 +57,8 @@ const NO_MANAGED_DIALOGS = 0
  * visible event than reusing a vocabulary the app already ships.
  */
 const OVERLAY_VOCABULARIES = {
-  'PrimeVue Popover': /from 'primevue\/popover'/,
-  'PrimeVue Dialog': /from 'primevue\/dialog'/,
-  'PrimeVue Drawer': /from 'primevue\/drawer'/,
-  'PrimeVue ConfirmDialog': /from 'primevue\/confirmdialog'/,
-  'Reka Dialog': /\bDialogRoot\b|\bDialogContent\b|components\/ui\/dialog/,
-  'Reka Popover': /\bPopoverRoot\b|\bPopoverContent\b|components\/ui\/popover/,
+  'Reka Dialog': /\bDialogRoot\b|\bDialogContent\b|design-system\/dialog\//,
+  'Reka Popover': /\bPopoverRoot\b|\bPopoverContent\b|design-system\/popover\//,
   'Reka AlertDialog': /\bAlertDialogRoot\b|\bAlertDialogContent\b/,
   'hand-written ARIA modal': /aria-modal/,
   'native dialog': /<dialog[\s>]|createElement\('dialog'\)|showModal\(/,
@@ -89,76 +86,55 @@ interface OverlayCase {
 }
 
 /**
- * `.storybook/preview.ts` registers pinia, i18n and PrimeVue through
- * Storybook's `setup()`, which stores them on this global and replays them
- * only from Storybook's own renderer. Pinned to `@storybook/vue3` 10.x; a major
- * upgrade should re-check the name, because a miss here degrades to components
- * failing to resolve rather than to an error.
+ * What `.storybook/preview.ts` installs through Storybook's `setup()`, which
+ * only Storybook's own renderer replays. Pinia comes from the global test setup.
  */
-const storybookAppSetup = {
-  install(app: App) {
-    const setupFunctions = (
-      globalThis as typeof globalThis & {
-        PLUGINS_SETUP_FUNCTIONS?: Set<(app: App) => void>
-      }
-    ).PLUGINS_SETUP_FUNCTIONS
-    for (const setupFunction of setupFunctions ?? []) setupFunction(app)
-  }
-}
-
-const projectAnnotations = setProjectAnnotations([storybookPreview])
-
-beforeAll(projectAnnotations.beforeAll)
+beforeAll(() => registerStorybookApp())
 
 function mount(component: Component): void {
-  render(component, { global: { plugins: [storybookAppSetup] } })
+  render(component, { global: { plugins: [i18n] } })
 }
 
-const PrimeVueDialogHost = defineComponent({
-  components: { PrimeDialog },
-  setup: () => ({ visible: ref(false) }),
+/**
+ * The design-system packages' stories are not importable from the app, so
+ * their two overlay primitives are mounted the way the stories mount them.
+ */
+const RekaDialogHost = defineComponent({
+  components: {
+    Dialog,
+    DialogContent,
+    DialogOverlay,
+    DialogPortal,
+    DialogTitle
+  },
+  setup: () => ({ open: ref(false) }),
   template: `
-    <button @click="visible = true">Open settings</button>
-    <PrimeDialog v-model:visible="visible" modal header="Settings">
-      <p>Settings body</p>
-    </PrimeDialog>
+    <button @click="open = true">Open dialog</button>
+    <Dialog v-model:open="open">
+      <DialogPortal>
+        <DialogOverlay />
+        <DialogContent>
+          <DialogTitle>Are you sure?</DialogTitle>
+        </DialogContent>
+      </DialogPortal>
+    </Dialog>
+  `
+})
+
+const RekaPopoverHost = defineComponent({
+  components: { PopoverContent, PopoverRoot, PopoverTrigger },
+  template: `
+    <PopoverRoot>
+      <PopoverTrigger>Open popover</PopoverTrigger>
+      <PopoverContent>
+        <p>Popover item</p>
+      </PopoverContent>
+    </PopoverRoot>
   `
 })
 
 /** Overlays reached through a story, so the story doubles as the fixture. */
 const storyCases: OverlayCase[] = [
-  {
-    // A PrimeVue Popover declares aria-modal="true" while being a
-    // non-blocking hover preview, which is the regression reported as #15639.
-    label: 'the MoreButton menu',
-    covers: ['PrimeVue Popover'],
-    open: async (user) => {
-      mount(composeStories(moreButtonStories).Basic)
-      await user.click(screen.getByRole('button'))
-    },
-    onScreen: () => screen.getByRole('button', { name: 'Profile' }),
-    blocksShortcuts: false
-  },
-  {
-    label: 'a Reka Dialog',
-    covers: ['Reka Dialog'],
-    open: async (user) => {
-      mount(composeStories(dialogStories).Default)
-      await user.click(screen.getByRole('button', { name: 'Open dialog' }))
-    },
-    onScreen: () => screen.getByText('Are you sure?'),
-    blocksShortcuts: true
-  },
-  {
-    label: 'the colour picker',
-    covers: ['Reka Popover'],
-    open: async (user) => {
-      mount(composeStories(colorPickerStories).Default)
-      await user.click(screen.getByRole('button', { expanded: false }))
-    },
-    onScreen: () => screen.getByText('Hex'),
-    blocksShortcuts: false
-  },
   {
     label: 'the media lightbox',
     covers: ['hand-written ARIA modal'],
@@ -175,14 +151,6 @@ const storyCases: OverlayCase[] = [
       mount(composeStories(jobDetailsPopoverStories).Queued)
     },
     onScreen: () => screen.getByText('Job Details'),
-    blocksShortcuts: false
-  },
-  {
-    label: 'a bare BaseModalLayout',
-    open: async () => {
-      mount(composeStories(baseModalLayoutStories).Default)
-    },
-    onScreen: () => screen.getByText('Installed'),
     blocksShortcuts: false
   },
   {
@@ -208,16 +176,26 @@ const storyCases: OverlayCase[] = [
   }
 ]
 
-/** Overlays no story reaches, mounted directly. */
+/** Overlays no app story reaches, mounted directly. */
 const unstoriedCases: OverlayCase[] = [
   {
-    label: 'a PrimeVue Dialog',
-    covers: ['PrimeVue Dialog'],
+    label: 'a Reka Popover',
+    covers: ['Reka Popover'],
     open: async (user) => {
-      mount(PrimeVueDialogHost)
-      await user.click(screen.getByRole('button', { name: 'Open settings' }))
+      mount(RekaPopoverHost)
+      await user.click(screen.getByRole('button', { name: 'Open popover' }))
     },
-    onScreen: () => screen.getByText('Settings body'),
+    onScreen: () => screen.getByText('Popover item'),
+    blocksShortcuts: false
+  },
+  {
+    label: 'a Reka Dialog',
+    covers: ['Reka Dialog'],
+    open: async (user) => {
+      mount(RekaDialogHost)
+      await user.click(screen.getByRole('button', { name: 'Open dialog' }))
+    },
+    onScreen: () => screen.getByText('Are you sure?'),
     blocksShortcuts: true
   },
   {
@@ -271,20 +249,30 @@ describe('overlay surfaces', () => {
 })
 
 describe('overlay coverage', () => {
-  const SRC_ROOT = join(import.meta.dirname, '..')
+  const REPO_ROOT = join(import.meta.dirname, '..', '..')
+
+  /** The app, plus the shared components it composes its overlays from. */
+  const SOURCE_ROOTS = ['src', join('packages', 'design-system', 'src')]
 
   /** The gate's own selector strings are not markup the app renders. */
-  const GATE_SOURCE = join('utils', 'modalUtil.ts')
+  const GATE_SOURCE = join('src', 'utils', 'modalUtil.ts')
+
+  function sourceFiles(root: string): string[] {
+    return readdirSync(join(REPO_ROOT, root), {
+      recursive: true,
+      encoding: 'utf8'
+    }).map((file) => join(root, file))
+  }
 
   function vocabulariesUsedInSource(): OverlayVocabulary[] {
-    const sources = readdirSync(SRC_ROOT, { recursive: true, encoding: 'utf8' })
+    const sources = SOURCE_ROOTS.flatMap(sourceFiles)
       .filter(
         (file) =>
           /\.(vue|tsx?)$/.test(file) &&
-          !/\.(test|spec)\.tsx?$/.test(file) &&
+          !/\.(test|spec|stories)\.tsx?$/.test(file) &&
           file !== GATE_SOURCE
       )
-      .map((file) => readFileSync(join(SRC_ROOT, file), 'utf8'))
+      .map((file) => readFileSync(join(REPO_ROOT, file), 'utf8'))
 
     return Object.entries(OVERLAY_VOCABULARIES)
       .filter(([, marker]) => sources.some((source) => marker.test(source)))
