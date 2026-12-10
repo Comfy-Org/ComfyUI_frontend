@@ -11,6 +11,7 @@ import {
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { trackSsoWorkspaceLanded } from '@/platform/auth/sso/ssoTelemetry'
 import { ensureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
+import { reloadPreservingSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { isCloud } from '@/platform/distribution/types'
 import {
   safeLocalStorage,
@@ -613,10 +614,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return true
   }
 
-  /**
-   * Switch to a different workspace.
-   * Clears workspace context and reloads the page.
-   */
   async function executeWorkspaceSwitch(workspaceId: string): Promise<void> {
     const generation = identityGeneration.value
     const workspaceAuthStore = useWorkspaceAuthStore()
@@ -625,10 +622,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     isSwitching.value = true
 
     try {
-      // Verify workspace exists in our list (user has access)
       const workspace = workspaces.value.find((w) => w.id === workspaceId)
       if (!workspace) {
-        // Workspace not in list - try refetching in case it was added
         await refreshWorkspaces()
         if (isStaleIdentity(generation)) return
         const refreshedWorkspace = workspaces.value.find(
@@ -664,9 +659,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       setLastWorkspaceId(workspaceId)
       setSwitchTargetId(workspaceId)
 
-      // Reload to reinitialize with new workspace
-      window.location.reload()
-      // Code after this won't run (page reloads)
+      reloadPreservingSafeExtensionBoot()
     } catch (e) {
       if (!isStaleIdentity(generation)) {
         isSwitching.value = false

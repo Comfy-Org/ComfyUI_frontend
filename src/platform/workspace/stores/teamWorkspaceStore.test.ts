@@ -12,6 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  captureSafeExtensionBoot,
+  isSafeExtensionBootActive
+} from '@/platform/customNodes/safeExtensionBoot'
 import type {
   DesktopHostAuthBridge,
   DesktopHostAuthState
@@ -102,8 +106,13 @@ const mockLocalStorage = vi.hoisted(() => {
 
 // Mock window.location.reload
 const mockReload = vi.fn()
+const mockLocation = {
+  reload: mockReload,
+  origin: 'http://localhost',
+  href: 'http://localhost/'
+}
 Object.defineProperty(window, 'location', {
-  value: { reload: mockReload, origin: 'http://localhost' },
+  value: mockLocation,
   writable: true
 })
 
@@ -868,6 +877,34 @@ describe('useTeamWorkspaceStore', () => {
         vi.mocked(useWorkspaceAuthStore().clearWorkspaceContext).mock
           .invocationCallOrder[0]
       ).toBeLessThan(mockReload.mock.invocationCallOrder[0])
+    })
+
+    it('keeps custom extensions disabled after the Cloud workspace reload', async ({
+      onTestFinished
+    }) => {
+      vi.spyOn(window.history, 'replaceState').mockImplementation(
+        (_state, _unused, url) => {
+          if (url) mockLocation.href = new URL(url, mockLocation.href).href
+        }
+      )
+      onTestFinished(() => {
+        mockLocation.href = 'http://localhost/'
+        captureSafeExtensionBoot()
+      })
+      mockLocation.href =
+        'http://localhost/?workspace_open=switching&workspace=ws-team-456&safe#graph'
+      captureSafeExtensionBoot()
+      const store = useTeamWorkspaceStore()
+      await store.initialize()
+      mockReload.mockImplementationOnce(captureSafeExtensionBoot)
+
+      await store.switchWorkspace(mockTeamWorkspace.id)
+
+      expect(mockReload).toHaveBeenCalledOnce()
+      expect(isSafeExtensionBootActive()).toBe(true)
+      expect(mockLocation.href).toBe(
+        'http://localhost/?workspace_open=switching&workspace=ws-team-456#graph'
+      )
     })
 
     it('switches local billing context without touching workflow state', async () => {
