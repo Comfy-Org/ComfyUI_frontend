@@ -3527,6 +3527,108 @@ describe('ComfyApp', () => {
         }
       )
 
+      it('queues the prompt and marks nothing when every virtual node applies', async () => {
+        const graph = new LGraph()
+        class AppliedVirtualNode extends LGraphNode {
+          override isVirtualNode = true
+          override applyToGraph() {}
+        }
+        graph.add(new AppliedVirtualNode('Applied'))
+        const post = queueThrough(graph).mockResolvedValue({ prompt_id: 'job' })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(true)
+
+        expect(post).toHaveBeenCalledOnce()
+        expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+      })
+
+      it('leaves the errors overlay closed when the errors tab is off', async () => {
+        const graph = new LGraph()
+        const thrown = new Error('missing preset')
+        const node = addPresetText(graph, thrown)
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          false
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(node.id)]: hookFailure('PresetText|pysssss', thrown.message)
+        })
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(false)
+      })
+
+      it('marks a virtual node inside a subgraph by its execution id', async () => {
+        const rootGraph = createTestRootGraph()
+        const subgraph = createTestSubgraph({ rootGraph })
+        const thrown = new Error('inner failed')
+        const inner = addPresetText(subgraph, thrown)
+        const host = createTestSubgraphNode(subgraph)
+        rootGraph.add(host)
+        queueThrough(rootGraph)
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [`${host.id}:${inner.id}`]: hookFailure(
+            'PresetText|pysssss',
+            thrown.message
+          )
+        })
+      })
+
+      it('marks the node of the last failed build when a wrapper retries', async () => {
+        const graph = new LGraph()
+        const first = addPresetText(graph, new Error('first'))
+        const thrown = new Error('second')
+        const second = addPresetText(graph, thrown)
+        queueThrough(graph)
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          try {
+            return await Reflect.apply(original, app, args)
+          } catch {
+            Object.assign(first, { applyToGraph() {} })
+          }
+          return await Reflect.apply(original, app, args)
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(second.id)]: hookFailure('PresetText|pysssss', thrown.message)
+        })
+      })
+
+      it('stops the queue and tracks the build failure when a wrapper resolves without a prompt and no node failed', async () => {
+        const post = queueThrough(new LGraph())
+        Reflect.set(app, 'graphToPrompt', async function () {
+          return undefined
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+        const trackExecutionOutcome = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackExecutionOutcome })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+        expect(post).not.toHaveBeenCalled()
+        expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+        expect(trackExecutionOutcome).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            success: false,
+            failureReason: 'prompt_build_failed'
+          })
+        )
+      })
+
       it('does not open the errors overlay over a workflow the user switched to during the build', async () => {
         const graph = new LGraph()
         const thrown = new Error('late failure')
