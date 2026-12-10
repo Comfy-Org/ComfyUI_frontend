@@ -1168,6 +1168,23 @@ describe('useDeploymentPickStore', () => {
       expect(reload).toHaveBeenCalledOnce()
     })
 
+    it('reloads when a late listing finds the linked deployment already picked', async () => {
+      const listed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)
+      const store = useDeploymentPickStore()
+      const listingLoad = store.loadOnce()
+      store.bootOnComfyCloud()
+
+      const linked = store.pickFromLink('dep-2')
+      listed.resolve(listing)
+      await listingLoad
+
+      await expect(linked).resolves.toEqual({ kind: 'picked' })
+      expect(store.bootDeployment).toBeNull()
+      expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
     it('does nothing for the deployment this browser already runs on', async () => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       const store = useDeploymentPickStore()

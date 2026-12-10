@@ -25,11 +25,15 @@ const preservedQueryMocks = vi.hoisted(() => ({
 
 // Mock vue-router
 let mockQueryParams: Record<string, string | string[] | undefined> = {}
+let mockHash: string | undefined
 const mockRouterReplace = vi.fn()
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: vi.fn(() => ({
-    query: mockQueryParams
+    query: mockQueryParams,
+    get hash() {
+      return mockHash
+    }
   })),
   useRouter: vi.fn(() => ({
     replace: mockRouterReplace
@@ -87,6 +91,7 @@ beforeEach(() => {
 describe('useTemplateUrlLoader', () => {
   beforeEach(() => {
     mockQueryParams = {}
+    mockHash = undefined
     Object.assign(useCanvasStore(), { linearMode: false })
   })
 
@@ -127,9 +132,11 @@ describe('useTemplateUrlLoader', () => {
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
 
+    mockHash = '#current-subgraph'
     await loader.clearTemplateUrlIntent()
     expect(mockRouterReplace).toHaveBeenCalledWith({
-      query: { workspace: 'workspace-2' }
+      query: { workspace: 'workspace-2' },
+      hash: '#current-subgraph'
     })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledTimes(1)
   })

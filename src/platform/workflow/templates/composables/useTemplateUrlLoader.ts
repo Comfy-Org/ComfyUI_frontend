@@ -59,7 +59,7 @@ export function useTemplateUrlLoader() {
     delete newQuery.source
     delete newQuery.mode
     clearPreservedQuery(TEMPLATE_NAMESPACE)
-    return router.replace({ query: newQuery })
+    return router.replace({ query: newQuery, hash: route.hash })
   }
 
   const applyTemplateMode = (mode: string | undefined) => {

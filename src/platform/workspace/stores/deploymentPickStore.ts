@@ -537,8 +537,22 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       deploymentId === null
         ? runsOnComfyCloud()
         : deploymentId === pickedDeploymentId.value
-    if (alreadyOn) return { kind: 'unchanged' }
-    return pickLinkAndReload(id, deploymentId)
+    return alreadyOn
+      ? reloadOntoExistingPick(id, deploymentId)
+      : pickLinkAndReload(id, deploymentId)
+  }
+
+  function reloadOntoExistingPick(
+    workspaceId: string,
+    deploymentId: string | null
+  ): LinkPickOutcome {
+    const boot = bootDeployment.value
+    if (boot === undefined || (boot?.deployment_id ?? null) === deploymentId)
+      return { kind: 'unchanged' }
+
+    dispatch({ type: 'switchStarted', target: deploymentId })
+    reloadOnto(workspaceId, deploymentId)
+    return { kind: 'picked' }
   }
 
   async function pickLinkAndReload(

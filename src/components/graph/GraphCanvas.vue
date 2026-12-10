@@ -283,7 +283,10 @@ const workflowStore = useWorkflowStore()
 if (isCloud) {
   watch(
     () => workflowStore.activeWorkflow?.instanceId,
-    (id) => workspaceRunEntry.leaveWorkflow(id),
+    (id) => {
+      if (workspaceRunEntry.leaveWorkflow(id))
+        markWorkspaceRunEntryConsumed(window.history)
+    },
     { flush: 'sync' }
   )
   const route = useRoute()
@@ -654,8 +657,10 @@ function ownsWorkspaceRunEntry() {
 }
 
 function captureStartupWorkflow() {
+  const workflowId = workflowStore.activeWorkflow?.instanceId
+  workspaceRunEntry.trackStartupWorkflow(workflowId)
   return {
-    workflowId: workflowStore.activeWorkflow?.instanceId,
+    workflowId,
     graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph),
     workspaceId: isCloud ? useTeamWorkspaceStore().workspaceId : undefined
   }

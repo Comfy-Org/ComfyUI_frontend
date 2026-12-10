@@ -28,7 +28,7 @@ interface WorkspaceLaunch {
 
 type Entry =
   | { kind: 'initial' | 'closed' }
-  | ({ kind: 'pending' } & WorkspaceLaunch)
+  | ({ kind: 'pending'; workflowId?: string } & WorkspaceLaunch)
   | { kind: 'bound'; workflowId: string; graphGeneration: number }
 
 type EntryHistory = Pick<History, 'state' | 'replaceState'>
@@ -154,9 +154,17 @@ export function createWorkspaceRunEntry() {
       }
       return true
     },
-    leaveWorkflow(workflowId: string | undefined): void {
-      if (entry.value.kind === 'bound' && entry.value.workflowId !== workflowId)
-        entry.value = { kind: 'closed' }
+    trackStartupWorkflow(workflowId: string | undefined): void {
+      const launch = entry.value
+      if (launch.kind === 'pending' && workflowId)
+        entry.value = { ...launch, workflowId }
+    },
+    leaveWorkflow(workflowId: string | undefined): boolean {
+      const launch = entry.value
+      if (launch.kind !== 'pending' && launch.kind !== 'bound') return false
+      if (!launch.workflowId || launch.workflowId === workflowId) return false
+      entry.value = { kind: 'closed' }
+      return launch.kind === 'pending'
     },
     leaveRoute(): void {
       if (entry.value.kind === 'bound') entry.value = { kind: 'closed' }

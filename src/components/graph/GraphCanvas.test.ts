@@ -1072,14 +1072,15 @@ describe('deployment model options at startup', () => {
   it.for([
     {
       bootTarget: 'linked',
-      loaderSwitchesTab: false,
+      tabChange: 'stay',
       expected: 'workspace_web'
     },
-    { bootTarget: 'fallback', loaderSwitchesTab: false, expected: undefined },
-    { bootTarget: 'linked', loaderSwitchesTab: true, expected: undefined }
+    { bootTarget: 'fallback', tabChange: 'stay', expected: undefined },
+    { bootTarget: 'linked', tabChange: 'leave', expected: undefined },
+    { bootTarget: 'linked', tabChange: 'return', expected: undefined }
   ])(
-    'binds attribution only to the startup workflow and boot deployment ($bootTarget, switched: $loaderSwitchesTab)',
-    async ({ bootTarget, loaderSwitchesTab, expected }) => {
+    'binds attribution only to the startup workflow and boot deployment ($bootTarget, tab: $tabChange)',
+    async ({ bootTarget, tabChange, expected }) => {
       const entry = createWorkspaceRunEntry()
       entry.capture(
         new URL(
@@ -1087,6 +1088,12 @@ describe('deployment model options at startup', () => {
         )
       )
       vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
+      vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
+        entry.trackStartupWorkflow
+      )
+      vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
+        entry.leaveWorkflow
+      )
       const previousState: unknown = window.history.state
       const previousCanvas = app.canvas.canvas
       onTestFinished(() => {
@@ -1107,8 +1114,11 @@ describe('deployment model options at startup', () => {
       pickStore.bootDeployment = fromPartial({ deployment_id: bootTarget })
       vi.spyOn(pickStore, 'pickedDeploymentId', 'get').mockReturnValue('linked')
       mocks.runUrlActionLoaders.mockImplementationOnce(async () => {
-        if (loaderSwitchesTab)
+        const startupWorkflow = workflowStore.activeWorkflow
+        if (tabChange !== 'stay')
           workflowStore.activeWorkflow = fromPartial({ instanceId: 'another' })
+        if (tabChange === 'return')
+          workflowStore.activeWorkflow = startupWorkflow
       })
 
       await mountGraphCanvas()
