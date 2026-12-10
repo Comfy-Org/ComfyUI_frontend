@@ -2639,7 +2639,7 @@ export class ComfyApp implements IComfyApp {
   }
 
   /**
-   * Reload node definitions, or register `given` ones, and refresh combo lists on all nodes; definitions owed to `addCustomNodeDefs` go through it first.
+   * Reload node definitions, or register `given` ones, refetch node replacements, and refresh combo lists on all nodes; definitions owed to `addCustomNodeDefs` go through it first.
    * Resolves false, changing nothing, when the server refuses the definitions while they are owed.
    */
   async reloadNodeDefs(
