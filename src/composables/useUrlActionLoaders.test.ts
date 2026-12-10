@@ -269,9 +269,9 @@ describe('useUrlActionLoaders', () => {
     ).toBe('build')
   })
 
-  it.for([false, true])(
-    'only clears the original template retry (new launch: %s)',
-    async (newLaunch) => {
+  it.for([null, 'workspace', 'deployment', 'template'] as const)(
+    'only clears the original template retry (changed parameter: %s)',
+    async (changedParam) => {
       const query = {
         workspace: 'workspace-b',
         deployment: 'dep-1',
@@ -285,14 +285,18 @@ describe('useUrlActionLoaders', () => {
       capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, query, [
         'workflows'
       ])
-      const { clearLinkedTemplateRetry } = useUrlActionLoaders()
-      const currentQuery = newLaunch ? { ...query, template: 'another' } : query
+      const { clearLinkedTemplateRetry, isLinkedTemplateRouteCurrent } =
+        useUrlActionLoaders()
+      const currentQuery = changedParam
+        ? { ...query, [changedParam]: 'another' }
+        : query
       await router.replace({ query: currentQuery, hash: '#subgraph' })
 
+      expect(isLinkedTemplateRouteCurrent()).toBe(!changedParam)
       await clearLinkedTemplateRetry()
 
       expect(router.currentRoute.value.query).toEqual(
-        newLaunch ? currentQuery : { unrelated: 'keep' }
+        changedParam ? currentQuery : { unrelated: 'keep' }
       )
       expect(router.currentRoute.value.hash).toBe('#subgraph')
       expect(
@@ -300,7 +304,7 @@ describe('useUrlActionLoaders', () => {
           PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
           'workflows'
         )
-      ).toBe(newLaunch ? 'build' : undefined)
+      ).toBe(changedParam ? 'build' : undefined)
     }
   )
 

@@ -109,6 +109,7 @@ const mocks = vi.hoisted(() => ({
   runEarlyUrlActionTargets: vi.fn(),
   hasRetryableDeploymentLink: vi.fn(),
   clearLinkedTemplateRetry: vi.fn(),
+  isLinkedTemplateRouteCurrent: vi.fn(() => true),
   hasNewerWorkflowLink: vi.fn(),
   loadCustomThemePresets: vi.fn(async () => {}),
   setDirty: vi.fn()
@@ -199,6 +200,7 @@ vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
     runEarlyUrlActionTargets: mocks.runEarlyUrlActionTargets,
     hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink,
     clearLinkedTemplateRetry: mocks.clearLinkedTemplateRetry,
+    isLinkedTemplateRouteCurrent: mocks.isLinkedTemplateRouteCurrent,
     hasNewerWorkflowLink: mocks.hasNewerWorkflowLink
   })
 }))
@@ -1437,8 +1439,8 @@ describe('deployment model options at startup', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it.for(['before', 'after'] as const)(
-    'clears a timed-out template retry when the fallback tab is left %s URL cleanup',
+  it.for(['before', 'after', 'stay', 'destination-changed'] as const)(
+    'keeps a deferred deployment tied to its launch when the outcome is %s',
     async (when) => {
       const entry = createWorkspaceRunEntry()
       entry.capture(
@@ -1477,10 +1479,24 @@ describe('deployment model options at startup', () => {
       vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
         new Promise<void>(() => {})
       )
-      mocks.runEarlyUrlActionTargets.mockImplementationOnce(async () => {
-        mocks.hasRetryableDeploymentLink.mockReturnValue(true)
-        return false
-      })
+      const reload = vi.fn()
+      mocks.runEarlyUrlActionTargets.mockImplementationOnce(
+        async (isCurrent: () => boolean) => {
+          if (when === 'destination-changed') {
+            mocks.isLinkedTemplateRouteCurrent.mockReturnValue(false)
+            onTestFinished(() => {
+              mocks.isLinkedTemplateRouteCurrent.mockReturnValue(true)
+            })
+          }
+          if (when === 'stay' || when === 'destination-changed') {
+            if (!isCurrent()) return false
+            reload()
+            return true
+          }
+          mocks.hasRetryableDeploymentLink.mockReturnValue(true)
+          return false
+        }
+      )
       const leaveFallback = () => {
         const fallback = workflows.activeWorkflow
         workflows.activeWorkflow = fromPartial({ instanceId: 'another' })
@@ -1492,9 +1508,12 @@ describe('deployment model options at startup', () => {
 
       await mountGraphCanvas()
       await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
-      if (when === 'after') leaveFallback()
+      if (when === 'after' || when === 'stay') leaveFallback()
 
-      expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
+      expect(reload).toHaveBeenCalledTimes(when === 'stay' ? 1 : 0)
+      expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledTimes(
+        when === 'destination-changed' ? 0 : 1
+      )
       expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
     }
   )

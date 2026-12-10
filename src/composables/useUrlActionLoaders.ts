@@ -144,6 +144,13 @@ const DEPLOYMENT_RETRY_PARAMS = new Set([
   'workflows'
 ])
 
+const LINKED_TEMPLATE_PARAMS = [
+  ...DEPLOYMENT_RETRY_PARAMS,
+  'template',
+  'source',
+  'mode'
+]
+
 function sweepStep(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   router: ReturnType<typeof useRouter>,
@@ -397,18 +404,27 @@ export function useUrlActionLoaders() {
   const hasNewerWorkflowLink = () =>
     workflowLinkUrlLoader?.hasLinkInFlight() ?? false
 
-  async function clearLinkedTemplateRetry() {
-    const { path, query: currentQuery, hash } = router.currentRoute.value
-    const params = [...DEPLOYMENT_RETRY_PARAMS, 'template', 'source', 'mode']
-    if (
-      path !== startupRoute.path ||
-      hasNewerWorkflowLink() ||
-      [...params, 'workflowId'].some(
+  function isLinkedTemplateRouteCurrent() {
+    const { path, query } = router.currentRoute.value
+    return (
+      path === startupRoute.path &&
+      LINKED_TEMPLATE_PARAMS.every(
         (param) =>
-          param in currentQuery &&
-          JSON.stringify(currentQuery[param]) !==
+          !(param in query) ||
+          JSON.stringify(query[param]) ===
             JSON.stringify(startupRoute.query[param])
       )
+    )
+  }
+
+  async function clearLinkedTemplateRetry() {
+    const { query: currentQuery, hash } = router.currentRoute.value
+    if (
+      !isLinkedTemplateRouteCurrent() ||
+      hasNewerWorkflowLink() ||
+      ('workflowId' in currentQuery &&
+        JSON.stringify(currentQuery.workflowId) !==
+          JSON.stringify(startupRoute.query.workflowId))
     )
       return
 
@@ -421,7 +437,7 @@ export function useUrlActionLoaders() {
       clearPreservedQuery(namespace)
 
     const query = { ...currentQuery }
-    for (const param of params) delete query[param]
+    for (const param of LINKED_TEMPLATE_PARAMS) delete query[param]
     try {
       await router.replace({ query, hash })
     } catch (error) {
@@ -448,6 +464,7 @@ export function useUrlActionLoaders() {
     runEarlyUrlActionTargets,
     hasNewerWorkflowLink,
     hasRetryableDeploymentLink,
+    isLinkedTemplateRouteCurrent,
     clearLinkedTemplateRetry
   }
 }

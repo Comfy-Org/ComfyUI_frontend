@@ -610,6 +610,7 @@ const {
   runEarlyUrlActionTargets,
   hasNewerWorkflowLink,
   hasRetryableDeploymentLink,
+  isLinkedTemplateRouteCurrent,
   clearLinkedTemplateRetry
 } = useUrlActionLoaders()
 useCanvasDrop(canvasRef)
@@ -819,6 +820,22 @@ function needsTemplateCatalogReload(
   )
 }
 
+function retainLinkedTemplateRetry(
+  startup: ReturnType<typeof captureStartupWorkflow>
+) {
+  if (
+    !workspaceRunEntry.hasLinkedTemplateNavigation ||
+    !isStartupGraphCurrent(startup)
+  )
+    return false
+
+  cancelLinkedTemplateRetry = () => {
+    cancelLinkedTemplateRetry = undefined
+    void clearLinkedTemplateRetry()
+  }
+  return true
+}
+
 async function loadStartupLinks(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
@@ -838,17 +855,7 @@ async function loadStartupLinks(
         hasRetryableDeploymentLink() ||
         needsTemplateCatalogReload(startup))
     if (canRetry) {
-      if (
-        workspaceRunEntry.hasLinkedTemplateNavigation &&
-        isStartupGraphCurrent(startup)
-      ) {
-        cancelLinkedTemplateRetry = () => {
-          cancelLinkedTemplateRetry = undefined
-          void clearLinkedTemplateRetry()
-        }
-      } else {
-        await clearLinkedTemplateRetry()
-      }
+      if (!retainLinkedTemplateRetry(startup)) await clearLinkedTemplateRetry()
       return sharedStatus
     }
 
@@ -885,15 +892,17 @@ async function loadDeferredLinkedTemplate(
   const isCurrent = () =>
     !disposed &&
     !hasNewerWorkflowLink() &&
-    startupRoute.query.workflowId === workflowLink
+    startupRoute.query.workflowId === workflowLink &&
+    isLinkedTemplateRouteCurrent()
   const isReady = () =>
     isCurrent() &&
     workspaceRunEntry.hasLinkedTemplateNavigation &&
     isStartupGraphCurrent(startupWorkflow)
   const destination = await settleLinkedTemplateDestination(isReady)
-  if (disposed) return
+  if (disposed || !isLinkedTemplateRouteCurrent()) return
   if (destination.reloading) {
-    if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()
+    // The browser can stay on this page after a reload is requested.
+    retainLinkedTemplateRetry(startupWorkflow)
     return
   }
 
@@ -922,7 +931,8 @@ async function loadDeferredLinkedTemplate(
       }
     }
   )
-  return { ...destination, template, activatedWorkflow }
+  if (isLinkedTemplateRouteCurrent())
+    return { ...destination, template, activatedWorkflow }
 }
 
 async function completeStartupLinks(
