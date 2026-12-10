@@ -30,10 +30,17 @@ describe(chooseSubmenuSide, () => {
       expected: 'left'
     },
     {
-      name: 'stays right and shifts in rather than cover an ancestor on the left',
+      name: 'flips left over a grandparent rather than cover its parent at the right edge',
       parent: { left: 700, right: 900 },
       ancestors: [{ left: 500, right: 700 }],
       parentSide: 'right',
+      expected: 'left'
+    },
+    {
+      name: 'opens right and shifts in when neither side is inside the viewport',
+      parent: { left: 100, right: 900 },
+      ancestors: [],
+      parentSide: 'left',
       expected: 'right'
     },
     {
