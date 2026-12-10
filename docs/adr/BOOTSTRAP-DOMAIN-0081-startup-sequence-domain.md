@@ -58,8 +58,7 @@ duration vital. Its context always has `outcome` (`loaded`, `skipped`, or
 `failed`); `node_count` is present only on loads that produced a graph, so
 skipped and failed loads omit it. Switching to a tab whose graph is still in
 memory and can be reused as is emits no vital, because nothing is configured.
-A switch to a graph marked for reconfiguration, which happens after node
-definitions reload or after a clean load of that graph fails, goes through
+A switch to a graph that is marked for reconfiguration goes through
 `loadGraphData` and emits one. A later load is a
 discrete operation inside a
 view, the case
