@@ -15,7 +15,8 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { getOutputLabels, setOutputName } from './namedOutputs'
 import {
   convertSetGetNodesToNamedLinks,
-  hasConvertibleSetGetNodes
+  countConvertibleSetGetNodes,
+  setGetSkipReason
 } from './setGetMigration'
 
 function createHost(events: string[] = []) {
@@ -124,17 +125,19 @@ describe('convertSetGetNodesToNamedLinks', () => {
       families: 'Easy-Use set and get nodes',
       set: 'easy setNode',
       get: 'easy getNode',
-      feeds: 'loader'
+      feeds: 'loader',
+      convertible: 2
     },
     {
       families: 'a KJNodes Set node and an Easy-Use get node',
       set: 'SetNode',
       get: 'easy getNode',
-      feeds: 'getter'
+      feeds: 'getter',
+      convertible: 1
     }
   ] as const)(
     'pairs same-named nodes only within one family: $families',
-    ({ set, get, feeds }) => {
+    ({ set, get, feeds, convertible }) => {
       const graph = new LGraph()
       const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
       const setter = addSetGet(graph, set, 'clip')
@@ -145,12 +148,80 @@ describe('convertSetGetNodesToNamedLinks', () => {
 
       const sources = { loader, getter }
 
-      expect(hasConvertibleSetGetNodes(graph)).toBe(true)
+      expect(countConvertibleSetGetNodes(graph)).toBe(convertible)
       convertSetGetNodesToNamedLinks(createHost(), graph)
 
       expect(linkInto(graph, encoder).origin).toBe(sources[feeds].id)
     }
   )
+
+  it('converts only the names of the scope nodes', () => {
+    const graph = new LGraph()
+    const loader = createTestNode(graph, [], ['CLIP', 'MODEL'], 'Loader')
+    const clipSetter = addSetGet(graph, 'SetNode', 'clip')
+    const clipGetter = addSetGet(graph, 'GetNode', 'clip')
+    const modelSetter = addSetGet(graph, 'SetNode', 'model')
+    const modelGetter = addSetGet(graph, 'GetNode', 'model')
+    const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+    const sampler = createTestNode(graph, ['MODEL'], [], 'Sampler')
+    loader.connect(0, clipSetter, 0)
+    loader.connect(1, modelSetter, 0)
+    clipGetter.connect(0, encoder, 0)
+    modelGetter.connect(0, sampler, 0)
+
+    expect(countConvertibleSetGetNodes(graph, [clipGetter])).toBe(2)
+    convertSetGetNodesToNamedLinks(createHost(), graph, [clipGetter])
+
+    expect([
+      linkInto(graph, encoder).origin,
+      linkInto(graph, sampler).origin
+    ]).toEqual([loader.id, modelGetter.id])
+  })
+
+  it.for([
+    { node: 'an orphan Get', name: 'missing', set: false, reason: 'noSetter' },
+    {
+      node: 'a Set without an input',
+      name: 'unfed',
+      set: true,
+      reason: 'unfed'
+    },
+    {
+      node: 'a Get of a Set without an input',
+      name: 'idle',
+      set: false,
+      reason: 'unfed'
+    },
+    {
+      node: 'a Get of a Set fed only by an unfed Set',
+      name: 'chained',
+      set: false,
+      reason: 'unfed'
+    },
+    {
+      node: 'a Get of a name set twice',
+      name: 'twice',
+      set: false,
+      reason: 'duplicate'
+    },
+    { node: 'an unnamed Get', name: '', set: false, reason: 'unnamed' }
+  ] as const)('explains why $node stays', ({ name, set, reason }) => {
+    const graph = new LGraph()
+    const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+    loader.connect(0, addSetGet(graph, 'SetNode', 'twice'), 0)
+    loader.connect(0, addSetGet(graph, 'SetNode', 'twice'), 0)
+    addSetGet(graph, 'SetNode', 'idle')
+    addSetGet(graph, 'SetNode', 'head').connect(
+      0,
+      addSetGet(graph, 'SetNode', 'chained'),
+      0
+    )
+    const node = addSetGet(graph, set ? 'SetNode' : 'GetNode', name)
+
+    convertSetGetNodesToNamedLinks(createHost(), graph)
+
+    expect(setGetSkipReason(node)).toBe(reason)
+  })
 
   it('leaves Get nodes without a Set node, names set twice, and Set nodes without an input in place', () => {
     const graph = new LGraph()
@@ -164,7 +235,7 @@ describe('convertSetGetNodesToNamedLinks', () => {
     other.connect(0, twiceB, 0)
     const events: string[] = []
 
-    expect(hasConvertibleSetGetNodes(graph)).toBe(false)
+    expect(countConvertibleSetGetNodes(graph)).toBe(0)
     expect(convertSetGetNodesToNamedLinks(createHost(events), graph)).toBe(
       false
     )
@@ -241,6 +312,7 @@ describe('convertSetGetNodesToNamedLinks', () => {
         [setter, getter].every(({ id }) => graph.getNodeById(id) !== null)
       ).toBe(true)
       expect(linkInto(graph, encoder).origin).toBe(getter.id)
+      expect(setGetSkipReason(getter)).toBe('refused')
     }
   )
 
@@ -308,6 +380,26 @@ describe('convertSetGetNodesToNamedLinks', () => {
       origin: loader.id,
       presentation: { hidden: true, label: 'model' }
     })
+  })
+
+  it('explains a subgraph Get as missing its Set when one instance graph has no Set node', () => {
+    const inner = createTestSubgraph()
+    const graph = inner.rootGraph
+    const outer = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(inner.id, inner)
+    graph.subgraphs.set(outer.id, outer)
+    graph.add(createTestSubgraphNode(inner))
+    outer.add(createTestSubgraphNode(inner, { parentGraph: outer }))
+    graph.add(createTestSubgraphNode(outer))
+    const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+    loader.connect(0, addSetGet(graph, 'SetNode', 'clip'), 0)
+    const innerGetter = addSetGet(inner, 'GetNode', 'clip')
+    innerGetter.connect(0, createTestNode(inner, ['CLIP'], [], 'Encoder'), 0)
+
+    convertSetGetNodesToNamedLinks(createHost(), graph)
+
+    expect(inner.getNodeById(innerGetter.id)).toBe(innerGetter)
+    expect(setGetSkipReason(innerGetter)).toBe('noSetter')
   })
 
   it('pairs names exactly, leaving a Get whose name differs by whitespace connected', () => {
@@ -409,5 +501,6 @@ describe('convertSetGetNodesToNamedLinks', () => {
     expect(subgraph.getNodeById(innerGetter.id)).toBe(innerGetter)
     expect(linkInto(subgraph, innerEncoder).origin).toBe(innerGetter.id)
     expect(graph.getNodeById(setter.id)).toBe(setter)
+    expect(setGetSkipReason(innerGetter)).toBe('refused')
   })
 })

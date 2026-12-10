@@ -8,6 +8,7 @@ import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewpor
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useModelSelectorDialog } from '@/composables/useModelSelectorDialog'
+import { convertSetGetNodes } from '@/platform/graphRepair/setGetRepair'
 import {
   DEFAULT_DARK_THEME_PRESET,
   DEFAULT_LIGHT_THEME_PRESET
@@ -19,7 +20,6 @@ import {
   setLinkVisibilityMode
 } from '@/composables/graph/linkVisibilityMode'
 import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
-import { convertSetGetNodesToNamedLinks } from '@/core/graph/namedOutputs/setGetMigration'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
 import {
@@ -586,8 +586,7 @@ export function useCoreCommands(): ComfyCommand[] {
       mutatesGraph: true,
       function: () => {
         const { canvas } = useApp()
-        if (canvas.graph)
-          convertSetGetNodesToNamedLinks(canvas, canvas.graph.rootGraph)
+        if (canvas.graph) convertSetGetNodes(canvas, canvas.graph.rootGraph)
       }
     },
     {
