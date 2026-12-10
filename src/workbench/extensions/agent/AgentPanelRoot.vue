@@ -26,7 +26,6 @@ import {
   provide,
   ref,
   shallowRef,
-  toRaw,
   useTemplateRef,
   watch
 } from 'vue'
@@ -44,14 +43,12 @@ import {
   produceErrorReport
 } from '@/workbench/extensions/agent/utils/errorReportAttachment'
 import type {
-  AgentErrorMetadata,
   AgentMessageSentMetadata,
   AgentPaywallSurface,
   AgentRunApprovalDecision,
   AgentStopMethod
 } from '@comfyorg/telemetry/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { hasUnsyncedHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
 import {
   formatWorkflowSyncErrorDetail,
   workflowSyncErrorTelemetryCode
@@ -61,7 +58,7 @@ import {
   useWorkflowService,
   writeWorkflowDraftLineage
 } from '@/platform/workflow/core/services/workflowService'
-import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
@@ -77,7 +74,6 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { blankGraph } from '@/scripts/defaultGraph'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
@@ -122,11 +118,11 @@ import type {
 } from './types/workflowReference'
 import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferences'
 import { useAgentWorkflowContext } from './composables/agent/useAgentWorkflowContext'
-import type {
-  AgentActiveTabData,
-  AgentWsEvent,
-  TurnId
-} from './schemas/agentApiSchema'
+import {
+  useAgentWorkflowNavigation,
+  useAgentWorkflowOpenNotices
+} from './composables/agent/useAgentWorkflowNavigation'
+import type { AgentWsEvent } from './schemas/agentApiSchema'
 import { toTurnId } from './schemas/agentApiSchema'
 import type {
   ConversationEntry,
@@ -138,8 +134,7 @@ import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
 import { useAgentRunModeStore } from './stores/agent/agentRunModeStore'
 import type {
   OffscreenBlankSendFailure,
-  TurnOrigin,
-  WorkflowTurnContext
+  TurnOrigin
 } from './composables/agent/useAgentSession'
 import { useAgentTabSignals } from './composables/agent/useAgentTabSignals'
 import { useBillingIdentity } from './composables/useBillingIdentity'
@@ -666,10 +661,11 @@ const {
   persistedCloudIdFor,
   boundOrOpenWorkflowFor,
   storedWorkflowFor,
-  openWorkflowFor,
   availableWorkflowReferences,
   openTabsSnapshot
 } = workflowResolver
+const workflowOpenNotices = useAgentWorkflowOpenNotices()
+const { warnWorkflowUnavailable, warnRestoreFailed } = workflowOpenNotices
 const {
   savingReferenceFor,
   rekeySavingReference,
@@ -691,12 +687,6 @@ function onSelectWorkflowReference(
   return selectWorkflowReference(option, chatDrafts.draftKey.value)
 }
 const tabActivity = useWorkflowTabActivityStore()
-const CREATING_TAB_MIN_DURATION_MS = 500
-// Opens at the template's view so the follower's first nodes land on screen.
-const agentTabGraph: ComfyWorkflowJSON = {
-  ...blankGraph,
-  extra: { ds: { offset: [0, 0], scale: 1 } }
-}
 
 const canvasStore = useCanvasStore()
 const graphActivity = useAgentGraphActivityStore()
@@ -824,117 +814,32 @@ const editableWorkflowId = computed(() => {
   return target ? cloudIdFor(target) : undefined
 })
 
-function onWorkflowAdopted(
-  workflowId: string,
-  sent: WorkflowTurnContext | undefined,
-  previousWorkflowId: string | null,
-  adoptedThreadId?: string,
-  turnId?: TurnId
-): void {
-  if (sent === undefined) return
-  if (isUnshownResultWorkflow(workflowId, sent)) {
-    openResultTab(workflowId, turnId, adoptedThreadId ?? threadId.value)
-    return
-  }
-  const tab = originWorkflow(sent)
-  if (tab === undefined) return
-  const reboundTo = bindingStore.workflowIdFor(tab.path)
-  if (
-    reboundTo !== undefined &&
-    reboundTo !== workflowId &&
-    reboundTo !== sent.boundIdAtSend
-  )
-    return
-  const tabWorkflowId = cloudIdFor(tab)
-  const adoptable =
-    sent.id === undefined
-      ? tabWorkflowId === undefined &&
-        bindingStore.tabPathFor(workflowId) === undefined &&
-        storedWorkflowFor(workflowId) === null
-      : sent.id === workflowId &&
-        (tabWorkflowId === undefined || tabWorkflowId === workflowId) &&
-        (bindingStore.tabPathFor(workflowId) ?? tab.path) === tab.path
-  if (adoptable) {
-    bindingStore.bind(workflowId, tab.path)
-    reportWorkflowBound(
-      workflowId,
-      previousWorkflowId,
-      sent.id === undefined ? 'minted' : 'active_tab',
-      adoptedThreadId
-    )
-  }
-}
-
-function openResultTab(
-  workflowId: string,
-  turnId: TurnId | undefined,
-  sendingThreadId: string | null
-): void {
-  if (turnId === undefined) return
-  void enqueueResultTab({
-    workflow_id: workflowId,
-    thread_id: sendingThreadId ?? undefined,
-    message_id: turnId
-  })
-}
-
-function isUnshownResultWorkflow(
-  workflowId: string,
-  sent: WorkflowTurnContext
-): boolean {
-  return (
-    sent.id !== undefined &&
-    sent.id !== workflowId &&
-    bindingStore.tabPathFor(workflowId) === undefined &&
-    storedWorkflowFor(workflowId) === null
-  )
-}
-
-async function onWorkflowRestoredAndBound(
-  workflowId: string | undefined,
-  isCurrent: () => boolean
-): Promise<boolean> {
-  const { ready, committedWorkflowId } = await onWorkflowRestored(
-    workflowId,
-    isCurrent
-  )
-  if (committedWorkflowId === null || !isCurrent()) return ready
-  bindRestoredWorkflow(committedWorkflowId)
-  return ready
-}
-
-function bindRestoredWorkflow(workflowId: string): void {
-  if (hasUnsyncedHumanOps(workflowId) && !canResumeHeldWorkflow(workflowId))
-    return
-  if (boundWorkflowId.value !== workflowId) bindWorkflow(workflowId)
-}
-
-function adoptFollowedWorkflow(
-  workflow: ComfyWorkflow,
-  workflowId: string
-): void {
-  adoptWorkflowTarget(workflow, workflowId)
-  bindRestoredWorkflow(workflowId)
-}
-
-function warnWorkflowUnavailable(): void {
-  toast.warning(t('agent.targetNavigationUnavailable'), { duration: 5000 })
-}
-
-function warnRestoreFailed(): void {
-  const { view } = agentPanelStore
-  // A loading history row reports its own failure.
-  if (view.screen === 'history' && view.selection.status === 'loading') return
-  toast.warning(t('agent.targetWorkflowOpenFailed'), { duration: 5000 })
-}
-
-function trackWorkflowOpenFailure(
-  uiTreatment: AgentErrorMetadata['ui_treatment']
-): void {
-  trackAgentError('workflow_open_failed', 'post_acceptance', uiTreatment, {
-    retryable: false
-  })
-}
+const workflowNavigation = useAgentWorkflowNavigation({
+  resolver: workflowResolver,
+  selection: {
+    restoreTarget: onWorkflowRestored,
+    adoptTarget: adoptWorkflowTarget
+  },
+  notices: workflowOpenNotices,
+  session: {
+    threadId: () => threadId.value,
+    boundWorkflowId: () => boundWorkflowId.value,
+    bindWorkflow: (workflowId) => bindWorkflow(workflowId),
+    reportWorkflowBound: (...args) => reportWorkflowBound(...args)
+  },
+  originWorkflow,
+  canResumeHeldWorkflow: (workflowId) => canResumeHeldWorkflow(workflowId),
+  surfaceError: (details) => surfaceAgentError('agent_api_failed', details)
+})
+const {
+  adoptTurnWorkflow,
+  restoreThreadWorkflow,
+  adoptFollowedWorkflow,
+  adoptRestoredWorkflowTab,
+  enqueueActiveTab,
+  navigateToReferenceWorkflow: onNavigateToReferenceWorkflow,
+  showTarget: onShowTarget
+} = workflowNavigation
 
 const pendingTelemetry = new Map<string, AgentMessageSentMetadata>()
 
@@ -1118,7 +1023,7 @@ const {
     initialize: agentPanelStore.initializeTargetTracking,
     current: targetWorkflowTurnContext,
     ambiguousTarget: targetWorkflowAmbiguous,
-    adopted: onWorkflowAdopted,
+    adopted: adoptTurnWorkflow,
     liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
     prepare: async () => (await cloudWorkflowListingForSend()) === 'complete',
@@ -1321,30 +1226,6 @@ conversationStore.setCanvasSyncGate(
   () => crdtStatus.value.outcomes.appliedLive
 )
 
-function adoptRestoredWorkflowTab(workflowId: string): void {
-  const restored = selectedTarget.value
-  const threadId = conversationStore.threadId
-  if (
-    restored !== null &&
-    threadId !== null &&
-    bindingStore.tabPathFor(workflowId) === restored.path
-  ) {
-    conversationStore.adoptThreadTab(threadId, restored.instanceId)
-    openChats.remember(workflowId, threadId)
-  }
-}
-
-async function restoreThreadWorkflow(
-  workflowId: string | undefined,
-  isCurrent: () => boolean
-): Promise<boolean> {
-  const restoring = agentPanelStore.canRestoreWorkflow
-  const ready = await onWorkflowRestoredAndBound(workflowId, isCurrent)
-  if (ready && restoring && workflowId !== undefined)
-    adoptRestoredWorkflowTab(workflowId)
-  return ready
-}
-
 conversationStore.setTurnTabResolver(turnTab)
 const { clearTurnSignals } = useAgentTabSignals({ onIdentityChange })
 
@@ -1431,7 +1312,7 @@ async function refreshAgentBillingAfterTurn(): Promise<void> {
   })
 }
 
-// Adoption (onWorkflowAdopted) and tab activation (onAgentActiveTab) are the
+// Adoption (adoptTurnWorkflow) and tab activation (enqueueActiveTab) are the
 // primary spinner setters; the non-idle branch only re-arms it after the
 // stash/resume flip of a panel remount, where those setters never run.
 let wasTurnActive = false
@@ -1498,64 +1379,6 @@ watch(
   }
 )
 
-let activeTabGeneration = 0
-let activeTabsDisposed = false
-let activeTabChain: Promise<void> = Promise.resolve()
-
-function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
-  const generation = ++activeTabGeneration
-  const chat = data.thread_id ?? threadId.value
-  return chainActiveTab(data, {
-    stale: () => generation !== activeTabGeneration,
-    ownsSession: () => threadId.value === chat
-  })
-}
-
-function enqueueResultTab(data: AgentActiveTabData): Promise<boolean> {
-  const boundAtEnqueue = boundWorkflowId.value
-  return chainActiveTab(data, {
-    stale: () => activeTabsDisposed,
-    ownsSession: () =>
-      data.thread_id === threadId.value &&
-      (boundWorkflowId.value === boundAtEnqueue ||
-        boundWorkflowId.value === data.workflow_id)
-  })
-}
-
-function chainActiveTab(
-  data: AgentActiveTabData,
-  lifetime: Pick<ActiveTabActivation, 'stale' | 'ownsSession'>
-): Promise<boolean> {
-  const turnId =
-    data.message_id === undefined
-      ? conversationTurnId.value
-      : toTurnId(data.message_id)
-  const tracking = toRaw(agentPanelStore.targetTracking)
-  const takeTarget = (tab: ComfyWorkflow) => {
-    if (
-      tracking.mode === 'retained' &&
-      data.thread_id === threadId.value &&
-      toRaw(agentPanelStore.targetTracking) === tracking
-    ) {
-      agentPanelStore.setWorkflowTarget(tab)
-      if (turnId !== null && data.thread_id !== undefined)
-        conversationStore.recordThreadWorkflow(data.thread_id, data.workflow_id)
-    }
-  }
-  const result = activeTabChain.then(() =>
-    onAgentActiveTab(data, {
-      ...lifetime,
-      showTurnOn: (tab) => {
-        if (turnId !== null)
-          conversationStore.moveTurnToTab(turnId, tab.instanceId)
-      },
-      takeTarget
-    })
-  )
-  activeTabChain = result.then(() => undefined)
-  return result
-}
-
 async function onOpenApprovalWorkflow(
   askId: string,
   workflowId: string,
@@ -1564,209 +1387,6 @@ async function onOpenApprovalWorkflow(
   const decidedAt = Date.now()
   if (await enqueueActiveTab({ workflow_id: workflowId, name: workflowName }))
     trackApprovalResolved(askId, 'open_workflow', decidedAt)
-}
-
-async function onNavigateToReferenceWorkflow(
-  workflowId: string
-): Promise<void> {
-  try {
-    let target = openWorkflowFor(workflowId)
-    if (target === null) {
-      await Promise.all([
-        refreshCloudWorkflowIds(),
-        workflowStore.syncWorkflows()
-      ])
-      target = storedWorkflowFor(workflowId)
-    }
-    if (target === null || !(await workflowService.openWorkflow(target))) {
-      warnWorkflowUnavailable()
-      return
-    }
-    bindingStore.bind(workflowId, target.path)
-  } catch {
-    warnWorkflowUnavailable()
-  }
-}
-
-async function onShowTarget(
-  isNavigationCurrent: () => boolean = () => true,
-  warnOpenFailed: () => void = warnWorkflowUnavailable
-): Promise<boolean> {
-  const target = selectedTarget.value
-  if (target === null) return false
-  const isCurrent = () =>
-    isNavigationCurrent() && selectedTarget.value === target
-  try {
-    const opened = await workflowService.openWorkflow(target, { isCurrent })
-    if (!isCurrent()) return false
-    if (!opened) warnOpenFailed()
-    return opened
-  } catch {
-    if (isCurrent()) warnOpenFailed()
-    return false
-  }
-}
-
-function agentTabFilename(name: string | undefined): string | undefined {
-  const cleaned = [
-    ...(name ?? '')
-      .replace(/[/\\\p{Cc}]/gu, '-')
-      .replace(/\.json$/i, '')
-      .trim()
-      .replace(/^\.+/, '')
-  ]
-    .slice(0, 80)
-    .join('')
-    .replace(/^[\s.]+/u, '')
-    .trim()
-  return cleaned.length === 0 ? undefined : `${cleaned}.json`
-}
-
-const unnamedAgentTabs = new WeakMap<ComfyWorkflow, string>()
-
-async function applyAnnouncedTabName(
-  tab: ComfyWorkflow,
-  name: string | undefined
-): Promise<void> {
-  const filename = agentTabFilename(name)
-  if (filename === undefined || unnamedAgentTabs.get(toRaw(tab)) !== tab.path)
-    return
-  const path = ComfyWorkflow.basePath + filename
-  if (!tab.isTemporary || workflowStore.getWorkflowByPath(path)) return
-  try {
-    if (await workflowService.renameWorkflow(tab, path))
-      unnamedAgentTabs.delete(toRaw(tab))
-  } catch (error) {
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'agent_workflow_tab_rename_failed'
-    })
-  }
-}
-
-function showAgentTab(tab: ComfyWorkflow, activate: boolean): Promise<boolean> {
-  if (activate) return workflowService.openWorkflow(tab)
-  workflowStore.openWorkflowsInBackground({ right: [tab.path] })
-  return Promise.resolve(true)
-}
-
-interface ActiveTabActivation {
-  stale: () => boolean
-  ownsSession: () => boolean
-  showTurnOn: (tab: ComfyWorkflow) => void
-  takeTarget: (tab: ComfyWorkflow) => void
-}
-
-async function onAgentActiveTab(
-  data: AgentActiveTabData,
-  activation: ActiveTabActivation
-): Promise<boolean> {
-  const previousWorkflowId = boundWorkflowId.value
-  const { stale, ownsSession } = activation
-  if (stale()) return false
-  try {
-    const bound = boundOrOpenWorkflowFor(data.workflow_id)
-    return bound
-      ? await activateExistingAgentTab(
-          data,
-          bound,
-          previousWorkflowId,
-          activation
-        )
-      : await createAndActivateAgentTab(data, previousWorkflowId, activation)
-  } catch (error) {
-    if (stale()) return false
-    if (ownsSession()) bindWorkflow(data.workflow_id)
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'agent_workflow_open_failed'
-    })
-    surfaceAgentError(
-      'agent_api_failed',
-      error instanceof Error ? error.message : String(error)
-    )
-    trackWorkflowOpenFailure('error_overlay')
-    return false
-  } finally {
-    tabActivity.setCreating(false)
-  }
-}
-
-async function activateExistingAgentTab(
-  data: AgentActiveTabData,
-  bound: ComfyWorkflow,
-  previousWorkflowId: string | null,
-  { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
-): Promise<boolean> {
-  const opened = await showAgentTab(bound, ownsSession())
-  if (stale()) return false
-  if (!opened) {
-    warnWorkflowUnavailable()
-    trackWorkflowOpenFailure('toast')
-    return false
-  }
-  await applyAnnouncedTabName(bound, data.name)
-  if (stale()) return false
-  bindingStore.bind(data.workflow_id, bound.path)
-  showTurnOn(bound)
-  if (ownsSession()) {
-    takeTarget(bound)
-    bindWorkflow(data.workflow_id)
-    reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
-  }
-  useTelemetry()?.trackAgentWorkflowApplied({
-    workflow_id: data.workflow_id,
-    target: 'active_tab_switch'
-  })
-  return true
-}
-
-async function createAndActivateAgentTab(
-  data: AgentActiveTabData,
-  previousWorkflowId: string | null,
-  { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
-): Promise<boolean> {
-  const creatingStartedAt = Date.now()
-  tabActivity.setCreating(true)
-  const remainingCreatingTime =
-    CREATING_TAB_MIN_DURATION_MS - (Date.now() - creatingStartedAt)
-  if (remainingCreatingTime > 0)
-    await new Promise((resolve) => setTimeout(resolve, remainingCreatingTime))
-  if (stale()) return false
-  const tab = workflowStore.createNewTemporary(
-    agentTabFilename(data.name),
-    agentTabGraph
-  )
-  tabActivity.setCreating(false)
-  let opened: boolean
-  try {
-    opened = await showAgentTab(tab, ownsSession())
-  } catch (error) {
-    await workflowService.closeWorkflow(tab, { warnIfUnsaved: false })
-    throw error
-  }
-  if (stale() || !opened) {
-    await workflowService.closeWorkflow(tab, { warnIfUnsaved: false })
-    if (!stale()) {
-      warnWorkflowUnavailable()
-      trackWorkflowOpenFailure('toast')
-    }
-    return false
-  }
-  if (agentTabFilename(data.name) === undefined)
-    unnamedAgentTabs.set(toRaw(tab), tab.path)
-  showTurnOn(tab)
-  bindingStore.bind(data.workflow_id, tab.path)
-  if (ownsSession()) {
-    takeTarget(tab)
-    bindWorkflow(data.workflow_id)
-    reportWorkflowBound(data.workflow_id, previousWorkflowId, 'active_tab')
-  }
-  useTelemetry()?.trackAgentWorkflowApplied({
-    workflow_id: data.workflow_id,
-    target: 'active_tab_open'
-  })
-  return true
 }
 
 function onApprovalShown(
@@ -1891,8 +1511,7 @@ onBeforeUnmount(() => {
       stop()
     },
     invalidateActiveTabGeneration: () => {
-      ++activeTabGeneration
-      activeTabsDisposed = true
+      workflowNavigation.dispose()
     },
     clearAgentTurnTabs: () => {
       clearTurnSignals()
