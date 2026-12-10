@@ -315,11 +315,11 @@ describe('useUrlActionLoaders', () => {
     expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
   })
 
-  it('keeps a pending invite canceled after Back and Forward', async () => {
+  it('runs Settings once when Forward returns before a canceled invite settles', async () => {
     const previousState: unknown = window.history.state
     onTestFinished(() => window.history.replaceState(previousState, ''))
     window.history.replaceState({ position: 2 }, '')
-    await router.replace('/?invite=original')
+    await router.replace('/?invite=original&settings=About')
     let finishInvite!: () => void
     const pendingInvite = new Promise<void>((resolve) => {
       finishInvite = resolve
@@ -338,12 +338,16 @@ describe('useUrlActionLoaders', () => {
     window.history.replaceState({ position: 1 }, '')
     await router.replace('/?invite=restored')
     window.history.replaceState({ position: 2 }, '')
-    await router.replace('/?invite=original')
+    await router.replace('/?invite=original&settings=About')
     finishInvite()
     await loading
 
     expect(mayPresent).toHaveBeenCalledExactlyOnceWith(false)
-    expect(router.currentRoute.value.query).toEqual({ invite: 'original' })
+    expect(mocks.loadInvite).toHaveBeenCalledOnce()
+    expect(mocks.loadSettings).toHaveBeenCalledOnce()
+    expect(
+      useSubscriptionDialog().resumePendingPricingFlow
+    ).toHaveBeenCalledOnce()
   })
 
   it('lets a newer workflow link take priority over deferred target actions', async () => {
@@ -1080,6 +1084,31 @@ describe('useUrlActionLoaders', () => {
         expectPaymentLoadersCalledWith(refused)
       }
     )
+
+    it('does not use an abandoned workspace for pricing on the restored entry', async () => {
+      const previousState: unknown = window.history.state
+      onTestFinished(() => window.history.replaceState(previousState, ''))
+      window.history.replaceState({ position: 2 }, '')
+      await router.replace('/?workspace=workspace-a&pricing=1')
+      let finishTarget!: () => void
+      const target = new Promise<void>((resolve) => {
+        finishTarget = resolve
+      })
+      mocks.loadWorkspace.mockImplementationOnce(async () => {
+        await target
+        return false
+      })
+      const oldRun = useUrlActionLoaders().runUrlActionLoaders()
+      await vi.waitFor(() => expect(mocks.loadWorkspace).toHaveBeenCalledOnce())
+
+      window.history.replaceState({ position: 1 }, '')
+      await router.replace('/?pricing=1')
+      finishTarget()
+      await oldRun
+      await useUrlActionLoaders().runUrlActionLoaders()
+
+      expectPaymentLoadersCalledWith(false)
+    })
 
     it('forgets the remembered workspace once the payment links are handled', async () => {
       await router.replace({

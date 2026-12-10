@@ -298,7 +298,7 @@ if (isCloud) {
   watch(
     () => workflowStore.activeWorkflow?.instanceId,
     (id) => {
-      if (workspaceRunEntry.leaveWorkflow(id))
+      if (workspaceRunEntry.leaveWorkflow(id) && isOnStartupHistoryEntry())
         markWorkspaceRunEntryConsumed(window.history)
     },
     { flush: 'sync' }
@@ -624,6 +624,7 @@ const {
   hasNewerWorkflowLink,
   hasRetryableDeploymentLink,
   isLinkedTemplateRouteCurrent,
+  isOnStartupHistoryEntry,
   clearLinkedTemplateRetry
 } = useUrlActionLoaders()
 const restoringAbandonedTemplate =
@@ -875,10 +876,13 @@ function updateStartupTemplateNavigation() {
     !(
       workspaceRunEntry.hasLinkedTemplateNavigation ||
       hasTemplateOnlyWorkspaceLaunch
-    ) ||
-    startupTemplateNavigation === 'settled' ||
-    matchesStartupTemplateRoute()
-  )
+    )
+  ) {
+    if (workspaceRunEntry.isPending && !isOnStartupHistoryEntry())
+      workspaceRunEntry.close()
+    return
+  }
+  if (startupTemplateNavigation === 'settled' || matchesStartupTemplateRoute())
     return
 
   startupTemplateNavigation = 'abandoned'
@@ -938,14 +942,14 @@ async function finishWorkspaceRunEntry(
   deploymentConfirmed: boolean,
   loadedTemplateId?: string
 ) {
-  if (!ownsWorkspaceRunEntry()) return
+  if (!ownsWorkspaceRunEntry() || !isOnStartupHistoryEntry()) return
   if (
     workspaceRunEntry.isPending &&
     deploymentConfirmed &&
     readListedDeploymentId() === undefined
   )
     await useDeploymentPickStore().loadOnce()
-  if (!ownsWorkspaceRunEntry()) return
+  if (!ownsWorkspaceRunEntry() || !isOnStartupHistoryEntry()) return
 
   const activeWorkspaceId = useTeamWorkspaceStore().workspaceId
   const settledWorkspaceEntry = workspaceRunEntry.bind({

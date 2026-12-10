@@ -218,6 +218,26 @@ function deferredToNewerLink(
   }))
 }
 
+async function loadInviteForStartup(
+  loader: NonNullable<UrlActionLoaders['inviteUrlLoader']>,
+  router: ReturnType<typeof useRouter>,
+  isCurrent = () => true
+) {
+  let leftInviteEntry = false
+  const stopTracking = watch(
+    router.currentRoute,
+    () => {
+      if (!isCurrent()) leftInviteEntry = true
+    },
+    { flush: 'sync' }
+  )
+  try {
+    await loader.loadInviteFromUrl(() => !leftInviteEntry && isCurrent())
+  } finally {
+    stopTracking()
+  }
+}
+
 function buildUrlActionSteps(
   loaders: UrlActionLoaders,
   router: ReturnType<typeof useRouter>,
@@ -248,7 +268,7 @@ function buildUrlActionSteps(
     const loader = loaders.inviteUrlLoader
     laterSteps.push({
       failureMessage: 'Failed to load invite from URL:',
-      run: (isCurrent) => loader.loadInviteFromUrl(isCurrent)
+      run: (isCurrent) => loadInviteForStartup(loader, router, isCurrent)
     })
   }
   if (loaders.createWorkspaceUrlLoader) {
@@ -495,25 +515,14 @@ export function useUrlActionLoaders() {
   }
 
   async function runUrlActionLoaders({ skipStartupTargets = false } = {}) {
-    let leftActionEntry = false
     const ownsActions = () =>
-      !leftActionEntry &&
-      isOnStartupHistoryEntry() &&
-      (skipStartupTargets || !leftStartupEntry)
+      isOnStartupHistoryEntry() && (skipStartupTargets || !leftStartupEntry)
     if (!ownsActions()) return
-    const stopTracking = trackStartupEntry(() => {
-      leftActionEntry = true
-    })
-    try {
-      if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
-      const reloading =
-        !skipStartupTargets && (await runEarlyUrlActionTargets())
-      if (reloading || (await runUrlActionSteps(remainingSteps, ownsActions)))
-        return true
-      if (ownsActions()) schedulePendingCheckoutRecovery(subscriptionDialog)
-    } finally {
-      stopTracking()
-    }
+    if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
+    const reloading = !skipStartupTargets && (await runEarlyUrlActionTargets())
+    if (reloading || (await runUrlActionSteps(remainingSteps, ownsActions)))
+      return true
+    if (ownsActions()) schedulePendingCheckoutRecovery(subscriptionDialog)
   }
 
   return {
@@ -522,6 +531,7 @@ export function useUrlActionLoaders() {
     hasNewerWorkflowLink,
     hasRetryableDeploymentLink,
     isLinkedTemplateRouteCurrent,
+    isOnStartupHistoryEntry,
     clearLinkedTemplateRetry
   }
 }

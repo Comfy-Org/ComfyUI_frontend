@@ -195,14 +195,19 @@ vi.mock<unknown>(import('@/services/useNewUserService'), () => ({
 }))
 
 vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
-  useUrlActionLoaders: () => ({
-    runUrlActionLoaders: mocks.runUrlActionLoaders,
-    runEarlyUrlActionTargets: mocks.runEarlyUrlActionTargets,
-    hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink,
-    clearLinkedTemplateRetry: mocks.clearLinkedTemplateRetry,
-    isLinkedTemplateRouteCurrent: mocks.isLinkedTemplateRouteCurrent,
-    hasNewerWorkflowLink: mocks.hasNewerWorkflowLink
-  })
+  useUrlActionLoaders: () => {
+    const position = window.history.state?.position
+    return {
+      runUrlActionLoaders: mocks.runUrlActionLoaders,
+      runEarlyUrlActionTargets: mocks.runEarlyUrlActionTargets,
+      hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink,
+      clearLinkedTemplateRetry: mocks.clearLinkedTemplateRetry,
+      isOnStartupHistoryEntry: () =>
+        window.history.state?.position === position,
+      isLinkedTemplateRouteCurrent: mocks.isLinkedTemplateRouteCurrent,
+      hasNewerWorkflowLink: mocks.hasNewerWorkflowLink
+    }
+  }
 }))
 
 vi.mock(import('@/composables/graph/useErrorClearingHooks'), () => ({
@@ -1039,37 +1044,41 @@ describe('deployment model options at startup', () => {
       expect(lookupToasts()).toEqual([])
     })
 
+    function arrangeLateWorkspaceRunEntry(listed: string | null) {
+      listingAnswersAt(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 2_000, listed)
+      const entry = createWorkspaceRunEntry()
+      entry.capture(
+        new URL(
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+        )
+      )
+      vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
+      vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
+        () => entry.isPending
+      )
+      const previousState: unknown = window.history.state
+      const previousCanvas = app.canvas.canvas
+      onTestFinished(() => {
+        window.history.replaceState(previousState, '')
+        app.canvas.canvas = previousCanvas
+      })
+      vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
+        app.canvas.canvas = canvas
+        setRootGraph(new LGraph())
+        useWorkflowStore().activeWorkflow = fromPartial({
+          instanceId: 'fallback'
+        })
+      })
+      return entry
+    }
+
     it.for([
       { listed: null, attribution: { workspace_target: 'workspace_web' } },
       { listed: 'dep-1', attribution: undefined }
     ])(
       'only attributes fallback Runs when the late listing confirms the catalog ($listed)',
       async ({ listed, attribution }) => {
-        listingAnswersAt(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 2_000, listed)
-        const entry = createWorkspaceRunEntry()
-        entry.capture(
-          new URL(
-            'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
-          )
-        )
-        vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
-        vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
-          () => entry.isPending
-        )
-        const previousState: unknown = window.history.state
-        const previousCanvas = app.canvas.canvas
-        onTestFinished(() => {
-          window.history.replaceState(previousState, '')
-          app.canvas.canvas = previousCanvas
-        })
-        vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
-          app.canvas.canvas = canvas
-          setRootGraph(new LGraph())
-          useWorkflowStore().activeWorkflow = fromPartial({
-            instanceId: 'fallback'
-          })
-        })
-
+        const entry = arrangeLateWorkspaceRunEntry(listed)
         const onReady = vi.fn()
         await mountGraphCanvas({}, undefined, { onReady })
         await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
@@ -1082,6 +1091,24 @@ describe('deployment model options at startup', () => {
         expect(entry.forRun('fallback', app.rootGraph)).toEqual(attribution)
       }
     )
+
+    it('skips late Workspace attribution after Back changes the entry', async () => {
+      const entry = arrangeLateWorkspaceRunEntry(null)
+      const priorHistory: unknown = window.history.state
+      onTestFinished(() => window.history.replaceState(priorHistory, ''))
+      window.history.replaceState({ position: 2 }, '')
+      const onReady = vi.fn()
+      const router = await mountGraphCanvas({}, undefined, { onReady })
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
+      expect(onReady).toHaveBeenCalledOnce()
+
+      window.history.replaceState({ position: 1 }, '')
+      await router.replace('/?settings=About')
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      expect(entry.forRun('fallback', app.rootGraph)).toBeUndefined()
+      expect(window.history.state).toEqual({ position: 1 })
+    })
 
     it.for([
       { hint: 'unknown' as const, picked: null },
