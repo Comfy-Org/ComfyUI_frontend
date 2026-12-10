@@ -721,6 +721,31 @@ describe('useNodeReplacement', () => {
       expect(useToast().error).not.toHaveBeenCalled()
     })
 
+    it('tells the stand-in about each linked input once, as reloading the workflow does', () => {
+      const onConnectionsChange = vi.fn()
+      const { graph, source, swap } = setUpCompatibilitySwap(
+        ({ source, target }) => {
+          source.addInput('extra', 'STRING')
+          target.onConnectionsChange = onConnectionsChange
+        }
+      )
+      const upstream = new LGraphNode('Upstream')
+      upstream.addOutput('STRING', 'STRING')
+      graph.add(upstream)
+      const link = upstream.connect(0, source, 'extra')
+      assert.exists(link)
+
+      swap()
+
+      const extra = source.inputs.findIndex(({ name }) => name === 'extra')
+      expect(
+        onConnectionsChange.mock.calls.filter(
+          ([type, slot, , linkInfo]) =>
+            type === NodeSlotType.INPUT && slot === extra && linkInfo === link
+        )
+      ).toHaveLength(1)
+    })
+
     describe('a node whose configure adds a widget per saved row', () => {
       const savedRows: LoraRow[] = [
         { on: true, lora: 'detail.safetensors', strength: 0.8 },
