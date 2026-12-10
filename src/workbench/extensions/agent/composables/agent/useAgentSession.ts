@@ -811,6 +811,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const reconnectWaiters = new Set<(back: boolean) => void>()
   const restartSendControllers = new Set<AbortController>()
   let receivedStatusSnapshot = false
+  // A send is held for a restart only once the socket has been live: a
+  // socket that never connected is not restarting.
+  let socketWasLive = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
     threadId: string
@@ -1053,6 +1056,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     connection = 'initial'
     receivedStatusSnapshot = false
+    socketWasLive = false
     settleAnswersAfterChannelLoss(true)
     for (const awaiting of conversationStore.asksAwaitingResolution()) {
       if (awaiting.cleanupDeferred !== undefined) continue
@@ -3150,7 +3154,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
   function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
-    return !isCloud && connection === 'dropped'
+    return !isCloud && socketWasLive && connection === 'dropped'
       ? postLocalTurnAfterReconnect(params)
       : dispatchPreparedTurn(params)
   }
@@ -4974,6 +4978,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const reconnected = connection === 'dropped'
     const firstLive = connection === 'initial'
     connection = 'live'
+    socketWasLive = true
     if (firstLive) {
       for (const state of inFlightSends.values())
         state.missedCause ??= 'hydrate'
