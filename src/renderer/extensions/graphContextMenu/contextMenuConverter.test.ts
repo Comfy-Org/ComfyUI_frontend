@@ -63,11 +63,9 @@ describe('core node menu sections', () => {
     ]
 
     expect(
-      buildStructuredMenu(
-        options,
-        labels,
-        CLASSIC_NODE_MENU_SECTIONS
-      ).map((option) => option.label ?? option.type)
+      buildStructuredMenu(options, labels, CLASSIC_NODE_MENU_SECTIONS).map(
+        (option) => option.label ?? option.type
+      )
     ).toEqual([
       'Favorite seed',
       'Convert to Subgraph',
