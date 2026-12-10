@@ -130,6 +130,8 @@
     "TelemetryEvents.HELP_CENTER_CLOSED": "app:help_center_closed",
     "TelemetryEvents.WORKFLOW_CREATED": "app:workflow_created",
     "TelemetryEvents.WORKFLOW_SAVED": "app:workflow_saved",
+    "TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_STARTED": "app:workflow_run_image_output_started",
+    "TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED": "app:workflow_run_image_output_resolved",
     "TelemetryEvents.DEFAULT_VIEW_SET": "app:default_view_set",
     "TelemetryEvents.EXECUTION_START": "execution_start",
     "TelemetryEvents.EXECUTION_ERROR": "execution_error",
