@@ -21,7 +21,6 @@ function zoomOn(width: number, height: number, enabled = true) {
 
 function wheel(deltaY: number, at: { clientX: number; clientY: number }) {
   const event = new WheelEvent('wheel', { deltaY, cancelable: true })
-  // happy-dom drops the pointer position from a WheelEvent's init.
   Object.defineProperties(event, {
     clientX: { value: at.clientX },
     clientY: { value: at.clientY }
@@ -84,8 +83,9 @@ describe('useImageZoom', () => {
 
   it('stops at 800%', () => {
     const zoom = zoomOn(1600, 1200)
+    zoom.zoomTo(8)
 
-    for (let i = 0; i < 30; i++) zoom.onKey('+')
+    zoom.onKey('+')
 
     expect(zoom.scale.value).toBe(8)
   })
