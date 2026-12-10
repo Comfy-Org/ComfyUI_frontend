@@ -579,10 +579,12 @@ export class AssetsSidebarTab extends SidebarTab {
   /** Touch pass that asserts each control it uses is fully on screen. */
   async expectTouchControlsUsable({
     assetName,
-    groupedAssetName
+    groupedAssetName,
+    unmatchedAssetName
   }: {
     assetName: string
     groupedAssetName: string
+    unmatchedAssetName: string
   }) {
     const deleteConfirmDialog = new ConfirmDialog(this.page)
 
@@ -592,9 +594,11 @@ export class AssetsSidebarTab extends SidebarTab {
     await this.closeSettingsMenu()
 
     await expect(this.listRowByName(assetName)).toBeVisible()
+    await expect(this.listRowByName(unmatchedAssetName)).toBeVisible()
 
     await this.searchInput.tap()
     await this.searchInput.fill(assetName)
+    await expect(this.listRowByName(unmatchedAssetName)).toHaveCount(0)
     await expect(this.listViewItems).toHaveCount(1)
     await this.searchInput.clear()
 
