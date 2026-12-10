@@ -21,9 +21,13 @@ import {
   exportWorkflowPng,
   textAreaOf
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.customScripts'
+import { TestIds } from '@e2e/fixtures/selectors'
 
 const MATH_EXPRESSION = 'MathExpression|pysssss'
 const PRESET_TEXT = 'PresetText|pysssss'
+const MISSING_PRESET_MESSAGE =
+  "Preset text 'n2a missing preset' not found. Please fix this and queue again."
+const NODE_ERROR_RED = [238, 0, 0] as const
 const DODGER_BLUE = [30, 144, 255] as const
 const MATH_RESULT = 987654321
 
@@ -113,9 +117,13 @@ for (const renderer of PACK_RENDERERS) {
         ).toBeVisible()
       })
 
-      test('Preset Text marks itself red when its preset is missing at queue time', async ({
+      test('Preset Text missing its preset at queue time shows the node error and the message in the Errors panel', async ({
         comfyPage
       }) => {
+        await comfyPage.settings.setSetting(
+          'Comfy.RightSidePanel.ShowErrorsTab',
+          true
+        )
         const presetId = await addPackNode(
           comfyPage,
           PRESET_TEXT,
@@ -141,20 +149,37 @@ for (const renderer of PACK_RENDERERS) {
         )
         await comfyPage.nextFrame()
         const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
+        const ringBand = padRect(area, 16)
+        const ringPixels = async () =>
+          (await countColour(comfyPage, ringBand, NODE_ERROR_RED)) -
+          (await countColour(comfyPage, area, NODE_ERROR_RED))
+        const ringBefore = await ringPixels()
         const redBefore = await countColour(comfyPage, area, RED)
 
-        const queueError = await comfyPage.page.evaluate(() =>
-          window.app!.graphToPrompt().then(
-            () => '',
-            (error: unknown) => String(error)
-          )
-        )
-        expect(queueError).toContain('n2a missing preset')
+        await comfyPage.command.executeCommand('Comfy.QueuePrompt')
 
+        const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        await overlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
+        await expect(
+          comfyPage.page.getByTestId(TestIds.propertiesPanel.root),
+          "the Errors panel shows the pack's message"
+        ).toContainText(MISSING_PRESET_MESSAGE)
+
+        if (comfyPage.isVueNodes) {
+          await expect(
+            comfyPage.vueNodes.getNodeLocator(String(presetId))
+          ).toHaveAttribute('data-error', 'error')
+          return
+        }
+        await expect
+          .poll(async () => (await ringPixels()) - ringBefore, {
+            message: 'error ring around the Preset Text node'
+          })
+          .toBeGreaterThan(2_000)
         await expect
           .poll(
             async () => (await countColour(comfyPage, area, RED)) - redBefore,
-            { message: 'red warning pixels on the Preset Text node' }
+            { message: "the pack's red mark on the Preset Text node" }
           )
           .toBeGreaterThan(2_400)
       })
