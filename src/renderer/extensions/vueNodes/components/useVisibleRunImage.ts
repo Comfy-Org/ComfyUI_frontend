@@ -14,8 +14,54 @@ type PendingImage = {
   stopTracking?: () => void
 }
 
+const blockedRechecks = new Set<() => void>()
 const scheduledRechecks = new Set<() => void>()
+const motionEvents = [
+  'transitionrun',
+  'transitionend',
+  'transitioncancel',
+  'animationstart',
+  'animationend',
+  'animationcancel'
+] as const
 let recheckFrame: number | undefined
+let visibilityChanges: MutationObserver | undefined
+
+function scheduleBlockedRechecks() {
+  for (const recheck of blockedRechecks) scheduleRecheck(recheck)
+}
+
+function watchBlockedRechecks(recheck: () => void) {
+  blockedRechecks.add(recheck)
+  if (visibilityChanges) return
+  visibilityChanges = new MutationObserver(scheduleBlockedRechecks)
+  visibilityChanges.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: [
+      'aria-hidden',
+      'aria-modal',
+      'class',
+      'data-state',
+      'hidden',
+      'open',
+      'style'
+    ]
+  })
+  for (const event of motionEvents)
+    document.addEventListener(event, scheduleBlockedRechecks, true)
+}
+
+function unwatchBlockedRechecks(recheck: () => void) {
+  if (!blockedRechecks.delete(recheck)) return
+  cancelRecheck(recheck)
+  if (blockedRechecks.size) return
+  visibilityChanges?.disconnect()
+  visibilityChanges = undefined
+  for (const event of motionEvents)
+    document.removeEventListener(event, scheduleBlockedRechecks, true)
+}
 
 function scheduleRecheck(recheck: () => void) {
   scheduledRechecks.add(recheck)
@@ -32,6 +78,31 @@ function cancelRecheck(recheck: () => void) {
   if (scheduledRechecks.size || recheckFrame === undefined) return
   cancelAnimationFrame(recheckFrame)
   recheckFrame = undefined
+}
+
+type PreviewBounds = {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+function uncoveredAreas(
+  area: PreviewBounds,
+  cover: DOMRectReadOnly
+): PreviewBounds[] {
+  const left = Math.max(area.left, cover.left)
+  const right = Math.min(area.right, cover.right)
+  const top = Math.max(area.top, cover.top)
+  const bottom = Math.min(area.bottom, cover.bottom)
+  if (right <= left || bottom <= top) return []
+
+  return [
+    { ...area, right: left },
+    { ...area, left: right },
+    { left, right, top: area.top, bottom: top },
+    { left, right, top: bottom, bottom: area.bottom }
+  ].filter((bounds) => bounds.right > bounds.left && bounds.bottom > bounds.top)
 }
 
 function hasExposedSample(
@@ -55,21 +126,55 @@ function hasExposedSample(
   const bottom = Math.min(clip.bottom, imageTop + height)
   if (right <= left || bottom <= top) return false
 
-  const samples = [
-    [0.5, 0.5],
-    [0.1, 0.1],
-    [0.9, 0.1],
-    [0.1, 0.9],
-    [0.9, 0.9]
-  ] as const
   const parent = image.parentElement
-  return samples.some(([x, y]) => {
-    const hit = image.ownerDocument.elementFromPoint(
-      left + x * (right - left),
-      top + y * (bottom - top)
+  const areas = [{ left, right, top, bottom }]
+
+  for (let probe = 0; probe < 16; probe++) {
+    const area = areas.shift()
+    if (!area) break
+    const x = (area.left + area.right) / 2
+    const y = (area.top + area.bottom) / 2
+    const hit = image.ownerDocument.elementFromPoint(x, y)
+    if (!hit) continue
+    if (hit === image || hit === parent) return true
+
+    areas.push(...uncoveredAreas(area, hit.getBoundingClientRect()))
+  }
+  return false
+}
+
+function hasOverlappingMotion(
+  image: HTMLImageElement,
+  bounds: DOMRectReadOnly
+) {
+  if (
+    !Reflect.has(image.ownerDocument, 'getAnimations') ||
+    typeof KeyframeEffect === 'undefined'
+  )
+    return false
+  return image.ownerDocument.getAnimations().some(({ effect, playState }) => {
+    if (playState !== 'running' || !(effect instanceof KeyframeEffect))
+      return false
+    const target = effect.target
+    if (!target) return false
+    if (target.contains(image)) return true
+    const moving = target.getBoundingClientRect()
+    return (
+      moving.left < bounds.right &&
+      moving.right > bounds.left &&
+      moving.top < bounds.bottom &&
+      moving.bottom > bounds.top
     )
-    return hit !== null && (hit === image || hit === parent)
   })
+}
+
+function intersectsVisibleViewport(entry: IntersectionObserverEntry) {
+  return (
+    document.visibilityState === 'visible' &&
+    entry.isIntersecting &&
+    entry.intersectionRect.width > 0 &&
+    entry.intersectionRect.height > 0
+  )
 }
 
 export function useVisibleRunImage() {
@@ -98,9 +203,33 @@ export function useVisibleRunImage() {
     pending.delete(element)
     blocked.delete(element)
     observer?.unobserve(element)
-    if (!blocked.size) cancelRecheck(recheckBlocked)
+    if (!blocked.size) unwatchBlockedRechecks(recheckBlocked)
     if (!pending.size)
       document.removeEventListener('visibilitychange', reobserveOnVisible)
+  }
+
+  function observeExposure(
+    element: HTMLImageElement,
+    candidate: PendingImage,
+    entry: IntersectionObserverEntry
+  ) {
+    const modalOpen = isModalOpen(dialogs.dialogStack.length)
+    if (
+      modalOpen ||
+      !element.checkVisibility({
+        opacityProperty: true,
+        visibilityProperty: true
+      }) ||
+      !hasExposedSample(element, entry)
+    ) {
+      blocked.add(element)
+      watchBlockedRechecks(recheckBlocked)
+      if (!modalOpen && hasOverlappingMotion(element, entry.intersectionRect))
+        scheduleRecheck(recheckBlocked)
+      return
+    }
+    stop(element)
+    runImageOutput.observeVisibleImage(candidate.image)
   }
 
   function observeIntersections(entries: IntersectionObserverEntry[]) {
@@ -118,28 +247,10 @@ export function useVisibleRunImage() {
         stop(element)
         continue
       }
-      if (
-        document.visibilityState !== 'visible' ||
-        !entry.isIntersecting ||
-        entry.intersectionRect.width <= 0 ||
-        entry.intersectionRect.height <= 0
-      )
-        continue
-      if (
-        !element.checkVisibility({
-          opacityProperty: true,
-          visibilityProperty: true
-        }) ||
-        isModalOpen(dialogs.dialogStack.length) ||
-        !hasExposedSample(element, entry)
-      ) {
-        blocked.add(element)
-        scheduleRecheck(recheckBlocked)
-        continue
-      }
-      stop(element)
-      runImageOutput.observeVisibleImage(candidate.image)
+      if (intersectsVisibleViewport(entry))
+        observeExposure(element, candidate, entry)
     }
+    if (!blocked.size) unwatchBlockedRechecks(recheckBlocked)
   }
 
   function isCurrentImage(

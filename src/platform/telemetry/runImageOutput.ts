@@ -23,6 +23,7 @@ type AttemptState =
   | { kind: 'queued' }
   | { kind: 'submittingWithoutImage' }
   | { kind: 'submitting'; at: number; saveImageNodeIds: readonly string[] }
+  | { kind: 'submissionExpired'; saveImageNodeIds: readonly string[] }
   | {
       kind: 'accepted'
       promptId: string
@@ -150,6 +151,16 @@ export function createRunImageOutputTracker() {
       early.clear()
     }
 
+    function expireSubmission() {
+      if (state.kind !== 'submitting') return
+      state = {
+        kind: 'submissionExpired',
+        saveImageNodeIds: state.saveImageNodeIds
+      }
+      releaseSubmission()
+      notifyTrackingChanged()
+    }
+
     function resolve(
       outcome: RunImageOutputOutcome,
       at = performance.now()
@@ -200,11 +211,32 @@ export function createRunImageOutputTracker() {
         resolve('cache_only', at)
     }
 
+    function registerAcceptance(
+      promptId: string,
+      saveImageNodeIds: readonly string[],
+      observed: Observation[]
+    ) {
+      state = { kind: 'accepted', promptId, saveImageNodeIds }
+      accepted.set(promptId, { saveImageNodeIds, settle: settleObservation })
+      notifyTrackingChanged()
+      emitStart()
+      for (const observation of observed) settleObservation(observation)
+      if (!accepted.has(promptId)) return
+      const remaining = DEADLINE_MS - (performance.now() - startedAt)
+      if (remaining <= 0) return resolve('timed_out')
+      timer = window.setTimeout(() => resolve('timed_out'), remaining)
+    }
+
     return {
       beginSubmission(saveImageNodeIds) {
         if (state.kind !== 'queued') return
         if (saveImageNodeIds.length === 0) {
           state = { kind: 'submittingWithoutImage' }
+          return
+        }
+        const remaining = DEADLINE_MS - (performance.now() - startedAt)
+        if (remaining <= 0) {
+          state = { kind: 'submissionExpired', saveImageNodeIds }
           return
         }
         pendingSubmissions++
@@ -213,6 +245,7 @@ export function createRunImageOutputTracker() {
           at: performance.now(),
           saveImageNodeIds
         }
+        timer = window.setTimeout(expireSubmission, remaining)
       },
       accept(promptId, nodeErrors) {
         if (state.kind === 'submittingWithoutImage') {
@@ -220,29 +253,26 @@ export function createRunImageOutputTracker() {
           else resolve('submission_failed')
           return
         }
-        if (state.kind !== 'submitting') return
+        if (state.kind !== 'submitting' && state.kind !== 'submissionExpired')
+          return
         if (!promptId || accepted.has(promptId))
           return resolve('submission_failed')
-        const { at: submissionAt } = state
         const skipped = skippedOutputIds(nodeErrors)
         const saveImageNodeIds = skipped
           ? state.saveImageNodeIds.filter((id) => !skipped.has(id))
           : []
-        const observed = early.get(promptId)
+        let observed: Observation[] = []
+        if (state.kind === 'submitting') {
+          const submittedAt = state.at
+          observed = (early.get(promptId) ?? []).filter(
+            ({ at }) => at >= submittedAt
+          )
+          releaseSubmission()
+        }
         early.delete(promptId)
-        releaseSubmission()
+        window.clearTimeout(timer)
         if (!saveImageNodeIds.length) return closeAttempt(promptId)
-
-        state = { kind: 'accepted', promptId, saveImageNodeIds }
-        accepted.set(promptId, { saveImageNodeIds, settle: settleObservation })
-        notifyTrackingChanged()
-        emitStart()
-        for (const observation of observed ?? [])
-          if (observation.at >= submissionAt) settleObservation(observation)
-        if (!accepted.has(promptId)) return
-        const remaining = DEADLINE_MS - (performance.now() - startedAt)
-        if (remaining <= 0) return resolve('timed_out')
-        timer = window.setTimeout(() => resolve('timed_out'), remaining)
+        registerAcceptance(promptId, saveImageNodeIds, observed)
       },
       rejectSubmission() {
         if (state.kind !== 'accepted') resolve('submission_failed')
@@ -347,8 +377,10 @@ export function createRunImageOutputTracker() {
         !origin ||
         origin.promptId === finishedPrompt ||
         !isTrackedOutputNode(origin.promptId, origin.nodeId)
-      )
+      ) {
+        trackingListeners.delete(listener)
         stop()
+      }
     }
     trackingListeners.add(listener)
     return () => trackingListeners.delete(listener)

@@ -134,6 +134,28 @@ describe('Run to visible persisted image', () => {
     expect(stop).toHaveBeenCalledOnce()
   })
 
+  it('stops enrolling outputs when an eligible submission waits past the deadline', () => {
+    const { tracker, attempt, emit } = setup()
+    attempt.beginSubmission(['1'])
+    const seen = { ...image }
+    tracker.recordOutput('unacknowledged', 1, { images: [seen] })
+    const stop = vi.fn()
+    const unwatch = tracker.watchTrackedImage(seen, stop)
+
+    vi.advanceTimersByTime(120_000)
+    const late = { ...image }
+    tracker.recordOutput('unrelated', 1, { images: [late] })
+    expect(tracker.hasTrackedImage(late)).toBe(false)
+    expect(stop).toHaveBeenCalledOnce()
+    expect(emit).not.toHaveBeenCalled()
+    unwatch()
+
+    attempt.accept('unacknowledged')
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+    )
+  })
+
   it('uses the click time when the submission decision delays the start event', () => {
     const emit = vi.fn()
     const tracker = createRunImageOutputTracker()

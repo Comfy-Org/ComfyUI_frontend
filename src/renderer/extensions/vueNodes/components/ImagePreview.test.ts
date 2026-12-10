@@ -232,7 +232,11 @@ describe('ImagePreview', () => {
     expect(emit).toHaveBeenCalledTimes(1)
 
     observe.mockClear()
+    await vi.advanceTimersByTimeAsync(48)
+    expect(observe).not.toHaveBeenCalled()
+
     covered = false
+    coveringNode.style.transform = 'translateX(40px)'
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)
