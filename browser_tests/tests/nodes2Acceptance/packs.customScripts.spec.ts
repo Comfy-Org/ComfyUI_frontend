@@ -130,7 +130,7 @@ for (const renderer of PACK_RENDERERS) {
         const { presetId, encodeId } =
           await addPresetTextWithMissingPreset(comfyPage)
         const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
-        const ringPixels = async (nodeId: NodeId) => {
+        async function ringPixels(nodeId: NodeId) {
           const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
           return (
             (await countColour(
