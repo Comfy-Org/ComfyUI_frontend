@@ -8,7 +8,7 @@ export const startFeatureFlagTelemetry = vi.fn(() => watchEffect(() => {}))
 type FeatureFlags = ReturnType<typeof realUseFeatureFlags>['flags']
 
 const defaultFlags: FeatureFlags = {
-  workflowRunImageOutputEnabled: true,
+  workflowRunImageOutputEnabled: false,
   supportsPreviewMetadata: false,
   maxUploadSize: 0,
   supportsManagerV4: false,

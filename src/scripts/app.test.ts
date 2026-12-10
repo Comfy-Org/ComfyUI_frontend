@@ -3387,6 +3387,17 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
+    beforeEach(() => {
+      const store = useRemoteConfigStore()
+      const previousConfig = store.config
+      const wasAuthenticated = store.isAuthenticatedConfigLoaded
+      store.acceptConfig(
+        { ...previousConfig, workflow_run_image_output_enabled: true },
+        wasAuthenticated
+      )
+      onTestFinished(() => store.acceptConfig(previousConfig, wasAuthenticated))
+    })
+
     function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
@@ -3455,7 +3466,7 @@ describe('ComfyApp', () => {
       }
     )
 
-    it.for([true, false])(
+    it.for([true, false, undefined])(
       'honors the Run image timing flag when a top-level SaveImage is cached (%s)',
       async (enabled) => {
         const configStore = useRemoteConfigStore()
