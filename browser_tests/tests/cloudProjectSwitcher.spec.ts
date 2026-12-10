@@ -42,7 +42,15 @@ const STUDIO_PROJECT: Project = {
   can_cancel_runs: true,
   shared_cloud_allowed: true,
   capabilities: { can_change_run_on: true, can_edit: true },
-  permissions: {},
+  permissions: {
+    project: 'write',
+    'project.assets': 'write_all',
+    'project.deployments': 'write',
+    'project.members': 'write',
+    'project.queue': 'write_all',
+    'project.usage': 'read_all',
+    'project.workflow': 'write'
+  },
   create_time: '2026-01-01T00:00:00Z',
   update_time: '2026-01-01T00:00:00Z'
 }

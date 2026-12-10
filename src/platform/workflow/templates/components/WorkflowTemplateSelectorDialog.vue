@@ -365,7 +365,16 @@
                       <TooltipTrigger as-child>
                         <button
                           type="button"
-                          :aria-label="tags.hidden.join(', ')"
+                          :aria-label="
+                            $t(
+                              'templateWorkflows.moreTags',
+                              {
+                                count: tags.hidden.length,
+                                tags: tags.hidden.join(', ')
+                              },
+                              { escapeParameter: false }
+                            )
+                          "
                           class="cursor-pointer rounded-sm border-none bg-transparent p-0 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
                           @click.stop
                         >
