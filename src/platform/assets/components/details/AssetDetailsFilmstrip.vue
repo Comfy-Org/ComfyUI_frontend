@@ -7,8 +7,9 @@
     @scroll.passive="measureEdges"
   >
     <li
-      v-for="{ item, thumbnail } in thumbnails"
+      v-for="{ item, thumbnail, videoId } in thumbnails"
       :key="item.id"
+      :data-video-thumb="videoId"
       class="shrink-0"
     >
       <Button
@@ -28,6 +29,13 @@
           class="size-full object-cover"
           :draggable="false"
           @error="markFailed(item)"
+        />
+        <AssetDetailsVideoThumb
+          v-else-if="thumbnail.kind === 'video'"
+          :key="thumbnail.src"
+          :src="thumbnail.src"
+          @failed="markFailed(item)"
+          @stalled="unloadVideo(item.id)"
         />
         <AssetFileTile
           v-else
@@ -77,12 +85,25 @@ import Button from '@comfyorg/design-system/button/Button'
 import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
+import AssetDetailsVideoThumb from '@/platform/assets/components/details/AssetDetailsVideoThumb.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
-import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getAssetInlineMediaUrl,
+  resolveMediaSrc
+} from '@/platform/assets/utils/assetUrlUtil'
+import { parseUrl } from '@/utils/urlSafety'
 
 const {
   assets,
@@ -143,22 +164,135 @@ watch(
   { immediate: true }
 )
 
+const VIDEO_POSTER_TIME = '#t=0.1'
+const NEAR_VIEW_MARGIN = '0px 120px'
+const MAX_LIVE_VIDEOS = 48
+
 const failedIds = ref(new Set<string>())
+const liveVideoIds = ref(new Set<string>())
+const inViewIds = new Set<string>()
+const watchedThumbs = new Set<HTMLElement>()
+
+function unloadVideo(id: string) {
+  liveVideoIds.value.delete(id)
+}
 
 function markFailed(asset: AssetItem) {
+  unloadVideo(asset.id)
   failedIds.value.add(asset.id)
 }
 
-type Thumbnail = { kind: 'image'; src: string } | { kind: 'tile' }
+function unloadOldestHiddenVideos() {
+  const hidden = [...liveVideoIds.value].filter((id) => !inViewIds.has(id))
+  const excess = liveVideoIds.value.size - MAX_LIVE_VIDEOS
+  hidden.slice(0, Math.max(excess, 0)).forEach(unloadVideo)
+}
+
+function loadVideo(id: string) {
+  liveVideoIds.value.delete(id)
+  liveVideoIds.value.add(id)
+}
+
+function trackNearView(entries: IntersectionObserverEntry[]) {
+  for (const { target, isIntersecting } of entries) {
+    if (!(target instanceof HTMLElement) || !watchedThumbs.has(target)) continue
+    const id = target.dataset.videoThumb
+    if (!id || !target.isConnected) continue
+    if (!isIntersecting) {
+      inViewIds.delete(id)
+      continue
+    }
+    if (inViewIds.has(id)) continue
+    inViewIds.add(id)
+    loadVideo(id)
+  }
+  unloadOldestHiddenVideos()
+}
+
+let nearView: IntersectionObserver | undefined
+
+function watchVideoThumbs() {
+  const el = strip.value
+  if (!el) return
+  nearView ??= new IntersectionObserver(trackNearView, {
+    root: el,
+    rootMargin: NEAR_VIEW_MARGIN
+  })
+  for (const thumb of watchedThumbs) {
+    if (thumb.isConnected && thumb.dataset.videoThumb) continue
+    nearView.unobserve(thumb)
+    watchedThumbs.delete(thumb)
+  }
+  for (const thumb of el.querySelectorAll<HTMLElement>('[data-video-thumb]')) {
+    if (watchedThumbs.has(thumb)) continue
+    nearView.observe(thumb)
+    watchedThumbs.add(thumb)
+  }
+}
+
+type Thumbnail = { kind: 'image' | 'video'; src: string } | { kind: 'tile' }
+
+function isPictureUrl(url: string) {
+  const parsed = parseUrl(url, location.href)
+  if (!parsed) return false
+  const name = parsed.searchParams.get('filename') ?? parsed.pathname
+  return getMediaTypeFromFilename(name) === 'image'
+}
+
+function videoThumbnailOf(asset: AssetItem): Thumbnail {
+  const poster = resolveMediaSrc(asset.thumbnail_url)
+  if (poster && isPictureUrl(poster)) return { kind: 'image', src: poster }
+  if (!liveVideoIds.value.has(asset.id)) return { kind: 'tile' }
+  const src =
+    resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
+    getAssetInlineMediaUrl(asset)
+  const [videoSrc] = src.split('#')
+  return { kind: 'video', src: `${videoSrc}${VIDEO_POSTER_TIME}` }
+}
 
 function thumbnailOf(asset: AssetItem): Thumbnail {
   if (failedIds.value.has(asset.id)) return { kind: 'tile' }
-  if (getMediaTypeFromFilename(asset.name) !== 'image') return { kind: 'tile' }
+  const mediaType = getMediaTypeFromFilename(asset.name)
+  if (mediaType === 'video') return videoThumbnailOf(asset)
   const src = resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
-  return src ? { kind: 'image', src } : { kind: 'tile' }
+  return mediaType === 'image' && src
+    ? { kind: 'image', src }
+    : { kind: 'tile' }
 }
 
 const thumbnails = computed(() =>
-  assets.map((item) => ({ item, thumbnail: thumbnailOf(item) }))
+  assets.map((item) => {
+    const thumbnail = thumbnailOf(item)
+    const loadsInView =
+      getMediaTypeFromFilename(item.name) === 'video' &&
+      thumbnail.kind !== 'image' &&
+      !failedIds.value.has(item.id)
+    return { item, thumbnail, videoId: loadsInView ? item.id : undefined }
+  })
 )
+
+function forgetAssetsThatNoLongerLoadInView() {
+  const listedIds = new Set(assets.map((asset) => asset.id))
+  const videoIds = new Set(thumbnails.value.map(({ videoId }) => videoId))
+  for (const ids of [liveVideoIds.value, inViewIds]) {
+    ;[...ids].filter((id) => !videoIds.has(id)).forEach((id) => ids.delete(id))
+  }
+  ;[...failedIds.value]
+    .filter((id) => !listedIds.has(id))
+    .forEach((id) => failedIds.value.delete(id))
+}
+
+onMounted(watchVideoThumbs)
+watch(
+  () =>
+    JSON.stringify(
+      thumbnails.value.map(({ item, videoId }) => [item.id, !!videoId])
+    ),
+  () => {
+    forgetAssetsThatNoLongerLoadInView()
+    watchVideoThumbs()
+  },
+  { flush: 'post' }
+)
+onBeforeUnmount(() => nearView?.disconnect())
 </script>
