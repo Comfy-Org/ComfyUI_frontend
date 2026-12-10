@@ -12,6 +12,7 @@ import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplaceme
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 
 import {
   getCanvasRepairItems,
@@ -169,6 +170,29 @@ describe('Repair menu items', () => {
     expect(
       getNodeRepairItems(canvasFor(graph), target).map((item) => item.label)
     ).toEqual(expected)
+  })
+
+  it('offers nothing for a node whose class an extension replaced with its own', () => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    const definition: ComfyNodeDefV1 = {
+      name: 'Image Comparer (rgthree)',
+      display_name: 'Image Comparer (rgthree)',
+      description: '',
+      category: 'rgthree',
+      python_module: 'custom_nodes.rgthree-comfy',
+      input: { optional: { image_a: ['IMAGE'] } },
+      output: [],
+      output_node: true
+    }
+    useNodeDefStore().updateNodeDefs([definition])
+    const Override = Object.assign(class extends LGraphNode {}, {
+      nodeData: definition
+    })
+    const graph = new LGraph()
+    const target = new Override(definition.name, definition.name)
+    graph.add(target)
+
+    expect(getNodeRepairItems(canvasFor(graph), target)).toEqual([])
   })
 
   it.for([
