@@ -418,6 +418,44 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it.for(['before', 'after'] as const)(
+    'keeps pre-acknowledgement visibility when unrelated frames arrive %s it',
+    (arrival) => {
+      const { tracker, emit, attempt } = setup()
+      const own = { ...image }
+      attempt.beginSubmission(['1'])
+      function observeOwnOutput() {
+        tracker.recordCachedNodes('own', [])
+        tracker.recordOutput('own', 1, { images: [own] })
+        tracker.observeVisibleImage(own)
+      }
+
+      vi.advanceTimersByTime(25)
+      if (arrival === 'after') observeOwnOutput()
+      for (let index = 0; index < 32; index++)
+        tracker.observeExecutionCompleted(`unrelated-${index}`)
+      if (arrival === 'before') observeOwnOutput()
+      attempt.accept('own')
+
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'visible', duration_ms: 25 })
+      )
+    }
+  )
+
+  it('retains an early SaveImage skip after unrelated skip frames fill the buffer', () => {
+    const { tracker, emit, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    const skipped = { '7': { dependent_outputs: ['1'] } }
+    for (let index = 0; index < 32; index++)
+      tracker.recordSubmissionSkips(`unrelated-${index}`, skipped)
+    tracker.recordSubmissionSkips('own', skipped)
+    attempt.accept('own')
+    vi.advanceTimersByTime(120_000)
+
+    expect(emit).not.toHaveBeenCalled()
+  })
+
   it('keeps pre-acknowledgment cache data when 32 accepted jobs are waiting for visibility', () => {
     const { tracker, emit, attempt } = setup()
     for (let index = 0; index < 32; index++) {

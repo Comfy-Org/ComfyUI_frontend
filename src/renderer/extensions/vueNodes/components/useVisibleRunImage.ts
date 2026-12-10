@@ -107,6 +107,28 @@ function uncoveredAreas(
   ].filter((bounds) => bounds.right > bounds.left && bounds.bottom > bounds.top)
 }
 
+function reachesPreview(image: HTMLImageElement, hit: Element | null): boolean {
+  return hit !== null && (hit === image || hit === image.parentElement)
+}
+
+function hasExposedCorner(image: HTMLImageElement, area: PreviewBounds) {
+  for (const inset of [0.5, 2]) {
+    const xInset = Math.min(inset, (area.right - area.left) / 2)
+    const yInset = Math.min(inset, (area.bottom - area.top) / 2)
+    const xs = [area.left + xInset, area.right - xInset]
+    const ys = [area.top + yInset, area.bottom - yInset]
+    if (
+      xs.some((x) =>
+        ys.some((y) =>
+          reachesPreview(image, image.ownerDocument.elementFromPoint(x, y))
+        )
+      )
+    )
+      return true
+  }
+  return false
+}
+
 function hasExposedSample(
   image: HTMLImageElement,
   {
@@ -128,7 +150,6 @@ function hasExposedSample(
   const bottom = Math.min(clip.bottom, imageTop + height)
   if (right <= left || bottom <= top) return false
 
-  const parent = image.parentElement
   const areas = [{ left, right, top, bottom }]
 
   for (let probe = 0; probe < 16; probe++) {
@@ -137,10 +158,9 @@ function hasExposedSample(
     const x = (area.left + area.right) / 2
     const y = (area.top + area.bottom) / 2
     const hit = image.ownerDocument.elementFromPoint(x, y)
-    if (!hit) continue
-    if (hit === image || hit === parent) return true
-
-    areas.push(...uncoveredAreas(area, hit.getBoundingClientRect()))
+    if (reachesPreview(image, hit)) return true
+    if (probe === 0 && hasExposedCorner(image, area)) return true
+    if (hit) areas.push(...uncoveredAreas(area, hit.getBoundingClientRect()))
   }
   return false
 }

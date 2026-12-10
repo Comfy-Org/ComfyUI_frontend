@@ -100,6 +100,23 @@ export function createRunImageOutputTracker() {
   let pendingSubmissions = 0
   let pendingAcknowledgements = 0
 
+  function admitEarlyObservation(promptId: string, observation: Observation) {
+    if (early.size >= MAX_EARLY_OUTCOMES) {
+      const unexposed = [...early].find(
+        ([, observations]) =>
+          !observations.some(({ outcome }) => outcome === 'image_visible')
+      )?.[0]
+      const evicted =
+        unexposed ??
+        (observation.outcome === 'image_visible'
+          ? early.keys().next().value
+          : undefined)
+      if (evicted === undefined) return
+      early.delete(evicted)
+    }
+    early.set(promptId, [observation])
+  }
+
   function observe(promptId: string, event: ObservationEvent): void {
     const attempt = accepted.get(promptId)
     if (!attempt && !pendingSubmissions) return
@@ -114,8 +131,8 @@ export function createRunImageOutputTracker() {
           observations.push(observation)
       } else if (observations.length < MAX_EARLY_OUTCOMES)
         observations.push(observation)
-    } else if (early.size < MAX_EARLY_OUTCOMES) {
-      early.set(promptId, [observation])
+    } else {
+      admitEarlyObservation(promptId, observation)
     }
   }
 
@@ -124,7 +141,10 @@ export function createRunImageOutputTracker() {
     if (attempt) return attempt.skip(skippedOutputIds(nodeErrors))
     if (!pendingAcknowledgements) return
     const previous = earlySkips.get(promptId)
-    if (!previous && earlySkips.size >= MAX_EARLY_OUTCOMES) return
+    if (!previous && earlySkips.size >= MAX_EARLY_OUTCOMES) {
+      const oldest = earlySkips.keys().next().value
+      if (oldest !== undefined) earlySkips.delete(oldest)
+    }
     const nodes = skippedOutputIds(nodeErrors)
     earlySkips.set(promptId, {
       at: previous?.at ?? performance.now(),
