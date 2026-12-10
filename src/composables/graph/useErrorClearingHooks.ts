@@ -28,7 +28,7 @@ import {
   verifyAssetSupportedCandidates
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { announceAutomaticReplacements } from '@/platform/workflowErrors/missingModel/announceAutomaticReplacements'
-import { captureRewrittenValues } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
+import { captureRewrittenValues } from '@/platform/workflowErrors/missingModel/captureRewrittenValues'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'

@@ -17,6 +17,7 @@ import type {
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { announceAutomaticReplacements } from '@/platform/workflowErrors/missingModel/announceAutomaticReplacements'
+import { captureRewrittenValues } from '@/platform/workflowErrors/missingModel/captureRewrittenValues'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
@@ -79,15 +80,6 @@ function cacheModelCandidates(
   updatePendingWarnings(wf, {
     missingModelCandidates: confirmed
   })
-}
-
-/** Record widget values the scan rewrote as a change to `wf`. */
-export function captureRewrittenValues(
-  wf: Pick<ComfyWorkflow, 'changeTracker'> | null | undefined,
-  candidates: readonly MissingModelCandidate[]
-) {
-  if (candidates.some((c) => c.rewrittenFrom !== undefined))
-    wf?.changeTracker?.captureCanvasState()
 }
 
 function clearMissingModels(
