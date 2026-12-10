@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup-frontend
         with:
-          node-version: '24'
-      - run: node --test .github/scripts/dispatch-shh-review.test.ts
+          node_cache: 'false'
+      - run: pnpm test:unit .github/scripts/dispatch-shh-review.test.ts

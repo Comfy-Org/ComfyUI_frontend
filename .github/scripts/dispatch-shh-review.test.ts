@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { expect, test } from 'vitest'
 
 import { dispatchReview } from './dispatch-shh-review.ts'
 
@@ -28,18 +27,15 @@ function transport(overrides: Record<string, unknown> = {}, status = 202) {
         ...overrides
       })
     }
-    assert.equal(
-      url,
+    expect(url).toBe(
       'https://swarmhost.engcomfy.com/api/playbooks/11111111-1111-4111-8111-111111111111/dispatch'
     )
-    assert.equal(options?.method, 'POST')
-    assert.equal(options.redirect, 'error')
-    assert.equal(
-      new Headers(options.headers).get('Authorization'),
+    expect(options?.method).toBe('POST')
+    expect(options?.redirect).toBe('error')
+    expect(new Headers(options?.headers).get('Authorization')).toBe(
       'Bearer swarmhost-test-token'
     )
-    assert.equal(typeof options.body, 'string')
-    assert.ok(typeof options.body === 'string')
+    if (typeof options?.body !== 'string') throw new Error('Missing JSON body')
     dispatched.push(JSON.parse(options.body))
     return Response.json({ id: 'dispatch-123', status: 'queued' }, { status })
   }
@@ -53,8 +49,8 @@ test('dispatches live head metadata despite a stale event snapshot', async () =>
     env,
     fetcher
   )
-  assert.equal(result, 'Review dispatch dispatch-123: queued')
-  assert.deepEqual(dispatched, [
+  expect(result).toBe('Review dispatch dispatch-123: queued')
+  expect(dispatched).toEqual([
     {
       version: 3,
       target_project_id: '22222222-2222-4222-8222-222222222222',
@@ -74,8 +70,8 @@ test('duplicate delivery uses the same server idempotency key', async () => {
   const { fetcher, dispatched } = transport()
   await dispatchReview({ number: 42, action: 'assigned' }, env, fetcher)
   await dispatchReview({ number: 42, action: 'synchronize' }, env, fetcher)
-  assert.equal(dispatched.length, 2)
-  assert.deepEqual(dispatched[0], dispatched[1])
+  expect(dispatched).toHaveLength(2)
+  expect(dispatched[0]).toEqual(dispatched[1])
 })
 
 test('a new current head gets a different dispatch key', async () => {
@@ -83,9 +79,8 @@ test('a new current head gets a different dispatch key', async () => {
   const next = transport({ head: { sha: 'b'.repeat(40) } })
   await dispatchReview({ number: 42 }, env, first.fetcher)
   await dispatchReview({ number: 42 }, env, next.fetcher)
-  assert.notDeepEqual(first.dispatched, next.dispatched)
-  assert.match(
-    JSON.stringify(next.dispatched),
+  expect(first.dispatched).not.toEqual(next.dispatched)
+  expect(JSON.stringify(next.dispatched)).toMatch(
     /shh-review:Comfy-Org\/ComfyUI_frontend:42:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/
   )
 })
@@ -110,28 +105,32 @@ for (const { name, changes, eligible } of eligibilityCases) {
   test(`live eligibility: ${name}`, async () => {
     const { fetcher, dispatched } = transport(changes)
     await dispatchReview({ number: 42 }, env, fetcher)
-    assert.equal(dispatched.length, Number(eligible))
+    expect(dispatched).toHaveLength(Number(eligible))
   })
 }
 
 test('disabled runs do not read metadata or dispatch', async () => {
   const fetcher: typeof fetch = async () => {
-    assert.fail('Disabled dispatch must not access the network')
+    throw new Error('Disabled dispatch must not access the network')
   }
-  assert.equal(await dispatchReview({}, {}, fetcher), 'Disabled')
+  await expect(dispatchReview({}, {}, fetcher)).resolves.toBe('Disabled')
 })
 
 test('a failed dispatch response fails the workflow', async () => {
   const { fetcher } = transport({}, 503)
-  await assert.rejects(dispatchReview({ number: 42 }, env, fetcher), /HTTP 503/)
+  await expect(dispatchReview({ number: 42 }, env, fetcher)).rejects.toThrow(
+    'HTTP 503'
+  )
 })
 
 test('metadata lookup failure never dispatches', async () => {
   const fetcher: typeof fetch = async (input) => {
-    assert.ok(String(input).startsWith('https://api.github.com/'))
+    expect(String(input)).toMatch(/^https:\/\/api\.github\.com\//)
     return Response.json({}, { status: 403 })
   }
-  await assert.rejects(dispatchReview({ number: 42 }, env, fetcher), /HTTP 403/)
+  await expect(dispatchReview({ number: 42 }, env, fetcher)).rejects.toThrow(
+    'HTTP 403'
+  )
 })
 
 test('an unsuccessful dispatch row fails even when HTTP succeeds', async () => {
@@ -140,8 +139,7 @@ test('an unsuccessful dispatch row fails even when HTTP succeeds', async () => {
     String(input).startsWith('https://api.github.com/')
       ? fetcher(input, options)
       : Response.json({ id: 'dispatch-123', status: 'failed' })
-  await assert.rejects(
-    dispatchReview({ number: 42 }, env, failed),
-    /did not accept/
+  await expect(dispatchReview({ number: 42 }, env, failed)).rejects.toThrow(
+    'did not accept'
   )
 })

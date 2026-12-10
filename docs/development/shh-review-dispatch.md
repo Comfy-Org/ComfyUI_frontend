@@ -37,10 +37,10 @@ a new key. Changing the configured playbook version does not force a second
 review of the same head. HTTP failures or failed dispatch rows fail the job;
 successful dispatch only means accepted, not a completed review.
 
-Run the offline suite with Node 24 or newer:
+Run the offline suite with the repository's Vitest setup:
 
 ```sh
-node --test .github/scripts/dispatch-shh-review.test.ts
+pnpm test:unit .github/scripts/dispatch-shh-review.test.ts
 ```
 
 For a pilot, merge the configuration, publish the compatible playbook, configure
