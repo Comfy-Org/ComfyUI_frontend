@@ -1,7 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { UPSTREAM_PATCHES_APPLIED } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 export const KSAMPLER = 'KSampler (Efficient)'
 
@@ -45,33 +45,61 @@ export async function setLoraCount(
   )
 }
 
-export const GIF_PREVIEW_NAME = UPSTREAM_PATCHES_APPLIED
-  ? 'n2a_eff_preview.gif'
-  : 'n2a_eff_preview.png'
+export const PREVIEW_NAME = 'n2a_eff_preview.png'
 
-/** The pristine pack sends `gifs` for its own floating img; the patched pack sends a standard animated preview. */
-export function gifPreviewOutput(filename: string) {
-  if (!UPSTREAM_PATCHES_APPLIED)
-    return {
-      gifs: [{ filename, subfolder: '', type: 'input', format: 'image/png' }]
-    }
-  return {
-    images: [{ filename, subfolder: '', type: 'input', format: 'image/gif' }],
-    animated: [true]
+export async function previewImageBox(
+  comfyPage: ComfyPage,
+  nodeId: NodeId,
+  filename: string
+): Promise<ClientRect> {
+  if (comfyPage.isVueNodes) {
+    const image = comfyPage.vueNodes
+      .getNodeLocator(nodeId)
+      .locator(`img[data-testid="main-image"][src*="${filename}"]`)
+    await expect(image).toBeVisible()
+    await expect
+      .poll(() =>
+        image.evaluate((element: HTMLImageElement) => element.complete)
+      )
+      .toBe(true)
+    const box = await image.boundingBox()
+    if (!box) throw new Error('preview image has no box')
+    return box
   }
-}
-
-export async function previewImageBox(comfyPage: ComfyPage, filename: string) {
-  const image = comfyPage.page.locator(
-    UPSTREAM_PATCHES_APPLIED
-      ? `[data-testid="dom-widgets"] img[src*="${filename}"], img[data-testid="main-image"][src*="${filename}"]`
-      : `body > img[src*="${filename}"]`
-  )
-  await expect(image).toBeVisible()
   await expect
-    .poll(() => image.evaluate((element: HTMLImageElement) => element.complete))
+    .poll(
+      () =>
+        comfyPage.page.evaluate(
+          ({ id, filename }) => {
+            const node = window.app!.graph.getNodeById(id)!
+            const preview = node.widgets?.find(
+              (w) => w.name === '$$canvas-image-preview'
+            )
+            return (
+              !!preview?.computedHeight &&
+              !!node.imgs?.[0]?.complete &&
+              node.imgs[0].src.includes(filename)
+            )
+          },
+          { id: nodeId, filename }
+        ),
+      { message: 'node.imgs[0] is the sent image and its preview is laid out' }
+    )
     .toBe(true)
-  const box = await image.boundingBox()
-  if (!box) throw new Error('preview image has no box')
-  return box
+  const [left, top, right, bottom] = await comfyPage.page.evaluate((id) => {
+    const node = window.app!.graph.getNodeById(id)!
+    const preview = node.widgets!.find(
+      (w) => w.name === '$$canvas-image-preview'
+    )!
+    const [x0, y0] = window.app!.canvasPosToClientPos([
+      node.pos[0],
+      node.pos[1] + preview.y
+    ])
+    const [x1, y1] = window.app!.canvasPosToClientPos([
+      node.pos[0] + node.size[0],
+      node.pos[1] + preview.y + preview.computedHeight!
+    ])
+    return [x0, y0, x1, y1]
+  }, nodeId)
+  return { x: left, y: top, width: right - left, height: bottom - top }
 }
