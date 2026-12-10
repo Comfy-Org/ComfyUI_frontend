@@ -530,7 +530,6 @@ function swapPack(
     type: newNode.type,
     properties: omit(serialized.properties ?? {}, ['cnr_id', 'aux_id', 'ver'])
   }
-  if (saved.title != null) newNode.title = saved.title
   newNode.properties = { ...newNode.properties, ...saved.properties }
   newNode.has_errors = false
   for (const widget of newNode.widgets ?? []) keepComboEntry(node, widget)
