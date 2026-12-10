@@ -72,6 +72,10 @@
       "body": "請求は発生していません。もう一度お試しください。",
       "title": "チェックアウトを開けませんでした"
     },
+    "amountAboveMax": {
+      "title": "この金額はワークスペースのチャージ上限を超えています。",
+      "body": "まだ課金されていません。より小さい金額を選ぶか、サポートに連絡して上限を引き上げてください。"
+    },
     "close": "閉じる",
     "continue": "続行",
     "credits": "{credits}クレジット",
@@ -1572,6 +1576,7 @@
       "checkoutBlockedBody": "ブラウザによって新しいタブがブロックされました。支払いを完了するには、チェックアウトを開いてください。",
       "checkoutBlockedTitle": "チェックアウトを開けませんでした",
       "checkoutOpenFailed": "支払いページを開けませんでした。請求は行われていません。もう一度お試しください。",
+      "amountAboveMax": "この金額はワークスペースのチャージ上限を超えています。まだ課金されていません。より小さい金額を選ぶか、サポートに連絡して上限を引き上げてください。",
       "checkoutOpenedBody": "支払いが完了するとすぐに、このワークスペースにクレジットが追加されます。",
       "checkoutOpenedTitle": "チェックアウトを新しいタブで開きました",
       "confirmSubtitle": "お支払いが完了すると、クレジットがこのワークスペースに追加されます。",
@@ -1991,6 +1996,7 @@
       "missing_model": {
         "displayMessageCloud": "モデルをインポートするか、ノードを開いて置き換えてください。",
         "displayMessageDeployment": "これらのモデルは{deployment}にありません。それらをビルドに追加するか、ノードを開いて含まれているモデルを選択してください。",
+        "displayMessageBuild": "これらのモデルは {build} に含まれていません。{build} に追加するか、ノードを開いて含まれているものを選択してください。",
         "displayMessageOss": "モデルをダウンロードするか、ノードを開いて置き換えてください。",
         "toastMessageManyCloud": "一部のモデルはサポートされていません。別のモデルを選択してください。",
         "toastMessageManyDeployment": "別のモデルを選ぶか、それらのモデルがあるデプロイメントを選んでください。",
@@ -2008,6 +2014,7 @@
       "missing_node": {
         "displayMessageCloud": "必要なカスタムノードはCloudではサポートされていません。サポートされているノードに置き換えてください。",
         "displayMessageDeployment": "これらのノードは{deployment}にありません。パックをそのビルドに追加するか、置き換えてください。",
+        "displayMessageBuild": "これらのノードは {build} に含まれていません。ノードパックを {build} に追加するか、置き換えてください。",
         "displayMessageOss": "このワークフローを使用するには不足しているパックをインストールしてください。",
         "toastMessageManyCloud": "このワークフローはCloudでサポートされていないノードを使用しています。",
         "toastMessageManyDeployment": "これらのノードを置き換えるか、それらを含むデプロイメントを選択してください。",
@@ -2416,6 +2423,7 @@
     "noStackTrace": "スタックトレースは利用できません",
     "promptExecutionError": "プロンプトの実行に失敗しました",
     "queueOpenWorkflowFailedTitle": "ワークフローのオープンに失敗しました",
+    "jobWorkflowUnavailableForAgent": "このジョブが実行したワークフローを開けなかったため、エージェントは確認できません。",
     "workspaceChangedDuringExecution": "この実行の準備中にアクティブなワークスペースが変更されました。現在のワークスペースを使用するには、ワークフローをもう一度実行してください。"
   },
   "errorOverlay": {
@@ -2504,6 +2512,7 @@
     "agentInputNeededShort": "入力が必要です",
     "agentModified": "エージェントがこのワークフローを更新しました",
     "agentNeedsApproval": "エージェントはあなたの回答を待っています",
+    "agentEditNotSent": "編集内容はまだエージェントに届いていません",
     "agentWorking": "エージェントがこのワークフローを処理中です",
     "agentWorkingAndWorkflowRunning": "エージェントが作業中で、ワークフローが実行中です",
     "align": "整列",
@@ -3035,6 +3044,7 @@
     "desktopUserGuide": "デスクトップユーザーガイド",
     "docs": "ドキュメント",
     "feedback": "フィードバックを送信",
+    "askAgent": "エージェントに聞く",
     "github": "Github",
     "help": "ヘルプ＆サポート",
     "loadingReleases": "リリースを読み込み中...",
@@ -6257,6 +6267,7 @@
     "a1111CoreNodesUnavailable": "このComfyUIインストールにはコアノードが不足しているため、ワークフローを読み込めませんでした。バックエンドが正しく起動しているか確認してください。",
     "a1111EmbeddingsUnavailable": "Embeddingをサーバーから読み込めませんでした。ワークフローはインポートされましたが、Embedding名はプレーンテキストのままです。",
     "assetDropFailed": "ドロップしたアセットを読み込めません",
+    "altDropHint": "ヒント：ドロップ時に Alt（Mac では Option）を押したままにすると、ワークフローを開く代わりにファイルを Load ノードとして追加できます。",
     "batchStoppedOnWorkflowChange": "{requested} 件中 {queued} 件をキューに追加しました。ワークフローを切り替えたため停止しました。このままでは残りが誤ったワークフローで実行されるためです。",
     "cannotCreateSubgraph": "サブグラフを作成できません",
     "couldNotDetermineFileType": "ファイルタイプを判断できませんでした",
@@ -6517,6 +6528,8 @@
       },
       "increment": "値を増加",
       "incrementDesc": "値に1を加えるか、次のオプションを選択します",
+      "incrementWrap": "増やして折り返す",
+      "incrementWrapDesc": "次の選択肢を選択し、最後の選択肢の次は最初の選択肢に戻ります",
       "linkToGlobal": "リンク先",
       "linkToGlobalDesc": "グローバル値の制御設定にリンクされたユニークな値",
       "linkToGlobalSeed": "グローバル値",
@@ -6731,6 +6744,7 @@
         "availableUntil": "{date}まで利用可能",
         "inUse": "現在使用中",
         "overdrawn": "所持クレジットを{count}クレジット超過して使用しました。実行を続けるにはクレジットを追加してください。| 所持クレジットを{count}クレジット超過して使用しました。実行を続けるにはクレジットを追加してください。",
+        "pendingUsage": "最近の実行分の {count} クレジットは差し引き済みです | 最近の実行分の {count} クレジットは差し引き済みです",
         "plan": "プラン",
         "planOfPool": "{total}中{remaining}",
         "planTooltip": "プランのクレジットはチャージしたクレジットより先に使用されます。",
