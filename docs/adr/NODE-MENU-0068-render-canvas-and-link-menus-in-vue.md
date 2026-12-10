@@ -66,6 +66,11 @@ also take this look whenever nodes render on the litegraph canvas, whatever the
 theme, so they match the canvas around them. Other menus and themes keep the
 design-system look.
 
+On the litegraph canvas the node menu also keeps the native menu's order:
+widget items first, then the node's own actions, Bypass and copies, and Delete
+last. `CLASSIC_NODE_MENU_SECTIONS` holds that order beside the Vue nodes order,
+so dropping it later removes one table and the renderer check that picks it.
+
 ## Alternatives
 
 - Keeping the classic renderer on native menus keeps two menu stacks alive.
