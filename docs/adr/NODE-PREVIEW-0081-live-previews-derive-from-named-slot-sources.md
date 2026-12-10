@@ -209,8 +209,10 @@ A `value` preview is a widget value carried along a link. Primitive float,
 int, boolean, and bounding box nodes, the custom combo's choice and its index
 among the options, and the colour-to-RGB node register one. An output with no
 registration publishes the widget it is named after, such as the curve
-editor's `curve`, else the only widget of a node with one output, which covers
-most custom value nodes. A consumer reads the value an input receives with
+editor's `curve`, else its only widget whose type matches the output's slot
+type, else the only widget of a node with one output, which covers most custom
+value nodes. A virtual node with no inputs, such as the legacy Primitive node,
+is the source of its own outputs. A consumer reads the value an input receives with
 `inputValue(input)`: its source's `value` preview when linked, else the widget
 of the outermost host input the input is promoted to, else its own widget.
 
