@@ -13,6 +13,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { addCompatibleSlider } from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -195,6 +196,18 @@ describe('PropertiesPanel active tab fallback', () => {
     expect(screen.getByTestId('panel-tab-errors')).toBeInTheDocument()
     expect(
       screen.getByRole('img', { name: 'Deprecated nodes can be replaced' })
+    ).toBeInTheDocument()
+  })
+
+  it('shows the errors tab with a notice icon when only compatible replacements are offered', async () => {
+    const { finishScan, graph } = renderPanel('parameters')
+    finishScan()
+    addCompatibleSlider(graph)
+    await nextTick()
+
+    expect(screen.getByTestId('panel-tab-errors')).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: 'Compatible replacements are available' })
     ).toBeInTheDocument()
   })
 
