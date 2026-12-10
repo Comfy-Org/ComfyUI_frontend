@@ -966,6 +966,60 @@ describe('missingModelPipeline', () => {
       await vi.waitFor(() => expect(captureCanvasState).toHaveBeenCalled())
     })
 
+    it('announces a replacement once, before folder paths for another missing model arrive', async () => {
+      const replaced: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        name: 'flux1-dev-fp8.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      const missing: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([2]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'absent.safetensors',
+        isAssetSupported: false,
+        isMissing: true
+      }
+      mockHandles.state.enrichedCandidates = [replaced, missing]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async () => {
+          Object.assign(replaced, {
+            isMissing: false,
+            name: 'flux1-dev-bf16.safetensors',
+            rewrittenFrom: 'flux1-dev-fp8.safetensors',
+            replacedAutomatically: true
+          })
+        }
+      )
+      let resolveFolderPaths = (_paths: Record<string, string[]>) => {}
+      vi.mocked(api.getFolderPaths).mockReturnValue(
+        new Promise((resolve) => (resolveFolderPaths = resolve))
+      )
+
+      const { surfaced } = await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() =>
+        expect(useToast().info).toHaveBeenCalledWith(
+          t('toastMessages.missingModelsReplaced', 1),
+          {
+            description:
+              'flux1-dev-fp8.safetensors → flux1-dev-bf16.safetensors'
+          }
+        )
+      )
+      resolveFolderPaths({})
+      await surfaced
+      expect(useToast().info).toHaveBeenCalledOnce()
+    })
+
     it('announces models that deferred verification replaced automatically', async () => {
       const candidate: MissingModelCandidate = {
         nodeId: createNodeExecutionId([1]),

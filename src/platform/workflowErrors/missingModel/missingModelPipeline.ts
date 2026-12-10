@@ -171,14 +171,22 @@ async function scanAndVerify(
   const missingModels: ModelFile[] = downloadableCandidates.map(toModelFile)
 
   const activeWf = useWorkspaceStore().workflow.activeWorkflow
-  captureRewrittenValues(activeWf, enrichedAll)
+  const announced = new Set<MissingModelCandidate>()
+  const commitRewrites = () => {
+    captureRewrittenValues(activeWf, enrichedAll)
+    const unannounced = enrichedAll.filter(
+      (c) => c.replacedAutomatically && !announced.has(c)
+    )
+    for (const c of unannounced) announced.add(c)
+    announceAutomaticReplacements(unannounced)
+  }
+  commitRewrites()
   updatePendingWarnings(activeWf, {
     ...(missingNodeTypes ? { missingNodeTypes } : {}),
     missingModelCandidates: confirmedCandidates
   })
 
   if (!enrichedCandidates.length) {
-    announceAutomaticReplacements(enrichedAll)
     clearMissingModels(activeWf, silent)
     onVerified?.([])
     return { missingModels, confirmedCandidates, surfaced: Promise.resolve() }
@@ -196,8 +204,7 @@ async function scanAndVerify(
     const confirmed = enrichedCandidates.filter(
       (c) => isMissingCandidateActive(graph, c) && isStillSelected(c)
     )
-    captureRewrittenValues(activeWf, enrichedAll)
-    announceAutomaticReplacements(enrichedAll)
+    commitRewrites()
     useExecutionErrorStore().surfaceMissingModels(confirmed, { silent })
     cacheModelCandidates(activeWf, confirmed)
     onVerified?.(
@@ -253,7 +260,7 @@ async function scanAndVerify(
   const surfaced = verification
     .then(async () => {
       if (controller.signal.aborted) return
-      captureRewrittenValues(activeWf, enrichedAll)
+      commitRewrites()
       const hasActiveMissing = enrichedCandidates.some((c) =>
         isMissingCandidateActive(graph, c)
       )
