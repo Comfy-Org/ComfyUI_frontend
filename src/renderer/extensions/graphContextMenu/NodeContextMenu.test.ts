@@ -91,7 +91,7 @@ describe('NodeContextMenu', () => {
       'Convertir en sous-graphe',
       'Panneau des Propriétés',
       'Renommer',
-      'Fit Height',
+      'Ajuster à la hauteur',
       'Réduire le nœud',
       'Épingler',
       'Couleur',
