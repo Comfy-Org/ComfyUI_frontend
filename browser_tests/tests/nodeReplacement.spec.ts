@@ -19,8 +19,8 @@ import {
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
+import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 const renderModes = [
   { name: 'vue nodes', vueNodesEnabled: true },
@@ -39,23 +39,22 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
 
     test.describe('Installed nodes', () => {
       test.beforeEach(async ({ comfyPage }) => {
-        const definitions = [false, true].map((multiline): ComfyNodeDef => {
-          const name = multiline ? 'JWStringMultiline' : 'JWString'
-          return {
-            name,
-            display_name: name,
-            description: '',
-            category: 'utils',
-            output_node: false,
-            python_module: 'custom_nodes.comfyui-various',
-            input: { required: { text: ['STRING', { multiline }] } },
-            output: ['STRING']
+        await routeObjectInfoFromSetupApi(comfyPage.page, (objectInfo) => {
+          for (const multiline of [false, true]) {
+            const name = multiline ? 'JWStringMultiline' : 'JWString'
+            objectInfo[name] = {
+              name,
+              display_name: name,
+              description: '',
+              category: 'utils',
+              output_node: false,
+              python_module: 'custom_nodes.comfyui-various',
+              input: { required: { text: ['STRING', { multiline }] } },
+              output: ['STRING']
+            }
           }
         })
-        await comfyPage.page.evaluate(async (defs) => {
-          for (const def of defs)
-            await window.app!.registerNodeDef(def.name, def)
-        }, definitions)
+        await comfyPage.workflow.reloadAndWaitForApp()
         await comfyPage.workflow.loadWorkflow(workflow)
       })
 
