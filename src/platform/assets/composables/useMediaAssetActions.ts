@@ -45,6 +45,8 @@ import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])
 
+type AssetDeleteOutcome = 'cancelled' | 'success' | 'warning' | 'error'
+
 export function useMediaAssetActions() {
   const { t } = useI18n()
   const toast = useToast()
@@ -328,7 +330,9 @@ export function useMediaAssetActions() {
     }
   }
 
-  async function deleteAssets(input: AssetItem[] | AssetItem) {
+  async function deleteAssetsWithOutcome(
+    input: AssetItem[] | AssetItem
+  ): Promise<AssetDeleteOutcome> {
     const assets = Array.isArray(input) ? input : [input]
     async function getDeletionPlan(): Promise<DeleteOperation[] | null> {
       if (!flags.assetsEnabled) {
@@ -412,13 +416,13 @@ export function useMediaAssetActions() {
         surface: 'assets'
       })
       toast.error(t('mediaAsset.assetDelete.error'))
-      return false
+      return 'cancelled'
     }
     if (!deletionPlan) {
       toast.error(t('mediaAsset.assetDelete.error'))
-      return false
+      return 'cancelled'
     }
-    if (!deletionPlan.length) return false
+    if (!deletionPlan.length) return 'cancelled'
     const plannedAssetCount = getDeletionOperationCount('asset', deletionPlan)
     const plannedJobCount = getDeletionOperationCount('job', deletionPlan)
     const deleteConfirmed = await dialogService.confirm({
@@ -431,7 +435,7 @@ export function useMediaAssetActions() {
           : t('mediaAsset.deleteTombstone'),
       itemList: deletionPlan.flatMap(getDeletionNames)
     })
-    if (!deleteConfirmed) return false
+    if (!deleteConfirmed) return 'cancelled'
     const failedDeletions = (
       await Promise.all(deletionPlan.map(performDelete))
     ).flat()
@@ -475,12 +479,17 @@ export function useMediaAssetActions() {
       description: resultMessages.join('\n'),
       duration: outcome === 'success' ? 2000 : 5000
     })
-    return true
+    return outcome
+  }
+
+  async function deleteAssets(input: AssetItem[] | AssetItem) {
+    return (await deleteAssetsWithOutcome(input)) !== 'cancelled'
   }
 
   return {
     downloadAssets,
     deleteAssets,
+    deleteAssetsWithOutcome,
     copyJobId,
     addWorkflow,
     addToSelectedNode,

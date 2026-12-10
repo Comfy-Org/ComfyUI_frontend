@@ -7,6 +7,7 @@ const mediaAssetActions = vi.mockObject<MediaAssetActions>(
   {
     downloadAssets: () => {},
     deleteAssets: async () => false,
+    deleteAssetsWithOutcome: async () => 'cancelled' as const,
     copyJobId: async () => {},
     addWorkflow: async () => false,
     addToSelectedNode: () => false,

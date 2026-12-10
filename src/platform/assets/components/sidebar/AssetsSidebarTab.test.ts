@@ -648,12 +648,12 @@ describe('AssetsSidebarTab asset details modal', () => {
       enableFlags('assets', 'asset_management')
       const { outputAssets } = useAssetsStore()
       const invalidate = vi.spyOn(outputAssets, 'invalidate')
-      vi.mocked(useMediaAssetActions().deleteAssets).mockImplementation(
-        async () => {
-          if (dropsFromList) outputAssets.items = []
-          return true
-        }
-      )
+      vi.mocked(
+        useMediaAssetActions().deleteAssetsWithOutcome
+      ).mockImplementation(async () => {
+        if (dropsFromList) outputAssets.items = []
+        return 'success'
+      })
       await openFirstAsset('photo.png')
       invalidate.mockClear()
 
@@ -677,18 +677,79 @@ describe('AssetsSidebarTab asset details modal', () => {
     })
   })
 
+  describe('deleting the open asset in a folder', () => {
+    async function deleteFirstOfTwo(outcome: 'success' | 'warning' | 'error') {
+      enableFlags('assets', 'asset_management')
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        { ...folderAsset, id: 'a', name: 'a.png' },
+        { ...folderAsset, id: 'b', name: 'b.png' }
+      ])
+      vi.mocked(
+        useMediaAssetActions().deleteAssetsWithOutcome
+      ).mockResolvedValue(outcome)
+      renderTab()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await userEvent.click(screen.getAllByRole('button', { name: 'Zoom' })[0])
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    }
+
+    it('moves to the next asset once the delete succeeded', async () => {
+      await deleteFirstOfTwo('success')
+
+      await waitFor(() =>
+        expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+          'b.png'
+        )
+      )
+    })
+
+    it.for(['warning', 'error'] as const)(
+      'stays on the asset when the delete ends as %s',
+      async (outcome) => {
+        await deleteFirstOfTwo(outcome)
+
+        expect(
+          useMediaAssetActions().deleteAssetsWithOutcome
+        ).toHaveBeenCalledOnce()
+        expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+          'a.png'
+        )
+      }
+    )
+  })
+
+  it('reloads the list after a delete that removed only part of the asset', async () => {
+    enableFlags('assets', 'asset_management')
+    const invalidate = vi.spyOn(useAssetsStore().outputAssets, 'invalidate')
+    vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome).mockResolvedValue(
+      'warning'
+    )
+    await openFirstAsset('photo.png')
+    invalidate.mockClear()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+  })
+
   it('ignores a second delete while the first is pending', async () => {
     enableFlags('assets', 'asset_management')
-    let finish: (deleted: false) => void = () => {}
+    let finish: (outcome: 'cancelled') => void = () => {}
     const deleteAssets = vi
-      .mocked(useMediaAssetActions().deleteAssets)
+      .mocked(useMediaAssetActions().deleteAssetsWithOutcome)
       .mockReturnValue(new Promise((resolve) => (finish = resolve)))
     await openFirstAsset('photo.png')
     deleteAssets.mockClear()
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    finish(false)
+    finish('cancelled')
 
     expect(deleteAssets).toHaveBeenCalledOnce()
   })

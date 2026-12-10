@@ -1986,6 +1986,9 @@ describe('useMediaAssetActions', () => {
       await expect(
         actions.deleteAssets(createMockAsset({ id: 'job-cover' }))
       ).resolves.toBe(false)
+      await expect(
+        actions.deleteAssetsWithOutcome(createMockAsset({ id: 'job-cover' }))
+      ).resolves.toBe('cancelled')
 
       expect(mockShowDialog).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -2231,7 +2234,7 @@ describe('useMediaAssetActions', () => {
         hash: 'failhash.png'
       })
 
-      await actions.deleteAssets(asset)
+      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
 
       await vi.waitFor(() => {
         expect(mockDeleteAsset).toHaveBeenCalled()
@@ -2241,6 +2244,21 @@ describe('useMediaAssetActions', () => {
       expect(mockMarkMissingMedia).not.toHaveBeenCalled()
       expect(mockCaptureCanvasState).not.toHaveBeenCalled()
     })
+
+    it.for([
+      { deletes: true, outcome: 'success' },
+      { deletes: false, outcome: 'error' }
+    ])(
+      'reports a confirmed delete as $outcome',
+      async ({ deletes, outcome }) => {
+        if (!deletes) mockDeleteAsset.mockRejectedValue(new Error('boom'))
+        const asset = createMockAsset({ id: 'asset-1', name: 'one.png' })
+
+        await expect(
+          useMediaAssetActions().deleteAssetsWithOutcome(asset)
+        ).resolves.toBe(outcome)
+      }
+    )
   })
 
   describe('deleteAssets — references added from the deleted asset', () => {
