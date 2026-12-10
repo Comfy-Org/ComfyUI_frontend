@@ -45,6 +45,43 @@ test.describe('New tab start screen', { tag: ['@workflow', '@ui'] }, () => {
     await expect(comfyPage.searchBoxV2.input).toBeVisible()
   })
 
+  test('keeps wheel over empty start-screen areas off the canvas until dismissed', async ({
+    comfyPage
+  }) => {
+    const { newTabStart, canvasOps } = comfyPage
+    await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+    await expect(newTabStart.root).toBeVisible()
+
+    const box = await newTabStart.root.boundingBox()
+    expect(box).not.toBeNull()
+    const x = box!.x + 24
+    const y = box!.y + box!.height / 2
+
+    const scaleBefore = await canvasOps.getScale()
+    const offsetBefore = await canvasOps.getOffset()
+    await comfyPage.page.mouse.move(x, y)
+    await comfyPage.page.mouse.wheel(0, -240)
+    await comfyPage.nextFrame()
+
+    expect(await canvasOps.getScale()).toBe(scaleBefore)
+    expect(await canvasOps.getOffset()).toEqual(offsetBefore)
+
+    await newTabStart.dismiss()
+    await comfyPage.page.mouse.move(x, y)
+    await comfyPage.page.mouse.wheel(0, -240)
+    await expect
+      .poll(async () => {
+        const scale = await canvasOps.getScale()
+        const offset = await canvasOps.getOffset()
+        return (
+          scale !== scaleBefore ||
+          offset[0] !== offsetBefore[0] ||
+          offset[1] !== offsetBefore[1]
+        )
+      })
+      .toBe(true)
+  })
+
   test('opens a Recent workflow in place of the empty tab', async ({
     comfyPage
   }) => {

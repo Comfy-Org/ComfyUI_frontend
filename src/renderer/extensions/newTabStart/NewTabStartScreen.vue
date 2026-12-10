@@ -145,9 +145,10 @@ import {
   START_SCREEN_COLUMN,
   START_SCREEN_INTERACTIVE
 } from './startScreenStyles'
+import { useBlockCanvasWheel } from './useBlockCanvasWheel'
+import { useDragInProgress } from './useDragInProgress'
 import { useStartScreenActions } from './useStartScreenActions'
 import { useStartScreenArea } from './useStartScreenArea'
-import { useDragInProgress } from './useDragInProgress'
 import { useStartScreenComposerDraft } from './useStartScreenComposerDraft'
 import { useStartScreenTracking } from './useStartScreenTracking'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
@@ -155,9 +156,11 @@ import { useStartScreenVisibility } from './useStartScreenVisibility'
 const POPULAR_ROWS = 15
 
 const { t } = useI18n()
+const canvasStore = useCanvasStore()
 const workflowStore = useWorkflowStore()
 const templatesStore = useWorkflowTemplatesStore()
 const { visible } = useStartScreenVisibility()
+useBlockCanvasWheel(visible, () => canvasStore.canvas?.canvas)
 const {
   canAskAgent,
   isOpeningAgent,
