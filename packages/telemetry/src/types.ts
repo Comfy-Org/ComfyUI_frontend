@@ -1226,6 +1226,19 @@ export type AgentSendGatedMetadata = AgentSendGateOutcome & {
   /** Page load id, also sent on the agent feedback form. */
   client_session_id: string
 }
+export type FirstRunScreenDismissMethod =
+  | 'start_blank'
+  | 'escape'
+  | 'template_selected'
+  | 'user_changed'
+/** Emitted once when the Getting Started screen transitions from visible to hidden. */
+export interface FirstRunScreenDismissedMetadata extends Record<
+  string,
+  unknown
+> {
+  method: FirstRunScreenDismissMethod
+  visible_duration_ms: number | null
+}
 export interface AgentPanelClosedMetadata extends Record<string, unknown> {
   source: AgentPanelCloseSource
   open_duration_ms: number | null
@@ -2357,6 +2370,8 @@ export interface TelemetryProvider {
   trackAgentOnboardingNotShown?(metadata: AgentOnboardingNotShownMetadata): void
   trackAgentSendGated?(metadata: AgentSendGatedMetadata): void
 
+  trackFirstRunScreenDismissed?(metadata: FirstRunScreenDismissedMetadata): void
+
   // Right side panel widget favorite events
   trackWidgetFavoriteToggled?(metadata: WidgetFavoriteToggledMetadata): void
 
@@ -2472,6 +2487,8 @@ export const TelemetryEvents = {
   ONBOARDING_TOUR_NUDGE_SHOWN: 'app:onboarding_tour_nudge_shown',
   ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED:
     'app:onboarding_tour_explore_templates_clicked',
+
+  FIRST_RUN_SCREEN_DISMISSED: 'app:first_run_screen_dismissed',
 
   // Email Verification
   USER_EMAIL_VERIFY_OPENED: 'app:user_email_verify_opened',
