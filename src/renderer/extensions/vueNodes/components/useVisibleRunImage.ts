@@ -8,7 +8,7 @@ import {
 
 type PendingImage = {
   image: AugmentedResultItem
-  isCurrent: () => boolean
+  currentImage: () => AugmentedResultItem | undefined
   src: string
 }
 
@@ -58,7 +58,10 @@ export function useVisibleRunImage() {
   ): boolean {
     return (
       element.isConnected &&
-      candidate.isCurrent() &&
+      runImageOutput.isSameTrackedImage(
+        candidate.image,
+        candidate.currentImage()
+      ) &&
       element.currentSrc === candidate.src &&
       element.complete &&
       element.naturalWidth > 0 &&
@@ -83,7 +86,7 @@ export function useVisibleRunImage() {
   async function observeImage(
     element: HTMLImageElement,
     image: AugmentedResultItem | undefined,
-    isCurrent: () => boolean
+    currentImage: () => AugmentedResultItem | undefined
   ): Promise<void> {
     if (
       !image ||
@@ -91,7 +94,7 @@ export function useVisibleRunImage() {
       !canObserveVisibleRunImage()
     )
       return
-    const candidate = { image, isCurrent, src: element.currentSrc }
+    const candidate = { image, currentImage, src: element.currentSrc }
     if (!isCurrentImage(element, candidate)) return
     try {
       await element.decode()

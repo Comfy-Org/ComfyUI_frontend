@@ -86,6 +86,26 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it('keeps pre-acknowledgment cache data when 32 accepted jobs are waiting for visibility', () => {
+    const { tracker, emit, attempt } = setup()
+    for (let index = 0; index < 32; index++) {
+      const waiting = tracker.start('cloud', vi.fn())
+      const job = `waiting-${index}`
+      waiting.beginSubmission()
+      waiting.accept(job)
+      tracker.recordCachedNodes(job, [])
+    }
+    attempt.beginSubmission()
+    tracker.recordCachedNodes('own', [])
+    tracker.recordOutput('own', 1, { images: [image] })
+    attempt.accept('own')
+    tracker.observeVisibleImage(image)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible' })
+    )
+  })
+
   it('ignores malformed executed outputs while preserving a later valid image', () => {
     const { tracker, emit, attempt } = setup()
     attempt.beginSubmission()

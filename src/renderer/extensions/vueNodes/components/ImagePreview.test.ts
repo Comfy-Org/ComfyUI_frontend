@@ -138,7 +138,7 @@ describe('ImagePreview', () => {
     await nextTick()
   }
 
-  it('counts an acknowledged output only after decode and viewport intersection', async () => {
+  it('counts an acknowledged output after a same-source projection refresh and viewport intersection', async () => {
     const emit = vi.fn()
     const attempt = runImageOutput.start('cloud', emit)
     const source: ResultItem = { filename: 'render.png', type: 'output' }
@@ -168,7 +168,7 @@ describe('ImagePreview', () => {
       runImageOutput.observeFailure('tracked-run', 'cancelled')
       vi.unstubAllGlobals()
     })
-    renderImagePreview({ items: [projected] })
+    const { rerender } = renderImagePreview({ items: [projected] })
     const image = await screen.findByTestId<HTMLImageElement>('main-image')
     vi.spyOn(image, 'naturalWidth', 'get').mockReturnValue(32)
     vi.spyOn(image, 'naturalHeight', 'get').mockReturnValue(32)
@@ -188,6 +188,10 @@ describe('ImagePreview', () => {
       for (const callback of observers) callback([entry], observer)
     }
     notify(false)
+    expect(emit).toHaveBeenCalledTimes(1)
+    const refreshed = { ...parsed }
+    runImageOutput.projectImage([source], parsed, refreshed)
+    await rerender({ items: [refreshed] })
     expect(emit).toHaveBeenCalledTimes(1)
     notify(true)
     notify(true)
