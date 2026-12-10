@@ -264,7 +264,7 @@ describe('ProjectFormDialogContent create', () => {
     await nextTick()
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
 
-    await user.type(memberSearch(), ' ')
+    await user.keyboard('{Backspace}')
     expect(await screen.findByRole('listbox')).toBeVisible()
   })
 
@@ -316,6 +316,23 @@ describe('ProjectFormDialogContent create', () => {
     expect(screen.getByRole('option', { name: /Ben Ortiz/ })).toHaveAttribute(
       'aria-selected',
       'false'
+    )
+  })
+
+  it('highlights the first match of a new search after a pick', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    await user.click(await screen.findByRole('option', { name: /Cara Singh/ }))
+
+    await user.keyboard('@{Enter}')
+
+    expect(screen.getByRole('option', { name: /Ben Ortiz/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(screen.getByRole('option', { name: /Cara Singh/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
   })
 
