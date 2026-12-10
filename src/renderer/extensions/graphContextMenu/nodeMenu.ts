@@ -65,13 +65,14 @@ export type NodeMenuLayout = Record<string, readonly NodeMenuEntry[]> & {
 
 /** The node menu order of litegraph's native menu, for the litegraph renderer. */
 export const CLASSIC_NODE_MENU_SECTIONS = {
-  slot: ['hideSlotLinks'],
+  slot: NODE_MENU_SECTIONS.slot,
   media: NODE_MENU_SECTIONS.media,
   header: [
     WIDGET_ITEMS,
     'convertSubgraph',
     'addSubgraphToLibrary',
     'unpackSubgraph',
+    'convertToNamedLinks',
     'propertiesPanel',
     'advanced',
     'nodeInfo'
