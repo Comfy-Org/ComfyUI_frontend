@@ -407,7 +407,7 @@ describe('useNodeReplacementStore', () => {
 
       expect(reportError).toHaveBeenCalledWith(error, {
         surface: 'platform',
-        errorType: 'failure_fetching_node_replacements'
+        errorType: 'failure_loading_node_replacements'
       })
       expect(store.isLoaded).toBe(false)
     })
@@ -424,7 +424,7 @@ describe('useNodeReplacementStore', () => {
 
       expect(reportError).toHaveBeenCalledWith(error, {
         surface: 'platform',
-        errorType: 'failure_fetching_node_replacements'
+        errorType: 'failure_loading_node_replacements'
       })
       expect(store.replacements).toEqual(mockReplacements)
     })

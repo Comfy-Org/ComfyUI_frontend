@@ -122,7 +122,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     } catch (error) {
       reportError(error, {
         surface: 'platform',
-        errorType: 'failure_fetching_node_replacements'
+        errorType: 'failure_loading_node_replacements'
       })
     }
   }
