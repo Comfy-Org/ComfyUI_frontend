@@ -1167,7 +1167,6 @@ export type AgentSendGatedMetadata = AgentSendGateOutcome & {
   /** Page load id, also sent on the agent feedback form. */
   client_session_id: string
 }
-/** The action that closed the Getting Started screen. */
 export type FirstRunScreenDismissMethod =
   | 'start_blank'
   | 'escape'
