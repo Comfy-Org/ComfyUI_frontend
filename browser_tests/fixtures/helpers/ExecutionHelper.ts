@@ -178,6 +178,21 @@ export class ExecutionHelper {
     this.requireWs().send(Buffer.from(buf))
   }
 
+  /** Send a binary `progress_text` WS message (type 3) in the prompt-id layout. */
+  progressText(jobId: string, nodeId: string, text: string): void {
+    const prompt = Buffer.from(jobId, 'utf8')
+    const id = Buffer.from(nodeId, 'utf8')
+    const body = Buffer.from(text, 'utf8')
+    const frame = Buffer.alloc(12 + prompt.length + id.length + body.length)
+    let offset = frame.writeUInt32BE(3, 0)
+    offset = frame.writeUInt32BE(prompt.length, offset)
+    offset += prompt.copy(frame, offset)
+    offset = frame.writeUInt32BE(id.length, offset)
+    offset += id.copy(frame, offset)
+    body.copy(frame, offset)
+    this.requireWs().send(frame)
+  }
+
   /** Send `execution_start` WS event. */
   executionStart(jobId: string): void {
     this.requireWs().send(
@@ -318,18 +333,6 @@ export class ExecutionHelper {
         }
       })
     )
-  }
-
-  /** Send a binary `progress_text` WS message (type 3) without a job id. */
-  progressText(nodeId: string, text: string): void {
-    const id = Buffer.from(nodeId, 'utf8')
-    const body = Buffer.from(text, 'utf8')
-    const frame = Buffer.alloc(8 + id.length + body.length)
-    frame.writeUInt32BE(3, 0)
-    frame.writeUInt32BE(id.length, 4)
-    id.copy(frame, 8)
-    body.copy(frame, 8 + id.length)
-    this.requireWs().send(frame)
   }
 
   /** Send `progress` WS event. */

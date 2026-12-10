@@ -57,7 +57,11 @@ import type {
   AgentTargetUnavailableMetadata,
   AgentOnboardingStepMetadata,
   AgentPanelClosedMetadata,
+  AgentCompareInspectedMetadata,
+  AgentCompareMetadata,
   AgentPanelOpenedMetadata,
+  NewTabActionMetadata,
+  NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
@@ -89,6 +93,7 @@ import type {
   ExecutionErrorMetadata,
   ExecutionSuccessMetadata,
   ExecutionTriggerSource,
+  FirstRunScreenDismissedMetadata,
   ShareFlowMetadata,
   ShareLinkOpenedMetadata,
   HelpCenterClosedMetadata,
@@ -911,8 +916,28 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
 
+  trackAgentCompareShown(metadata: AgentCompareMetadata): void {
+    this.trackEvent(TelemetryEvents.AGENT_COMPARE_SHOWN, metadata)
+  }
+
+  trackAgentCompareDragged(metadata: AgentCompareMetadata): void {
+    this.trackEvent(TelemetryEvents.AGENT_COMPARE_DRAGGED, metadata)
+  }
+
+  trackAgentCompareInspected(metadata: AgentCompareInspectedMetadata): void {
+    this.trackEvent(TelemetryEvents.AGENT_COMPARE_INSPECTED, metadata)
+  }
+
   trackAgentPanelOpened(metadata: AgentPanelOpenedMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_PANEL_OPENED, metadata)
+  }
+
+  trackNewTabScreenShown(metadata: NewTabScreenShownMetadata): void {
+    this.trackEvent(TelemetryEvents.NEW_TAB_SCREEN_SHOWN, metadata)
+  }
+
+  trackNewTabAction(metadata: NewTabActionMetadata): void {
+    this.trackEvent(TelemetryEvents.NEW_TAB_ACTION, metadata)
   }
 
   trackAgentPanelRenderStalled(
@@ -1150,6 +1175,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     metadata: AgentOnboardingNotShownMetadata
   ): void {
     this.trackEvent(TelemetryEvents.AGENT_ONBOARDING_NOT_SHOWN, metadata)
+  }
+
+  trackFirstRunScreenDismissed(
+    metadata: FirstRunScreenDismissedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED, metadata)
   }
 
   trackAgentSendGated(metadata: AgentSendGatedMetadata): void {

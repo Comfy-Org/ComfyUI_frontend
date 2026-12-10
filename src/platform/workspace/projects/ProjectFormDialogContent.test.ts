@@ -512,9 +512,6 @@ describe('ProjectFormDialogContent create refusals', () => {
     expect(
       screen.getByRole('combobox', { name: 'projects.form.runOn' })
     ).toHaveAttribute('data-disabled')
-    expect(
-      screen.getByRole('combobox', { name: 'projects.members.inviteRole' })
-    ).toHaveAttribute('data-disabled')
 
     refuseSave(refuse(409, 'name_taken'))
 

@@ -78,7 +78,7 @@ test.describe('Node preview parts', { tag: ['@vue-nodes', '@node'] }, () => {
 
     const run = await execution.run()
     execution.nodeRunning(run, '1', 3, 20)
-    execution.progressText('1', 'Denoising step 3 of 20')
+    execution.progressText(run, '1', 'Denoising step 3 of 20')
     execution.latentPreview(run, '1')
 
     await expect(node.root.getByText('Denoising step 3 of 20')).toBeVisible()
