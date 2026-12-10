@@ -39,7 +39,7 @@ const DOES_NOT_MATTER =
   'Marked DON’T CARE: the team agreed this difference does not matter.'
 const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
 const MX_NOT_WORTH_FIXING =
-  "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)"
+  "WON'T FIX: mx Slider, Slider 2D and Reroute are not worth fixing (Alex, recorded by Ben, 10 Dec)"
 const GTM_LOAD_AND_MEMORY =
   'GTM gate (1 Dec): load time and memory on large graphs are reported but do not block GTM.'
 

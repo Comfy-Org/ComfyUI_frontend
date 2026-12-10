@@ -637,7 +637,7 @@
       "kind": "differentResponse",
       "status": "broken",
       "summary": "A drag on the slider does not commit its value when the mouse is released.",
-      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
+      "punted": "WON'T FIX: mx Slider, Slider 2D and Reroute are not worth fixing (Alex, recorded by Ben, 10 Dec)",
       "ticket": null,
       "causes": ["NC-01", "NC-02"]
     },
@@ -647,7 +647,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
-      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
+      "punted": "WON'T FIX: mx Slider, Slider 2D and Reroute are not worth fixing (Alex, recorded by Ben, 10 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01", "NC-02"]
     },
@@ -657,7 +657,7 @@
       "kind": "differentResponse",
       "status": "broken",
       "summary": "A drag on the 2D slider does not commit its value when the mouse is released.",
-      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
+      "punted": "WON'T FIX: mx Slider, Slider 2D and Reroute are not worth fixing (Alex, recorded by Ben, 10 Dec)",
       "ticket": null,
       "causes": ["NC-01", "NC-02"]
     },
@@ -667,7 +667,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "Drawn as an empty card with two dots instead of a compact reroute line.",
-      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
+      "punted": "WON'T FIX: mx Slider, Slider 2D and Reroute are not worth fixing (Alex, recorded by Ben, 10 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-13"]
     },
@@ -1184,7 +1184,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The slider track, knob and value are not drawn, so the node is an empty card and the user cannot see or set the value.",
-      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
+      "punted": "WON'T FIX: mx Slider, Slider 2D and Reroute are not worth fixing (Alex, recorded by Ben, 10 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01", "NC-02"]
     },
