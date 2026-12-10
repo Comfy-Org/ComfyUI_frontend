@@ -286,7 +286,21 @@ if (isCloud) {
     { flush: 'sync' }
   )
   const route = useRoute()
-  watch(() => route.fullPath, workspaceRunEntry.leaveRoute, { flush: 'sync' })
+  watch(
+    () => route.fullPath,
+    (next, previous) => {
+      const [destination, hash] = next.split('#', 2)
+      const [source, previousHash] = previous.split('#', 2)
+      const subgraphNavigation =
+        destination === route.path &&
+        source?.startsWith(`${route.path}?`) &&
+        Boolean(hash) &&
+        hash !== previousHash
+      if (destination !== source && !subgraphNavigation)
+        workspaceRunEntry.leaveRoute()
+    },
+    { flush: 'sync' }
+  )
 }
 const nodeProgressCanvasSync = createNodeProgressCanvasSync(
   workflowStore.nodeToNodeLocatorId

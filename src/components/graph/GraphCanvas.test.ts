@@ -20,6 +20,10 @@ import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import {
+  createWorkspaceRunEntry,
+  workspaceRunEntry
+} from '@/platform/telemetry/workspaceRunEntry'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -256,7 +260,10 @@ async function mountGraphCanvas(
   const pinia = getActivePinia()!
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: { render: () => null } }]
+    routes: [
+      { path: '/', component: { render: () => null } },
+      { path: '/user-select', component: { render: () => null } }
+    ]
   })
   await router.push('/')
   vi.mocked(useReleaseStore().initialize).mockResolvedValue(undefined)
@@ -283,6 +290,8 @@ async function mountGraphCanvas(
     await nextTick()
     await Promise.resolve()
   }
+
+  return router
 }
 
 it('keeps the canvas unavailable until saved custom themes are ready', async () => {
@@ -1023,6 +1032,40 @@ describe('deployment model options at startup', () => {
       }
     )
   })
+
+  it.for(['/user-select', '/?deployment=another#different'])(
+    'keeps attribution through subgraph navigation and ends it on %s',
+    async (nextRoute) => {
+      const entry = createWorkspaceRunEntry()
+      vi.spyOn(workspaceRunEntry, 'leaveRoute').mockImplementation(
+        entry.leaveRoute
+      )
+      vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+        new Promise<void>(() => {})
+      )
+      const router = await mountGraphCanvas()
+      await router.push(
+        '/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+      )
+
+      entry.capture(
+        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org')
+      )
+      const workflowId = 'workspace-workflow'
+      const graphGeneration = 1
+      entry.bind({ workflowId, graphGeneration })
+
+      await router.replace({ hash: '#root' })
+      await router.push({ hash: '#subgraph' })
+      expect(entry.forRun(workflowId, graphGeneration)).toBe('workspace_web')
+
+      await router.push({ hash: '#root' })
+      expect(entry.forRun(workflowId, graphGeneration)).toBe('workspace_web')
+
+      await router.push(nextRoute)
+      expect(entry.forRun(workflowId, graphGeneration)).toBeUndefined()
+    }
+  )
 
   it('waits for the deployment before constructing workflow widgets', async () => {
     let finishListing = () => {}
