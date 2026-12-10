@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAssetEditorActions } from '@/platform/assets/integration/assetEditorActions'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -12,6 +13,7 @@ import {
 } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/scripts/app'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 function createAsset(name: string): AssetItem {
   return fromPartial({
@@ -117,6 +119,51 @@ describe('loadAssetIntoSelectedNode', () => {
 
       expect(result).toEqual({ kind: 'success', nodeType })
       expect(widget.value).toBe(expected)
+    }
+  )
+
+  it.for([
+    {
+      listener: 'widget callback',
+      failWith: (
+        { callback }: ReturnType<typeof createNodeWithFileWidget>,
+        failure: Error
+      ) => {
+        callback.mockImplementation(() => {
+          throw failure
+        })
+      }
+    },
+    {
+      listener: 'onWidgetChanged handler',
+      failWith: (
+        { node }: ReturnType<typeof createNodeWithFileWidget>,
+        failure: Error
+      ) => {
+        node.onWidgetChanged = () => {
+          throw failure
+        }
+      }
+    }
+  ])(
+    'keeps the file, the undo step and the success result when the $listener throws',
+    ({ failWith }) => {
+      const loader = createNodeWithFileWidget('LoadImage', 'image')
+      const failure = new Error('extension failed')
+      failWith(loader, failure)
+      app.canvas.selectedItems.add(loader.node)
+
+      const result = useAssetEditorActions().loadAssetIntoSelectedNode(
+        createAsset('photo.png')
+      )
+
+      expect(result).toEqual({ kind: 'success', nodeType: 'LoadImage' })
+      expect(loader.widget.value).toBe('photo.png [output]')
+      expect(undoCapture()).toHaveBeenCalledOnce()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
+        surface: 'assets',
+        errorType: 'error_notifying_loader_file_change'
+      })
     }
   )
 

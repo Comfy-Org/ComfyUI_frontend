@@ -153,6 +153,10 @@ beforeEach(() => {
 const mockAppGraph = vi.hoisted(() => ({
   value: { nodes: [] as unknown[] }
 }))
+const mockCanvas = vi.hoisted(() => ({
+  selectedItems: new Set<unknown>(),
+  read_only: false
+}))
 const mockLoadApiJson = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
@@ -164,6 +168,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     get rootGraph() {
       return mockAppGraph.value
     },
+    canvas: mockCanvas,
     isApiJson: (data: unknown) => !!data && typeof data === 'object',
     loadApiJson: mockLoadApiJson
   }
@@ -484,6 +489,48 @@ describe('useMediaAssetActions', () => {
       )
       unmount()
     })
+  })
+
+  describe('addToSelectedNode', () => {
+    it.for([
+      {
+        selection: 'the loader',
+        select: (loader: LGraphNode) => [loader],
+        took: true,
+        file: 'photo.png',
+        toast: 'success' as const,
+        message: 'mediaAsset.fileSetOnSelectedNode'
+      },
+      {
+        selection: 'nothing',
+        select: () => [],
+        took: false,
+        file: 'previous.png',
+        toast: 'warning' as const,
+        message: 'mediaAsset.noLoaderNodeSelected'
+      }
+    ])(
+      'returns $took and leaves $file on the loader when $selection is selected',
+      ({ select, took, file, toast, message }) => {
+        const loader = new LGraphNode('LoadImage', 'LoadImage')
+        const widget = loader.addWidget('text', 'image', 'previous.png', null)
+        mockCanvas.selectedItems = new Set(select(loader))
+
+        expect(
+          useMediaAssetActions().addToSelectedNode(
+            createMockAsset({ name: 'photo.png' })
+          )
+        ).toBe(took)
+
+        expect(widget.value).toBe(file)
+        expect(useToast()[toast]).toHaveBeenCalledWith(
+          i18n.global.t(`g.${toast}`),
+          expect.objectContaining({
+            description: i18n.global.t(message, { nodeType: 'LoadImage' })
+          })
+        )
+      }
+    )
   })
 
   describe('addMultipleToWorkflow', () => {
@@ -2121,10 +2168,12 @@ describe('useMediaAssetActions', () => {
       ])
       const actions = useMediaAssetActions()
 
-      await actions.deleteAssets([
-        createMockAsset({ id: 'asset-success', name: 'shared.png' }),
-        createMockAsset({ id: 'asset-failed', name: 'failed.png' })
-      ])
+      await expect(
+        actions.deleteAssetsWithOutcome([
+          createMockAsset({ id: 'asset-success', name: 'shared.png' }),
+          createMockAsset({ id: 'asset-failed', name: 'failed.png' })
+        ])
+      ).resolves.toBe('warning')
 
       expect(mockMarkMissingMedia).toHaveBeenCalledWith(
         mockAppGraph.value,
@@ -2246,12 +2295,15 @@ describe('useMediaAssetActions', () => {
     })
 
     it.for([
-      { deletes: true, outcome: 'success' },
-      { deletes: false, outcome: 'error' }
+      { deleteAsset: () => Promise.resolve(), outcome: 'success' },
+      {
+        deleteAsset: () => Promise.reject(new Error('boom')),
+        outcome: 'error'
+      }
     ])(
       'reports a confirmed delete as $outcome',
-      async ({ deletes, outcome }) => {
-        if (!deletes) mockDeleteAsset.mockRejectedValue(new Error('boom'))
+      async ({ deleteAsset, outcome }) => {
+        mockDeleteAsset.mockImplementation(deleteAsset)
         const asset = createMockAsset({ id: 'asset-1', name: 'one.png' })
 
         await expect(
