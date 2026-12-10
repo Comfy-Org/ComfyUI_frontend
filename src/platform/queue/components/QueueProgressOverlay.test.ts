@@ -1,7 +1,7 @@
 import { getActivePinia } from 'pinia'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
 import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
@@ -12,6 +12,8 @@ import type { JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { api } from '@/scripts/api'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -78,7 +80,8 @@ function createCompletedJobView(id: string): JobListViewItem {
 
 function renderComponent(
   runningTasks: TaskItemImpl[],
-  pendingTasks: TaskItemImpl[]
+  pendingTasks: TaskItemImpl[],
+  expanded = true
 ) {
   const pinia = getActivePinia()!
   const queueStore = useQueueStore(pinia)
@@ -91,13 +94,16 @@ function renderComponent(
 
   render(QueueProgressOverlay, {
     props: {
-      expanded: true
+      expanded
     },
     global: {
       plugins: [pinia, i18n],
       stubs: {
         QueueOverlayExpanded: QueueOverlayExpandedStub,
-        QueueOverlayActive: true,
+        QueueOverlayActive: defineComponent({
+          emits: ['interruptAll'],
+          template: `<button @click="$emit('interruptAll')">Interrupt all</button>`
+        }),
         MediaLightbox: true
       }
     }
@@ -110,6 +116,43 @@ describe('QueueProgressOverlay', () => {
   beforeEach(() => {
     i18n.global.locale.value = 'en'
     itemToView = undefined
+  })
+
+  it('settles only the Runs confirmed by Interrupt All without interruption frames', async () => {
+    const confirmed = 'confirmed-run'
+    const unconfirmed = 'unconfirmed-run'
+    const confirmedEvents = vi.fn()
+    const unconfirmedEvents = vi.fn()
+    const confirmedRun = runImageOutput.start('local', confirmedEvents)
+    const unconfirmedRun = runImageOutput.start('local', unconfirmedEvents)
+    confirmedRun.beginSubmission(['save-image'])
+    confirmedRun.accept(confirmed)
+    unconfirmedRun.beginSubmission(['save-image'])
+    unconfirmedRun.accept(unconfirmed)
+    onTestFinished(() => {
+      runImageOutput.observeFailure(confirmed, 'cancelled')
+      runImageOutput.observeFailure(unconfirmed, 'cancelled')
+    })
+    const cancelJobs = vi.spyOn(api, 'cancelJobs').mockResolvedValue({
+      cancelled: [confirmed]
+    })
+    vi.spyOn(useQueueStore(), 'update').mockResolvedValue(undefined)
+    const { user } = renderComponent(
+      [
+        createTask(confirmed, 'in_progress'),
+        createTask(unconfirmed, 'in_progress')
+      ],
+      [],
+      false
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Interrupt all' }))
+
+    expect(cancelJobs).toHaveBeenCalledWith([confirmed, unconfirmed])
+    expect(confirmedEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ phase: 'resolved', outcome: 'cancelled' })
+    )
+    expect(unconfirmedEvents).toHaveBeenCalledTimes(1)
   })
 
   it('shows expanded header with running and queued labels', () => {

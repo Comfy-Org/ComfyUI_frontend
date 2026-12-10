@@ -217,6 +217,13 @@ export const useQueueStore = defineStore('queue', () => {
     return result
   }
 
+  async function cancelJobs(jobIds: string[]) {
+    const result = await api.cancelJobs(jobIds)
+    for (const jobId of result?.cancelled ?? []) {
+      runImageOutput.observeFailure(jobId, 'cancelled')
+    }
+  }
+
   const deleteTask = async (task: TaskItemImpl) => {
     await api.deleteItem(task.apiTaskType, task.jobId)
     await update()
@@ -238,6 +245,7 @@ export const useQueueStore = defineStore('queue', () => {
     updateFresh,
     clear,
     cancelJob,
+    cancelJobs,
     delete: deleteTask
   }
 })
