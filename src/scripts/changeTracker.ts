@@ -917,20 +917,26 @@ export class ChangeTracker implements WorkflowChangeTracker {
       }
     })
 
+    let pendingOutputs: Promise<void> = Promise.resolve()
     api.addEventListener('executed', (e: CustomEvent<ExecutedWsMessage>) => {
       const detail = e.detail
-      const executionStore = useExecutionStore()
-      const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
-      const changeTracker = workflow?.changeTracker
-      if (!changeTracker) return
-      if (executionStore.focusedJobFor(workflow) !== detail.prompt_id) return
-      changeTracker.nodeOutputs ??= {}
-      const nodeOutputs = changeTracker.nodeOutputs
-      const output = nodeOutputs[detail.node]
-      nodeOutputs[detail.node] =
-        detail.merge && output
-          ? mergeNodeOutput(output, detail.output)
-          : detail.output
+      const owner = useExecutionStore().outputOwnerFor(detail.prompt_id)
+      pendingOutputs = pendingOutputs
+        .then(
+          () => owner,
+          () => owner
+        )
+        .then((workflow) => {
+          const changeTracker = workflow?.changeTracker
+          if (!changeTracker) return
+          changeTracker.nodeOutputs ??= {}
+          const nodeOutputs = changeTracker.nodeOutputs
+          const output = nodeOutputs[detail.node]
+          nodeOutputs[detail.node] =
+            detail.merge && output
+              ? mergeNodeOutput(output, detail.output)
+              : detail.output
+        })
     })
   }
 

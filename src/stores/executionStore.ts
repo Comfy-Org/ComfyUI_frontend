@@ -255,6 +255,16 @@ export const useExecutionStore = defineStore('execution', () => {
   const jobIdToStampedWorkflowId = new Map<JobId, string>()
   const MAX_STAMPED_WORKFLOW_ID_ENTRIES = 4000
   let jobIdsAtLoad: Set<JobId> | undefined
+  let ownersAdopted: Promise<void> | undefined
+  let loadWorkflowInBackground:
+    | ((workflow: ComfyWorkflow) => Promise<unknown>)
+    | undefined
+
+  function setBackgroundWorkflowLoader(
+    loader: (workflow: ComfyWorkflow) => Promise<unknown>
+  ) {
+    loadWorkflowInBackground = loader
+  }
 
   const initializingJobIds = ref<Set<JobId>>(new Set())
   let initializationCheck: AbortController | undefined
@@ -641,7 +651,45 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function recordJobIdsAtLoad(jobIds: Iterable<JobId>) {
-    jobIdsAtLoad ??= new Set(jobIds)
+    if (jobIdsAtLoad) return
+    jobIdsAtLoad = new Set(jobIds)
+    ownersAdopted = adoptOwnersAtLoad()
+  }
+
+  async function adoptOwnersAtLoad() {
+    const load = loadWorkflowInBackground
+    if (load)
+      await Promise.allSettled(
+        workflowStore.openWorkflows
+          .filter((workflow) => !workflow.isLoaded)
+          .map((workflow) => load(workflow))
+      )
+    for (const jobId of jobIdsAtLoad ?? []) {
+      if (jobIdToWorkflow.has(jobId)) continue
+      const graphId =
+        jobIdToStampedWorkflowId.get(jobId) ??
+        jobIdToWorkflowId.value.get(jobId)
+      const matches = workflowStore.openWorkflows.filter(
+        (workflow) =>
+          routableWorkflowId(
+            workflow.activeState?.id ?? workflow.initialState?.id
+          ) === graphId
+      )
+      if (graphId && matches.length === 1) registerJobOwner(jobId, matches[0])
+    }
+  }
+
+  async function outputOwnerFor(
+    jobId: JobId
+  ): Promise<ComfyWorkflow | undefined> {
+    if (predatesLoad(jobId)) await ownersAdopted
+    const workflow =
+      queuedJobs.value[jobId]?.workflow ?? openWorkflowForJob(jobId)
+    if (!workflow || !workflowStore.isOpen(workflow)) return
+    if ((focusedJobFor(workflow) ?? jobId) !== jobId) return
+    if (!workflow.changeTracker)
+      await loadWorkflowInBackground?.(workflow).catch(() => undefined)
+    return workflow.changeTracker ? workflow : undefined
   }
 
   function predatesLoad(jobId: JobId): boolean {
@@ -1580,6 +1628,8 @@ export const useExecutionStore = defineStore('execution', () => {
     rememberStampAndCheckActiveWorkflow,
     rememberStampAndCheckOutputOwner,
     focusedJobFor,
+    outputOwnerFor,
+    setBackgroundWorkflowLoader,
     showJobOutputs,
     focusJob,
     openWorkflowForJob,

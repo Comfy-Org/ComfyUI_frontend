@@ -306,4 +306,32 @@ describe('executionStore workflow ownership', () => {
       expect(store.rememberStampAndCheckActiveWorkflow('job-here')).toBe(false)
     })
   })
+
+  describe("the tab that keeps a job's outputs", () => {
+    it('is adopted for a job queued before the page loaded', async () => {
+      openTabs(uniqueWorkflow)
+      store.registerJobWorkflowIdMapping('job-at-load', 'unique-graph-id')
+      store.recordJobIdsAtLoad(['job-at-load'])
+
+      expect(toRaw(await store.outputOwnerFor('job-at-load'))).toBe(
+        uniqueWorkflow
+      )
+    })
+
+    it('is kept for a job that ends while tabs load', async () => {
+      openTabs(uniqueWorkflow)
+      store.registerJobWorkflowIdMapping('job-at-load', 'unique-graph-id')
+      store.recordJobIdsAtLoad(['job-at-load'])
+      const owner = store.outputOwnerFor('job-at-load')
+      fire('execution_success', { prompt_id: 'job-at-load', timestamp: 1 })
+
+      expect(toRaw(await owner)).toBe(uniqueWorkflow)
+    })
+
+    it('is none once the tab is closed', async () => {
+      queueJobFrom('job-closed', closedWorkflow)
+
+      expect(await store.outputOwnerFor('job-closed')).toBeUndefined()
+    })
+  })
 })
