@@ -377,18 +377,35 @@ describe('useNodeReplacementStore', () => {
       expect(store.isLoaded).toBe(true)
     })
 
-    it('should log error but not throw when fetch fails', async () => {
+    it('reports a failed fetch without throwing', async () => {
       const error = new Error('Network error')
       vi.mocked(fetchNodeReplacements).mockRejectedValue(error)
       store = createStore()
 
       await expect(store.load()).resolves.toBeUndefined()
 
-      expect(console.error).toHaveBeenCalledWith(
-        'Failed to load node replacements:',
-        error
-      )
+      expect(reportError).toHaveBeenCalledWith(error, {
+        surface: 'platform',
+        errorType: 'failure_fetching_node_replacements'
+      })
       expect(store.isLoaded).toBe(false)
+    })
+
+    it('keeps the loaded replacements and reports a failed refetch', async () => {
+      const error = new Error('Network error')
+      vi.mocked(fetchNodeReplacements)
+        .mockResolvedValueOnce(mockReplacements)
+        .mockRejectedValueOnce(error)
+      store = createStore()
+      await store.load()
+
+      await expect(store.reload()).resolves.toBeUndefined()
+
+      expect(reportError).toHaveBeenCalledWith(error, {
+        surface: 'platform',
+        errorType: 'failure_fetching_node_replacements'
+      })
+      expect(store.replacements).toEqual(mockReplacements)
     })
 
     it('should not fetch when setting is disabled', async () => {
