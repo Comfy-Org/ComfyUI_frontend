@@ -367,16 +367,9 @@ export function allSubgraphDefinitions(
 }
 
 /**
- * Whether the document routes an edit to interior node `interiorNodeId`
- * through the root host `hostId` into the top-level definition
- * `definitionId`. The applier rejects an interior route whose head is not
- * that legacy-incarnation instance, and one into a definition that backs more
- * than one node (schema §5.3), counting nodes typed by the definition's name
- * as well as its id. A rejected op aborts the rest of its batch, so a caller
- * mints an interior route only when this holds. The interior node must also
- * be in the document under the same id, unique across the document, or the
- * op could miss it or hit another node. The same holds for each link id the
- * op names: it must be in that definition and unique across the document.
+ * Whether the applier accepts an op on interior node `interiorNodeId` (and
+ * links `interiorLinkIds`) routed through root host `hostId` into the
+ * sole-instance definition `definitionId`.
  */
 export function docRoutesInteriorThroughHost(
   doc: Y.Doc,
@@ -449,10 +442,6 @@ function areUniqueInteriorLinkIds(
   )
 }
 
-/**
- * The live graph remaps an interior id that collides with another node's id,
- * so only an id unique across the document names the same node live.
- */
 function isUniqueInteriorId(
   nodes: ReturnType<typeof nodesMap>,
   interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
@@ -466,7 +455,6 @@ function isUniqueInteriorId(
   return true
 }
 
-/** Nodes typed by the definition's id or its name, as the applier counts them. */
 function definitionInstanceCount(
   nodes: ReturnType<typeof nodesMap>,
   interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,

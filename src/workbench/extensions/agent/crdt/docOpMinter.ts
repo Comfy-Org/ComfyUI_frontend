@@ -127,11 +127,7 @@ export interface DocOpMinterDeps {
   isPreMintBinding?(): boolean
   /** Whether the bound document holds a subgraph definition by this id. */
   docHasSubgraphDefinition(definitionId: string): boolean
-  /**
-   * Whether the bound document accepts an edit to `interiorNodeId` routed
-   * through the root host `hostId` into `definitionId` (see
-   * `docRoutesInteriorThroughHost`). Absent means no interior route is minted.
-   */
+  /** See `docRoutesInteriorThroughHost`; absent mints no interior route. */
   docRoutesInteriorThroughHost?(
     hostId: NodeId,
     definitionId: string,
@@ -911,7 +907,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onUnboundVisibleIntent?.(rootGraph)
   }
 
-  /** True when `graph` belongs to the bound document's root graph. */
   function isBoundRootGraph(
     graph: LGraph,
     action: string,
@@ -956,12 +951,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return false
   }
 
-  /**
-   * The instance route a subgraph-interior op carries: the sole root host of
-   * `graph`'s definition, when both the live graph and the bound document
-   * have exactly one instance of it. Nested and shared definitions are not
-   * routed yet.
-   */
   function soleInteriorRoute(
     graph: LGraph,
     interiorNodeId: NodeId | string,
@@ -988,11 +977,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return accepts ? [String(host.id)] : null
   }
 
-  /**
-   * The `delete_node` route for a node removed from `graph`: `[]` at the
-   * root, the instance route inside a routable subgraph, or null (reported)
-   * when the removal cannot be minted.
-   */
   function deleteNodeRoute(
     graph: LGraph,
     nodeId: NodeId | string,
