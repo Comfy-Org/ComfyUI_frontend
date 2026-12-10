@@ -103,13 +103,103 @@ describe('Run to visible persisted image', () => {
     )
   })
 
-  it('omits timing without throwing when the server does not identify skipped outputs', () => {
-    const { emit, attempt } = setup()
+  it.for([null, { '7': { errors: [] } }, { '7': { dependent_outputs: [{}] } }])(
+    'omits timing when the server does not identify skipped outputs (%j)',
+    (nodeErrors) => {
+      const { emit, attempt } = setup()
+      attempt.beginSubmission(['1'])
+      attempt.accept('partially-accepted', nodeErrors)
+      vi.advanceTimersByTime(120_000)
+
+      expect(emit).not.toHaveBeenCalled()
+    }
+  )
+
+  it('rechecks the remaining SaveImage targets when late skips narrow a completed Run', () => {
+    const { emit, tracker, attempt } = setup()
+    attempt.beginSubmission(['1', '2'])
+    attempt.accept('partially-skipped')
+    tracker.recordCachedNodes('partially-skipped', ['1'])
+    tracker.observeExecutionCompleted('partially-skipped')
+    vi.advanceTimersByTime(35)
+    tracker.recordSubmissionSkips('partially-skipped', {
+      '7': { dependent_outputs: ['2'] }
+    })
+
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'cache_only', duration_ms: 35 })
+    )
+  })
+
+  it('excludes a skipped SaveImage when acknowledgement arrives after the deadline', () => {
+    const { emit, tracker, attempt } = setup()
     attempt.beginSubmission(['1'])
-    attempt.accept('partially-accepted', { '7': { errors: [] } })
+    vi.advanceTimersByTime(50)
+    tracker.recordSubmissionSkips('skipped', {
+      '7': { dependent_outputs: ['1'] }
+    })
     vi.advanceTimersByTime(120_000)
+    attempt.accept('skipped')
 
     expect(emit).not.toHaveBeenCalled()
+  })
+
+  it('uses visibility recorded before the deadline when acknowledgement arrives after it', () => {
+    const { emit, tracker, attempt } = setup()
+    const output = { ...image }
+    attempt.beginSubmission(['1'])
+    tracker.recordCachedNodes('late', [])
+    tracker.recordOutput('late', 1, { images: [output] })
+    vi.advanceTimersByTime(40)
+    tracker.observeVisibleImage(output)
+    vi.advanceTimersByTime(120_000)
+    attempt.accept('late')
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible', duration_ms: 40 })
+    )
+  })
+
+  it('stops watching an expired output even while another submission waits', () => {
+    const { tracker, attempt } = setup()
+    const output = { ...image }
+    attempt.beginSubmission(['1'])
+    attempt.accept('expires')
+    tracker.recordOutput('expires', 1, { images: [output] })
+    const stop = vi.fn()
+    const unwatch = tracker.watchTrackedImage(output, stop)
+    const waiting = tracker.start('cloud', vi.fn())
+    waiting.beginSubmission(['2'])
+
+    vi.advanceTimersByTime(120_000)
+
+    expect(stop).toHaveBeenCalledOnce()
+    unwatch()
+    waiting.rejectSubmission()
+    expect(stop).toHaveBeenCalledOnce()
+  })
+
+  it('stops enrolling outputs when an eligible submission waits past the deadline', () => {
+    const { tracker, attempt, emit } = setup()
+    attempt.beginSubmission(['1'])
+    const seen = { ...image }
+    tracker.recordOutput('unacknowledged', 1, { images: [seen] })
+    const stop = vi.fn()
+    const unwatch = tracker.watchTrackedImage(seen, stop)
+
+    vi.advanceTimersByTime(120_000)
+    const late = { ...image }
+    tracker.recordOutput('unrelated', 1, { images: [late] })
+    expect(tracker.hasTrackedImage(late)).toBe(false)
+    expect(stop).toHaveBeenCalledOnce()
+    expect(emit).not.toHaveBeenCalled()
+    unwatch()
+
+    attempt.accept('unacknowledged')
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+    )
   })
 
   it('uses the click time when the submission decision delays the start event', () => {
@@ -169,7 +259,7 @@ describe('Run to visible persisted image', () => {
     attempt.accept('own')
     tracker.recordOutput('own', 1, { images: [recovered] })
     tracker.observeExecutionCompleted('own')
-    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(40)
     tracker.observeVisibleImage(recovered)
@@ -204,7 +294,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordOutput('own', 1, { images: [recovered] })
     tracker.recordCachedNodes('own', ['1'])
     tracker.observeVisibleImage(recovered)
-    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit).not.toHaveBeenCalled()
     tracker.observeExecutionCompleted('own')
     expect(emit).toHaveBeenLastCalledWith(
       expect.objectContaining({ outcome: 'cache_only' })
@@ -222,7 +312,7 @@ describe('Run to visible persisted image', () => {
       if (order === 'completion after acknowledgement') attempt.accept('own')
       tracker.observeExecutionCompleted('own')
       if (order === 'completion before acknowledgement') attempt.accept('own')
-      expect(emit).toHaveBeenCalledTimes(1)
+      expect(emit).not.toHaveBeenCalled()
       vi.advanceTimersByTime(20)
 
       tracker.recordCachedNodes('own', ['1', '2'])
@@ -318,7 +408,7 @@ describe('Run to visible persisted image', () => {
     tracker.observeVisibleImage(image)
     tracker.observeVisibleImage(preview)
     tracker.observeVisibleImage(stale)
-    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit).not.toHaveBeenCalled()
     vi.spyOn(performance, 'now').mockReturnValue(119_999.5)
     vi.advanceTimersByTime(120_000)
     tracker.observeVisibleImage(image)
@@ -326,6 +416,109 @@ describe('Run to visible persisted image', () => {
     expect(emit).toHaveBeenLastCalledWith(
       expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
     )
+  })
+
+  it.for(['before', 'after'] as const)(
+    'keeps pre-acknowledgement visibility when unrelated frames arrive %s it',
+    (arrival) => {
+      const { tracker, emit, attempt } = setup()
+      const own = { ...image }
+      attempt.beginSubmission(['1'])
+      function observeOwnOutput() {
+        tracker.recordCachedNodes('own', [])
+        tracker.recordOutput('own', 1, { images: [own] })
+        tracker.observeVisibleImage(own)
+      }
+
+      vi.advanceTimersByTime(25)
+      if (arrival === 'after') observeOwnOutput()
+      for (let index = 0; index < 32; index++)
+        tracker.observeExecutionCompleted(`unrelated-${index}`)
+      if (arrival === 'before') observeOwnOutput()
+      attempt.accept('own')
+
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'visible', duration_ms: 25 })
+      )
+    }
+  )
+
+  it.for(['PreviewImage', 'SaveImage'] as const)(
+    'keeps an eligible early output after multiple images from one %s',
+    (otherNode) => {
+      const { tracker, emit, attempt } = setup()
+      const otherIsSave = otherNode === 'SaveImage'
+      attempt.beginSubmission(otherIsSave ? ['1', '2'] : ['1'])
+      tracker.recordCachedNodes('own', [])
+      for (let index = 0; index < 40; index++) {
+        const other = { ...image, filename: `other-${index}.png` }
+        tracker.recordOutput('own', 2, { images: [other] })
+        tracker.observeVisibleImage(other)
+      }
+
+      vi.advanceTimersByTime(30)
+      const own = { ...image }
+      tracker.recordOutput('own', 1, { images: [own] })
+      tracker.observeVisibleImage(own)
+      attempt.accept(
+        'own',
+        otherIsSave ? { '7': { dependent_outputs: ['2'] } } : {}
+      )
+
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'visible', duration_ms: 30 })
+      )
+    }
+  )
+
+  it('keeps timing when only another prompt loses skip evidence', () => {
+    const { tracker, emit, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    for (let index = 0; index < 33; index++)
+      tracker.recordSubmissionSkips(`unrelated-${index}`, {
+        '8': { dependent_outputs: ['2'] }
+      })
+    const own = { ...image }
+    tracker.recordCachedNodes('own', [])
+    tracker.recordOutput('own', 1, { images: [own] })
+    tracker.observeVisibleImage(own)
+    attempt.accept('own')
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible' })
+    )
+  })
+
+  it.for([32, 64])(
+    'omits timing when a pending Run loses its early SaveImage skip among %i other prompts',
+    (otherPrompts) => {
+      const { tracker, emit, attempt } = setup()
+      attempt.beginSubmission(['1'])
+      tracker.recordSubmissionSkips('own', {
+        '7': { dependent_outputs: ['1'] }
+      })
+      for (let index = 0; index < otherPrompts; index++)
+        tracker.recordSubmissionSkips(`unrelated-${index}`, {
+          '8': { dependent_outputs: ['2'] }
+        })
+      attempt.accept('own')
+      vi.advanceTimersByTime(120_000)
+
+      expect(emit).not.toHaveBeenCalled()
+    }
+  )
+
+  it('retains an early SaveImage skip after unrelated skip frames fill the buffer', () => {
+    const { tracker, emit, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    const skipped = { '7': { dependent_outputs: ['1'] } }
+    for (let index = 0; index < 32; index++)
+      tracker.recordSubmissionSkips(`unrelated-${index}`, skipped)
+    tracker.recordSubmissionSkips('own', skipped)
+    attempt.accept('own')
+    vi.advanceTimersByTime(120_000)
+
+    expect(emit).not.toHaveBeenCalled()
   })
 
   it('keeps pre-acknowledgment cache data when 32 accepted jobs are waiting for visibility', () => {
@@ -358,7 +551,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordOutput('own', 1, {
       images: [null, { type: 'output', filename: 3 }, image]
     })
-    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit).not.toHaveBeenCalled()
     tracker.observeVisibleImage(image)
     expect(emit).toHaveBeenLastCalledWith(
       expect.objectContaining({ outcome: 'visible' })
@@ -374,7 +567,7 @@ describe('Run to visible persisted image', () => {
     const mirror = { ...image }
     tracker.mirrorImageOrigins([image], [mirror])
     tracker.observeVisibleImage(mirror)
-    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit).not.toHaveBeenCalled()
 
     const fresh = { ...image }
     tracker.recordOutput('own', 2, { images: [fresh] })
@@ -395,9 +588,9 @@ describe('Run to visible persisted image', () => {
       attempt.beginSubmission(['1', '2'])
       attempt.accept('own')
       tracker.recordCachedNodes('own', cached)
-      expect(emit).toHaveBeenCalledTimes(1)
+      expect(emit).not.toHaveBeenCalled()
       tracker.observeExecutionCompleted('own')
-      expect(emit).toHaveBeenCalledTimes(resolves ? 2 : 1)
+      expect(emit).toHaveBeenCalledTimes(resolves ? 2 : 0)
       if (resolves)
         expect(emit).toHaveBeenLastCalledWith(
           expect.objectContaining({ outcome: 'cache_only' })

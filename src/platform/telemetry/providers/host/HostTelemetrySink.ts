@@ -33,6 +33,8 @@ import type {
   AgentCompareInspectedMetadata,
   AgentCompareMetadata,
   AgentPanelOpenedMetadata,
+  NewTabActionMetadata,
+  NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
   AgentPaywallCtaMetadata,
@@ -446,6 +448,14 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackAgentPanelOpened(metadata: AgentPanelOpenedMetadata): void {
     this.capture(TelemetryEvents.AGENT_PANEL_OPENED, metadata)
+  }
+
+  trackNewTabScreenShown(metadata: NewTabScreenShownMetadata): void {
+    this.capture(TelemetryEvents.NEW_TAB_SCREEN_SHOWN, metadata)
+  }
+
+  trackNewTabAction(metadata: NewTabActionMetadata): void {
+    this.capture(TelemetryEvents.NEW_TAB_ACTION, metadata)
   }
 
   trackAgentPanelClosed(metadata: AgentPanelClosedMetadata): void {

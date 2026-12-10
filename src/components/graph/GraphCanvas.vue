@@ -113,13 +113,16 @@
           !isBuilderMode &&
           !canvasStore.isPickingNodes
         "
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <GraphCanvasMenu
         v-if="canvasMenuEnabled && !isBuilderMode"
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <NodeSelectionModeBanner />
+      <NewTabStartScreen v-if="comfyAppReady" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
 </template>
@@ -132,6 +135,7 @@ let activeStartup: symbol | undefined
 import { until, useEventListener } from '@vueuse/core'
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -150,6 +154,8 @@ import {
   isMiddleButtonHeld,
   isMiddlePointerInput
 } from '@/base/pointerUtils'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
@@ -318,6 +324,13 @@ const openSubgraph = computed(() =>
   isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass
+} = useStartScreenChrome('bottom')
+const NewTabStartScreen = defineAsyncComponent(
+  () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue')
+)
 const executionStore = useExecutionStore()
 const executionErrorStore = useExecutionErrorStore()
 const toast = useToast()

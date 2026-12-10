@@ -285,6 +285,8 @@ function startRunImageOutput(
   )
     return
 
+  if (!useFeatureFlags().flags.workflowRunImageOutputEnabled) return
+
   const workspaceAttribution = workspaceRunEntry.forRun(
     workflow?.instanceId,
     getGraphLoadGeneration(graph)
