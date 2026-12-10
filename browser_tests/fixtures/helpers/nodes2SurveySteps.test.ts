@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { probeEachTarget, timed } from '@e2e/fixtures/helpers/nodes2SurveySteps'
+import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
+import {
+  differingPixels,
+  probeEachTarget,
+  responseClip,
+  timed
+} from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import type {
+  ClientBox,
   ElapsedMs,
   ProbeTarget
 } from '@e2e/reporters/nodes2Acceptance/layout'
@@ -92,5 +99,64 @@ describe('probeEachTarget', () => {
       [targets[0], 0],
       [targets[1], 1]
     ])
+  })
+})
+
+describe('responseClip', () => {
+  const viewport = { width: 200, height: 160 }
+  const node: ClientBox = { x: 40, y: 50, width: 100, height: 60 }
+
+  function page(paint: (x: number, y: number) => boolean): DecodedImage {
+    const rgba = Buffer.alloc(viewport.width * viewport.height * 4, 255)
+    for (let y = 0; y < viewport.height; y++)
+      for (let x = 0; x < viewport.width; x++)
+        if (paint(x, y))
+          rgba.fill(
+            0,
+            (y * viewport.width + x) * 4,
+            (y * viewport.width + x) * 4 + 3
+          )
+    return { ...viewport, rgba }
+  }
+
+  function screenshot(image: DecodedImage, clip: ClientBox): DecodedImage {
+    const rgba = Buffer.alloc(clip.width * clip.height * 4)
+    for (let row = 0; row < clip.height; row++)
+      image.rgba.copy(
+        rgba,
+        row * clip.width * 4,
+        ((clip.y + row) * image.width + clip.x) * 4,
+        ((clip.y + row) * image.width + clip.x + clip.width) * 4
+      )
+    return { width: clip.width, height: clip.height, rgba }
+  }
+
+  function repaintedPixels(after: DecodedImage) {
+    const clip = responseClip(node, viewport)!
+    return differingPixels(
+      screenshot(
+        page(() => false),
+        clip
+      ),
+      screenshot(after, clip)
+    )
+  }
+
+  it('stays quiet when only a bar in the band just above the node repaints', () => {
+    const monitorBar = page((x, y) => y >= 38 && y < 46 && x >= 100 && x < 150)
+
+    expect(repaintedPixels(monitorBar)).toBe(0)
+  })
+
+  it('counts a redraw inside the node', () => {
+    const insideNode = page((x, y) => y >= 70 && y < 80 && x >= 60 && x < 70)
+
+    expect(repaintedPixels(insideNode)).toBe(100)
+  })
+
+  it('keeps to the part of the node inside the viewport', () => {
+    expect(
+      responseClip({ x: -20, y: 140, width: 100, height: 60 }, viewport)
+    ).toEqual({ x: 0, y: 140, width: 80, height: 20 })
   })
 })

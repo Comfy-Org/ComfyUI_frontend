@@ -14,9 +14,12 @@ import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
 import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
+  differingPixels,
   probeEachTarget,
+  responseClip,
   timed,
-  unavailableProbe
+  unavailableProbe,
+  viewportClip
 } from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import type {
   ClientBox,
@@ -50,7 +53,6 @@ const DRAW_HOOKS = ['onDrawForeground', 'onDrawBackground'] as const
 const NODE_ORIGIN = [80, 120] as const
 const SETUP_TIMER_MAX_DELAY_MS = 1_000
 const IMAGE_PADDING = 16
-const PIXEL_TOLERANCE = 24
 const POPUP_SELECTOR = [
   '.litecontextmenu',
   '.graphdialog',
@@ -681,20 +683,8 @@ async function hookCallsDuringRedraw(comfyPage: ComfyPage, id: NodeId) {
   })
 }
 
-function viewportClip(comfyPage: ComfyPage, rect: ClientBox) {
-  const viewport = comfyPage.page.viewportSize()!
-  const x = Math.max(0, Math.floor(rect.x - IMAGE_PADDING))
-  const y = Math.max(0, Math.floor(rect.y - IMAGE_PADDING))
-  const width = Math.min(
-    viewport.width - x,
-    Math.ceil(rect.width + IMAGE_PADDING * 2)
-  )
-  const height = Math.min(
-    viewport.height - y,
-    Math.ceil(rect.height + IMAGE_PADDING * 2)
-  )
-  return width > 0 && height > 0 ? { x, y, width, height } : null
-}
+const imageClip = (comfyPage: ComfyPage, rect: ClientBox) =>
+  viewportClip(rect, comfyPage.page.viewportSize()!, IMAGE_PADDING)
 
 function saveImage(image: Buffer, relativePath: string) {
   const file = path.join(REPORT_DIR, relativePath)
@@ -724,7 +714,7 @@ export async function measureSurveyNode(
   classic?: NodeMeasure
 ): Promise<NodeMeasure> {
   const measure = await measureInPage(comfyPage, id)
-  const clip = measure.rect && viewportClip(comfyPage, measure.rect)
+  const clip = measure.rect && imageClip(comfyPage, measure.rect)
   if (!measure.rendered || !measure.rect || !clip)
     return { ...NOT_RENDERED, ...measure, errors }
   const vue = await surveyUsesVueNodes(comfyPage)
@@ -830,22 +820,6 @@ function opened(before: readonly string[], after: readonly string[]) {
   })
 }
 
-function differingPixels(a: Buffer, b: Buffer) {
-  const before = decodePngBuffer(a)
-  const after = decodePngBuffer(b)
-  if (before.rgba.length !== after.rgba.length)
-    return before.width * before.height
-  let count = 0
-  for (let offset = 0; offset < before.rgba.length; offset += 4) {
-    const delta =
-      Math.abs(before.rgba[offset] - after.rgba[offset]) +
-      Math.abs(before.rgba[offset + 1] - after.rgba[offset + 1]) +
-      Math.abs(before.rgba[offset + 2] - after.rgba[offset + 2])
-    if (delta > PIXEL_TOLERANCE) count++
-  }
-  return count
-}
-
 async function bodyRect(
   comfyPage: ComfyPage,
   id: NodeId,
@@ -920,14 +894,13 @@ export async function probeNode(
   await comfyPage.nextFrame()
   const target = await targetRect(comfyPage, id, probe.target)
   const placed = await measureInPage(comfyPage, id)
-  const clip = placed.rect && viewportClip(comfyPage, placed.rect)
+  const viewport = comfyPage.page.viewportSize()!
+  const clip = placed.rect && responseClip(placed.rect, viewport)
   if (!target || !clip)
     return unavailableProbe(probe, 'Target has no visible rectangle')
   const x = target.x + target.width * probe.x
   const y = target.y + target.height * probe.y
-  const viewport = comfyPage.page.viewportSize()
   if (
-    !viewport ||
     !Number.isFinite(x) ||
     !Number.isFinite(y) ||
     x < 0 ||
@@ -972,7 +945,10 @@ export async function probeNode(
       popups: opened(popupsBefore, popupsAfter),
       popupImage: saveImage(await comfyPage.page.screenshot(), popupImagePath)
     }),
-    pixels: differingPixels(imageBefore, imageAfter)
+    pixels: differingPixels(
+      decodePngBuffer(imageBefore),
+      decodePngBuffer(imageAfter)
+    )
   }
 }
 

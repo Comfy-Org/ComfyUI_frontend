@@ -1311,14 +1311,6 @@
     },
     {
       "pack": "radiance",
-      "type": "RadianceViewer",
-      "kind": "noResponse",
-      "status": "broken",
-      "summary": "The viewer click lands on a differently placed control.",
-      "ticket": "FRONT-5123"
-    },
-    {
-      "pack": "radiance",
       "type": "RadianceWrite",
       "kind": "drawingMissing",
       "status": "by-design",
