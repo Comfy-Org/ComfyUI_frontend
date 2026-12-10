@@ -906,59 +906,45 @@ describe('useQueueStore', () => {
     it.for([
       {
         name: 'local 404',
-        clearSucceeded: true,
-        detailStatus: 404,
-        cancelled: false
+        detail: () => new Response(null, { status: 404 }),
+        elapsed: 120_000,
+        resolved: [
+          {
+            phase: 'resolved',
+            outcome: 'queue_status_unknown',
+            duration_ms: 120_000
+          }
+        ]
       },
       {
-        clearSucceeded: true,
-        detailStatus: 200,
         name: 'started during clear',
-        jobStatus: 'in_progress' as const,
-        cancelled: false
+        detail: () => Response.json(createJob('pend-1', 'in_progress', 2)),
+        resolved: []
       },
       {
-        clearSucceeded: true,
-        detailStatus: 200,
         name: 'confirmed Cloud cancellation',
-        jobStatus: 'cancelled' as const,
+        detail: () => Response.json(createJob('pend-1', 'cancelled', 2)),
         isCloud: true,
-        cancelled: true
+        resolved: [{ phase: 'resolved', outcome: 'cancelled' }]
       },
       {
-        clearSucceeded: true,
-        detailStatus: 404,
         name: 'Cloud 404',
+        detail: () => new Response(null, { status: 404 }),
         isCloud: true,
-        cancelled: false
+        resolved: []
       },
       {
         name: 'failed lookup',
-        clearSucceeded: true,
-        detailStatus: 503,
-        cancelled: false
-      },
-      {
-        name: 'failed clear',
-        clearSucceeded: false,
-        detailStatus: 404,
-        cancelled: false
+        detail: () => new Response(null, { status: 503 }),
+        resolved: []
       }
     ])(
-      'records cancellation only after confirming a successful removal for $name',
-      async ({
-        clearSucceeded,
-        detailStatus,
-        jobStatus,
-        isCloud = false,
-        cancelled
-      }) => {
+      'records the expected Run outcome after a queue clear for $name',
+      async ({ detail, isCloud = false, elapsed = 0, resolved }) => {
         const cloud = vi
           .spyOn(distribution, 'isCloud', 'get')
           .mockReturnValue(isCloud)
-        onTestFinished(() => {
-          cloud.mockRestore()
-        })
+        onTestFinished(() => cloud.mockRestore())
         const emit = vi.fn()
         const attempt = runImageOutput.start('local', emit)
         attempt.beginSubmission(['save-image'])
@@ -974,52 +960,44 @@ describe('useQueueStore', () => {
         })
         const detailFetch = vi
           .spyOn(client, 'fetchApi')
-          .mockResolvedValue(
-            jobStatus
-              ? Response.json(createJob('pend-1', jobStatus, 2))
-              : new Response(null, { status: detailStatus })
-          )
+          .mockResolvedValue(detail())
         vi.mocked(api.getJobStatus).mockImplementation(
           client.getJobStatus.bind(client)
         )
-        vi.mocked(api.clearItems).mockResolvedValue(clearSucceeded)
+        vi.mocked(api.clearItems).mockResolvedValue(true)
 
-        expect(await store.clear(['queue'])).toBe(clearSucceeded)
-        if (clearSucceeded) {
-          expect(detailFetch).toHaveBeenCalledWith(
-            '/jobs/pend-1',
-            expect.objectContaining({ signal: expect.any(AbortSignal) })
-          )
-        } else {
-          expect(detailFetch).not.toHaveBeenCalled()
-        }
-        if (cancelled) {
-          await vi.waitFor(() =>
-            expect(emit).toHaveBeenLastCalledWith(
-              expect.objectContaining({
-                phase: 'resolved',
-                outcome: 'cancelled'
-              })
-            )
-          )
-        } else {
-          await settle()
-          if (clearSucceeded && detailStatus === 404 && !isCloud) {
-            await vi.advanceTimersByTimeAsync(120_000)
-            expect(emit).toHaveBeenCalledTimes(2)
-            expect(emit).toHaveBeenLastCalledWith(
-              expect.objectContaining({
-                phase: 'resolved',
-                outcome: 'queue_status_unknown',
-                duration_ms: 120_000
-              })
-            )
-          } else {
-            expect(emit).toHaveBeenCalledTimes(1)
-          }
-        }
+        expect(await store.clear(['queue'])).toBe(true)
+        expect(detailFetch).toHaveBeenCalledWith(
+          '/jobs/pend-1',
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        )
+        await settle()
+        await vi.advanceTimersByTimeAsync(elapsed)
+
+        expect(emit.mock.calls.map(([event]) => event)).toEqual([
+          expect.objectContaining({ phase: 'started' }),
+          ...resolved.map((event) => expect.objectContaining(event))
+        ])
       }
     )
+
+    it('leaves Run timing active without looking up jobs when the clear fails', async () => {
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept('pend-1')
+      onTestFinished(() => runImageOutput.observeFailure('pend-1', 'cancelled'))
+      const detail = vi.mocked(api.getJobStatus)
+      vi.mocked(api.clearItems).mockResolvedValue(false)
+
+      expect(await store.clear(['queue'])).toBe(false)
+      expect(detail).not.toHaveBeenCalled()
+      await settle()
+
+      expect(emit.mock.calls.map(([event]) => event)).toEqual([
+        expect.objectContaining({ phase: 'started' })
+      ])
+    })
 
     it('settles a cleared Run missing from the pending snapshot during refresh', async () => {
       const promptId = 'newly-accepted-run'

@@ -166,31 +166,90 @@ function hasExposedSample(
   return false
 }
 
-let nodeHitTestStyles: CSSStyleSheet | undefined
+const coverProbeAttribute = 'data-run-image-cover-probe'
+const paintedCoverSelector =
+  '[style*="pointer-events"], .pointer-events-none[class*="bg-"]'
+let exposureProbeStyles: CSSStyleSheet | undefined
+
+function hasOpaqueBackground(element: Element) {
+  const style = getComputedStyle(element)
+  const color = style.backgroundColor
+  if (
+    style.pointerEvents !== 'none' ||
+    style.visibility !== 'visible' ||
+    style.backgroundClip !== 'border-box' ||
+    !color.endsWith(')') ||
+    color.startsWith('rgba(') ||
+    color.includes('/')
+  )
+    return false
+
+  return (
+    element.checkVisibility({
+      opacityProperty: true,
+      visibilityProperty: true
+    }) && hasOpaqueAncestors(element)
+  )
+}
+
+function hasOpaqueAncestors(element: Element) {
+  for (
+    let layer: Element | null = element;
+    layer;
+    layer = layer.parentElement
+  ) {
+    const { opacity, filter, maskImage } = getComputedStyle(layer)
+    if (opacity !== '1' || filter !== 'none' || maskImage !== 'none')
+      return false
+  }
+  return true
+}
+
+function findPaintedCovers(image: HTMLImageElement, clip: DOMRectReadOnly) {
+  return Array.from(
+    image.ownerDocument.querySelectorAll(paintedCoverSelector)
+  ).filter((element) => {
+    if (element.contains(image)) return false
+    const rect = element.getBoundingClientRect()
+    return (
+      rect.left < clip.right &&
+      rect.right > clip.left &&
+      rect.top < clip.bottom &&
+      rect.bottom > clip.top &&
+      hasOpaqueBackground(element)
+    )
+  })
+}
 
 function probeImageExposure(
   image: HTMLImageElement,
   entry: IntersectionObserverEntry
 ) {
   const document = image.ownerDocument
+  const paintedCovers = findPaintedCovers(image, entry.intersectionRect)
   if (
+    !paintedCovers.length &&
     !image.closest('.lg-node.pointer-events-none') &&
     !document.querySelector('[data-node-drag-preview]')
   )
     return hasExposedSample(image, entry)
 
-  if (!nodeHitTestStyles) {
-    nodeHitTestStyles = new CSSStyleSheet()
-    nodeHitTestStyles.replaceSync(
-      '.lg-node.pointer-events-none, [data-node-drag-preview] { pointer-events: auto }'
+  if (!exposureProbeStyles) {
+    exposureProbeStyles = new CSSStyleSheet()
+    exposureProbeStyles.replaceSync(
+      `.lg-node.pointer-events-none, [data-node-drag-preview] { pointer-events: auto }
+      [${coverProbeAttribute}] { pointer-events: auto !important }`
     )
   }
   const originalStyles = [...document.adoptedStyleSheets]
-  document.adoptedStyleSheets = [...originalStyles, nodeHitTestStyles]
+  for (const cover of paintedCovers) cover.setAttribute(coverProbeAttribute, '')
+  document.adoptedStyleSheets = [...originalStyles, exposureProbeStyles]
   try {
     return hasExposedSample(image, entry)
   } finally {
     document.adoptedStyleSheets = originalStyles
+    for (const cover of paintedCovers)
+      cover.removeAttribute(coverProbeAttribute)
   }
 }
 

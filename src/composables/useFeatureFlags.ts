@@ -38,11 +38,6 @@ function resolveFlag<T>(
   return remoteConfigValue ?? api.getServerFeature(flagKey, defaultValue)
 }
 
-/**
- * Resolves opt-in flags through the same sources as `resolveFlag`. Only a
- * literal `true` enables the feature. Missing values, malformed values, and
- * failed lookups resolve to false.
- */
 function resolveStrictBooleanFlag(
   flagKey: string,
   remoteConfigValue: unknown

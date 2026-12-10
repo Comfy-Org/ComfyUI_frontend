@@ -268,9 +268,15 @@ describe('useJobMenu', () => {
     }
   )
 
-  it.for([true, false])(
-    'settles pending Run timing only when Cancel is confirmed (%s)',
-    async (cancelled) => {
+  it.for([
+    {
+      cancelled: true,
+      resolved: [{ phase: 'resolved', outcome: 'cancelled' }]
+    },
+    { cancelled: false, resolved: [] }
+  ])(
+    'settles pending Run timing only when Cancel is confirmed ($cancelled)',
+    async ({ cancelled, resolved }) => {
       const emit = vi.fn()
       const attempt = runImageOutput.start('local', emit)
       attempt.beginSubmission(['save-image'])
@@ -282,12 +288,10 @@ describe('useJobMenu', () => {
 
       await cancelJob()
 
-      expect(emit).toHaveBeenCalledTimes(cancelled ? 2 : 1)
-      if (cancelled) {
-        expect(emit).toHaveBeenLastCalledWith(
-          expect.objectContaining({ phase: 'resolved', outcome: 'cancelled' })
-        )
-      }
+      expect(emit.mock.calls.map(([event]) => event)).toEqual([
+        expect.objectContaining({ phase: 'started' }),
+        ...resolved.map((event) => expect.objectContaining(event))
+      ])
     }
   )
 
