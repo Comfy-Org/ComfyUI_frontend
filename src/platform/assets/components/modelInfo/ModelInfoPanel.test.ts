@@ -816,6 +816,121 @@ describe('ModelInfoPanel', () => {
       }
     })
 
+    it('serializes edits after permission loss and restoration while a save is pending', async () => {
+      vi.useFakeTimers()
+      try {
+        const asset = createMockAsset({
+          can_modify: true,
+          is_immutable: false,
+          user_metadata: { user_description: 'Original description' }
+        })
+        let cachedDescription = 'Original description'
+        let resolveFirstSave!: () => void
+        const saveSpy = vi
+          .spyOn(useAssetsStore(), 'updateAssetMetadata')
+          .mockImplementationOnce((_asset, metadata) => {
+            return new Promise((resolve) => {
+              resolveFirstSave = () => {
+                cachedDescription = String(metadata.user_description ?? '')
+                resolve(true)
+              }
+            })
+          })
+          .mockImplementation(async (_asset, metadata) => {
+            cachedDescription = String(metadata.user_description ?? '')
+            return true
+          })
+        const { rerender } = renderPanel(asset)
+
+        const textarea = screen.getByPlaceholderText(
+          'assetBrowser.modelInfo.descriptionPlaceholder'
+        )
+        await fireEvent.update(textarea, 'First description')
+        await vi.advanceTimersByTimeAsync(500)
+        expect(saveSpy).toHaveBeenCalledTimes(1)
+
+        await rerender({
+          asset: createMockAsset({
+            id: asset.id,
+            can_modify: false,
+            is_immutable: false
+          })
+        })
+        await rerender({
+          asset: createMockAsset({
+            id: asset.id,
+            can_modify: true,
+            is_immutable: false
+          })
+        })
+        await fireEvent.update(
+          screen.getByPlaceholderText(
+            'assetBrowser.modelInfo.descriptionPlaceholder'
+          ),
+          'Newer description'
+        )
+        await vi.advanceTimersByTimeAsync(500)
+        expect(saveSpy).toHaveBeenCalledTimes(1)
+
+        resolveFirstSave()
+        await vi.advanceTimersByTimeAsync(500)
+
+        expect(saveSpy).toHaveBeenCalledTimes(2)
+        expect(saveSpy).toHaveBeenLastCalledWith(
+          expect.objectContaining({ id: asset.id }),
+          expect.objectContaining({ user_description: 'Newer description' }),
+          undefined
+        )
+        expect(cachedDescription).toBe('Newer description')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('clears the draft with no follow-up save when permission is lost during a pending save', async () => {
+      vi.useFakeTimers()
+      try {
+        const asset = createMockAsset({
+          can_modify: true,
+          is_immutable: false
+        })
+        let resolveFirstSave!: (saved: boolean) => void
+        const saveSpy = vi
+          .spyOn(useAssetsStore(), 'updateAssetMetadata')
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              resolveFirstSave = resolve
+            })
+          )
+        const { useAssetMetadataStore } =
+          await import('@/platform/assets/stores/assetMetadataStore')
+        const metadataStore = useAssetMetadataStore()
+        const { rerender } = renderPanel(asset)
+
+        const textarea = screen.getByPlaceholderText(
+          'assetBrowser.modelInfo.descriptionPlaceholder'
+        )
+        await fireEvent.update(textarea, 'First description')
+        await vi.advanceTimersByTimeAsync(500)
+        expect(saveSpy).toHaveBeenCalledTimes(1)
+
+        await rerender({
+          asset: createMockAsset({
+            id: asset.id,
+            can_modify: false,
+            is_immutable: false
+          })
+        })
+        resolveFirstSave(true)
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(saveSpy).toHaveBeenCalledTimes(1)
+        expect(metadataStore.getPendingUpdates(asset.id)).toEqual({})
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('blames core rather than immutability off-cloud when can_modify is true and is_immutable is missing', () => {
       mockDistribution.isCloud = false
       renderPanel(

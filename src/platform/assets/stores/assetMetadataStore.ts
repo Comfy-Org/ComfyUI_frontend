@@ -92,7 +92,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
       targetAsset = currentAsset
       if (!canEditAssetMetadata(currentAsset)) {
         updates.value = {}
-        drafts.delete(initialAsset.id)
+        if (!saving) drafts.delete(initialAsset.id)
       }
     }
 
