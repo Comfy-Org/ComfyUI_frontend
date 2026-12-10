@@ -16,6 +16,10 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
@@ -282,6 +286,40 @@ describe('SelectionToolbox', () => {
       screen.queryByRole('button', { name: 'Execute to selected output nodes' })
     ).toBeNull()
   })
+
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'gates ExecuteButton by project.queue permission for %s',
+    async ([, response, projectId, expected]) => {
+      onTestFinished(() => setSelectedProjectId(undefined))
+      class OutputNode extends LGraphNode {
+        static override nodeData = { output_node: true }
+      }
+      if (response) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      setCanvasSelection([new OutputNode('Output')])
+      renderToolbox()
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Execute to selected output nodes'
+        }) !== null
+      ).toBe(expected)
+    }
+  )
 
   it.for([
     {
