@@ -152,15 +152,6 @@ describe('Repair menu items', () => {
           old_pack: 'comfyui-mxtoolkit',
           kind: 'compatibility'
         }
-      ],
-      'mxSlider (Compat)': [
-        {
-          ...swap,
-          old_node_id: 'mxSlider (Compat)',
-          new_node_id: 'mxSlider',
-          old_pack: 'comfycompatibilitynodes',
-          kind: 'restore'
-        }
       ]
     }
     const graph = new LGraph()

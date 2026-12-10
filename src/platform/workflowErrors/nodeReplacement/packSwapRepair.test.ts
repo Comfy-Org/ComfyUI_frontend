@@ -62,7 +62,7 @@ describe('packSwapRepair', () => {
     useNodeReplacementStore().replacements = { mxSlider: [compatibility] }
   })
 
-  it('swaps only the selected nodes that have a replacement of its kind', () => {
+  it('swaps only the selected nodes that have its swap', () => {
     const Slider = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
     register('mxSlider (Compat)', 'custom_nodes.ComfyCompatibilityNodes')
     const Other = register('Other', 'custom_nodes.another-pack')
@@ -72,8 +72,8 @@ describe('packSwapRepair', () => {
     graph.add(slider)
     graph.add(other)
 
-    expect(packSwapRepair([slider, other], 'restore')).toBeUndefined()
-    const repair = packSwapRepair([slider, other], 'compatibility')
+    expect(packSwapRepair([slider, other], 'useOriginalNode')).toBeUndefined()
+    const repair = packSwapRepair([slider, other], 'useCompatibleReplacement')
     expect(repair?.label).toBe('Use Compatible Replacement')
     repair?.action()
 
@@ -92,8 +92,8 @@ describe('packSwapRepair', () => {
     graph.add(first)
     graph.add(second)
 
-    expect(packSwapRepair([first, second], 'compatibility')?.label).toBe(
-      'Use Compatible Replacements for 2 Nodes'
-    )
+    expect(
+      packSwapRepair([first, second], 'useCompatibleReplacement')?.label
+    ).toBe('Use Compatible Replacements for 2 Nodes')
   })
 })

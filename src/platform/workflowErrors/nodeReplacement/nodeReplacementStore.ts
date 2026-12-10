@@ -1,4 +1,4 @@
-import { isEqual, isPlainObject, mapValues, omit } from 'es-toolkit'
+import { groupBy, isEqual, isPlainObject, mapValues, omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -24,6 +24,10 @@ import type {
   PackSwapKind
 } from './types'
 import { PACK_SWAP_KINDS } from './types'
+
+function packOf(definition: ComfyNodeDefImpl | null | undefined) {
+  return extractCustomNodeName(definition?.python_module)?.toLowerCase()
+}
 
 /** Whether the entry swaps between installed packs' nodes, which never applies to a missing node. */
 export function isPackSwap(replacement: NodeReplacement): boolean {
@@ -97,6 +101,14 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   const nodeDefStore = useNodeDefStore()
   const replacements = ref<NodeReplacementResponse>({})
   const isLoaded = ref(false)
+  const standInEntries = computed(() =>
+    groupBy(
+      Object.values(replacements.value)
+        .flat()
+        .filter((entry) => entry.kind === 'compatibility'),
+      (entry) => entry.new_node_id
+    )
+  )
   const isEnabled = computed(() =>
     settingStore.get('Comfy.NodeReplacement.Enabled')
   )
@@ -199,11 +211,38 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     )
     if (!candidates.length) return null
     const source = liveDefinition(node)
-    const pack = extractCustomNodeName(source?.python_module)?.toLowerCase()
+    const pack = packOf(source)
     if (!source || !pack) return null
     const entry = candidates.find((candidate) => candidate.old_pack === pack)
     const target = entry && nodeDefStore.getNodeDefByName(entry.new_node_id)
     return entry && target && hasSameInterface(source, target) ? entry : null
+  }
+
+  function getInstalledOriginal(node: LGraphNode): NodeReplacement | null {
+    if (!isEnabled.value || !Object.hasOwn(standInEntries.value, node.type))
+      return null
+    const standIn = liveDefinition(node)
+    const pack = packOf(standIn)
+    if (!standIn || !pack) return null
+    const entry = standInEntries.value[node.type].find(
+      ({ old_node_id, old_pack }) => {
+        const original = nodeDefStore.getNodeDefByName(old_node_id)
+        return (
+          !!original &&
+          !!old_pack &&
+          packOf(original) === old_pack &&
+          hasSameInterface(standIn, original)
+        )
+      }
+    )
+    return entry
+      ? {
+          ...entry,
+          old_node_id: entry.new_node_id,
+          new_node_id: entry.old_node_id,
+          old_pack: pack
+        }
+      : null
   }
 
   return {
@@ -214,6 +253,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     reload,
     getInstalledNodeReplacement,
     getInstalledPackSwap,
+    getInstalledOriginal,
     getMissingNodeReplacement,
     resolveMissingNodeReplacement,
     getReplacementFor,
