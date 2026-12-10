@@ -1,4 +1,5 @@
 import { fromPartial, fromAny } from '@total-typescript/shoehorn'
+import { omit } from 'es-toolkit'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   assert,
@@ -17,6 +18,7 @@ import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEven
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import {
   canTransferReplacementOwnership,
   transferReplacementOwnership
@@ -342,6 +344,70 @@ function registerStringFixture(type: string, module: string, widget: string) {
   return StringNode
 }
 
+interface LoraRow {
+  on: boolean
+  lora: string
+  strength: number
+}
+
+function isLoraRow(value: unknown): value is LoraRow {
+  return typeof value === 'object' && value !== null && 'lora' in value
+}
+
+function addLoraStackWidgets(node: LGraphNode, rows: LoraRow[]) {
+  node.addWidget('text', 'header', 'Loras', () => {})
+  for (const [index, row] of rows.entries())
+    node.addWidget('custom', `lora_${index + 1}`, { ...row }, () => {})
+  node.addWidget('text', 'add_lora', '', () => {})
+}
+
+function registerLoraStackFixture(
+  type: string,
+  module: string,
+  serializesNamedValues: boolean
+) {
+  class LoraStackNode extends LGraphNode {
+    static override nodeData = new ComfyNodeDefImpl({
+      name: type,
+      display_name: type,
+      description: '',
+      category: 'loaders',
+      python_module: module,
+      input: { required: {} },
+      output: ['MODEL'],
+      output_is_list: [false],
+      output_name: ['MODEL'],
+      output_node: false
+    })
+
+    constructor() {
+      super(type, type)
+      this.serialize_widgets = true
+      addLoraStackWidgets(this, [])
+      this.addOutput('MODEL', 'MODEL')
+    }
+
+    override configure(info: ISerialisedNode): void {
+      while (this.widgets?.length) this.removeWidget(this.widgets[0])
+      super.configure(info)
+      addLoraStackWidgets(this, (info.widgets_values ?? []).filter(isLoraRow))
+    }
+
+    override serialize(): ISerialisedNode {
+      const serialised = super.serialize()
+      return serializesNamedValues
+        ? serialised
+        : omit(serialised, ['widgets_values_named'])
+    }
+  }
+  LiteGraph.registered_node_types[type] = LoraStackNode
+  useNodeDefStore().addNodeDef(LoraStackNode.nodeData)
+  onTestFinished(() => {
+    delete LiteGraph.registered_node_types[type]
+  })
+  return LoraStackNode
+}
+
 describe('useNodeReplacement', () => {
   it.for([
     { readOnly: false, type: 'PrimitiveString', widget: 'value' },
@@ -430,19 +496,18 @@ describe('useNodeReplacement', () => {
       prepare: (nodes: {
         source: LGraphNode
         target: LGraphNode
-      }) => void = () => {}
+      }) => void = () => {},
+      register: (type: string, module: string) => new () => LGraphNode = (
+        type,
+        module
+      ) => registerStringFixture(type, module, 'value')
     ) {
       useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-      const SourceNode = registerStringFixture(
-        'mxSlider',
-        'custom_nodes.ComfyUI-mxToolkit',
-        'value'
-      )
-      const TargetNode = registerStringFixture(
+      const SourceNode = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+      const TargetNode = register(
         'mxSlider (Compat)',
-        'custom_nodes.ComfyCompatibilityNodes',
-        'value'
+        'custom_nodes.ComfyCompatibilityNodes'
       )
       const store = useNodeReplacementStore()
       store.replacements = {
@@ -469,7 +534,13 @@ describe('useNodeReplacement', () => {
           store.getInstalledPackSwap(node)
         )
       }
-      return { graph, source, swap }
+      function swapBack() {
+        vi.mocked(LiteGraph.createNode).mockReturnValue(new SourceNode())
+        return useNodeReplacement().replaceInstalledNodes(graph.nodes, (node) =>
+          store.getInstalledOriginal(node)
+        )
+      }
+      return { graph, source, swap, swapBack }
     }
 
     function addConsumer(graph: LGraph) {
@@ -602,7 +673,7 @@ describe('useNodeReplacement', () => {
       expect(outputLinks(graph, source.id, 0)).toEqual([])
     })
 
-    it('refuses a swap that would drop a link on a slot the stand-in lacks', () => {
+    it('keeps a link on an input the node added at runtime, as reloading the workflow would', () => {
       const { graph, source, swap } = setUpCompatibilitySwap(({ source }) => {
         source.addInput('extra', 'STRING')
       })
@@ -614,9 +685,79 @@ describe('useNodeReplacement', () => {
 
       swap()
 
-      expect(graph.getNodeById(source.id)).toBe(source)
-      expect(graph.links.get(link.id)).toBe(link)
-      expect(useToast().error).toHaveBeenCalled()
+      const swapped = graph.getNodeById(source.id)
+      expect(swapped?.type).toBe('mxSlider (Compat)')
+      expect(
+        swapped?.inputs.find((input) => input.name === 'extra')?.link
+      ).toBe(link.id)
+      expect(graph.links.get(link.id)?.target_id).toBe(source.id)
+      expect(useToast().error).not.toHaveBeenCalled()
+    })
+
+    describe('a node whose configure adds a widget per saved row', () => {
+      const savedRows: LoraRow[] = [
+        { on: true, lora: 'detail.safetensors', strength: 0.8 },
+        { on: false, lora: 'style.safetensors', strength: 1.2 }
+      ]
+
+      function setUpLoraStackSwap(serializesNamedValues: boolean) {
+        return setUpCompatibilitySwap(
+          ({ source }) => {
+            source.configure({
+              ...source.serialize(),
+              widgets_values: ['Loras', ...savedRows, '']
+            })
+          },
+          (type, module) =>
+            registerLoraStackFixture(type, module, serializesNamedValues)
+        )
+      }
+
+      const savedForms = [
+        { saved: 'with widgets_values_named', serializesNamedValues: true },
+        { saved: 'without widgets_values_named', serializesNamedValues: false }
+      ]
+
+      it.for(savedForms)(
+        'keeps every row and the fixed widgets’ values when swapped to the stand-in, saved $saved',
+        ({ serializesNamedValues }) => {
+          const { graph, source, swap } = setUpLoraStackSwap(
+            serializesNamedValues
+          )
+
+          swap()
+
+          const swapped = graph.getNodeById(source.id)
+          expect(swapped?.type).toBe('mxSlider (Compat)')
+          expect(
+            swapped?.widgets?.map(({ name, value }) => ({ name, value }))
+          ).toEqual([
+            { name: 'header', value: 'Loras' },
+            { name: 'lora_1', value: savedRows[0] },
+            { name: 'lora_2', value: savedRows[1] },
+            { name: 'add_lora', value: '' }
+          ])
+        }
+      )
+
+      it.for(savedForms)(
+        'saves the same widget values after swapping to the stand-in and back with Use Original Node, saved $saved',
+        ({ serializesNamedValues }) => {
+          const { graph, source, swap, swapBack } = setUpLoraStackSwap(
+            serializesNamedValues
+          )
+          const original = source.serialize()
+
+          swap()
+          swapBack()
+
+          const restored = graph.getNodeById(source.id)
+          expect(restored?.type).toBe('mxSlider')
+          expect(restored?.serialize().widgets_values).toEqual(
+            original.widgets_values
+          )
+        }
+      )
     })
   })
 

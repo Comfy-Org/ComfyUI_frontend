@@ -326,11 +326,13 @@ function replaceWithMapping(
       newNode.properties['Node name for S&R'] = replacement.new_node_id
     }
   }
-  const assignedWidgets = assignMappedInputs(
-    newNode,
-    replacement,
-    savedWidgetValues(serialized, replacement)
-  )
+  const assignedWidgets = isPackSwap(replacement)
+    ? (newNode.widgets ?? []).map(({ name, value }) => ({ name, value }))
+    : assignMappedInputs(
+        newNode,
+        replacement,
+        savedWidgetValues(serialized, replacement)
+      )
 
   const topologyPlan = planReplacementTopology(
     node,
@@ -552,16 +554,21 @@ function replacePlaceholder(
   })
   if (!newNode) return false
 
+  const serialized = node.last_serialization ?? node.serialize()
+  if (isPackSwap(replacement)) {
+    newNode.configure({
+      ...serialized,
+      type: replacement.new_node_id,
+      properties: omit(serialized.properties ?? {}, ['cnr_id', 'aux_id', 'ver'])
+    })
+  }
   const hasMapping =
     replacement.input_mapping != null || replacement.output_mapping != null
   const effectiveReplacement = hasMapping
     ? replacement
     : {
         ...replacement,
-        ...generateDefaultMapping(
-          node.last_serialization ?? node.serialize(),
-          newNode
-        ),
+        ...generateDefaultMapping(serialized, newNode),
         ...(isPackSwap(replacement) && { output_mapping: null })
       }
   return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
