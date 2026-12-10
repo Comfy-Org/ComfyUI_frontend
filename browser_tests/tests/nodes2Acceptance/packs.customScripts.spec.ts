@@ -1,3 +1,4 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -126,13 +127,20 @@ for (const renderer of PACK_RENDERERS) {
           'Comfy.RightSidePanel.ShowErrorsTab',
           true
         )
-        const presetId = await addPresetTextWithMissingPreset(comfyPage)
+        const { presetId, encodeId } =
+          await addPresetTextWithMissingPreset(comfyPage)
         const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
-        const ringBand = padRect(area, 16)
-        const ringPixels = async () =>
-          (await countColour(comfyPage, ringBand, NODE_ERROR_OUTLINE_RED)) -
-          (await countColour(comfyPage, area, NODE_ERROR_OUTLINE_RED))
-        const ringBefore = await ringPixels()
+        const ringPixels = async (nodeId: NodeId) => {
+          const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
+          return (
+            (await countColour(
+              comfyPage,
+              padRect(node, 16),
+              NODE_ERROR_OUTLINE_RED
+            )) - (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))
+          )
+        }
+        const ringBefore = await ringPixels(presetId)
         const redBefore = await countColour(comfyPage, area, RED)
 
         const errorsPanel = await queueAndOpenErrors(comfyPage)
@@ -147,11 +155,16 @@ for (const renderer of PACK_RENDERERS) {
           ).toHaveAttribute('data-error', 'error')
           return
         }
+        expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
         await expect
-          .poll(async () => (await ringPixels()) - ringBefore, {
+          .poll(async () => (await ringPixels(presetId)) - ringBefore, {
             message: 'error ring around the Preset Text node'
           })
           .toBeGreaterThan(2_000)
+        expect(
+          await ringPixels(encodeId),
+          'no error ring around the CLIP Text Encode node without an error'
+        ).toBeLessThan(200)
         await expect
           .poll(
             async () => (await countColour(comfyPage, area, RED)) - redBefore,
