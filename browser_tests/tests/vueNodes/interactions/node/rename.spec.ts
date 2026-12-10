@@ -88,5 +88,50 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
         await expect(openerNode.title).toHaveText('KSampler')
       }
     )
+
+    testWithOpener(
+      'Double click an input slot label does not reach a bubbling double click listener on the node element, as a pack adds one',
+      async ({ openerNode }) => {
+        await openerNode.root.evaluate((element: HTMLElement) => {
+          function record(event: MouseEvent) {
+            if (event.detail < 2) return
+            element.dataset.repeatClicks = String(
+              Number(element.dataset.repeatClicks ?? 0) + 1
+            )
+          }
+          element.addEventListener('click', record)
+          element.addEventListener('dblclick', record)
+        })
+
+        await testWithOpener.step(
+          'Rename the slot from its label',
+          async () => {
+            await openerNode.renameInputSlot('model', 'base model')
+            await expect(
+              openerNode.root.getByText('base model', { exact: true })
+            ).toBeVisible()
+            await expect(openerNode.root).not.toHaveAttribute(
+              'data-repeat-clicks'
+            )
+          }
+        )
+
+        await testWithOpener.step(
+          'Double click the node body reaches the listener',
+          async () => {
+            const header = await openerNode.header.boundingBox()
+            if (!header) throw new Error('Node header not found')
+            await openerNode.root.dblclick({
+              position: { x: header.width / 3, y: header.height + 8 }
+            })
+            await expect(openerNode.root).toHaveAttribute(
+              'data-repeat-clicks',
+              '2'
+            )
+            await expect(openerNode.title).toHaveText('Opened 1')
+          }
+        )
+      }
+    )
   })
 })
