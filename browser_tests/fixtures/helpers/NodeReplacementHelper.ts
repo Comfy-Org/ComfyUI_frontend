@@ -71,20 +71,25 @@ export async function setupNodeReplacement(
     .toBe(true)
 }
 
-/** Adds E2E_Slider and its compatible stand-in to `/object_info`, as an
- * installed pack and the ComfyCompatibilityNodes pack would. */
-export function addCompatibleSliders(objectInfo: ObjectInfoResponse): void {
-  for (const [name, python_module] of [
-    ['E2E_Slider', 'custom_nodes.e2e-sliders'],
-    ['E2E_Slider (Compat)', 'custom_nodes.ComfyCompatibilityNodes']
-  ])
+const SLIDER_MODULES = {
+  E2E_Slider: 'custom_nodes.e2e-sliders',
+  'E2E_Slider (Compat)': 'custom_nodes.ComfyCompatibilityNodes'
+}
+
+/** Adds the named sliders to `/object_info`, as an installed pack serves
+ * E2E_Slider and the ComfyCompatibilityNodes pack serves its stand-in. */
+export function addSliders(
+  objectInfo: ObjectInfoResponse,
+  names: (keyof typeof SLIDER_MODULES)[]
+): void {
+  for (const name of names) {
     objectInfo[name] = {
       name,
       display_name: name,
       description: '',
       category: 'utils',
       output_node: false,
-      python_module,
+      python_module: SLIDER_MODULES[name],
       input: {
         required: {
           value: ['FLOAT', { default: 0.5, min: 0, max: 1, step: 0.01 }]
@@ -94,6 +99,7 @@ export function addCompatibleSliders(objectInfo: ObjectInfoResponse): void {
       output_is_list: [false],
       output_name: ['FLOAT']
     }
+  }
 }
 
 export function getSwapNodesGroup(page: Page): Locator {

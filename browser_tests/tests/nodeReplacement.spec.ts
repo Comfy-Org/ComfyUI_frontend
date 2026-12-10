@@ -14,7 +14,7 @@ import {
   openErrorsTab
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
-  addCompatibleSliders,
+  addSliders,
   getDeprecatedNodesGroup,
   getSwapNodesGroup,
   setupNodeReplacement
@@ -274,7 +274,9 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
 
   test.describe('Compatible replacements', { tag: '@vue-nodes' }, () => {
     test.beforeEach(async ({ comfyPage }) => {
-      await routeObjectInfoFromSetupApi(comfyPage.page, addCompatibleSliders)
+      await routeObjectInfoFromSetupApi(comfyPage.page, (objectInfo) =>
+        addSliders(objectInfo, ['E2E_Slider', 'E2E_Slider (Compat)'])
+      )
       await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
       await comfyPage.workflow.loadWorkflow('nodes/compatible_sliders')
     })
