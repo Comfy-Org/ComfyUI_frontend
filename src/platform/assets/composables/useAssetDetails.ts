@@ -5,7 +5,6 @@ import { computed, shallowRef, toValue, watch } from 'vue'
 /**
  * Previous and next follow the list as it is now, not as it was on open.
  * While the list is loading, an open asset that is missing from it is kept.
- * `leave` moves off an asset that is going away, such as one just deleted.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
