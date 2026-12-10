@@ -46,6 +46,9 @@
       "path": "src/core/graph/widgets/valueControlWidgets.ts"
     },
     {
+      "path": "src/core/graph/widgets/widgetControlSystem.ts"
+    },
+    {
       "path": "src/extensions/core/customWidgets.ts"
     },
     {
