@@ -28,7 +28,7 @@ import {
   showAppMenu,
   withNodeMenuHookItems
 } from './canvas/graphMenuHooks'
-import { nodeColorChoices } from '@comfyorg/graph-model/nodeColorChoices'
+import { colorMenuEntries } from './canvas/colorMenuEntries'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
@@ -593,24 +593,30 @@ interface SnappingLink {
 
 const MAX_FAILED_FRAMES = 60
 
+const alignDirections = new Map<string, Direction>([
+  ['Top', 'top'],
+  ['Bottom', 'bottom'],
+  ['Left', 'left'],
+  ['Right', 'right']
+])
+
+function alignSelectedNodes(value: unknown): void {
+  const direction =
+    typeof value === 'string' ? alignDirections.get(value) : undefined
+  if (!direction) return
+  const canvas = LGraphCanvas.active_canvas
+  canvas.applyNodePositions(alignNodes(selectedCanvasNodes(canvas), direction))
+  canvas.setDirty(true, true)
+}
+
 function openAlignMenu(
   event: MouseEvent,
-  parentMenu: ContextMenu<string>,
-  alignTo?: LGraphNode
+  parentMenu: ContextMenu<string>
 ): void {
-  new LiteGraph.ContextMenu(['Top', 'Bottom', 'Left', 'Right'], {
+  new LiteGraph.ContextMenu([...alignDirections.keys()], {
     event,
     parentMenu,
-    callback(value: string) {
-      const canvas = LGraphCanvas.active_canvas
-      const newPositions = alignNodes(
-        selectedCanvasNodes(canvas),
-        value.toLowerCase() as Direction,
-        alignTo
-      )
-      canvas.applyNodePositions(newPositions)
-      canvas.setDirty(true, true)
-    }
+    callback: alignSelectedNodes
   })
 }
 
@@ -1734,24 +1740,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     menu: ContextMenu<string | null>,
     node: LGraphNode
   ): boolean {
-    const values: IContextMenuValue<
-      string | null,
-      unknown,
-      { value: string | null }
-    >[] = nodeColorChoices(LGraphCanvas.node_colors).map(({ name, option }) =>
-      option
-        ? {
-            value: name,
-            content:
-              `<span style='display: block; color: #999; padding-left: 4px;` +
-              ` border-left: 8px solid ${option.color}; background-color:${option.bgcolor}'>${name}</span>`
-          }
-        : {
-            value: null,
-            content:
-              "<span style='display: block; padding-left: 4px;'>No color</span>"
-          }
-    )
+    const values = colorMenuEntries(LGraphCanvas.node_colors)
     new LiteGraph.ContextMenu<string | null>(values, {
       event: e,
       callback: inner_clicked,
@@ -7833,7 +7822,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           {
             content: 'Align',
             has_submenu: true,
-            callback: LGraphCanvas.onGroupAlign
+            submenu: {
+              options: [...alignDirections.keys()],
+              callback: alignSelectedNodes
+            }
           }
         )
       }
