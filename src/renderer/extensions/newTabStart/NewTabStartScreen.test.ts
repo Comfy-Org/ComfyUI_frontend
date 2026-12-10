@@ -25,7 +25,7 @@ vi.mock(import('./useStartScreenActions'), () => ({
   useStartScreenActions: () => ({
     canAskAgent: computed(() => true),
     isOpeningAgent: ref(false),
-    isAgentPanelOpen: ref(false),
+    isAgentPanelOpen: computed(() => false),
     busyTemplateId: computed(() => null),
     dismiss: vi.fn(),
     askAgent: vi.fn(async () => true),
@@ -42,7 +42,8 @@ vi.mock(import('./useStartScreenActions'), () => ({
 }))
 
 vi.mock(import('./useStartScreenArea'), () => ({
-  useStartScreenArea: () => computed(() => ({}))
+  useStartScreenArea: () =>
+    computed(() => ({ top: '0px', left: '0px', width: '0px', height: '0px' }))
 }))
 
 vi.mock(import('./search/useRecentWorkflows'), () => ({
@@ -57,7 +58,7 @@ vi.mock(import('./search/useStartScreenSearch'), () => ({
     results: computed(() => ({ recent: [], templates: [], targets: [] })),
     isPending: ref(false),
     isShown: computed(() => false),
-    activeTarget: ref(null),
+    activeTarget: computed(() => null),
     move: vi.fn(),
     highlight: vi.fn()
   })
