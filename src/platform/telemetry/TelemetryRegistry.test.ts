@@ -937,14 +937,14 @@ describe('TelemetryRegistry', () => {
         visible_duration_ms: 1200
       })
 
-      for (const provider of [a, b]) {
-        expect(
-          provider.trackFirstRunScreenDismissed
-        ).toHaveBeenCalledExactlyOnceWith({
-          method: 'start_blank',
-          visible_duration_ms: 1200
-        })
-      }
+      expect(a.trackFirstRunScreenDismissed).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 1200
+      })
+      expect(b.trackFirstRunScreenDismissed).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 1200
+      })
     })
   })
 })
