@@ -52,11 +52,11 @@ describe('createTermMatchSearch with approximate matching', () => {
 
   it('lists approximate matches after exact and typo matches', () => {
     expect(
-      search('decode', ['SamplerDecider', 'Decade Counter', 'VAE Decode'])
+      search('decode', ['Redecider', 'Decade Counter', 'VAE Decode'])
     ).toEqual([
       { item: 'VAE Decode', match: 'literal' },
       { item: 'Decade Counter', match: 'typo' },
-      { item: 'SamplerDecider', match: 'approximate' }
+      { item: 'Redecider', match: 'approximate' }
     ])
   })
 
@@ -88,6 +88,9 @@ describe('createTermMatcher', () => {
     { query: 'resume', fields: ['Résumé Builder'], matches: true },
     { query: 'contrlnet', fields: ['ControlNet Loader'], matches: true },
     { query: 'laoder', fields: ['CLIP Loader'], matches: true },
+    { query: 'laoder', fields: ['CLIPLoader'], matches: true },
+    { query: 'decdoe', fields: ['VAEDecodeTiled'], matches: true },
+    { query: 'cliploadr', fields: ['CLIPLoader'], matches: true },
     { query: 'controlnte apply', fields: ['Apply ControlNet'], matches: true },
     { query: 'lod', fields: ['Load VAE'], matches: false },
     { query: 'upscale', fields: ['Scale Image'], matches: false },

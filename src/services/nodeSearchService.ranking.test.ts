@@ -62,6 +62,7 @@ describe('node search ranking for common queries over the core nodes', () => {
     { query: 'load lora', first: 'LoraLoaderModelOnly' },
     { query: 'controlnet', first: 'ControlNetApplyAdvanced' },
     { query: 'contrlnet', first: 'ControlNetApplyAdvanced' },
+    { query: 'laoder', first: 'UNETLoader' },
     { query: 'apply controlnet', first: 'ControlNetApplyAdvanced' },
     { query: 'upscale image', first: 'ImageScale' },
     { query: 'conditioning combine', first: 'ConditioningCombine' },
