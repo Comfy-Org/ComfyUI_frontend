@@ -93,6 +93,46 @@ test.describe(
         .click()
       await expect.poll(() => postedMessages).toHaveLength(1)
     })
+
+    // FRONT-4420: https://linear.app/comfyorg/issue/FRONT-4420
+    test('withdraws a held send when consent is skipped and posts once after a later accept', async ({
+      agentPanel,
+      comfyPage,
+      postedMessages
+    }) => {
+      const page = comfyPage.page
+      const dialog = page.getByRole('dialog', {
+        name: enMessages.agent.consent.title
+      })
+      await agentPanel.composer.fill('Build a product photo workflow')
+      await agentPanel.sendButton.click()
+      await expect(dialog).toBeVisible()
+
+      await dialog
+        .getByRole('button', { name: enMessages.agent.consent.reject })
+        .click()
+
+      await expect(dialog).toHaveCount(0)
+      await expect(agentPanel.userMessageBubbles).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(
+        'Build a product photo workflow'
+      )
+      await expect(agentPanel.sendingSpinner).toHaveCount(0)
+      expect(postedMessages).toHaveLength(0)
+
+      await agentPanel.sendButton.click()
+      await expect(dialog).toBeVisible()
+      await dialog
+        .getByRole('button', { name: enMessages.agent.consent.accept })
+        .click()
+
+      await expect.poll(() => postedMessages).toHaveLength(1)
+      await expect(agentPanel.userMessageBubbles).toHaveText([
+        'Build a product photo workflow'
+      ])
+      await expect(agentPanel.composer).toHaveText('')
+      expect(postedMessages).toHaveLength(1)
+    })
   }
 )
 
