@@ -4,9 +4,13 @@ import {
   clipRectToBounds
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
-import { GREEN, countColour } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+import {
+  GREEN,
+  countColour,
+  uploadSolidImage
+} from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 export const KSAMPLER = 'KSampler (Efficient)'
 
@@ -50,11 +54,22 @@ export async function setLoraCount(
   )
 }
 
-export const PREVIEW_NAME = 'n2a_eff_preview.png'
-
-export const PREVIEW_SIZE = [128, 128] as const
+const PREVIEW_SIZE = [128, 128] as const
 
 const HALF_THE_SENT_PIXELS = (PREVIEW_SIZE[0] * PREVIEW_SIZE[1]) / 2
+
+export function uploadPreviewImage(
+  comfyPage: ComfyPage,
+  comfyFiles: ComfyFiles
+) {
+  return uploadSolidImage(
+    comfyPage,
+    comfyFiles,
+    'n2a_eff_preview.png',
+    GREEN,
+    PREVIEW_SIZE
+  )
+}
 
 async function visibleOnCanvas(
   comfyPage: ComfyPage,
@@ -119,9 +134,8 @@ async function classicPreviewBox(
 }
 
 /**
- * The preview's box, once the sent image is laid out in it and more green
- * pixels show there, inside the canvas, than half the sent image holds. It
- * does not wait: it throws otherwise.
+ * The preview's box once the uploaded image is laid out in it and more green
+ * pixels show on the canvas than half the image holds; throws, never waits.
  */
 export async function drawnPreviewBox(
   comfyPage: ComfyPage,

@@ -4,7 +4,6 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { NODES2_ACCEPTANCE_SETTINGS } from '@e2e/fixtures/data/nodes2AcceptanceSettings'
 import {
-  GREEN,
   PACK_RENDERERS,
   PACK_TAGS,
   addPackNode,
@@ -16,8 +15,7 @@ import {
   nodeScreenRect,
   nodeGeometry,
   padRect,
-  showEmptyGraphAtZoomOne,
-  uploadSolidImage
+  showEmptyGraphAtZoomOne
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   contains,
@@ -25,12 +23,11 @@ import {
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 import {
   KSAMPLER,
-  PREVIEW_NAME,
-  PREVIEW_SIZE,
   SEED_BUTTON,
   visibleLoraNameRows,
   setLoraCount,
   drawnPreviewBox,
+  uploadPreviewImage,
   waitForDrawnPreview
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.efficiency'
 
@@ -112,13 +109,7 @@ for (const renderer of PACK_RENDERERS) {
         comfyPage,
         comfyFiles
       }) => {
-        const filename = await uploadSolidImage(
-          comfyPage,
-          comfyFiles,
-          PREVIEW_NAME,
-          GREEN,
-          PREVIEW_SIZE
-        )
+        const filename = await uploadPreviewImage(comfyPage, comfyFiles)
         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
 
         await test.step('deliver the sampler preview image through an `executed` message', () =>
