@@ -420,30 +420,21 @@ export function useFeatureFlags() {
       return isCloud || resolveFlag('assets', undefined, false)
     },
     get assetManagementEnabled(): boolean {
-      return (
-        this.assetsEnabled &&
-        resolveStrictBooleanFlag(
-          ServerFeatureFlag.ASSET_MANAGEMENT,
-          remoteConfig().asset_management
-        )
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_MANAGEMENT,
+        remoteConfig().asset_management
       )
     },
     get assetFoldersEnabled(): boolean {
-      return (
-        this.assetManagementEnabled &&
-        resolveStrictBooleanFlag(
-          ServerFeatureFlag.ASSET_FOLDERS,
-          remoteConfig().asset_folders
-        )
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_FOLDERS,
+        remoteConfig().asset_folders
       )
     },
     get assetSearchEnabled(): boolean {
-      return (
-        this.assetManagementEnabled &&
-        resolveStrictBooleanFlag(
-          ServerFeatureFlag.ASSET_SEARCH,
-          remoteConfig().asset_search
-        )
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_SEARCH,
+        remoteConfig().asset_search
       )
     },
     get agentCrdtDebugEnabled() {
