@@ -50,9 +50,11 @@ export type WidgetAugmentation = {
       delimiters?: string
       /**
        * Positive integer: the code points a query needs before `suggest` is
-       * asked; defaults to 2.
+       * asked; defaults to 2. May be 0 only with `openOnClick`.
        */
       minQueryLength?: number
+      /** Also asks `suggest` when the textarea is clicked; defaults to false. */
+      openOnClick?: boolean
       /**
        * Suggests replacements for the query. A string shows and inserts
        * itself; an item shows `label` and inserts `insert`.
@@ -100,10 +102,12 @@ function isValidDelimiters(delimiters: unknown): boolean {
   )
 }
 
-function isValidMinQueryLength(length: unknown): boolean {
+function isValidMinQueryLength(length: unknown, openOnClick: unknown): boolean {
   return (
     length === undefined ||
-    (typeof length === 'number' && Number.isInteger(length) && length > 0)
+    (typeof length === 'number' &&
+      Number.isInteger(length) &&
+      (length > 0 || (length === 0 && openOnClick === true)))
   )
 }
 
@@ -111,13 +115,19 @@ function isTextCompletion(value: object): boolean {
   const {
     suggest,
     delimiters,
-    minQueryLength
-  }: { suggest?: unknown; delimiters?: unknown; minQueryLength?: unknown } =
-    value
+    minQueryLength,
+    openOnClick
+  }: {
+    suggest?: unknown
+    delimiters?: unknown
+    minQueryLength?: unknown
+    openOnClick?: unknown
+  } = value
   return (
     typeof suggest === 'function' &&
     isValidDelimiters(delimiters) &&
-    isValidMinQueryLength(minQueryLength)
+    (openOnClick === undefined || typeof openOnClick === 'boolean') &&
+    isValidMinQueryLength(minQueryLength, openOnClick)
   )
 }
 
