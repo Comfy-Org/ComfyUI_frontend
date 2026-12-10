@@ -171,14 +171,15 @@ async function scanAndVerify(
   const missingModels: ModelFile[] = downloadableCandidates.map(toModelFile)
 
   const activeWf = useWorkspaceStore().workflow.activeWorkflow
-  const announced = new Set<MissingModelCandidate>()
+  const committed = new Set<MissingModelCandidate>()
   const commitRewrites = () => {
-    captureRewrittenValues(activeWf, enrichedAll)
-    const unannounced = enrichedAll.filter(
-      (c) => c.replacedAutomatically && !announced.has(c)
+    const uncommitted = enrichedAll.filter(
+      (c) => c.rewrittenFrom !== undefined && !committed.has(c)
     )
-    for (const c of unannounced) announced.add(c)
-    announceAutomaticReplacements(unannounced)
+    if (!uncommitted.length) return
+    for (const c of uncommitted) committed.add(c)
+    captureRewrittenValues(activeWf, uncommitted)
+    announceAutomaticReplacements(uncommitted)
   }
   commitRewrites()
   updatePendingWarnings(activeWf, {
@@ -192,8 +193,6 @@ async function scanAndVerify(
     return { missingModels, confirmedCandidates, surfaced: Promise.resolve() }
   }
 
-  // Re-check at surface time: the user may have bypassed a container or
-  // changed the selection while verification or folder paths were in flight.
   const isStillSelected = (candidate: MissingModelCandidate) => {
     if (candidate.nodeId == null) return true
     const node = getNodeByExecutionId(graph, String(candidate.nodeId))

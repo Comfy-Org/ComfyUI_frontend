@@ -1076,6 +1076,57 @@ describe('missingModelPipeline', () => {
       )
     })
 
+    it('captures a rewritten value once while later deferred candidates finish verifying', async () => {
+      const rewritten: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'SDXL/model.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      const others = [2, 3, 4].map((id): MissingModelCandidate => ({
+        nodeId: createNodeExecutionId([id]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: `other-${id}.safetensors`,
+        isAssetSupported: false,
+        isMissing: undefined
+      }))
+      mockHandles.state.enrichedCandidates = [rewritten, ...others]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async (_candidates, _signal, onCandidateVerified) => {
+          Object.assign(rewritten, {
+            isMissing: false,
+            name: 'SDXL\\model.safetensors',
+            rewrittenFrom: 'SDXL/model.safetensors'
+          })
+          onCandidateVerified?.(rewritten)
+          for (const other of others) {
+            other.isMissing = false
+            onCandidateVerified?.(other)
+          }
+          await new Promise(() => {})
+        }
+      )
+      const captureCanvasState = vi.fn()
+      useWorkflowStore().activeWorkflow = fromPartial({
+        activeState: createWorkflowGraphData(),
+        pendingWarnings: null,
+        changeTracker: { captureCanvasState }
+      })
+
+      await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() => expect(captureCanvasState).toHaveBeenCalled())
+      expect(captureCanvasState).toHaveBeenCalledOnce()
+    })
+
     it('announces models that deferred verification replaced automatically', async () => {
       const candidate: MissingModelCandidate = {
         nodeId: createNodeExecutionId([1]),
