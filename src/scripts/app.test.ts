@@ -3819,7 +3819,7 @@ describe('ComfyApp', () => {
         return {
           class_type: classType,
           dependent_outputs: [],
-          errors: [{ type: 'queue_hook_failed', message, details: message }]
+          errors: [{ type: 'virtual_node_failed', message, details: message }]
         }
       }
 

@@ -36,7 +36,7 @@ saw before.
 Queue submission passes the callback through `app.graphToPrompt`, so every
 wrapper stays in the path. It records the node through
 `executionErrorStore.surfaceNodeErrors` with the catalog id
-`queue_hook_failed`, which opens the errors overlay only when the failed
+`virtual_node_failed`, which opens the errors overlay only when the failed
 workflow is still on screen:
 
 - When the build rejects, the record carries the error's message, if it has
@@ -70,7 +70,7 @@ the queue fails with the same error and toast as before.
 
 - `graphToPrompt` has a second optional parameter. Extensions that replace it
   rather than wrap it should accept and forward it.
-- `queue_hook_failed` is a frontend-produced catalog id with its own copy.
+- `virtual_node_failed` is a frontend-produced catalog id with its own copy.
 - Setting a node's error flag marks its canvas dirty, so the classic error ring
   appears without waiting for an unrelated redraw. This applies to every node
   error, not only this one.

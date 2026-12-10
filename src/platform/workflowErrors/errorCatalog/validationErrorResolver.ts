@@ -234,7 +234,10 @@ function getValidationCopyKeys(
     return getRawDetailsOnlyCopyKeys(error)
   }
 
-  if (error.type === 'dependency_cycle' || error.type === 'queue_hook_failed') {
+  if (
+    error.type === 'dependency_cycle' ||
+    error.type === 'virtual_node_failed'
+  ) {
     return getRawDetailsOnlyCopyKeys(error)
   }
 

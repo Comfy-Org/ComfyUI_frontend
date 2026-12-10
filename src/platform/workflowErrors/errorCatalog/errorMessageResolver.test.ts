@@ -659,34 +659,34 @@ describe('errorMessageResolver', () => {
     })
   })
 
-  it("shows a node's own message when its queue hook fails", () => {
+  it("shows a node's own message when its virtual node fails", () => {
     expect(
       resolveRunErrorMessage({
         kind: 'node_validation',
         error: nodeValidationError(
-          'queue_hook_failed',
+          'virtual_node_failed',
           undefined,
           "Preset text 'portrait' not found. Please fix this and queue again."
         ),
         nodeDisplayName: 'Preset Text'
       })
     ).toMatchObject({
-      catalogId: 'queue_hook_failed',
+      catalogId: 'virtual_node_failed',
       displayDetails:
         "Preset Text failed while the workflow was being prepared: Preset text 'portrait' not found. Please fix this and queue again.",
       displayItemLabel: 'Preset Text'
     })
   })
 
-  it('names the node without guessing a cause when its queue hook failure has no message', () => {
+  it('names the node without guessing a cause when its virtual node failure has no message', () => {
     expect(
       resolveRunErrorMessage({
         kind: 'node_validation',
-        error: nodeValidationError('queue_hook_failed', undefined, ''),
+        error: nodeValidationError('virtual_node_failed', undefined, ''),
         nodeDisplayName: 'Preset Text'
       })
     ).toMatchObject({
-      catalogId: 'queue_hook_failed',
+      catalogId: 'virtual_node_failed',
       displayDetails:
         'Preset Text failed while the workflow was being prepared.',
       displayItemLabel: 'Preset Text'

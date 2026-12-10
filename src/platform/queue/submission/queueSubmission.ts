@@ -103,7 +103,7 @@ interface PromptBuild {
   failure?: { node: FailedVirtualNode; graphLoadGeneration: number }
 }
 
-function queueHookFailure(
+function virtualNodeFailure(
   node: FailedVirtualNode,
   error?: unknown
 ): Record<string, NodeError> {
@@ -112,7 +112,7 @@ function queueHookFailure(
     [String(node.id)]: {
       class_type: node.type,
       dependent_outputs: [],
-      errors: [{ type: 'queue_hook_failed', message, details: message }]
+      errors: [{ type: 'virtual_node_failed', message, details: message }]
     }
   }
 }
@@ -132,7 +132,7 @@ function recordPromptBuildFailure(
     !!build.failure &&
     !failedBeforeGraphReload(build) &&
     useExecutionErrorStore().surfaceNodeErrors(
-      queueHookFailure(build.failure.node, error),
+      virtualNodeFailure(build.failure.node, error),
       build.runErrorKey
     )
   )
