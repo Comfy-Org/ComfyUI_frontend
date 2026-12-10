@@ -159,7 +159,10 @@ export const ReplacedRow: Story = {
               kind: 'replaced',
               label: t(
                 'templateWorkflows.detail.willUse',
-                { model: 'SDXL/base/sd_xl_base_1.0.safetensors' },
+                {
+                  model:
+                    'Stability AI/SDXL/base/refiner-compatible/sd_xl_base_1.0_0.9vae.safetensors'
+                },
                 { escapeParameter: false }
               )
             }

@@ -42,8 +42,7 @@ const emit = defineEmits<{ download: [] }>()
       <i class="icon-[lucide--circle-check] text-success" />
     </span>
     <span
-      :title="row.status.label"
-      class="col-[2/-1] row-start-2 min-w-0 truncate text-xs text-muted-foreground"
+      class="col-[2/-1] row-start-2 min-w-0 text-xs wrap-anywhere text-muted-foreground"
     >
       {{ row.status.label }}
     </span>
