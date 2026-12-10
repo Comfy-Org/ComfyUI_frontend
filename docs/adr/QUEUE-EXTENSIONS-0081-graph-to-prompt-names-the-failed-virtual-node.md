@@ -59,8 +59,9 @@ rejection reaches the Run command's toast as before. `app.queuePrompt` keeps
 its overloads: resolving `false` for a run that was not queued is what it
 already does when backend validation fails. When the graph was reloaded in
 place after the node failed, the node may no longer exist, so nothing is
-marked and the queue reports the workflow change instead, resolving `true` as
-any batch stopped by a workflow change does.
+marked and the queue reports the workflow change instead. `queuePrompt` then
+resolves as any batch stopped by a workflow change does: `true`, unless an
+earlier batch of the run recorded node errors.
 
 A wrapper that forwards its arguments (`apply(this, arguments)`, `...args`)
 keeps the marking. Every wrapper in the acceptance pack set forwards them.
