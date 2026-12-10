@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Component } from 'vue'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -415,60 +415,37 @@ describe('AssetDetailsModal', () => {
     expect(loadingMark('clip.mp4')).not.toBeNull()
   })
 
-  async function failedVideo() {
-    const view = watchNearView()
+  function videoTile(name: string) {
+    return within(filmstripThumb(name)).queryByTestId('asset-file-tile')
+  }
+
+  it('goes back to the tile for good when a video fails to load', async () => {
+    const { bringIntoView, scrollAway } = watchNearView()
     await renderModal(image)
-    view.bringIntoView('clip.mp4')
+    bringIntoView('clip.mp4')
+
     await fireEvent.error(
       await within(filmstripThumb('clip.mp4')).findByTestId(
         'asset-details-thumb-video'
       )
     )
-    await fireEvent.error(
-      within(filmstripThumb('clip.mp4')).getByTestId(
-        'asset-details-thumb-image'
-      )
-    )
-    return view
-  }
-
-  it('goes back to the tile for a video that loads neither as a video nor as a picture', async () => {
-    await failedVideo()
+    scrollAway('clip.mp4')
+    bringIntoView('clip.mp4')
+    await nextTick()
 
     expect(videoFrame('clip.mp4')).toBeNull()
     expect(loadingMark('clip.mp4')).toBeNull()
-    expect(
-      within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile')
-    ).toHaveAttribute('data-kind', 'video')
+    expect(videoTile('clip.mp4')).toHaveAttribute('data-kind', 'video')
   })
 
-  it('tries a failed video again when it comes back into view', async () => {
-    const { bringIntoView, scrollAway } = await failedVideo()
-
-    scrollAway('clip.mp4')
-    bringIntoView('clip.mp4')
-
-    expect(
-      await within(filmstripThumb('clip.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
-    ).toBeInTheDocument()
-  })
-
-  it('shows the thumbnail picture when the video thumbnail is a picture, not a video', async () => {
-    const { bringIntoView } = watchNearView()
+  it('draws a picture thumbnail of a video as a picture, without loading the video', async () => {
+    watchNearView()
     const withPoster = asset('poster.mp4', {
       thumbnail_url: '/thumb/poster.webp'
     })
     await renderModal(image, [image, withPoster])
-    bringIntoView('poster.mp4')
 
-    await fireEvent.error(
-      await within(filmstripThumb('poster.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
-    )
-
+    expect(videoFrame('poster.mp4')).toBeNull()
     expect(
       within(filmstripThumb('poster.mp4')).getByTestId(
         'asset-details-thumb-image'
@@ -476,7 +453,7 @@ describe('AssetDetailsModal', () => {
     ).toHaveAttribute('src', '/thumb/poster.webp')
   })
 
-  async function stalledVideo(readyState: number) {
+  async function loadingVideo() {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     onTestFinished(() => {
       vi.useRealTimers()
@@ -487,46 +464,57 @@ describe('AssetDetailsModal', () => {
     const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
       'asset-details-thumb-video'
     )
-    Object.defineProperty(frame, 'readyState', { value: readyState })
     await fireEvent.loadStart(frame)
-    await vi.advanceTimersByTimeAsync(8000)
-    return view
+    return { ...view, frame }
   }
 
   it.for([
     { state: 'nothing', readyState: 0 },
     { state: 'only its metadata', readyState: 1 }
   ])(
-    'falls back to the picture for a video that still has $state after 8 seconds',
+    'goes back to the tile for a video that has $state after 8 seconds without progress',
     async ({ readyState }) => {
-      await stalledVideo(readyState)
+      const { frame } = await loadingVideo()
+      Object.defineProperty(frame, 'readyState', { value: readyState })
+
+      await vi.advanceTimersByTimeAsync(8000)
 
       expect(videoFrame('clip.mp4')).toBeNull()
-      expect(
-        within(filmstripThumb('clip.mp4')).getByTestId(
-          'asset-details-thumb-image'
-        )
-      ).toHaveAttribute('src', '/thumb/clip.mp4')
+      expect(videoTile('clip.mp4')).toHaveAttribute('data-kind', 'video')
     }
   )
 
   it('shows a video that has its frame but never reported it', async () => {
-    await stalledVideo(2)
+    const { frame } = await loadingVideo()
+    Object.defineProperty(frame, 'readyState', { value: 2 })
+
+    await vi.advanceTimersByTimeAsync(8000)
 
     expect(videoFrame('clip.mp4')).not.toBeNull()
     expect(loadingMark('clip.mp4')).toBeNull()
   })
 
-  it('keeps the picture of a video that scrolls away and comes back', async () => {
-    const { bringIntoView, scrollAway } = await stalledVideo(0)
+  it('keeps waiting for a video that is slow but still making progress', async () => {
+    const { frame } = await loadingVideo()
+
+    await vi.advanceTimersByTimeAsync(6000)
+    await fireEvent.progress(frame)
+    await vi.advanceTimersByTimeAsync(6000)
+
+    expect(videoFrame('clip.mp4')).not.toBeNull()
+    expect(loadingMark('clip.mp4')).not.toBeNull()
+  })
+
+  it('tries a stalled video again when it comes back into view', async () => {
+    const { bringIntoView, scrollAway } = await loadingVideo()
+    await vi.advanceTimersByTimeAsync(8000)
 
     scrollAway('clip.mp4')
     bringIntoView('clip.mp4')
-    await vi.advanceTimersByTimeAsync(8000)
 
     expect(
-      within(filmstripThumb('clip.mp4')).getByTestId(
-        'asset-details-thumb-image'
+      await within(filmstripThumb('clip.mp4')).findByTestId(
+        'asset-details-thumb-video'
       )
     ).toBeInTheDocument()
   })
@@ -550,17 +538,22 @@ describe('AssetDetailsModal', () => {
     ).toHaveAttribute('src', '/thumb/clip.mp4')
   })
 
-  it('unloads the videos seen longest ago once many have scrolled past', async () => {
+  it('unloads and releases the videos seen longest ago once many have scrolled past', async () => {
     const { bringIntoView, scrollAway } = watchNearView()
     const names = Array.from({ length: 50 }, (_, at) => `clip-${at}.mp4`)
     await renderModal(image, [image, ...names.map((name) => asset(name))])
 
-    bringIntoView(...names)
+    bringIntoView(names[0])
+    const first = await within(filmstripThumb('clip-0.mp4')).findByTestId(
+      'asset-details-thumb-video'
+    )
+    bringIntoView(...names.slice(1))
     scrollAway(...names.slice(0, 40))
     await within(filmstripThumb('clip-49.mp4')).findByTestId(
       'asset-details-thumb-video'
     )
 
+    expect(first).not.toHaveAttribute('src')
     expect(videoFrame('clip-0.mp4')).toBeNull()
     expect(videoFrame('clip-1.mp4')).toBeNull()
     expect(videoFrame('clip-2.mp4')).not.toBeNull()
