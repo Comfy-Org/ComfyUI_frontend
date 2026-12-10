@@ -248,17 +248,13 @@ function probeImageExposure(
 ) {
   const document = image.ownerDocument
   const paintedCovers = findPaintedCovers(image, entry.intersectionRect)
-  if (
-    !paintedCovers.length &&
-    !image.closest('.lg-node.pointer-events-none') &&
-    !document.querySelector('[data-node-drag-preview]')
-  )
+  if (!paintedCovers.length && !image.closest('.lg-node.pointer-events-none'))
     return hasExposedSample(image, entry)
 
   if (!exposureProbeStyles) {
     exposureProbeStyles = new CSSStyleSheet()
     exposureProbeStyles.replaceSync(
-      `.lg-node.pointer-events-none, [data-node-drag-preview] { pointer-events: auto }
+      `.lg-node.pointer-events-none { pointer-events: auto }
       [${coverProbeAttribute}] { pointer-events: auto !important }`
     )
   }
