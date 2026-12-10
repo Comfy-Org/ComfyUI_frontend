@@ -2856,13 +2856,15 @@ export class LGraph
       return false
     }
 
-    const payload = isOwnedPayload(data)
-      ? data
-      : ownPayload(cloneConfiguredGraphData(data))
+    const payload = data
     return withGraphIntentSource('load', () => {
       beginNamedValuesShadowDiffLoad()
       try {
-        const data = normalizeConfiguredTopology(payload)
+        const data = normalizeConfiguredTopology(
+          isOwnedPayload(payload)
+            ? payload
+            : ownPayload(cloneConfiguredGraphData(payload))
+        )
         if (options.clearGraph) this.clear(viewOptions)
         else detachGraphLayouts([this])
 
