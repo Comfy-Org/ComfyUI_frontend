@@ -3866,6 +3866,11 @@ describe('ComfyApp', () => {
         const post = queueThrough(graph)
         useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
           true
+        const trackExecutionOutcome = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackExecutionOutcome })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
 
         await expect(app.queuePrompt(0)).resolves.toBe(false)
 
@@ -3874,6 +3879,14 @@ describe('ComfyApp', () => {
           [String(node.id)]: hookFailure('PresetText|pysssss', thrown.message)
         })
         expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+        expect(useToast().toasts).toEqual([])
+        expect(reportError).toHaveBeenCalledWith(
+          thrown,
+          expect.objectContaining({ errorType: 'error_building_prompt' })
+        )
+        expect(trackExecutionOutcome).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ failureReason: 'prompt_build_failed' })
+        )
         await nextTick()
         expect(node.has_errors).toBe(true)
       })
