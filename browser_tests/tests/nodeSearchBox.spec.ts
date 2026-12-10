@@ -5,6 +5,7 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import {
   expectRegionScreenshot,
@@ -89,20 +90,18 @@ test.describe('Node search box', { tag: '@node' }, () => {
   test('A left click right after a canvas menu choice does not open search', async ({
     comfyPage
   }) => {
-    const emptyCanvas = { x: 1150, y: 120 }
-
     await test.step('Right-click the canvas, choose Paste, then click the same spot', async () => {
-      await comfyPage.page.mouse.click(emptyCanvas.x, emptyCanvas.y, {
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
         button: 'right'
       })
       await comfyPage.contextMenu.clickLitegraphMenuItem('Paste')
-      await comfyPage.page.mouse.click(emptyCanvas.x, emptyCanvas.y)
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace)
       await comfyPage.nextFrame()
       await expect(comfyPage.searchBox.input).toHaveCount(0)
     })
 
-    await test.step('Double-click the same spot to open search', async () => {
-      await comfyPage.page.mouse.dblclick(emptyCanvas.x, emptyCanvas.y)
+    await test.step('Double-click elsewhere on the canvas to open search', async () => {
+      await comfyPage.canvasOps.doubleClick()
       await expect(comfyPage.searchBox.input).toHaveCount(1)
     })
   })
