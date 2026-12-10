@@ -151,7 +151,7 @@ Criteria the acceptance review marked SKIP (not important), DON’T CARE (the di
 - **settle capped** (listed with Could not compare): the survey waits up to 5 s for the requests a node starts when it is placed, and a request was still open, so the measurement may have raced it. The row names the open URLs, and a known breakage on that node counts as not measured rather than fixed. The node stays in the usage share.
 - **By design**: a difference accepted as intended; not counted as a problem.
 
-Each node in `layout/data/<pack>.json` records `elapsedMs` for each renderer: the milliseconds spent creating, settling, measuring and probing it. Create and settle add up every placement, the probes' included, so they overlap probes.
+Each node in `layout/data/<pack>.json` records `elapsedMs` for each renderer: the milliseconds spent creating, settling, measuring and probing it. Create and settle add up every placement, the probes' included, so they overlap probes. The same timings are appended to `layout/timing/<pack>.jsonl` as each node is surveyed, one line per node and renderer, so a pack that hits the test timeout still leaves them.
 
 Each flag is a measurement against Litegraph:
 

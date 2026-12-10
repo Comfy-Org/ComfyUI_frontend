@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import packData from '@e2e/fixtures/data/nodes2AcceptancePacks.json' with { type: 'json' }
 import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
@@ -8,8 +10,10 @@ import {
   probeNode,
   probeTargets,
   surveyRenderer,
+  surveyTimingFile,
   writeLayoutData
 } from '@e2e/fixtures/helpers/nodes2LayoutSurvey'
+import type { SurveyTiming } from '@e2e/fixtures/helpers/nodes2LayoutSurvey'
 import {
   SURVEY_WIDGET,
   failSurveyWidgetRedraw,
@@ -110,6 +114,16 @@ test.describe(
       })
       expect(passes[0].measure.errors).toContain('Survey probe click error')
       expect(passes[0].measure.elapsedMs?.probes).toBeGreaterThan(0)
+      const timings = fs
+        .readFileSync(surveyTimingFile('probe'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line): SurveyTiming => JSON.parse(line))
+      expect(timings).toContainEqual({
+        type: 'Note',
+        renderer: 'nodes2',
+        elapsedMs: passes[0].measure.elapsedMs
+      })
     })
 
     test('records offscreen probe points as unavailable instead of clicking', async ({
