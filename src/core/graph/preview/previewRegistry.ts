@@ -37,6 +37,7 @@ function imageFilter(
     const params = Object.fromEntries(
       paramNames.map((name) => [name, widget(name)])
     )
+    if (Object.values(params).includes(undefined)) return undefined
     return { kind: 'filter', filter, source, params }
   }
 }
@@ -72,16 +73,16 @@ function rgbInt({ widget }: PreviewContext): PreviewValue | undefined {
     : undefined
 }
 
+const blurred = imageFilter('blur', ['blur_radius', 'sigma'])
+const sharpened = imageFilter('sharpen', ['sharpen_radius', 'sigma', 'alpha'])
+
 const previewFunctions: ReadonlyMap<
   string,
   Readonly<Record<string, PreviewFunction>>
 > = new Map<string, Readonly<Record<string, PreviewFunction>>>([
   ['ImageInvert', { IMAGE: imageFilter('invert', []) }],
-  ['ImageBlur', { IMAGE: imageFilter('blur', ['blur_radius', 'sigma']) }],
-  [
-    'ImageSharpen',
-    { IMAGE: imageFilter('sharpen', ['sharpen_radius', 'sigma', 'alpha']) }
-  ],
+  ['ImageBlur', { IMAGE: blurred, blurred }],
+  ['ImageSharpen', { IMAGE: sharpened, sharpened }],
   ['ImageQuantize', { IMAGE: imageFilter('quantize', ['colors', 'dither']) }],
   ['ImageAddNoise', { IMAGE: imageFilter('noise', ['seed', 'strength']) }],
   ['ImageFlip', { IMAGE: imageFilter('flip', ['flip_method']) }],

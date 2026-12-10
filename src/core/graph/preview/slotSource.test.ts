@@ -324,11 +324,11 @@ function imageUrlsOf(preview: PreviewValue | undefined) {
 }
 
 describe('outputPreview', () => {
-  function filterChain(filterType: string) {
+  function filterChain(filterType: string, outputName = 'IMAGE') {
     const graph = createTestRootGraph()
     const source = addImageSource(graph)
     const filter = addImageConsumer(graph, filterType)
-    filter.addOutput('IMAGE', 'IMAGE')
+    filter.addOutput(outputName, 'IMAGE')
     const consumer = addImageConsumer(graph)
     source.connect(0, filter, 0)
     filter.connect(0, consumer, 0)
@@ -362,6 +362,81 @@ describe('outputPreview', () => {
       params: {},
       source: { kind: 'image', urls: ['/view?filename=cat.png'] }
     })
+  })
+
+  function registerNumberWidgets(
+    graph: LGraph,
+    node: LGraphNode,
+    values: Readonly<Record<string, number>>
+  ) {
+    Object.entries(values).forEach(([name, value]) =>
+      useWidgetValueStore().registerWidget(widgetId(graph.id, node.id, name), {
+        type: 'number',
+        value,
+        options: {}
+      })
+    )
+  }
+
+  const blurParams = { blur_radius: 3, sigma: 1.5 }
+  const sharpenParams = { sharpen_radius: 2, sigma: 0.5, alpha: 0.7 }
+
+  it.for([
+    ['ImageBlur', 'IMAGE', 'blur', blurParams],
+    ['ImageBlur', 'blurred', 'blur', blurParams],
+    ['ImageSharpen', 'IMAGE', 'sharpen', sharpenParams],
+    ['ImageSharpen', 'sharpened', 'sharpen', sharpenParams]
+  ] as const)(
+    'derives %s through its %s output',
+    ([filterType, outputName, filter, params]) => {
+      const {
+        graph,
+        source,
+        filter: node,
+        consumer
+      } = filterChain(filterType, outputName)
+      stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
+      registerNumberWidgets(graph, node, params)
+
+      const output = sourceOf(imageInput(consumer))
+
+      expect(output && outputPreview(output)).toEqual({
+        kind: 'filter',
+        filter,
+        params,
+        source: { kind: 'image', urls: ['/view?filename=cat.png'] }
+      })
+    }
+  )
+
+  it('crops to the region a linked Primitive Bounding Box provides', () => {
+    const { graph, source, filter } = filterChain('ImageCropV2')
+    stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
+    useWidgetValueStore().registerWidget(
+      widgetId(graph.id, filter.id, 'crop_region'),
+      {
+        type: 'imagecrop',
+        value: { x: 0, y: 0, width: 120, height: 80 },
+        options: {}
+      }
+    )
+    const regionInput = filter.addInput('crop_region', 'BOUNDING_BOX')
+    regionInput.widget = { name: 'crop_region' }
+    const box = new LGraphNode('PrimitiveBoundingBox')
+    box.type = 'PrimitiveBoundingBox'
+    box.addOutput('BOUNDING_BOX', 'BOUNDING_BOX')
+    graph.add(box)
+    registerNumberWidgets(graph, box, { x: 5, y: 6, width: 50, height: 40 })
+
+    expect(
+      outputPreview({ node: filter, hosts: [], name: 'IMAGE' })
+    ).toMatchObject({ params: { width: 120, height: 80 } })
+
+    box.connect(0, filter, 1)
+
+    expect(
+      outputPreview({ node: filter, hosts: [], name: 'IMAGE' })
+    ).toMatchObject({ params: { x: 5, y: 6, width: 50, height: 40 } })
   })
 
   it('derives through two chained hosts of one subgraph definition', () => {

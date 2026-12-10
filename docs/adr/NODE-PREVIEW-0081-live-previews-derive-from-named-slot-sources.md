@@ -271,6 +271,9 @@ with a video recipe kind.
   locator-keyed outputs, so after a restore both hosts show whichever image
   last ran. Live sampler previews and widget values stay keyed by definition
   and by root graph and node.
+- Registrations are keyed by output name, so a backend that renames an output,
+  as Blur and Sharpen did with `blurred` and `sharpened`, needs the new name
+  registered beside the old one.
 - `isVirtualNode`, `resolveVirtualOutput`, subgraph structure, and node lookup
   by id are class state. A change to them alone does not recompute a cached
   slot.
