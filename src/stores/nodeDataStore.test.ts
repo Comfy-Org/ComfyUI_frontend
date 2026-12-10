@@ -246,11 +246,10 @@ describe('nodeDataStore registration via LGraph', () => {
     ])
 
     lgraphNode.inputs = [...lgraphNode.inputs].reverse()
-    expect(state?.inputs.map((i) => i.name)).toEqual([
-      'third',
-      'second',
-      'first'
-    ])
+    expect(
+      state?.inputs.map((i) => i.name),
+      'a pure permutation rules out index-based keying'
+    ).toEqual(['third', 'second', 'first'])
 
     lgraphNode.removeInput(1)
     expect(state?.inputs.map((i) => i.name)).toEqual(['third', 'first'])

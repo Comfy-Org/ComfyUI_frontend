@@ -1,8 +1,10 @@
 import { isCloud } from '@/platform/distribution/types'
 
+const MENU_SEPARATOR = [[], []]
+
 export const CORE_MENU_COMMANDS = [
   [[], ['Comfy.NewBlankWorkflow']],
-  [[], []],
+  MENU_SEPARATOR,
   [['File'], ['Comfy.OpenWorkflow']],
   [
     ['File'],

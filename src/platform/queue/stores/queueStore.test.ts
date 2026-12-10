@@ -365,12 +365,18 @@ describe('useQueueStore', () => {
       void store.update()
       void store.update()
 
-      expect(api.getQueue).toHaveBeenCalledTimes(1)
+      expect(
+        api.getQueue,
+        'calls made while a request is in flight fire no request of their own'
+      ).toHaveBeenCalledTimes(1)
 
       resolveQueue({ Running: [], Pending: [] })
       await first
 
-      expect(api.getQueue).toHaveBeenCalledTimes(2)
+      expect(
+        api.getQueue,
+        'the coalesced calls produce one trailing re-fetch'
+      ).toHaveBeenCalledTimes(2)
     })
 
     it('should apply every response (no starvation)', async () => {
@@ -429,7 +435,9 @@ describe('useQueueStore', () => {
       resolveQueue({ Running: [], Pending: [] })
       await first
 
-      expect(store.isLoading).toBe(true)
+      expect(store.isLoading, 'loading again for the trailing re-fetch').toBe(
+        true
+      )
 
       resolveQueue({ Running: [], Pending: [] })
       await new Promise((r) => setTimeout(r, 0))
@@ -704,7 +712,10 @@ describe('useQueueStore', () => {
       await store.update()
 
       expect(store.historyTasks[0]).toBe(initialTask)
-      expect(store.historyTasks).toBe(initialHistoryTasks)
+      expect(
+        store.historyTasks,
+        'an unchanged history keeps its array identity'
+      ).toBe(initialHistoryTasks)
     })
   })
 
@@ -1062,7 +1073,10 @@ describe('useQueueStore', () => {
       expect(store.pendingTasks).toHaveLength(1)
       expect(store.pendingTasks[0].jobId).toBe('new-job')
 
-      expect(api.getQueue).toHaveBeenCalledTimes(2)
+      expect(
+        api.getQueue,
+        'the coalesced call produces one trailing re-fetch'
+      ).toHaveBeenCalledTimes(2)
     })
 
     it('should clear isLoading after in-flight request completes', async () => {
@@ -1084,7 +1098,9 @@ describe('useQueueStore', () => {
       resolveQueue({ Running: [], Pending: [] })
       await firstUpdate
 
-      expect(store.isLoading).toBe(true)
+      expect(store.isLoading, 'loading again for the trailing re-fetch').toBe(
+        true
+      )
 
       resolveQueue({ Running: [], Pending: [] })
       await new Promise((r) => setTimeout(r, 0))

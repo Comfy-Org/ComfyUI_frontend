@@ -285,8 +285,9 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
     it('should not return stale cached array after background batch completes', async () => {
       const store = useAssetsStore()
       const nodeType = 'LoraLoader'
+      const modelBatchSize = 500
 
-      const firstBatch = Array.from({ length: 500 }, (_, i) =>
+      const firstBatch = Array.from({ length: modelBatchSize }, (_, i) =>
         createMockAsset(`first-${i}`)
       )
       const secondBatch = [createMockAsset('new-asset')]

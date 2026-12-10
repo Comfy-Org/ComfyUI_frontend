@@ -25,8 +25,14 @@ describe('secret provider registry', () => {
   it('exposes per-provider help keys for the BYOK providers', () => {
     expect(getProviderHelpKey('runway')).toBe('secrets.providerHelp.runway')
     expect(getProviderHelpKey('gemini')).toBe('secrets.providerHelp.gemini')
-    expect(getProviderHelpKey('huggingface')).toBeUndefined()
-    expect(getProviderHelpKey('civitai')).toBeUndefined()
+    expect(
+      getProviderHelpKey('huggingface'),
+      'model-download providers reuse the generic hint'
+    ).toBeUndefined()
+    expect(
+      getProviderHelpKey('civitai'),
+      'model-download providers reuse the generic hint'
+    ).toBeUndefined()
   })
 
   it('falls back to the raw id with no logo/help for unknown providers', () => {

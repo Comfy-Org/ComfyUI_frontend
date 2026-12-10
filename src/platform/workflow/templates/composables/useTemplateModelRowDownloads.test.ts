@@ -262,7 +262,10 @@ describe('useTemplateModelRowDownloads', () => {
       progress: 0.75,
       status: 'paused'
     })
-    expect(downloads.stateFor(active)).toEqual({
+    expect(
+      downloads.stateFor(active),
+      "without byte counters the host's own progress figure is used"
+    ).toEqual({
       status: 'downloading',
       attempt: 1,
       activity: 'paused',
@@ -538,7 +541,10 @@ describe('useTemplateModelRowDownloads', () => {
     downloads.request(replacement)
     emitDesktop(tick(replacement, 'job-second'))
 
-    expect(downloads.stateFor(replacement)).toMatchObject({
+    expect(
+      downloads.stateFor(replacement),
+      'rows are keyed by filename, so the replacement URL takes over the row'
+    ).toMatchObject({
       status: 'downloading',
       attempt: 1
     })
@@ -574,7 +580,10 @@ describe('useTemplateModelRowDownloads', () => {
     emitDesktop(tick('job-2', 'downloading'))
 
     emitDesktop(tick('job-1', 'cancelled'))
-    expect(downloads.stateFor(request)).toMatchObject({
+    expect(
+      downloads.stateFor(request),
+      'the stale event carries the current attempt, so only its job id rejects it'
+    ).toMatchObject({
       status: 'downloading',
       attempt: 2
     })
@@ -737,6 +746,9 @@ describe('useTemplateModelRowDownloads', () => {
     downloads.dispose()
 
     expect(stopDesktop).toHaveBeenCalledOnce()
-    expect(stopLegacy).toHaveBeenCalledOnce()
+    expect(
+      stopLegacy,
+      'the legacy observer exists only after a legacy dispatch subscribed it'
+    ).toHaveBeenCalledOnce()
   })
 })

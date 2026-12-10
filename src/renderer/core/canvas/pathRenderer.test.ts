@@ -128,7 +128,10 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      expect(ctx.stroke).toHaveBeenCalledTimes(2)
+      expect(
+        ctx.stroke,
+        'one stroke for the border, one for the line'
+      ).toHaveBeenCalledTimes(2)
     })
 
     it('skips border in lowQuality mode', () => {
@@ -145,7 +148,7 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      expect(ctx.stroke).toHaveBeenCalledTimes(1)
+      expect(ctx.stroke, 'only the line stroke').toHaveBeenCalledTimes(1)
     })
   })
 
@@ -226,7 +229,10 @@ describe('CanvasPathRenderer', () => {
       const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
       expect(path.moveTo).toHaveBeenCalled()
-      expect(lineToCalls).toHaveLength(3)
+      expect(
+        lineToCalls,
+        'linear mode draws start, innerA, innerB, end'
+      ).toHaveLength(3)
       expect(lineToCalls[0]).toEqual([15, 0])
       expect(lineToCalls[1]).toEqual([185, 100])
       expect(lineToCalls[2]).toEqual([200, 100])
@@ -285,7 +291,10 @@ describe('CanvasPathRenderer', () => {
       const path = renderer.drawLink(ctx, link, context)
       const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
-      expect(lineToCalls).toHaveLength(5)
+      expect(
+        lineToCalls,
+        'straight mode draws innerA, (midX, innerA.y), (midX, innerB.y), innerB, end'
+      ).toHaveLength(5)
 
       expect(lineToCalls[0]).toEqual([10, 0])
       expect(lineToCalls[1]).toEqual([100, 0])
@@ -390,7 +399,7 @@ describe('CanvasPathRenderer', () => {
       const path = renderer.drawLink(ctx, link, context)
       const [cp1x, , cp2x] = vi.mocked(path.bezierCurveTo).mock.calls[0]
 
-      expect(cp1x).toBe(30)
+      expect(cp1x, 'controlDist is max(30, dist * 0.25)').toBe(30)
       expect(cp2x).toBe(-20)
     })
   })
@@ -480,7 +489,10 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      expect(link.centerPos).toEqual({ x: 100, y: 50 })
+      expect(
+        link.centerPos,
+        'the center is the midpoint of innerA and innerB'
+      ).toEqual({ x: 100, y: 50 })
     })
 
     it('calculates straight center with l=10 offsets', () => {
@@ -497,7 +509,10 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      expect(link.centerPos).toEqual({ x: 100, y: 50 })
+      expect(
+        link.centerPos,
+        'the center is the midpoint of innerA and innerB'
+      ).toEqual({ x: 100, y: 50 })
     })
 
     it('calculates straight center angle = 0 when y diff < 4', () => {
@@ -593,7 +608,7 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      expect(ctx.fill).toHaveBeenCalledTimes(2)
+      expect(ctx.fill, 'one fill per arrow').toHaveBeenCalledTimes(2)
       expect(ctx.translate).toHaveBeenCalledTimes(2)
       expect(ctx.rotate).toHaveBeenCalledTimes(2)
     })
@@ -742,8 +757,8 @@ describe('CanvasPathRenderer', () => {
 
       renderer.drawLink(ctx, link, context)
 
-      expect(ctx.arc).toHaveBeenCalledTimes(5)
-      expect(ctx.fill).toHaveBeenCalledTimes(5)
+      expect(ctx.arc, 'flow draws one arc per circle').toHaveBeenCalledTimes(5)
+      expect(ctx.fill, 'each flow circle is filled').toHaveBeenCalledTimes(5)
     })
 
     it('does not animate when flow is false', () => {
@@ -803,7 +818,10 @@ describe('CanvasPathRenderer', () => {
         context
       )
 
-      expect(path.moveTo).toHaveBeenCalledWith(0, 0)
+      expect(
+        path.moveTo,
+        'from an input, the drag point becomes the start'
+      ).toHaveBeenCalledWith(0, 0)
     })
 
     it('uses custom dragDirection when provided', () => {

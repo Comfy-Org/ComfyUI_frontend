@@ -12,6 +12,10 @@ export function searchRankBoost(searchRank: number | undefined): number {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+function signedUnitToUnitInterval(value: number): number {
+  return (value + 1) / 2
+}
 const NEUTRAL_FRESHNESS = 0.5
 
 export function templateFreshness(
@@ -31,7 +35,9 @@ export function recommendedScore(
   now: number
 ): number {
   const usage = largestUsage ? (template.usage ?? 0) / largestUsage : 0
-  const curation = (searchRankBoost(template.searchRank) + 1) / 2
+  const curation = signedUnitToUnitInterval(
+    searchRankBoost(template.searchRank)
+  )
   const freshness = templateFreshness(template.date, now)
   return usage * 0.5 + curation * 0.3 + freshness * 0.2
 }

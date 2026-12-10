@@ -76,7 +76,10 @@ describe('resolveTemplateInputAssets', () => {
         })
       )
       await vi.advanceTimersByTimeAsync(10_000)
-      await expect(pending).resolves.toEqual([])
+      await expect(
+        pending,
+        'detail waits on this before it opens, so a silent bridge must not hold it shut'
+      ).resolves.toEqual([])
     } finally {
       vi.useRealTimers()
     }

@@ -240,7 +240,10 @@ describe('GroupNodeConfig.processInputSlots', () => {
       {}
     )
 
-    expect(inputMap).toEqual({})
+    expect(
+      inputMap,
+      'an internally linked input is not exposed as a group input'
+    ).toEqual({})
   })
 })
 
@@ -310,7 +313,10 @@ describe('GroupNodeConfig.processConvertedWidgets', () => {
       {}
     )
 
-    expect(inputMap).toEqual({})
+    expect(
+      inputMap,
+      'an internally linked input is not exposed as a group input'
+    ).toEqual({})
   })
 })
 
@@ -651,7 +657,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
     })
   }
 
-  const REAL_NODE_DEFS: Record<string, ComfyNodeDef> = {
+  const V1_3_3_FIXTURE_INNER_NODE_DEFS: Record<string, ComfyNodeDef> = {
     EmptyLatentImage: nodeDef({
       name: 'EmptyLatentImage',
       input: {
@@ -724,8 +730,11 @@ describe('GroupNodeHandler.convertToNodes', () => {
     vi.mocked(app.registerNodeDef).mockImplementation(async (id, def) => {
       await useLitegraphService().registerNodeDef(id, def)
     })
-    await groupNodeExtension.addCustomNodeDefs?.(REAL_NODE_DEFS, app)
-    for (const [name, def] of Object.entries(REAL_NODE_DEFS)) {
+    await groupNodeExtension.addCustomNodeDefs?.(
+      V1_3_3_FIXTURE_INNER_NODE_DEFS,
+      app
+    )
+    for (const [name, def] of Object.entries(V1_3_3_FIXTURE_INNER_NODE_DEFS)) {
       await useLitegraphService().registerNodeDef(name, def)
     }
   }

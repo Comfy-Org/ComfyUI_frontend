@@ -167,7 +167,10 @@ describe('useCurveEditor', () => {
       )
       expect(path.startsWith('M0,1')).toBe(true)
       expect(path.endsWith('L1,0')).toBe(true)
-      expect(path.split('L')).toHaveLength(129)
+      expect(
+        path.split('L'),
+        '129 sample points make one M and 128 L commands'
+      ).toHaveLength(129)
     })
 
     it('recomputes the path reactively when points change', () => {

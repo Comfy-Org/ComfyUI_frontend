@@ -661,27 +661,28 @@ describe('LGraphNode', () => {
       inputs: [{ name: 'audio', widget: { name: 'audio' } }],
       isInputConnected: vi.fn(() => isAudioLinked.value)
     }
-    const fakeRootGraph: Record<string, unknown> = {
-      id: 'graph-test',
+    const rootGraphId = 'graph-test'
+    const rootGraphForWidgetIds: Record<string, unknown> = {
+      id: rootGraphId,
       getNodeById: () => mockData.mockLgraphNode,
       subgraphs: new Map()
     }
-    fakeRootGraph.rootGraph = fakeRootGraph
-    useCanvasStore().currentGraph = fromAny(fakeRootGraph)
+    rootGraphForWidgetIds.rootGraph = rootGraphForWidgetIds
+    useCanvasStore().currentGraph = fromAny(rootGraphForWidgetIds)
     const widgetValueStore = useWidgetValueStore()
     widgetValueStore.registerWidget(
-      widgetId('graph-test', mockNodeData.id, 'audio'),
+      widgetId(rootGraphId, mockNodeData.id, 'audio'),
       { type: 'combo', value: '', options: {} }
     )
     widgetValueStore.registerWidget(
-      widgetId('graph-test', mockNodeData.id, 'audioUI'),
+      widgetId(rootGraphId, mockNodeData.id, 'audioUI'),
       { type: 'audioUI', value: '', options: {} }
     )
 
     renderLGraphNode({
       nodeData: {
         ...mockNodeData,
-        graphId: 'graph-test',
+        graphId: rootGraphId,
         type: 'LoadAudio'
       }
     })

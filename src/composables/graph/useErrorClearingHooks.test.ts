@@ -1835,7 +1835,10 @@ describe('realtime verification staleness guards', () => {
     resolveVerify!()
     await new Promise((r) => setTimeout(r, 0))
 
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    expect(
+      useMissingModelStore().missingModelCandidates,
+      'a late verification from workflow A must not leak into workflow B, which can reuse its node ids'
+    ).toBeNull()
   })
 })
 
@@ -1872,7 +1875,10 @@ describe('scan skips interior of bypassed subgraph containers', () => {
     subgraph.events.dispatch('node:added', { node: interiorNode })
     await new Promise((r) => setTimeout(r, 0))
 
-    expect(useMissingModelStore().missingModelCandidates).toBeNull()
+    expect(
+      useMissingModelStore().missingModelCandidates,
+      'the scanner reports a missing model, so only the bypassed-ancestor guard keeps it out'
+    ).toBeNull()
   })
 
   it('scans nested subgraph containers during parent subgraph replay scan', async () => {

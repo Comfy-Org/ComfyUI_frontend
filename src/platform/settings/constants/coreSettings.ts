@@ -124,7 +124,8 @@ export const CORE_SETTINGS: SettingParams[] = [
     name: 'Sidebar size',
     type: 'combo',
     options: ['normal', 'small'],
-    defaultValue: () => (window.innerWidth < 1536 ? 'small' : 'normal')
+    defaultValue: () =>
+      window.innerWidth < breakpointsTailwind['2xl'] ? 'small' : 'normal'
   },
   {
     id: 'Comfy.Sidebar.UnifiedWidth',

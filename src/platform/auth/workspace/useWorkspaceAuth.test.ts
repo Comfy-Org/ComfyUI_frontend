@@ -1532,7 +1532,10 @@ describe('useWorkspaceAuthStore', () => {
       await vi.advanceTimersByTimeAsync(4500)
       await refreshPromise
 
-      expect(fetch).toHaveBeenCalledTimes(5)
+      expect(
+        fetch,
+        'one switchWorkspace plus four refresh attempts, without reaching the proactive refresh timer'
+      ).toHaveBeenCalledTimes(5)
       expect(
         vi
           .mocked(console.warn)
@@ -1568,7 +1571,10 @@ describe('useWorkspaceAuthStore', () => {
       )
 
       await vi.advanceTimersByTimeAsync(8499)
-      expect(fetch).toHaveBeenCalledTimes(5)
+      expect(
+        fetch,
+        'the scheduled retry waits 8000ms plus 500ms of jitter'
+      ).toHaveBeenCalledTimes(5)
 
       await vi.advanceTimersByTimeAsync(1)
       expect(fetch).toHaveBeenCalledTimes(6)
@@ -1635,7 +1641,10 @@ describe('useWorkspaceAuthStore', () => {
 
       await store.refreshToken()
 
-      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(
+        fetch,
+        'a permanent error gets exactly one refresh attempt, no retries'
+      ).toHaveBeenCalledTimes(2)
       expect(currentWorkspace.value).toBeNull()
     })
 
@@ -2547,8 +2556,14 @@ describe('useWorkspaceAuthStore', () => {
 
       const result = await store.remintUnifiedOnce('unified-token-1')
 
-      expect(fetch).toHaveBeenCalledTimes(2)
-      expect(result).toBeNull()
+      expect(
+        fetch,
+        'the re-mint primitive does not retry'
+      ).toHaveBeenCalledTimes(2)
+      expect(
+        result,
+        'a permanent failure resolves to null so the caller surfaces its 401'
+      ).toBeNull()
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
@@ -2657,7 +2672,10 @@ describe('useWorkspaceAuthStore', () => {
         'unified-token-2'
       )
 
-      expect(await store.remintUnifiedOnce('unified-token-1')).toBeNull()
+      expect(
+        await store.remintUnifiedOnce('unified-token-1'),
+        "the re-mint pruned token-1's stale context, so a late 401 replay fails closed"
+      ).toBeNull()
     })
 
     it('ignores a stale unified mint failure after account state is cleared', async () => {
@@ -3364,7 +3382,10 @@ describe('useWorkspaceAuthStore', () => {
 
       const fetchCallsAfterSwitch = vi.mocked(fetch).mock.calls.length
       await vi.advanceTimersByTimeAsync(5000)
-      expect(fetch).toHaveBeenCalledTimes(fetchCallsAfterSwitch)
+      expect(
+        fetch,
+        "no stale-refresh backoff retry is pending; the next mint is workspace-b's own schedule"
+      ).toHaveBeenCalledTimes(fetchCallsAfterSwitch)
     })
 
     it('surfaces an error toast and resolves false when the login mint hits a permanent auth error', async () => {

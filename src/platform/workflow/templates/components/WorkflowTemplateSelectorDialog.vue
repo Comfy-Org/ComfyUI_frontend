@@ -774,9 +774,11 @@ const applySearchQuery = async (query: string) => {
   searchQuery.value = query
 }
 
-watch(searchQuery, (value) => {
+function syncSearchInputAfterExternalReset(value: string) {
   if (value !== searchInput.value) searchInput.value = value
-})
+}
+
+watch(searchQuery, syncSearchInputAfterExternalReset)
 
 const askAgentPort = useAskAgentPort()
 const canAskAgentAboutSearch = computed(

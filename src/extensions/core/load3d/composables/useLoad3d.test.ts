@@ -2085,7 +2085,10 @@ describe('useLoad3d', () => {
       expect(composable.modelConfig.value.gizmo!.scale).toEqual(
         fitTransform.scale
       )
-      expect(composable.modelConfig.value.gizmo!.rotation).toEqual({
+      expect(
+        composable.modelConfig.value.gizmo!.rotation,
+        'rotation is owned by upDirection, so fit must not overwrite it'
+      ).toEqual({
         x: 0,
         y: 0,
         z: 0
@@ -2106,7 +2109,10 @@ describe('useLoad3d', () => {
 
       expect(() => composable.handleFitToViewer()).not.toThrow()
       expect(mockLoad3d.fitToViewer).toHaveBeenCalledOnce()
-      expect(mockLoad3d.getGizmoTransform).not.toHaveBeenCalled()
+      expect(
+        mockLoad3d.getGizmoTransform,
+        'without a gizmo slot there is nothing to persist, so the transform is never read'
+      ).not.toHaveBeenCalled()
     })
   })
 

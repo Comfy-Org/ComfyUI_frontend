@@ -111,7 +111,10 @@ describe('useWorkflowThumbnail', () => {
     expect(getThumbnail(newKey)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    expect(
+      URL.revokeObjectURL,
+      'a rename moves the thumbnail URL instead of revoking it'
+    ).not.toHaveBeenCalled()
   })
 
   it('should properly revoke old URL when storing thumbnail over existing one', async () => {
@@ -203,7 +206,10 @@ describe('useWorkflowThumbnail', () => {
     expect(getThumbnail(secondRenameKey)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    expect(
+      URL.revokeObjectURL,
+      'a rename moves the thumbnail URL instead of revoking it'
+    ).not.toHaveBeenCalled()
   })
 
   it('should handle edge cases like empty keys or invalid operations', async () => {

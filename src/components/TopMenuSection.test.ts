@@ -682,7 +682,10 @@ describe('TopMenuSection', () => {
   it('shows manager red dot only for manager conflicts', async () => {
     const { container } = createWrapper()
 
-    expect(container.querySelector('span.bg-destructive')).toBeNull()
+    expect(
+      container.querySelector('span.bg-destructive'),
+      'the release red dot is on for every test in this file, yet no dot shows without a manager conflict'
+    ).toBeNull()
 
     mockData.setShowConflictRedDot(true)
     await nextTick()

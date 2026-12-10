@@ -24,10 +24,11 @@ const SWITCH_KEY = WORKSPACE_STORAGE_KEYS.DEPLOYMENT_LINK_SWITCH
 
 const COMFY_CLOUD_LINK_VALUE = 'standard'
 
-function readLinkValue(raw: unknown): string | null {
+function readSingleLinkValue(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const value = raw.trim()
-  return value && !value.includes(',') ? value : null
+  const isStashedRepeatedValue = value.includes(',')
+  return value && !isStashedRepeatedValue ? value : null
 }
 
 function linkQuery(routeQuery: LocationQueryRaw): LocationQueryRaw {
@@ -138,8 +139,8 @@ export function useDeploymentUrlLoader() {
     const switchedTo = takeSwitchTarget()
     if (!('deployment' in query)) return false
 
-    const workspaceId = readLinkValue(query.workspace)
-    const deploymentId = readLinkValue(query.deployment)
+    const workspaceId = readSingleLinkValue(query.workspace)
+    const deploymentId = readSingleLinkValue(query.deployment)
     if (!workspaceId || !deploymentId || isApiKeyLogin.value) {
       await stripParams(query, ['deployment'])
       return false

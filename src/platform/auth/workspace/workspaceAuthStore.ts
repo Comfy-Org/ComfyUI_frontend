@@ -479,20 +479,22 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     const current = unifiedSessionClient.getSnapshot().user
     if (matches(current)) return Promise.resolve(current)
     return new Promise((resolve) => {
-      const subscription = { stop: () => {} }
+      const stopHeldForSyncReplay = { stop: () => {} }
       const settle = (user: User | null) => {
         clearTimeout(ceiling)
-        subscription.stop()
+        stopHeldForSyncReplay.stop()
         resolve(user)
       }
       const ceiling = setTimeout(() => {
         console.warn('Unified identity did not settle before the ceiling')
         settle(null)
       }, UNIFIED_IDENTITY_SETTLE_TIMEOUT_MS)
-      subscription.stop = unifiedSessionClient.subscribe(({ user }) => {
-        if (matches(user)) settle(user)
-        else if ((user?.uid ?? null) !== (current?.uid ?? null)) settle(null)
-      })
+      stopHeldForSyncReplay.stop = unifiedSessionClient.subscribe(
+        ({ user }) => {
+          if (matches(user)) settle(user)
+          else if ((user?.uid ?? null) !== (current?.uid ?? null)) settle(null)
+        }
+      )
     })
   }
 

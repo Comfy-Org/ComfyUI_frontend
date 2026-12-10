@@ -294,9 +294,9 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     }
   })
 
-  const handleSeek = (progress: number) => {
+  const handleSeek = (progressPercent: number) => {
     if (load3d && animationDuration.value > 0) {
-      const time = (progress / 100) * animationDuration.value
+      const time = (progressPercent / 100) * animationDuration.value
       load3d.setAnimationTime(time)
     }
   }

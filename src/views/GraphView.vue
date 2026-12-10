@@ -405,6 +405,8 @@ const onGraphReady = () => {
       const tabCountChannel = new BroadcastChannel('comfyui-tab-count')
       const activeTabs = new Map<string, number>()
       const currentTabId = createUuidv4()
+      const heartbeatIntervalMs = 5 * 60_000
+      const staleTabAfterMs = 45_000
 
       tabCountChannel.onmessage = (event) => {
         if (
@@ -419,7 +421,7 @@ const onGraphReady = () => {
         const now = Date.now()
 
         activeTabs.forEach((lastHeartbeat, tabId) => {
-          if (now - lastHeartbeat > 45000) {
+          if (now - lastHeartbeat > staleTabAfterMs) {
             activeTabs.delete(tabId)
           }
         })
@@ -429,9 +431,9 @@ const onGraphReady = () => {
           tabId: currentTabId
         })
 
-        const tabCount = activeTabs.size + 1
-        telemetry.trackTabCount({ tab_count: tabCount })
-      }, 60000 * 5)
+        const tabCountIncludingThisTab = activeTabs.size + 1
+        telemetry.trackTabCount({ tab_count: tabCountIncludingThisTab })
+      }, heartbeatIntervalMs)
 
       tabCountChannel.postMessage({ type: 'heartbeat', tabId: currentTabId })
     }

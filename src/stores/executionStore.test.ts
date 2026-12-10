@@ -1860,7 +1860,10 @@ describe('useMissingNodesErrorStore - setMissingNodeTypes', () => {
       { type: 'NodeB' },
       { type: 'NodeB' }
     ])
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(4)
+    expect(
+      store.missingNodesError?.nodeTypes,
+      'strings dedupe by value, objects by nodeId when present and by type otherwise: GroupNode, NodeA#1, NodeA#2, NodeB'
+    ).toHaveLength(4)
   })
 
   it('stores a non-empty message string in missingNodesError', () => {
@@ -2282,9 +2285,10 @@ describe('useExecutionStore - primary running node', () => {
   })
 
   it('names the node that started last while a lazy switch waits on it', () => {
-    fireProgressState({ '5': runningNode('5', 0, 1) })
+    const switchStillRunningOnLazyInput = runningNode('5', 0, 1)
+    fireProgressState({ '5': switchStillRunningOnLazyInput })
     fireProgressState({
-      '5': runningNode('5', 0, 1),
+      '5': switchStillRunningOnLazyInput,
       '12': runningNode('12', 3, 20)
     })
 

@@ -766,11 +766,17 @@ describe('useDeploymentPickStore', () => {
     expect(store.defaultDeployment?.release_version).toBe(2)
 
     await expect(store.followWorkspace()).resolves.toBeNull()
-    expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
+    expect(
+      mockWorkspaceApi.clearDeployment,
+      'already following the default leaves nothing to drop'
+    ).not.toHaveBeenCalled()
 
     mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
     await expect(store.pick(null)).resolves.toBeNull()
-    expect(mockWorkspaceApi.clearDeployment).toHaveBeenCalledWith('ws-1')
+    expect(
+      mockWorkspaceApi.clearDeployment,
+      'picking Comfy Cloud while following the default is an own choice, so it goes through the clear route'
+    ).toHaveBeenCalledWith('ws-1')
     expect(reload).toHaveBeenCalledOnce()
   })
 
@@ -846,7 +852,10 @@ describe('useDeploymentPickStore', () => {
     expect(store.defaultDeploymentId).toBe('dep-2')
 
     await expect(store.setDefault('dep-2')).resolves.toBeNull()
-    expect(mockWorkspaceApi.setDefaultDeployment).toHaveBeenCalledOnce()
+    expect(
+      mockWorkspaceApi.setDefaultDeployment,
+      'setting the default that is already set is a no-op'
+    ).toHaveBeenCalledOnce()
     mockWorkspaceApi.listDeployments.mockResolvedValueOnce(listing)
     mockWorkspaceApi.clearDefaultDeployment.mockResolvedValue(undefined)
     await expect(store.setDefault(null)).resolves.toBeNull()
@@ -1174,7 +1183,7 @@ describe('useDeploymentPickStore', () => {
       expect(reload).not.toHaveBeenCalled()
     })
 
-    it("hands back the server's refusal when the account is outside the rollout", async () => {
+    it("hands back the server's refusal when the account is outside the rollout, so a link explains why nothing changed while the switcher stays hidden", async () => {
       mockWorkspaceApi.listDeployments.mockRejectedValue(
         new WorkspaceApiError('not enabled for this account yet', 403)
       )
@@ -1452,7 +1461,10 @@ describe('useDeploymentPickStore', () => {
       expect(store.defaultDeploymentId).toBe('dep-1')
 
       await expect(store.pick(null)).resolves.toBeNull()
-      expect(mockWorkspaceApi.clearDeployment).not.toHaveBeenCalled()
+      expect(
+        mockWorkspaceApi.clearDeployment,
+        'a second pick cannot go out while the first is in flight'
+      ).not.toHaveBeenCalled()
 
       put.resolve()
       await picking
@@ -1678,7 +1690,10 @@ describe('useDeploymentPickStore', () => {
         expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(2)
         expect(store.defaultDeploymentId).toBe(shown)
         expect(store.state.phase).toBe('ready')
-        expect(reload).not.toHaveBeenCalled()
+        expect(
+          reload,
+          'this browser has its own pick, so the new default does not reload it'
+        ).not.toHaveBeenCalled()
       }
     )
   })
@@ -1966,7 +1981,10 @@ describe('useDeploymentPickStore', () => {
         new WorkspaceApiError('not enabled for this account yet', 403)
       )
       await first
-      expect(store.state.phase).toBe('hidden')
+      expect(
+        store.state.phase,
+        'a refusal is an answer about the account, unlike a plain failure'
+      ).toBe('hidden')
 
       newer.resolve(listing)
       await second
@@ -1985,7 +2003,10 @@ describe('useDeploymentPickStore', () => {
 
       older.reject(new Error('Network Error'))
       await first
-      expect(store.state.phase).toBe('idle')
+      expect(
+        store.state.phase,
+        'still waiting on the newer listing, not settled on the failure'
+      ).toBe('idle')
 
       newer.resolve(listing)
       await second

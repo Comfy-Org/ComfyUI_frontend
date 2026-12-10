@@ -47,7 +47,7 @@ function buildGraph() {
   return { graph, loader, encode, sampler }
 }
 
-describe('graphToPrompt API prompt stability', () => {
+describe('graphToPrompt API prompt stability (characterization: any diff is a user-visible execution change)', () => {
   it('produces an identical payload when called twice on the same graph', async () => {
     const { graph } = buildGraph()
 
@@ -56,8 +56,14 @@ describe('graphToPrompt API prompt stability', () => {
 
     expect(wire(second.output)).toEqual(wire(first.output))
     expect(wire(second.workflow)).toEqual(wire(first.workflow))
-    expect(JSON.stringify(second.output)).toBe(JSON.stringify(first.output))
-    expect(JSON.stringify(second.workflow)).toBe(JSON.stringify(first.workflow))
+    expect(
+      JSON.stringify(second.output),
+      'byte-stable: key order is part of the payload and toEqual ignores it'
+    ).toBe(JSON.stringify(first.output))
+    expect(
+      JSON.stringify(second.workflow),
+      'byte-stable: key order is part of the payload and toEqual ignores it'
+    ).toBe(JSON.stringify(first.workflow))
   })
 
   it('serializes the graph to the expected API prompt', async () => {

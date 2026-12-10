@@ -25,8 +25,8 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;')
 }
 
-const MEDIA_SRC_REGEX =
-  /(<(?:img|source|video)[^>]*\ssrc=['"])(?!(?:[/#?]|[a-z][a-z0-9+.-]*:))([^'"\s>]+)(['"])/gi
+const RELATIVE_MEDIA_SRC_REGEX =
+  /(?<openingTagThroughSrcQuote><(?:img|source|video)[^>]*\ssrc=['"])(?!(?:[/#?]|[a-z][a-z0-9+.-]*:))(?<relativePath>[^'"\s>]+)(?<closingQuote>['"])/gi
 
 const NON_REBASEABLE_HREF = /^(?:[/#?]|[a-z][a-z0-9+.-]*:)/i
 const COMFY_ORG_HOST = /(?:^|\.)comfy\.org$/
@@ -93,8 +93,8 @@ export function renderMarkdownToHtml(
 
   if (baseUrl) {
     html = html.replace(
-      MEDIA_SRC_REGEX,
-      `$1${baseUrl.replace(/\/+$/, '')}/$2$3`
+      RELATIVE_MEDIA_SRC_REGEX,
+      `$<openingTagThroughSrcQuote>${baseUrl.replace(/\/+$/, '')}/$<relativePath>$<closingQuote>`
     )
   }
 

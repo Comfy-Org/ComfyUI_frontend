@@ -115,6 +115,9 @@ describe('useTemplateInputDownloadStore', () => {
     store.updateProgress(progress('downloading', 0.5))
 
     expect(store.downloads).toEqual([])
-    expect(store.blockingFilenames).toEqual(new Set())
+    expect(
+      store.blockingFilenames,
+      'a re-added record is not completed, so completeGraphSync could never clear it and the filename would stay blocked'
+    ).toEqual(new Set())
   })
 })

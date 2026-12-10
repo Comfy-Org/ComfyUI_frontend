@@ -653,7 +653,10 @@ describe('invokeExtensionsAsync', () => {
 
     const results = await invoke()
 
-    expect(results).toEqual(['async', undefined, 'sync', 'sync'])
+    expect(
+      results,
+      'ext-0, ext-300, ext-600 and ext-900 define the hook; only ext-0 is async and ext-300 returns nothing'
+    ).toEqual(['async', undefined, 'sync', 'sync'])
     const [pending] = promiseAll.mock.calls[0]
     expect([...pending]).toHaveLength(3)
   })

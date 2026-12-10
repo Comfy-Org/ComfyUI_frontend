@@ -536,7 +536,10 @@ describe('useTeamWorkspaceStore', () => {
       expect((initError as Error).message).toBe('Network error')
       expect(store.initState).toBe('error')
       expect(store.error).toBeInstanceOf(Error)
-      expect(mockWorkspaceApi.list).toHaveBeenCalledTimes(4)
+      expect(
+        mockWorkspaceApi.list,
+        'the initial call plus 3 retries'
+      ).toHaveBeenCalledTimes(4)
     })
 
     it.for([
@@ -2333,7 +2336,10 @@ describe('useTeamWorkspaceStore', () => {
       await store.initialize()
       await store.fetchMembers()
 
-      expect(store.originalOwnerId).toBe('late-owner')
+      expect(
+        store.originalOwnerId,
+        'the earliest joiner is a plain member, so the creator falls back to the earliest owner'
+      ).toBe('late-owner')
 
       await store.changeMemberRole('early-member', 'owner')
       expect(mockWorkspaceApi.updateMemberRole).toHaveBeenCalledWith(
@@ -2522,7 +2528,10 @@ describe('useTeamWorkspaceStore', () => {
       const result = await store.createInvite('new@test.com')
 
       expect(result.token).toBe('token-new')
-      expect(store.pendingInvites).toContainEqual(
+      expect(
+        store.pendingInvites,
+        'the confirmation step builds the invite link from this token'
+      ).toContainEqual(
         expect.objectContaining({ email: 'new@test.com', token: 'token-new' })
       )
     })
@@ -2637,7 +2646,10 @@ describe('useTeamWorkspaceStore', () => {
       const result = await store.resendInvite('inv-1')
 
       expect(result.token).toBe('token-2')
-      expect(store.pendingInvites[0].token).toBe('token-2')
+      expect(
+        store.pendingInvites[0].token,
+        "a resend issues a fresh token, so the pending row's copy-link follows it"
+      ).toBe('token-2')
     })
 
     it('resendInvite propagates a 404 and leaves the original invite unchanged', async () => {

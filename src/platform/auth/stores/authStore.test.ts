@@ -494,7 +494,10 @@ describe('useAuthStore', () => {
         store.register('new@example.com', 'password', 'turnstile-bad')
       ).rejects.toThrow()
 
-      expect(mockUser.delete).toHaveBeenCalledTimes(1)
+      expect(
+        mockUser.delete,
+        'the just-created user is deleted so the email is free for a retry'
+      ).toHaveBeenCalledTimes(1)
     })
 
     it('reports an orphaning rollback failure to telemetry', async () => {

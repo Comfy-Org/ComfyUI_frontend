@@ -124,7 +124,9 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
     missingMediaCandidates.value = remaining.length ? remaining : null
   }
 
-  function removeMissingMediaByPrefix(prefix: string) {
+  function removeMissingMediaByPrefix(
+    containerExecIdWithTrailingColon: string
+  ) {
     if (!missingMediaCandidates.value) return
     const remaining: MissingMediaCandidate[] = []
     for (const m of missingMediaCandidates.value) {
@@ -133,7 +135,7 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
         remaining.push(m)
         continue
       }
-      if (!String(nodeId).startsWith(prefix)) {
+      if (!String(nodeId).startsWith(containerExecIdWithTrailingColon)) {
         remaining.push(m)
       }
     }

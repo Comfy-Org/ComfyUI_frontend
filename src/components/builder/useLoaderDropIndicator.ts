@@ -23,24 +23,24 @@ export interface LoaderDropIndicator {
 }
 
 interface LoaderMediaConfig {
-  widgetName: string
+  filenameWidgetName: string
   mediaType: LoaderMediaType
   labelKey: string
 }
 
 const LOADER_MEDIA_CONFIG: Partial<Record<string, LoaderMediaConfig>> = {
   LoadImage: {
-    widgetName: 'image',
+    filenameWidgetName: 'image',
     mediaType: 'image',
     labelKey: 'linearMode.dragAndDropImage'
   },
   LoadVideo: {
-    widgetName: 'file',
+    filenameWidgetName: 'file',
     mediaType: 'video',
     labelKey: 'linearMode.dragAndDropVideo'
   },
   LoadAudio: {
-    widgetName: 'audio',
+    filenameWidgetName: 'audio',
     mediaType: 'audio',
     labelKey: 'linearMode.dragAndDropAudio'
   }
@@ -77,7 +77,7 @@ export function getLoaderDropIndicator(
 ): LoaderDropIndicator | undefined {
   const config = LOADER_MEDIA_CONFIG[node.type]
   if (!config) return undefined
-  if (parseWidgetId(id).name !== config.widgetName) return undefined
+  if (parseWidgetId(id).name !== config.filenameWidgetName) return undefined
 
   const stringValue = extractWidgetStringValue(
     options.widgetValueStore.getWidget(id)?.value

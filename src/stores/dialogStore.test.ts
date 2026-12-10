@@ -115,11 +115,10 @@ describe('dialogStore', () => {
 
       expect(store.dialogStack[0].key).toBe('manager-progress')
 
-      expect(store.dialogStack.map((d) => d.key)).toEqual([
-        'manager-progress',
-        'dialog-3',
-        'dialog-2'
-      ])
+      expect(
+        store.dialogStack.map((d) => d.key),
+        'dialog-3 takes the default priority 1, between 10 and 0'
+      ).toEqual(['manager-progress', 'dialog-3', 'dialog-2'])
     })
   })
 
@@ -200,7 +199,10 @@ describe('dialogStore', () => {
         })
       }
 
-      expect(store.dialogStack[0].key).toBe('evicted-dialog')
+      expect(
+        store.dialogStack[0].key,
+        'priority 10 pins the dialog at index 0, the slot the cap evicts from'
+      ).toBe('evicted-dialog')
 
       store.showDialog({
         key: 'overflow-dialog',
@@ -208,7 +210,10 @@ describe('dialogStore', () => {
       })
 
       expect(onRemoved).toHaveBeenCalledTimes(1)
-      expect(onClose).not.toHaveBeenCalled()
+      expect(
+        onClose,
+        'eviction is not a user close, and onClose carries user-intent side effects'
+      ).not.toHaveBeenCalled()
       expect(store.isDialogOpen('evicted-dialog')).toBe(false)
       expect(store.dialogStack).toHaveLength(10)
     })

@@ -250,11 +250,13 @@ describe('useWorkflowService', () => {
 
   afterEach(() => {
     const drained = resetWorkflowLoadQueueForTests()
-    expect(drained).toEqual({
-      pendingLoads: 0,
-      closingCount: 0,
-      pendingPaths: 0
-    })
+    expect(drained, 'a test left a load pending or a close unbalanced').toEqual(
+      {
+        pendingLoads: 0,
+        closingCount: 0,
+        pendingPaths: 0
+      }
+    )
   })
 
   describe('workflow image export', () => {
@@ -2946,7 +2948,10 @@ describe('useWorkflowService', () => {
         survivor,
         expect.anything()
       )
-      expect(workflowStore.activeWorkflow.path).toBe(survivor.path)
+      expect(
+        workflowStore.activeWorkflow.path,
+        'the held open keeps alsoClosing registered as closing while the active close picks its replacement'
+      ).toBe(survivor.path)
     })
 
     it('skips a closing candidate in the index-shift fallback', async () => {
@@ -2998,7 +3003,10 @@ describe('useWorkflowService', () => {
       const closingActive = useWorkflowService().closeWorkflow(active, {
         warnIfUnsaved: false
       })
-      for (let tick = 0; tick < 8; tick++) await Promise.resolve()
+      const letReplacementDecisionRunWhileNeighborCloseIsHeld = async () => {
+        for (let tick = 0; tick < 8; tick++) await Promise.resolve()
+      }
+      await letReplacementDecisionRunWhileNeighborCloseIsHeld()
       storeClose.mockImplementation(async () => {})
       while (storeCloseReleases.length) storeCloseReleases.shift()?.()
       await Promise.all([closingNeighborPromise, closingActive])
@@ -3010,7 +3018,10 @@ describe('useWorkflowService', () => {
         expect.objectContaining({ path: survivor.path }),
         expect.anything()
       )
-      expect(app.loadGraphData).not.toHaveBeenCalledWith(
+      expect(
+        app.loadGraphData,
+        'the neighbor is still open but already closing while its store close is held'
+      ).not.toHaveBeenCalledWith(
         expect.anything(),
         expect.anything(),
         expect.anything(),
@@ -3057,7 +3068,10 @@ describe('useWorkflowService', () => {
       vi.mocked(app.loadGraphData).mockClear()
       await useWorkflowService().openWorkflow(reopened)
 
-      expect(app.loadGraphData).toHaveBeenCalledWith(
+      expect(
+        app.loadGraphData,
+        'a closing registry keyed on the live path would suppress the original path forever'
+      ).toHaveBeenCalledWith(
         expect.anything(),
         true,
         true,
@@ -5211,7 +5225,10 @@ describe('useWorkflowService', () => {
           app.rootGraph
         )
 
-        expect(workflow.initialMode).toBeNull()
+        expect(
+          workflow.initialMode,
+          'only a builder save sets initialMode'
+        ).toBeNull()
       })
 
       it('preserves existing initialMode on tab switch', async () => {
@@ -5940,7 +5957,10 @@ describe('useWorkflowService', () => {
 
       await service.saveWorkflowAs(source, { filename: 'copy' })
 
-      expect(copy.initialMode).toBe('app')
+      expect(
+        copy.initialMode,
+        'saveAs copies the source initialMode, and saveWorkflowAs without isApp must keep it'
+      ).toBe('app')
     })
   })
 

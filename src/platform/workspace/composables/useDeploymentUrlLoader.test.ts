@@ -137,7 +137,10 @@ describe('useDeploymentUrlLoader', () => {
       query: { other: 'param' }
     })
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith('dep-1')
-    expect(mockRouterReplace.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(
+      mockRouterReplace.mock.invocationCallOrder[0],
+      'the params are stripped before the pick reloads the page, or the reload would run the link again'
+    ).toBeLessThan(
       vi.mocked(useDeploymentPickStore().pickFromLink).mock
         .invocationCallOrder[0]
     )
@@ -315,7 +318,7 @@ describe('useDeploymentUrlLoader', () => {
     expect(useToast().error).toHaveBeenCalledWith(STAYED, { duration: 8000 })
   })
 
-  it('never switches twice for one link when the switch did not land', async () => {
+  it('never switches twice for one link when the switch did not land, so a boot that lands elsewhere cannot reload forever', async () => {
     mockRouteQuery.value = { workspace: 'ws-2', deployment: 'dep-1' }
     await useDeploymentUrlLoader().loadDeploymentFromUrl()
 

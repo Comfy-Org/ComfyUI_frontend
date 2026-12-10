@@ -257,7 +257,10 @@ describe('installDesktopLoginRedemption', () => {
       seedStash(VALID_CODE)
       await trigger()
 
-      expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
+      expect(
+        useDialogService().confirm,
+        'declining is final for that code'
+      ).toHaveBeenCalledTimes(1)
       expect(fetch).not.toHaveBeenCalled()
       expect(stashedCode()).toBeUndefined()
     }
@@ -418,7 +421,10 @@ describe('installDesktopLoginRedemption', () => {
     await trigger()
 
     expect(fetch).not.toHaveBeenCalled()
-    expect(mockAuthStore.getIdToken).not.toHaveBeenCalled()
+    expect(
+      mockAuthStore.getIdToken,
+      'authStore.getIdToken opens a modal error dialog on failure'
+    ).not.toHaveBeenCalled()
     expect(stashedCode()).toBe(VALID_CODE)
     expect(useToast().toasts).toEqual([])
   })

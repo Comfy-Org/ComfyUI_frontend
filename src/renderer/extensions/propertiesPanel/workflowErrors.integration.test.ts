@@ -377,9 +377,10 @@ describe('ErrorGroupList selection emphasis', () => {
       createNodeFixture('99', 'Unrelated', ROOT_GRAPH, [0, 0, 0, 0])
     ])
     await waitFor(() => {
-      expect(screen.getByTestId('selection-context-strip')).toHaveTextContent(
-        '2 nodes — 2 errors'
-      )
+      expect(
+        screen.getByTestId('selection-context-strip'),
+        'with nothing emphasized the strip falls back to the workflow summary'
+      ).toHaveTextContent('2 nodes — 2 errors')
     })
     expect(isSectionExpanded(loaderSection)).toBe(false)
     expect(isSectionExpanded(getSectionByTitle('Missing connection'))).toBe(

@@ -207,10 +207,16 @@ describe('useReconnectingNotification', () => {
       await setVisibility('visible')
 
       vi.advanceTimersByTime(1900)
-      expect(useToast().toasts).toEqual([])
+      expect(
+        useToast().toasts,
+        'the base delay has passed, but regaining visibility restarted it as the extended delay'
+      ).toEqual([])
 
       vi.advanceTimersByTime(3100)
-      expect(useToast().toasts).toContainEqual(
+      expect(
+        useToast().toasts,
+        'the extended delay counts from when visibility was regained'
+      ).toContainEqual(
         expect.objectContaining({ kind: 'error', title: 'Reconnecting' })
       )
     })

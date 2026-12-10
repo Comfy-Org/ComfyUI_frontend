@@ -22,7 +22,7 @@ export function useTemplateUrlLoader() {
   const SUPPORTED_MODES = ['linear'] as const
   type SupportedMode = (typeof SUPPORTED_MODES)[number]
 
-  const isValidParameter = (param: string): boolean => {
+  const isPathTraversalSafeParameter = (param: string): boolean => {
     return /^[a-zA-Z0-9_.-]+$/.test(param)
   }
 
@@ -45,7 +45,7 @@ export function useTemplateUrlLoader() {
       return
     }
 
-    if (!isValidParameter(templateParam)) {
+    if (!isPathTraversalSafeParameter(templateParam)) {
       console.warn(
         `[useTemplateUrlLoader] Invalid template parameter format: ${templateParam}`
       )
@@ -54,7 +54,7 @@ export function useTemplateUrlLoader() {
 
     const sourceParam = (route.query.source as string | undefined) || 'default'
 
-    if (!isValidParameter(sourceParam)) {
+    if (!isPathTraversalSafeParameter(sourceParam)) {
       console.warn(
         `[useTemplateUrlLoader] Invalid source parameter format: ${sourceParam}`
       )
@@ -65,7 +65,8 @@ export function useTemplateUrlLoader() {
 
     if (
       modeParam &&
-      (typeof modeParam !== 'string' || !isValidParameter(modeParam))
+      (typeof modeParam !== 'string' ||
+        !isPathTraversalSafeParameter(modeParam))
     ) {
       console.warn(
         `[useTemplateUrlLoader] Invalid mode parameter format: ${modeParam}`

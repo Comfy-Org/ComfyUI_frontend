@@ -315,7 +315,9 @@ export function registerAgentPanelExtension(): void {
           },
           {
             canShow: () => {
-              if (!cardShown && startupOfferAnswered()) {
+              const userClosedPanelWhileOfferAwaitedConsent =
+                !cardShown && startupOfferAnswered()
+              if (userClosedPanelWhileOfferAwaitedConsent) {
                 reportOfferExit('activation_window_complete', 'offer')
                 return false
               }

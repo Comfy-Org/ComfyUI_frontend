@@ -74,7 +74,7 @@ function isAgentPromptErrorType(
   return AGENT_PROMPT_ERROR_TYPES.has(errorType)
 }
 
-const RESOLVING = '__RESOLVING__'
+const PACK_ID_LOOKUP_IN_FLIGHT = '__RESOLVING__'
 
 export interface MissingPackGroup {
   packId: string | null
@@ -603,13 +603,14 @@ export function useErrorGroups(
         cancel()
         const next = new Map(asyncResolvedIds.value)
         for (const type of resolvingTypes) {
-          if (next.get(type) === RESOLVING) next.delete(type)
+          if (next.get(type) === PACK_ID_LOOKUP_IN_FLIGHT) next.delete(type)
         }
         asyncResolvedIds.value = next
       })
 
       const updated = new Map(asyncResolvedIds.value)
-      for (const type of resolvingTypes) updated.set(type, RESOLVING)
+      for (const type of resolvingTypes)
+        updated.set(type, PACK_ID_LOOKUP_IN_FLIGHT)
       asyncResolvedIds.value = updated
 
       const results = await Promise.allSettled(
@@ -629,7 +630,7 @@ export function useErrorGroups(
         }
       }
       for (const type of resolvingTypes) {
-        if (final.get(type) === RESOLVING) final.set(type, null)
+        if (final.get(type) === PACK_ID_LOOKUP_IN_FLIGHT) final.set(type, null)
       }
       asyncResolvedIds.value = final
     },
@@ -665,7 +666,7 @@ export function useErrorGroups(
         packId = nodeType.cnrId
       } else {
         const resolved = asyncResolvedIds.value.get(nodeType.type)
-        if (resolved === undefined || resolved === RESOLVING) {
+        if (resolved === undefined || resolved === PACK_ID_LOOKUP_IN_FLIGHT) {
           packId = null
           resolvingKeys.add(null)
         } else {

@@ -21,12 +21,14 @@ const terminalCreated = (
   let offData: IDisposable
   let offOutput: () => void
 
+  const isTerminalHidden = () => !terminal.element?.offsetParent
+
   useAutoSize({
     root,
     autoRows: true,
     autoCols: true,
     onResize: async () => {
-      if (!terminal.element?.offsetParent) return
+      if (isTerminalHidden()) return
 
       await terminalApi.resize(terminal.cols, terminal.rows)
     }

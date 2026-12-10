@@ -105,15 +105,17 @@ const updateDomClipping = () => {
   )
 }
 
-const { left, top } = useElementBounding(canvasStore.getCanvas().canvas)
+const { left: canvasElementLeft, top: canvasElementTop } = useElementBounding(
+  canvasStore.getCanvas().canvas
+)
 
 watch(
   [
     () => widgetState.pos,
     () => widgetState.size,
     () => widgetState.visible,
-    left,
-    top,
+    canvasElementLeft,
+    canvasElementTop,
     enableDomClipping
   ],
   () => {

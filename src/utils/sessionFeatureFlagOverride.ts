@@ -90,7 +90,8 @@ function captureRequests(
   stored: OverrideMap,
   search: string
 ): OverrideMap {
-  if (requests.includes('')) {
+  const clearsEveryOverride = requests.includes('')
+  if (clearsEveryOverride) {
     writeStoredState({ search, overrides: {} })
     return {}
   }

@@ -747,7 +747,10 @@ describe('useLoad3dViewer', () => {
 
       await viewer.initializeViewer(containerRef, mockSourceLoad3d as Load3d)
 
-      expect(viewer.lightIntensity.value).toBe(1)
+      expect(
+        viewer.lightIntensity.value,
+        'falls back to the default light intensity'
+      ).toBe(1)
     })
   })
 

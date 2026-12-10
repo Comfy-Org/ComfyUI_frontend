@@ -363,7 +363,10 @@ describe('OAuthConsentView', () => {
     expect(screen.getByText('Permissions')).toBeVisible()
     expect(screen.getByText('View available workflow tools')).toBeVisible()
     expect(screen.getByText('Run workflows on your behalf')).toBeVisible()
-    expect(screen.getByText('mcp:unknown:test')).toBeVisible()
+    expect(
+      screen.getByText('mcp:unknown:test'),
+      'an unknown scope renders its raw string, so a new resource needs no frontend release'
+    ).toBeVisible()
   })
 
   it.for([
