@@ -11,6 +11,7 @@ function createBillingContextMock(): BillingContext {
     isLoading: ref(false),
     error: ref(null),
     balanceReadFailed: computed(() => false),
+    statusReadFailed: computed(() => false),
     subscription: computed(() => null),
     balance: computed(() => null),
     plans: computed(() => []),

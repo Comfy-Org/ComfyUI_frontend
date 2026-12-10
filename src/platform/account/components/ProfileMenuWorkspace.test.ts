@@ -503,7 +503,7 @@ describe('ProfileMenuWorkspace', () => {
     it('reports payment recovery once when the hover preview is pinned', async () => {
       useBillingCapabilities().paymentRecoveryAvailable =
         paymentRecoveryAvailableFact(true)
-      useBillingContext().error = ref('Failed to fetch billing status')
+      useBillingContext().statusReadFailed = computed(() => true)
       const { user, credits } = setup()
 
       await user.hover(credits)

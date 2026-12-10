@@ -66,6 +66,7 @@ export function useBillingContext(): BillingContext {
     isLoading: ref(false),
     error: ref<string | null>(null),
     balanceReadFailed: computed(() => false),
+    statusReadFailed: computed(() => false),
     canAccessSubscriptionFeatures: computed(
       () => state.value.canAccessSubscriptionFeatures
     ),

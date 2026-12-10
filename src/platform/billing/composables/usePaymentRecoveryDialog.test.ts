@@ -348,8 +348,41 @@ describe('usePaymentRecoveryDialog', () => {
     })
   })
 
+  it('keeps waiting for the status read when only the balance read failed', async () => {
+    const status = ref<SubscriptionInfo | null>(null)
+    useBillingContext().subscription = computed(() => status.value)
+    useBillingContext().renewalInvoice = computed(() =>
+      status.value
+        ? {
+            amount_due: 2000,
+            currency: 'usd',
+            hosted_invoice_url: 'https://invoice.stripe.test/i'
+          }
+        : null
+    )
+    useBillingContext().error = ref('Failed to fetch balance')
+    useBillingContext().balanceReadFailed = computed(() => true)
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('credits_flyout', true)
+    )
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+    expect(reported).not.toHaveBeenCalled()
+
+    status.value = pausedSubscription
+    await nextTick()
+    scope.stop()
+
+    expect(reported).toHaveBeenCalledExactlyOnceWith({
+      surface: 'credits_flyout',
+      workspace_id: 'ws-paused',
+      can_manage_billing: true,
+      renewal_invoice_available: true
+    })
+  })
+
   it('reports the renewal invoice as unknown when the status read failed', () => {
-    useBillingContext().error = ref('Failed to fetch billing status')
+    useBillingContext().statusReadFailed = computed(() => true)
     const scope = effectScope()
     scope.run(() =>
       usePaymentRecoveryDialog().reportShownWhile('credits_flyout', true)

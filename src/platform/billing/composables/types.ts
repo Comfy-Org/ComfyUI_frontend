@@ -216,6 +216,8 @@ export interface BillingState {
   error: Ref<string | null>
   /** True once a balance read failed and no later read has succeeded. */
   balanceReadFailed: ComputedRef<boolean>
+  /** True once a status read failed and no later read has succeeded. */
+  statusReadFailed: ComputedRef<boolean>
   canAccessSubscriptionFeatures: ComputedRef<boolean>
   /** Reflects the active workspace's tier, not the user's personal tier. */
   isFreeTier: ComputedRef<boolean>

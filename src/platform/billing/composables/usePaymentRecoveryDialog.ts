@@ -26,12 +26,8 @@ export function isTopUpDeniedPastDue(denial: string | undefined): boolean {
 
 /** Opens the Update payment dialog, offering the portal only with `can_manage_billing`. */
 export function usePaymentRecoveryDialog() {
-  const {
-    manageSubscription,
-    renewalInvoice,
-    subscription,
-    error: billingError
-  } = useBillingContext()
+  const { manageSubscription, renewalInvoice, subscription, statusReadFailed } =
+    useBillingContext()
   const workspaceIdentity = useWorkspaceIdentity()
   const {
     canManageBilling,
@@ -90,7 +86,7 @@ export function usePaymentRecoveryDialog() {
 
   const statusRead = computed(() => subscription.value !== null)
   const statusSettled = computed(
-    () => statusRead.value || billingError.value !== null
+    () => statusRead.value || statusReadFailed.value
   )
 
   function reportShown(surface: PaymentRecoverySurface) {
