@@ -683,6 +683,18 @@ describe('useNodeReplacement', () => {
       ])
     })
 
+    it('adds the stand-in before configuring it under its own type, as loading the workflow does', () => {
+      const calls: string[] = []
+      const { swap } = setUpCompatibilitySwap(({ target }) => {
+        target.onAdded = () => calls.push('onAdded')
+        target.onConfigure = (info) => calls.push(`onConfigure ${info.type}`)
+      })
+
+      swap()
+
+      expect(calls).toEqual(['onAdded', 'onConfigure mxSlider (Compat)'])
+    })
+
     it('swaps and reports a stand-in onAdded that throws', () => {
       const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
         target.onAdded = () => {
