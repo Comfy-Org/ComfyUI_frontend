@@ -240,7 +240,13 @@ function formatCreated(withSeconds: boolean) {
 const subtitle = computed(() => {
   const label = t(KIND_LABEL_KEYS[kind.value])
   const date = formatCreated(true)
-  return date ? `${label} · ${t('assetDetails.createdOn', { date })}` : label
+  if (!date) return label
+  const created = t(
+    'assetDetails.createdOn',
+    { date },
+    { escapeParameter: false }
+  )
+  return `${label} · ${created}`
 })
 
 const extension = computed(() => {
