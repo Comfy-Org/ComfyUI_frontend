@@ -1,7 +1,10 @@
 import { useEventListener } from '@vueuse/core'
 import { onScopeDispose } from 'vue'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import {
+  canObserveVisibleRunImage,
+  runImageOutput
+} from '@/platform/telemetry/runImageOutput'
 
 type PendingImage = {
   image: AugmentedResultItem
@@ -20,6 +23,7 @@ export function useVisibleRunImage() {
   }
 
   function observeIntersections(entries: IntersectionObserverEntry[]) {
+    if (!canObserveVisibleRunImage()) return
     for (const entry of entries) {
       const element = entry.target
       if (!(element instanceof HTMLImageElement)) continue
@@ -37,8 +41,7 @@ export function useVisibleRunImage() {
         !entry.isIntersecting ||
         entry.intersectionRect.width <= 0 ||
         entry.intersectionRect.height <= 0 ||
-        !
-        element.checkVisibility({
+        !element.checkVisibility({
           opacityProperty: true,
           visibilityProperty: true
         })
@@ -85,7 +88,7 @@ export function useVisibleRunImage() {
     if (
       !image ||
       !runImageOutput.hasTrackedImage(image) ||
-      typeof IntersectionObserver !== 'function'
+      !canObserveVisibleRunImage()
     )
       return
     const candidate = { image, isCurrent, src: element.currentSrc }

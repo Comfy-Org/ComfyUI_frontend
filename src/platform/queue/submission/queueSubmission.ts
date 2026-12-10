@@ -36,7 +36,10 @@ import { useAccountPreconditionDialog } from '@/platform/billing/subscription/co
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import {
+  canObserveVisibleRunImage,
+  runImageOutput
+} from '@/platform/telemetry/runImageOutput'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
@@ -261,6 +264,7 @@ function startRunImageOutput(
   const telemetry = useTelemetry()
   if (
     !telemetry ||
+    !canObserveVisibleRunImage() ||
     batchCount !== 1 ||
     options.intent?.trigger_source !== 'button' ||
     options.queueNodeIds?.length ||
@@ -573,13 +577,12 @@ export class QueueSubmission {
             delete api.apiKey
             delete api.loadedReleaseId
             submissionAccepted = Boolean(res.prompt_id)
-            if (res.prompt_id) imageRun?.accept(res.prompt_id)
+            imageRun?.accept(res.prompt_id)
             activeSubmission?.settle(
               res.prompt_id === submission?.promptId ? 'accepted' : 'unknown'
             )
             activeSubmission = undefined
             if (!res.prompt_id) {
-              imageRun?.rejectSubmission()
               telemetry?.trackExecutionOutcome({
                 startTime,
                 endTime: responseReceivedAt,

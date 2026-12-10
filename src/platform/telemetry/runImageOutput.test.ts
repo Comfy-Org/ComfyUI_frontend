@@ -71,6 +71,7 @@ describe('Run to visible persisted image', () => {
     tracker.observeVisibleImage(preview)
     tracker.observeVisibleImage(stale)
     expect(emit).toHaveBeenCalledTimes(1)
+    vi.spyOn(performance, 'now').mockReturnValue(119_999.5)
     vi.advanceTimersByTime(120_000)
     tracker.observeVisibleImage(image)
     expect(emit).toHaveBeenCalledTimes(2)

@@ -22,8 +22,15 @@ type AttemptState =
 
 export interface RunImageOutputAttempt {
   beginSubmission(): void
-  accept(promptId: string): void
+  accept(promptId: string | undefined): void
   rejectSubmission(): void
+}
+
+export function canObserveVisibleRunImage(): boolean {
+  return (
+    typeof IntersectionObserver === 'function' &&
+    Reflect.has(Element.prototype, 'checkVisibility')
+  )
 }
 
 export function createRunImageOutputTracker() {
@@ -75,11 +82,12 @@ export function createRunImageOutputTracker() {
       state = { kind: 'resolved' }
       window.clearTimeout(timer)
       const elapsed = at - startedAt
+      const timedOut = outcome === 'timed_out' || elapsed >= DEADLINE_MS
       emit({
         ...cohort,
         phase: 'resolved',
-        outcome: elapsed >= DEADLINE_MS ? 'timed_out' : outcome,
-        duration_ms: Math.max(1, Math.min(DEADLINE_MS, elapsed))
+        outcome: timedOut ? 'timed_out' : outcome,
+        duration_ms: timedOut ? DEADLINE_MS : Math.max(1, elapsed)
       })
     }
 
@@ -91,7 +99,8 @@ export function createRunImageOutputTracker() {
       },
       accept(promptId) {
         if (state.kind !== 'submitting') return
-        if (accepted.has(promptId)) return resolve('submission_failed')
+        if (!promptId || accepted.has(promptId))
+          return resolve('submission_failed')
         const submissionAt = state.at
         const observed = early.get(promptId)
         early.delete(promptId)
