@@ -30,6 +30,23 @@ export function adoptContendedSlot(
   if (!stored) return cached
 
   const storedByKey: Partial<Record<string, DraftEntryMeta>> = stored.entries
+  const storedKey = resolveDraftKey(stored, path)
+  const storedOwner = storedByKey[storedKey]
+  const cachedKey = resolveDraftKey(cached, path)
+  if (storedOwner?.path === path && storedKey !== cachedKey) {
+    const index = reconcilePreviousSlot(
+      cached,
+      cachedKey,
+      path,
+      storedByKey[cachedKey]
+    )
+    return {
+      ...index,
+      order: touchOrder(index.order, storedKey),
+      entries: { ...index.entries, [storedKey]: storedOwner }
+    }
+  }
+
   let index = cached
 
   for (;;) {
@@ -37,14 +54,34 @@ export function adoptContendedSlot(
     const owner = storedByKey[draftKey]
     if (!owner || owner.path === path) return index
 
-    index = {
-      v: 2,
-      updatedAt: Date.now(),
-      order: index.order.includes(draftKey)
-        ? index.order
-        : [...index.order, draftKey],
-      entries: { ...index.entries, [draftKey]: owner }
-    }
+    index = retainSlotOwner(
+      { ...index, updatedAt: Date.now() },
+      draftKey,
+      owner
+    )
+  }
+}
+
+function reconcilePreviousSlot(
+  index: DraftIndexV2,
+  key: string,
+  path: string,
+  owner: DraftEntryMeta | undefined
+): DraftIndexV2 {
+  if (owner) return retainSlotOwner(index, key, owner)
+  if (index.entries[key]?.path === path) return removeKeys(index, [key])
+  return index
+}
+
+function retainSlotOwner(
+  index: DraftIndexV2,
+  key: string,
+  owner: DraftEntryMeta
+): DraftIndexV2 {
+  return {
+    ...index,
+    order: index.order.includes(key) ? index.order : [...index.order, key],
+    entries: { ...index.entries, [key]: owner }
   }
 }
 
@@ -192,6 +229,39 @@ export function removeOrphanedEntries(
     v: 2,
     updatedAt: Date.now(),
     order,
+    entries
+  }
+}
+
+export interface DraftEvictionPolicy {
+  matchesSaved: (path: string, data: string) => boolean
+  isOpen: (path: string) => boolean
+}
+
+export interface StoredDraft {
+  key: string
+  path: string
+  data: string
+}
+
+export function selectRedundantDrafts<Draft extends StoredDraft>(
+  drafts: Draft[],
+  { matchesSaved, isOpen }: DraftEvictionPolicy
+): Draft[] {
+  return drafts.filter(
+    ({ path, data }) => matchesSaved(path, data) && !isOpen(path)
+  )
+}
+
+export function removeKeys(index: DraftIndexV2, keys: string[]): DraftIndexV2 {
+  if (keys.length === 0) return index
+  const dropped = new Set(keys)
+  const entries = { ...index.entries }
+  for (const key of dropped) delete entries[key]
+  return {
+    v: 2,
+    updatedAt: Date.now(),
+    order: index.order.filter((key) => !dropped.has(key)),
     entries
   }
 }

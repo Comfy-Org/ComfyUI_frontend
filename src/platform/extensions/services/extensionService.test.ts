@@ -9,7 +9,7 @@ import {
 } from 'vitest'
 import type { WatchHandle } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAboutPanelStore } from '@/stores/aboutPanelStore'
@@ -30,7 +30,7 @@ import type { ComfyExtension } from '@/types/comfy'
 
 import { isGraphLoadHookOrigin, useExtensionService } from './extensionService'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('firebase/auth'))
 
 describe('extension setting initialization', () => {
@@ -494,6 +494,82 @@ describe('invokeExtensionsAsync', () => {
     )
   })
 
+  it('subscribes to a thenable once when another hook rejects', async () => {
+    const then = vi.fn((resolve: (value: string) => void) => resolve('done'))
+    register(
+      { name: 'thenable', [HOOK]: () => ({ then }) },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    const results = await invoke()
+
+    expect(results).toEqual(['done', undefined])
+    expect(then).toHaveBeenCalledOnce()
+  })
+
+  it('subscribes to a callable thenable once when another hook rejects', async () => {
+    const then = vi.fn((resolve: (value: string) => void) => resolve('done'))
+    const callableThenable = Object.assign(() => {}, { then })
+    register(
+      { name: 'callable', [HOOK]: () => callableThenable },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    const results = await invoke()
+
+    expect(results).toEqual(['done', undefined])
+    expect(then).toHaveBeenCalledOnce()
+  })
+
+  it('logs a rejection while another hook is still pending', async () => {
+    let release = noop
+    register(
+      {
+        name: 'slow',
+        [HOOK]: () =>
+          new Promise<void>((resolve) => {
+            release = resolve
+          })
+      },
+      { name: 'first-reject', [HOOK]: () => Promise.reject(new Error('one')) },
+      { name: 'second-reject', [HOOK]: () => Promise.reject(new Error('two')) }
+    )
+
+    const results = invoke()
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalledTimes(2))
+    release()
+
+    expect(await results).toEqual([undefined, undefined, undefined])
+    expect(
+      vi.mocked(console.error).mock.calls.map(([message]) => message)
+    ).toEqual([
+      `Error calling extension 'first-reject' method '${HOOK}'`,
+      `Error calling extension 'second-reject' method '${HOOK}'`
+    ])
+  })
+
+  it('blames the rejecting hook after a hook whose then getter throws', async () => {
+    const throwingThen = {}
+    Object.defineProperty(throwingThen, 'then', {
+      get() {
+        throw new Error('then getter')
+      }
+    })
+    register(
+      { name: 'bad-then', [HOOK]: () => throwingThen },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    await invoke()
+
+    expect(
+      vi.mocked(console.error).mock.calls.map(([message]) => message)
+    ).toEqual([
+      `Error calling extension 'bad-then' method '${HOOK}'`,
+      `Error calling extension 'async-reject' method '${HOOK}'`
+    ])
+  })
+
   it('isolates a throwing getter', async () => {
     const after = vi.fn()
     const getterExt: TestExtension = { name: 'getter' }
@@ -564,9 +640,10 @@ describe('invokeExtensionsAsync', () => {
     expect(added).not.toHaveBeenCalled()
   })
 
-  it('does no work for extensions that do not define the hook', async () => {
+  it('awaits only hook results that can settle later', async () => {
     const all = Array.from({ length: 1000 }, (_, i): TestExtension => {
       if (i === 0) return { name: `ext-${i}`, [HOOK]: async () => 'async' }
+      if (i === 300) return { name: `ext-${i}`, [HOOK]: () => undefined }
       return i % 300 === 0
         ? { name: `ext-${i}`, [HOOK]: () => 'sync' }
         : { name: `ext-${i}` }
@@ -576,10 +653,9 @@ describe('invokeExtensionsAsync', () => {
 
     const results = await invoke()
 
-    expect(results).toEqual(['async', 'sync', 'sync', 'sync'])
+    expect(results).toEqual(['async', undefined, 'sync', 'sync'])
     const [pending] = promiseAll.mock.calls[0]
-    expect([...pending]).toHaveLength(4)
-    expect([...pending].filter((p) => p instanceof Promise)).toHaveLength(1)
+    expect([...pending]).toHaveLength(3)
   })
 
   describe('legacy menu compat tracking for setup', () => {
@@ -1104,5 +1180,41 @@ describe('a disabled extension', () => {
     dispose()
 
     expect(useExtensionStore().isExtensionInstalled('off')).toBe(false)
+  })
+})
+
+describe('nodeCreated', () => {
+  it('runs hooks synchronously and logs a rejection from a later batch chunk', async () => {
+    const events: string[] = []
+    const failure = new Error('last node failed')
+    const nodeCount = 20_001
+    let calls = 0
+    useExtensionStore().registerExtension({
+      name: 'rejects-last',
+      async nodeCreated() {
+        calls++
+        if (calls === nodeCount) throw failure
+      }
+    })
+    useExtensionStore().registerExtension({
+      name: 'records',
+      nodeCreated: () => void events.push('nodeCreated')
+    })
+    const service = useExtensionService()
+    const node = new LGraphNode('test')
+
+    Array.from({ length: nodeCount }, () => service.invokeNodeCreated(node))
+    events.push('configured')
+
+    expect(events.at(-1)).toBe('configured')
+    expect(events).toHaveLength(nodeCount + 1)
+    await vi.waitFor(() =>
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(
+        "Error calling extension 'rejects-last' method 'nodeCreated'",
+        { error: failure },
+        expect.anything(),
+        expect.anything()
+      )
+    )
   })
 })

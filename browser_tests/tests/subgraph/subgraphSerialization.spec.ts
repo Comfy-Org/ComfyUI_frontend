@@ -7,6 +7,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect, comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { SubgraphHelper } from '@e2e/fixtures/helpers/SubgraphHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import type { PromotedWidgetEntry } from '@e2e/fixtures/utils/promotedWidgets'
 import {
   getPromotedWidgetCount,
@@ -19,6 +20,11 @@ const PRIMITIVE_FANOUT_MULTI_HOST_WORKFLOW =
   'subgraphs/subgraph-primitive-fanout-multi-host'
 const UNRESOLVABLE_PROXY_WORKFLOW =
   'subgraphs/subgraph-unresolvable-proxy-widget'
+
+const renderModes = [
+  { name: 'litegraph', vueNodesEnabled: false },
+  { name: 'vue nodes', vueNodesEnabled: true }
+] as const
 
 interface HostWidgetSnapshot {
   name: string
@@ -124,6 +130,66 @@ async function expectPromotedWidgetsToResolveToInteriorNodes(
 }
 
 test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
+  for (const mode of renderModes) {
+    test.describe(
+      `(${mode.name})`,
+      { tag: mode.vueNodesEnabled ? ['@vue-nodes'] : [] },
+      () => {
+        test('Empty promoted text survives save and reload', async ({
+          comfyPage
+        }) => {
+          const userData = new UserDataHelper(
+            comfyPage.request,
+            comfyPage.id,
+            comfyPage.url
+          )
+          const savedWorkflow = `empty-promoted-text-${mode.vueNodesEnabled ? 'vue' : 'legacy'}`
+          const savedArtifact = () =>
+            userData.readText(`workflows/${savedWorkflow}.json`)
+          const promotedText = () =>
+            comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
+          const baseline = 'value that must be cleared'
+
+          await test.step('load the promoted-text subgraph', async () => {
+            await comfyPage.workflow.setupWorkflowsDirectory({})
+            await comfyPage.workflow.loadWorkflow(
+              'subgraphs/subgraph-with-promoted-text-widget'
+            )
+            await expect(promotedText()).toBeVisible()
+          })
+
+          await test.step('save a non-empty sentinel', async () => {
+            await promotedText().fill(baseline)
+            await expect(promotedText()).toHaveValue(baseline)
+
+            await comfyPage.menu.topbar.saveWorkflow(savedWorkflow)
+
+            await expect.poll(savedArtifact).toContain(baseline)
+          })
+
+          await test.step('clear the text and save in place', async () => {
+            await promotedText().fill('')
+            await expect(promotedText()).toHaveValue('')
+
+            await comfyPage.command.executeCommand('Comfy.SaveWorkflow')
+
+            await expect.poll(savedArtifact).not.toContain(baseline)
+          })
+
+          await test.step('reload and read the empty value', async () => {
+            await comfyPage.workflow.reloadAndWaitForApp()
+
+            await expect(promotedText()).toHaveValue('')
+            const host = await comfyPage.nodeOps.getNodeRefById('11')
+            await expect
+              .poll(async () => (await host.getWidgetByName('text')).getValue())
+              .toBe('')
+          })
+        })
+      }
+    )
+  }
+
   test(
     'Legacy primitive proxy widgets migrate to host inputs without proxyWidgets round-trip',
     { tag: ['@vue-nodes'] },

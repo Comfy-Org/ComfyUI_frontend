@@ -10,6 +10,7 @@
     :quote-scope="`${workspaceIdentity.workspaceTransitionGeneration}:${workspaceIdentity.activeWorkspaceId}`"
     :pending-topup="pendingTopup"
     :plan-line="planLine"
+    :can-choose-plan="canOpenPlans"
     :auto-top-up="autoTopUpChoice.offer.value"
     :billing-url="autoTopUpChoice.billingUrl.value"
     :host-opens-billing="opensLocalBillingHandoff()"
@@ -22,6 +23,7 @@
     @open-billing="autoTopUpChoice.open"
     @set-up-auto-top-up="autoTopUpOffer.open"
     @decline-auto-top-up="autoTopUpOffer.trackDeclined"
+    @choose-plan="choosePlan"
   >
     <template v-if="isInsufficientCredits" #description>
       <p class="m-0 text-muted-foreground">
@@ -47,6 +49,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 
 import { centsToCredits } from '@/base/credits/comfyCredits'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   addCreditsPendingTopup,
@@ -88,7 +91,7 @@ import {
 import { buildSupportUrl } from '@/platform/support/config'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const { isInsufficientCredits = false, source } = defineProps<{
@@ -109,11 +112,12 @@ const translate: AddCreditsTranslate = (key, params = {}) =>
   t(`addCreditsDialog.${key}`, params)
 
 const dialogStore = useDialogStore()
+const toast = useToast()
 const { flags } = useFeatureFlags()
 const telemetry = useTelemetry()
 const workspaceIdentity = useWorkspaceIdentity()
 const { balance, fetchBalance, fetchStatus } = useBillingContext()
-const { canTopUp, topUpDenial } = useBillingCapabilities()
+const { canTopUp, topUpDenial, canOpenPlans } = useBillingCapabilities()
 const autoTopUpOffer = useAutoTopUpSetupOffer()
 const autoTopUpChoice = useAddCreditsAutoTopUpOffer()
 const { payment: processingPayment } = useProcessingTopupPayment()
@@ -405,6 +409,19 @@ function close() {
     usePendingTopup().clearPendingTopup()
   }
   dialogStore.closeDialog({ key: 'top-up-credits' })
+}
+
+async function choosePlan(): Promise<void> {
+  close()
+  await nextTick()
+  const dialogs = useBillingDialogsAccess()
+  const opened = await dialogs.showSubscriptionRequiredDialog({
+    reason: 'subscribe_to_run'
+  })
+  if (!opened) {
+    toast.error(t('addCreditsDialog.plansOpenFailed'))
+    await dialogs.showTopUpCreditsDialog({ isInsufficientCredits, source })
+  }
 }
 
 function enterTopupJourney(): void {

@@ -8,7 +8,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
-import { AuthStoreError } from '@/stores/authStore'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 

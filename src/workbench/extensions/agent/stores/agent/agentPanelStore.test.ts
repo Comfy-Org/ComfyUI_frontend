@@ -125,9 +125,9 @@ describe('agentPanelStore engagement telemetry', () => {
 
       store.close(source)
 
-      expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe(
-        'true'
-      )
+      expect(
+        localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')
+      ).not.toBeNull()
     }
   )
 

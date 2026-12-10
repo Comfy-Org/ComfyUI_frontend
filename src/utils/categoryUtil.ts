@@ -97,10 +97,3 @@ export function getProviderBorderStyle(providerName: string): string {
 
   return colors
 }
-
-export function generateCategoryId(
-  categoryGroup: string,
-  categoryTitle: string
-) {
-  return `${categoryGroup.toLowerCase().replace(/\s+/g, '-')}-${categoryTitle.toLowerCase().replace(/\s+/g, '-')}`
-}

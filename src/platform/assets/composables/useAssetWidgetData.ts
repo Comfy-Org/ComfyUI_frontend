@@ -4,6 +4,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { isCloud } from '@/platform/distribution/types'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 export function useAssetWidgetData(
@@ -41,8 +42,8 @@ export function useAssetWidgetData(
   })
 
   watch(
-    () => toValue(nodeType),
-    async (currentNodeType) => {
+    [() => toValue(nodeType), () => currentProjectId()] as const,
+    async ([currentNodeType]) => {
       if (!currentNodeType) {
         return
       }

@@ -9,6 +9,7 @@ import {
   useDeploymentSwitchGuard
 } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 interface DeploymentChoice {
@@ -59,6 +60,7 @@ export function useMissingNodeDeploymentOffer() {
   })
 
   function choose(deploymentId: string | null) {
+    trackDeploymentSwitchClicked('issues_panel', deploymentId)
     return switchToDeployment(deploymentId, targetLabel(deploymentId))
   }
 

@@ -55,6 +55,7 @@
             {{ $t('assetBrowser.notSureLeaveAsIs') }}
           </span>
         </div>
+        <ModelAvailabilityHint />
       </div>
       <AppSingleSelect
         v-model="modelValue"
@@ -85,6 +86,7 @@
 import { computed } from 'vue'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
+import ModelAvailabilityHint from '@/platform/assets/components/ModelAvailabilityHint.vue'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import type { UploadModelDialogContext } from '@/platform/assets/types/modelImport'
 import type { AssetMetadata } from '@comfyorg/assets-core/schema'
