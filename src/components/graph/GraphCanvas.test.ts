@@ -107,6 +107,7 @@ const mocks = vi.hoisted(() => ({
   loadSharedWorkflowFromUrlIfPresent: vi.fn(),
   runUrlActionLoaders: vi.fn(),
   runEarlyUrlActionTargets: vi.fn(),
+  hasRetryableDeploymentLink: vi.fn(),
   hasNewerWorkflowLink: vi.fn(),
   loadCustomThemePresets: vi.fn(async () => {}),
   setDirty: vi.fn()
@@ -195,6 +196,7 @@ vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
   useUrlActionLoaders: () => ({
     runUrlActionLoaders: mocks.runUrlActionLoaders,
     runEarlyUrlActionTargets: mocks.runEarlyUrlActionTargets,
+    hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink,
     hasNewerWorkflowLink: mocks.hasNewerWorkflowLink
   })
 }))
@@ -1238,6 +1240,27 @@ describe('deployment model options at startup', () => {
       )
     }
   )
+
+  it('keeps a linked template when a deployment selection times out after discovery', async () => {
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasLinkedTemplateNavigation',
+      'get'
+    ).mockReturnValue(true)
+    vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockReturnValue(false)
+    useDeploymentPickStore().bootDeployment = fromPartial({
+      deployment_id: 'original'
+    })
+    mocks.runUrlActionLoaders.mockImplementationOnce(async () => {
+      mocks.hasRetryableDeploymentLink.mockReturnValue(true)
+      return false
+    })
+
+    await mountGraphCanvas()
+
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+    expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
+  })
 
   it.for([false, true])(
     'attributes a deferred template only while its activated graph stays current (switch: %s)',

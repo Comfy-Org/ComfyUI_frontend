@@ -46,9 +46,15 @@ import {
 } from '@/platform/workspace/heldDeploymentStatus'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
+type LinkPickOptions = {
+  isCurrent?: () => boolean
+  beforeReload?: () => Promise<void>
+}
+
 type LinkPickOutcome =
   | { kind: 'picked' }
   | { kind: 'unchanged' }
+  | { kind: 'superseded' }
   | { kind: 'timedOut' }
   | { kind: 'refused'; message: string }
 
@@ -516,7 +522,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   async function pickFromLink(
     deploymentId: string | null,
-    isCurrent?: () => boolean
+    options: LinkPickOptions = {}
   ): Promise<LinkPickOutcome> {
     const id = workspaceStore.workspaceId
     if (!id || state.value.phase === 'switching') return { kind: 'unchanged' }
@@ -534,7 +540,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (
       workspaceStore.workspaceId !== id ||
       isSwitching.value ||
-      isCurrent?.() === false
+      options.isCurrent?.() === false
     ) {
       return { kind: 'unchanged' }
     }
@@ -543,19 +549,37 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         ? runsOnComfyCloud()
         : deploymentId === pickedDeploymentId.value
     return alreadyOn
-      ? reloadOntoExistingPick(id, deploymentId)
-      : pickLinkAndReload(id, deploymentId, isCurrent)
+      ? reloadOntoExistingPick(id, deploymentId, options)
+      : pickLinkAndReload(id, deploymentId, options)
   }
 
-  function reloadOntoExistingPick(
+  async function reloadOntoExistingPick(
     workspaceId: string,
-    deploymentId: string | null
-  ): LinkPickOutcome {
+    deploymentId: string | null,
+    options: LinkPickOptions
+  ): Promise<LinkPickOutcome> {
     const boot = bootDeployment.value
     if (boot === undefined || (boot?.deployment_id ?? null) === deploymentId)
       return { kind: 'unchanged' }
 
     dispatch({ type: 'switchStarted', target: deploymentId })
+    return finishLinkPick(workspaceId, deploymentId, options)
+  }
+
+  async function finishLinkPick(
+    workspaceId: string,
+    deploymentId: string | null,
+    { isCurrent, beforeReload }: LinkPickOptions
+  ): Promise<LinkPickOutcome> {
+    if (isCurrent?.() !== false) await beforeReload?.()
+    if (workspaceStore.workspaceId !== workspaceId) return { kind: 'unchanged' }
+    if (isCurrent?.() === false) {
+      lastApplied = latestRequest
+      await load()
+      if (workspaceStore.workspaceId === workspaceId)
+        dispatch({ type: 'switchFailed' })
+      return { kind: 'superseded' }
+    }
     reloadOnto(workspaceId, deploymentId)
     return { kind: 'picked' }
   }
@@ -563,7 +587,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   async function pickLinkAndReload(
     workspaceId: string,
     deploymentId: string | null,
-    isCurrent?: () => boolean
+    options: LinkPickOptions
   ): Promise<LinkPickOutcome> {
     dispatch({ type: 'switchStarted', target: deploymentId })
     const controller = new AbortController()
@@ -592,13 +616,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       })
     ]).finally(() => clearTimeout(timeout))
     if (workspaceStore.workspaceId !== workspaceId) return { kind: 'unchanged' }
-    if (isCurrent?.() === false) {
-      dispatch({ type: 'switchFailed' })
-      return { kind: 'unchanged' }
-    }
-    if (outcome.kind === 'picked') reloadOnto(workspaceId, deploymentId)
-    else dispatch({ type: 'switchFailed' })
-    return outcome
+    if (outcome.kind === 'picked')
+      return finishLinkPick(workspaceId, deploymentId, options)
+    dispatch({ type: 'switchFailed' })
+    if (outcome.kind === 'timedOut') void load()
+    return options.isCurrent?.() === false ? { kind: 'superseded' } : outcome
   }
 
   async function pickAndReload(

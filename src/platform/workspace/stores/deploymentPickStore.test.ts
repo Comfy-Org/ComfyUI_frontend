@@ -1168,6 +1168,43 @@ describe('useDeploymentPickStore', () => {
       expect(reload).toHaveBeenCalledOnce()
     })
 
+    it('refreshes the saved pick without reloading a newer workflow link', async () => {
+      const selection = deferred<void>()
+      const requested = deferred<void>()
+      const refreshStarted = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockImplementationOnce(() => {
+          refreshStarted.resolve()
+          return refreshed.promise
+        })
+      mockWorkspaceApi.pickDeployment.mockImplementationOnce(() => {
+        requested.resolve()
+        return selection.promise
+      })
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+      const beforeReload = vi.fn(async () => {})
+      const linked = store.pickFromLink('dep-1', {
+        isCurrent: () => isCurrent,
+        beforeReload
+      })
+      await requested.promise
+      isCurrent = false
+      selection.resolve()
+
+      await refreshStarted.promise
+      expect(store.isSwitching).toBe(true)
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await expect(linked).resolves.toEqual({ kind: 'superseded' })
+      expect(store.pickedDeploymentId).toBe('dep-1')
+      expect(store.changeSinceBoot).toBe('deployment')
+      expect(store.isSwitching).toBe(false)
+      expect(beforeReload).not.toHaveBeenCalled()
+      expect(reload).not.toHaveBeenCalled()
+    })
+
     it('reloads when a late listing finds the linked deployment already picked', async () => {
       const listed = deferred<WorkspaceDeploymentList>()
       mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)

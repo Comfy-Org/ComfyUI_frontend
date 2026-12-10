@@ -39,6 +39,7 @@ vi.mock(
 const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   loadDeployment: vi.fn(async (): Promise<boolean> => false),
+  hasRetryableDeploymentLink: vi.fn(() => false),
   loadWorkspace: vi.fn(async (): Promise<boolean | undefined> => undefined),
   loadInvite: vi.fn(async () => undefined),
   loadCreateWorkspace: vi.fn(async () => undefined),
@@ -165,8 +166,10 @@ function expectPaymentLoadersCalledWith(workspaceLinkRefused: boolean) {
 describe('useUrlActionLoaders', () => {
   beforeEach(async () => {
     mockIsCloud.value = true
+    mocks.hasRetryableDeploymentLink.mockReturnValue(false)
     mocks.useDeployment.mockImplementation(() => ({
-      loadDeploymentFromUrl: mocks.loadDeployment
+      loadDeploymentFromUrl: mocks.loadDeployment,
+      hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink
     }))
     mocks.useWorkspace.mockImplementation(() => ({
       loadWorkspaceFromUrl: mocks.loadWorkspace
@@ -230,6 +233,30 @@ describe('useUrlActionLoaders', () => {
 
     expect(mocks.loadDeployment).not.toHaveBeenCalled()
     expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+  })
+
+  it('keeps retry destinations through workspace handling and the final URL cleanup', async () => {
+    await router.replace({
+      query: {
+        workspace: 'workspace-b',
+        deployment: 'dep-1',
+        template: 'linked',
+        assets: '1'
+      }
+    })
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      mocks.hasRetryableDeploymentLink.mockReturnValue(true)
+      return false
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({
+      workspace: 'workspace-b',
+      deployment: 'dep-1',
+      template: 'linked'
+    })
   })
 
   // Most loaders fire their cleanup replace without waiting for it, so with two

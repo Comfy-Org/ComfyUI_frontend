@@ -586,8 +586,12 @@ useEventListener(
 const comfyAppReady = ref(false)
 const workflowPersistence = useWorkflowPersistence()
 const startupRoute = useRoute()
-const { runUrlActionLoaders, runEarlyUrlActionTargets, hasNewerWorkflowLink } =
-  useUrlActionLoaders()
+const {
+  runUrlActionLoaders,
+  runEarlyUrlActionTargets,
+  hasNewerWorkflowLink,
+  hasRetryableDeploymentLink
+} = useUrlActionLoaders()
 useCanvasDrop(canvasRef)
 useCanvasDrop(vueNodeDropTarget)
 useLitegraphSettings()
@@ -694,6 +698,7 @@ async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
     reloading,
     retryOnReload: !store.isVisible && !store.listingRefused,
     deploymentConfirmed:
+      !hasRetryableDeploymentLink() &&
       store.bootDeployment === null &&
       store.pickedDeploymentId === null &&
       (store.isVisible || store.listingRefused)
@@ -749,7 +754,14 @@ async function loadStartupLinks(
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
     const reloading = await runUrlActionLoaders()
-    if (!reloading && !hasNewerWorkflowLink() && !retryOnReload) {
+    const preserveLinkedTemplate =
+      deferTemplateCleanup && hasRetryableDeploymentLink()
+    if (
+      !reloading &&
+      !hasNewerWorkflowLink() &&
+      !retryOnReload &&
+      !preserveLinkedTemplate
+    ) {
       if (deferTemplateCleanup)
         await workflowPersistence.clearTemplateUrlIntent()
       finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)

@@ -64,6 +64,7 @@ function useDeploymentUrlLoader(): ReturnType<
         en: {
           deploymentSwitcher: {
             linkRefused: "Couldn't open this deployment",
+            reload: 'Reload',
             linkTimedOut:
               'This deployment took too long to open. Try the link again.',
             linkWorkspaceRefused:
@@ -110,9 +111,12 @@ describe('useDeploymentUrlLoader', () => {
     mockRouterReplace.mockResolvedValue(undefined)
     Object.assign(useTeamWorkspaceStore(), { activeWorkspace: homeBase })
     vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(true)
-    vi.mocked(useDeploymentPickStore().pickFromLink).mockResolvedValue({
-      kind: 'picked'
-    })
+    vi.mocked(useDeploymentPickStore().pickFromLink).mockImplementation(
+      async (_deploymentId, options) => {
+        await options?.beforeReload?.()
+        return { kind: 'picked' }
+      }
+    )
   })
 
   it('does nothing when the URL has no deployment link', async () => {
@@ -126,21 +130,17 @@ describe('useDeploymentUrlLoader', () => {
     expect(useDeploymentPickStore().pickFromLink).not.toHaveBeenCalled()
   })
 
-  it('leaves a newer workflow link in control if it arrives during cleanup', async () => {
+  it('leaves the destination alone when a newer workflow link owns navigation', async () => {
     mockRouteQuery.value = { workspace: 'ws-1', deployment: 'dep-1' }
-    let isCurrent = true
-    mockRouterReplace.mockImplementationOnce(async () => {
-      isCurrent = false
-      return undefined
-    })
     const { loadDeploymentFromUrl } = useDeploymentUrlLoader()
 
-    await expect(loadDeploymentFromUrl(() => isCurrent)).resolves.toBe(false)
+    await expect(loadDeploymentFromUrl(() => false)).resolves.toBe(false)
 
+    expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(useDeploymentPickStore().pickFromLink).not.toHaveBeenCalled()
   })
 
-  it('in the named workspace, strips both params and then picks the deployment', async () => {
+  it('in the named workspace, strips both params before reloading onto the picked deployment', async () => {
     mockRouteQuery.value = {
       workspace: 'ws-1',
       deployment: 'dep-1',
@@ -157,13 +157,7 @@ describe('useDeploymentUrlLoader', () => {
     })
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
       'dep-1',
-      undefined
-    )
-    // The pick reloads the page, which would run the link again if the
-    // params were still in the address.
-    expect(mockRouterReplace.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(useDeploymentPickStore().pickFromLink).mock
-        .invocationCallOrder[0]
+      expect.objectContaining({ beforeReload: expect.any(Function) })
     )
     expect(useTeamWorkspaceStore().switchWorkspace).not.toHaveBeenCalled()
     expect(useToast().error).not.toHaveBeenCalled()
@@ -184,7 +178,7 @@ describe('useDeploymentUrlLoader', () => {
     })
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
       'dep-1',
-      undefined
+      expect.objectContaining({ beforeReload: expect.any(Function) })
     )
   })
 
@@ -203,7 +197,7 @@ describe('useDeploymentUrlLoader', () => {
     })
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
       null,
-      undefined
+      expect.objectContaining({ beforeReload: expect.any(Function) })
     )
   })
 
@@ -219,7 +213,7 @@ describe('useDeploymentUrlLoader', () => {
 
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
       null,
-      undefined
+      expect.objectContaining({ beforeReload: expect.any(Function) })
     )
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(useToast().error).not.toHaveBeenCalled()
@@ -237,7 +231,10 @@ describe('useDeploymentUrlLoader', () => {
 
     expect(useToast().error).toHaveBeenCalledWith(
       'This deployment took too long to open. Try the link again.',
-      { duration: 8000 }
+      expect.objectContaining({
+        duration: 8000,
+        action: expect.objectContaining({ label: 'Reload' })
+      })
     )
   })
 
@@ -266,25 +263,29 @@ describe('useDeploymentUrlLoader', () => {
     })
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
       null,
-      undefined
+      expect.objectContaining({ beforeReload: expect.any(Function) })
     )
   })
 
-  it('waits for URL cleanup to complete before starting the pick', async () => {
+  it('waits for URL cleanup before handing off to the reload', async () => {
     mockRouteQuery.value = { workspace: 'ws-1', deployment: 'dep-1' }
     let finishCleanup!: () => void
     const cleanup = new Promise<undefined>((resolve) => {
       finishCleanup = () => resolve(undefined)
     })
     mockRouterReplace.mockReturnValue(cleanup)
-    const loading = useDeploymentUrlLoader().loadDeploymentFromUrl()
+    const reloading = vi.fn()
+    const loading = useDeploymentUrlLoader()
+      .loadDeploymentFromUrl()
+      .then(reloading)
     await setImmediate()
-    expect(useDeploymentPickStore().pickFromLink).not.toHaveBeenCalled()
+    expect(reloading).not.toHaveBeenCalled()
     finishCleanup()
-    await expect(loading).resolves.toBe(true)
+    await loading
+    expect(reloading).toHaveBeenCalledWith(true)
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
       'dep-1',
-      undefined
+      expect.objectContaining({ beforeReload: expect.any(Function) })
     )
   })
 
@@ -349,7 +350,7 @@ describe('useDeploymentUrlLoader', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
       'dep-1',
-      undefined
+      expect.objectContaining({ beforeReload: expect.any(Function) })
     )
   })
 
@@ -403,7 +404,7 @@ describe('useDeploymentUrlLoader', () => {
     )
   })
 
-  it('lets startup continue with a retry message after the listing times out', async () => {
+  it('keeps the workspace and deployment in the URL after a link timeout', async () => {
     mockRouteQuery.value = { workspace: 'ws-1', deployment: 'dep-1' }
     vi.mocked(useDeploymentPickStore().pickFromLink).mockResolvedValue({
       kind: 'timedOut'
@@ -411,10 +412,14 @@ describe('useDeploymentUrlLoader', () => {
     await expect(
       useDeploymentUrlLoader().loadDeploymentFromUrl()
     ).resolves.toBe(false)
-    expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+    expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
     expect(useToast().error).toHaveBeenCalledWith(
       'This deployment took too long to open. Try the link again.',
-      { duration: 8000 }
+      {
+        duration: 8000,
+        action: { label: 'Reload', onClick: expect.any(Function) }
+      }
     )
   })
 
@@ -445,7 +450,7 @@ describe('useDeploymentUrlLoader', () => {
 
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
       'dep-1',
-      undefined
+      expect.objectContaining({ beforeReload: expect.any(Function) })
     )
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
       'workspace'

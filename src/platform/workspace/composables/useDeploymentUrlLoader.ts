@@ -84,6 +84,8 @@ export function useDeploymentUrlLoader() {
     useTeamWorkspaceStore()
   )
   const pickStore = useDeploymentPickStore()
+  let retryable = false
+  const hasRetryableDeploymentLink = () => retryable
 
   /** Strips the given params, keeping the rest, and clears their stashes.
    * Must complete before a pick reloads the page, or the reload would run
@@ -141,24 +143,42 @@ export function useDeploymentUrlLoader() {
   }
 
   async function pickDeployment(
-    query: LocationQueryRaw,
     linkValue: string,
     isCurrent?: () => boolean
   ): Promise<boolean> {
-    await stripParams(query, ['workspace', 'deployment'], isCurrent)
-    if (isCurrent?.() === false) return false
     const deploymentId = linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
-    const outcome = await pickStore.pickFromLink(deploymentId, isCurrent)
+    const clearLink = () =>
+      stripParams(
+        linkQuery(route.query),
+        ['workspace', 'deployment'],
+        isCurrent
+      )
+    const outcome = await pickStore.pickFromLink(deploymentId, {
+      isCurrent,
+      beforeReload: clearLink
+    })
+    if (outcome.kind === 'picked') return true
+    if (outcome.kind === 'superseded' || isCurrent?.() === false) return false
+
     if (outcome.kind === 'timedOut') {
-      toast.error(t('deploymentSwitcher.linkTimedOut'), { duration: 8000 })
+      retryable = true
+      toast.error(t('deploymentSwitcher.linkTimedOut'), {
+        duration: 8000,
+        action: {
+          label: t('deploymentSwitcher.reload'),
+          onClick: () => window.location.reload()
+        }
+      })
+      return false
     }
-    if (outcome.kind === 'refused') {
+    await clearLink()
+    if (outcome.kind === 'refused' && isCurrent?.() !== false) {
       toast.error(t('deploymentSwitcher.linkRefused'), {
         description: outcome.message,
         duration: 8000
       })
     }
-    return outcome.kind === 'picked'
+    return false
   }
 
   /**
@@ -169,6 +189,7 @@ export function useDeploymentUrlLoader() {
     isCurrent?: () => boolean
   ): Promise<boolean> {
     if (isCurrent?.() === false) return false
+    retryable = false
     const query = linkQuery(route.query)
     const switchedTo = takeSwitchTarget()
     if (!('deployment' in query)) return false
@@ -183,10 +204,11 @@ export function useDeploymentUrlLoader() {
     if (activeWorkspace.value?.id !== workspaceId) {
       return openWorkspace(query, workspaceId, switchedTo, isCurrent)
     }
-    return pickDeployment(query, deploymentId, isCurrent)
+    return pickDeployment(deploymentId, isCurrent)
   }
 
   return {
-    loadDeploymentFromUrl
+    loadDeploymentFromUrl,
+    hasRetryableDeploymentLink
   }
 }

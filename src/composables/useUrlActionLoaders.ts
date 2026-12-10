@@ -140,7 +140,8 @@ function sweptWorkflowLinkParams(
 
 function sweepStep(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
-  router: ReturnType<typeof useRouter>
+  router: ReturnType<typeof useRouter>,
+  hasRetryableDeploymentLink: () => boolean
 ): UrlActionStep {
   return {
     failureMessage: 'Failed to clear handled deep-link params from the URL:',
@@ -149,8 +150,16 @@ function sweepStep(
       forgetPaymentLinkWorkspace()
       const { query: currentQuery, hash } = router.currentRoute.value
       const query = { ...currentQuery }
+      const keepDeploymentDestination = hasRetryableDeploymentLink()
       const params = [
-        ...HANDLED_PARAMS.filter((param) => param in query),
+        ...HANDLED_PARAMS.filter(
+          (param) =>
+            param in query &&
+            !(
+              keepDeploymentDestination &&
+              (param === 'workspace' || param === 'deployment')
+            )
+        ),
         ...sweptWorkflowLinkParams(loader, query)
       ]
       if (params.length === 0) return
@@ -198,7 +207,8 @@ function deferredToNewerLink(
 function buildUrlActionSteps(
   loaders: UrlActionLoaders,
   router: ReturnType<typeof useRouter>,
-  activeWorkspaceId: () => string | undefined
+  activeWorkspaceId: () => string | undefined,
+  hasRetryableDeploymentLink: () => boolean
 ) {
   const paymentLinkGate = () => ({
     workspaceLinkRefused: isPaymentLinkWorkspaceRefused(activeWorkspaceId())
@@ -212,7 +222,10 @@ function buildUrlActionSteps(
     const loader = loaders.workspaceUrlLoader
     targetSteps.push({
       failureMessage: 'Failed to load workspace from URL:',
-      run: (isCurrent) => loader.loadWorkspaceFromUrl(isCurrent)
+      run: (isCurrent) =>
+        hasRetryableDeploymentLink()
+          ? undefined
+          : loader.loadWorkspaceFromUrl(isCurrent)
     })
   }
   const laterSteps: UrlActionStep[] = []
@@ -265,7 +278,9 @@ function buildUrlActionSteps(
       run: () => loader.loadLocalHandoffFromUrl()
     })
   }
-  laterSteps.push(sweepStep(loaders.workflowLinkUrlLoader, router))
+  laterSteps.push(
+    sweepStep(loaders.workflowLinkUrlLoader, router, hasRetryableDeploymentLink)
+  )
 
   return {
     targetSteps,
@@ -350,6 +365,9 @@ export function useUrlActionLoaders() {
   const subscriptionDialog = useIfCloud(useSubscriptionDialog)
   const workspaceStore = useIfCloud(useTeamWorkspaceStore)
 
+  const hasRetryableDeploymentLink = () =>
+    deploymentUrlLoader?.hasRetryableDeploymentLink() ?? false
+
   const { targetSteps, remainingSteps } = isCloud
     ? buildUrlActionSteps(
         {
@@ -365,7 +383,8 @@ export function useUrlActionLoaders() {
           localHandoffUrlLoader
         },
         router,
-        () => workspaceStore?.activeWorkspace?.id
+        () => workspaceStore?.activeWorkspace?.id,
+        hasRetryableDeploymentLink
       )
     : { targetSteps: [], remainingSteps: [] }
   let earlyTargetRun: Promise<boolean> | undefined
@@ -387,5 +406,10 @@ export function useUrlActionLoaders() {
     schedulePendingCheckoutRecovery(subscriptionDialog)
   }
 
-  return { runUrlActionLoaders, runEarlyUrlActionTargets, hasNewerWorkflowLink }
+  return {
+    runUrlActionLoaders,
+    runEarlyUrlActionTargets,
+    hasNewerWorkflowLink,
+    hasRetryableDeploymentLink
+  }
 }
