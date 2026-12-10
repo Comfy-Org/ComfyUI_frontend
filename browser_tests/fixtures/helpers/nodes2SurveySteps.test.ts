@@ -50,11 +50,15 @@ describe('probeEachTarget', () => {
   it('keeps a failed probe as unavailable and records its error before later page errors', async () => {
     const errors: string[] = []
 
-    const probes = await probeEachTarget(targets, errors, async (target) => {
-      if (target.target === 'first') throw new Error('first probe crashed')
-      errors.push('page error during the second probe')
-      return { ...target, changed: ['widget value'], popup: false, pixels: 9 }
-    })
+    const probe = vi
+      .fn<Parameters<typeof probeEachTarget>[2]>()
+      .mockRejectedValueOnce(new Error('first probe crashed'))
+      .mockImplementationOnce(async (target) => {
+        errors.push('page error during the second probe')
+        return { ...target, changed: ['widget value'], popup: false, pixels: 9 }
+      })
+
+    const probes = await probeEachTarget(targets, errors, probe)
 
     expect(errors).toEqual([
       'Error: first probe crashed',
@@ -69,6 +73,24 @@ describe('probeEachTarget', () => {
         unavailable: 'Error: first probe crashed'
       },
       { ...targets[1], changed: ['widget value'], popup: false, pixels: 9 }
+    ])
+  })
+
+  it('gives each probe the index of its target', async () => {
+    const probe = vi
+      .fn<Parameters<typeof probeEachTarget>[2]>()
+      .mockImplementation(async (target) => ({
+        ...target,
+        changed: [],
+        popup: false,
+        pixels: 0
+      }))
+
+    await probeEachTarget(targets, [], probe)
+
+    expect(probe.mock.calls).toEqual([
+      [targets[0], 0],
+      [targets[1], 1]
     ])
   })
 })
