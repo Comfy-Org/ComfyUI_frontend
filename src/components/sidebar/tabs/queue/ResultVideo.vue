@@ -22,6 +22,7 @@ import { computed, onActivated, ref, useTemplateRef, watch } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
+import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
@@ -54,8 +55,13 @@ const playsResolvedUrl = computed(
 
 const vhsPreviewFailed = ref(false)
 
+/**
+ * Cloud serves `/viewvideo` as a plain alias of `/view` (no re-encode), so the
+ * VHS preview there only adds a wrong `video/webm` hint and a second lookup.
+ */
 const vhsAdvancedPreviews = computed(() => {
   return (
+    !isCloud &&
     !playsResolvedUrl.value &&
     !vhsPreviewFailed.value &&
     isExtensionInstalled('VideoHelperSuite.Core') &&

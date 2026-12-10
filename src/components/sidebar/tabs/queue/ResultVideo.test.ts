@@ -13,6 +13,16 @@ import ResultVideo from './ResultVideo.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  },
+  isDesktop: false,
+  isNightly: false,
+  DISTRIBUTION: 'localhost' as const
+}))
+
 function setVhsAdvancedPreviews(enabled: boolean) {
   const extensionStore = useExtensionStore()
   vi.mocked(extensionStore.isExtensionInstalled).mockReturnValue(enabled)
@@ -64,7 +74,20 @@ const assetPanelItem: AugmentedResultItem = {
 
 describe('ResultVideo', () => {
   beforeEach(() => {
+    distribution.isCloud = false
     setVhsAdvancedPreviews(false)
+  })
+
+  it('plays /view on Cloud even with VHS previews on', () => {
+    distribution.isCloud = true
+    setVhsAdvancedPreviews(true)
+
+    const source = renderVideo(jobOutput)
+
+    expect(source.getAttribute('src')).toMatch(
+      /^\/api\/view\?filename=clip_00001_\.mp4&/
+    )
+    expect(source.getAttribute('type')).toBe('video/mp4')
   })
 
   it('plays the resolved url of an item that carries one', () => {
