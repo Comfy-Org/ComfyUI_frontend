@@ -1267,10 +1267,14 @@ describe('useNodeReplacement', () => {
 
     it('restores and notifies only value widgets when an installed deprecated node is swapped', () => {
       const installedNode = createPlaceholderNode(1, 'OldGradient')
+      markPlaceholder(installedNode)
       installedNode.last_serialization = fromAny<
         LGraphNode['last_serialization'],
         unknown
       >(undefined)
+      Object.defineProperty(installedNode, 'constructor', {
+        value: { nodeData: { deprecated: true } }
+      })
       vi.mocked(installedNode.serialize).mockReturnValue({
         ...installedNode.serialize(),
         widgets_values: [1.5, null, 'stale']
@@ -1278,7 +1282,6 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([installedNode])
       installedNode.graph = graph
       Object.assign(app, { rootGraph: graph })
-      vi.mocked(collectAllNodes).mockReturnValue([installedNode])
 
       const newNode = createNewNode(
         [],
