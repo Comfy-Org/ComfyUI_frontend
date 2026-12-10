@@ -1,4 +1,5 @@
 import userEvent from '@testing-library/user-event'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -119,9 +120,13 @@ it('runs normally without Workspace attribution before launch settles', async ()
   )
   const { user } = renderQueueButton()
   const commands = useCommandStore()
-  const startupWorkflow = { workflowId: 'startup-workflow', graphGeneration: 0 }
+  const startupWorkflow = {
+    workflowId: 'startup-workflow',
+    graph: new LGraph(),
+    graphGeneration: 0
+  }
   const runTarget = vi.fn(() =>
-    entry.forRun(startupWorkflow.workflowId, startupWorkflow.graphGeneration)
+    entry.forRun(startupWorkflow.workflowId, startupWorkflow.graph)
   )
   vi.mocked(commands.execute).mockImplementation(async () => {
     runTarget()

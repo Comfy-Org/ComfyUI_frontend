@@ -289,7 +289,7 @@ function startRunImageOutput(
 
   const workspaceAttribution = workspaceRunEntry.forRun(
     workflow?.instanceId,
-    getGraphLoadGeneration(graph)
+    graph
   )
   return runImageOutput.start(
     isCloud ? 'cloud' : 'local',

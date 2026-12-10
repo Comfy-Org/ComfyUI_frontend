@@ -1075,11 +1075,11 @@ describe('deployment model options at startup', () => {
         await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
 
         expect(onReady).toHaveBeenCalledOnce()
-        expect(entry.forRun('fallback', 0)).toBeUndefined()
+        expect(entry.forRun('fallback', app.rootGraph)).toBeUndefined()
 
         await vi.advanceTimersByTimeAsync(2_000)
 
-        expect(entry.forRun('fallback', 0)).toEqual(attribution)
+        expect(entry.forRun('fallback', app.rootGraph)).toEqual(attribution)
       }
     )
 
@@ -1172,22 +1172,27 @@ describe('deployment model options at startup', () => {
         new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org')
       )
       const workflowId = 'workspace-workflow'
-      const graphGeneration = 1
-      entry.bind({ workflowId, graphGeneration, deploymentConfirmed: true })
+      const graph = new LGraph()
+      entry.bind({
+        workflowId,
+        graph,
+        graphGeneration: 0,
+        deploymentConfirmed: true
+      })
 
       await router.replace({ hash: '#root' })
       await router.push({ hash: '#subgraph' })
-      expect(entry.forRun(workflowId, graphGeneration)).toEqual({
+      expect(entry.forRun(workflowId, graph)).toEqual({
         workspace_target: 'workspace_web'
       })
 
       await router.push({ hash: '#root' })
-      expect(entry.forRun(workflowId, graphGeneration)).toEqual({
+      expect(entry.forRun(workflowId, graph)).toEqual({
         workspace_target: 'workspace_web'
       })
 
       await router.push(nextRoute)
-      expect(entry.forRun(workflowId, graphGeneration)).toBeUndefined()
+      expect(entry.forRun(workflowId, graph)).toBeUndefined()
     }
   )
 
@@ -1245,9 +1250,9 @@ describe('deployment model options at startup', () => {
 
       await mountGraphCanvas()
 
-      expect(entry.forRun(workflowStore.activeWorkflow?.instanceId, 0)).toEqual(
-        expected && { workspace_target: expected }
-      )
+      expect(
+        entry.forRun(workflowStore.activeWorkflow?.instanceId, app.rootGraph)
+      ).toEqual(expected && { workspace_target: expected })
     }
   )
 
@@ -1784,7 +1789,9 @@ describe('deployment model options at startup', () => {
             ? 'other'
             : 'fallback'
       )
-      expect(entry.forRun(workflowStore.activeWorkflow?.instanceId, 0)).toEqual(
+      expect(
+        entry.forRun(workflowStore.activeWorkflow?.instanceId, app.rootGraph)
+      ).toEqual(
         tabChoice === 'stay' ? { workspace_target: 'workspace_web' } : undefined
       )
     }
@@ -2009,7 +2016,7 @@ describe('deployment model options at startup', () => {
       expect.objectContaining({ workspaceRunEntryConsumed: true }),
       ''
     )
-    expect(entry.forRun(instanceId, 0)).toBeUndefined()
+    expect(entry.forRun(instanceId, app.rootGraph)).toBeUndefined()
   })
 
   it('boots on the deployment when the lookup answers slowly', async () => {

@@ -834,6 +834,7 @@ async function finishWorkspaceRunEntry(
       deploymentConfirmed &&
       startup.workspaceId === activeWorkspaceId &&
       isBootCatalogConfirmed(),
+    graph: startup.graph,
     graphGeneration: startup.graphGeneration,
     loadedTemplateId,
     activeDeploymentId: readBootDeploymentId()

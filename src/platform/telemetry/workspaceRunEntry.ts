@@ -1,6 +1,9 @@
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { shallowRef } from 'vue'
 
+import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+
 const consumedKey = 'workspaceRunEntryConsumed'
 const deploymentKey = 'workspaceRunEntryDeployment'
 const workspaceKey = 'workspaceRunEntryWorkspace'
@@ -19,6 +22,7 @@ const workspaceLaunchTags = [
 
 interface EditorStartup {
   workflowId?: string
+  graph: LGraph
   graphGeneration: number
   deploymentConfirmed: boolean
   loadedTemplateId?: string
@@ -47,6 +51,7 @@ type Entry =
   | {
       kind: 'bound'
       workflowId: string
+      graph: LGraph
       graphGeneration: number
       attribution: WorkspaceRunAttribution
     }
@@ -188,7 +193,8 @@ export function createWorkspaceRunEntry() {
       const launch = entry.value
       if (launch.kind !== 'pending') return false
       entry.value = { kind: 'closed' }
-      const { deploymentConfirmed, workflowId, graphGeneration } = startup
+      const { deploymentConfirmed, workflowId, graph, graphGeneration } =
+        startup
       if (
         deploymentConfirmed &&
         workflowId &&
@@ -199,6 +205,7 @@ export function createWorkspaceRunEntry() {
         entry.value = {
           kind: 'bound',
           workflowId,
+          graph,
           graphGeneration,
           attribution: {
             workspace_target: 'workspace_web',
@@ -229,12 +236,13 @@ export function createWorkspaceRunEntry() {
     },
     forRun(
       workflowId: string | undefined,
-      graphGeneration: number
+      graph: LGraph
     ): WorkspaceRunAttribution | undefined {
       if (entry.value.kind !== 'bound') return
       const matches =
         entry.value.workflowId === workflowId &&
-        entry.value.graphGeneration === graphGeneration
+        entry.value.graph === graph &&
+        entry.value.graphGeneration === getGraphLoadGeneration(graph)
       if (matches) return entry.value.attribution
       entry.value = { kind: 'closed' }
     }

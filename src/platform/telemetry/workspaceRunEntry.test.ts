@@ -1,16 +1,26 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createWorkspaceRunEntry } from './workspaceRunEntry'
 
 const launch = new URL(
   'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
 )
-const editor = {
-  workflowId: 'initial-tab',
-  graphGeneration: 3,
-  deploymentConfirmed: true
+function createEditor() {
+  return {
+    workflowId: 'initial-tab',
+    graph: new LGraph(),
+    graphGeneration: 0,
+    deploymentConfirmed: true
+  }
 }
 
 describe('Workspace run entry', () => {
+  let editor: ReturnType<typeof createEditor>
+  beforeEach(() => {
+    editor = createEditor()
+  })
+
   it('retains the originating Web release through a pending deployment reload', () => {
     const historyState: unknown = window.history.state
     onTestFinished(() => window.history.replaceState(historyState, ''))
@@ -25,7 +35,7 @@ describe('Workspace run entry', () => {
     entry.capture(launch, window.history)
     entry.bind({ ...editor, activeDeploymentId: 'linked' })
 
-    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+    expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
       workspace_target: 'workspace_web',
       product_version: '0.1.24'
     })
@@ -40,7 +50,7 @@ describe('Workspace run entry', () => {
       entry.capture(url)
       entry.bind(editor)
 
-      expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+      expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
         workspace_target: 'workspace_web',
         product_version: version
       })
@@ -59,7 +69,7 @@ describe('Workspace run entry', () => {
     entry.capture(new URL(`${launch.href}&${query}`))
     entry.bind(editor)
 
-    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+    expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
       workspace_target: 'workspace_web'
     })
   })
@@ -68,16 +78,14 @@ describe('Workspace run entry', () => {
     const entry = createWorkspaceRunEntry()
     entry.capture(launch)
     entry.bind(editor)
-    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+    expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
       workspace_target: 'workspace_web'
     })
-    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+    expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
       workspace_target: 'workspace_web'
     })
     entry.leaveRoute()
-    expect(
-      entry.forRun(editor.workflowId, editor.graphGeneration)
-    ).toBeUndefined()
+    expect(entry.forRun(editor.workflowId, editor.graph)).toBeUndefined()
   })
 
   it.for([
@@ -91,9 +99,7 @@ describe('Workspace run entry', () => {
     const entry = createWorkspaceRunEntry()
     entry.capture(new URL(url))
     entry.bind(editor)
-    expect(
-      entry.forRun(editor.workflowId, editor.graphGeneration)
-    ).toBeUndefined()
+    expect(entry.forRun(editor.workflowId, editor.graph)).toBeUndefined()
   })
 
   it('ignores old launch tags after the browser reloads a settled entry', () => {
@@ -103,9 +109,7 @@ describe('Workspace run entry', () => {
       replaceState: vi.fn()
     })
     expect(entry.bind(editor)).toBe(false)
-    expect(
-      entry.forRun(editor.workflowId, editor.graphGeneration)
-    ).toBeUndefined()
+    expect(entry.forRun(editor.workflowId, editor.graph)).toBeUndefined()
   })
 
   it.for([
@@ -125,9 +129,9 @@ describe('Workspace run entry', () => {
       reloaded.capture(launch, window.history)
       reloaded.bind({ ...editor, activeDeploymentId })
 
-      expect(
-        reloaded.forRun(editor.workflowId, editor.graphGeneration)
-      ).toEqual(attribution && { workspace_target: attribution })
+      expect(reloaded.forRun(editor.workflowId, editor.graph)).toEqual(
+        attribution && { workspace_target: attribution }
+      )
     }
   )
 
@@ -152,9 +156,9 @@ describe('Workspace run entry', () => {
         activeDeploymentId: null
       })
 
-      expect(
-        reloaded.forRun(editor.workflowId, editor.graphGeneration)
-      ).toEqual(attribution && { workspace_target: attribution })
+      expect(reloaded.forRun(editor.workflowId, editor.graph)).toEqual(
+        attribution && { workspace_target: attribution }
+      )
     }
   )
 
@@ -182,9 +186,9 @@ describe('Workspace run entry', () => {
         loadedTemplateId
       })
 
-      expect(
-        reloaded.forRun(editor.workflowId, editor.graphGeneration)
-      ).toEqual(attribution && { workspace_target: attribution })
+      expect(reloaded.forRun(editor.workflowId, editor.graph)).toEqual(
+        attribution && { workspace_target: attribution }
+      )
     }
   )
 
@@ -192,7 +196,7 @@ describe('Workspace run entry', () => {
     const template = createWorkspaceRunEntry()
     template.capture(new URL(`${launch.href}&template=image`))
     template.bind({ ...editor, loadedTemplateId: 'image' })
-    expect(template.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+    expect(template.forRun(editor.workflowId, editor.graph)).toEqual({
       workspace_target: 'workspace_web'
     })
 
@@ -200,27 +204,41 @@ describe('Workspace run entry', () => {
     failedTemplate.capture(new URL(`${launch.href}&template=image`))
     failedTemplate.bind(editor)
     expect(
-      failedTemplate.forRun(editor.workflowId, editor.graphGeneration)
+      failedTemplate.forRun(editor.workflowId, editor.graph)
     ).toBeUndefined()
 
     const deployment = createWorkspaceRunEntry()
     deployment.capture(new URL(`${launch.href}&deployment=expected`))
     deployment.bind({ ...editor, activeDeploymentId: 'other' })
-    expect(
-      deployment.forRun(editor.workflowId, editor.graphGeneration)
-    ).toBeUndefined()
+    expect(deployment.forRun(editor.workflowId, editor.graph)).toBeUndefined()
   })
 
   it('attributes later Runs on the confirmed workflow after an untagged early Run', () => {
     const entry = createWorkspaceRunEntry()
     entry.capture(launch)
-    expect(
-      entry.forRun(editor.workflowId, editor.graphGeneration)
-    ).toBeUndefined()
+    expect(entry.forRun(editor.workflowId, editor.graph)).toBeUndefined()
     expect(entry.bind(editor)).toBe(true)
-    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+    expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
       workspace_target: 'workspace_web'
     })
+  })
+
+  it('ends attribution when a different graph reuses the workflow ID and generation', () => {
+    const entry = createWorkspaceRunEntry()
+    const originalGraph = new LGraph()
+    const replacementGraph = new LGraph()
+    beginGraphLoad(originalGraph)
+    endGraphLoad(originalGraph)
+    beginGraphLoad(replacementGraph)
+    endGraphLoad(replacementGraph)
+    const startup = { ...editor, graph: originalGraph, graphGeneration: 1 }
+    entry.capture(launch)
+    entry.bind(startup)
+
+    expect(entry.forRun(editor.workflowId, originalGraph)).toEqual({
+      workspace_target: 'workspace_web'
+    })
+    expect(entry.forRun(editor.workflowId, replacementGraph)).toBeUndefined()
   })
 
   it('forgets the entry after a workflow switch or in-place graph replacement', () => {
@@ -229,16 +247,15 @@ describe('Workspace run entry', () => {
     switched.bind(editor)
     switched.leaveWorkflow('another-tab')
     switched.bind(editor)
-    expect(
-      switched.forRun(editor.workflowId, editor.graphGeneration)
-    ).toBeUndefined()
+    expect(switched.forRun(editor.workflowId, editor.graph)).toBeUndefined()
 
     const replaced = createWorkspaceRunEntry()
+    const graph = new LGraph()
     replaced.capture(launch)
-    replaced.bind(editor)
-    expect(replaced.forRun(editor.workflowId, 4)).toBeUndefined()
-    expect(
-      replaced.forRun(editor.workflowId, editor.graphGeneration)
-    ).toBeUndefined()
+    replaced.bind({ ...editor, graph })
+    beginGraphLoad(graph)
+    endGraphLoad(graph)
+
+    expect(replaced.forRun(editor.workflowId, graph)).toBeUndefined()
   })
 })
