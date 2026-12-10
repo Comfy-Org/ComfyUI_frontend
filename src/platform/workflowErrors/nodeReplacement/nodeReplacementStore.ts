@@ -18,12 +18,7 @@ import {
   getInstalledCoreEquivalent
 } from './coreEquivalentAllowlist'
 import { fetchNodeReplacements } from './nodeReplacementService'
-import type {
-  NodeReplacement,
-  NodeReplacementResponse,
-  PackSwapKind
-} from './types'
-import { PACK_SWAP_KINDS } from './types'
+import type { NodeReplacement, NodeReplacementResponse } from './types'
 
 function packOf(definition: ComfyNodeDefImpl | null | undefined) {
   return extractCustomNodeName(definition?.python_module)?.toLowerCase()
@@ -31,7 +26,7 @@ function packOf(definition: ComfyNodeDefImpl | null | undefined) {
 
 /** Whether the entry swaps between installed packs' nodes, which never applies to a missing node. */
 export function isPackSwap(replacement: NodeReplacement): boolean {
-  return PACK_SWAP_KINDS.some((kind) => kind === replacement.kind)
+  return replacement.kind === 'compatibility'
 }
 
 const INPUT_SECTIONS = new Set<PropertyKey>(['required', 'optional'])
@@ -103,9 +98,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   const isLoaded = ref(false)
   const standInEntries = computed(() =>
     groupBy(
-      Object.values(replacements.value)
-        .flat()
-        .filter((entry) => entry.kind === 'compatibility'),
+      Object.values(replacements.value).flat().filter(isPackSwap),
       (entry) => entry.new_node_id
     )
   )
@@ -199,16 +192,10 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     return isCoreTarget(local.new_node_id) ? local : null
   }
 
-  function getInstalledPackSwap(
-    node: LGraphNode,
-    kind: PackSwapKind
-  ): NodeReplacement | null {
-    if (!isEnabled.value) return null
-    if (kind === 'compatibility' && !settingStore.get('Comfy.VueNodes.Enabled'))
+  function getInstalledPackSwap(node: LGraphNode): NodeReplacement | null {
+    if (!isEnabled.value || !settingStore.get('Comfy.VueNodes.Enabled'))
       return null
-    const candidates = entriesFor(node.type).filter(
-      (candidate) => candidate.kind === kind
-    )
+    const candidates = entriesFor(node.type).filter(isPackSwap)
     if (!candidates.length) return null
     const source = liveDefinition(node)
     const pack = packOf(source)
