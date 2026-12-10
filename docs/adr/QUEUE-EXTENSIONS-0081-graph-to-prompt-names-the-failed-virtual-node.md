@@ -71,7 +71,9 @@ the queue fails with the same error and toast as before.
   appears without waiting for an unrelated redraw. This applies to every node
   error, not only this one.
 - A build that resolves without a prompt now stops the queue, which returns
-  `false`. Before, the submission rejected with a `TypeError`.
+  `false`. Before, the submission rejected with a `TypeError`. Unless the
+  errors overlay shows a marked node, a "Failed to queue" toast says so, even
+  when no virtual node reported a failure.
 - `executionErrorStore.surfaceNodeErrors` returns whether it opened the
   overlay.
 - A wrapper that swallows the error but still returns a prompt is trusted:

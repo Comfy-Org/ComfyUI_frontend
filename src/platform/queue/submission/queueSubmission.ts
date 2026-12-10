@@ -114,13 +114,10 @@ function queueHookFailure(
   }
 }
 
-function recordPromptBuildFailure(build: PromptBuild, error?: unknown) {
-  build.shownInOverlay =
-    !!build.failedVirtualNode &&
-    useExecutionErrorStore().surfaceNodeErrors(
-      queueHookFailure(build.failedVirtualNode, error),
-      build.runErrorKey
-    )
+function recordPromptBuildFailure(
+  build: PromptBuild,
+  error?: unknown
+): boolean {
   useTelemetry()?.trackExecutionOutcome({
     startTime: build.startTime,
     endTime: performance.now(),
@@ -128,6 +125,13 @@ function recordPromptBuildFailure(build: PromptBuild, error?: unknown) {
     failureReason: 'prompt_build_failed',
     ...build.intent
   })
+  build.shownInOverlay =
+    !!build.failedVirtualNode &&
+    useExecutionErrorStore().surfaceNodeErrors(
+      queueHookFailure(build.failedVirtualNode, error),
+      build.runErrorKey
+    )
+  return build.shownInOverlay
 }
 
 function ordinaryRunWithoutChat(
@@ -556,14 +560,17 @@ export class QueueSubmission {
               }
             })
             .catch((error: unknown) => {
-              recordPromptBuildFailure(promptBuild, error)
+              const shownInOverlay = recordPromptBuildFailure(
+                promptBuild,
+                error
+              )
               reportError(error, {
                 surface: 'graph',
                 errorType: 'error_building_prompt',
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false
               })
-              if (promptBuild.shownInOverlay) return undefined
+              if (shownInOverlay) return undefined
               throw error
             })
           if (
@@ -576,8 +583,11 @@ export class QueueSubmission {
             break
           }
           if (!p) {
-            if (!promptBuild.shownInOverlay)
+            const shownInOverlay =
+              promptBuild.shownInOverlay ||
               recordPromptBuildFailure(promptBuild)
+            if (!shownInOverlay)
+              useToast().error(t('toastMessages.failedToQueue'))
             queueResultOverride = false
             break
           }
