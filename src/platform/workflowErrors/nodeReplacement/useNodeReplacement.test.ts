@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { st, t } from '@/i18n'
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
@@ -657,6 +658,29 @@ describe('useNodeReplacement', () => {
       const swapped = graph.getNodeById(source.id)
       expect(swapped?.type).toBe('mxSlider (Compat)')
       expect(added).toEqual([swapped])
+    })
+
+    it('finishes loading the stand-in as loading the workflow does', () => {
+      const calls: string[] = []
+      useExtensionStore().registerExtension({
+        name: 'test.loadedGraphNode',
+        loadedGraphNode: (node) => calls.push(`loadedGraphNode ${node.type}`)
+      })
+      const { swap } = setUpCompatibilitySwap(({ target }) => {
+        target.onConfigure = () => calls.push('onConfigure')
+        target.onGraphConfigured = () => calls.push('onGraphConfigured')
+        target.onAfterGraphConfigured = () =>
+          calls.push('onAfterGraphConfigured')
+      })
+
+      swap()
+
+      expect(calls).toEqual([
+        'onConfigure',
+        'onGraphConfigured',
+        'onAfterGraphConfigured',
+        'loadedGraphNode mxSlider (Compat)'
+      ])
     })
 
     it.for<{ hook: 'onAdded' | 'onConfigure'; errorType: string }>([

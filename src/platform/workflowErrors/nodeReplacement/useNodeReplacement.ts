@@ -1,4 +1,5 @@
 import { omit } from 'es-toolkit'
+import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import {
   canTransferReplacementOwnership,
   transferReplacementOwnership
@@ -556,6 +557,9 @@ function swapPack(
   }
   bindWidgets(newNode)
   announceReplacement(newNode, nodeGraph)
+  newNode.onGraphConfigured?.()
+  newNode.onAfterGraphConfigured?.()
+  loadSerialisedNode(nodeGraph, { configuredNode: newNode })
   return true
 }
 
