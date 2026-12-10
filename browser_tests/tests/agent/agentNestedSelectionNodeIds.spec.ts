@@ -88,9 +88,9 @@ test.describe(
         await expect(
           agentPanel.root.getByTestId('node-reference-chip')
         ).toContainText(`12/${interiorIds[0]}`)
-        await comfyPage.subgraph.enterSubgraph(
-          await comfyPage.nodeOps.getNodeRefById('11')
-        )
+        const firstHost = await comfyPage.nodeOps.getNodeRefById('11')
+        await firstHost.centerOnNode()
+        await comfyPage.subgraph.enterSubgraph(firstHost)
         await agentPanel.composer.press('End')
         await agentPanel.composer.pressSequentially('@')
         await agentPanel.root
@@ -121,9 +121,9 @@ test.describe(
       await comfyPage.workflow.loadWorkflow(
         'subgraphs/shared-definition-two-hosts-promoted-text'
       )
-      await comfyPage.subgraph.enterSubgraph(
-        await comfyPage.nodeOps.getNodeRefById('12')
-      )
+      const host = await comfyPage.nodeOps.getNodeRefById('12')
+      await host.centerOnNode()
+      await comfyPage.subgraph.enterSubgraph(host)
       const interiors = await comfyPage.nodeOps.getNodeRefsByType(
         'KSampler',
         true
@@ -188,9 +188,9 @@ test.describe(
       await comfyPage.workflow.loadWorkflow(
         'subgraphs/shared-definition-two-hosts-promoted-text'
       )
-      await comfyPage.subgraph.enterSubgraph(
-        await comfyPage.nodeOps.getNodeRefById('11')
-      )
+      const firstHost = await comfyPage.nodeOps.getNodeRefById('11')
+      await firstHost.centerOnNode()
+      await comfyPage.subgraph.enterSubgraph(firstHost)
       await agentPanel.open()
 
       await test.step('Mention the first instance', async () => {
