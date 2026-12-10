@@ -14,7 +14,7 @@ import {
   openErrorsTab
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
-  addCompatibleSliders,
+  addSliders,
   getDeprecatedNodesGroup,
   getSwapNodesGroup,
   setupNodeReplacement
@@ -274,7 +274,9 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
 
   test.describe('Compatible replacements', { tag: '@vue-nodes' }, () => {
     test.beforeEach(async ({ comfyPage }) => {
-      await routeObjectInfoFromSetupApi(comfyPage.page, addCompatibleSliders)
+      await routeObjectInfoFromSetupApi(comfyPage.page, (objectInfo) =>
+        addSliders(objectInfo, ['E2E_Slider', 'E2E_Slider (Compat)'])
+      )
       await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
       await comfyPage.workflow.loadWorkflow('nodes/compatible_sliders')
     })
@@ -323,6 +325,49 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       })
     })
   })
+
+  test.describe(
+    'Compatible replacements loaded late',
+    { tag: '@vue-nodes' },
+    () => {
+      test('Offers the compatible replacement once the compatibility pack loads, without a reload', async ({
+        comfyPage
+      }) => {
+        const served: Parameters<typeof addSliders>[1] = ['E2E_Slider']
+        await routeObjectInfoFromSetupApi(comfyPage.page, (objectInfo) =>
+          addSliders(objectInfo, served)
+        )
+        await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
+        await comfyPage.workflow.loadWorkflow('nodes/compatible_sliders')
+        const { header } =
+          await comfyPage.vueNodes.getFixtureByTitle(/^E2E_Slider$/)
+
+        await test.step('Before the compatibility pack loads, the Repair menu has no compatible replacement', async () => {
+          await comfyPage.contextMenu.openFor(header)
+          await expect(
+            comfyPage.contextMenu.menuItem('Use Compatible Replacement')
+          ).toBeHidden()
+          await comfyPage.page.keyboard.press('Escape')
+          await comfyPage.contextMenu.waitForHidden()
+        })
+
+        await test.step('Load the compatibility pack late: fetch the node definitions and reload them, as late custom-node loading does', async () => {
+          served.push('E2E_Slider (Compat)')
+          await comfyPage.page.evaluate(async () => {
+            const app = window.app!
+            await app.reloadNodeDefs(await app.getNodeDefs())
+          })
+        })
+
+        await test.step('The Repair menu now offers the compatible replacement', async () => {
+          await comfyPage.contextMenu.openFor(header)
+          await expect(
+            comfyPage.contextMenu.menuItem('Use Compatible Replacement')
+          ).toBeVisible()
+        })
+      })
+    }
+  )
 
   test.describe('Deprecated node replacement', () => {
     test.beforeEach(async ({ comfyPage }) => {
