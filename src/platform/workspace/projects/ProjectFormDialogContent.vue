@@ -71,7 +71,6 @@
           v-model="members"
           :disabled="saving"
           :candidates
-          :candidates-loaded="workspaceStore.membersLoaded"
           :owner-name
           :owner-email
         />

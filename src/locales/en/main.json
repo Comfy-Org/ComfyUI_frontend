@@ -4513,7 +4513,6 @@
       "ownersSeeOutputs": "Workspace owners can see members' outputs.",
       "owner": "Owner",
       "noMatches": "No matching members",
-      "noOtherMembers": "No one else is in this workspace yet.",
       "remove": "Remove {name}",
       "roleFor": "Role for {name}",
       "clearSearch": "Clear search",

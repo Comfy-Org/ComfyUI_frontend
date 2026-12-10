@@ -5,7 +5,7 @@
         ref="search"
         v-model="query"
         class="min-w-0 flex-1"
-        anchor-class="h-auto min-h-10 flex-wrap gap-1"
+        anchor-class="h-auto min-h-10 flex-wrap gap-1 [&_input]:text-sm"
         size="lg"
         :placeholder="
           pendingMembers.length > 0
@@ -53,8 +53,11 @@
       </Button>
     </div>
     <div role="status" aria-live="polite">
-      <p v-if="pickerNote" class="m-0 text-sm text-muted-foreground">
-        {{ pickerNote }}
+      <p
+        v-if="query.trim() !== '' && matches.length === 0"
+        class="m-0 text-sm text-muted-foreground"
+      >
+        {{ $t('projects.members.noMatches') }}
       </p>
     </div>
 
@@ -128,13 +131,11 @@ import {
 
 const {
   candidates,
-  candidatesLoaded = true,
   ownerName,
   ownerEmail,
   disabled = false
 } = defineProps<{
   candidates: { id: string; name: string; email: string }[]
-  candidatesLoaded?: boolean
   ownerName: string
   ownerEmail: string
   disabled?: boolean
@@ -204,17 +205,6 @@ function findInField(selector: string) {
 function memberRowSelector(id: string) {
   return `[data-member-id="${CSS.escape(id)}"]`
 }
-
-const pickerNote = computed(() => {
-  const searching = query.value.trim() !== ''
-  if (!searching && candidatesLoaded && candidates.length === 0) {
-    return t('projects.members.noOtherMembers')
-  }
-  if (searching && matches.value.length === 0) {
-    return t('projects.members.noMatches')
-  }
-  return undefined
-})
 
 function idAfter(ids: string[], id: string) {
   return ids[ids.indexOf(id) + 1]
