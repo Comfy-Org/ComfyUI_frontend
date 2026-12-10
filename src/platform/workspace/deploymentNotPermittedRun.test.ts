@@ -30,10 +30,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 function makeRefusal(errorBody: Record<string, unknown>) {
-  return new PromptExecutionError(
-    { error: errorBody, node_errors: {} },
-    400
-  )
+  return new PromptExecutionError({ error: errorBody, node_errors: {} }, 400)
 }
 
 describe('deploymentNotPermittedRefusal', () => {
