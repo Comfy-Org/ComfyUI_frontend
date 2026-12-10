@@ -33,6 +33,8 @@ import type {
   AgentCompareInspectedMetadata,
   AgentCompareMetadata,
   AgentPanelOpenedMetadata,
+  NewTabActionMetadata,
+  NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
   AgentPaywallCtaMetadata,
@@ -58,6 +60,7 @@ import type {
   EnterLinearMetadata,
   ExecutionErrorMetadata,
   ExecutionSuccessMetadata,
+  FirstRunScreenDismissedMetadata,
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
@@ -431,6 +434,14 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_PANEL_OPENED, metadata)
   }
 
+  trackNewTabScreenShown(metadata: NewTabScreenShownMetadata): void {
+    this.capture(TelemetryEvents.NEW_TAB_SCREEN_SHOWN, metadata)
+  }
+
+  trackNewTabAction(metadata: NewTabActionMetadata): void {
+    this.capture(TelemetryEvents.NEW_TAB_ACTION, metadata)
+  }
+
   trackAgentPanelClosed(metadata: AgentPanelClosedMetadata): void {
     this.capture(TelemetryEvents.AGENT_PANEL_CLOSED, metadata)
   }
@@ -624,6 +635,12 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: AgentOnboardingNotShownMetadata
   ): void {
     this.capture(TelemetryEvents.AGENT_ONBOARDING_NOT_SHOWN, metadata)
+  }
+
+  trackFirstRunScreenDismissed(
+    metadata: FirstRunScreenDismissedMetadata
+  ): void {
+    this.capture(TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED, metadata)
   }
 
   trackAgentSendGated(metadata: AgentSendGatedMetadata): void {

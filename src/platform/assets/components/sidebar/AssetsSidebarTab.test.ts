@@ -151,6 +151,9 @@ const assetsGridStub = {
         @contextmenu.prevent="$emit('context-menu', $event, pagedItems(assets)[0])"
       />
       <button aria-label="Zoom" @click="$emit('zoom', pagedItems(assets)[0])" />
+      <ul aria-label="Shown assets">
+        <li v-for="asset in pagedItems(assets)" :key="asset.id">{{ asset.name }}</li>
+      </ul>
     </div>
   `
 }
@@ -275,6 +278,64 @@ describe('AssetsSidebarTab folder navigation', () => {
       screen.queryByRole('button', { name: 'Back to all assets' })
     ).not.toBeInTheDocument()
     expect(screen.queryByText('multi-output-job')).not.toBeInTheDocument()
+  })
+
+  const siblingOutput = {
+    ...folderAsset,
+    id: 'multi-output-b',
+    name: 'multi-output-b.png'
+  }
+
+  function shownAssetNames() {
+    return within(screen.getByRole('list', { name: 'Shown assets' }))
+      .queryAllByRole('listitem')
+      .map((item) => item.textContent.trim())
+  }
+
+  async function deleteFirstOutputInsideFolder() {
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      folderAsset,
+      siblingOutput
+    ])
+    vi.mocked(useMediaAssetActions().deleteAssets).mockImplementation(
+      async () => {
+        useAssetsStore().outputAssets.items = [siblingOutput]
+        return true
+      }
+    )
+    renderTab()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await waitFor(() =>
+      expect(shownAssetNames()).toEqual([
+        'multi-output.png',
+        'multi-output-b.png'
+      ])
+    )
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    )
+  }
+
+  it('deletes the chosen output from inside an open folder', async () => {
+    await deleteFirstOutputInsideFolder()
+
+    expect(useMediaAssetActions().deleteAssets).toHaveBeenCalledExactlyOnceWith(
+      folderAsset
+    )
+  })
+
+  it.fails('stops showing an output deleted from inside an open folder', async () => {
+    await deleteFirstOutputInsideFolder()
+
+    await waitFor(() =>
+      expect(shownAssetNames()).toEqual(['multi-output-b.png'])
+    )
   })
 })
 
@@ -1058,5 +1119,32 @@ describe('AssetsSidebarTab project assets', () => {
 
     expect(await screen.findByText('own-output.png')).toBeVisible()
     expect(await screen.findByText('teammate-output.png')).toBeVisible()
+  })
+
+  it('hides the Delete context menu item reactively when project permissions change while the menu is open', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.viewer)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-default')
+    useAssetsStore().outputAssets.items = [folderAsset]
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    expect(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.delete'
+      })
+    ).toBeVisible()
+
+    projectsStore.select('proj-studio')
+    await nextTick()
+
+    expect(
+      screen.queryByRole('menuitem', {
+        name: 'mediaAsset.actions.delete'
+      })
+    ).toBeNull()
   })
 })
