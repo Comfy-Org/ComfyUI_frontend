@@ -212,7 +212,7 @@ export interface ComfyApp {
   }): Promise<MissingModelPipelineResult>
   graphToPrompt(
     graph?: LGraph,
-    options?: Pick<GraphToPromptOptions, 'onVirtualNodeFailure'>
+    options?: GraphToPromptOptions
   ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }>
   queuePrompt(
     number: number,

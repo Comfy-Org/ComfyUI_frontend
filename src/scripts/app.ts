@@ -1929,7 +1929,7 @@ export class ComfyApp implements IComfyApp {
 
   async graphToPrompt(
     graph = this.rootGraph,
-    options: Pick<GraphToPromptOptions, 'onVirtualNodeFailure'> = {}
+    options: GraphToPromptOptions = {}
   ) {
     return graphToPrompt(graph, {
       ...options,

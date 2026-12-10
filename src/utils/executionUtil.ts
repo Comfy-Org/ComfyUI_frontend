@@ -25,8 +25,6 @@ export interface FailedVirtualNode {
 
 /** Options for {@link graphToPrompt}. */
 export interface GraphToPromptOptions {
-  /** Sort the serialized nodes by execution order. */
-  sortNodes?: boolean
   /**
    * Called when a virtual node's `applyToGraph` throws; the error still
    * propagates unchanged.
@@ -75,7 +73,7 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: GraphToPromptOptions = {}
+  options: GraphToPromptOptions & { sortNodes?: boolean } = {}
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false, onVirtualNodeFailure } = options
 
