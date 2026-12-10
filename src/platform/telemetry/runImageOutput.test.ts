@@ -333,9 +333,9 @@ describe('Run to visible persisted image', () => {
     tracker.recordOutput('missing', 1, { images: [output] })
     const stop = vi.fn()
     tracker.watchTrackedImage(output, stop)
-    let confirmMissing!: (status: 'ambiguous_missing') => void
+    let confirmMissing!: (status: 'unknown') => void
     const lookup = () =>
-      new Promise<'ambiguous_missing'>((resolve) => {
+      new Promise<'unknown'>((resolve) => {
         confirmMissing = resolve
       })
 
@@ -347,7 +347,7 @@ describe('Run to visible persisted image', () => {
     expect(tracker.hasTrackedImage(output)).toBe(false)
     tracker.observeVisibleImage(output)
     expect(emit).toHaveBeenCalledTimes(1)
-    confirmMissing('ambiguous_missing')
+    confirmMissing('unknown')
     await vi.advanceTimersByTimeAsync(0)
     expect(emit).toHaveBeenCalledTimes(2)
     expect(emit).toHaveBeenLastCalledWith(

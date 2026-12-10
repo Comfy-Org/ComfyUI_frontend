@@ -200,7 +200,8 @@ export const useQueueStore = defineStore('queue', () => {
         signal
       )
       if (status === 'cancelled') return status
-      if (!isCloud && status === 'not_found') return 'ambiguous_missing'
+      if (status === undefined || (!isCloud && status === 'not_found'))
+        return 'unknown'
     })
   }
 

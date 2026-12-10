@@ -959,7 +959,14 @@ describe('useQueueStore', () => {
       {
         name: 'failed lookup',
         detail: () => new Response(null, { status: 503 }),
-        resolved: []
+        elapsed: 120_000,
+        resolved: [
+          {
+            phase: 'resolved',
+            outcome: 'queue_status_unknown',
+            duration_ms: 120_000
+          }
+        ]
       }
     ])(
       'records the expected Run outcome after a queue clear for $name',
@@ -1318,6 +1325,43 @@ describe('useQueueStore', () => {
       )
     })
 
+    it('preserves timing uncertainty when a clear succeeds after the confirmation wait', async () => {
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept('pend-1')
+      onTestFinished(() => runImageOutput.observeFailure('pend-1', 'cancelled'))
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation((ms) => {
+          const controller = new AbortController()
+          setTimeout(() => controller.abort(), ms)
+          return controller.signal
+        })
+      onTestFinished(() => timeout.mockRestore())
+
+      let finishClear!: (cleared: boolean) => void
+      vi.mocked(api.clearItems).mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          finishClear = resolve
+        })
+      )
+      vi.advanceTimersByTime(119_999)
+      const result = store.clear(['queue'])
+      await vi.advanceTimersByTimeAsync(5_001)
+      const outcomeBeforeConfirmation = emit.mock.lastCall?.[0]
+      finishClear(true)
+
+      expect(await result).toBe(true)
+      expect(outcomeBeforeConfirmation).toEqual(
+        expect.objectContaining({
+          outcome: 'queue_status_unknown',
+          duration_ms: 120_000
+        })
+      )
+      expect(api.getJobStatus).not.toHaveBeenCalled()
+    })
+
     it('bounds the timing wait when a queue-clear lookup is stuck', async () => {
       const promptId = 'stuck-clear-lookup'
       const emit = vi.fn()
@@ -1343,7 +1387,10 @@ describe('useQueueStore', () => {
       await vi.advanceTimersByTimeAsync(4_998)
 
       expect(emit).toHaveBeenLastCalledWith(
-        expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+        expect.objectContaining({
+          outcome: 'queue_status_unknown',
+          duration_ms: 120_000
+        })
       )
     })
 
