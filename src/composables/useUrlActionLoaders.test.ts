@@ -198,6 +198,30 @@ describe('useUrlActionLoaders', () => {
     setActiveWorkspace('workspace-b')
   })
 
+  it('preserves the graph fragment when cleaning up the Workspace shell version', async () => {
+    await router.replace('/?workspace_shell_ui_version=0.1.24#subgraph')
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+
+    await runUrlActionLoaders()
+
+    expect(router.currentRoute.value.fullPath).toBe('/#subgraph')
+  })
+
+  it('runs workspace and deployment actions once when startup settles them early', async () => {
+    const { runEarlyUrlActionTargets, runUrlActionLoaders } =
+      useUrlActionLoaders()
+
+    await runEarlyUrlActionTargets()
+    expect(mocks.loadDeployment).toHaveBeenCalledOnce()
+    expect(mocks.loadWorkspace).toHaveBeenCalledOnce()
+    expect(mocks.loadInvite).not.toHaveBeenCalled()
+
+    await runUrlActionLoaders()
+    expect(mocks.loadDeployment).toHaveBeenCalledOnce()
+    expect(mocks.loadWorkspace).toHaveBeenCalledOnce()
+    expect(mocks.loadInvite).toHaveBeenCalledOnce()
+  })
+
   // Most loaders fire their cleanup replace without waiting for it, so with two
   // deep links in one URL the later navigation cancels the earlier one and its
   // param survives. The sweep at the end is what the reader actually sees.

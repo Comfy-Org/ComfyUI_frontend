@@ -128,7 +128,10 @@ describe('useTemplateUrlLoader', () => {
     }
     const loader = useTemplateUrlLoader()
 
-    expect(await loader.loadTemplateFromUrl(true)).toBe('flux_simple')
+    expect(await loader.loadTemplateFromUrl(true)).toEqual({
+      id: 'flux_simple',
+      source: 'default'
+    })
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
 
@@ -176,7 +179,10 @@ describe('useTemplateUrlLoader', () => {
     mockQueryParams = { template: 'custom-template', source: 'custom-module' }
 
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
-    await loadTemplateFromUrl()
+    await expect(loadTemplateFromUrl()).resolves.toEqual({
+      id: 'custom-template',
+      source: 'custom-module'
+    })
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'custom-template',

@@ -75,7 +75,7 @@ export function useTemplateUrlLoader() {
    */
   const loadTemplateFromUrl = async (
     deferCleanup = false
-  ): Promise<string | undefined> => {
+  ): Promise<{ id: string; source: string } | undefined> => {
     const templateParam = route.query.template
 
     if (!templateParam || typeof templateParam !== 'string') {
@@ -131,7 +131,7 @@ export function useTemplateUrlLoader() {
       if (result !== 'loaded') return
 
       applyTemplateMode(modeParam)
-      return sourceParam === 'default' ? templateParam : undefined
+      return { id: templateParam, source: sourceParam }
     } catch (error) {
       console.error(
         '[useTemplateUrlLoader] Failed to load template from URL:',

@@ -584,7 +584,7 @@ useEventListener(
 
 const comfyAppReady = ref(false)
 const workflowPersistence = useWorkflowPersistence()
-const { runUrlActionLoaders } = useUrlActionLoaders()
+const { runUrlActionLoaders, runEarlyUrlActionTargets } = useUrlActionLoaders()
 useCanvasDrop(canvasRef)
 useCanvasDrop(vueNodeDropTarget)
 useLitegraphSettings()
@@ -671,13 +671,35 @@ function readBootDeploymentId() {
   return bootDeployment === null ? null : bootDeployment?.deployment_id
 }
 
-function loadStartupTemplate(hasLinkedTemplateNavigation: boolean) {
+async function settleLinkedTemplateDestination(
+  hasLinkedTemplateNavigation: boolean,
+  deploymentConfirmed: boolean
+) {
+  if (!hasLinkedTemplateNavigation || deploymentConfirmed)
+    return { reloading: false, deploymentConfirmed }
+
+  const reloading = await runEarlyUrlActionTargets()
+  const store = useDeploymentPickStore()
+  return {
+    reloading,
+    deploymentConfirmed:
+      store.bootDeployment === null &&
+      store.pickedDeploymentId === null &&
+      (store.isVisible || store.listingRefused)
+  }
+}
+
+function loadStartupTemplate(
+  hasLinkedTemplateNavigation: boolean,
+  deploymentConfirmed: boolean
+) {
   if (
     hasLinkedTemplateNavigation &&
-    !workspaceRunEntry.canLoadLinkedTemplate({
-      activeWorkspaceId: useTeamWorkspaceStore().workspaceId,
-      activeDeploymentId: readBootDeploymentId()
-    })
+    (!deploymentConfirmed ||
+      !workspaceRunEntry.canLoadLinkedTemplate({
+        activeWorkspaceId: useTeamWorkspaceStore().workspaceId,
+        activeDeploymentId: readBootDeploymentId()
+      }))
   )
     return
 
@@ -738,7 +760,7 @@ onMounted(async () => {
   let startupOutcome: StartupOutcome | undefined
   const hasLinkedTemplateNavigation =
     workspaceRunEntry.hasLinkedTemplateNavigation
-  let urlTemplateId: string | undefined
+  let urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>
   let deploymentConfirmed: boolean
   let startupWorkflow: ReturnType<typeof captureStartupWorkflow>
   let bootstrapOutcome: 'completed' | 'failed' = 'failed'
@@ -809,10 +831,22 @@ onMounted(async () => {
       cleanupErrorHooks = installErrorClearingHooks(comfyApp.canvas.graph)
     }
 
+    const destination = await settleLinkedTemplateDestination(
+      hasLinkedTemplateNavigation,
+      deploymentConfirmed
+    )
+    if (disposed || destination.reloading) {
+      bootstrapOutcome = 'completed'
+      return
+    }
+    deploymentConfirmed = destination.deploymentConfirmed
     await bootstrapTracer.settle('bootstrap/workflow-restore', async () => {
       startupOutcome = await workflowPersistence.initializeWorkflow()
       await workflowPersistence.restoreWorkflowTabsState()
-      urlTemplateId = await loadStartupTemplate(hasLinkedTemplateNavigation)
+      urlTemplate = await loadStartupTemplate(
+        hasLinkedTemplateNavigation,
+        deploymentConfirmed
+      )
       if (!workflowStore.activeWorkflow)
         await useWorkflowService().loadDefaultWorkflow()
       await useFirstRunEntry().handleStartupOutcome(startupOutcome)
@@ -828,7 +862,7 @@ onMounted(async () => {
   const sharedStatus = await loadStartupLinks(
     startupWorkflow,
     deploymentConfirmed,
-    urlTemplateId,
+    urlTemplate?.id,
     hasLinkedTemplateNavigation
   )
 
@@ -845,7 +879,7 @@ onMounted(async () => {
   try {
     await useFirstRunEntry().handleUrlWorkflow(
       startupOutcome,
-      urlTemplateId,
+      urlTemplate?.source === 'default' ? urlTemplate.id : undefined,
       sharedStatus
     )
   } catch (error) {

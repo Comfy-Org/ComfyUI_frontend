@@ -145,14 +145,15 @@ function sweepStep(
     run: async () => {
       clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS)
       forgetPaymentLinkWorkspace()
-      const query = { ...router.currentRoute.value.query }
+      const { query: currentQuery, hash } = router.currentRoute.value
+      const query = { ...currentQuery }
       const params = [
         ...HANDLED_PARAMS.filter((param) => param in query),
         ...sweptWorkflowLinkParams(loader, query)
       ]
       if (params.length === 0) return
       for (const param of params) delete query[param]
-      await router.replace({ query })
+      await router.replace({ query, hash })
     }
   }
 }
@@ -196,24 +197,22 @@ function buildUrlActionSteps(
   loaders: UrlActionLoaders,
   router: ReturnType<typeof useRouter>,
   activeWorkspaceId: () => string | undefined
-): UrlActionStep[] {
+) {
   const paymentLinkGate = () => ({
     workspaceLinkRefused: isPaymentLinkWorkspaceRefused(activeWorkspaceId())
   })
-  const steps = [
+  const targetSteps = [
     rememberPaymentLinkStep(router),
     ...deploymentLinkSteps(loaders.deploymentUrlLoader)
   ]
 
   if (loaders.workspaceUrlLoader) {
     const loader = loaders.workspaceUrlLoader
-    steps.push({
+    targetSteps.push({
       failureMessage: 'Failed to load workspace from URL:',
       run: () => loader.loadWorkspaceFromUrl()
     })
   }
-  steps.push(...workflowLinkSteps(loaders.workflowLinkUrlLoader))
-
   const laterSteps: UrlActionStep[] = []
   if (loaders.inviteUrlLoader) {
     const loader = loaders.inviteUrlLoader
@@ -266,10 +265,13 @@ function buildUrlActionSteps(
   }
   laterSteps.push(sweepStep(loaders.workflowLinkUrlLoader, router))
 
-  return [
-    ...steps,
-    ...deferredToNewerLink(loaders.workflowLinkUrlLoader, laterSteps)
-  ]
+  return {
+    targetSteps,
+    remainingSteps: [
+      ...workflowLinkSteps(loaders.workflowLinkUrlLoader),
+      ...deferredToNewerLink(loaders.workflowLinkUrlLoader, laterSteps)
+    ]
+  }
 }
 
 /**
@@ -342,7 +344,7 @@ export function useUrlActionLoaders() {
   const subscriptionDialog = useIfCloud(useSubscriptionDialog)
   const workspaceStore = useIfCloud(useTeamWorkspaceStore)
 
-  const steps = isCloud
+  const { targetSteps, remainingSteps } = isCloud
     ? buildUrlActionSteps(
         {
           workflowLinkUrlLoader,
@@ -359,17 +361,22 @@ export function useUrlActionLoaders() {
         router,
         () => workspaceStore?.activeWorkspace?.id
       )
-    : []
+    : { targetSteps: [], remainingSteps: [] }
+  let earlyTargetRun: Promise<boolean> | undefined
+
+  function runEarlyUrlActionTargets() {
+    return (earlyTargetRun ??= runUrlActionSteps(targetSteps))
+  }
 
   async function runUrlActionLoaders() {
-    const reloading = await runUrlActionSteps(steps)
+    const reloading = await (earlyTargetRun ?? runUrlActionSteps(targetSteps))
     // A switch reload is already in flight: activeWorkspaceId and its auth
     // context are already stale, so starting recovery here could adopt or
     // poll the old workspace's pending checkout. The next boot, once the
     // reload lands, gets a clean pass at it.
-    if (reloading) return true
+    if (reloading || (await runUrlActionSteps(remainingSteps))) return true
     schedulePendingCheckoutRecovery(subscriptionDialog)
   }
 
-  return { runUrlActionLoaders }
+  return { runUrlActionLoaders, runEarlyUrlActionTargets }
 }

@@ -104,6 +104,7 @@ const mocks = vi.hoisted(() => ({
   clearTemplateUrlIntent: vi.fn(),
   loadSharedWorkflowFromUrlIfPresent: vi.fn(),
   runUrlActionLoaders: vi.fn(),
+  runEarlyUrlActionTargets: vi.fn(),
   loadCustomThemePresets: vi.fn(async () => {}),
   setDirty: vi.fn()
 }))
@@ -189,7 +190,8 @@ vi.mock<unknown>(import('@/services/useNewUserService'), () => ({
 
 vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
   useUrlActionLoaders: () => ({
-    runUrlActionLoaders: mocks.runUrlActionLoaders
+    runUrlActionLoaders: mocks.runUrlActionLoaders,
+    runEarlyUrlActionTargets: mocks.runEarlyUrlActionTargets
   })
 }))
 
@@ -330,7 +332,10 @@ it('does not expose a disposed canvas after custom themes finish loading', async
 describe('GraphCanvas first-run tour wiring', () => {
   beforeEach(() => {
     mocks.initializeWorkflow.mockResolvedValue('url-intent')
-    mocks.loadTemplateFromUrlIfPresent.mockResolvedValue('image_to_image')
+    mocks.loadTemplateFromUrlIfPresent.mockResolvedValue({
+      id: 'image_to_image',
+      source: 'default'
+    })
     mocks.loadSharedWorkflowFromUrlIfPresent.mockResolvedValue(undefined)
   })
 
@@ -1162,6 +1167,43 @@ describe('deployment model options at startup', () => {
 
       expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
         opensTemplate ? 1 : 0
+      )
+      expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
+        reloading ? 0 : 1
+      )
+    }
+  )
+
+  it.for([true, false])(
+    'waits to open an explicit Standard Cloud template after a boot timeout (reload: %s)',
+    async (reloading) => {
+      vi.mocked(hasDeploymentLink).mockReturnValue(true)
+      const store = useDeploymentPickStore()
+      vi.spyOn(store, 'loadOnce').mockReturnValue(new Promise<void>(() => {}))
+      vi.spyOn(
+        workspaceRunEntry,
+        'hasLinkedTemplateNavigation',
+        'get'
+      ).mockReturnValue(true)
+      vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockReturnValue(true)
+      let confirmTarget: (reload: boolean) => void = () => {}
+      mocks.runEarlyUrlActionTargets.mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          confirmTarget = resolve
+        })
+      )
+
+      await mountGraphCanvas()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+      expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+
+      vi.spyOn(store, 'isVisible', 'get').mockReturnValue(true)
+      vi.spyOn(store, 'pickedDeploymentId', 'get').mockReturnValue(null)
+      confirmTarget(reloading)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
+        reloading ? 0 : 1
       )
       expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
         reloading ? 0 : 1
