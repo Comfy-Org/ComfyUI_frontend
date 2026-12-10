@@ -107,6 +107,7 @@
 </template>
 
 <script setup lang="ts">
+import { createTermMatcher } from '@/base/common/termSearch'
 import { computed, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -174,11 +175,11 @@ const SEARCH_RESULT_LIMIT = 500
 
 const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
   () => {
-    const search = activeSearchQuery.value.toLocaleLowerCase()
-    if (!search) return { models: [], capped: false }
+    const matchesQuery = createTermMatcher(activeSearchQuery.value)
+    if (!matchesQuery) return { models: [], capped: false }
     const matches: ComfyModelDef[] = []
     for (const model of modelStore.models) {
-      if (!model.searchable.includes(search)) continue
+      if (!matchesQuery(model.searchable)) continue
       if (matches.length === SEARCH_RESULT_LIMIT) {
         return { models: matches, capped: true }
       }
