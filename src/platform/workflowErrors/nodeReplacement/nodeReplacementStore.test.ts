@@ -6,6 +6,7 @@ import type {
   InputSpec as InputSpecV1
 } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { omit } from 'es-toolkit'
 import {
   assert,
   beforeEach,
@@ -677,24 +678,37 @@ describe('pack swaps', () => {
     }
   )
 
-  it.for([
+  it.for<{
+    slots: string
+    output: string[]
+    omitted: (keyof ComfyNodeDefV1)[]
+    expected: NodeReplacement | null
+  }>([
     {
       slots: 'the installed slots',
       output: ['FLOAT'],
+      omitted: [],
       expected: compatibility
     },
-    { slots: 'other slots', output: ['INT'], expected: null }
+    {
+      slots: 'the installed slots, without a category or module',
+      output: ['FLOAT'],
+      omitted: ['category', 'python_module'],
+      expected: compatibility
+    },
+    { slots: 'other slots', output: ['INT'], omitted: [], expected: null }
   ])(
     'compares the raw server definition a node’s class carries: built with $slots',
-    ({ output, expected }) => {
+    ({ output, omitted, expected }) => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
       const store = createPackSwapStore()
       installPackSwapFixture()
       const Override = Object.assign(class extends LGraphNode {}, {
-        nodeData: sliderSpec(
-          'mxSlider',
-          'custom_nodes.ComfyUI-mxToolkit@0.9.92',
-          { output }
+        nodeData: omit(
+          sliderSpec('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92', {
+            output
+          }),
+          omitted
         )
       })
       const node = new Override('mxSlider', 'mxSlider')

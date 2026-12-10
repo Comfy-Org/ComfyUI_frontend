@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
@@ -179,7 +180,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     const built = nodeDefinition(node)
     if (!built) return false
     const definition =
-      built instanceof ComfyNodeDefImpl ? built : new ComfyNodeDefImpl(built)
+      built instanceof ComfyNodeDefImpl ? built : transformNodeDefV1ToV2(built)
     return isEqual(slotsOf(definition), slotsOf(installed))
   }
 
