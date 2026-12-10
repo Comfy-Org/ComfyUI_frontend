@@ -39,6 +39,7 @@ import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftT
 import {
   clearAllWorkspaceStorage,
   clearUnscopedDraftStorage,
+  clearV1DraftStorage,
   clearWorkflowRestoreState,
   fenceWorkflowStorageForAuthState,
   isWorkflowStorageTransitioning,
@@ -65,10 +66,11 @@ import { useApp } from '@/scripts/appInstance'
 
 const PERSIST_RETRY_BACKOFF_MS = 5_000
 
-async function clearUnscopedDraftsAfterNewUserCheck(): Promise<void> {
+/** The new-user check reads V1 draft keys, so clear them only after it runs. */
+async function clearAfterNewUserCheck(clear: () => void): Promise<void> {
   const newUserService = useNewUserService()
   await until(() => newUserService.isNewUser() !== null).toBe(true)
-  clearUnscopedDraftStorage()
+  clear()
 }
 
 export function useWorkflowPersistenceV2() {
@@ -253,6 +255,8 @@ export function useWorkflowPersistenceV2() {
     await until(isWorkspaceInitConcluded).toBe(true)
   }
 
+  if (!isCloud) void clearAfterNewUserCheck(clearV1DraftStorage)
+
   onUserLogout(() => {
     if (!isCloud) return
     authTransitionVersion++
@@ -264,7 +268,7 @@ export function useWorkflowPersistenceV2() {
   })
   onUserResolved((user) => {
     if (!isCloud) return
-    void clearUnscopedDraftsAfterNewUserCheck()
+    void clearAfterNewUserCheck(clearUnscopedDraftStorage)
     stopPendingWorkspaceReadinessWatcher()
     const previousSubject = resolvedAuthSubject
     resolvedAuthSubject = user.id
