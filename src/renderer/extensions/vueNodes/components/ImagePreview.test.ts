@@ -140,7 +140,7 @@ describe('ImagePreview', () => {
 
   it('counts an acknowledged output after a projection refresh and preview obstructions clear', async () => {
     const emit = vi.fn()
-    const attempt = runImageOutput.start('cloud', emit)
+    const attempt = runImageOutput.start('local', emit)
     const source: ResultItem = { filename: 'render.png', type: 'output' }
     const parsed = outputItem('render.png')
     const projected = { ...parsed }

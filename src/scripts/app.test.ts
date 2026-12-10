@@ -3489,10 +3489,11 @@ describe('ComfyApp', () => {
       )
     })
 
-    it.for(['response', 'socket'] as const)(
+    it.for(['response', 'early socket', 'late socket'] as const)(
       'does not track a Run when the %s skips its only SaveImage target',
       async (skipSource) => {
         vi.stubGlobal('__comfyDesktop2', undefined)
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
         const graph = new LGraph()
         const topLevel = new LGraphNode('SaveImage')
         topLevel.comfyClass = 'SaveImage'
@@ -3516,17 +3517,20 @@ describe('ComfyApp', () => {
         const executionStore = useExecutionStore()
         executionStore.bindExecutionEvents()
         onTestFinished(() => executionStore.unbindExecutionEvents())
+        const socket: EventTarget = api
+        function dispatchSkips() {
+          socket.dispatchEvent(
+            new CustomEvent('prompt_outputs_skipped', {
+              detail: { prompt_id: promptId, node_errors: nodeErrors }
+            })
+          )
+        }
         vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
-          if (skipSource === 'socket') {
-            const socket: EventTarget = api
-            socket.dispatchEvent(
-              new CustomEvent('prompt_outputs_skipped', {
-                detail: { prompt_id: promptId, node_errors: nodeErrors }
-              })
-            )
-            return { prompt_id: promptId, node_errors: {} }
+          if (skipSource === 'early socket') dispatchSkips()
+          return {
+            prompt_id: promptId,
+            node_errors: skipSource === 'response' ? nodeErrors : {}
           }
-          return { prompt_id: promptId, node_errors: nodeErrors }
         })
         const trackRunImageOutput = vi.fn()
         const registry = new TelemetryRegistry()
@@ -3535,6 +3539,7 @@ describe('ComfyApp', () => {
         onTestFinished(() => setTelemetryRegistry(null))
 
         await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        if (skipSource === 'late socket') dispatchSkips()
         runImageOutput.observeExecutionCompleted(promptId)
 
         expect(trackRunImageOutput).not.toHaveBeenCalled()

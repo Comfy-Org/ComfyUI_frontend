@@ -145,6 +145,31 @@ function hasExposedSample(
   return false
 }
 
+let nodeHitTestStyles: CSSStyleSheet | undefined
+
+function probeImageExposure(
+  image: HTMLImageElement,
+  entry: IntersectionObserverEntry
+) {
+  const document = image.ownerDocument
+  if (!image.closest('.lg-node.pointer-events-none'))
+    return hasExposedSample(image, entry)
+
+  if (!nodeHitTestStyles) {
+    nodeHitTestStyles = new CSSStyleSheet()
+    nodeHitTestStyles.replaceSync(
+      '.lg-node.pointer-events-none { pointer-events: auto }'
+    )
+  }
+  const originalStyles = [...document.adoptedStyleSheets]
+  document.adoptedStyleSheets = [...originalStyles, nodeHitTestStyles]
+  try {
+    return hasExposedSample(image, entry)
+  } finally {
+    document.adoptedStyleSheets = originalStyles
+  }
+}
+
 function hasOverlappingMotion(
   image: HTMLImageElement,
   bounds: DOMRectReadOnly
@@ -171,12 +196,7 @@ function hasOverlappingMotion(
 }
 
 function intersectsVisibleViewport(entry: IntersectionObserverEntry) {
-  return (
-    document.visibilityState === 'visible' &&
-    entry.isIntersecting &&
-    entry.intersectionRect.width > 0 &&
-    entry.intersectionRect.height > 0
-  )
+  return document.visibilityState === 'visible' && entry.isIntersecting
 }
 
 export function useVisibleRunImage() {
@@ -225,7 +245,7 @@ export function useVisibleRunImage() {
         opacityProperty: true,
         visibilityProperty: true
       }) ||
-      !hasExposedSample(element, entry)
+      !probeImageExposure(element, entry)
     ) {
       blocked.add(element)
       watchBlockedRechecks(recheckBlocked)

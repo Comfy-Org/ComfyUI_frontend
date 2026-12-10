@@ -16,8 +16,9 @@ type ObservationEvent =
   | { outcome: ExecutionFailure | 'execution_completed' }
 type Observation = ObservationEvent & { at: number }
 type AcceptedAttempt = {
-  saveImageNodeIds: readonly string[]
+  hasOutput: (nodeId: string) => boolean
   settle: (observation: Observation) => void
+  skip: (nodes: ReadonlySet<string> | undefined) => void
 }
 type AttemptState =
   | { kind: 'queued' }
@@ -119,7 +120,9 @@ export function createRunImageOutputTracker() {
   }
 
   function recordSubmissionSkips(promptId: string, nodeErrors: unknown): void {
-    if (!pendingAcknowledgements || accepted.has(promptId)) return
+    const attempt = accepted.get(promptId)
+    if (attempt) return attempt.skip(skippedOutputIds(nodeErrors))
+    if (!pendingAcknowledgements) return
     const previous = earlySkips.get(promptId)
     if (!previous && earlySkips.size >= MAX_EARLY_OUTCOMES) return
     const nodes = skippedOutputIds(nodeErrors)
@@ -150,9 +153,7 @@ export function createRunImageOutputTracker() {
 
   function isTrackedOutputNode(promptId: string, nodeId: string): boolean {
     const attempt = accepted.get(promptId)
-    return attempt
-      ? attempt.saveImageNodeIds.includes(nodeId)
-      : pendingSubmissions > 0
+    return attempt ? attempt.hasOutput(nodeId) : pendingSubmissions > 0
   }
 
   function notifyTrackingChanged(finishedPrompt?: string): void {
@@ -164,6 +165,7 @@ export function createRunImageOutputTracker() {
     emit: (event: RunImageOutputMetadata) => void,
     startedAt = performance.now()
   ): RunImageOutputAttempt {
+    const isCloudRun = executionMode === 'cloud'
     const cohort = {
       started_at_unix_ms: performance.timeOrigin + startedAt,
       execution_mode: executionMode,
@@ -182,6 +184,12 @@ export function createRunImageOutputTracker() {
       state = { kind: 'resolved' }
       window.clearTimeout(timer)
       notifyTrackingChanged(finishedPrompt)
+    }
+
+    function closeAcceptedAttempt(promptId: string) {
+      accepted.delete(promptId)
+      cachedNodes.delete(promptId)
+      closeAttempt(promptId)
     }
 
     function releaseSubmission() {
@@ -208,12 +216,9 @@ export function createRunImageOutputTracker() {
         state.kind === 'accepted' ? state.promptId : undefined
       if (state.kind === 'submitting' || state.kind === 'submissionExpired')
         releaseSubmission()
-      if (state.kind === 'accepted') {
-        accepted.delete(state.promptId)
-        cachedNodes.delete(state.promptId)
-      }
-      closeAttempt(finishedPrompt)
-      if (!finishedPrompt) emitStart()
+      if (finishedPrompt) closeAcceptedAttempt(finishedPrompt)
+      else closeAttempt()
+      if (!finishedPrompt || isCloudRun) emitStart()
       const elapsed = at - startedAt
       const timedOut = outcome === 'timed_out' || elapsed >= DEADLINE_MS
       emit({
@@ -222,6 +227,29 @@ export function createRunImageOutputTracker() {
         outcome: timedOut ? 'timed_out' : outcome,
         duration_ms: timedOut ? DEADLINE_MS : Math.max(1, elapsed)
       })
+    }
+
+    function settleCacheOnly(at: number): void {
+      if (state.kind !== 'accepted' || !executionCompleted) return
+      const cached = cachedNodes.get(state.promptId)
+      if (
+        cached &&
+        state.saveImageNodeIds.every((nodeId) => cached.has(nodeId))
+      )
+        resolve('cache_only', at)
+    }
+
+    function settleSkippedOutputs(nodes: ReadonlySet<string> | undefined) {
+      if (!isCloudRun || state.kind !== 'accepted') return
+      const { promptId } = state
+      const remaining = nodes
+        ? state.saveImageNodeIds.filter((nodeId) => !nodes.has(nodeId))
+        : []
+      if (!remaining.length) return closeAcceptedAttempt(promptId)
+      if (remaining.length === state.saveImageNodeIds.length) return
+      state = { ...state, saveImageNodeIds: remaining }
+      notifyTrackingChanged()
+      settleCacheOnly(performance.now())
     }
 
     function settleObservation(observation: Observation): void {
@@ -241,13 +269,7 @@ export function createRunImageOutputTracker() {
       if (outcome === 'execution_completed') executionCompleted = true
       else if (outcome !== 'cache_recorded') return resolve(outcome, at)
 
-      if (
-        executionCompleted &&
-        cached &&
-        state.saveImageNodeIds.length > 0 &&
-        state.saveImageNodeIds.every((nodeId) => cached.has(nodeId))
-      )
-        resolve('cache_only', at)
+      settleCacheOnly(at)
     }
 
     function registerAcceptance(
@@ -256,9 +278,14 @@ export function createRunImageOutputTracker() {
       observed: Observation[]
     ) {
       state = { kind: 'accepted', promptId, saveImageNodeIds }
-      accepted.set(promptId, { saveImageNodeIds, settle: settleObservation })
+      accepted.set(promptId, {
+        hasOutput: (nodeId) =>
+          state.kind === 'accepted' && state.saveImageNodeIds.includes(nodeId),
+        settle: settleObservation,
+        skip: settleSkippedOutputs
+      })
       notifyTrackingChanged()
-      emitStart()
+      if (!isCloudRun) emitStart()
       for (const observation of observed) settleObservation(observation)
       if (!accepted.has(promptId)) return
       const remaining = DEADLINE_MS - (performance.now() - startedAt)
