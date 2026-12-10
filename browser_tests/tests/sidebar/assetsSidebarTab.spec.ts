@@ -303,10 +303,12 @@ test.describe('FE-130 assets sidebar route mocks', () => {
 
     await comfyPage.settings.setSetting('Comfy.Locale', 'es')
     await expect(tab.selectionFooter).toContainText('Recursos seleccionados: 1')
+    await expect(tab.deleteSelectedButton).toBeVisible()
 
-    // The count label does not wrap or shrink, so a translation longer than
-    // the English label pushes the actions past the bar's right edge.
-    test.fail()
+    test.fail(
+      true,
+      'The count label does not wrap or shrink, so a longer translation pushes the actions past the bar edge'
+    )
     await expect.poll(deleteButtonOverhang).toBeLessThanOrEqual(0)
   })
 
