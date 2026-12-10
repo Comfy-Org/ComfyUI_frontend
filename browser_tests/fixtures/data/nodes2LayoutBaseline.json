@@ -647,6 +647,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
+      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01", "NC-02"]
     },
@@ -1183,6 +1184,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The slider track, knob and value are not drawn, so the node is an empty card and the user cannot see or set the value.",
+      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01", "NC-02"]
     },
