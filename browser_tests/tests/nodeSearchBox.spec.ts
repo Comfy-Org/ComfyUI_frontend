@@ -86,6 +86,27 @@ test.describe('Node search box', { tag: '@node' }, () => {
     await expect(comfyPage.searchBox.input).toHaveCount(1)
   })
 
+  test('A left click right after a canvas menu choice does not open search', async ({
+    comfyPage
+  }) => {
+    const emptyCanvas = { x: 1150, y: 120 }
+
+    await test.step('Right-click the canvas, choose Paste, then click the same spot', async () => {
+      await comfyPage.page.mouse.click(emptyCanvas.x, emptyCanvas.y, {
+        button: 'right'
+      })
+      await comfyPage.contextMenu.clickLitegraphMenuItem('Paste')
+      await comfyPage.page.mouse.click(emptyCanvas.x, emptyCanvas.y)
+      await comfyPage.nextFrame()
+      await expect(comfyPage.searchBox.input).toHaveCount(0)
+    })
+
+    await test.step('Double-click the same spot to open search', async () => {
+      await comfyPage.page.mouse.dblclick(emptyCanvas.x, emptyCanvas.y)
+      await expect(comfyPage.searchBox.input).toHaveCount(1)
+    })
+  })
+
   test('Can trigger on link release', async ({ comfyPage }) => {
     await comfyPage.canvasOps.disconnectEdge()
     await expect(comfyPage.searchBox.input).toHaveCount(1)
