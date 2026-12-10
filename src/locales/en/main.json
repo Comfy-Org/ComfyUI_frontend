@@ -4503,7 +4503,7 @@
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
       "runOn": "Run on",
-      "runOnShared": "Comfy cloud",
+      "runOnShared": "Comfy Cloud",
       "runOnOwn": "Own machines only"
     },
     "members": {
@@ -4513,6 +4513,7 @@
       "ownersSeeOutputs": "Workspace owners can see members' outputs.",
       "owner": "Owner",
       "noMatches": "No matching members",
+      "noOtherMembers": "No one else is in this workspace yet.",
       "remove": "Remove {name}",
       "roleFor": "Role for {name}",
       "clearSearch": "Clear search",

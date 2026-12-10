@@ -107,6 +107,30 @@ describe('ProjectMembersField', () => {
       ]
     ])
   })
+
+  it.for([
+    { others: [], loaded: true, shown: true },
+    { others: [], loaded: false, shown: false },
+    { others: [candidate], loaded: true, shown: false }
+  ])(
+    'shows the empty workspace note only when no one else is in the workspace (%#)',
+    ({ others, loaded, shown }) => {
+      render(ProjectMembersField, {
+        props: {
+          modelValue: [],
+          candidates: others,
+          candidatesLoaded: loaded,
+          ownerName: 'Alice C',
+          ownerEmail: 'alice@example.com'
+        },
+        global: { plugins: [i18n], stubs: { SearchAutocomplete, SingleSelect } }
+      })
+
+      expect(
+        screen.queryByText('projects.members.noOtherMembers') !== null
+      ).toBe(shown)
+    }
+  )
 })
 
 const people = [

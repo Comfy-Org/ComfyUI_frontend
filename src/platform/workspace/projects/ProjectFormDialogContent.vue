@@ -1,6 +1,6 @@
 <template>
   <AppDialogPanel
-    class="w-150 max-w-full"
+    class="w-150 max-w-[92vw]"
     body-class="flex min-h-0 flex-col gap-5 overflow-y-auto text-sm"
     @close="close"
   >
@@ -71,6 +71,7 @@
           v-model="members"
           :disabled="saving"
           :candidates
+          :candidates-loaded="workspaceStore.membersLoaded"
           :owner-name
           :owner-email
         />
