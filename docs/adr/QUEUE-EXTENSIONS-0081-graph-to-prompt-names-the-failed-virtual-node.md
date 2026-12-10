@@ -80,8 +80,8 @@ the queue fails with the same error and toast as before.
   errors overlay shows a marked node, a "Failed to queue" toast says so, even
   when no virtual node reported a failure. After an in-place reload of the
   graph, the queue reports the workflow change instead, as before.
-- `executionErrorStore.surfaceNodeErrors` returns whether it opened the
-  overlay.
+- `executionErrorStore.surfaceNodeErrors` returns whether the overlay shows
+  the errors it recorded.
 - A wrapper that swallows the error but still returns a prompt is trusted:
   the prompt is queued and nothing is marked.
 
