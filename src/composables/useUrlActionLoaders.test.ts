@@ -222,6 +222,16 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadInvite).toHaveBeenCalledOnce()
   })
 
+  it('lets a newer workflow link take priority over deferred target actions', async () => {
+    workflowLinkUrlLoader.hasLinkInFlight.mockReturnValue(true)
+    const { runEarlyUrlActionTargets } = useUrlActionLoaders()
+
+    await runEarlyUrlActionTargets()
+
+    expect(mocks.loadDeployment).not.toHaveBeenCalled()
+    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+  })
+
   // Most loaders fire their cleanup replace without waiting for it, so with two
   // deep links in one URL the later navigation cancels the earlier one and its
   // param survives. The sweep at the end is what the reader actually sees.

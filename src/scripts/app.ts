@@ -1825,6 +1825,8 @@ export class ComfyApp implements IComfyApp {
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
         endGraphLoad(graph)
         activatedWorkflow = useWorkflowStore().activeWorkflow ?? undefined
+        if (activatedWorkflow?.graph === graph)
+          options.onActivated?.(activatedWorkflow)
 
         const activeMissingNodeTypes = missingNodeTypes.filter(
           (n) =>

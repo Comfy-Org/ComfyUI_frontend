@@ -126,6 +126,20 @@ describe('useDeploymentUrlLoader', () => {
     expect(useDeploymentPickStore().pickFromLink).not.toHaveBeenCalled()
   })
 
+  it('leaves a newer workflow link in control if it arrives during cleanup', async () => {
+    mockRouteQuery.value = { workspace: 'ws-1', deployment: 'dep-1' }
+    let isCurrent = true
+    mockRouterReplace.mockImplementationOnce(async () => {
+      isCurrent = false
+      return undefined
+    })
+    const { loadDeploymentFromUrl } = useDeploymentUrlLoader()
+
+    await expect(loadDeploymentFromUrl(() => isCurrent)).resolves.toBe(false)
+
+    expect(useDeploymentPickStore().pickFromLink).not.toHaveBeenCalled()
+  })
+
   it('in the named workspace, strips both params and then picks the deployment', async () => {
     mockRouteQuery.value = {
       workspace: 'ws-1',
@@ -141,7 +155,10 @@ describe('useDeploymentUrlLoader', () => {
       query: { other: 'param' },
       hash: '#subgraph'
     })
-    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith('dep-1')
+    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
+      'dep-1',
+      undefined
+    )
     // The pick reloads the page, which would run the link again if the
     // params were still in the address.
     expect(mockRouterReplace.mock.invocationCallOrder[0]).toBeLessThan(
@@ -165,7 +182,10 @@ describe('useDeploymentUrlLoader', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({
       query: { workflows: 'build' }
     })
-    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith('dep-1')
+    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
+      'dep-1',
+      undefined
+    )
   })
 
   it('picks Comfy Cloud itself for deployment=standard, keeping the folder', async () => {
@@ -181,7 +201,10 @@ describe('useDeploymentUrlLoader', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({
       query: { workflows: 'build' }
     })
-    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(null)
+    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
+      null,
+      undefined
+    )
   })
 
   it('says nothing for deployment=standard when the browser is on Comfy Cloud', async () => {
@@ -194,7 +217,10 @@ describe('useDeploymentUrlLoader', () => {
       useDeploymentUrlLoader().loadDeploymentFromUrl()
     ).resolves.toBe(false)
 
-    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(null)
+    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
+      null,
+      undefined
+    )
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(useToast().error).not.toHaveBeenCalled()
   })
@@ -225,7 +251,10 @@ describe('useDeploymentUrlLoader', () => {
     await expect(
       useDeploymentUrlLoader().loadDeploymentFromUrl()
     ).resolves.toBe(true)
-    expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith('ws-2')
+    expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
+      'ws-2',
+      undefined
+    )
     expect(mockRouterReplace).not.toHaveBeenCalled()
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspace: studio })
@@ -235,7 +264,10 @@ describe('useDeploymentUrlLoader', () => {
     expect(mockRouterReplace).toHaveBeenCalledWith({
       query: { workflows: 'build' }
     })
-    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(null)
+    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
+      null,
+      undefined
+    )
   })
 
   it('waits for URL cleanup to complete before starting the pick', async () => {
@@ -250,7 +282,10 @@ describe('useDeploymentUrlLoader', () => {
     expect(useDeploymentPickStore().pickFromLink).not.toHaveBeenCalled()
     finishCleanup()
     await expect(loading).resolves.toBe(true)
-    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith('dep-1')
+    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
+      'dep-1',
+      undefined
+    )
   })
 
   it('stays in the workspace when the retry marker cannot be saved', async () => {
@@ -283,7 +318,10 @@ describe('useDeploymentUrlLoader', () => {
     await expect(
       useDeploymentUrlLoader().loadDeploymentFromUrl()
     ).resolves.toBe(true)
-    expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith('ws-2')
+    expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
+      'ws-2',
+      undefined
+    )
     expect(useToast().error).not.toHaveBeenCalled()
   })
 
@@ -294,7 +332,10 @@ describe('useDeploymentUrlLoader', () => {
       useDeploymentUrlLoader().loadDeploymentFromUrl()
     ).resolves.toBe(true)
 
-    expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith('ws-2')
+    expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
+      'ws-2',
+      undefined
+    )
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(useDeploymentPickStore().pickFromLink).not.toHaveBeenCalled()
 
@@ -306,7 +347,10 @@ describe('useDeploymentUrlLoader', () => {
 
     expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledOnce()
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
-    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith('dep-1')
+    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
+      'dep-1',
+      undefined
+    )
   })
 
   it('stays put and says so when the switch to the named workspace is refused', async () => {
@@ -399,7 +443,10 @@ describe('useDeploymentUrlLoader', () => {
     const { loadDeploymentFromUrl } = useDeploymentUrlLoader()
     await expect(loadDeploymentFromUrl()).resolves.toBe(true)
 
-    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith('dep-1')
+    expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith(
+      'dep-1',
+      undefined
+    )
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
       'workspace'
     )

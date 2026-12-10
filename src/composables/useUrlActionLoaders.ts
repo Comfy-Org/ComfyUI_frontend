@@ -40,7 +40,9 @@ interface UrlActionStep {
   /** `true` means a reload is already in flight: the loop must stop, since
    * `location.reload()` doesn't halt the current script and a later step's
    * own URL cleanup could otherwise land on the still-live page. */
-  readonly run: () => Promise<boolean | void> | boolean | void
+  readonly run: (
+    isCurrent?: () => boolean
+  ) => Promise<boolean | void> | boolean | void
 }
 
 type UrlActionLoaders = {
@@ -101,7 +103,7 @@ function deploymentLinkSteps(
   return [
     {
       failureMessage: 'Failed to open deployment from URL:',
-      run: () => loader.loadDeploymentFromUrl()
+      run: (isCurrent) => loader.loadDeploymentFromUrl(isCurrent)
     }
   ]
 }
@@ -210,7 +212,7 @@ function buildUrlActionSteps(
     const loader = loaders.workspaceUrlLoader
     targetSteps.push({
       failureMessage: 'Failed to load workspace from URL:',
-      run: () => loader.loadWorkspaceFromUrl()
+      run: (isCurrent) => loader.loadWorkspaceFromUrl(isCurrent)
     })
   }
   const laterSteps: UrlActionStep[] = []
@@ -281,10 +283,14 @@ function buildUrlActionSteps(
  * Returns whether a reload is in flight, so the caller can skip work that
  * would otherwise run against the workspace the app is switching away from.
  */
-async function runUrlActionSteps(steps: UrlActionStep[]): Promise<boolean> {
+async function runUrlActionSteps(
+  steps: UrlActionStep[],
+  isCurrent?: () => boolean
+): Promise<boolean> {
   for (const step of steps) {
+    if (isCurrent?.() === false) return false
     try {
-      if (await step.run()) return true
+      if (await step.run(isCurrent)) return true
     } catch (error) {
       console.error(`[UrlActionLoaders] ${step.failureMessage}`, error)
     }
@@ -364,8 +370,11 @@ export function useUrlActionLoaders() {
     : { targetSteps: [], remainingSteps: [] }
   let earlyTargetRun: Promise<boolean> | undefined
 
-  function runEarlyUrlActionTargets() {
-    return (earlyTargetRun ??= runUrlActionSteps(targetSteps))
+  const hasNewerWorkflowLink = () =>
+    workflowLinkUrlLoader?.hasLinkInFlight() ?? false
+
+  function runEarlyUrlActionTargets(isCurrent = () => !hasNewerWorkflowLink()) {
+    return (earlyTargetRun ??= runUrlActionSteps(targetSteps, isCurrent))
   }
 
   async function runUrlActionLoaders() {
@@ -377,9 +386,6 @@ export function useUrlActionLoaders() {
     if (reloading || (await runUrlActionSteps(remainingSteps))) return true
     schedulePendingCheckoutRecovery(subscriptionDialog)
   }
-
-  const hasNewerWorkflowLink = () =>
-    workflowLinkUrlLoader?.hasLinkInFlight() ?? false
 
   return { runUrlActionLoaders, runEarlyUrlActionTargets, hasNewerWorkflowLink }
 }

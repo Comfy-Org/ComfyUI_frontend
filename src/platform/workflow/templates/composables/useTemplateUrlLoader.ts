@@ -9,6 +9,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import type { TemplateActivationOptions } from './useTemplateWorkflows'
 import { useTemplateWorkflows } from './useTemplateWorkflows'
 
 /**
@@ -75,7 +76,7 @@ export function useTemplateUrlLoader() {
    */
   const loadTemplateFromUrl = async (
     deferCleanup = false,
-    isReady?: () => boolean
+    activation?: TemplateActivationOptions
   ): Promise<{ id: string; source: string } | undefined> => {
     const templateParam = route.query.template
 
@@ -127,7 +128,7 @@ export function useTemplateUrlLoader() {
       const result = await templateWorkflows.loadWorkflowTemplate(
         templateParam,
         sourceParam,
-        isReady
+        activation
       )
 
       if (result !== 'loaded') return

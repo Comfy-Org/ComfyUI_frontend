@@ -515,7 +515,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   }
 
   async function pickFromLink(
-    deploymentId: string | null
+    deploymentId: string | null,
+    isCurrent?: () => boolean
   ): Promise<LinkPickOutcome> {
     const id = workspaceStore.workspaceId
     if (!id || state.value.phase === 'switching') return { kind: 'unchanged' }
@@ -530,7 +531,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       })
     ]).finally(() => clearTimeout(timeout))
     if (!completed) return { kind: 'timedOut' }
-    if (workspaceStore.workspaceId !== id || isSwitching.value) {
+    if (
+      workspaceStore.workspaceId !== id ||
+      isSwitching.value ||
+      isCurrent?.() === false
+    ) {
       return { kind: 'unchanged' }
     }
     const alreadyOn =
@@ -539,7 +544,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         : deploymentId === pickedDeploymentId.value
     return alreadyOn
       ? reloadOntoExistingPick(id, deploymentId)
-      : pickLinkAndReload(id, deploymentId)
+      : pickLinkAndReload(id, deploymentId, isCurrent)
   }
 
   function reloadOntoExistingPick(
@@ -557,7 +562,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   async function pickLinkAndReload(
     workspaceId: string,
-    deploymentId: string | null
+    deploymentId: string | null,
+    isCurrent?: () => boolean
   ): Promise<LinkPickOutcome> {
     dispatch({ type: 'switchStarted', target: deploymentId })
     const controller = new AbortController()
@@ -586,6 +592,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       })
     ]).finally(() => clearTimeout(timeout))
     if (workspaceStore.workspaceId !== workspaceId) return { kind: 'unchanged' }
+    if (isCurrent?.() === false) {
+      dispatch({ type: 'switchFailed' })
+      return { kind: 'unchanged' }
+    }
     if (outcome.kind === 'picked') reloadOnto(workspaceId, deploymentId)
     else dispatch({ type: 'switchFailed' })
     return outcome

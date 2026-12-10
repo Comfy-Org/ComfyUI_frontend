@@ -90,8 +90,10 @@ export function useDeploymentUrlLoader() {
    * the link again. */
   async function stripParams(
     query: LocationQueryRaw,
-    keys: ('workspace' | 'deployment')[]
+    keys: ('workspace' | 'deployment')[],
+    isCurrent?: () => boolean
   ) {
+    if (isCurrent?.() === false) return
     const cleanQuery = { ...query }
     for (const key of keys) delete cleanQuery[key]
     try {
@@ -102,6 +104,7 @@ export function useDeploymentUrlLoader() {
         error
       )
     }
+    if (isCurrent?.() === false) return
     if (keys.includes('workspace')) clearPreservedQuery(WORKSPACE_NAMESPACE)
     clearPreservedQuery(DEPLOYMENT_NAMESPACE)
   }
@@ -124,26 +127,28 @@ export function useDeploymentUrlLoader() {
   async function openWorkspace(
     query: LocationQueryRaw,
     workspaceId: string,
-    switchedTo: string | null
+    switchedTo: string | null,
+    isCurrent?: () => boolean
   ): Promise<boolean> {
     // A switch this link already made did not land: never reload again.
     if (switchedTo !== workspaceId && setSwitchTarget(workspaceId)) {
-      if (await switchWorkspace(workspaceId)) return true
+      if (await switchWorkspace(workspaceId, isCurrent)) return true
       setSwitchTarget(null)
     }
-    await stripParams(query, ['workspace', 'deployment'])
-    notifyWorkspaceRefused()
+    await stripParams(query, ['workspace', 'deployment'], isCurrent)
+    if (isCurrent?.() !== false) notifyWorkspaceRefused()
     return false
   }
 
   async function pickDeployment(
     query: LocationQueryRaw,
-    linkValue: string
+    linkValue: string,
+    isCurrent?: () => boolean
   ): Promise<boolean> {
-    await stripParams(query, ['workspace', 'deployment'])
-    const outcome = await pickStore.pickFromLink(
-      linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
-    )
+    await stripParams(query, ['workspace', 'deployment'], isCurrent)
+    if (isCurrent?.() === false) return false
+    const deploymentId = linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
+    const outcome = await pickStore.pickFromLink(deploymentId, isCurrent)
     if (outcome.kind === 'timedOut') {
       toast.error(t('deploymentSwitcher.linkTimedOut'), { duration: 8000 })
     }
@@ -160,7 +165,10 @@ export function useDeploymentUrlLoader() {
    * Reads the link and acts on it. Returns `true` when a reload is in flight
    * (a workspace switch or a pick), so the caller stops running loaders.
    */
-  async function loadDeploymentFromUrl(): Promise<boolean> {
+  async function loadDeploymentFromUrl(
+    isCurrent?: () => boolean
+  ): Promise<boolean> {
+    if (isCurrent?.() === false) return false
     const query = linkQuery(route.query)
     const switchedTo = takeSwitchTarget()
     if (!('deployment' in query)) return false
@@ -169,13 +177,13 @@ export function useDeploymentUrlLoader() {
     const deploymentId = readLinkValue(query.deployment)
     // `workspace` stays for its own loader, which opens the workspace alone.
     if (!workspaceId || !deploymentId || isApiKeyLogin.value) {
-      await stripParams(query, ['deployment'])
+      await stripParams(query, ['deployment'], isCurrent)
       return false
     }
     if (activeWorkspace.value?.id !== workspaceId) {
-      return openWorkspace(query, workspaceId, switchedTo)
+      return openWorkspace(query, workspaceId, switchedTo, isCurrent)
     }
-    return pickDeployment(query, deploymentId)
+    return pickDeployment(query, deploymentId, isCurrent)
   }
 
   return {

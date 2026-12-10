@@ -252,6 +252,7 @@ import SelectionRectangle from './SelectionRectangle.vue'
 import SmartGuidesOverlay from './SmartGuidesOverlay.vue'
 import DistributeGapHandles from './DistributeGapHandles.vue'
 import { useSmartGuides } from '@/renderer/core/canvas/smartGuides/useSmartGuides'
+import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
 
 const { t } = useI18n()
@@ -584,6 +585,7 @@ useEventListener(
 
 const comfyAppReady = ref(false)
 const workflowPersistence = useWorkflowPersistence()
+const startupRoute = useRoute()
 const { runUrlActionLoaders, runEarlyUrlActionTargets, hasNewerWorkflowLink } =
   useUrlActionLoaders()
 useCanvasDrop(canvasRef)
@@ -657,10 +659,11 @@ function ownsWorkspaceRunEntry() {
   return isCloud && !disposed && comfyApp.canvas?.canvas === canvasRef.value
 }
 
-function captureStartupWorkflow() {
-  const workflowId = workflowStore.activeWorkflow?.instanceId
+function captureStartupWorkflow(
+  workflowId = workflowStore.activeWorkflow?.instanceId,
+  graph = comfyApp.rootGraph
+) {
   workspaceRunEntry.trackStartupWorkflow(workflowId)
-  const graph = comfyApp.rootGraph
   return {
     workflowId,
     graph,
@@ -684,11 +687,12 @@ function readBootDeploymentId() {
   return bootDeployment === null ? null : bootDeployment?.deployment_id
 }
 
-async function settleLinkedTemplateDestination() {
-  const reloading = await runEarlyUrlActionTargets()
+async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
+  const reloading = await runEarlyUrlActionTargets(isCurrent)
   const store = useDeploymentPickStore()
   return {
     reloading,
+    retryOnReload: !store.isVisible && !store.listingRefused,
     deploymentConfirmed:
       store.bootDeployment === null &&
       store.pickedDeploymentId === null &&
@@ -699,7 +703,7 @@ async function settleLinkedTemplateDestination() {
 function loadStartupTemplate(
   hasLinkedTemplateNavigation: boolean,
   deploymentConfirmed: boolean,
-  isReady?: () => boolean
+  activation?: TemplateActivationOptions
 ) {
   if (
     hasLinkedTemplateNavigation &&
@@ -713,7 +717,7 @@ function loadStartupTemplate(
 
   return workflowPersistence.loadTemplateFromUrlIfPresent(
     hasLinkedTemplateNavigation,
-    isReady
+    activation
   )
 }
 
@@ -738,13 +742,14 @@ async function loadStartupLinks(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
   loadedTemplateId: string | undefined,
-  deferTemplateCleanup: boolean
+  deferTemplateCleanup: boolean,
+  retryOnReload: boolean
 ) {
   try {
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
     const reloading = await runUrlActionLoaders()
-    if (!reloading && !hasNewerWorkflowLink()) {
+    if (!reloading && !hasNewerWorkflowLink() && !retryOnReload) {
       if (deferTemplateCleanup)
         await workflowPersistence.clearTemplateUrlIntent()
       finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
@@ -769,33 +774,48 @@ async function showReadyEditor() {
 async function loadDeferredLinkedTemplate(
   startupWorkflow: ReturnType<typeof captureStartupWorkflow>
 ) {
+  const workflowLink = startupRoute.query.workflowId
   await showReadyEditor()
   if (disposed) return
 
-  const destination = await settleLinkedTemplateDestination()
+  const isCurrent = () =>
+    !disposed &&
+    !hasNewerWorkflowLink() &&
+    startupRoute.query.workflowId === workflowLink
+  const destination = await settleLinkedTemplateDestination(isCurrent)
   if (disposed) return
   if (destination.reloading) {
     if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()
     return
   }
 
-  const isReady = () =>
-    !disposed &&
-    isStartupGraphCurrent(startupWorkflow) &&
-    !hasNewerWorkflowLink()
-  if (!isReady())
+  const isReady = () => isCurrent() && isStartupGraphCurrent(startupWorkflow)
+  if (!isReady()) {
     return {
+      ...destination,
+      retryOnReload: false,
       template: undefined,
-      deploymentConfirmed: destination.deploymentConfirmed
+      activatedWorkflow: undefined
     }
+  }
 
+  let activatedWorkflow: ReturnType<typeof captureStartupWorkflow> | undefined
   workspaceRunEntry.trackStartupWorkflow(undefined)
   const template = await loadStartupTemplate(
     true,
     destination.deploymentConfirmed,
-    isReady
+    {
+      isReady,
+      isCurrent,
+      onActivated: (workflow) => {
+        activatedWorkflow = captureStartupWorkflow(
+          workflow.instanceId,
+          workflow.graph ?? undefined
+        )
+      }
+    }
   )
-  return { template, deploymentConfirmed: destination.deploymentConfirmed }
+  return { ...destination, template, activatedWorkflow }
 }
 
 async function completeStartupLinks(
@@ -806,18 +826,22 @@ async function completeStartupLinks(
   startupOutcome: StartupOutcome | undefined
 ) {
   const showFallbackFirst = hasLinkedTemplateNavigation && !deploymentConfirmed
+  let retryOnReload = false
   if (showFallbackFirst) {
     const deferred = await loadDeferredLinkedTemplate(startupWorkflow)
     if (!deferred || disposed) return
     urlTemplate = deferred.template
     deploymentConfirmed = deferred.deploymentConfirmed
-    if (urlTemplate) startupWorkflow = captureStartupWorkflow()
+    retryOnReload = deferred.retryOnReload
+    if (deferred.activatedWorkflow) startupWorkflow = deferred.activatedWorkflow
+    else if (urlTemplate) deploymentConfirmed = false
   }
   const sharedStatus = await loadStartupLinks(
     startupWorkflow,
     deploymentConfirmed,
     urlTemplate?.id,
-    hasLinkedTemplateNavigation
+    hasLinkedTemplateNavigation,
+    retryOnReload
   )
 
   if (!showFallbackFirst) await showReadyEditor()

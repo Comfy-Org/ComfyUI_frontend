@@ -269,7 +269,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   const identityGeneration = ref(0)
   let initializationPromise: Promise<void> | null = null
   let hostChangedWhileLoading = false
-  let pendingWorkspaceSwitch: Promise<void> | null = null
+  let pendingWorkspaceSwitch: Promise<false | void> | null = null
 
   function isStaleIdentity(generation: number): boolean {
     return generation !== identityGeneration.value
@@ -617,7 +617,10 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    * Switch to a different workspace.
    * Clears workspace context and reloads the page.
    */
-  async function executeWorkspaceSwitch(workspaceId: string): Promise<void> {
+  async function executeWorkspaceSwitch(
+    workspaceId: string,
+    isCurrent?: () => boolean
+  ): Promise<false | void> {
     const generation = identityGeneration.value
     const workspaceAuthStore = useWorkspaceAuthStore()
 
@@ -640,6 +643,10 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       }
 
       if (isStaleIdentity(generation)) return
+      if (isCurrent?.() === false) {
+        isSwitching.value = false
+        return false
+      }
 
       if (!isCloud) {
         const switched = isDesktopHostSignedIn()
@@ -675,7 +682,11 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  async function switchWorkspace(workspaceId: string): Promise<boolean> {
+  async function switchWorkspace(
+    workspaceId: string,
+    isCurrent?: () => boolean
+  ): Promise<boolean> {
+    if (isCurrent?.() === false) return false
     if (!isCloud && isSwitching.value) {
       console.error('Workspace switch already in progress')
       return false
@@ -683,20 +694,19 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     if (workspaceId === activeWorkspaceId.value) return true
 
     const generation = identityGeneration.value
-    const workspaceSwitch = executeWorkspaceSwitch(workspaceId)
+    const workspaceSwitch = executeWorkspaceSwitch(workspaceId, isCurrent)
     pendingWorkspaceSwitch = workspaceSwitch
     try {
-      await workspaceSwitch
+      return (await workspaceSwitch) !== false && !isStaleIdentity(generation)
     } finally {
       if (pendingWorkspaceSwitch === workspaceSwitch) {
         pendingWorkspaceSwitch = null
       }
     }
-    return !isStaleIdentity(generation)
   }
 
   function waitForWorkspaceSwitch(): Promise<void> {
-    return pendingWorkspaceSwitch ?? Promise.resolve()
+    return pendingWorkspaceSwitch?.then(() => undefined) ?? Promise.resolve()
   }
 
   /**

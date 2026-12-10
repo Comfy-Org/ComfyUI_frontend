@@ -129,15 +129,15 @@ describe('useTemplateUrlLoader', () => {
     }
     const loader = useTemplateUrlLoader()
 
-    const isReady = () => true
-    expect(await loader.loadTemplateFromUrl(true, isReady)).toEqual({
+    const activation = { isReady: () => true, isCurrent: () => true }
+    expect(await loader.loadTemplateFromUrl(true, activation)).toEqual({
       id: 'flux_simple',
       source: 'default'
     })
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
       'default',
-      isReady
+      activation
     )
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()

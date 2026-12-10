@@ -99,6 +99,7 @@ export interface LoadGraphDataOptions {
   restoreHistory?: boolean
   workflowNavigationId?: number
   isCurrent?: () => boolean
+  onActivated?: (workflow: LoadedComfyWorkflow) => void
   /** Checked once when the load reaches the front of the queue; false skips it. */
   isReady?: () => boolean
   /** Graph to load, produced at the front of the queue; undefined skips the load. */

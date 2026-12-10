@@ -16,6 +16,7 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type { Toast } from '@/components/ui/toast/toastStore'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
@@ -1185,10 +1186,11 @@ describe('deployment model options at startup', () => {
     { reloading: true, newer: 'none' },
     { reloading: false, newer: 'none' },
     { reloading: false, newer: 'graph' },
-    { reloading: false, newer: 'link' }
+    { reloading: false, newer: 'link' },
+    { reloading: false, newer: 'none', destinationPending: true }
   ])(
     'opens the delayed template only if the fallback is still current (reload: $reloading, newer: $newer)',
-    async ({ reloading, newer }) => {
+    async ({ reloading, newer, destinationPending }) => {
       const graph = new LGraph()
       vi.mocked(app.setup).mockImplementationOnce(async () => {
         setRootGraph(graph)
@@ -1217,7 +1219,7 @@ describe('deployment model options at startup', () => {
       expect(useWorkspaceStore().spinner).toBe(false)
       expect(onReady).toHaveBeenCalledOnce()
 
-      vi.spyOn(store, 'isVisible', 'get').mockReturnValue(true)
+      vi.spyOn(store, 'isVisible', 'get').mockReturnValue(!destinationPending)
       vi.spyOn(store, 'pickedDeploymentId', 'get').mockReturnValue(null)
       if (newer === 'graph') {
         beginGraphLoad(graph)
@@ -1229,10 +1231,88 @@ describe('deployment model options at startup', () => {
 
       expect(onReady).toHaveBeenCalledOnce()
       expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
-        reloading || newer !== 'none' ? 0 : 1
+        reloading || destinationPending || newer !== 'none' ? 0 : 1
       )
       expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
-        reloading || newer === 'link' ? 0 : 1
+        reloading || destinationPending || newer === 'link' ? 0 : 1
+      )
+    }
+  )
+
+  it.for([false, true])(
+    'attributes a deferred template only while its activated graph stays current (switch: %s)',
+    async (switchTabs) => {
+      const entry = createWorkspaceRunEntry()
+      entry.capture(
+        new URL(
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
+        )
+      )
+      vi.spyOn(
+        workspaceRunEntry,
+        'hasLinkedTemplateNavigation',
+        'get'
+      ).mockReturnValue(true)
+      vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
+        entry.canLoadLinkedTemplate
+      )
+      vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
+      vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
+        entry.trackStartupWorkflow
+      )
+      vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
+        entry.leaveWorkflow
+      )
+
+      const previousState: unknown = window.history.state
+      const previousCanvas = app.canvas.canvas
+      onTestFinished(() => {
+        window.history.replaceState(previousState, '')
+        app.canvas.canvas = previousCanvas
+      })
+      const workflowStore = useWorkflowStore()
+      const pickStore = useDeploymentPickStore()
+      vi.mocked(hasDeploymentLink).mockReturnValue(true)
+      vi.spyOn(pickStore, 'loadOnce').mockReturnValue(
+        new Promise<void>(() => {})
+      )
+      vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
+        app.canvas.canvas = canvas
+        setRootGraph(new LGraph())
+        workflowStore.activeWorkflow = fromPartial({ instanceId: 'fallback' })
+      })
+      mocks.runEarlyUrlActionTargets.mockImplementationOnce(async () => {
+        vi.spyOn(pickStore, 'isVisible', 'get').mockReturnValue(true)
+        vi.spyOn(pickStore, 'pickedDeploymentId', 'get').mockReturnValue(null)
+        return false
+      })
+      mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
+        async (_defer, options) => {
+          const graph = new LGraph()
+          const template = fromPartial<LoadedComfyWorkflow>({
+            instanceId: 'template',
+            graph
+          })
+          setRootGraph(graph)
+          workflowStore.activeWorkflow = template
+          options?.onActivated?.(template)
+          await Promise.resolve()
+          if (switchTabs) {
+            setRootGraph(new LGraph())
+            workflowStore.activeWorkflow = fromPartial({ instanceId: 'other' })
+          }
+          return { id: 'linked', source: 'default' }
+        }
+      )
+
+      await mountGraphCanvas()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+
+      expect(workflowStore.activeWorkflow?.instanceId).toBe(
+        switchTabs ? 'other' : 'template'
+      )
+      expect(entry.forRun(workflowStore.activeWorkflow?.instanceId, 0)).toEqual(
+        switchTabs ? undefined : { workspace_target: 'workspace_web' }
       )
     }
   )
