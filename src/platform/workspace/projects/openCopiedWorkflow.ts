@@ -34,8 +34,11 @@ async function ensureDestinationSelected(
 ): Promise<'ready' | 'stayed' | 'failed'> {
   if (!isDestinationSelected()) {
     try {
-      const switched = await useProjectSwitchStore().switchTo(projectId)
-      return switched && isDestinationSelected() ? 'ready' : 'stayed'
+      const switchOutcome =
+        await useProjectSwitchStore().switchToOutcome(projectId)
+      if (switchOutcome === 'failed') return 'failed'
+      if (switchOutcome === 'stayed') return 'stayed'
+      return isDestinationSelected() ? 'ready' : 'stayed'
     } catch (cause) {
       if (isAbortError(cause)) return 'stayed'
       toastOpenError(cause)

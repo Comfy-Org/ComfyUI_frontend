@@ -41,6 +41,7 @@ export interface UnsavedWorkPrompt {
   reload?: boolean
   project?: boolean
   onDiscard?: (workflows: ComfyWorkflow[]) => void
+  onSaveFailed?: () => void
 }
 
 function promptKind({ reload, project }: UnsavedWorkPrompt) {
@@ -122,7 +123,10 @@ async function askThenSave(
     (workflow: ComfyWorkflow) => workflowService.saveWorkflow(workflow)
   )
   for (const workflow of workflows) {
-    if ((await save(workflow)) !== true) return false
+    if ((await save(workflow)) !== true) {
+      prompt.onSaveFailed?.()
+      return false
+    }
   }
   return true
 }

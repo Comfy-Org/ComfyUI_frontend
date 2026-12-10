@@ -1,3 +1,4 @@
+import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
 import { defineStore } from 'pinia'
 import { nextTick, ref, watch } from 'vue'
 
@@ -381,12 +382,13 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     }
   }
 
-  /** Makes a project active, keeping each project's open tabs; false if the user stayed. */
-  async function switchTo(projectId: string): Promise<boolean> {
-    if (!projectsStore.available || isSwitching.value) return false
+  async function switchToOutcome(
+    projectId: string
+  ): Promise<ProjectSwitchOutcome> {
+    if (!projectsStore.available || isSwitching.value) return 'stayed'
     const from = projectsStore.selectedProject
     const to = projectsStore.projects.find(({ id }) => id === projectId)
-    if (!from || !to || from.id === to.id) return false
+    if (!from || !to || from.id === to.id) return 'stayed'
     isSwitching.value = true
     const switchProps = {
       to_default: to.is_default,
@@ -396,6 +398,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     let outcomeRecorded = false
     try {
       const discardedDrafts = new Map<string, string>()
+      let cancelOutcome: ProjectSwitchOutcome = 'stayed'
       const proceed = await confirmUnsavedWorkBeforeSwitch(projectLabel(to), {
         project: true,
         onDiscard: (workflows) => {
@@ -405,12 +408,15 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
               projectWorkflowDraftKey(workflow)
             )
           }
+        },
+        onSaveFailed: () => {
+          cancelOutcome = 'failed'
         }
       })
       if (!proceed) {
         outcomeRecorded = true
-        trackProjectSwitched({ ...switchProps, outcome: 'stayed' })
-        return false
+        trackProjectSwitched({ ...switchProps, outcome: cancelOutcome })
+        return cancelOutcome
       }
       const switched = await swapProjectTabs(
         from.id,
@@ -419,12 +425,10 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         workflowStore.activeWorkflow,
         discardedDrafts
       )
+      const outcome: ProjectSwitchOutcome = switched ? 'switched' : 'failed'
       outcomeRecorded = true
-      trackProjectSwitched({
-        ...switchProps,
-        outcome: switched ? 'switched' : 'failed'
-      })
-      return switched
+      trackProjectSwitched({ ...switchProps, outcome })
+      return outcome
     } finally {
       if (!outcomeRecorded) {
         trackProjectSwitched({ ...switchProps, outcome: 'failed' })
@@ -433,5 +437,10 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     }
   }
 
-  return { isSwitching, switchTo }
+  /** Makes a project active, keeping each project's open tabs; false if the user stayed. */
+  async function switchTo(projectId: string): Promise<boolean> {
+    return (await switchToOutcome(projectId)) === 'switched'
+  }
+
+  return { isSwitching, switchTo, switchToOutcome }
 })
