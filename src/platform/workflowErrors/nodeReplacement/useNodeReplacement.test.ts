@@ -564,6 +564,24 @@ describe('useNodeReplacement', () => {
       expect(added).toEqual([swapped])
     })
 
+    it('swaps and reports a stand-in onAdded that throws', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
+        target.onAdded = () => {
+          throw new Error('onAdded failed')
+        }
+      })
+
+      swap()
+
+      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'onAdded failed' }),
+        expect.objectContaining({
+          errorType: 'failure_notifying_replacement_node_added'
+        })
+      )
+    })
+
     it('keeps a link on the second of two outputs that share a name', () => {
       const { graph, source, swap } = setUpCompatibilitySwap(
         ({ source, target }) => {
