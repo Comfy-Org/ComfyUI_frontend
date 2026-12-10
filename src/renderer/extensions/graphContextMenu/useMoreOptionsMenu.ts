@@ -27,7 +27,11 @@ import {
   NODE_MENU_SECTIONS,
   getNodeMenuCallbackId
 } from '@/renderer/extensions/graphContextMenu/nodeMenu'
-import { clipspace, pasteFromClipspace } from '@/scripts/clipspace'
+import {
+  clipspace,
+  copyToClipspace,
+  pasteFromClipspace
+} from '@/scripts/clipspace'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -282,17 +286,18 @@ export function useMoreOptionsMenu() {
         action: () => usePropertiesPanelStore().openPanel('subgraph')
       })
     }
-    if (
-      node &&
-      !hideLinkedInputActions &&
-      !clipspace.returnNode &&
-      clipspace.current !== null
-    ) {
+    if (node && !clipspace.returnNode) {
       options.push({
-        id: 'pasteClipspace',
-        label: t('contextMenu.Paste (Clipspace)'),
-        action: () => pasteFromClipspace(node)
+        id: 'copyClipspace',
+        label: t('contextMenu.Copy (Clipspace)'),
+        action: () => copyToClipspace(node)
       })
+      if (!hideLinkedInputActions && clipspace.current !== null)
+        options.push({
+          id: 'pasteClipspace',
+          label: t('contextMenu.Paste (Clipspace)'),
+          action: () => pasteFromClipspace(node)
+        })
     }
 
     if (

@@ -33,7 +33,7 @@ export const NODE_MENU_SECTIONS = {
     'fitHeight'
   ],
   properties: ['nodeInfo', 'shape', 'color', 'advanced'],
-  legacy: ['editSubgraphWidgets', 'pasteClipspace'],
+  legacy: ['editSubgraphWidgets', 'copyClipspace', 'pasteClipspace'],
   widgets: [WIDGET_ITEMS],
   delete: ['delete']
 } as const
@@ -69,6 +69,7 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'groupAlways',
     'groupNever',
     'groupBypass',
+    'copyClipspace',
     'pasteClipspace',
     'copy',
     'duplicate'
