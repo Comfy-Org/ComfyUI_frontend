@@ -14,7 +14,11 @@ import {
 } from '@/platform/onboarding/onboardingReplay'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { FirstRunScreenDismissMethod } from '@comfyorg/telemetry/types'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useNewUserService } from '@/services/useNewUserService'
@@ -26,14 +30,19 @@ import { useFirstRunTourController } from '@/renderer/extensions/firstRunTour/to
 
 const STARTUP_DECISION_TIMEOUT_MS = 60_000
 
+type UserDismissMethod = Extract<
+  FirstRunScreenDismissMethod,
+  'start_blank' | 'escape'
+>
+
 type FirstRunScreenState =
   | { phase: 'released' }
-  | { phase: 'visible' }
+  | { phase: 'visible'; shownAt: number }
   | { phase: 'handoff'; handoffs: ReadonlySet<symbol> }
 
 type FirstRunScreenEvent =
-  | { type: 'shown' }
-  | { type: 'dismissed' }
+  | { type: 'shown'; shownAt: number }
+  | { type: 'dismissed'; method: UserDismissMethod }
   | { type: 'released' }
   | { type: 'handoffStarted'; ownership: symbol }
   | { type: 'handoffFinished'; ownership: symbol }
@@ -56,7 +65,7 @@ function transitionFirstRunScreen(
 ): FirstRunScreenState {
   switch (event.type) {
     case 'shown':
-      return { phase: 'visible' }
+      return { phase: 'visible', shownAt: event.shownAt }
     case 'dismissed':
       return state.phase === 'visible' ? { phase: 'released' } : state
     case 'released':
@@ -92,7 +101,27 @@ export const useFirstRunEntry = createSharedComposable(() => {
   )
 
   function dispatchFirstRunScreen(event: FirstRunScreenEvent): void {
-    firstRunScreen.value = transitionFirstRunScreen(firstRunScreen.value, event)
+    const before = firstRunScreen.value
+    const after = transitionFirstRunScreen(before, event)
+    firstRunScreen.value = after
+    if (before.phase !== 'visible' || after.phase === 'visible') return
+    useTelemetry()?.trackFirstRunScreenDismissed({
+      method: closeMethod(event),
+      visible_duration_ms: Date.now() - before.shownAt
+    })
+  }
+
+  function closeMethod(
+    event: FirstRunScreenEvent
+  ): FirstRunScreenDismissMethod {
+    switch (event.type) {
+      case 'dismissed':
+        return event.method
+      case 'handoffStarted':
+        return 'template_selected'
+      default:
+        return 'user_changed'
+    }
   }
 
   watch(
@@ -167,7 +196,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
 
     if (decision === 'getting-started') {
-      dispatchFirstRunScreen({ type: 'shown' })
+      dispatchFirstRunScreen({ type: 'shown', shownAt: Date.now() })
       consumeFirstRunReplayRequest(authStore.userId)
       return
     }
@@ -226,6 +255,11 @@ export const useFirstRunEntry = createSharedComposable(() => {
   }
 
   async function markTutorialCompleted() {
+    if (
+      useProjectsStore().available &&
+      !useProjectPermissions().can('project.queue', 'write_own')
+    )
+      return
     try {
       await settingStore.set('Comfy.TutorialCompleted', true)
     } catch (error) {
@@ -237,8 +271,8 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
   }
 
-  async function dismissGettingStarted() {
-    dispatchFirstRunScreen({ type: 'dismissed' })
+  async function dismissGettingStarted(method: UserDismissMethod) {
+    dispatchFirstRunScreen({ type: 'dismissed', method })
     await markTutorialCompleted()
   }
 
@@ -248,7 +282,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
     const ownership = Symbol('first-run-tour-handoff')
     dispatchFirstRunScreen({ type: 'handoffStarted', ownership })
     try {
-      await dismissGettingStarted()
+      await markTutorialCompleted()
       if (authStore.userId !== ownerId || authGeneration !== ownerGeneration)
         return
       await useFirstRunTourController().beginTour(
