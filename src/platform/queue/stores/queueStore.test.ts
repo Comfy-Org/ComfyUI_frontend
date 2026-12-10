@@ -1009,6 +1009,40 @@ describe('useQueueStore', () => {
       }
     )
 
+    it('settles a cleared Run missing from the pending snapshot during refresh', async () => {
+      const promptId = 'newly-accepted-run'
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept(promptId)
+      onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
+      vi.mocked(api.clearItems).mockResolvedValue(true)
+      vi.mocked(api.getJobStatus).mockResolvedValue('not_found')
+
+      let resolveQueue!: QueueResolver
+      vi.mocked(api.getQueue).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveQueue = resolve
+          })
+      )
+      const refresh = store.update()
+      try {
+        expect(store.pendingTasks.map((task) => task.jobId)).toEqual(['pend-1'])
+        expect(await store.clear(['queue'])).toBe(true)
+        expect(api.getJobStatus).toHaveBeenCalledWith(
+          promptId,
+          expect.any(AbortSignal)
+        )
+        expect(emit).toHaveBeenLastCalledWith(
+          expect.objectContaining({ phase: 'resolved', outcome: 'cancelled' })
+        )
+      } finally {
+        resolveQueue({ Running: [], Pending: [] })
+        await refresh
+      }
+    })
+
     it.for([
       {
         name: 'HTTP failure',

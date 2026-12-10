@@ -199,7 +199,7 @@ const onCancelItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
     item.state === 'pending'
   ) {
     // State-agnostic cancel (see api.ts cancelJob for the runtime-parity caveat).
-    await api.cancelJob(jobId)
+    await queueStore.cancelJob(jobId)
     executionStore.clearInitializationByJobId(jobId)
     await queueStore.update()
   }

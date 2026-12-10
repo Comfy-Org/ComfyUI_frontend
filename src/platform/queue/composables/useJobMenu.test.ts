@@ -3,6 +3,7 @@ import { useDialogService } from '@/services/dialogService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
@@ -264,6 +265,29 @@ describe('useJobMenu', () => {
 
       expect(api.cancelJob).toHaveBeenCalledWith('job-1')
       expect(queueStoreMock.update).toHaveBeenCalled()
+    }
+  )
+
+  it.for([true, false])(
+    'settles pending Run timing only when Cancel is confirmed (%s)',
+    async (cancelled) => {
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept('job-1')
+      onTestFinished(() => runImageOutput.observeFailure('job-1', 'cancelled'))
+      vi.mocked(api.cancelJob).mockResolvedValueOnce({ cancelled })
+      const { cancelJob } = mountJobMenu()
+      setCurrentItem(createJobItem({ state: 'pending' }))
+
+      await cancelJob()
+
+      expect(emit).toHaveBeenCalledTimes(cancelled ? 2 : 1)
+      if (cancelled) {
+        expect(emit).toHaveBeenLastCalledWith(
+          expect.objectContaining({ phase: 'resolved', outcome: 'cancelled' })
+        )
+      }
     }
   )
 

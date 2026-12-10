@@ -177,8 +177,8 @@ export const useQueueStore = defineStore('queue', () => {
       }
     }
   }
-  async function recordClearedRuns(pendingJobIds: string[]) {
-    const trackedJobs = pendingJobIds.filter(runImageOutput.isTrackingPrompt)
+  async function recordClearedRuns() {
+    const trackedJobs = runImageOutput.getTrackedPromptIds()
     if (!trackedJobs.length) return
 
     const signal = createTimeoutSignal(5_000)
@@ -204,7 +204,7 @@ export const useQueueStore = defineStore('queue', () => {
     )
     if (results.some(({ type, cleared }) => type === 'queue' && cleared)) {
       useExecutionStore().clearInitializationByJobIds(pendingJobIds)
-      void recordClearedRuns(pendingJobIds)
+      void recordClearedRuns()
     }
     const failed = results.filter(({ cleared }) => !cleared)
     if (failed.length) {
@@ -217,6 +217,12 @@ export const useQueueStore = defineStore('queue', () => {
     if (results.some(({ cleared }) => cleared)) await update()
     return failed.length === 0
   }
+  async function cancelJob(jobId: string) {
+    const result = await api.cancelJob(jobId)
+    if (result?.cancelled) runImageOutput.observeFailure(jobId, 'cancelled')
+    return result
+  }
+
   const deleteTask = async (task: TaskItemImpl) => {
     await api.deleteItem(task.apiTaskType, task.jobId)
     await update()
@@ -237,6 +243,7 @@ export const useQueueStore = defineStore('queue', () => {
     update,
     updateFresh,
     clear,
+    cancelJob,
     delete: deleteTask
   }
 })
