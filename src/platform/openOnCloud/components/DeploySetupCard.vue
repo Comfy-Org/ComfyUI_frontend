@@ -107,7 +107,7 @@
 
 <script setup lang="ts">
 import { injectDialogRootContext } from 'reka-ui'
-import { computed, onScopeDispose } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
@@ -116,6 +116,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 import DeploySetupAgentMenu from '@/platform/openOnCloud/components/DeploySetupAgentMenu.vue'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
@@ -124,6 +125,7 @@ import type { MissingItemsRow } from '@/platform/workspace/customDeploymentPitch
 import MissingItemsTable from '@/platform/workspace/components/MissingItemsTable.vue'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
 import DeploymentDocsLink from '@/platform/workspace/components/DeploymentDocsLink.vue'
+import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 import {
   platformSurfaceLink,
   platformLinkRel,
@@ -160,17 +162,27 @@ const buildPoints = [
   t('openOnCloud.deploySetupDialog.pointGpu'),
   t('openOnCloud.deploySetupDialog.pointPricing')
 ]
-const platformUrl = computed(() =>
-  platformSurfaceLink(
+const correlationId = ref(createJourneyId())
+function platformUrlFor(id: string): string {
+  return platformSurfaceLink(
     '/profile/deploy?onboarding=custom_comfy_cloud',
-    'deploy-setup-card'
+    'deploy-setup-card',
+    id
   )
-)
+}
+const platformUrl = computed(() => platformUrlFor(correlationId.value))
 
-function trackPlatformClick() {
+function trackPlatformClick(id: string) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'run_on_cloud_platform_clicked',
-    element_group: 'run_on_cloud'
+    element_group: 'run_on_cloud',
+    correlation_id: id
+  })
+}
+
+function startNextHandoff() {
+  setTimeout(() => {
+    correlationId.value = createJourneyId()
   })
 }
 
@@ -182,31 +194,57 @@ onScopeDispose(() => {
   isActive = false
 })
 
-function openSavedPlatform(): boolean {
+function openSavedPlatform(url: string): boolean {
   if (handsPopupsToSystemBrowser()) {
-    window.open(platformUrl.value, '_blank', platformLinkWindowFeatures())
+    window.open(url, '_blank', platformLinkWindowFeatures())
     return true
   }
   const tab = window.open('', '_blank')
   if (!tab) return false
   tab.opener = null
   const link = tab.document.createElement('a')
-  link.href = platformUrl.value
+  link.href = url
   link.rel = platformLinkRel()
   tab.document.body.append(link)
   link.click()
   return true
 }
 
+let saving = false
+
 async function openPlatform(event: MouseEvent, closes = true) {
-  trackPlatformClick()
+  if (saving) {
+    event.preventDefault()
+    return
+  }
+  const id = correlationId.value
+  trackPlatformClick(id)
+  if (closes && handOverWorkflowOnClick(event, 'deploy-setup-card', id)) {
+    startNextHandoff()
+    emit('done')
+    return
+  }
   if (!needsSave()) {
+    startNextHandoff()
     if (closes) emit('done')
     return
   }
   event.preventDefault()
-  if (!(await saveActiveWorkflow()) || !isActive) return
-  if (!openSavedPlatform()) {
+  saving = true
+  let saved: boolean
+  try {
+    saved = await saveActiveWorkflow()
+  } finally {
+    saving = false
+    startNextHandoff()
+  }
+  if (!saved || !isActive) return
+  const opened = openSavedPlatform(platformUrlFor(id))
+  if (!opened) {
+    useTelemetry()?.trackRunOnCloudEvent({
+      name: 'app:run_on_cloud_platform_tab_blocked',
+      properties: { correlation_id: id }
+    })
     toast.info(t('openOnCloud.deploySetupDialog.platformTabBlocked'))
     return
   }

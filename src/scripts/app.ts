@@ -174,7 +174,10 @@ import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { refreshMissingNodeReplacements } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import {
+  missingNodeReplacementFields,
+  refreshMissingNodeReplacements
+} from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
 import {
   refreshMissingModelPipeline,
   runMissingModelPipeline
@@ -1586,9 +1589,6 @@ export class ComfyApp implements IComfyApp {
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
               if (!isMuted) {
-                const replacement = nodeReplacementStore.getReplacementFor(
-                  n.type
-                )
                 const cnrId = getCnrIdFromProperties(n.properties)
                 const executionId = pathPrefix
                   ? `${pathPrefix}:${n.id}`
@@ -1601,8 +1601,7 @@ export class ComfyApp implements IComfyApp {
                   ...(displayName && {
                     hint: t('g.inSubgraph', { name: displayName })
                   }),
-                  isReplaceable: replacement !== null,
-                  replacement: replacement ?? undefined
+                  ...missingNodeReplacementFields(n.type, n)
                 })
               }
 

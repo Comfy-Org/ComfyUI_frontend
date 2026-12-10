@@ -767,6 +767,7 @@
     "Copy (Clipspace)": "Copy (Clipspace)",
     "Paste (Clipspace)": "Paste (Clipspace)",
     "Add Node": "Add Node",
+    "Advanced Node Search": "Advanced Node Search",
     "Hide Link": "Hide Link",
     "Hide Links": "Hide Links",
     "Show Link": "Show Link",
@@ -1355,6 +1356,7 @@
     "runsOnSelected": "{count} Runs On",
     "runsOnFilter": "Runs on",
     "resultsCount": "Showing {count} of {total} templates",
+    "moreTags": "+{count} more: {tags}",
     "paidTemplate": {
       "badgeLabel": "Partner API",
       "title": "Premium template",
@@ -2125,6 +2127,7 @@
     "primitive": "primitive",
     "stable video": "stable video",
     "text": "text",
+    "postprocessing": "postprocessing",
     "training": "training",
     "video": "video",
     "adjustments": "adjustments",
@@ -2196,6 +2199,7 @@
     "shader": "shader",
     "model_state": "model_state",
     "trellis": "trellis",
+    "direct3d_v3": "direct3d_v3",
     "mesh": "mesh",
     "texturing": "texturing",
     "detection": "detection",
@@ -4529,19 +4533,18 @@
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
       "runOn": "Run on",
-      "runOnShared": "Comfy cloud",
+      "runOnShared": "Comfy Cloud",
       "runOnOwn": "Own machines only"
     },
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
       "invite": "Invite",
-      "ownersSeeOutputs": "Workspace owners can see members' outputs",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs.",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
       "roleFor": "Role for {name}",
-      "inviteRole": "Role for invited members",
       "clearSearch": "Clear search",
       "roles": {
         "admin": "Project admin",
@@ -5490,7 +5493,6 @@
     "controls": "Controls",
     "copyFileName": "Copy file name",
     "createdOn": "Created {date}",
-    "dateCreated": "Date created",
     "details": "Details",
     "duration": "Duration",
     "fileFacts": "File facts",
@@ -5932,6 +5934,8 @@
     "replaceWarning": "This will permanently modify the workflow. Save a copy first if unsure.",
     "willBeReplacedBy": "This node will be replaced by:",
     "replaceNode": "Replace Node",
+    "replaceWithCoreEquivalent": "Replace with Core Equivalent",
+    "replaceSelectedWithCoreEquivalents": "Replace Eligible Selection with Core Nodes",
     "replaceAll": "Replace All",
     "unknownNode": "Unknown",
     "replaceAllWarning": "Replaces all available nodes in this group.",
@@ -6549,6 +6553,104 @@
         "itemLabel": "{nodeName}",
         "toastTitle": "Servers are busy",
         "toastMessage": "The servers are busy right now. Try again in a moment."
+      },
+      "tensor_shape_mismatch": {
+        "title": "Models don't match",
+        "message": "Two parts of this workflow don't fit together, usually a model, LoRA or text encoder from a different model family. Check that they all match the checkpoint.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Models don't match",
+        "toastMessage": "Two parts of this workflow don't fit together, usually a model, LoRA or text encoder from a different model family. Check that they all match the checkpoint."
+      },
+      "node_code_error": {
+        "title": "Node error",
+        "message": "{nodeName} hit a bug in its own code. Update the node's custom node pack, or report the error to its author.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Node error",
+        "toastMessage": "{nodeName} hit a bug in its own code. Update its custom node pack or report the error to its author."
+      },
+      "gpu_error": {
+        "title": "GPU error",
+        "message": "The graphics card or its driver reported an error. Update your GPU driver, restart ComfyUI and run again.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "GPU error",
+        "toastMessage": "The graphics card or its driver reported an error. Update your GPU driver, restart ComfyUI and run again."
+      },
+      "model_compiler_error": {
+        "title": "Model compiler failed",
+        "message": "ComfyUI's model compiler failed on this run. Start ComfyUI with the --disable-comfy-compiler option and run again.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Model compiler failed",
+        "toastMessage": "ComfyUI's model compiler failed on this run. Start ComfyUI with the --disable-comfy-compiler option and run again."
+      },
+      "model_incompatible": {
+        "title": "Model not supported",
+        "message": "This model file loaded but is the wrong type for this node, or this version of ComfyUI does not support it. Check the model type, or update ComfyUI and the node pack.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Model not supported",
+        "toastMessage": "This model file loaded but is the wrong type for this node, or this version of ComfyUI does not support it. Check the model type, or update ComfyUI and the node pack."
+      },
+      "model_file_unreadable": {
+        "title": "Model file damaged",
+        "message": "A model file is damaged or only partly downloaded. Delete it and download it again.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Model file damaged",
+        "toastMessage": "A model file is damaged or only partly downloaded. Delete it and download it again."
+      },
+      "missing_model": {
+        "title": "Model not found",
+        "message": "{nodeName} could not find the model it needs. Download the model into the right models folder, then run again.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Model not found",
+        "toastMessage": "{nodeName} could not find the model it needs. Download the model into the right models folder, then run again."
+      },
+      "invalid_vae_input": {
+        "title": "Invalid VAE input",
+        "message": "The VAE input is missing. This checkpoint has no VAE: load one with a VAE loader and connect it.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Invalid VAE input",
+        "toastMessage": "{nodeName} has a missing VAE input."
+      },
+      "file_not_found": {
+        "title": "File not found",
+        "message": "A file this run needs was not found. Check the file path, or pick the file again.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "File not found",
+        "toastMessage": "A file this run needs was not found. Check the file path, or pick the file again."
+      },
+      "disk_error": {
+        "title": "Disk full",
+        "message": "Your disk is full. Free up some space, then run again.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Disk full",
+        "toastMessage": "Your disk is full. Free up some space, then run again."
+      },
+      "missing_python_package": {
+        "title": "Missing Python package",
+        "message": "{nodeName} needs a Python package that is not installed. Install the custom node pack's requirements, then restart ComfyUI.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Missing Python package",
+        "toastMessage": "{nodeName} needs a Python package that is not installed."
+      },
+      "network_error": {
+        "title": "Network error",
+        "message": "ComfyUI could not reach a server over the network. Check your connection and run again.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Network error",
+        "toastMessage": "ComfyUI could not reach a server over the network. Check your connection and run again."
+      },
+      "run_cancelled": {
+        "title": "Run cancelled",
+        "message": "The run was cancelled before it finished.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Run cancelled",
+        "toastMessage": "The run was cancelled before it finished."
+      },
+      "run_stopped_by_node": {
+        "title": "Run stopped by a node",
+        "message": "{nodeName} stopped the run on purpose, for example because a batch is complete.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Run stopped by a node",
+        "toastMessage": "{nodeName} stopped the run on purpose, for example because a batch is complete."
       }
     },
     "promptErrors": {
@@ -6943,6 +7045,42 @@
     "confirmMessage": "This reloads ComfyUI and resets the onboarding steps available in this environment. Your workflows are not affected.",
     "failedSummary": "Could not replay onboarding",
     "failedDetail": "Your onboarding state could not be reset. Please try again."
+  },
+  "newTabStart": {
+    "screenLabel": "Start screen",
+    "searchPlaceholder": "Search workflows and templates",
+    "searchLabel": "Search workflows and templates",
+    "clearSearch": "Clear search",
+    "templates": "Templates",
+    "openFile": "Open a file",
+    "startFromScratch": "Start from scratch",
+    "emptyWorkflow": "Empty workflow",
+    "addNodeHint": "Double-click anywhere to add a node",
+    "templatesHint": "Browse ready-made workflows",
+    "openFileHint": "Load a workflow from a .json, image, or video",
+    "askAgentHint": "Describe what you want to make",
+    "askAgent": "Ask agent",
+    "askTheAgentAbout": "Ask the agent “{query}”",
+    "results": "Workflows and templates",
+    "finding": "Finding…",
+    "noMatches": "No matches",
+    "resultCount": "{count} result | {count} results",
+    "resultCountOrAskAgent": "{count} result, or ask the agent | {count} results, or ask the agent",
+    "noMatchesAskAgent": "No matches. You can ask the agent instead.",
+    "recent": "Recent",
+    "popularTemplates": "Popular templates",
+    "seeAll": "See all",
+    "editedAgo": "Edited {time}",
+    "justNow": "just now",
+    "openInTab": "Open",
+    "imageGeneration": "Image generation",
+    "videoGeneration": "Video generation",
+    "audioGeneration": "Audio generation",
+    "threeDGeneration": "3D generation",
+    "downloadSize": "{size} download",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "partner": "Partner"
   },
   "agent": {
     "compare": {
