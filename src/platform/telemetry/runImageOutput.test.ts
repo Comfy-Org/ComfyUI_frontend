@@ -161,6 +161,68 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it.for([false, true])(
+    'uses a pre-deadline clear time when the status arrives after expiry (late acknowledgement: %s)',
+    async (lateAcknowledgement) => {
+      const { emit, tracker, attempt } = setup()
+      attempt.beginSubmission(['1'])
+      if (!lateAcknowledgement) attempt.accept('cleared')
+
+      let confirmClear!: (status: 'cancelled') => void
+      const lookup = vi.fn(
+        () =>
+          new Promise<'cancelled'>((resolve) => {
+            confirmClear = resolve
+          })
+      )
+      vi.advanceTimersByTime(119_999)
+      tracker.reconcileQueueClear(lookup)
+      vi.advanceTimersByTime(2)
+      const laterLookup = vi.fn(async () => undefined)
+      tracker.reconcileQueueClear(laterLookup)
+      if (lateAcknowledgement) attempt.accept('cleared')
+
+      expect(laterLookup).not.toHaveBeenCalled()
+      expect(lookup).toHaveBeenCalledWith('cleared')
+      expect(emit).not.toHaveBeenCalled()
+      confirmClear('cancelled')
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'cancelled', duration_ms: 119_999 })
+      )
+    }
+  )
+
+  it('stops watching previews at the deadline while an ambiguous clear is checked', async () => {
+    const output = { ...image }
+    const emit = vi.fn()
+    const tracker = createRunImageOutputTracker()
+    const attempt = tracker.start('local', emit)
+    attempt.beginSubmission(['1'])
+    attempt.accept('missing')
+    tracker.recordOutput('missing', 1, { images: [output] })
+    const stop = vi.fn()
+    tracker.watchTrackedImage(output, stop)
+    let confirmMissing!: (status: 'missing') => void
+    const lookup = () =>
+      new Promise<'missing'>((resolve) => {
+        confirmMissing = resolve
+      })
+
+    vi.advanceTimersByTime(119_999)
+    tracker.reconcileQueueClear(lookup)
+    vi.advanceTimersByTime(2)
+
+    expect(stop).toHaveBeenCalledOnce()
+    expect(tracker.hasTrackedImage(output)).toBe(false)
+    tracker.observeVisibleImage(output)
+    expect(emit).toHaveBeenCalledTimes(1)
+    confirmMissing('missing')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(emit).toHaveBeenCalledTimes(1)
+  })
+
   it('stops watching an expired output even while another submission waits', () => {
     const { tracker, attempt } = setup()
     const output = { ...image }

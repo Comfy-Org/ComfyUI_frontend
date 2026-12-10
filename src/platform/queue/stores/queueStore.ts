@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
 import { isEqual, sortBy } from 'es-toolkit'
 import { computed, ref, shallowRef, toValue } from 'vue'
-import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
+import {
+  awaitWithAbort,
+  createTimeoutSignal
+} from '@comfyorg/api-client/abortSignal'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { isCloud } from '@/platform/distribution/types'
@@ -179,7 +182,11 @@ export const useQueueStore = defineStore('queue', () => {
   }
   function recordClearedRuns() {
     runImageOutput.reconcileQueueClear(async (jobId) => {
-      const status = await api.getJobStatus(jobId, createTimeoutSignal(5_000))
+      const signal = createTimeoutSignal(5_000)
+      const status = await awaitWithAbort(
+        api.getJobStatus(jobId, signal),
+        signal
+      )
       if (status === 'cancelled') return status
       // Local 404 can mean a dequeued job or deleted history.
       if (!isCloud && status === 'not_found') return 'missing'

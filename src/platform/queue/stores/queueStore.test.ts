@@ -1102,6 +1102,35 @@ describe('useQueueStore', () => {
       )
     })
 
+    it('bounds the timing wait when a queue-clear lookup is stuck', async () => {
+      const promptId = 'stuck-clear-lookup'
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('cloud', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept(promptId)
+      onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
+      vi.mocked(api.clearItems).mockResolvedValue(true)
+      vi.mocked(api.getJobStatus).mockReturnValue(new Promise(() => {}))
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation((ms) => {
+          const controller = new AbortController()
+          setTimeout(() => controller.abort(), ms)
+          return controller.signal
+        })
+
+      vi.advanceTimersByTime(119_999)
+      expect(await store.clear(['queue'])).toBe(true)
+      expect(timeout).toHaveBeenCalledWith(5_000)
+      await vi.advanceTimersByTimeAsync(2)
+      expect(emit).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(4_998)
+
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+      )
+    })
+
     it.for([
       {
         name: 'HTTP failure',
