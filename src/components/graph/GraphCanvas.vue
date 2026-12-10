@@ -632,6 +632,9 @@ let abandonedLaunch:
   | { cleanup: Promise<void>; actionsStarted: boolean }
   | undefined
 let startupLinksComplete = false
+let deploymentLookupRetry:
+  | { toastId: ReturnType<typeof toast.error>; isCurrent: () => boolean }
+  | undefined
 const abandonOriginalTemplateEntry =
   isCloud &&
   !restoringAbandonedTemplate &&
@@ -700,14 +703,25 @@ function finishStartup(
   bootstrapTracer.complete(outcome, terminal)
 }
 
-function showDeploymentLookupToast() {
-  toast.error(t('deploymentSwitcher.lookupUnavailable'), {
+function dismissDeploymentLookupToast() {
+  const retry = deploymentLookupRetry
+  deploymentLookupRetry = undefined
+  if (retry) toast.dismiss(retry.toastId)
+}
+
+function showDeploymentLookupToast(isCurrent: () => boolean) {
+  if (deploymentLookupRetry || !isCurrent()) return
+  const toastId = toast.error(t('deploymentSwitcher.lookupUnavailable'), {
     description: t('deploymentSwitcher.lookupUnavailableDetail'),
     action: {
       label: t('deploymentSwitcher.reload'),
-      onClick: () => window.location.reload()
+      onClick: () => {
+        if (deploymentLookupRetry?.toastId === toastId && isCurrent())
+          window.location.reload()
+      }
     }
   })
+  deploymentLookupRetry = { toastId, isCurrent }
 }
 
 function ownsWorkspaceRunEntry() {
@@ -768,11 +782,18 @@ function isBootCatalogConfirmed(listed = readListedDeploymentId()) {
 
 async function prepareStartupDeployment(hasLinkedTemplateNavigation: boolean) {
   if (!isCloud) return true
+  const isCurrent = () =>
+    !disposed &&
+    isLinkedTemplateRouteCurrent() &&
+    (!hasLinkedTemplateNavigation ||
+      (workspaceRunEntry.hasLinkedTemplateNavigation &&
+        isStartupTemplateRouteCurrent()))
+  const offerLookupRetry = () => showDeploymentLookupToast(isCurrent)
   const bootWaitCompleted = await bootstrapTracer.settle(
     'bootstrap/deployment-pick',
-    () => waitForDeploymentPick(showDeploymentLookupToast)
+    () => waitForDeploymentPick(offerLookupRetry)
   )
-  if (!disposed && !bootWaitCompleted) showDeploymentLookupToast()
+  if (!bootWaitCompleted) offerLookupRetry()
   if (!hasLinkedTemplateNavigation) return bootWaitCompleted
 
   return isBootCatalogConfirmed()
@@ -788,6 +809,7 @@ async function resolveListedDeploymentId(isCurrent: () => boolean) {
 
 async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
   const reloading = await runEarlyUrlActionTargets(isCurrent)
+  if (hasRetryableDeploymentLink()) dismissDeploymentLookupToast()
   const listed = reloading
     ? undefined
     : await resolveListedDeploymentId(isCurrent)
@@ -837,12 +859,10 @@ async function runAbandonedLaunchActions() {
 }
 
 function updateStartupTemplateNavigation() {
+  if (deploymentLookupRetry?.isCurrent() === false)
+    dismissDeploymentLookupToast()
   if (startupTemplateNavigation === 'abandoned') {
-    if (
-      matchesStartupTemplateRoute() &&
-      startupRoute.query.workspace === startupTemplateQuery.workspace &&
-      startupRoute.query.deployment === startupTemplateQuery.deployment
-    ) {
+    if (matchesStartupTemplateRoute()) {
       void clearAbandonedLaunch()
       if (startupLinksComplete) void runAbandonedLaunchActions()
     }
@@ -961,6 +981,7 @@ function retainLinkedTemplateRetry(
 }
 
 function discardRetainedTemplateRetry() {
+  dismissDeploymentLookupToast()
   retainedTemplateRetry.value = undefined
   if (workspaceRunEntry.isPending) {
     workspaceRunEntry.close()
@@ -1014,6 +1035,7 @@ async function loadStartupLinks(
       return sharedStatus
     if (deferTemplateCleanup) {
       startupTemplateNavigation = 'settled'
+      dismissDeploymentLookupToast()
       await workflowPersistence.clearTemplateUrlIntent()
     }
     attributionStarted = true
@@ -1227,6 +1249,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  dismissDeploymentLookupToast()
   if (startupTemplateNavigation === 'pending') abandonOriginalTemplateEntry?.()
   if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()
 })

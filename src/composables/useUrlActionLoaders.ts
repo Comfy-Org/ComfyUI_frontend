@@ -411,6 +411,7 @@ export function useUrlActionLoaders() {
       )
     : { targetSteps: [], remainingSteps: [] }
   let earlyTargetRun: Promise<boolean> | undefined
+  let leftStartupEntry = false
 
   const hasNewerWorkflowLink = () =>
     workflowLinkUrlLoader?.hasLinkInFlight() ?? false
@@ -473,7 +474,6 @@ export function useUrlActionLoaders() {
 
   function runEarlyUrlActionTargets(isCurrent = isStartupTargetCurrent) {
     if (earlyTargetRun) return earlyTargetRun
-    let leftStartupEntry = false
     const stopTracking = watch(
       router.currentRoute,
       () => {
@@ -489,14 +489,14 @@ export function useUrlActionLoaders() {
   }
 
   async function runUrlActionLoaders({ skipStartupTargets = false } = {}) {
+    const ownsActions = () =>
+      isOnStartupHistoryEntry() && (skipStartupTargets || !leftStartupEntry)
+    if (!ownsActions()) return
     if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
     const reloading = !skipStartupTargets && (await runEarlyUrlActionTargets())
-    // A switch reload is already in flight: activeWorkspaceId and its auth
-    // context are already stale, so starting recovery here could adopt or
-    // poll the old workspace's pending checkout. The next boot, once the
-    // reload lands, gets a clean pass at it.
-    if (reloading || (await runUrlActionSteps(remainingSteps))) return true
-    schedulePendingCheckoutRecovery(subscriptionDialog)
+    if (reloading || (await runUrlActionSteps(remainingSteps, ownsActions)))
+      return true
+    if (ownsActions()) schedulePendingCheckoutRecovery(subscriptionDialog)
   }
 
   return {

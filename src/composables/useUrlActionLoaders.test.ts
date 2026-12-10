@@ -286,6 +286,35 @@ describe('useUrlActionLoaders', () => {
     expect(switchWorkspace).not.toHaveBeenCalled()
   })
 
+  it('skips Settings on the entry reached while a startup pick is pending', async () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?deployment=standard')
+    let finishPick!: () => void
+    const pick = new Promise<void>((resolve) => {
+      finishPick = resolve
+    })
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      await pick
+      return false
+    })
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+
+    const loading = runUrlActionLoaders()
+    await vi.waitFor(() => expect(mocks.loadDeployment).toHaveBeenCalledOnce())
+    window.history.replaceState({ position: 1 }, '')
+    await router.replace('/?settings=About')
+    finishPick()
+    await loading
+
+    expect(mocks.loadSettings).not.toHaveBeenCalled()
+    expect(
+      useSubscriptionDialog().resumePendingPricingFlow
+    ).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
+  })
+
   it('lets a newer workflow link take priority over deferred target actions', async () => {
     workflowLinkUrlLoader.hasLinkInFlight.mockReturnValue(true)
     const { runEarlyUrlActionTargets } = useUrlActionLoaders()

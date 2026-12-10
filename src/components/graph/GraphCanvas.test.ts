@@ -1595,6 +1595,40 @@ describe('deployment model options at startup', () => {
     expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
   })
 
+  it('retires the generic lookup toast when the link owns the retry', async () => {
+    arrangeDeferredTemplate()
+    timeOutDeploymentSelection()
+
+    await mountAfterDeploymentWait()
+
+    const toasts: Toast[] = getActivePinia()?.state.value.toast?.toasts ?? []
+    expect(toasts.map((toast) => toast.title)).not.toContain(
+      'deploymentSwitcher.lookupUnavailable'
+    )
+  })
+
+  it('revokes the lookup Reload action after Back leaves a linked launch', async () => {
+    arrangeDeferredTemplate()
+    const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
+    const router = await mountGraphCanvas({}, undefined, {
+      initialPath: '/?deployment=standard&template=linked'
+    })
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    const toasts = (): Toast[] =>
+      getActivePinia()?.state.value.toast?.toasts ?? []
+    const lookupToast = toasts().find(
+      (toast) => toast.title === 'deploymentSwitcher.lookupUnavailable'
+    )
+    const [action] = lookupToast?.actions ?? []
+    expect(action).toBeDefined()
+
+    await router.replace('/')
+    await action.onClick()
+
+    expect(reload).not.toHaveBeenCalled()
+    expect(toasts()).not.toContainEqual(lookupToast)
+  })
+
   it('keeps the newer link when a confirmed-catalog template finishes downloading', async () => {
     arrangeDeferredTemplate()
     const store = useDeploymentPickStore()
@@ -1704,10 +1738,11 @@ describe('deployment model options at startup', () => {
       await router.replace({ query: cleared, hash })
     })
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    await router.replace('/?template=linked&settings=About')
     await router.replace('/')
     completeDownload()
     await vi.advanceTimersByTimeAsync(0)
-    await router.replace('/?deployment=standard&template=linked&settings=About')
+    await router.replace('/?template=linked&settings=About')
     await vi.advanceTimersByTimeAsync(0)
 
     expect(mocks.runUrlActionLoaders).toHaveBeenCalledExactlyOnceWith({
