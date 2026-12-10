@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import * as distribution from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
@@ -59,6 +61,8 @@ type QueueResolver = (value: QueueResponse) => void
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
+
+vi.mock(import('@/platform/distribution/types'), { spy: true })
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve))
 
@@ -898,6 +902,112 @@ describe('useQueueStore', () => {
       ])
       await store.update()
     })
+
+    it.for([
+      {
+        name: 'local removal',
+        clearSucceeded: true,
+        detailStatus: 404,
+        cancelled: true
+      },
+      {
+        clearSucceeded: true,
+        detailStatus: 200,
+        name: 'started during clear',
+        jobStatus: 'in_progress' as const,
+        cancelled: false
+      },
+      {
+        clearSucceeded: true,
+        detailStatus: 200,
+        name: 'confirmed Cloud cancellation',
+        jobStatus: 'cancelled' as const,
+        isCloud: true,
+        cancelled: true
+      },
+      {
+        clearSucceeded: true,
+        detailStatus: 404,
+        name: 'Cloud 404',
+        isCloud: true,
+        cancelled: false
+      },
+      {
+        name: 'failed lookup',
+        clearSucceeded: true,
+        detailStatus: 503,
+        cancelled: false
+      },
+      {
+        name: 'failed clear',
+        clearSucceeded: false,
+        detailStatus: 404,
+        cancelled: false
+      }
+    ])(
+      'records cancellation only after confirming a successful removal for $name',
+      async ({
+        clearSucceeded,
+        detailStatus,
+        jobStatus,
+        isCloud = false,
+        cancelled
+      }) => {
+        const cloud = vi
+          .spyOn(distribution, 'isCloud', 'get')
+          .mockReturnValue(isCloud)
+        onTestFinished(() => {
+          cloud.mockRestore()
+        })
+        const emit = vi.fn()
+        const attempt = runImageOutput.start('local', emit)
+        attempt.beginSubmission(['save-image'])
+        attempt.accept('pend-1')
+        onTestFinished(() =>
+          runImageOutput.observeFailure('pend-1', 'cancelled')
+        )
+
+        const client = new ComfyApi({
+          isCloud,
+          featureFlagOverride: () => undefined,
+          onFreeMemory: () => {}
+        })
+        const detailFetch = vi
+          .spyOn(client, 'fetchApi')
+          .mockResolvedValue(
+            jobStatus
+              ? Response.json(createJob('pend-1', jobStatus, 2))
+              : new Response(null, { status: detailStatus })
+          )
+        vi.mocked(api.getJobStatus).mockImplementation(
+          client.getJobStatus.bind(client)
+        )
+        vi.mocked(api.clearItems).mockResolvedValue(clearSucceeded)
+
+        expect(await store.clear(['queue'])).toBe(clearSucceeded)
+        if (clearSucceeded) {
+          expect(detailFetch).toHaveBeenCalledWith(
+            '/jobs/pend-1',
+            expect.objectContaining({ signal: expect.any(AbortSignal) })
+          )
+        } else {
+          expect(detailFetch).not.toHaveBeenCalled()
+        }
+        if (cancelled) {
+          await vi.waitFor(() =>
+            expect(emit).toHaveBeenLastCalledWith(
+              expect.objectContaining({
+                phase: 'resolved',
+                outcome: 'cancelled'
+              })
+            )
+          )
+        } else {
+          await settle()
+          expect(emit).toHaveBeenCalledTimes(1)
+        }
+      }
+    )
 
     it.for([
       {

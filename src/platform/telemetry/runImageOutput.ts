@@ -552,6 +552,7 @@ export function createRunImageOutputTracker() {
     isSameTrackedImage,
     observeVisibleImage,
     observeExecutionCompleted,
+    isTrackingPrompt: (promptId: string) => accepted.has(promptId),
     observeFailure
   }
 }

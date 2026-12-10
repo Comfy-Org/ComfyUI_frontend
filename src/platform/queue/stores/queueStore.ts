@@ -1,8 +1,11 @@
 import { defineStore } from 'pinia'
 import { isEqual, sortBy } from 'es-toolkit'
 import { computed, ref, shallowRef, toValue } from 'vue'
+import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
+import { isCloud } from '@/platform/distribution/types'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
@@ -174,6 +177,21 @@ export const useQueueStore = defineStore('queue', () => {
       }
     }
   }
+  async function recordClearedRuns(pendingJobIds: string[]) {
+    const trackedJobs = pendingJobIds.filter(runImageOutput.isTrackingPrompt)
+    if (!trackedJobs.length) return
+
+    const signal = createTimeoutSignal(5_000)
+    await Promise.allSettled(
+      trackedJobs.map(async (jobId) => {
+        const status = await api.getJobStatus(jobId, signal)
+        // Local dequeues remove the job. Cloud keeps the terminal record.
+        if (status === 'cancelled' || (!isCloud && status === 'not_found'))
+          runImageOutput.observeFailure(jobId, 'cancelled')
+      })
+    )
+  }
+
   const clear = async (
     targets: ('queue' | 'history')[] = ['queue', 'history']
   ) => {
@@ -186,6 +204,7 @@ export const useQueueStore = defineStore('queue', () => {
     )
     if (results.some(({ type, cleared }) => type === 'queue' && cleared)) {
       useExecutionStore().clearInitializationByJobIds(pendingJobIds)
+      void recordClearedRuns(pendingJobIds)
     }
     const failed = results.filter(({ cleared }) => !cleared)
     if (failed.length) {
