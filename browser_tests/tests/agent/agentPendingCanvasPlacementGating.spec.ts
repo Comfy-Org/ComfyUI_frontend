@@ -24,6 +24,7 @@ test.describe(
         pendingPlacement
       }) => {
         await comfyPage.workflow.newBlankWorkflow()
+        await comfyPage.newTabStart.dismiss()
         await agentPanel.open()
         const node = await pendingPlacement.startPendingKSampler()
 
@@ -44,6 +45,7 @@ test.describe(
       postedMessages
     }) => {
       await comfyPage.workflow.newBlankWorkflow()
+      await comfyPage.newTabStart.dismiss()
       await agentPanel.open()
       const node = await pendingPlacement.startPendingKSampler()
 
@@ -91,6 +93,7 @@ test.describe(
       postedMessages
     }) => {
       await comfyPage.workflow.newBlankWorkflow()
+      await comfyPage.newTabStart.dismiss()
       await expect(agentPanel.root).toBeVisible()
       const node = await pendingPlacement.startPendingKSampler()
 
