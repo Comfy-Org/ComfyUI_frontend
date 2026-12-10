@@ -577,6 +577,15 @@ describe('useNodeReplacement', () => {
       expect(inputLink(graph, consumer.id, 0)).toBe(link)
     })
 
+    it('serializes the original once', () => {
+      const { source, swap } = setUpCompatibilitySwap()
+      const serialize = vi.spyOn(source, 'serialize')
+
+      swap()
+
+      expect(serialize).toHaveBeenCalledOnce()
+    })
+
     it('swaps a node inside a subgraph placed twice, keeping its link', () => {
       const { graph, source, swap } = setUpCompatibilitySwap()
       graph.remove(source)

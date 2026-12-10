@@ -299,42 +299,40 @@ function replaceWithMapping(
 ): boolean {
   if (!prepareInPlace(node, newNode, nodeGraph, idx)) return false
 
-  const isExactSwap = replacement.editorOnly || isPackSwap(replacement)
   const serialized = node.last_serialization ?? node.serialize()
   if (serialized.title != null) newNode.title = serialized.title
   if (serialized.properties) {
-    newNode.properties = {
-      ...newNode.properties,
-      ...(isExactSwap
-        ? omit(serialized.properties, ['cnr_id', 'aux_id', 'ver'])
-        : serialized.properties)
+    newNode.properties = { ...newNode.properties, ...serialized.properties }
+    if (replacement.editorOnly) {
+      delete newNode.properties.cnr_id
+      delete newNode.properties.aux_id
+      delete newNode.properties.ver
     }
-    if (!isPackSwap(replacement) && 'Node name for S&R' in newNode.properties) {
+    if ('Node name for S&R' in newNode.properties) {
       newNode.properties['Node name for S&R'] = replacement.new_node_id
     }
   }
-  const assignedWidgets = isPackSwap(replacement)
-    ? []
-    : assignMappedInputs(
-        newNode,
-        replacement,
-        savedWidgetValues(serialized, replacement)
-      )
+  const assignedWidgets = assignMappedInputs(
+    newNode,
+    replacement,
+    savedWidgetValues(serialized, replacement)
+  )
 
-  const topologyPlan = isPackSwap(replacement)
-    ? { updates: [], removals: [] }
-    : planReplacementTopology(node, newNode, replacement, nodeGraph)
+  const topologyPlan = planReplacementTopology(
+    node,
+    newNode,
+    replacement,
+    nodeGraph
+  )
   newNode.has_errors = false
 
-  if (isExactSwap && topologyPlan.removals.length) return false
+  if (replacement.editorOnly && topologyPlan.removals.length) return false
   if (topologyPlan.error) {
     console.error(`Cannot replace node ${node.id}: ${topologyPlan.error}`)
     return false
   }
   if (!takePlace(node, newNode, nodeGraph, idx, topologyPlan)) return false
 
-  if (isPackSwap(replacement))
-    configureAsReloaded(node, newNode, serialized, nodeGraph)
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
     if (!widget) continue
@@ -350,12 +348,10 @@ function replaceWithMapping(
     }
   }
   bindWidgets(newNode)
-  const connectedInputs = isPackSwap(replacement)
-    ? []
-    : newNode.inputs.flatMap((input, slot) => {
-        const link = inputLink(nodeGraph, newNode.id, slot)
-        return link ? [{ input, link }] : []
-      })
+  const connectedInputs = newNode.inputs.flatMap((input, slot) => {
+    const link = inputLink(nodeGraph, newNode.id, slot)
+    return link ? [{ input, link }] : []
+  })
   for (const { input, link } of connectedInputs) {
     try {
       newNode.onConnectionsChange?.(
@@ -521,15 +517,28 @@ function announceReplacement(newNode: LGraphNode, nodeGraph: LGraph) {
   graphNodeEvents.dispatch('node:attached', { node: newNode })
 }
 
-function configureAsReloaded(
+function swapPack(
   node: LGraphNode,
   newNode: LGraphNode,
-  serialized: ISerialisedNode,
-  graph: LGraph
-) {
+  nodeGraph: LGraph,
+  idx: number
+): boolean {
+  if (!prepareInPlace(node, newNode, nodeGraph, idx)) return false
+  const serialized = node.serialize()
+  const saved = {
+    ...serialized,
+    type: newNode.type,
+    properties: omit(serialized.properties ?? {}, ['cnr_id', 'aux_id', 'ver'])
+  }
+  if (saved.title != null) newNode.title = saved.title
+  newNode.properties = { ...newNode.properties, ...saved.properties }
+  newNode.has_errors = false
+  if (!takePlace(node, newNode, nodeGraph, idx, { updates: [], removals: [] }))
+    return false
+
   for (const widget of newNode.widgets ?? []) keepComboEntry(node, widget)
   try {
-    newNode.onAdded?.(graph)
+    newNode.onAdded?.(nodeGraph)
   } catch (error) {
     reportError(error, {
       surface: 'graph',
@@ -538,11 +547,7 @@ function configureAsReloaded(
     })
   }
   try {
-    newNode.configure({
-      ...serialized,
-      type: newNode.type,
-      properties: omit(serialized.properties ?? {}, ['cnr_id', 'aux_id', 'ver'])
-    })
+    newNode.configure(saved)
   } catch (error) {
     reportError(error, {
       surface: 'graph',
@@ -550,6 +555,9 @@ function configureAsReloaded(
       tags: { node_type: newNode.type }
     })
   }
+  bindWidgets(newNode)
+  announceReplacement(newNode, nodeGraph)
+  return true
 }
 
 function keepComboEntry(source: LGraphNode, target: IBaseWidget) {
@@ -597,6 +605,7 @@ function replacePlaceholder(
     targetGraph: nodeGraph
   })
   if (!newNode) return false
+  if (isPackSwap(replacement)) return swapPack(node, newNode, nodeGraph, idx)
 
   const hasMapping =
     replacement.input_mapping != null || replacement.output_mapping != null
