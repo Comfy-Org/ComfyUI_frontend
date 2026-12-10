@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 
 import type { AppMode } from '@comfyorg/graph-model/appMode'
+import type { ChangeTracker } from '@/scripts/changeTracker'
 import type {
   ComfyApiWorkflow,
   ComfyNode,
@@ -191,6 +192,18 @@ export class WorkflowHelper {
     }, updatedSince)
   }
 
+  /** Drops every persisted workflow draft and its index entry. */
+  async clearPersistedDrafts() {
+    await this.comfyPage.page.evaluate(() => {
+      const draftKeys = Object.keys(localStorage).filter(
+        (key) =>
+          key.startsWith('Comfy.Workflow.Draft.v2:') ||
+          key.startsWith('Comfy.Workflow.DraftIndex.v2:')
+      )
+      for (const key of draftKeys) localStorage.removeItem(key)
+    })
+  }
+
   /**
    * Reloads the current page and waits for the app to initialize.
    * Unlike ComfyPage.setup(), this preserves localStorage (drafts) and
@@ -333,6 +346,15 @@ export class WorkflowHelper {
     })
   }
 
+  async waitForHistorySettled(): Promise<void> {
+    await this.comfyPage.page.waitForFunction(() => {
+      const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
+        .activeWorkflow
+      const tracker = workflow?.changeTracker as ChangeTracker | undefined
+      return tracker && !tracker.squashState.isPending.value
+    })
+  }
+
   async getChangeCount(): Promise<number | undefined> {
     return this.comfyPage.page.evaluate(() => {
       const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -398,22 +420,16 @@ export class WorkflowHelper {
     })
   }
 
+  /** Opens a saved workflow from the Workflows sidebar, the way a user does, so its graph loads onto the canvas. */
   async openPersistedWorkflow(workflowName: string): Promise<void> {
-    await this.comfyPage.page.evaluate(async (name) => {
-      const store = (window.app!.extensionManager as WorkspaceStore).workflow
-      await store.syncWorkflows()
-      const workflow =
-        store.getWorkflowByPath(`workflows/${name}.json`) ??
-        store.persistedWorkflows.find(
-          (candidate) =>
-            candidate.filename === name ||
-            candidate.path.endsWith(`${name}.json`)
-        )
-      if (!workflow) {
-        throw new Error(`Persisted workflow not found: ${name}`)
-      }
-      await store.openWorkflow(workflow)
-    }, workflowName)
+    await this.comfyPage.page.evaluate(() =>
+      (window.app!.extensionManager as WorkspaceStore).workflow.syncWorkflows()
+    )
+    const { workflowsTab } = this.comfyPage.menu
+    const wasOpen = await workflowsTab.selectedTabButton.isVisible()
+    await workflowsTab.open()
+    await workflowsTab.getPersistedItem(workflowName).click()
+    if (!wasOpen) await workflowsTab.close()
     await this.waitForWorkflowIdle()
     await this.comfyPage.vueNodes.waitForNodes()
   }
