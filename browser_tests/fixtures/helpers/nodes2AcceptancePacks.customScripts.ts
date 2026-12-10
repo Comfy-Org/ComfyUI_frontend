@@ -35,7 +35,7 @@ export async function textAreaOf(comfyPage: ComfyPage, nodeId: NodeId) {
   return comfyPage.page.locator('textarea').nth(index)
 }
 
-export const PRESET_TEXT = 'PresetText|pysssss'
+const PRESET_TEXT = 'PresetText|pysssss'
 export const MISSING_PRESET = 'n2a missing preset'
 
 /**
