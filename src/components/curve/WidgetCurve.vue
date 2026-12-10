@@ -36,16 +36,12 @@
 <script setup lang="ts">
 import { computed, nextTick, watch } from 'vue'
 
-import {
-  singleValueExtractor,
-  useUpstreamValue
-} from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
-  widgetLinkedUpstream,
+  widgetLinkedValue,
   widgetNodeLocatorId,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
@@ -91,10 +87,10 @@ const histogram = computed(() => {
   return new Uint32Array(data)
 })
 
-const upstreamValue = useUpstreamValue(
-  () => widgetLinkedUpstream(widgetId),
-  singleValueExtractor(isCurveData)
-)
+const upstreamValue = computed(() => {
+  const value = widgetLinkedValue(widgetId, nodeId)
+  return isCurveData(value) ? value : undefined
+})
 
 const { canUndo, canRedo, undo, redo, commit, discardHistory } =
   useWidgetValueHistory({

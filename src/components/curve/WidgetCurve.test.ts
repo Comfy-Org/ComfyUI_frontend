@@ -32,21 +32,6 @@ const i18n = createI18n({
 
 vi.mock(import('@/scripts/app'))
 
-const upstreamHolder = vi.hoisted(() => ({
-  ref: null as { value: unknown } | null
-}))
-
-vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
-  const { computed, ref } = await import('vue')
-  return {
-    useUpstreamValue: (getLinkedUpstream: () => unknown) => {
-      const upstream = (upstreamHolder.ref ??= ref<unknown>(undefined))
-      return computed(() => (getLinkedUpstream() ? upstream.value : undefined))
-    },
-    singleValueExtractor: () => () => undefined
-  }
-})
-
 const CurveEditorStub = defineComponent({
   name: 'CurveEditor',
   props: {
@@ -82,12 +67,18 @@ function makeWidget({ disabled = false } = {}): WidgetId {
   })
 }
 
-function makeLinkableWidget() {
+function makeLinkableWidget(upstream: CurveData) {
   const graph = new LGraph()
   vi.mocked(app).rootGraph = graph
-  const source = new LGraphNode('Source')
+  const source = new LGraphNode('CurveEditor')
+  source.type = 'CurveEditor'
   source.addOutput('curve', 'CURVE')
   graph.add(source)
+  useWidgetValueStore().registerWidget(widgetId(graph.id, source.id, 'curve'), {
+    type: 'curve',
+    value: upstream,
+    options: {}
+  })
   const target = new LGraphNode('Target')
   target.addInput('curve_w', 'CURVE', { widget: { name: 'curve_w' } })
   graph.add(target)
@@ -108,11 +99,6 @@ function makeLinkableWidget() {
     link: () => source.connect(0, target, 0),
     unlink: () => target.disconnectInput(0)
   }
-}
-
-function setUpstream(value: CurveData | undefined) {
-  if (!upstreamHolder.ref) upstreamHolder.ref = { value: undefined }
-  upstreamHolder.ref.value = value
 }
 
 function renderWidget(
@@ -144,7 +130,6 @@ function renderWidget(
 
 describe('WidgetCurve', () => {
   beforeEach(() => {
-    upstreamHolder.ref = null
     useNodeOutputStore().nodeOutputs = {}
   })
 
@@ -269,11 +254,10 @@ describe('WidgetCurve', () => {
         ],
         interpolation: 'linear'
       }
-      const linkable = makeLinkableWidget()
+      const linkable = makeLinkableWidget(upstream)
       const { value } = renderWidget(linkable.widgetId, original)
       const user = userEvent.setup()
       await user.click(screen.getByTestId('curve-editor'))
-      setUpstream(upstream)
       linkable.link()
       await nextTick()
       await nextTick()
@@ -289,7 +273,7 @@ describe('WidgetCurve', () => {
   })
 
   describe('Disabled state + upstream', () => {
-    it('uses the upstream curve while linked to an upstream node', () => {
+    it('shows the curve published by the linked Curve Editor output', () => {
       const upstream: CurveData = {
         points: [
           [0, 0],
@@ -298,8 +282,7 @@ describe('WidgetCurve', () => {
         ],
         interpolation: 'linear'
       }
-      setUpstream(upstream)
-      const linkable = makeLinkableWidget()
+      const linkable = makeLinkableWidget(upstream)
       linkable.link()
       renderWidget(linkable.widgetId)
       const parsed = JSON.parse(

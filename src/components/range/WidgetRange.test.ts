@@ -28,21 +28,6 @@ const i18n = createI18n({
   messages: { en: { widgetHistory: { undo: 'Undo', redo: 'Redo' } } }
 })
 
-const upstreamHolder = vi.hoisted(() => ({
-  ref: null as { value: unknown } | null
-}))
-
-vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
-  const { computed, ref } = await import('vue')
-  return {
-    useUpstreamValue: (getLinkedUpstream: () => unknown) => {
-      const upstream = (upstreamHolder.ref ??= ref<unknown>(undefined))
-      return computed(() => (getLinkedUpstream() ? upstream.value : undefined))
-    },
-    singleValueExtractor: () => () => undefined
-  }
-})
-
 const RangeEditorStub = defineComponent({
   name: 'RangeEditor',
   props: {
@@ -79,12 +64,17 @@ function makeWidget(options: Partial<IWidgetRangeOptions> = {}): WidgetId {
   })
 }
 
-function makeLinkableWidget() {
+function makeLinkableWidget(upstream: RangeValue) {
   const graph = new LGraph()
   vi.mocked(app).rootGraph = graph
-  const source = new LGraphNode('Source')
-  source.addOutput('range', 'RANGE')
+  const source = new LGraphNode('RangePicker')
+  source.addOutput('RANGE', 'RANGE')
   graph.add(source)
+  useWidgetValueStore().registerWidget(widgetId(graph.id, source.id, 'span'), {
+    type: 'range',
+    value: upstream,
+    options: {}
+  })
   const target = new LGraphNode('Target')
   target.addInput('range_w', 'RANGE', { widget: { name: 'range_w' } })
   graph.add(target)
@@ -102,11 +92,6 @@ function makeLinkableWidget() {
 }
 
 const WIDGET_NODE_LOCATOR = createNodeLocatorId(null, toNodeId(1))
-
-function setUpstream(value: RangeValue | undefined) {
-  if (!upstreamHolder.ref) upstreamHolder.ref = { value: undefined }
-  upstreamHolder.ref.value = value
-}
 
 function renderWidget(
   widgetId: WidgetId,
@@ -126,7 +111,6 @@ function renderWidget(
 
 describe('WidgetRange', () => {
   beforeEach(() => {
-    upstreamHolder.ref = null
     useNodeOutputStore().nodeOutputs = {}
   })
 
@@ -163,9 +147,8 @@ describe('WidgetRange', () => {
       expect(screen.getByTestId('range-editor').dataset.disabled).toBe('false')
     })
 
-    it('shows the upstream value while linked to an upstream node', () => {
-      setUpstream({ min: 0.3, max: 0.7 })
-      const linkable = makeLinkableWidget()
+    it('shows the range published by the only widget of the linked node', () => {
+      const linkable = makeLinkableWidget({ min: 0.3, max: 0.7 })
       linkable.link()
       renderWidget(linkable.widgetId, { min: 0, max: 1 })
       const el = screen.getByTestId('range-editor')
@@ -199,11 +182,10 @@ describe('WidgetRange', () => {
     })
 
     it('drops edits made before the upstream link replaced the range', async () => {
-      const linkable = makeLinkableWidget()
+      const linkable = makeLinkableWidget({ min: 0.3, max: 0.7 })
       const { value } = renderWidget(linkable.widgetId)
       const user = userEvent.setup()
       await user.click(screen.getByTestId('range-min-field'))
-      setUpstream({ min: 0.3, max: 0.7 })
       linkable.link()
       await nextTick()
       await nextTick()

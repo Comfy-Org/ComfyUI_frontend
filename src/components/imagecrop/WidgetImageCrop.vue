@@ -140,10 +140,6 @@ import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
 import { ASPECT_RATIOS, useImageCrop } from '@/composables/useImageCrop'
-import {
-  boundsExtractor,
-  useUpstreamValue
-} from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
@@ -151,7 +147,7 @@ import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
-  widgetLinkedUpstream,
+  widgetLinkedValue,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -167,10 +163,10 @@ const modelValue = defineModel<Bounds>({
 
 const isDisabled = computed(() => !!widgetOptions(widgetId).disabled)
 
-const upstreamValue = useUpstreamValue(
-  () => widgetLinkedUpstream(widgetId),
-  boundsExtractor()
-)
+const upstreamValue = computed(() => {
+  const value = widgetLinkedValue(widgetId, nodeId)
+  return isBoundsObject(value) ? value : undefined
+})
 
 const effectiveBounds = computed({
   get: () =>

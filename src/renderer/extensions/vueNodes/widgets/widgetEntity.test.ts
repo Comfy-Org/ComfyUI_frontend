@@ -11,7 +11,7 @@ import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import {
   setWidgetValue,
   widgetControl,
-  widgetLinkedUpstream,
+  widgetLinkedValue,
   widgetLive,
   widgetNodeLocatorId,
   widgetOptions,
@@ -38,14 +38,14 @@ function nodeWithNumberWidget(graph: LGraph, title: string) {
 }
 
 describe('widgetEntity', () => {
-  it('renders a widget whose input is linked as disabled, naming its upstream node', () => {
+  it('renders a widget whose input is linked as disabled, showing the value its source publishes', () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph
-    const source = new LGraphNode('Source')
-    source.addOutput('value', 'INT')
-    graph.add(source)
+    const source = nodeWithNumberWidget(graph, 'Source')
+    source.addOutput('steps', 'INT')
     const target = nodeWithNumberWidget(graph, 'Target')
     source.connect(0, target, 0)
+    setWidgetValue(widgetId(graph.id, source.id, 'steps'), 42)
 
     const id = widgetId(graph.id, target.id, 'steps')
 
@@ -54,10 +54,7 @@ describe('widgetEntity', () => {
       max: 100,
       disabled: true
     })
-    expect(widgetLinkedUpstream(id)).toEqual({
-      nodeId: source.id,
-      outputName: 'value'
-    })
+    expect(widgetLinkedValue(id)).toBe(42)
   })
 
   it('ignores a live node that shares the node id of a widget from another graph', () => {
@@ -77,7 +74,7 @@ describe('widgetEntity', () => {
 
     expect(widgetValue(otherGraphWidget)).toBe(5)
     expect(widgetOptions(otherGraphWidget)).toEqual({ min: 0, max: 10 })
-    expect(widgetLinkedUpstream(otherGraphWidget)).toBeUndefined()
+    expect(widgetLinkedValue(otherGraphWidget)).toBeUndefined()
     expect(widgetLive(otherGraphWidget)).toBeUndefined()
   })
 
@@ -123,7 +120,7 @@ describe('widgetEntity', () => {
     expect(errors.lastNodeErrors?.[executionId]).toBeUndefined()
   })
 
-  it('follows the upstream node when the widget input is relinked', () => {
+  it('follows the source output when the widget input is relinked', () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph
     const first = new LGraphNode('First')
@@ -133,19 +130,30 @@ describe('widgetEntity', () => {
     second.addOutput('count', 'INT')
     graph.add(first)
     graph.add(second)
+    const store = useWidgetValueStore()
+    store.registerWidget(widgetId(graph.id, first.id, 'seed'), {
+      type: 'number',
+      value: 7,
+      options: {}
+    })
+    store.registerWidget(widgetId(graph.id, second.id, 'count'), {
+      type: 'number',
+      value: 3,
+      options: {}
+    })
     const target = nodeWithNumberWidget(graph, 'Target')
     const id = widgetId(graph.id, target.id, 'steps')
     first.connect(0, target, 0)
-    const upstream = computed(() => widgetLinkedUpstream(id))
-    expect(upstream.value).toEqual({ nodeId: first.id, outputName: 'seed' })
+    const received = computed(() => widgetLinkedValue(id))
+    expect(received.value).toBe(7)
 
     second.connect(1, target, 0)
 
-    expect(upstream.value).toEqual({ nodeId: second.id, outputName: 'count' })
+    expect(received.value).toBe(3)
 
     target.disconnectInput(0)
 
-    expect(upstream.value).toBeUndefined()
+    expect(received.value).toBeUndefined()
     expect(widgetOptions(id).disabled).toBeUndefined()
   })
 

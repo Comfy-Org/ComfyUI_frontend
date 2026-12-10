@@ -12,7 +12,6 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { app } from '@/scripts/app'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { Ref } from 'vue'
 
 const cropHolder = vi.hoisted(() => ({
   state: null as Record<string, unknown> | null,
@@ -54,21 +53,6 @@ vi.mock<unknown>(import('@/composables/useImageCrop'), async () => {
       }
       return cropHolder.state
     }
-  }
-})
-
-const upstreamHolder = vi.hoisted(() => ({
-  ref: null as Ref<unknown> | null
-}))
-
-vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
-  const { computed, ref } = await import('vue')
-  return {
-    useUpstreamValue: (getLinkedUpstream: () => unknown) => {
-      const upstream = (upstreamHolder.ref ??= ref<unknown>(undefined))
-      return computed(() => (getLinkedUpstream() ? upstream.value : undefined))
-    },
-    boundsExtractor: () => () => undefined
   }
 })
 
@@ -130,12 +114,19 @@ function makeWidget({ disabled = false } = {}): WidgetId {
   })
 }
 
-function makeLinkedWidget() {
+function makeLinkedWidget(upstream: Bounds) {
   const graph = new LGraph()
   vi.mocked(app).rootGraph = graph
-  const source = new LGraphNode('Source')
-  source.addOutput('bounds', 'BOUNDING_BOX')
+  const source = new LGraphNode('PrimitiveBoundingBox')
+  source.type = 'PrimitiveBoundingBox'
+  source.addOutput('BOUNDING_BOX', 'BOUNDING_BOX')
   graph.add(source)
+  for (const [name, value] of Object.entries(upstream))
+    useWidgetValueStore().registerWidget(widgetId(graph.id, source.id, name), {
+      type: 'number',
+      value,
+      options: {}
+    })
   const target = new LGraphNode('Target')
   target.addInput('crop', 'BOUNDING_BOX', { widget: { name: 'crop' } })
   graph.add(target)
@@ -175,7 +166,6 @@ function renderWidget(
 describe('WidgetImageCrop', () => {
   beforeEach(() => {
     cropHolder.state = null
-    upstreamHolder.ref = null
   })
 
   describe('Image states', () => {
@@ -272,14 +262,8 @@ describe('WidgetImageCrop', () => {
       expect(value.value).toEqual({ x: 1, y: 2, width: 3, height: 4 })
     })
 
-    it('uses the upstream bounds while linked to an upstream node', () => {
-      upstreamHolder.ref = ref<unknown>({
-        x: 7,
-        y: 8,
-        width: 20,
-        height: 30
-      })
-      renderWidget(makeLinkedWidget(), {
+    it('shows the box built from a linked Primitive Bounding Box', () => {
+      renderWidget(makeLinkedWidget({ x: 7, y: 8, width: 20, height: 30 }), {
         x: 0,
         y: 0,
         width: 512,

@@ -11,7 +11,7 @@ import {
 } from '@/core/graph/widgets/controlWidget'
 import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
-import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
+import { widgetInputValue } from '@/composables/widgetInputSource'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
@@ -34,6 +34,7 @@ import type {
   NodeExecutionId,
   NodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -109,18 +110,21 @@ function findLiveWidget(node: LGraphNode, id: WidgetId) {
   )
 }
 
+function liveNode(id: WidgetId, state: NodeState): LGraphNode | undefined {
+  const rootGraph = liveRootGraph(id)
+  const graph =
+    state.graphId === rootGraph?.id
+      ? rootGraph
+      : rootGraph?.subgraphs.get(state.graphId)
+  return graph?.getNodeById(state.id) ?? undefined
+}
+
 /** The live litegraph node and widget behind a widget id, for writes only. */
 export function widgetLive(
   id: WidgetId
 ): { node: LGraphNode; widget: IBaseWidget } | undefined {
-  const rootGraph = liveRootGraph(id)
   const state = hostState(id)
-  if (!rootGraph || !state) return undefined
-  const graph =
-    state.graphId === rootGraph.id
-      ? rootGraph
-      : rootGraph.subgraphs.get(state.graphId)
-  const node = graph?.getNodeById(state.id)
+  const node = state && liveNode(id, state)
   if (!node) return undefined
   const widget = findLiveWidget(node, id) ?? mapLiveWidgetsById(node).get(id)
   return widget ? { node, widget } : undefined
@@ -172,20 +176,24 @@ function widgetInputLink(id: WidgetId) {
   )
 }
 
-/** The upstream node and output feeding the widget's input, if linked. */
-export function widgetLinkedUpstream(
-  id: WidgetId
-): LinkedUpstreamInfo | undefined {
-  const link = widgetInputLink(id)
-  if (!link) return undefined
-  const origin = nodeStore().getNode(
-    parseWidgetId(id).graphId,
-    link.originNodeId
-  )
-  return {
-    nodeId: link.originNodeId,
-    outputName: origin?.outputs[link.originSlot]?.name
-  }
+/** Whether a link feeds the widget's input. */
+export function widgetInputLinked(id: WidgetId): boolean {
+  return widgetInputLink(id) !== undefined
+}
+
+/** The value a linked widget's input receives from its source output, as seen on `renderedNodeId`. */
+export function widgetLinkedValue(
+  id: WidgetId,
+  renderedNodeId?: NodeId
+): unknown {
+  const state = hostState(id)
+  if (!state || !widgetInputLink(id)) return undefined
+  const slot = inputSlotIndex(state).get(widgetName(id))
+  const input = slot === undefined ? undefined : state.inputs[slot]
+  const node = liveNode(id, state)
+  return input && node
+    ? widgetInputValue(node, input.name, renderedNodeId ?? state.id)
+    : undefined
 }
 
 /** The widget's options, disabled while its input is linked. */
