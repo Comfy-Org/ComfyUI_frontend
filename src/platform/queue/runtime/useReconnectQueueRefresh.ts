@@ -7,6 +7,7 @@ import type {
   ExecutionError,
   JobDetail
 } from '@comfyorg/api-client/jobs/jobTypes'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
@@ -179,6 +180,7 @@ export function useReconnectQueueRefresh() {
       ({ node, displayNode }) => node === displayNode
     )
     for (const { node, output, displayNode } of [...own, ...expanded]) {
+      runImageOutput.recordOutput(jobId, node, output, 'replay')
       api.dispatchCustomEvent('executed', {
         node,
         display_node: displayNode,

@@ -458,6 +458,7 @@ export type WorkflowExecutionFailureReason =
 
 export type RunImageOutputOutcome =
   | 'visible'
+  | 'freshness_unknown'
   | 'cache_only'
   | 'submission_failed'
   | 'execution_failed'

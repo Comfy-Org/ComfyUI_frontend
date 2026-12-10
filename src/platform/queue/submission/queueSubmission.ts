@@ -37,6 +37,10 @@ import { useFreeTierQuota } from '@/platform/billing/subscription/composables/us
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
+  getDesktopRunImageOutputBridge,
+  isDesktopRunImageOutputHost
+} from '@/platform/telemetry/desktopRunImageOutput'
+import {
   canObserveVisibleRunImage,
   runImageOutput
 } from '@/platform/telemetry/runImageOutput'
@@ -266,6 +270,7 @@ function startRunImageOutput(
   if (
     !telemetry ||
     !canObserveVisibleRunImage() ||
+    (isDesktopRunImageOutputHost() && !getDesktopRunImageOutputBridge()) ||
     batchCount !== 1 ||
     options.intent?.trigger_source !== 'button' ||
     options.queueNodeIds?.length ||

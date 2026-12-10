@@ -62,6 +62,23 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it('records unknown freshness when a recovered persisted image becomes visible without its cache frame', () => {
+    const { tracker, emit, attempt } = setup()
+    const recovered = { ...image }
+    attempt.beginSubmission(['1'])
+    attempt.accept('own')
+    tracker.recordOutput('own', 1, { images: [recovered] }, 'replay')
+    tracker.observeExecutionCompleted('own')
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(40)
+    tracker.observeVisibleImage(recovered)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'freshness_unknown', duration_ms: 40 })
+    )
+  })
+
   it('ignores temporary previews, stale images and persistence metadata alone', () => {
     const { tracker, emit, attempt } = setup()
     const preview: ResultItem = { ...image, type: 'temp' }
