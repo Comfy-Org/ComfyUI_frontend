@@ -128,16 +128,37 @@ export function previewFunctionFor(
   return previewFunctions.get(nodeType)?.[outputName]
 }
 
-/** An unregistered output publishes the widget it is named after, else the only widget of a single-output node. */
+interface NamedWidget {
+  readonly name: string
+  readonly type: string
+}
+
+function widgetTypeOf(slotType: string): string {
+  return slotType.toLowerCase().replaceAll('_', '')
+}
+
+function onlyWidget(
+  widgets: readonly NamedWidget[],
+  matches: (widget: NamedWidget) => boolean
+): string | undefined {
+  const matching = widgets.filter(matches)
+  return matching.length === 1 ? matching[0].name : undefined
+}
+
+/** An unregistered output publishes the widget it is named after, else its only widget of the output's type, else the only widget of a single-output node. */
 export function widgetOutputFunction(
-  outputName: string,
-  widgetNames: readonly string[],
+  output: { readonly name: string; readonly type: string },
+  widgets: readonly NamedWidget[],
   outputCount: number
 ): PreviewFunction | undefined {
-  if (widgetNames.includes(outputName)) return widgetAsValue(outputName)
-  return outputCount === 1 && widgetNames.length === 1
-    ? widgetAsValue(widgetNames[0])
-    : undefined
+  const name =
+    widgets.find((widget) => widget.name === output.name)?.name ??
+    onlyWidget(
+      widgets,
+      (widget) => widget.type === widgetTypeOf(output.type)
+    ) ??
+    (outputCount === 1 ? onlyWidget(widgets, () => true) : undefined)
+  return name === undefined ? undefined : widgetAsValue(name)
 }
 
 /** The image a recipe starts from: a filter's source, or a composite's base. */

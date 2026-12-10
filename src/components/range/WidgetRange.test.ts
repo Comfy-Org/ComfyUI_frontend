@@ -75,6 +75,10 @@ function makeLinkableWidget(upstream: RangeValue) {
     value: upstream,
     options: {}
   })
+  useWidgetValueStore().registerWidget(
+    widgetId(graph.id, source.id, 'enabled'),
+    { type: 'toggle', value: true, options: {} }
+  )
   const target = new LGraphNode('Target')
   target.addInput('range_w', 'RANGE', { widget: { name: 'range_w' } })
   graph.add(target)
@@ -147,7 +151,7 @@ describe('WidgetRange', () => {
       expect(screen.getByTestId('range-editor').dataset.disabled).toBe('false')
     })
 
-    it('shows the range published by the only widget of the linked node', () => {
+    it('shows the range published by the only range widget of the linked node', () => {
       const linkable = makeLinkableWidget({ min: 0.3, max: 0.7 })
       linkable.link()
       renderWidget(linkable.widgetId, { min: 0, max: 1 })

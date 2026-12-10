@@ -37,13 +37,23 @@ function widgetValue(output: InstanceSlot, name: string): unknown {
   )?.value
 }
 
-function widgetNames({ node }: InstanceSlot): string[] {
+function widgetsOf({ node }: InstanceSlot) {
   const graphId = node.graph?.rootGraph.id
-  return graphId
-    ? useWidgetValueStore()
-        .getNodeWidgets(graphId, node.id)
-        .map(({ name }) => name)
-    : []
+  return graphId ? useWidgetValueStore().getNodeWidgets(graphId, node.id) : []
+}
+
+function outputPreviewFunction(output: InstanceSlot) {
+  const { node, name } = output
+  const slot = node.outputs.find((candidate) => candidate.name === name)
+  return (
+    previewFunctionFor(node.type, name) ??
+    (slot &&
+      widgetOutputFunction(
+        { name, type: String(slot.type) },
+        widgetsOf(output),
+        node.outputs.length
+      ))
+  )
 }
 
 function widgetPreview(
@@ -73,10 +83,7 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
   )
   if (executed?.length) return { kind: 'image', urls: executed }
 
-  const preview =
-    previewFunctionFor(node.type, output.name) ??
-    widgetOutputFunction(output.name, widgetNames(output), node.outputs.length)
-  return preview?.({
+  return outputPreviewFunction(output)?.({
     input(name) {
       const source = sourceOf({ node, hosts, name })
       return source && outputPreview(source)
