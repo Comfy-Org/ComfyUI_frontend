@@ -98,7 +98,6 @@ describe('DeploySetupCard', () => {
     ).mock.calls
 
     await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
-    await new Promise((resolve) => setTimeout(resolve))
     finishSave()
     await saving
 
