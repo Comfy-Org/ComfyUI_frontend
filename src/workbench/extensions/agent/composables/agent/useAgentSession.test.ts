@@ -18080,6 +18080,9 @@ describe('useAgentSession send across a local agent restart', () => {
 
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-restart')
+    ).toBeUndefined()
     expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
       errorType: 'failure_sending_agent_turn_reconnect_timeout'
