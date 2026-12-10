@@ -466,10 +466,19 @@ function sliderSpec(
   name: string,
   python_module: string,
   {
+    type = 'FLOAT',
+    section = 'required',
     max = 10,
     output = ['FLOAT'],
     output_is_list = [false],
     output_name = ['FLOAT']
+  }: {
+    type?: string
+    section?: 'required' | 'optional'
+    max?: number
+    output?: string[]
+    output_is_list?: boolean[]
+    output_name?: string[]
   } = {}
 ): ComfyNodeDefV1 {
   return {
@@ -478,7 +487,7 @@ function sliderSpec(
     description: '',
     category: 'utils',
     python_module,
-    input: { required: { value: ['FLOAT', { min: 0, max }] } },
+    input: { [section]: { value: [type, { min: 0, max }] } },
     output,
     output_is_list,
     output_name,
@@ -628,6 +637,13 @@ describe('pack swaps', () => {
     )
   })
 
+  function reloadedSlots(options: Parameters<typeof sliderSpec>[2]) {
+    return [
+      sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92', options),
+      compatTarget(options)
+    ]
+  }
+
   it.for([
     {
       reloaded: 'unchanged',
@@ -653,13 +669,23 @@ describe('pack swaps', () => {
       expected: compatibility
     },
     {
-      reloaded: 'with slots the node was not built with',
-      definitions: [
-        sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92', {
-          output: ['INT']
-        }),
-        compatTarget({ output: ['INT'] })
-      ],
+      reloaded: 'with an input type the node was not built with',
+      definitions: reloadedSlots({ type: 'INT' }),
+      expected: null
+    },
+    {
+      reloaded: 'with an optional input the node was built with as required',
+      definitions: reloadedSlots({ section: 'optional' }),
+      expected: null
+    },
+    {
+      reloaded: 'with an output type the node was not built with',
+      definitions: reloadedSlots({ output: ['INT'] }),
+      expected: null
+    },
+    {
+      reloaded: 'with a list output the node was not built with',
+      definitions: reloadedSlots({ output_is_list: [true] }),
       expected: null
     }
   ])(
@@ -985,6 +1011,11 @@ describe('pack swaps', () => {
     {
       case: 'the node is not on a graph',
       prepare: (node: LGraphNode) => node.graph?.remove(node)
+    },
+    {
+      case: 'the node’s class carries no definition',
+      prepare: (node: LGraphNode) =>
+        Object.assign(node.constructor, { nodeData: undefined })
     }
   ])(
     'offers nothing when $case',
