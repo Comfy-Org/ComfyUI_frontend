@@ -134,6 +134,48 @@ function canFeed(source: SlotRef, target: SlotRef): boolean {
   )
 }
 
+type Sources = ReturnType<typeof sourcesOf>
+
+function crossesBoundary(sources: Sources, recorded: RecordedLink[]): boolean {
+  return (
+    sources.some(({ originId }) => subgraphIoNodes.has(originId)) ||
+    recorded.some(({ downstream }) => subgraphIoNodes.has(downstream))
+  )
+}
+
+function namedSources(
+  graph: LGraph,
+  sources: Sources
+): Map<string, Broadcast> | UseEverywhereSkipReason {
+  const broadcasts = new Map<string, Broadcast>()
+  for (const { source, label } of sources) {
+    if (!source) return 'stale'
+    if (!canHoldOutputName(source.node)) return 'unnamable'
+    broadcasts.set(slotKey(source.node.id, source.slot), {
+      label: label ?? defaultOutputLabel(graph, source),
+      source,
+      targets: []
+    })
+  }
+  return broadcasts
+}
+
+function assignTargets(
+  graph: LGraph,
+  broadcasts: Map<string, Broadcast>,
+  recorded: RecordedLink[]
+): boolean {
+  const temporary = temporaryLinkIds(graph)
+  return recorded.every((entry) => {
+    const broadcast = broadcasts.get(
+      slotKey(entry.upstream, entry.upstream_slot)
+    )
+    const target = broadcast && unwiredTarget(graph, temporary, entry)
+    if (broadcast && target) broadcast.targets.push(target)
+    return !!broadcast && (!target || canFeed(broadcast.source, target))
+  })
+}
+
 function planBroadcasts(graph: LGraph, node: LGraphNode): BroadcastPlan {
   if (node.mode !== LGraphEventMode.ALWAYS) return { reason: 'inactive' }
   const recorded = recordedLinks(graph)?.filter(
@@ -141,33 +183,12 @@ function planBroadcasts(graph: LGraph, node: LGraphNode): BroadcastPlan {
   )
   if (!recorded) return { reason: 'unrecorded' }
   const sources = sourcesOf(graph, node, recorded)
-  if (
-    sources.some(({ originId }) => subgraphIoNodes.has(originId)) ||
-    recorded.some(({ downstream }) => subgraphIoNodes.has(downstream))
-  )
-    return { reason: 'subgraphBoundary' }
-  const temporary = temporaryLinkIds(graph)
-  const broadcasts = new Map<string, Broadcast>()
-  for (const { source, label } of sources) {
-    if (!source) return { reason: 'stale' }
-    if (!canHoldOutputName(source.node)) return { reason: 'unnamable' }
-    broadcasts.set(slotKey(source.node.id, source.slot), {
-      label: label ?? defaultOutputLabel(graph, source),
-      source,
-      targets: []
-    })
-  }
-  for (const entry of recorded) {
-    const broadcast = broadcasts.get(
-      slotKey(entry.upstream, entry.upstream_slot)
-    )
-    if (!broadcast) return { reason: 'stale' }
-    const target = unwiredTarget(graph, temporary, entry)
-    if (!target) continue
-    if (!canFeed(broadcast.source, target)) return { reason: 'stale' }
-    broadcast.targets.push(target)
-  }
-  return { broadcasts: [...broadcasts.values()] }
+  if (crossesBoundary(sources, recorded)) return { reason: 'subgraphBoundary' }
+  const broadcasts = namedSources(graph, sources)
+  if (typeof broadcasts === 'string') return { reason: broadcasts }
+  return assignTargets(graph, broadcasts, recorded)
+    ? { broadcasts: [...broadcasts.values()] }
+    : { reason: 'stale' }
 }
 
 function connectTarget(
