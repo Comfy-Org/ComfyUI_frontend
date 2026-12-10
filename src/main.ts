@@ -196,9 +196,11 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   api.captureLaunchContext()
   captureSafeExtensionBoot()
 
+  const workspaceLaunchUrl =
+    isCloud && !hasHostTelemetryBridge
+      ? new URL(window.location.href)
+      : undefined
   if (isCloud) {
-    if (!hasHostTelemetryBridge)
-      workspaceRunEntry.capture(new URL(window.location.href), window.history)
     stripPaymentReturnParams()
     captureSignInHandoff()
     installCloudApiAuth()
@@ -216,6 +218,8 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   initFirebaseIdentity()
 
   const router = await bootstrapTracer.settle('startup/router', createAppRouter)
+  if (workspaceLaunchUrl)
+    workspaceRunEntry.capture(workspaceLaunchUrl, window.history)
   installTranslationSafeDomOps()
   syncDocumentLanguage()
   const app = createApp(App)
