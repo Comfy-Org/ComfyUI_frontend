@@ -197,6 +197,11 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     }
   }
 
+  private _applySavedHiddenInputs(): void {
+    if (this.properties.hiddenInputs !== undefined)
+      this._applyHiddenInputsProperty()
+  }
+
   override setProperty(name: string, value: TWidgetValue): void {
     if (name !== 'hiddenInputs') return super.setProperty(name, value)
     this.properties.hiddenInputs = value
@@ -987,8 +992,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       }
       input._widget ??= this._projectPromotedWidget(input)
     }
-    if (this.properties.hiddenInputs !== undefined)
-      this._applyHiddenInputsProperty()
+    this._applySavedHiddenInputs()
   }
 
   /**

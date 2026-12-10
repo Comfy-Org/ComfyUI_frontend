@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 
-const { label, actionLabel } = defineProps<{
+const { show, label, actionLabel } = defineProps<{
+  show: boolean
   label: string
   actionLabel: string
 }>()
@@ -10,7 +11,7 @@ const emit = defineEmits<{ action: [] }>()
 </script>
 
 <template>
-  <div class="flex flex-col border-b">
+  <div v-if="show" class="flex flex-col border-b">
     <div
       class="sticky top-0 z-10 flex min-h-12 items-center justify-between px-4 backdrop-blur-xl"
     >

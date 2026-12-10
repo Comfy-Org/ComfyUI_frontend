@@ -36,7 +36,7 @@ import {
   recordUndoStep,
   showHostInput
 } from './userHiddenInputs'
-import { usePromotionVersion } from '@/renderer/extensions/propertiesPanel/parameters/hiddenInputSections'
+import { usePromotionVersion } from './usePromotionVersion'
 import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import { useLitegraphService } from '@/services/litegraphService'
 import {
@@ -251,6 +251,10 @@ const filteredHiddenPromoted = computed<PromotedRow[]>(() =>
   )
 )
 
+const hasShownPromotedRows = computed(
+  () => filteredActivePromoted.value.length > 0
+)
+
 const filteredActivePreviews = computed<PreviewRow[]>(() =>
   filteredActive.value.filter(
     (row): row is PreviewRow => row.kind === 'preview'
@@ -403,14 +407,14 @@ onMounted(() => {
       </div>
 
       <SubgraphEditorSection
-        v-if="filteredActive.length > 0"
+        :show="filteredActive.length > 0"
         data-testid="subgraph-editor-shown-section"
         :label="$t('subgraphStore.shown')"
         :action-label="$t('subgraphStore.removeAll')"
         @action="removeAll"
       >
         <DraggableList
-          v-if="filteredActivePromoted.length > 0"
+          v-if="hasShownPromotedRows"
           v-slot="{ dragClass }"
           v-model="activePromotedRows"
         >
@@ -447,7 +451,7 @@ onMounted(() => {
       </SubgraphEditorSection>
 
       <SubgraphEditorSection
-        v-if="filteredHiddenPromoted.length > 0"
+        :show="filteredHiddenPromoted.length > 0"
         data-testid="subgraph-editor-node-hidden-section"
         :label="$t('rightSidePanel.hiddenOnThisNode')"
         :action-label="$t('subgraphStore.showAll')"
@@ -468,7 +472,7 @@ onMounted(() => {
       </SubgraphEditorSection>
 
       <SubgraphEditorSection
-        v-if="filteredCandidates.length > 0"
+        :show="filteredCandidates.length > 0"
         data-testid="subgraph-editor-not-exposed-section"
         :label="$t('subgraphStore.notExposed')"
         :action-label="$t('subgraphStore.exposeAll')"

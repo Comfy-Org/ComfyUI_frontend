@@ -20,10 +20,8 @@ import {
 
 import { searchWidgets } from './widgetSearch'
 import type { NodeWidgetsList } from './widgetSections'
-import {
-  useHiddenInputSections,
-  usePromotionVersion
-} from './hiddenInputSections'
+import { usePromotionVersion } from '@/renderer/extensions/propertiesPanel/subgraph/usePromotionVersion'
+import { useHiddenInputSections } from './hiddenInputSections'
 import HiddenInputsSections from './HiddenInputsSections.vue'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
