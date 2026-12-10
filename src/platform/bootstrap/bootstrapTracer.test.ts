@@ -750,7 +750,11 @@ describe('bootstrapTracer', () => {
       await vi.advanceTimersByTimeAsync(100)
 
       await expect(
-        tracer.traceWorkflowLoad(loadTaking(250, 1200), describeLoad)
+        tracer.traceWorkflowVital(
+          'workflow_load',
+          loadTaking(250, 1200),
+          describeLoad
+        )
       ).resolves.toBe(1200)
 
       expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
@@ -766,7 +770,11 @@ describe('bootstrapTracer', () => {
       const tracer = new BootstrapTracer()
       tracer.complete()
 
-      await tracer.traceWorkflowLoad(loadTaking(5, false), describeLoad)
+      await tracer.traceWorkflowVital(
+        'workflow_load',
+        loadTaking(5, false),
+        describeLoad
+      )
 
       expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
         'workflow_load',
@@ -780,7 +788,11 @@ describe('bootstrapTracer', () => {
       const error = new Error('configure failed')
 
       await expect(
-        tracer.traceWorkflowLoad(() => Promise.reject(error), describeLoad)
+        tracer.traceWorkflowVital(
+          'workflow_load',
+          () => Promise.reject(error),
+          describeLoad
+        )
       ).rejects.toBe(error)
 
       expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
@@ -792,7 +804,11 @@ describe('bootstrapTracer', () => {
     it('leaves loads during startup to the workflow-restore phase', async () => {
       const tracer = new BootstrapTracer()
 
-      await tracer.traceWorkflowLoad(loadTaking(5, 3), describeLoad)
+      await tracer.traceWorkflowVital(
+        'workflow_load',
+        loadTaking(5, 3),
+        describeLoad
+      )
 
       expect(addDurationVital).not.toHaveBeenCalled()
       expect(tracer.summary()).toEqual([])
@@ -806,7 +822,11 @@ describe('bootstrapTracer', () => {
       tracer.complete()
 
       await expect(
-        tracer.traceWorkflowLoad(loadTaking(5, 3), describeLoad)
+        tracer.traceWorkflowVital(
+          'workflow_load',
+          loadTaking(5, 3),
+          describeLoad
+        )
       ).resolves.toBe(3)
     })
   })

@@ -53,15 +53,17 @@ The composition roots stay where they are and call into the domain:
 
 Workflow loads through `loadGraphData` that start after startup completes,
 such as opening another workflow, are timed by
-`bootstrapTracer.traceWorkflowLoad` and reported as the `workflow_load` RUM
-duration vital. Its context always has `outcome` (`loaded`, `skipped`, or
-`failed`); `node_count` is present only on loads that produced a graph, so
-skipped and failed loads omit it. Switching to a tab whose graph is still in
-memory and can be reused as is emits no vital, because nothing is configured.
-A switch to a graph that is marked for reconfiguration goes through
-`loadGraphData` and emits one. A later load is a
-discrete operation inside a
-view, the case
+`bootstrapTracer.traceWorkflowVital` and reported as the `workflow_load` RUM
+duration vital. Switching to a tab whose graph is still in memory and is
+reused without reconfiguration is reported as the `workflow_switch` vital
+instead, because it runs no configure and its cost has a different shape.
+Both vitals time only the work inside the graph load queue, not the wait for
+it. Their context always has `outcome` (`loaded`, `skipped`, or `failed`);
+`node_count` counts root and subgraph nodes and is present only when a graph
+was shown, so skipped and failed operations omit it. A switch that cannot
+reuse its graph reports a skipped `workflow_switch` and then the
+`workflow_load` that reconfigures it. A later load or switch is a discrete
+operation inside a view, the case
 [ADR-TELEMETRY-STARTUP-0030](TELEMETRY-STARTUP-0030-production-startup-telemetry.md)
 reserves duration vitals for, so it adds no phase and does not reopen the
 startup trace. Loads during startup stay inside `bootstrap/workflow-restore`.

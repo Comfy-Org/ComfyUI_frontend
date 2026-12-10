@@ -50,6 +50,10 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
 import { useApp } from '@/scripts/appInstance'
+import {
+  bootstrapTracer,
+  countWorkflowNodes
+} from '@/platform/bootstrap/bootstrapTracer'
 import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
 import {
   bindCanvasTracker,
@@ -746,50 +750,67 @@ export const useWorkflowService = () => {
     navigationIntentId?: number,
     isCurrent?: () => boolean
   ): Promise<boolean> =>
-    useApp().enqueueGraphLoad(async () => {
-      if (
-        isCurrent?.() === false ||
-        workflow.graph !== graph ||
-        graphsAwaitingNodeTypes.has(graph)
+    useApp().enqueueGraphLoad(() =>
+      bootstrapTracer.traceWorkflowVital(
+        'workflow_switch',
+        () =>
+          presentRetainedGraph(workflow, graph, navigationIntentId, isCurrent),
+        (switched) =>
+          switched
+            ? { outcome: 'loaded', node_count: countWorkflowNodes(graph) }
+            : { outcome: 'skipped' }
       )
-        return false
-      await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
-      if (
-        isCurrent?.() === false ||
-        workflow.graph !== graph ||
-        graphsAwaitingNodeTypes.has(graph)
-      ) {
-        await useExtensionService().invokeExtensionsAsync(
-          'onGraphLoadError',
-          new DOMException('Workflow load was replaced', 'AbortError')
-        )
-        return false
-      }
-      try {
-        beforeLoadNewGraph(true)()
-        const app = useApp()
-        presentRootGraph(app, graph, { clean: true, skipAssetScans: true })
-        missingNodesErrorStore.setMissingNodeTypes([])
-        const loaded = await workflowStore.openWorkflow(workflow)
-        bindCanvasTracker(loaded.changeTracker)
-        useExecutionErrorStore().setActiveGraph(graph.id, loaded.path)
-        useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
-        loaded.changeTracker.restore()
-        if (loaded.changeTracker.leftEmpty)
-          app.frameNodesArrivingInEmptyWorkflow(graph)
-        useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
-        await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
-        requestAnimationFrame(() => {
-          app.canvas.setDirty(true, true)
-        })
-        return true
-      } finally {
-        void useSubgraphNavigationStore().updateHash(
-          'workflow-load',
-          navigationIntentId
-        )
-      }
-    })
+    )
+
+  const presentRetainedGraph = async (
+    workflow: ComfyWorkflow,
+    graph: NonNullable<ComfyWorkflow['graph']>,
+    navigationIntentId?: number,
+    isCurrent?: () => boolean
+  ): Promise<boolean> => {
+    if (
+      isCurrent?.() === false ||
+      workflow.graph !== graph ||
+      graphsAwaitingNodeTypes.has(graph)
+    )
+      return false
+    await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
+    if (
+      isCurrent?.() === false ||
+      workflow.graph !== graph ||
+      graphsAwaitingNodeTypes.has(graph)
+    ) {
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new DOMException('Workflow load was replaced', 'AbortError')
+      )
+      return false
+    }
+    try {
+      beforeLoadNewGraph(true)()
+      const app = useApp()
+      presentRootGraph(app, graph, { clean: true, skipAssetScans: true })
+      missingNodesErrorStore.setMissingNodeTypes([])
+      const loaded = await workflowStore.openWorkflow(workflow)
+      bindCanvasTracker(loaded.changeTracker)
+      useExecutionErrorStore().setActiveGraph(graph.id, loaded.path)
+      useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
+      loaded.changeTracker.restore()
+      if (loaded.changeTracker.leftEmpty)
+        app.frameNodesArrivingInEmptyWorkflow(graph)
+      useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
+      await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
+      requestAnimationFrame(() => {
+        app.canvas.setDirty(true, true)
+      })
+      return true
+    } finally {
+      void useSubgraphNavigationStore().updateHash(
+        'workflow-load',
+        navigationIntentId
+      )
+    }
+  }
 
   const loadWorkflowState = async (
     workflow: ComfyWorkflow,

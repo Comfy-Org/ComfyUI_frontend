@@ -59,7 +59,10 @@ import {
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+import {
+  bootstrapTracer,
+  countWorkflowNodes
+} from '@/platform/bootstrap/bootstrapTracer'
 import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -307,10 +310,7 @@ function describeWorkflowLoad(
   if (loaded === false) return { outcome: 'skipped' }
   const graph = loaded instanceof ComfyWorkflow ? loaded.graph : targetGraph
   if (!graph) return { outcome: 'loaded' }
-  let nodeCount = graph.nodes.length
-  for (const subgraph of graph.subgraphs.values())
-    nodeCount += subgraph.nodes.length
-  return { outcome: 'loaded', node_count: nodeCount }
+  return { outcome: 'loaded', node_count: countWorkflowNodes(graph) }
 }
 
 function forwardActivationOptions(options?: GraphActivationOptions) {
@@ -1410,7 +1410,8 @@ export class ComfyApp implements IComfyApp {
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
     return useMissingModelStore().whileWorkflowLoads(async () => {
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
-        bootstrapTracer.traceWorkflowLoad(
+        bootstrapTracer.traceWorkflowVital(
+          'workflow_load',
           () =>
             this.loadGraphDataNow(
               graphData,

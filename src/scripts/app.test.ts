@@ -974,8 +974,8 @@ describe('ComfyApp', () => {
 
     function traceWorkflowLoads(): WorkflowLoadContext[] {
       const traced: WorkflowLoadContext[] = []
-      vi.spyOn(bootstrapTracer, 'traceWorkflowLoad').mockImplementation(
-        async (work, describe) => {
+      vi.spyOn(bootstrapTracer, 'traceWorkflowVital').mockImplementation(
+        async (_vital, work, describe) => {
           const result = await work()
           traced.push(describe(result))
           return result
