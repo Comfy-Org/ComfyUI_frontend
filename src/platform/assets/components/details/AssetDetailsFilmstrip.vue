@@ -45,7 +45,7 @@
               )
             "
             @loadeddata="markReady(item)"
-            @error="markFailed(item)"
+            @error="fallBackFromVideo(item)"
           />
           <i
             v-if="!readyIds.has(item.id)"
@@ -181,60 +181,116 @@ watch(
 
 const VIDEO_POSTER_TIME = '#t=0.1'
 const NEAR_VIEW_MARGIN = '0px 120px'
+const MAX_LIVE_VIDEOS = 48
+const VIDEO_STALL_MS = 8000
+const HAVE_METADATA = 1
 
 const failedIds = ref(new Set<string>())
 const readyIds = ref(new Set<string>())
-const nearViewIds = ref(new Set<string>())
+const posterIds = ref(new Set<string>())
+const liveVideoIds = ref(new Set<string>())
+const inViewIds = new Set<string>()
+const watchedThumbs = new Set<HTMLElement>()
+const stallTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function stopStallTimer(id: string) {
+  clearTimeout(stallTimers.get(id))
+  stallTimers.delete(id)
+}
 
 function markFailed(asset: AssetItem) {
+  stopStallTimer(asset.id)
   failedIds.value.add(asset.id)
 }
 
 function markReady(asset: AssetItem) {
+  stopStallTimer(asset.id)
   readyIds.value.add(asset.id)
+}
+
+function fallBackFromVideo(asset: AssetItem) {
+  stopStallTimer(asset.id)
+  if (asset.thumbnail_url && !posterIds.value.has(asset.id))
+    posterIds.value.add(asset.id)
+  else failedIds.value.add(asset.id)
+}
+
+function settleStalledVideo(id: string) {
+  stallTimers.delete(id)
+  if (readyIds.value.has(id) || !liveVideoIds.value.has(id)) return
+  const video = strip.value?.querySelector<HTMLVideoElement>(
+    `[data-video-thumb="${CSS.escape(id)}"] video`
+  )
+  const hasMetadata = !!video && video.readyState >= HAVE_METADATA
+  if (hasMetadata) readyIds.value.add(id)
+  else failedIds.value.add(id)
+}
+
+function unloadVideo(id: string) {
+  stopStallTimer(id)
+  liveVideoIds.value.delete(id)
+  readyIds.value.delete(id)
+}
+
+function unloadOldestHiddenVideos() {
+  const hidden = [...liveVideoIds.value].filter((id) => !inViewIds.has(id))
+  const excess = liveVideoIds.value.size - MAX_LIVE_VIDEOS
+  hidden.slice(0, Math.max(excess, 0)).forEach(unloadVideo)
+}
+
+function loadVideo(id: string) {
+  const wasLive = liveVideoIds.value.delete(id)
+  liveVideoIds.value.add(id)
+  if (wasLive) return
+  stallTimers.set(
+    id,
+    setTimeout(() => settleStalledVideo(id), VIDEO_STALL_MS)
+  )
+}
+
+function trackNearView(entries: IntersectionObserverEntry[]) {
+  for (const { target, isIntersecting } of entries) {
+    const id = target instanceof HTMLElement && target.dataset.videoThumb
+    if (!id) continue
+    if (!isIntersecting) {
+      inViewIds.delete(id)
+      continue
+    }
+    inViewIds.add(id)
+    loadVideo(id)
+  }
+  unloadOldestHiddenVideos()
 }
 
 let nearView: IntersectionObserver | undefined
 
-function markNearView(entries: IntersectionObserverEntry[]) {
-  for (const { target, isIntersecting } of entries) {
-    const id = target instanceof HTMLElement && target.dataset.videoThumb
-    if (!isIntersecting || !id) continue
-    nearViewIds.value.add(id)
-    nearView?.unobserve(target)
-  }
-}
-
 function watchVideoThumbs() {
   const el = strip.value
   if (!el) return
-  nearView ??= new IntersectionObserver(markNearView, {
+  nearView ??= new IntersectionObserver(trackNearView, {
     root: el,
     rootMargin: NEAR_VIEW_MARGIN
   })
+  for (const thumb of watchedThumbs) {
+    if (thumb.isConnected && thumb.dataset.videoThumb) continue
+    nearView.unobserve(thumb)
+    watchedThumbs.delete(thumb)
+  }
   for (const thumb of el.querySelectorAll<HTMLElement>('[data-video-thumb]')) {
-    if (!nearViewIds.value.has(thumb.dataset.videoThumb ?? ''))
-      nearView.observe(thumb)
+    if (watchedThumbs.has(thumb)) continue
+    nearView.observe(thumb)
+    watchedThumbs.add(thumb)
   }
 }
 
-function forgetRemovedVideos() {
+function forgetRemovedAssets() {
   const present = new Set(assets.map((asset) => asset.id))
-  for (const id of readyIds.value) {
-    if (!present.has(id)) readyIds.value.delete(id)
+  const gone = (id: string) => !present.has(id)
+  ;[...liveVideoIds.value].filter(gone).forEach(unloadVideo)
+  for (const ids of [failedIds.value, posterIds.value, inViewIds]) {
+    ;[...ids].filter(gone).forEach((id) => ids.delete(id))
   }
 }
-
-onMounted(watchVideoThumbs)
-watch(
-  () => assets.map((asset) => asset.id).join(),
-  () => {
-    forgetRemovedVideos()
-    watchVideoThumbs()
-  },
-  { flush: 'post' }
-)
-onBeforeUnmount(() => nearView?.disconnect())
 
 type Thumbnail = { kind: 'image' | 'video'; src: string } | { kind: 'tile' }
 
@@ -242,16 +298,19 @@ function isVideo(asset: AssetItem) {
   return getMediaTypeFromFilename(asset.name) === 'video'
 }
 
+function videoThumbnailOf(asset: AssetItem, src: string): Thumbnail {
+  if (posterIds.value.has(asset.id) && src) return { kind: 'image', src }
+  if (!liveVideoIds.value.has(asset.id)) return { kind: 'tile' }
+  const [videoSrc] = (src || getAssetInlineMediaUrl(asset)).split('#')
+  return { kind: 'video', src: `${videoSrc}${VIDEO_POSTER_TIME}` }
+}
+
 function thumbnailOf(asset: AssetItem): Thumbnail {
   if (failedIds.value.has(asset.id)) return { kind: 'tile' }
   const src = resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
-  if (!isVideo(asset)) {
-    const isImage = getMediaTypeFromFilename(asset.name) === 'image'
-    return isImage && src ? { kind: 'image', src } : { kind: 'tile' }
-  }
-  if (!nearViewIds.value.has(asset.id)) return { kind: 'tile' }
-  const videoSrc = src || getAssetInlineMediaUrl(asset)
-  return { kind: 'video', src: `${videoSrc}${VIDEO_POSTER_TIME}` }
+  if (isVideo(asset)) return videoThumbnailOf(asset, src)
+  const isImage = getMediaTypeFromFilename(asset.name) === 'image'
+  return isImage && src ? { kind: 'image', src } : { kind: 'tile' }
 }
 
 const thumbnails = computed(() =>
@@ -261,4 +320,19 @@ const thumbnails = computed(() =>
     videoId: isVideo(item) ? item.id : undefined
   }))
 )
+
+onMounted(watchVideoThumbs)
+watch(
+  () => JSON.stringify(thumbnails.value.map(({ item }) => item.id)),
+  forgetRemovedAssets
+)
+watch(
+  () => JSON.stringify(thumbnails.value.map(({ videoId }) => videoId ?? null)),
+  watchVideoThumbs,
+  { flush: 'post' }
+)
+onBeforeUnmount(() => {
+  nearView?.disconnect()
+  stallTimers.forEach((timer) => clearTimeout(timer))
+})
 </script>

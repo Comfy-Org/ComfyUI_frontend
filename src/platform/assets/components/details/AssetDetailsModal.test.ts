@@ -318,24 +318,30 @@ describe('AssetDetailsModal', () => {
         }
       }
     )
-    function bringIntoView(name: string) {
+    function thumbOf(name: string) {
       const target = within(
         screen.getByRole('list', { name: 'Assets in this list' })
       )
         .getAllByRole('listitem')
         .find((item) => within(item).queryByRole('button', { name }))
       expect(watched).toContain(target)
+      return target
+    }
+    function move(names: string[], isIntersecting: boolean) {
       report(
-        [
+        names.map((name) =>
           fromPartial<IntersectionObserverEntry>({
-            target,
-            isIntersecting: true
+            target: thumbOf(name),
+            isIntersecting
           })
-        ],
+        ),
         fromPartial<IntersectionObserver>({})
       )
     }
-    return { bringIntoView }
+    return {
+      bringIntoView: (...names: string[]) => move(names, true),
+      scrollAway: (...names: string[]) => move(names, false)
+    }
   }
 
   function videoFrame(name: string) {
@@ -384,7 +390,7 @@ describe('AssetDetailsModal', () => {
     expect(videoFrame('clip.mp4')).not.toBeNull()
   })
 
-  it('spins again for a video that left the list and came back', async () => {
+  it('waits for a video that left the list and came back to come into view again', async () => {
     const { bringIntoView } = watchNearView()
     const { rerender } = await renderModal(image)
     bringIntoView('clip.mp4')
@@ -397,7 +403,15 @@ describe('AssetDetailsModal', () => {
     await rerender({ assets: [image] })
     await rerender({ assets })
 
-    expect(videoFrame('clip.mp4')).not.toBeNull()
+    expect(videoFrame('clip.mp4')).toBeNull()
+
+    bringIntoView('clip.mp4')
+
+    expect(
+      await within(filmstripThumb('clip.mp4')).findByTestId(
+        'asset-details-thumb-video'
+      )
+    ).toBeInTheDocument()
     expect(loadingMark('clip.mp4')).not.toBeNull()
   })
 
@@ -416,6 +430,91 @@ describe('AssetDetailsModal', () => {
     expect(
       within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile')
     ).toHaveAttribute('data-kind', 'video')
+  })
+
+  it('shows the thumbnail picture when the video thumbnail is a picture, not a video', async () => {
+    const { bringIntoView } = watchNearView()
+    const withPoster = asset('poster.mp4', {
+      thumbnail_url: '/thumb/poster.webp'
+    })
+    await renderModal(image, [image, withPoster])
+    bringIntoView('poster.mp4')
+
+    await fireEvent.error(
+      await within(filmstripThumb('poster.mp4')).findByTestId(
+        'asset-details-thumb-video'
+      )
+    )
+
+    expect(
+      within(filmstripThumb('poster.mp4')).getByTestId(
+        'asset-details-thumb-image'
+      )
+    ).toHaveAttribute('src', '/thumb/poster.webp')
+  })
+
+  async function stalledVideo(readyState: number) {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const { bringIntoView } = watchNearView()
+    await renderModal(image)
+    bringIntoView('clip.mp4')
+    const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
+      'asset-details-thumb-video'
+    )
+    Object.defineProperty(frame, 'readyState', { value: readyState })
+    await vi.advanceTimersByTimeAsync(8000)
+  }
+
+  it('goes back to the tile for a video that never starts loading', async () => {
+    await stalledVideo(0)
+
+    expect(videoFrame('clip.mp4')).toBeNull()
+    expect(
+      within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile')
+    ).toHaveAttribute('data-kind', 'video')
+  })
+
+  it('shows a video that has its metadata but never reports its frame', async () => {
+    await stalledVideo(1)
+
+    expect(videoFrame('clip.mp4')).not.toBeNull()
+    expect(loadingMark('clip.mp4')).toBeNull()
+  })
+
+  it('unloads the videos seen longest ago once many have scrolled past', async () => {
+    const { bringIntoView, scrollAway } = watchNearView()
+    const names = Array.from({ length: 50 }, (_, at) => `clip-${at}.mp4`)
+    await renderModal(image, [image, ...names.map((name) => asset(name))])
+
+    bringIntoView(...names)
+    scrollAway(...names.slice(0, 40))
+    await within(filmstripThumb('clip-49.mp4')).findByTestId(
+      'asset-details-thumb-video'
+    )
+
+    expect(videoFrame('clip-0.mp4')).toBeNull()
+    expect(videoFrame('clip-1.mp4')).toBeNull()
+    expect(videoFrame('clip-2.mp4')).not.toBeNull()
+    expect(videoFrame('clip-49.mp4')).not.toBeNull()
+  })
+
+  it('loads an unloaded video again when it comes back into view', async () => {
+    const { bringIntoView, scrollAway } = watchNearView()
+    const names = Array.from({ length: 50 }, (_, at) => `clip-${at}.mp4`)
+    await renderModal(image, [image, ...names.map((name) => asset(name))])
+    bringIntoView(...names)
+    scrollAway(...names)
+
+    bringIntoView('clip-0.mp4')
+
+    expect(
+      await within(filmstripThumb('clip-0.mp4')).findByTestId(
+        'asset-details-thumb-video'
+      )
+    ).toBeInTheDocument()
   })
 
   it('asks for the videos of a page that loads later once they come into view', async () => {
