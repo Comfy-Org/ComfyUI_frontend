@@ -6,7 +6,8 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import {
   getComfyApiBaseUrl,
   getComfyCloudBaseUrl,
-  getComfyPlatformBaseUrl
+  getComfyPlatformBaseUrl,
+  getComfyWorkspaceOrigin
 } from './comfyApi'
 
 vi.mock(import('@/scripts/api'))
@@ -77,6 +78,31 @@ describe.for(baseUrlCases)(
     )
   }
 )
+
+describe('Comfy Workspace origin', () => {
+  it('ignores an origin supplied by the features response', async () => {
+    vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', undefined)
+    vi.mocked(global.fetch).mockResolvedValue(
+      Response.json({ comfy_workspace_origin: 'https://app.example.com' })
+    )
+    await refreshRemoteConfig({ useAuth: false })
+    expect(getComfyWorkspaceOrigin()).toBeNull()
+  })
+
+  it.for([
+    [undefined, null],
+    ['', null],
+    ['not-a-url', null],
+    ['http://app.example.com', null],
+    ['https://app.example.com/path/', 'https://app.example.com']
+  ] as const)(
+    'validates the build-time Workspace origin %s',
+    ([value, origin]) => {
+      vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', value)
+      expect(getComfyWorkspaceOrigin()).toBe(origin)
+    }
+  )
+})
 
 describe('compatibility with comfyui servers that predate the override keys', () => {
   beforeEach(() => {
