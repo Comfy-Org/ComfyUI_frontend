@@ -705,6 +705,8 @@ export interface SearchQueryMetadata {
 
 /**
  * Node added metadata. `source` indicates how the user initiated the add.
+ * `file_drop` / `file_drop_alt`: a dropped media file added as a Load node
+ * (`_alt` when Alt was held).
  * Bulk additions during workflow load are excluded — workflow_imported
  * already covers that.
  */
@@ -713,6 +715,8 @@ export type NodeAddSource =
   | 'asset_browser'
   | 'search_modal'
   | 'paste'
+  | 'file_drop'
+  | 'file_drop_alt'
   | 'programmatic'
   | 'unknown'
 
@@ -966,6 +970,7 @@ export type AgentPanelCloseSource =
   | 'workflow_switch'
   | 'topbar_button'
   | 'pagehide'
+
 /** Carried by every start-screen event: whether the Recent list had rows, rather than popular templates. */
 export interface NewTabContext {
   has_recents: boolean
@@ -1001,6 +1006,16 @@ export interface NewTabActionMetadata
   extends Record<string, unknown>, NewTabContext, NewTabActionDetails {
   action: NewTabAction
 }
+
+export interface AgentCompareMetadata extends Record<string, unknown> {
+  kind: 'upscale' | 'edit'
+  surface: 'chat'
+}
+
+export interface AgentCompareInspectedMetadata extends AgentCompareMetadata {
+  max_zoom_bucket: '1' | '2-4' | '>4'
+}
+
 export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
   source:
     | 'restored'
@@ -2277,6 +2292,9 @@ export interface TelemetryProvider {
 
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
+  trackAgentCompareShown?(metadata: AgentCompareMetadata): void
+  trackAgentCompareDragged?(metadata: AgentCompareMetadata): void
+  trackAgentCompareInspected?(metadata: AgentCompareInspectedMetadata): void
   trackAgentPanelOpened?(metadata: AgentPanelOpenedMetadata): void
   trackNewTabScreenShown?(metadata: NewTabScreenShownMetadata): void
   trackNewTabAction?(metadata: NewTabActionMetadata): void
@@ -2514,6 +2532,9 @@ export const TelemetryEvents = {
 
   // In-App Agent
   AGENT_MESSAGE_FEEDBACK: 'app:agent_message_feedback',
+  AGENT_COMPARE_SHOWN: 'app:agent_compare_shown',
+  AGENT_COMPARE_DRAGGED: 'app:agent_compare_dragged',
+  AGENT_COMPARE_INSPECTED: 'app:agent_compare_inspected',
   AGENT_PANEL_OPENED: 'app:agent_panel_opened',
   NEW_TAB_SCREEN_SHOWN: 'app:new_tab_screen_shown',
   NEW_TAB_ACTION: 'app:new_tab_action_taken',

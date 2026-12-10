@@ -63,7 +63,7 @@ const secondMergeCommit = 'b'.repeat(40)
 const firstTargetHead = 'c'.repeat(40)
 const secondTargetHead = 'd'.repeat(40)
 const coreConflict = 'core/1.56:conflicts:src/a.ts,src/b.ts'
-const cloudConflict = 'cloud/1.56:conflicts:src/a.ts'
+const otherCoreConflict = 'core/1.57:conflicts:src/a.ts'
 
 const sharedToken = 'shared-token'
 const jobToken = 'job-token'
@@ -383,13 +383,13 @@ describe('backport conflict comment', () => {
   it('reports the same merge commit once per target', () => {
     const sandbox = createSandbox()
 
-    reportConflict(sandbox, { failed: `${coreConflict} ${cloudConflict}` })
+    reportConflict(sandbox, { failed: `${coreConflict} ${otherCoreConflict}` })
     reportConflict(sandbox, { failed: coreConflict })
-    reportConflict(sandbox, { failed: cloudConflict })
+    reportConflict(sandbox, { failed: otherCoreConflict })
 
     const reports = postedReports(sandbox)
     expect(reports).toHaveLength(2)
     expect(reports[0]).toContain('Backport to `core/1.56` failed')
-    expect(reports[1]).toContain('Backport to `cloud/1.56` failed')
+    expect(reports[1]).toContain('Backport to `core/1.57` failed')
   })
 })
