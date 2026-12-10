@@ -1327,7 +1327,6 @@ describe('GraphCanvas project switcher placement', () => {
       distribution.isCloud = true
       onTestFinished(() => {
         distribution.isCloud = false
-        vi.unstubAllEnvs()
       })
     })
 
