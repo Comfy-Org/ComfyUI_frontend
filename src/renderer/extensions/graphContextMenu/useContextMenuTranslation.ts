@@ -4,11 +4,10 @@ import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
-  IWidget,
-  LGraphNode
+  IWidget
 } from '@/lib/litegraph/src/litegraph'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
-import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -64,21 +63,38 @@ function translateMenuLabel(content: string, options: IContextMenuOptions) {
   return label
 }
 
+export function getCoreReplacementMenuOption(
+  canvas: LGraphCanvas,
+  node: LGraphNode
+) {
+  if (canvas.state.readOnly || node.graph !== canvas.graph) return null
+  const selected = canvas.selectedItems.has(node)
+    ? [...canvas.selectedItems].filter((item) => item instanceof LGraphNode)
+    : [node]
+  const store = useNodeReplacementStore()
+  if (!selected.some((item) => store.getInstalledNodeReplacement(item)))
+    return null
+  return {
+    id: 'replaceWithCoreEquivalent' as const,
+    label: t(
+      selected.length > 1
+        ? 'nodeReplacement.replaceSelectedWithCoreEquivalents'
+        : 'nodeReplacement.replaceWithCoreEquivalent'
+    ),
+    action: () => {
+      useNodeReplacement().replaceInstalledNodes(selected)
+    }
+  }
+}
+
 function coreReplacementMenuItems(node: LGraphNode): IContextMenuValue[] {
   const canvas = useCanvasStore().canvas
-  if (
-    !canvas ||
-    canvas.state.readOnly ||
-    node.graph !== canvas.graph ||
-    !useNodeReplacementStore().getInstalledNodeReplacement(node)
-  )
-    return []
+  const replacement = canvas && getCoreReplacementMenuOption(canvas, node)
+  if (!replacement) return []
   return [
     {
-      content: t('nodeReplacement.replaceWithCoreEquivalent'),
-      callback: markNodeMenuCallback(() => {
-        useNodeReplacement().replaceInstalledNode(node)
-      }, 'replaceWithCoreEquivalent')
+      content: replacement.label,
+      callback: markNodeMenuCallback(replacement.action, replacement.id)
     }
   ]
 }
