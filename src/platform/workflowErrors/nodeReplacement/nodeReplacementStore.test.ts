@@ -862,6 +862,16 @@ describe('pack swaps', () => {
       prepare: (node: LGraphNode) => node.graph?.remove(node)
     },
     {
+      case: 'the stand-in was built with other slots',
+      prepare: () =>
+        useNodeDefStore().updateNodeDefs([
+          sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92', {
+            output: ['INT']
+          }),
+          compatTarget({ output: ['INT'] })
+        ])
+    },
+    {
       case: 'the original comes from another pack',
       installed: sliderDef('mxSlider', 'custom_nodes.lookalike')
     },
