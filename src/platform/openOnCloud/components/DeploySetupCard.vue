@@ -107,7 +107,7 @@
 
 <script setup lang="ts">
 import { injectDialogRootContext } from 'reka-ui'
-import { computed, onScopeDispose } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
@@ -116,6 +116,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 import DeploySetupAgentMenu from '@/platform/openOnCloud/components/DeploySetupAgentMenu.vue'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
@@ -160,17 +161,26 @@ const buildPoints = [
   t('openOnCloud.deploySetupDialog.pointGpu'),
   t('openOnCloud.deploySetupDialog.pointPricing')
 ]
+const correlationId = ref(createJourneyId())
 const platformUrl = computed(() =>
   platformSurfaceLink(
     '/profile/deploy?onboarding=custom_comfy_cloud',
-    'deploy-setup-card'
+    'deploy-setup-card',
+    correlationId.value
   )
 )
 
-function trackPlatformClick() {
+function trackPlatformClick(id: string) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'run_on_cloud_platform_clicked',
-    element_group: 'run_on_cloud'
+    element_group: 'run_on_cloud',
+    correlation_id: id
+  })
+}
+
+function startNextHandoff() {
+  setTimeout(() => {
+    correlationId.value = createJourneyId()
   })
 }
 
@@ -199,14 +209,22 @@ function openSavedPlatform(): boolean {
 }
 
 async function openPlatform(event: MouseEvent, closes = true) {
-  trackPlatformClick()
+  const id = correlationId.value
+  trackPlatformClick(id)
   if (!needsSave()) {
+    startNextHandoff()
     if (closes) emit('done')
     return
   }
   event.preventDefault()
   if (!(await saveActiveWorkflow()) || !isActive) return
-  if (!openSavedPlatform()) {
+  const opened = openSavedPlatform()
+  startNextHandoff()
+  if (!opened) {
+    useTelemetry()?.trackRunOnCloudEvent({
+      name: 'app:run_on_cloud_platform_tab_blocked',
+      properties: { correlation_id: id }
+    })
     toast.info(t('openOnCloud.deploySetupDialog.platformTabBlocked'))
     return
   }

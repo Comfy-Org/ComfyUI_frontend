@@ -7,6 +7,7 @@ import { createI18n } from 'vue-i18n'
 
 import type { useExternalLink } from '@/composables/useExternalLink'
 import enMessages from '@/locales/en/main.json'
+import { useTelemetry } from '@comfyorg/telemetry'
 import type { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
 
 import DeploySetupCard from './DeploySetupCard.vue'
@@ -94,12 +95,57 @@ describe('DeploySetupCard', () => {
 
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })
 
-    expect(link).toHaveAttribute(
-      'href',
-      'https://platform.comfy.org/profile/deploy?onboarding=custom_comfy_cloud&utm_source=comfyui&utm_medium=app&utm_content=deploy-setup-card'
+    expect(link.getAttribute('href')).toMatch(
+      /^https:\/\/platform\.comfy\.org\/profile\/deploy\?onboarding=custom_comfy_cloud&utm_source=comfyui&utm_medium=app&utm_content=deploy-setup-card&correlation_id=[\w-]+$/
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('reports the click with the hand-off id its link carries, and gives the next click a new one', async () => {
+    renderCard()
+    const link = screen.getByRole('link', { name: 'Deploy on Platform' })
+    const firstId = new URL(link.getAttribute('href')!).searchParams.get(
+      'correlation_id'
+    )
+    link.addEventListener('click', (event) => event.preventDefault())
+
+    await userEvent.setup().click(link)
+
+    expect(
+      useTelemetry()?.trackUiButtonClicked
+    ).toHaveBeenCalledExactlyOnceWith({
+      button_id: 'run_on_cloud_platform_clicked',
+      element_group: 'run_on_cloud',
+      correlation_id: firstId
+    })
+    await vi.waitFor(() =>
+      expect(
+        new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
+      ).not.toBe(firstId)
+    )
+  })
+
+  it("reports a blocked Platform tab with the click's hand-off id", async () => {
+    handoff.needsSave.mockReturnValue(true)
+    handoff.saveActiveWorkflow.mockResolvedValue(true)
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    renderCard()
+    const link = screen.getByRole('link', { name: 'Deploy on Platform' })
+    const id = new URL(link.getAttribute('href')!).searchParams.get(
+      'correlation_id'
+    )
+
+    await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
+
+    await vi.waitFor(() =>
+      expect(
+        useTelemetry()?.trackRunOnCloudEvent
+      ).toHaveBeenCalledExactlyOnceWith({
+        name: 'app:run_on_cloud_platform_tab_blocked',
+        properties: { correlation_id: id }
+      })
+    )
   })
 
   it('shows the poster with a play control before its video plays', () => {

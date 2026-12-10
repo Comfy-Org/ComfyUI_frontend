@@ -12,7 +12,7 @@
     :title="$t('openOnCloud.deploySetupDialog.missingTitle')"
     :missing="missingRows"
     :body="$t('openOnCloud.deploySetupDialog.missingBody')"
-    @done="emit('done')"
+    @done="finish"
     @dismiss="emit('dismiss')"
   />
   <RunOnCloudCard
@@ -25,7 +25,7 @@
     :needs-consent="state.kind !== 'ready'"
     :checking="state.kind === 'checking' && (!requestCheck || checkRequested)"
     @check="startCheck"
-    @done="emit('done')"
+    @done="finish"
     @dismiss="emit('dismiss')"
   />
 </template>
@@ -156,4 +156,40 @@ watch(
   },
   { immediate: true }
 )
+
+type ClosedProperties = Extract<
+  RunOnCloudTelemetryEvent,
+  { name: 'app:run_on_cloud_dialog_closed' }
+>['properties']
+
+const SHOWN_STATE = {
+  ready: 'ready',
+  deploySetup: 'deploy_setup',
+  missingModels: 'missing_models'
+} as const satisfies Record<
+  Exclude<RunOnCloudModalState['kind'], 'checking'>,
+  ClosedProperties['state']
+>
+
+function closedState(): ClosedProperties['state'] {
+  const shown = state.value
+  if (shown.kind !== 'checking') return SHOWN_STATE[shown.kind]
+  return requestCheck && !uploadBatch && !checkRequested.value
+    ? 'consent'
+    : 'checking'
+}
+
+let outcome: ClosedProperties['outcome'] = 'closed'
+
+function finish() {
+  outcome = 'done'
+  emit('done')
+}
+
+onBeforeUnmount(() => {
+  useTelemetry()?.trackRunOnCloudEvent({
+    name: 'app:run_on_cloud_dialog_closed',
+    properties: { source: 'cloud_button', state: closedState(), outcome }
+  })
+})
 </script>
