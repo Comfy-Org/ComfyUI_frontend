@@ -87,6 +87,7 @@ describe('NodeContextMenu', () => {
       'Couleur',
       'Forme',
       'Contourner',
+      'Copier (Clipspace)',
       'Copier',
       'Dupliquer',
       'Supprimer'
