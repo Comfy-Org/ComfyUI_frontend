@@ -28,6 +28,36 @@ export interface CommandMenuItem extends MenuItemAction {
 
 export type AppMenuItem = MenuItem | CommandMenuItem
 
+function isMenuItemVisible(item: AppMenuItem): boolean {
+  if (item.visible === undefined) return true
+  return typeof item.visible === 'function' ? item.visible() : item.visible
+}
+
+function isSeparatorVisible(
+  level: AppMenuItem[],
+  separator: AppMenuItem
+): boolean {
+  const index = level.indexOf(separator)
+  if (index <= 0 || index >= level.length - 1) return false
+
+  let hasVisibleBefore = false
+  for (let i = index - 1; i >= 0; i--) {
+    const entry = level[i]
+    if (entry.separator) break
+    if (isMenuItemVisible(entry)) {
+      hasVisibleBefore = true
+      break
+    }
+  }
+  if (!hasVisibleBefore) return false
+
+  for (let i = index + 1; i < level.length; i++) {
+    const entry = level[i]
+    if (!entry.separator && isMenuItemVisible(entry)) return true
+  }
+  return false
+}
+
 export const useMenuItemStore = defineStore('menuItem', () => {
   const commandStore = useCommandStore()
   const workflowStore = useWorkflowStore()
@@ -67,9 +97,11 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     }
 
     if (currentLevel.length > 0) {
-      currentLevel.push({
-        separator: true
-      })
+      const separator: AppMenuItem = {
+        separator: true,
+        visible: () => isSeparatorVisible(currentLevel, separator)
+      }
+      currentLevel.push(separator)
     }
     // Add the new items to the last level
     currentLevel.push(...items)

@@ -197,14 +197,20 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     direction: 1 | -1
   ) {
     if (direction === -1) {
-      if (idx > 0) void showStep(idx - 1, -1)
-      return
+      for (let i = idx - 1; i >= 0; i--) {
+        if (isStepApplicable(stepsList[i])) {
+          void showStep(i, -1)
+          return
+        }
+      }
     }
-    if (idx < stepsList.length - 1) {
-      void showStep(idx + 1, 1)
-    } else {
-      finish('completed')
+    for (let i = idx + 1; i < stepsList.length; i++) {
+      if (isStepApplicable(stepsList[i])) {
+        void showStep(i, 1)
+        return
+      }
     }
+    finish('completed')
   }
 
   function needsDeferredTarget(candidate: CoachStep): candidate is CoachStep & {
@@ -328,8 +334,8 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     beforeCount: number,
     direction: 1 | -1
   ) {
-    if (direction === -1) {
-      if (beforeCount > 0) void showStep(beforeCount - 1, -1)
+    if (direction === -1 && beforeCount > 0) {
+      void showStep(beforeCount - 1, -1)
       return
     }
     if (beforeCount < filtered.length) {
@@ -342,13 +348,23 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   function remapFromIdx(
     stepsList: CoachStep[],
     fromIdx: number | null,
-    filteredLength: number
+    filteredLength: number,
+    direction: 1 | -1 = 1
   ): number | null {
     if (fromIdx === null) return null
-    return Math.min(
-      countApplicableBefore(stepsList, fromIdx),
-      filteredLength - 1
-    )
+    const before = countApplicableBefore(stepsList, fromIdx)
+    if (!isStepApplicable(stepsList[fromIdx]) && direction === -1) {
+      return Math.max(0, before - 1)
+    }
+    return Math.min(before, filteredLength - 1)
+  }
+
+  function currentStepPosition(
+    current: Extract<TourState, { steps: CoachStep[] }>
+  ): number {
+    if (current.phase === 'showing') return current.idx
+    if (current.phase === 'entering') return current.toIdx
+    return pendingWait?.idx ?? current.fromIdx ?? 0
   }
 
   function pruneInapplicableSteps() {
@@ -356,7 +372,12 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     if (!isRunning(current)) return
     const filtered = current.steps.filter(isStepApplicable)
     if (filtered.length === current.steps.length) return
-    if (current.tour === 'firstRun') {
+    if (
+      current.tour === 'firstRun' &&
+      current.steps
+        .slice(currentStepPosition(current))
+        .some((candidate) => !isStepApplicable(candidate))
+    ) {
       postpone()
       return
     }
@@ -370,7 +391,12 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
         type: 'stepsUpdated',
         run: current.run,
         steps: filtered,
-        fromIdx: remapFromIdx(current.steps, current.fromIdx, filtered.length)
+        fromIdx: remapFromIdx(
+          current.steps,
+          current.fromIdx,
+          filtered.length,
+          awaited?.direction ?? 1
+        )
       })
       if (awaited && !isStepApplicable(awaited.step)) {
         pendingWait = null

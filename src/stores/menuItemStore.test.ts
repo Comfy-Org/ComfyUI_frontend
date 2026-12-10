@@ -214,4 +214,67 @@ describe('menuItemStore', () => {
       }
     }
   )
+
+  it('hides leading, trailing, and adjacent separators when gated groups are hidden, while keeping all separators visible when all entries are visible', async () => {
+    try {
+      const commandStore = useCommandStore()
+      for (const id of [
+        'Comfy.NewBlankWorkflow',
+        'Comfy.OpenWorkflow',
+        'Comfy.SaveWorkflowAs',
+        'Comfy.ExportWorkflow'
+      ]) {
+        commandStore.registerCommand({
+          id,
+          label: id,
+          function: () => undefined
+        })
+      }
+
+      const menuItemStore = useMenuItemStore()
+      menuItemStore.registerCommands([], ['Comfy.NewBlankWorkflow'])
+      menuItemStore.registerCommands([], ['Comfy.OpenWorkflow'])
+      menuItemStore.registerCommands([], ['Comfy.SaveWorkflowAs'])
+      menuItemStore.registerCommands([], ['Comfy.ExportWorkflow'])
+      menuItemStore.registerCommands([], ['Comfy.SaveWorkflowAs'])
+
+      const visibleEntries = () =>
+        menuItemStore.menuItems.filter((item) =>
+          typeof item.visible === 'function'
+            ? item.visible()
+            : item.visible !== false
+        )
+
+      expect(
+        visibleEntries().map((item) =>
+          item.separator ? 'sep' : 'commandId' in item ? item.commandId : ''
+        )
+      ).toEqual([
+        'Comfy.NewBlankWorkflow',
+        'sep',
+        'Comfy.OpenWorkflow',
+        'sep',
+        'Comfy.SaveWorkflowAs',
+        'sep',
+        'Comfy.ExportWorkflow',
+        'sep',
+        'Comfy.SaveWorkflowAs'
+      ])
+
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+        listProjectsByRole.viewer
+      )
+      const projectsStore = useProjectsStore()
+      await projectsStore.load()
+      projectsStore.select('proj-studio')
+
+      expect(
+        visibleEntries().map((item) =>
+          item.separator ? 'sep' : 'commandId' in item ? item.commandId : ''
+        )
+      ).toEqual(['Comfy.OpenWorkflow', 'sep', 'Comfy.ExportWorkflow'])
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
 })
