@@ -1341,13 +1341,18 @@ describe('deployment model options at startup', () => {
   })
 
   it.for([
-    { reloading: true, newer: 'none' },
-    { reloading: false, newer: 'none' },
-    { reloading: false, newer: 'graph' },
-    { reloading: false, newer: 'link' },
-    { reloading: false, newer: 'none', destinationPending: true }
+    { scenario: 'reloading', reloading: true, newer: 'none' },
+    { scenario: 'current fallback', reloading: false, newer: 'none' },
+    { scenario: 'newer graph', reloading: false, newer: 'graph' },
+    { scenario: 'newer launch', reloading: false, newer: 'link' },
+    {
+      scenario: 'destination still pending',
+      reloading: false,
+      newer: 'none',
+      destinationPending: true
+    }
   ])(
-    'opens the delayed template only if the fallback is still current (reload: $reloading, newer: $newer)',
+    'opens the delayed template only if the fallback is still current ($scenario)',
     async ({ reloading, newer, destinationPending }) => {
       const graph = new LGraph()
       vi.mocked(app.setup).mockImplementationOnce(async () => {

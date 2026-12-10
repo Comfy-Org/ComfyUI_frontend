@@ -225,7 +225,8 @@ describe('useInviteUrlLoader', () => {
       await action.onClick()
 
       expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-        'ws-123'
+        'ws-123',
+        undefined
       )
       expect(useToast().toasts).toEqual(toasts)
     })
