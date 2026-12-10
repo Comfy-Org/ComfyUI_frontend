@@ -797,10 +797,13 @@ type AutogrowInputSpec = [
 
 type ComboOption = [key: string, childInputs: ChildInputs]
 
-function dynamicCombo(
-  defaultOption: ComboOption,
-  ...remainingOptions: ComboOption[]
-): DynamicComboInputSpec {
+function dynamicCombo({
+  defaultOption,
+  remainingOptions = []
+}: {
+  defaultOption: ComboOption
+  remainingOptions?: ComboOption[]
+}): DynamicComboInputSpec {
   const options = [defaultOption, ...remainingOptions]
   const declaredKeys = options.map(([key]) => key)
   const realizedKeys = Object.keys(
@@ -833,33 +836,45 @@ describe('dynamicCombo fixture builder', () => {
 
   const rejectedCases: {
     name: string
-    options: [ComboOption, ...ComboOption[]]
+    defaultOption: ComboOption
+    remainingOptions: ComboOption[]
     message: RegExp
   }[] = [
     {
       name: 'a numeric key after a named one',
-      options: [option('Seedance'), option('0')],
+      defaultOption: option('Seedance'),
+      remainingOptions: [option('0')],
       message: /\[0, Seedance\] instead of \[Seedance, 0\]/
     },
     {
       name: 'numeric keys out of ascending order',
-      options: [option('0'), option('2'), option('1')],
+      defaultOption: option('0'),
+      remainingOptions: [option('2'), option('1')],
       message: /\[0, 1, 2\] instead of \[0, 2, 1\]/
     },
     {
       name: 'a key declared twice',
-      options: [option('a'), option('b'), option('a')],
+      defaultOption: option('a'),
+      remainingOptions: [option('b'), option('a')],
       message: /Duplicate option keys: a/
     }
   ]
 
-  test.for(rejectedCases)('rejects $name', ({ options, message }) => {
-    expect(() => dynamicCombo(...options)).toThrow(message)
-  })
+  test.for(rejectedCases)(
+    'rejects $name',
+    ({ defaultOption, remainingOptions, message }) => {
+      expect(() => dynamicCombo({ defaultOption, remainingOptions })).toThrow(
+        message
+      )
+    }
+  )
 
   test('accepts a numeric key too large to be an array index', () => {
     expect(() =>
-      dynamicCombo(option('0'), option('Seedance'), option('4294967295'))
+      dynamicCombo({
+        defaultOption: option('0'),
+        remainingOptions: [option('Seedance'), option('4294967295')]
+      })
     ).not.toThrow()
   })
 })
@@ -906,10 +921,10 @@ const resizeNodeDef = testNodeDef(
   'Resize Image Mask',
   {
     image: ['IMAGE', {}],
-    resize_type: dynamicCombo(
-      ['scale dimensions', { width: ['INT', {}] }],
-      ['scale by multiplier', { multiplier: ['FLOAT', {}] }]
-    )
+    resize_type: dynamicCombo({
+      defaultOption: ['scale dimensions', { width: ['INT', {}] }],
+      remainingOptions: [['scale by multiplier', { multiplier: ['FLOAT', {}] }]]
+    })
   },
   ['IMAGE'],
   ['resized']
@@ -1018,17 +1033,19 @@ const referenceNodeDef = testNodeDef(
   REFERENCE_NODE_TYPE,
   'Autogrow Inside Combo',
   {
-    model: dynamicCombo([
-      'Seedance',
-      {
-        generate_audio: ['BOOLEAN', { default: true }],
-        reference_images: autogrow({
-          names: ['image_1', 'image_2', 'image_3'],
-          min: 2,
-          input: { reference_image: ['IMAGE', {}] }
-        })
-      }
-    ])
+    model: dynamicCombo({
+      defaultOption: [
+        'Seedance',
+        {
+          generate_audio: ['BOOLEAN', { default: true }],
+          reference_images: autogrow({
+            names: ['image_1', 'image_2', 'image_3'],
+            min: 2,
+            input: { reference_image: ['IMAGE', {}] }
+          })
+        }
+      ]
+    })
   },
   ['VIDEO']
 )
@@ -1075,18 +1092,20 @@ const grownNodeDef = testNodeDef(
   GROWN_NODE_TYPE,
   'Autogrow Before Ordinary Child',
   {
-    model: dynamicCombo([
-      'gpt-image-1',
-      {
-        seed: ['INT', { default: 0 }],
-        images: autogrow({
-          names: ['image_1', 'image_2', 'image_3', 'image_4'],
-          min: 0,
-          input: { image: ['IMAGE', {}] }
-        }),
-        mask: ['MASK', { forceInput: true }]
-      }
-    ])
+    model: dynamicCombo({
+      defaultOption: [
+        'gpt-image-1',
+        {
+          seed: ['INT', { default: 0 }],
+          images: autogrow({
+            names: ['image_1', 'image_2', 'image_3', 'image_4'],
+            min: 0,
+            input: { image: ['IMAGE', {}] }
+          }),
+          mask: ['MASK', { forceInput: true }]
+        }
+      ]
+    })
   },
   ['IMAGE']
 )
