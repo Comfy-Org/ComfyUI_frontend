@@ -1,4 +1,5 @@
 import { storeToRefs } from 'pinia'
+import { onScopeDispose, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LocationQueryRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
@@ -84,7 +85,9 @@ export function useDeploymentUrlLoader() {
     useTeamWorkspaceStore()
   )
   const pickStore = useDeploymentPickStore()
-  let pendingRetry: { toastId: ReturnType<typeof toast.error> } | undefined
+  let pendingRetry:
+    | { toastId: ReturnType<typeof toast.error>; isCurrent: () => boolean }
+    | undefined
   const hasRetryableDeploymentLink = () => pendingRetry !== undefined
 
   function cancelDeploymentRetry() {
@@ -93,15 +96,26 @@ export function useDeploymentUrlLoader() {
     if (retry) toast.dismiss(retry.toastId)
   }
 
-  function offerDeploymentRetry(isCurrent?: () => boolean) {
+  watch(
+    () => route.fullPath,
+    () => {
+      if (pendingRetry?.isCurrent() === false) cancelDeploymentRetry()
+    },
+    { flush: 'sync' }
+  )
+  onScopeDispose(cancelDeploymentRetry)
+
+  function offerDeploymentRetry(isCurrent: () => boolean) {
     const retry: NonNullable<typeof pendingRetry> = {
+      isCurrent,
       toastId: toast.error(t('deploymentSwitcher.linkTimedOut'), {
         duration: 8000,
         action: {
           label: t('deploymentSwitcher.reload'),
           onClick: () => {
-            if (pendingRetry !== retry || isCurrent?.() === false) return
-            window.location.reload()
+            if (pendingRetry !== retry) return
+            if (retry.isCurrent()) window.location.reload()
+            else cancelDeploymentRetry()
           }
         }
       })
@@ -169,6 +183,12 @@ export function useDeploymentUrlLoader() {
     isCurrent?: () => boolean
   ): Promise<boolean> {
     const deploymentId = linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
+    const { path, query } = route
+    const isRetryCurrent = () =>
+      path === route.path &&
+      query.workspace === route.query.workspace &&
+      query.deployment === route.query.deployment &&
+      isCurrent?.() !== false
     const clearLink = () =>
       stripParams(
         linkQuery(route.query),
@@ -183,7 +203,7 @@ export function useDeploymentUrlLoader() {
     if (outcome.kind === 'superseded' || isCurrent?.() === false) return false
 
     if (outcome.kind === 'timedOut') {
-      offerDeploymentRetry(isCurrent)
+      if (isRetryCurrent()) offerDeploymentRetry(isRetryCurrent)
       return false
     }
     await clearLink()

@@ -35,7 +35,9 @@ const mockRouterReplace = vi.hoisted(() => vi.fn(async () => undefined))
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: () => ({
-    query: mockRouteQuery.value,
+    get query() {
+      return mockRouteQuery.value
+    },
     hash: mockRouteQuery.hash
   }),
   useRouter: () => ({
@@ -254,6 +256,24 @@ describe('useDeploymentUrlLoader', () => {
 
     expect(toastCall?.[1]?.action).toBeDefined()
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('revokes the Reload action after Back removes the deployment link', async () => {
+    mockRouteQuery.value = { workspace: 'ws-1', deployment: 'standard' }
+    vi.mocked(useDeploymentPickStore().pickFromLink).mockResolvedValue({
+      kind: 'timedOut'
+    })
+    const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
+    const loader = useDeploymentUrlLoader()
+
+    await loader.loadDeploymentFromUrl()
+    const toastCall = vi.mocked(useToast().error).mock.calls.at(-1)
+    mockRouteQuery.value = {}
+    await toastCall?.[1]?.action?.onClick()
+
+    expect(toastCall?.[1]?.action).toBeDefined()
+    expect(reload).not.toHaveBeenCalled()
+    expect(loader.hasRetryableDeploymentLink()).toBe(false)
   })
 
   it('dismisses the retry toast and invalidates its action when the launch is abandoned', async () => {

@@ -208,7 +208,9 @@ import {
 } from '@/platform/workspace/composables/waitForDeploymentPick'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
+  isWorkspaceTemplateEntryAbandoned,
   markWorkspaceRunEntryConsumed,
+  trackWorkspaceTemplateEntry,
   workspaceRunEntry
 } from '@/platform/telemetry/workspaceRunEntry'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
@@ -622,7 +624,16 @@ const {
   isLinkedTemplateRouteCurrent,
   clearLinkedTemplateRetry
 } = useUrlActionLoaders()
-let startupTemplateNavigation: 'pending' | 'abandoned' | 'settled' = 'pending'
+const restoringAbandonedTemplate =
+  isCloud && isWorkspaceTemplateEntryAbandoned(window.history)
+let startupTemplateNavigation: 'pending' | 'abandoned' | 'settled' =
+  restoringAbandonedTemplate ? 'abandoned' : 'pending'
+const abandonOriginalTemplateEntry =
+  isCloud &&
+  !restoringAbandonedTemplate &&
+  workspaceRunEntry.hasLinkedTemplateNavigation
+    ? trackWorkspaceTemplateEntry(window.history)
+    : undefined
 if (isCloud) {
   watch(() => startupRoute.fullPath, updateStartupTemplateNavigation, {
     flush: 'sync'
@@ -823,6 +834,7 @@ function updateStartupTemplateNavigation() {
     return
 
   startupTemplateNavigation = 'abandoned'
+  abandonOriginalTemplateEntry?.()
   retainedTemplateRetry.value = undefined
   workspaceRunEntry.close()
   void clearLinkedTemplateRetry()
@@ -834,6 +846,8 @@ async function loadStartupTemplate(
   activation?: TemplateActivationOptions
 ) {
   let activatedWorkflow: ReturnType<typeof captureStartupWorkflow> | undefined
+  if (startupTemplateNavigation === 'abandoned')
+    return { template: undefined, activatedWorkflow }
   if (!hasLinkedTemplateNavigation) {
     const template = await workflowPersistence.loadTemplateFromUrlIfPresent(
       false,
@@ -1082,13 +1096,18 @@ onMounted(async () => {
   workspaceStore.spinner = true
   let startupOutcome: StartupOutcome | undefined
   const hasLinkedTemplateNavigation =
-    workspaceRunEntry.hasLinkedTemplateNavigation
+    !restoringAbandonedTemplate && workspaceRunEntry.hasLinkedTemplateNavigation
   let urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>['template']
   let deploymentConfirmed: boolean
   let startupWorkflow: ReturnType<typeof captureStartupWorkflow>
   let bootstrapOutcome: 'completed' | 'failed' = 'failed'
   let startupError: { error: unknown } | undefined
   try {
+    if (restoringAbandonedTemplate) {
+      workspaceRunEntry.close()
+      markWorkspaceRunEntryConsumed(window.history)
+      await clearLinkedTemplateRetry()
+    }
     ChangeTracker.init()
 
     await until(() => isSettingsReady.value || !!settingsError.value).toBe(true)
@@ -1185,6 +1204,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  if (startupTemplateNavigation === 'pending') abandonOriginalTemplateEntry?.()
   if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()
 })
 

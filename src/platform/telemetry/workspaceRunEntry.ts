@@ -1,10 +1,13 @@
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { shallowRef } from 'vue'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 
 const consumedKey = 'workspaceRunEntryConsumed'
+const templateEntryKey = 'workspaceTemplateEntry'
+const abandonedTemplatePrefix = 'Comfy.Workspace.AbandonedTemplate.'
 const deploymentKey = 'workspaceRunEntryDeployment'
 const workspaceKey = 'workspaceRunEntryWorkspace'
 const templateKey = 'workspaceRunEntryTemplate'
@@ -247,6 +250,20 @@ export function createWorkspaceRunEntry() {
       entry.value = { kind: 'closed' }
     }
   }
+}
+
+export function trackWorkspaceTemplateEntry(history: EntryHistory) {
+  const token = crypto.randomUUID()
+  writeHistoryState(history, { [templateEntryKey]: token })
+  return () => safeSessionStorage.setItem(abandonedTemplatePrefix + token, '1')
+}
+
+export function isWorkspaceTemplateEntryAbandoned(history: EntryHistory) {
+  const token = readHistoryState(history)[templateEntryKey]
+  return (
+    typeof token === 'string' &&
+    safeSessionStorage.getItem(abandonedTemplatePrefix + token) === '1'
+  )
 }
 
 export function markWorkspaceRunEntryConsumed(history: History): void {

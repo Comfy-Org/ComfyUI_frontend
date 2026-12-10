@@ -1717,6 +1717,26 @@ describe('deployment model options at startup', () => {
     )
   })
 
+  it('does not reopen an abandoned template after Forward remounts the editor', async () => {
+    arrangeDeferredTemplate()
+    timeOutDeploymentSelection()
+    const initialPath = '/?deployment=standard&template=linked'
+    await mountGraphCanvas({}, undefined, { initialPath })
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    const launchHistory: unknown = window.history.state
+
+    window.history.replaceState({}, '')
+    cleanup()
+    window.history.replaceState(launchHistory, '')
+    mocks.clearLinkedTemplateRetry.mockClear()
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockResolvedValue()
+    await mountGraphCanvas({}, undefined, { initialPath })
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+
+    expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+  })
+
   it('cancels the deferred pick when the launch destination changes', async () => {
     arrangeDeferredTemplate()
     const observedOwnership = vi.fn()
