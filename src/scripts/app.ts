@@ -24,7 +24,7 @@ import {
 } from '@/core/graph/withGraphConfiguring'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { setBackendNodeText, st, t } from '@/i18n'
-import { normalizeI18nKey } from '@/utils/formatUtil'
+import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
 import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
@@ -62,9 +62,15 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
-import type { WorkflowOpenSource } from '@comfyorg/telemetry/types'
+import type {
+  DroppedFileKind,
+  WorkflowOpenSource
+} from '@comfyorg/telemetry/types'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
+import {
+  extractFilesFromDragEvent,
+  isUriOnlyDrop
+} from '@/platform/assets/integration/assetDrop'
 import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -84,6 +90,7 @@ import type {
   WorkflowJSON04
 } from '@comfyorg/graph-model/workflowSchema'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   zClipboardItems,
   zNodePackMetadata
@@ -226,6 +233,7 @@ import {
   pasteVideoNode,
   pasteVideoNodes
 } from '@/renderer/core/clipboard/mediaClipboard'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
@@ -238,12 +246,24 @@ const dropActivationCollector = Symbol('dropActivationCollector')
 
 interface GraphActivationOptions {
   initiator?: 'user'
+  newWorkflow?: boolean
   [dropActivationCollector]?: (workflow: ComfyWorkflow) => void
 }
 
 interface HandleFileOptions extends GraphActivationOptions {
   deferWarnings?: boolean
   onNodeCreated?: (node: LGraphNode) => void
+  /** Alt/Option was held when the file was dropped. */
+  altHeld?: boolean
+}
+
+function droppedFileKind(file: File): DroppedFileKind {
+  if (hasImageType(file)) return 'image'
+  if (hasVideoType(file)) return 'video'
+  if (hasAudioType(file)) return 'audio'
+  if (file.type === 'application/json' || /\.json$/i.test(file.name))
+    return 'json'
+  return 'other'
 }
 
 function reportActiveWorkflowIfCurrent(
@@ -275,23 +295,13 @@ function forwardActivationOptions(options?: GraphActivationOptions) {
   const collect = options?.[dropActivationCollector]
   return {
     ...(options?.initiator && { initiator: options.initiator }),
+    ...(options?.newWorkflow && { newWorkflow: true }),
     ...(collect && { [dropActivationCollector]: collect })
   }
 }
 
 export function sanitizeNodeName(string: string) {
-  const entityMap = {
-    '&': '',
-    '<': '',
-    '>': '',
-    '"': '',
-    "'": '',
-    '`': '',
-    '=': ''
-  }
-  return string.replace(/[&<>"'`=]/g, function fromEntityMap(s) {
-    return entityMap[s as keyof typeof entityMap]
-  })
+  return stripUnsafeNodeNameCharacters(string)
 }
 
 function isOwnedByWorkflow(graph: LGraph): boolean {
@@ -704,6 +714,7 @@ export class ComfyApp implements IComfyApp {
           const createdNodes: LGraphNode[] = []
           const handleFileOptions: HandleFileOptions = {
             deferWarnings: true,
+            altHeld: event.altKey,
             onNodeCreated: (node: LGraphNode) => createdNodes.push(node),
             [dropActivationCollector]: (workflow: ComfyWorkflow) => {
               activatedByDrop = workflow
@@ -1422,6 +1433,7 @@ export class ComfyApp implements IComfyApp {
       checkForRerouteMigration = false,
       openSource,
       shareId,
+      fileDrop,
       deferWarnings = false,
       opening,
       skipAssetScans = false,
@@ -1575,9 +1587,7 @@ export class ComfyApp implements IComfyApp {
                 const replacement = nodeReplacementStore.getReplacementFor(
                   n.type
                 )
-                const cnrId = getCnrIdFromProperties(
-                  n.properties as Record<string, unknown> | undefined
-                )
+                const cnrId = getCnrIdFromProperties(n.properties)
                 const executionId = pathPrefix
                   ? `${pathPrefix}:${n.id}`
                   : String(n.id)
@@ -1774,7 +1784,10 @@ export class ComfyApp implements IComfyApp {
           ),
           missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
           open_source: openSource ?? 'unknown',
-          ...(effectiveShareId ? { share_id: effectiveShareId } : {})
+          ...(effectiveShareId ? { share_id: effectiveShareId } : {}),
+          ...(fileDrop
+            ? { file_kind: fileDrop.fileKind, alt_held: fileDrop.altHeld }
+            : {})
         }
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
@@ -1783,7 +1796,8 @@ export class ComfyApp implements IComfyApp {
             workflow,
             configuredGraphData,
             graph,
-            effectiveShareId
+            effectiveShareId,
+            options.newWorkflow
           )
         } catch (error) {
           if (this.rootGraph === graph) throw error
@@ -1971,8 +1985,14 @@ export class ComfyApp implements IComfyApp {
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
     fromGraphLoadHook: boolean
   ) {
-    const fileName = file.name.replace(/\.\w+$/, '') // Strip file extension
+    const uriOnlyDrop = openSource === 'file_drop' && isUriOnlyDrop(file)
+    const extension = uriOnlyDrop
+      ? /\.(?:json|png|avif|webp|mp3|ogg|opus|flac|webm|mkv|mp4|mov|m4v|svg|glb|latent|safetensors)$/i
+      : /\.\w+$/
+    const fileName = file.name.replace(extension, '')
     const { workflow, prompt, parameters, templates } = workflowData ?? {}
+    const activationOptions = forwardActivationOptions(options)
+    if (uriOnlyDrop) activationOptions.newWorkflow = true
 
     if (fromGraphLoadHook && Boolean(workflow || prompt || parameters))
       return false
@@ -2033,6 +2053,21 @@ export class ComfyApp implements IComfyApp {
           !Array.isArray(workflowObj)
         ) {
           const graphData = workflowObj as ComfyWorkflowJSON
+          if (uriOnlyDrop) {
+            const previousId = graphData.id
+            graphData.id = generateUUID()
+            const inputs = graphData.extra?.linearData?.inputs
+            if (previousId && Array.isArray(inputs)) {
+              const rootPrefix = `${previousId}:`
+              for (const input of inputs) {
+                if (!Array.isArray(input)) continue
+                const id = input[0]
+                if (isWidgetId(id) && id.startsWith(rootPrefix)) {
+                  input[0] = `${graphData.id}:${id.slice(rootPrefix.length)}`
+                }
+              }
+            }
+          }
           const outcome = await this.loadGraphData(
             graphData,
             true,
@@ -2040,8 +2075,14 @@ export class ComfyApp implements IComfyApp {
             fileName,
             {
               openSource,
+              ...(openSource === 'file_drop' && {
+                fileDrop: {
+                  fileKind: droppedFileKind(file),
+                  altHeld: options?.altHeld === true
+                }
+              }),
               deferWarnings: options?.deferWarnings,
-              ...forwardActivationOptions(options)
+              ...activationOptions
             }
           )
           return outcome === false ? false : undefined
@@ -2066,7 +2107,7 @@ export class ComfyApp implements IComfyApp {
           try {
             const outcome = await this.loadApiJson(promptObj, fileName, {
               deferWarnings: options?.deferWarnings,
-              ...forwardActivationOptions(options)
+              ...activationOptions
             })
             return outcome === false ? false : undefined
           } catch (err) {
@@ -2141,7 +2182,9 @@ export class ComfyApp implements IComfyApp {
           await useWorkflowService().afterLoadNewGraph(
             fileName,
             graph.serialize() as unknown as ComfyWorkflowJSON,
-            graph
+            graph,
+            undefined,
+            activationOptions.newWorkflow
           )
           const activatedWorkflow = useWorkflowStore().activeWorkflow
           this.scheduleImportFit(graph)
@@ -2332,7 +2375,9 @@ export class ComfyApp implements IComfyApp {
         for (const id of ids) {
           const data = apiData[id]
           const nodeId = localNodeIdsByApiId.get(id) ?? toNodeId(id)
-          let node = LiteGraph.createNode(data.class_type)
+          let node = LiteGraph.createNode(data.class_type, undefined, {
+            targetGraph: graph
+          })
           let placeholderEntry:
             | Extract<MissingNodeType, { type: string }>
             | undefined
@@ -2508,7 +2553,9 @@ export class ComfyApp implements IComfyApp {
       await useWorkflowService().afterLoadNewGraph(
         fileName ?? null,
         graph.serialize() as unknown as ComfyWorkflowJSON,
-        graph
+        graph,
+        undefined,
+        options.newWorkflow
       )
       const activatedWorkflow = useWorkflowStore().activeWorkflow
       this.scheduleImportFit(graph)

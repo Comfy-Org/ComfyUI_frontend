@@ -15,6 +15,7 @@
         :node-id
         :media="part"
         :full-resolution
+        :sole-image
         :fits-container
       />
     </div>
@@ -32,6 +33,7 @@ const { fitsContainer = false } = defineProps<{
   parts: readonly NodePreviewPart[]
   nodeId?: NodeId
   fullResolution?: boolean
+  soleImage?: boolean
   fitsContainer?: boolean
 }>()
 </script>
