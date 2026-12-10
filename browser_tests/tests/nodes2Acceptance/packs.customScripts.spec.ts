@@ -29,7 +29,7 @@ import {
 const MATH_EXPRESSION = 'MathExpression|pysssss'
 const MISSING_PRESET_MESSAGE = `Preset text '${MISSING_PRESET}' not found. Please fix this and queue again.`
 const PREPARE_FAILED = 'failed while the workflow was being prepared'
-const NODE_ERROR_RED = [238, 0, 0] as const
+const NODE_ERROR_OUTLINE_RED = [196, 6, 6] as const
 const DODGER_BLUE = [30, 144, 255] as const
 const MATH_RESULT = 987654321
 
@@ -130,8 +130,8 @@ for (const renderer of PACK_RENDERERS) {
         const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
         const ringBand = padRect(area, 16)
         const ringPixels = async () =>
-          (await countColour(comfyPage, ringBand, NODE_ERROR_RED)) -
-          (await countColour(comfyPage, area, NODE_ERROR_RED))
+          (await countColour(comfyPage, ringBand, NODE_ERROR_OUTLINE_RED)) -
+          (await countColour(comfyPage, area, NODE_ERROR_OUTLINE_RED))
         const ringBefore = await ringPixels()
         const redBefore = await countColour(comfyPage, area, RED)
 
