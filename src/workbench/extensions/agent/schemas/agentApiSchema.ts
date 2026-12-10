@@ -152,7 +152,8 @@ export const zPersistedToolCallSummary = zToolCallSummary.extend({
   duration_ms: z
     .custom<number>((val) => typeof val === 'number' && !Number.isNaN(val))
     .nullish(),
-  skill: zSkillName
+  skill: zSkillName,
+  compare_pairs: zToolCallSummary.shape.compare_pairs.catch(undefined)
 })
 export type PersistedToolCallSummary = z.infer<typeof zPersistedToolCallSummary>
 
@@ -293,6 +294,8 @@ const zAgentToolCallData = zGeneratedAgentToolCallData
     download_total_bytes:
       zGeneratedAgentToolCallData.shape.download_total_bytes.catch(undefined),
     args: z.never().optional(),
+    compare_pairs:
+      zGeneratedAgentToolCallData.shape.compare_pairs.catch(undefined),
     workflow_id: zGeneratedAgentToolCallData.shape.workflow_id.catch(undefined),
     op_ids: zGeneratedAgentToolCallData.shape.op_ids.catch(undefined),
     doc_seq: zGeneratedAgentToolCallData.shape.doc_seq.catch(undefined),
@@ -423,6 +426,23 @@ const zAgentExtensionChangedEvent = z.object({
     .passthrough()
 })
 
+const zAgentTurnStatusData = z
+  .object({
+    phase: z.enum(['wait', 'pause', 'fail']),
+    reason: z.string(),
+    position: z.number().int().min(0),
+    wait_seconds: z.number().int().min(0),
+    limit: z.number().int().positive().optional(),
+    thread_id: z.string(),
+    message_id: z.string()
+  })
+  .passthrough()
+
+const zAgentTurnStatusEvent = z.object({
+  type: z.literal('agent_turn_status'),
+  data: zAgentTurnStatusData
+})
+
 export const zAgentWsEvent = z.discriminatedUnion('type', [
   zAgentThinkingEvent,
   zAgentToolCallEvent,
@@ -433,7 +453,8 @@ export const zAgentWsEvent = z.discriminatedUnion('type', [
   zAgentActiveTabEvent,
   zAgentAskEvent,
   zAgentAskResolvedEvent,
-  zAgentExtensionChangedEvent
+  zAgentExtensionChangedEvent,
+  zAgentTurnStatusEvent
 ])
 export type AgentWsEvent = z.infer<typeof zAgentWsEvent>
 

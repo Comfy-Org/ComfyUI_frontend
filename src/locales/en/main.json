@@ -794,7 +794,7 @@
     "Duplicate": "Duplicate",
     "Paste": "Paste",
     "Node Info": "Node Info",
-    "Adjust Size": "Adjust Size",
+    "Fit Height": "Fit Height",
     "Minimize Node": "Minimize Node",
     "Expand Node": "Expand Node",
     "Shape": "Shape",
@@ -1305,6 +1305,12 @@
     "removeFromBookmarks": "Remove from Bookmarks"
   },
   "templateWorkflows": {
+    "catalogNotice": {
+      "bundled": "Can't reach the template catalog. Showing the templates that came with ComfyUI.",
+      "cache": "Can't reach the template catalog. Showing templates from {date}.",
+      "cacheUndated": "Can't reach the template catalog. Showing previously saved templates.",
+      "retry": "Retry"
+    },
     "preparingMedia": "Preparing example media...",
     "title": "Get Started with a Template",
     "loadingMore": "Loading more templates...",
@@ -3151,7 +3157,32 @@
       "signupBlocked": "We couldn't create your account right now. Please try again later. If this keeps happening, email support{'@'}comfy.org."
     },
     "deleteAccount": {
-      "contactSupport": "To delete your account, please contact {email}"
+      "contactSupport": "To delete your account, please contact {email}",
+      "button": "Delete account",
+      "title": "Delete your account?",
+      "removesIntro": "Deleting your Comfy account removes it from Comfy Cloud and the Comfy Registry. It removes:",
+      "removesSignIn": "Your sign-in and profile",
+      "removesContent": "The uploads and generated outputs in your personal workspace",
+      "removesApiKeys": "Your API keys",
+      "removesCredits": "Any unused credits",
+      "publishedNote": "Workflows you published stay up without your name on them.",
+      "workflowsNote": "We keep the contents of workflows you saved, without their names or your name.",
+      "teamNote": "Workflows and files you made in team workspaces stay with the team, without your name.",
+      "keptNote": "We keep the billing and tax records the law requires.",
+      "irreversible": "You can't undo this.",
+      "confirmLabel": "Type {email} to confirm",
+      "emailMismatch": "That email doesn't match your account.",
+      "blockedIntro": "Before you can delete your account:",
+      "blockers": {
+        "billing_active": "Cancel your paid plan and wait for it to end. If a payment is pending or failed, settle it first.",
+        "team_workspace_owner": "Delete the team workspaces you own.",
+        "managed_by_organization": "Your company manages this account through single sign-on. Contact support{'@'}comfy.org to delete it.",
+        "self_serve_unavailable": "Contact support{'@'}comfy.org to finish deleting your account."
+      },
+      "loadFailed": "We couldn't check whether your account can be deleted. Try again later.",
+      "failed": "We couldn't delete your account",
+      "deletedTitle": "Your account is being deleted",
+      "deletedMessage": "We signed you out and started deleting your data. You can't sign in to this account again."
     },
     "reauthRequired": {
       "title": "Re-authentication Required",
@@ -3183,6 +3214,15 @@
     "declinedSummary": "Desktop sign-in cancelled",
     "declinedDetail": "The ComfyUI desktop app was not connected to your account. Start signing in again from the desktop app if you meant to approve it.",
     "continueToCloud": "Continue to Comfy Cloud instead"
+  },
+  "workspaceSignIn": {
+    "chooseAccount": "Choose a Cloud account",
+    "failedDetail": "Cloud couldn't confirm your Comfy Workspace account.",
+    "reloadDetail": "Workspace sign-in took too long. Reload Cloud to choose an account safely.",
+    "reload": "Reload Cloud",
+    "continueWithAccount": "Continue as {email}",
+    "continueWithApiKey": "Continue with your saved API key",
+    "signIn": "Sign in with your Workspace account"
   },
   "validation": {
     "invalidEmail": "Invalid email address",
@@ -3266,6 +3306,16 @@
       "planRequiredContactSales": "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
       "planRequiredResubscribe": "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
       "planRequiredSubscribe": "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
+      "planCallout": {
+        "titleNoPlan": "You need a Cloud plan to run workflows on Cloud",
+        "titleFreeRuns": "You need a Cloud plan to keep running workflows on Cloud",
+        "titleEnded": "You need an active Cloud plan to run workflows on Cloud",
+        "bodyNoPlan": "Buying credits doesn't start a plan.",
+        "bodyFreeRuns": "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan.",
+        "bodyEnded": "Buying credits doesn't restart your plan.",
+        "bodyContactSales": "Buying credits doesn't restart your plan. Contact sales to renew it.",
+        "choosePlan": "Choose a plan"
+      },
       "confirmSubtitle": "Credits are added to this workspace as soon as payment completes.",
       "confirmTitle": "Confirm",
       "howManyCredits": "How many credits would you like to add?",
@@ -4086,6 +4136,11 @@
           "title": "Your plan"
         }
       },
+      "projectsOwnerNotice": {
+        "body": "When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.",
+        "dismiss": "Dismiss",
+        "title": "Members will stop seeing the credit balance"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Your credits are being added. You won't be charged again.",
@@ -4240,7 +4295,7 @@
         "cancelInvite": "Cancel invite",
         "changeRole": "Change role",
         "makeWorkspaceAdmin": "Make Workspace admin",
-        "removeWorkspaceAdmin": "Remove Workspace admin",
+        "removeWorkspaceAdmin": "Remove workspace admin",
         "setCreditLimit": "Set credit limit",
         "removeMember": "Remove member"
       },
@@ -4365,7 +4420,7 @@
       "promotePermissionRoles": "Promote members and demote eligible owners.",
       "promoteConfirm": "Make owner",
       "demoteTitle": "Demote {name} to member?",
-      "demoteMessage": "They'll lose admin access.",
+      "demoteMessage": "They'll lose owner access.",
       "demoteConfirm": "Demote to member",
       "success": "Role updated",
       "error": "Failed to update role"
@@ -4379,7 +4434,7 @@
       "revokeConfirm": "Remove workspace admin",
       "grantSuccess": "Workspace admin added",
       "revokeSuccess": "Workspace admin removed",
-      "error": "Failed to update Workspace admin"
+      "error": "Failed to update workspace admin"
     },
     "revokeInviteDialog": {
       "title": "Uninvite this person?",
@@ -4454,7 +4509,13 @@
     }
   },
   "projects": {
-    "newProject": "Project",
+    "newProject": "New project",
+    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetOpenError": "Couldn't open this item",
+    "notFound": {
+      "itemTitle": "Item not found",
+      "itemMessage": "This item may have been deleted or isn't available to you."
+    },
     "create": {
       "title": "Create project",
       "submit": "Create project",
@@ -4469,6 +4530,7 @@
       "workspace": "Workspace",
       "name": "Name",
       "namePlaceholder": "Untitled",
+      "untitledDefault": "Untitled {number}",
       "description": "Description",
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
@@ -4479,6 +4541,8 @@
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
+      "invite": "Invite",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
@@ -4513,7 +4577,47 @@
       "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Review the members and try again.",
       "plansUnavailable": "The plans could not be opened. Try again.",
       "notFound": "This project can't be found. It may have been removed, or you may no longer have access.",
+      "contentNotPublishable": "Content in a project cannot be published. Switch to the default project to publish.",
       "unknown": "Something went wrong. Try again."
+    },
+    "switcher": {
+      "label": "Switch project, current project: {name}",
+      "defaultName": "Project",
+      "defaultBadge": "Default",
+      "searchPlaceholder": "Search projects",
+      "noResults": "No projects match “{query}”.",
+      "escHint": "ESC",
+      "disabledReason": "Switching project…",
+      "manageProject": "Manage project",
+      "unsaved": {
+        "message": "These workflows have changes that aren't saved yet.",
+        "tabsStayWithProject": "Open tabs stay with each project."
+      }
+    },
+    "copy": {
+      "menuItem": "Copy to project…",
+      "title": "Copy to project",
+      "intro": "Copy “{name}” into a project. The original stays as it is.",
+      "project": "Project",
+      "selectProject": "Select a project",
+      "hint": "Only projects where you can add workflows are listed.",
+      "copiedHeading": "Copied",
+      "theWorkflow": "the workflow",
+      "notCopiedHeading": "Not copied",
+      "runs": "runs",
+      "outputs": "outputs",
+      "shareLinks": "share links",
+      "copied": "Copied to {project}",
+      "copiedDescription": "{name} is now in {project}. The original is unchanged.",
+      "openCopy": "Open copy",
+      "search": "Search projects",
+      "noProjects": "No projects available",
+      "noProjectsMessage": "You can copy a workflow into a project where you're a Builder or Project admin. You aren't in any project yet.",
+      "notSynced": "This workflow isn't saved to your account yet. Save it, then try again."
+    },
+    "deleteWorkflow": {
+      "restoreNotice": "You can contact support to restore it within 30 days. After that, it's permanently deleted.",
+      "confirm": "Delete workflow"
     }
   },
   "teamWorkspacesDialog": {
@@ -5273,6 +5377,7 @@
     "missingModelImportUnknownType": "another model type",
     "missingModelImportWillReplace": "This import will replace {model} in:",
     "modelAssociatedWithLink": "The model associated with the link you provided:",
+    "modelAvailableInAllProjects": "Available in all projects in this workspace",
     "modelName": "Model Name",
     "modelNamePlaceholder": "Enter a name for this model",
     "modelTypeNotAddable": "This model type can't be added to the canvas from the Model Library. Add a node that loads it, then choose the model there.",
@@ -5384,6 +5489,31 @@
       "findSimilar": "ask agent to find a similar one",
       "findAndDownload": "ask agent to find and download it"
     }
+  },
+  "assetDetails": {
+    "assetDetails": "Asset details",
+    "controls": "Controls",
+    "createdOn": "Created {date}",
+    "dateCreated": "Date created",
+    "details": "Details",
+    "duration": "Duration",
+    "fileFacts": "File facts",
+    "filmstrip": "Assets in this list",
+    "fit": "Fit",
+    "fps": "{fps} fps",
+    "frameRate": "Frame rate",
+    "frames": "Frames",
+    "kind": {
+      "audio": "Audio",
+      "file": "File",
+      "image": "Image",
+      "model": "3D model",
+      "text": "Text",
+      "video": "Video"
+    },
+    "savedIn": "Saved in",
+    "zoom": "Zoom",
+    "zoomLevel": "Zoom: {level}"
   },
   "nodeOutputsExport": {
     "title": "Download Assets",
@@ -5946,7 +6076,7 @@
     "resetAllParameters": "Reset all parameters",
     "missingNodePacks": {
       "title": "Missing Node Packs",
-      "unsupportedTitle": "Unsupported Node Packs",
+      "unsupportedTitle": "Missing node packs",
       "ossManagerDisabledHint": "To install missing nodes, first run {pipCmd} in your Python environment to install Node Manager, then restart ComfyUI with the {flag} flag.",
       "installAll": "Install All",
       "unknownPack": "Unknown pack",
@@ -6837,6 +6967,15 @@
     "failedDetail": "Your onboarding state could not be reset. Please try again."
   },
   "agent": {
+    "compare": {
+      "before": "Before",
+      "after": "After",
+      "divider": "Before and after divider for {name}",
+      "inspect": "Inspect before and after",
+      "openResult": "Open result: {name}",
+      "lightboxTitle": "Before and after: {name}",
+      "lightboxDescription": "Scroll or pinch to zoom, drag to pan, and drag the divider to compare."
+    },
     "previewAsset": "Preview {name}",
     "title": "Comfy Agent",
     "openVideo": "Open video: {name}",
@@ -7172,6 +7311,12 @@
     "thinking": "Thinking...",
     "thinkingShortened": "Reasoning shortened: the rest was too long to save.",
     "working": "Working...",
+    "turnWaitStarting": "Waiting to start…",
+    "turnWaitBusy": "Agent is busy. Starting soon…",
+    "turnWaitLimitNotice": "{heading} This starts when it finishes. | {heading} This starts when one of them finishes.",
+    "turnWaitLimitHeading": "{count} agent is working. | {count} agents are working.",
+    "turnWaitLimitNoticeFallback": "{heading} This starts when one of them finishes.",
+    "turnWaitLimitHeadingFallback": "Your agents are all busy.",
     "helpful": "Helpful",
     "notHelpful": "Not helpful",
     "worked": "Worked",
@@ -7370,6 +7515,7 @@
   },
   "addCreditsDialog": {
     "title": "Add credits",
+    "plansOpenFailed": "Couldn’t open plans. Try again.",
     "customAmountLabel": "Or enter an amount",
     "amountError": {
       "below_min": "Minimum is {amount}.",
@@ -7379,12 +7525,19 @@
     "negativeBalance": "Your balance is −{credits} credits.",
     "balanceAfter": "After this top-up: {credits} credits.",
     "stillNegativeAfter": "Still negative after this top-up: −{credits} credits.",
-    "planLine": {
-      "no_plan": "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
-      "ended": "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
-      "ended_sales_managed": "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
-      "free_runs": "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used."
+    "planTitle": {
+      "no_plan": "You need a Cloud plan to run workflows on Cloud",
+      "ended": "You need an active Cloud plan to run workflows on Cloud",
+      "ended_sales_managed": "You need an active Cloud plan to run workflows on Cloud",
+      "free_runs": "You need a Cloud plan to keep running workflows on Cloud"
     },
+    "planLine": {
+      "no_plan": "Buying credits doesn't start a plan.",
+      "ended": "Buying credits doesn't restart your plan.",
+      "ended_sales_managed": "Buying credits doesn't restart your plan. Contact sales to renew it.",
+      "free_runs": "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan."
+    },
+    "choosePlan": "Choose a plan",
     "credits": "{credits} credits",
     "creditsUnavailable": "— credits",
     "paidAtCheckout": "{amount}, paid at checkout",

@@ -21,6 +21,7 @@ import type {
   AgentSessionRefusalReason,
   AgentStopClickedMetadata,
   AgentStopMethod,
+  AgentSyncRefusalCode,
   AgentThreadStartSource,
   AgentWorkflowBindSource,
   AgentWorkflowSyncErrorCode
@@ -158,10 +159,11 @@ export interface AgentSessionDeps {
   ) => void
   onBlankTurnAccepted?: (ack: AgentTurnReceipt, blankChatId: string) => void
   onOffscreenBlankSendFailed?: (failure: OffscreenBlankSendFailure) => void
-  /** Fired right before a turn POST is sent, with the exact workflow id carried on that request. */
+  /** Fired right before a turn POST is sent, with the exact workflow id and draft on that request. */
   onTurnDispatched?: (
     clientMessageId: string | undefined,
-    workflowId: string | null
+    workflowId: string | null,
+    draft: DraftSnapshot | undefined
   ) => void
   isDeletedThread?: (threadId: string) => boolean
   onAgentEvent?: (event: AgentWsEvent) => void
@@ -441,6 +443,7 @@ export function trackAgentError(
      */
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
+    syncRefusalCode?: AgentSyncRefusalCode
     chatOpenFailureReason?: AgentChatOpenFailureReason
   } = {}
 ): void {
@@ -448,6 +451,9 @@ export function trackAgentError(
     ...overrides.diagnostics,
     ...(overrides.syncErrorCode !== undefined && {
       sync_error_code: overrides.syncErrorCode
+    }),
+    ...(overrides.syncRefusalCode !== undefined && {
+      sync_refusal_code: overrides.syncRefusalCode
     }),
     ...(overrides.chatOpenFailureReason !== undefined && {
       chat_open_failure_reason: overrides.chatOpenFailureReason
@@ -3154,7 +3160,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     conversationStore.capturePendingSendCanvasBaseline(params.sendId)
     onTurnDispatched?.(
       params.input.clientMessageId,
-      params.postedWorkflowId ?? null
+      params.postedWorkflowId ?? null,
+      params.input.draft
     )
     return postTurnWithModelFallback(params)
   }

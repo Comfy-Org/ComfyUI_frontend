@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+
 import type { DraftIndexV2, DraftPayloadV2 } from './draftTypes'
+import { getWorkflowPersistenceScope } from './storageKeys'
 import {
   clearActivePath,
   clearAllWorkspaceStorage,
@@ -140,6 +143,20 @@ describe('storageIO', () => {
   })
 
   describe('deleteOrphanPayloads', () => {
+    it('keeps the drafts of another project when the default project cleans up', () => {
+      setSelectedProjectId('proj-studio')
+      const studioScope = getWorkflowPersistenceScope()
+      writePayload(studioScope, 'studio-draft', {
+        data: '{}',
+        updatedAt: 1
+      })
+      setSelectedProjectId(undefined)
+
+      deleteOrphanPayloads(getWorkflowPersistenceScope(), new Set())
+
+      expect(readPayload(studioScope, 'studio-draft')).not.toBeNull()
+    })
+
     it('deletes payloads not in index', () => {
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:keep', '{"data":""}')
       localStorage.setItem(

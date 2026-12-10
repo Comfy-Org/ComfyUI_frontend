@@ -7,6 +7,8 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
 
 import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
+import { isCloud } from '@/platform/distribution/types'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   SIDEBAR_MIN_WIDTH,
   SIDE_TOOLBAR_WIDTH
@@ -94,6 +96,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const flagsSettled = computed(() => api.serverFeatureFlagsSettled.value)
   /** The server's `agent` feature; undefined unless its state is known. */
   const comfyAgent = computed(readComfyAgentFeature)
+  const deploymentPick = isCloud ? useDeploymentPickStore() : null
+  const onCustomDeployment = computed(() => !!deploymentPick?.bootDeployment)
   const maximized = ref(false)
   const draggedWidth = ref(PANEL_MIN_WIDTH)
   const reservedWorkspaceWidth = ref(SIDE_TOOLBAR_WIDTH + SIDEBAR_MIN_WIDTH)
@@ -135,6 +139,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const pendingErrorReport = shallowRef<AgentErrorReportProducer | null>(null)
   const pendingNodeAsk = shallowRef<AgentNodeAsk | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
+  const dismissedTurnWaitKeys = ref(new Set<string>())
+
+  function dismissTurnWait(key: string): void {
+    dismissedTurnWaitKeys.value.add(key)
+  }
+
+  function isTurnWaitDismissed(key: string): boolean {
+    return dismissedTurnWaitKeys.value.has(key)
+  }
   const workflowStore = useWorkflowStore()
   const targetTracking = ref<TargetTracking>({ mode: 'uninitialized' })
   const followsVisibleWorkflow = computed(
@@ -599,6 +612,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     interruptHistorySelection,
     flagsSettled,
     comfyAgent,
+    onCustomDeployment,
     reportedExhaustionIdentity,
     dismissedLowAllowanceIdentities,
     reportedLowAllowanceIdentities,
@@ -633,6 +647,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     isOverlay,
     isMaximized,
     dismissedSelectionSignature,
+    dismissTurnWait,
+    isTurnWaitDismissed,
     open,
     targetTracking,
     followsVisibleWorkflow,

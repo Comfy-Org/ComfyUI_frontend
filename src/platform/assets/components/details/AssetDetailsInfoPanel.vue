@@ -1,0 +1,248 @@
+<template>
+  <aside
+    class="relative flex max-h-2/5 w-full shrink-0 flex-col overflow-hidden rounded-xl bg-white/6 text-white lg:max-h-none lg:w-[clamp(340px,27vw,420px)]"
+    data-testid="asset-details-info"
+  >
+    <div
+      class="flex h-13 shrink-0 items-end border-b border-white/8 pr-14 pl-5"
+    >
+      <span class="flex h-11 items-center text-sm font-semibold">
+        {{ $t('assetDetails.details') }}
+      </span>
+    </div>
+    <DialogClose class="absolute top-3 right-3">
+      <Button
+        size="icon"
+        variant="muted-textonly"
+        class="rounded-full text-white/70 hover:text-white"
+        :aria-label="$t('g.close')"
+      >
+        <i class="icon-[lucide--x]" />
+      </Button>
+    </DialogClose>
+
+    <div
+      ref="scroller"
+      class="flex min-h-0 flex-col gap-1 overflow-y-auto"
+      tabindex="0"
+      role="group"
+      :aria-label="$t('assetDetails.details')"
+    >
+      <header class="px-5 pt-4 pb-2.5">
+        <DialogTitle
+          class="m-0 line-clamp-2 text-base/6 wrap-anywhere text-white"
+          :title="getAssetDisplayName(asset)"
+        >
+          {{ getAssetDisplayName(asset) }}
+        </DialogTitle>
+        <p class="m-0 mt-1 text-xs/5 text-white/70">{{ subtitle }}</p>
+        <ul
+          v-if="facts.length > 0"
+          class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0"
+          :aria-label="$t('assetDetails.fileFacts')"
+        >
+          <li
+            v-for="(fact, at) in facts"
+            :key="at"
+            class="flex h-6 items-center rounded-md bg-white/6 px-2 text-xs font-normal"
+          >
+            {{ fact }}
+          </li>
+        </ul>
+      </header>
+
+      <section
+        v-if="savedIn"
+        class="flex flex-col gap-2.5 px-5 py-3.5"
+        :aria-label="$t('assetDetails.savedIn')"
+      >
+        <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
+        <div class="flex flex-col gap-0.5 text-sm">
+          <span class="truncate" :title="savedIn.folder">
+            {{ savedIn.folder }}
+          </span>
+          <span class="text-white/70">{{ savedIn.source }}</span>
+        </div>
+      </section>
+
+      <section
+        v-if="rows.length > 0"
+        class="flex flex-col gap-2.5 px-5 py-3.5"
+        :aria-label="$t('assetDetails.assetDetails')"
+      >
+        <h3 :class="SECTION_LABEL">{{ $t('assetDetails.assetDetails') }}</h3>
+        <dl class="m-0 flex flex-col gap-1.5 text-xs">
+          <div
+            v-for="row in rows"
+            :key="row.label"
+            class="flex items-baseline justify-between gap-4"
+          >
+            <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
+            <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
+              {{ row.value }}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  </aside>
+</template>
+
+<script setup lang="ts">
+import {
+  getAssetDisplayName,
+  getAssetMetadataDimensions,
+  getAssetSubfolder,
+  getAssetType,
+  INPUT_TAG
+} from '@comfyorg/assets-core/metadata'
+import type { ImageDimensions } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import Button from '@comfyorg/design-system/button/Button'
+import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { computed, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
+import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
+import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
+import { isCloud } from '@/platform/distribution/types'
+
+const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
+  image: 'assetDetails.kind.image',
+  hdr: 'assetDetails.kind.image',
+  video: 'assetDetails.kind.video',
+  audio: 'assetDetails.kind.audio',
+  text: 'assetDetails.kind.text',
+  '3d': 'assetDetails.kind.model',
+  none: 'assetDetails.kind.file'
+}
+
+const SECTION_LABEL =
+  'm-0 text-xs font-medium tracking-wider text-white/70 uppercase'
+
+const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
+
+const { asset, loadedImageSize } = defineProps<{
+  asset: AssetItem
+  /** The size of the image as the viewer loaded it, used when the asset record has none. */
+  loadedImageSize?: ImageDimensions
+}>()
+
+const { t, locale } = useI18n()
+
+function positive(value: unknown): number | undefined {
+  return typeof value === 'number' && value > 0 ? value : undefined
+}
+
+function formatClock(seconds: number) {
+  const total = Math.round(seconds)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const padded = (value: number) => value.toString().padStart(2, '0')
+  const clock = `${hours > 0 ? padded(minutes) : minutes}:${padded(total % 60)}`
+  return hours > 0 ? `${hours}:${clock}` : clock
+}
+
+const scroller = useTemplateRef<HTMLElement>('scroller')
+watch(
+  () => asset.id,
+  () => scroller.value?.scrollTo({ top: 0 })
+)
+
+const kind = computed(() => resolveAssetViewer(asset))
+
+const createdAt = computed(() => {
+  const value = asset.created_at
+  const asUtc = HAS_TIME_ZONE.test(value) ? value : `${value}Z`
+  const time = Date.parse(asUtc)
+  return Number.isNaN(time) ? undefined : time
+})
+
+function formatCreated(withSeconds: boolean) {
+  if (createdAt.value === undefined) return undefined
+  return new Intl.DateTimeFormat(locale.value, {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: withSeconds ? '2-digit' : undefined
+  }).format(createdAt.value)
+}
+
+const subtitle = computed(() => {
+  const label = t(KIND_LABEL_KEYS[kind.value])
+  const date = formatCreated(true)
+  if (!date) return label
+  const created = t(
+    'assetDetails.createdOn',
+    { date },
+    { escapeParameter: false }
+  )
+  return `${label} · ${created}`
+})
+
+const extension = computed(() => {
+  const filename = asset.name.slice(asset.name.lastIndexOf('/') + 1)
+  const dot = filename.lastIndexOf('.')
+  return dot > 0 ? filename.slice(dot + 1).toUpperCase() : undefined
+})
+
+const facts = computed(() => {
+  const dimensions =
+    getAssetMetadataDimensions(asset) ??
+    (kind.value === 'image' ? loadedImageSize : undefined)
+  const size = positive(asset.size)
+  return [
+    extension.value,
+    dimensions && `${dimensions.width} × ${dimensions.height}`,
+    size && formatSize(size)
+  ].filter((fact): fact is string => !!fact)
+})
+
+const rows = computed(() => {
+  const duration = positive(asset.metadata?.duration)
+  const fps = positive(asset.metadata?.fps)
+  const frames = positive(asset.metadata?.frame_count)
+  const number = new Intl.NumberFormat(locale.value, {
+    maximumFractionDigits: 2
+  })
+  const created = formatCreated(false)
+  return [
+    created && { label: t('assetDetails.dateCreated'), value: created },
+    duration && {
+      label: t('assetDetails.duration'),
+      value: formatClock(duration)
+    },
+    fps && {
+      label: t('assetDetails.frameRate'),
+      value: t('assetDetails.fps', { fps: number.format(fps) })
+    },
+    frames && {
+      label: t('assetDetails.frames'),
+      value: number.format(frames)
+    }
+  ].filter((row) => !!row)
+})
+
+const savedIn = computed(() => {
+  if (isCloud) return undefined
+  const temp = isGeneratedTempOutput(asset)
+  const imported =
+    !temp && (asset.tags.includes(INPUT_TAG) || getAssetType(asset) === 'input')
+  const root = temp ? 'temp' : imported ? 'input' : 'output'
+  const loaderPath = asset.loader_path ?? ''
+  const subfolder =
+    getAssetSubfolder(asset) ||
+    loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+  return {
+    folder: subfolder ? `${root}/${subfolder}` : root,
+    source: t(
+      imported ? 'sideToolbar.labels.imported' : 'sideToolbar.labels.generated'
+    )
+  }
+})
+</script>

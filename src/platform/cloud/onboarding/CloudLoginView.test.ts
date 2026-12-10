@@ -19,6 +19,13 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import CloudLoginView from '@/platform/cloud/onboarding/CloudLoginView.vue'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import {
+  captureSignInHandoff,
+  needsWorkspaceAccountChoice,
+  redeemSignInHandoff,
+  resolveWorkspaceAccountChoice
+} from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
@@ -654,9 +661,11 @@ describe('CloudLoginView Firebase sign-in refused for SSO', () => {
     vi.spyOn(authStore, 'logout').mockResolvedValue()
   })
 
-  async function signInWithFirebase() {
+  afterEach(resolveWorkspaceAccountChoice)
+
+  async function signInWithFirebase(uid = 'signed-in-uid') {
     vi.mocked(useAuthActions().signInWithEmail).mockResolvedValueOnce(
-      fromPartial<UserCredential>({})
+      fromPartial<UserCredential>({ user: { uid } })
     )
     vi.mocked(fetch).mockImplementation(async () =>
       Response.json({ sso: false })
@@ -673,6 +682,48 @@ describe('CloudLoginView Firebase sign-in refused for SSO', () => {
       screen.getByRole('button', { name: 'Log in with password' })
     )
   }
+
+  it.for([
+    { sessionUid: 'linked-cloud-uid', confirmed: true, choicePending: false },
+    { sessionUid: 'remembered-uid', confirmed: false, choicePending: true }
+  ])(
+    'keeps account choice pending=$choicePending when Cloud settles on $sessionUid',
+    async ({ sessionUid, confirmed, choicePending }) => {
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+      await redeemSignInHandoff(useAuthStore().loginWithCustomToken)
+      const webSession = useCloudWebSessionStore()
+      vi.spyOn(webSession, 'isActive').mockReturnValue(true)
+      vi.spyOn(webSession, 'confirmedInteractiveSignIn').mockResolvedValue(
+        confirmed
+      )
+      webSession.state = {
+        phase: 'signed_in',
+        session: fromPartial({ user: { id: sessionUid } })
+      }
+      await renderLoginView(
+        '/cloud/login?switchAccount=true&previousFullPath=%252Fworkflows'
+      )
+
+      await signInWithFirebase()
+
+      if (confirmed) {
+        await waitFor(() => expect(redirectAfterAuth).toHaveBeenCalledOnce())
+      } else {
+        await waitFor(() =>
+          expect(screen.getByTestId('signin-form')).toHaveAttribute(
+            'auth-error',
+            'oauth.consent.sessionError'
+          )
+        )
+        expect(redirectAfterAuth).not.toHaveBeenCalled()
+      }
+      expect(webSession.confirmedInteractiveSignIn).toHaveBeenCalledWith(
+        'signed-in-uid'
+      )
+      expect(needsWorkspaceAccountChoice()).toBe(choicePending)
+    }
+  )
 
   it('with the flag off, redirects as today without asking about the session', async () => {
     sessionRequiresSso.mockResolvedValue(true)
