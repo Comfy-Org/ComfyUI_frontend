@@ -467,6 +467,7 @@ export type RunImageOutputOutcome =
 
 export type RunImageOutputMetadata = {
   workspace_target?: 'workspace_web'
+  product_version?: string
   surface: 'vue_graph'
   output_kind: 'persisted_image'
   execution_mode: 'cloud' | 'local'

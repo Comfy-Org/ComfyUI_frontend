@@ -5,6 +5,12 @@ const consumedKey = 'workspaceRunEntryConsumed'
 const deploymentKey = 'workspaceRunEntryDeployment'
 const workspaceKey = 'workspaceRunEntryWorkspace'
 const templateKey = 'workspaceRunEntryTemplate'
+const productVersionKey = 'workspaceRunEntryProductVersion'
+const releaseVersion =
+  /^(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})$/
+
+export const WORKSPACE_SHELL_VERSION_PARAM = 'workspace_shell_ui_version'
+
 const workspaceLaunchTags = [
   ['utm_source', 'comfy_platform'],
   ['utm_medium', 'product'],
@@ -26,10 +32,24 @@ interface WorkspaceLaunch {
   deployment: string | null
 }
 
+type WorkspaceRunAttribution = {
+  workspace_target: 'workspace_web'
+  product_version?: string
+}
+
 type Entry =
   | { kind: 'initial' | 'closed' }
-  | ({ kind: 'pending'; workflowId?: string } & WorkspaceLaunch)
-  | { kind: 'bound'; workflowId: string; graphGeneration: number }
+  | ({
+      kind: 'pending'
+      workflowId?: string
+      productVersion: string | null
+    } & WorkspaceLaunch)
+  | {
+      kind: 'bound'
+      workflowId: string
+      graphGeneration: number
+      attribution: WorkspaceRunAttribution
+    }
 
 type EntryHistory = Pick<History, 'state' | 'replaceState'>
 
@@ -84,6 +104,16 @@ function recordedTarget(state: Record<string, unknown>, key: string) {
   return typeof value === 'string' ? value : null
 }
 
+function readProductVersion(value: unknown): string | null {
+  if (
+    typeof value === 'string' &&
+    value === value.trim() &&
+    releaseVersion.test(value)
+  )
+    return value
+  return null
+}
+
 type LaunchContext = Pick<
   EditorStartup,
   'activeWorkspaceId' | 'activeDeploymentId'
@@ -130,13 +160,29 @@ export function createWorkspaceRunEntry() {
       const workspace = launch.workspace ?? recordedTarget(state, workspaceKey)
       const deployment =
         launch.deployment ?? recordedTarget(state, deploymentKey)
-      if (history && Object.values(launch).some((target) => target !== null))
+      const versions = url.searchParams.getAll(WORKSPACE_SHELL_VERSION_PARAM)
+      const productVersion =
+        versions.length === 0
+          ? readProductVersion(state[productVersionKey])
+          : readProductVersion(versions.length === 1 ? versions[0] : null)
+      if (
+        history &&
+        (versions.length > 0 ||
+          Object.values(launch).some((target) => target !== null))
+      )
         writeHistoryState(history, {
           [templateKey]: template,
           [workspaceKey]: workspace,
-          [deploymentKey]: deployment
+          [deploymentKey]: deployment,
+          [productVersionKey]: productVersion
         })
-      entry.value = { kind: 'pending', template, workspace, deployment }
+      entry.value = {
+        kind: 'pending',
+        template,
+        workspace,
+        deployment,
+        productVersion
+      }
     },
     bind(startup: EditorStartup): boolean {
       const launch = entry.value
@@ -150,7 +196,17 @@ export function createWorkspaceRunEntry() {
         (launch.template === null ||
           startup.loadedTemplateId === launch.template)
       ) {
-        entry.value = { kind: 'bound', workflowId, graphGeneration }
+        entry.value = {
+          kind: 'bound',
+          workflowId,
+          graphGeneration,
+          attribution: {
+            workspace_target: 'workspace_web',
+            ...(launch.productVersion && {
+              product_version: launch.productVersion
+            })
+          }
+        }
       }
       return true
     },
@@ -175,12 +231,12 @@ export function createWorkspaceRunEntry() {
     forRun(
       workflowId: string | undefined,
       graphGeneration: number
-    ): 'workspace_web' | undefined {
+    ): WorkspaceRunAttribution | undefined {
       if (entry.value.kind !== 'bound') return
       const matches =
         entry.value.workflowId === workflowId &&
         entry.value.graphGeneration === graphGeneration
-      if (matches) return 'workspace_web'
+      if (matches) return entry.value.attribution
       entry.value = { kind: 'closed' }
     }
   }

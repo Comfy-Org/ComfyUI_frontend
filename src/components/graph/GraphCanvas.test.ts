@@ -1059,10 +1059,14 @@ describe('deployment model options at startup', () => {
 
       await router.replace({ hash: '#root' })
       await router.push({ hash: '#subgraph' })
-      expect(entry.forRun(workflowId, graphGeneration)).toBe('workspace_web')
+      expect(entry.forRun(workflowId, graphGeneration)).toEqual({
+        workspace_target: 'workspace_web'
+      })
 
       await router.push({ hash: '#root' })
-      expect(entry.forRun(workflowId, graphGeneration)).toBe('workspace_web')
+      expect(entry.forRun(workflowId, graphGeneration)).toEqual({
+        workspace_target: 'workspace_web'
+      })
 
       await router.push(nextRoute)
       expect(entry.forRun(workflowId, graphGeneration)).toBeUndefined()
@@ -1123,8 +1127,8 @@ describe('deployment model options at startup', () => {
 
       await mountGraphCanvas()
 
-      expect(entry.forRun(workflowStore.activeWorkflow?.instanceId, 0)).toBe(
-        expected
+      expect(entry.forRun(workflowStore.activeWorkflow?.instanceId, 0)).toEqual(
+        expected && { workspace_target: expected }
       )
     }
   )

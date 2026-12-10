@@ -285,7 +285,7 @@ function startRunImageOutput(
   )
     return
 
-  const workspaceTarget = workspaceRunEntry.forRun(
+  const workspaceAttribution = workspaceRunEntry.forRun(
     workflow?.instanceId,
     getGraphLoadGeneration(graph)
   )
@@ -294,7 +294,7 @@ function startRunImageOutput(
     (metadata) =>
       telemetry.trackRunImageOutput({
         ...metadata,
-        ...(workspaceTarget && { workspace_target: workspaceTarget })
+        ...workspaceAttribution
       }),
     options.runImageClickedAt
   )

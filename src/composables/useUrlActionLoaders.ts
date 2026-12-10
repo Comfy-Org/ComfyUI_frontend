@@ -27,6 +27,7 @@ import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol
 import { useSettingsUrlLoader } from '@/platform/settings/composables/useSettingsUrlLoader'
 import { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { WORKSPACE_SHELL_VERSION_PARAM } from '@/platform/telemetry/workspaceRunEntry'
 import { useCreateWorkspaceUrlLoader } from '@/platform/account/composables/useCreateWorkspaceUrlLoader'
 import { useDeploymentUrlLoader } from '@/platform/workspace/composables/useDeploymentUrlLoader'
 import { useInviteUrlLoader } from '@/platform/account/composables/useInviteUrlLoader'
@@ -88,6 +89,7 @@ const HANDLED_PARAMS = [
   'settings',
   'assets',
   LOCAL_HANDOFF_PARAM,
+  WORKSPACE_SHELL_VERSION_PARAM,
   ...STRIPE_RETURN_PARAMS,
   ...BILLING_WEB_RETURN_PARAMS
 ]

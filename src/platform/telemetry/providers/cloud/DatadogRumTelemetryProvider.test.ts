@@ -70,6 +70,7 @@ describe('DatadogRumTelemetryProvider', () => {
     const provider = new DatadogRumTelemetryProvider()
     const context = {
       workspace_target: 'workspace_web',
+      product_version: '0.1.24',
       surface: 'vue_graph',
       output_kind: 'persisted_image',
       execution_mode: 'cloud'

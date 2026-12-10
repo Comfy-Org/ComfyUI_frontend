@@ -11,16 +11,53 @@ const editor = {
 }
 
 describe('Workspace run entry', () => {
+  it('retains the originating Web release through a pending deployment reload', () => {
+    const historyState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(historyState, ''))
+    createWorkspaceRunEntry().capture(
+      new URL(
+        `${launch.href}&deployment=linked&workspace_shell_ui_version=0.1.24`
+      ),
+      window.history
+    )
+
+    const entry = createWorkspaceRunEntry()
+    entry.capture(launch, window.history)
+    entry.bind({ ...editor, activeDeploymentId: 'linked' })
+
+    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+      workspace_target: 'workspace_web',
+      product_version: '0.1.24'
+    })
+  })
+
+  it.for([
+    'workspace_shell_ui_version=',
+    'workspace_shell_ui_version=0.01.24',
+    'workspace_shell_ui_version=0.1.24%0A',
+    'workspace_shell_ui_version=0.1.24%2Bidentity',
+    'workspace_shell_ui_version=0.1.24&workspace_shell_ui_version=0.1.25',
+    'workspace_shell_ui_version=1234567.1.24'
+  ])('omits an unverified Web release in %s', (query) => {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(new URL(`${launch.href}&${query}`))
+    entry.bind(editor)
+
+    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+      workspace_target: 'workspace_web'
+    })
+  })
+
   it('attributes repeated eligible runs while the original editor workflow remains active', () => {
     const entry = createWorkspaceRunEntry()
     entry.capture(launch)
     entry.bind(editor)
-    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toBe(
-      'workspace_web'
-    )
-    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toBe(
-      'workspace_web'
-    )
+    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+      workspace_target: 'workspace_web'
+    })
+    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+      workspace_target: 'workspace_web'
+    })
     entry.leaveRoute()
     expect(
       entry.forRun(editor.workflowId, editor.graphGeneration)
@@ -29,6 +66,7 @@ describe('Workspace run entry', () => {
 
   it.for([
     'https://cloud.comfy.org/?workspace_sign_in=1',
+    'https://cloud.comfy.org/?workspace_shell_ui_version=0.1.24',
     'https://cloud.comfy.org/?utm_source=comfy_desktop&utm_medium=product&utm_campaign=workspace',
     `${launch.href}&utm_source=comfy_desktop`,
     launch.href.replace('cloud.comfy.org', 'cloud.comfy.org.example.test'),
@@ -71,9 +109,9 @@ describe('Workspace run entry', () => {
       reloaded.capture(launch, window.history)
       reloaded.bind({ ...editor, activeDeploymentId })
 
-      expect(reloaded.forRun(editor.workflowId, editor.graphGeneration)).toBe(
-        attribution
-      )
+      expect(
+        reloaded.forRun(editor.workflowId, editor.graphGeneration)
+      ).toEqual(attribution && { workspace_target: attribution })
     }
   )
 
@@ -98,9 +136,9 @@ describe('Workspace run entry', () => {
         activeDeploymentId: null
       })
 
-      expect(reloaded.forRun(editor.workflowId, editor.graphGeneration)).toBe(
-        attribution
-      )
+      expect(
+        reloaded.forRun(editor.workflowId, editor.graphGeneration)
+      ).toEqual(attribution && { workspace_target: attribution })
     }
   )
 
@@ -128,9 +166,9 @@ describe('Workspace run entry', () => {
         loadedTemplateId
       })
 
-      expect(reloaded.forRun(editor.workflowId, editor.graphGeneration)).toBe(
-        attribution
-      )
+      expect(
+        reloaded.forRun(editor.workflowId, editor.graphGeneration)
+      ).toEqual(attribution && { workspace_target: attribution })
     }
   )
 
@@ -138,9 +176,9 @@ describe('Workspace run entry', () => {
     const template = createWorkspaceRunEntry()
     template.capture(new URL(`${launch.href}&template=image`))
     template.bind({ ...editor, loadedTemplateId: 'image' })
-    expect(template.forRun(editor.workflowId, editor.graphGeneration)).toBe(
-      'workspace_web'
-    )
+    expect(template.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+      workspace_target: 'workspace_web'
+    })
 
     const failedTemplate = createWorkspaceRunEntry()
     failedTemplate.capture(new URL(`${launch.href}&template=image`))
@@ -164,9 +202,9 @@ describe('Workspace run entry', () => {
       entry.forRun(editor.workflowId, editor.graphGeneration)
     ).toBeUndefined()
     expect(entry.bind(editor)).toBe(true)
-    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toBe(
-      'workspace_web'
-    )
+    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toEqual({
+      workspace_target: 'workspace_web'
+    })
   })
 
   it('forgets the entry after a workflow switch or in-place graph replacement', () => {
