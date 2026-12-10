@@ -31,6 +31,12 @@ const { hasSubmenu, item } = defineProps<{
       >{{ toValue(item.description) }}</span
     >
   </span>
+  <span
+    v-if="item.detail"
+    class="ml-4 text-xs text-nowrap text-muted-foreground"
+  >
+    {{ item.detail }}
+  </span>
   <i v-if="item.trailingIcon" :class="cn(item.trailingIcon, 'ml-auto')" />
   <Badge
     v-if="item.badge"

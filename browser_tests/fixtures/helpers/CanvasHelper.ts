@@ -464,6 +464,13 @@ export class CanvasHelper {
     await this.page.keyboard.up('Control')
   }
 
+  /** Hold `Shift` and drag from `from` to `to` using page-absolute coordinates. */
+  async shiftDrag(from: Position, to: Position): Promise<void> {
+    await this.page.keyboard.down('Shift')
+    await this.dragAndDrop(from, to)
+    await this.page.keyboard.up('Shift')
+  }
+
   async convertOffsetToCanvas(
     pos: [number, number]
   ): Promise<[number, number]> {

@@ -8,6 +8,7 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { DefaultGraphNewMenuPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const CONDITIONING_INPUTS = ['positive', 'negative']
@@ -188,11 +189,11 @@ async function expectOutputLinksHideAndShow(
 ) {
   const toolbox = comfyPage.selectionToolbox
   const hideLinks = toolbox.getByRole('button', {
-    name: 'Hide Selected Links',
+    name: 'Hide Links',
     exact: true
   })
   const showLinks = toolbox.getByRole('button', {
-    name: 'Show Selected Links',
+    name: 'Show Links',
     exact: true
   })
 
@@ -208,6 +209,9 @@ async function expectOutputLinksHideAndShow(
   })
 
   await test.step('Show the hidden links again from the toolbox', async () => {
+    await comfyPage.canvas.click({
+      position: DefaultGraphNewMenuPositions.emptyCanvasClick
+    })
     await clickOutput()
     await comfyPage.nextFrame()
     await expect(showLinks).toBeVisible()
@@ -317,7 +321,7 @@ test.describe(
         const { index } = await encoder.getInputByName('clip')
         await comfyPage.vueNodes.getInputSlotConnectionDot('6', index).click()
         const goTo = toolbox.getByRole('button', {
-          name: 'Go to Load Checkpoint'
+          name: 'Go to Load Checkpoint #4'
         })
         await expect(goTo).toBeVisible()
 

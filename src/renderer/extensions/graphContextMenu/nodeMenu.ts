@@ -1,7 +1,19 @@
 const WIDGET_ITEMS = 'widgets'
 
 export const NODE_MENU_SECTIONS = {
-  slot: ['hideSlotLinks'],
+  slot: [
+    'goToSetter',
+    'goToGetters',
+    'goToLinkedNode',
+    'hideSlotLinks',
+    'showSlotLinks',
+    'disconnectSlotLinks',
+    'nameOutput',
+    'connectNamedOutput',
+    'connectToInput',
+    'makeSetter',
+    'removeOutputName'
+  ],
   media: [
     'openImage',
     'maskEditor',
@@ -24,6 +36,7 @@ export const NODE_MENU_SECTIONS = {
     'convertSubgraph',
     'addSubgraphToLibrary',
     'unpackSubgraph',
+    'convertToNamedLinks',
     'frameNodes',
     'align',
     'distribute',
@@ -52,13 +65,14 @@ export type NodeMenuLayout = Record<string, readonly NodeMenuEntry[]> & {
 
 /** The node menu order of litegraph's native menu, for the litegraph renderer. */
 export const CLASSIC_NODE_MENU_SECTIONS = {
-  slot: ['hideSlotLinks'],
+  slot: NODE_MENU_SECTIONS.slot,
   media: NODE_MENU_SECTIONS.media,
   header: [
     WIDGET_ITEMS,
     'convertSubgraph',
     'addSubgraphToLibrary',
     'unpackSubgraph',
+    'convertToNamedLinks',
     'propertiesPanel',
     'advanced',
     'nodeInfo'

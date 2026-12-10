@@ -16,6 +16,10 @@ import type {
   SerialisedSubgraphDocument
 } from '@/core/graph/serialization/graphSerializer'
 import { adoptPromotedWidgetValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
+import {
+  adoptLegacyGetters,
+  inheritOutputName
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import {
   getAgreedLinkPresentation,
@@ -321,6 +325,7 @@ export interface LGraphExtra extends Dictionary<unknown> {
   reroutes?: SerialisableReroute[]
   linkExtensions?: { id: LinkId; parentId: RerouteId | undefined }[]
   linkPresentation?: Record<string, LinkPresentation>
+  outputNamesVersion?: number
   ds?: DragAndScaleState
   workflowRendererVersion?: RendererType
 }
@@ -2323,6 +2328,10 @@ export class LGraph
           presentations.get(link.id),
           boundaryLink?.id
         )
+        inheritOutputName(this, presentations.get(link.id), {
+          node: subgraphNode,
+          slot: i - 1
+        })
       }
     }
 
@@ -3126,9 +3135,11 @@ export class LGraph
         }
 
         for (const node of this._nodes) node.updateComputedDisabled()
-        if (this.isRootGraph)
+        if (this.isRootGraph) {
           for (const subgraph of this._subgraphs.values())
             sortWidgetlessInputsFirst(subgraph)
+          adoptLegacyGetters(this)
+        }
 
         this.onConfigure?.(extensionConfigureView(this, data))
         this.incrementVersion()
