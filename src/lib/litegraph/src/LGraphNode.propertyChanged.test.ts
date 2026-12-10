@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
-import { LGraph, LGraphNode } from './litegraph'
+import { LGraph, LGraphNode, LiteGraph } from './litegraph'
 import { LGraphEventMode, RenderShape } from '@comfyorg/graph-model/globalEnums'
 
 type PropertyChange = LGraphEventMap['node:property:changed']
@@ -135,5 +135,162 @@ describe('LGraphNode flag serialization', () => {
     node.flags.collapsed = undefined
 
     expect(Object.keys(node.flags)).toEqual(['collapsed'])
+  })
+})
+
+const CONFIGURE_NODE_TYPE = 'test/propertyChangedConfigure'
+
+class ConfigureTestNode extends LGraphNode {
+  constructor() {
+    super('Configure Test Node')
+  }
+}
+
+interface SavedFields {
+  title: string
+  mode: LGraphEventMode
+  color: string
+  bgcolor: string
+}
+
+const SAVED: SavedFields = {
+  title: 'Saved Title',
+  mode: LGraphEventMode.BYPASS,
+  color: '#223344',
+  bgcolor: '#445566'
+}
+
+const OTHER_SAVED: SavedFields = {
+  title: 'Other Title',
+  mode: LGraphEventMode.NEVER,
+  color: '#778899',
+  bgcolor: '#99aabb'
+}
+
+function applySavedFields(node: LGraphNode, fields: SavedFields) {
+  node.title = fields.title
+  node.mode = fields.mode
+  node.color = fields.color
+  node.bgcolor = fields.bgcolor
+  node.shape = RenderShape.BOX
+  node.showAdvanced = true
+}
+
+function savedGraphData(fields: SavedFields) {
+  const source = new LGraph()
+  const node = LiteGraph.createNode(CONFIGURE_NODE_TYPE)
+  if (!node) throw new Error('node type is not registered')
+  source.add(node)
+  applySavedFields(node, fields)
+  return source.serialize()
+}
+
+function expectSavedFields(node: LGraphNode, fields: SavedFields) {
+  expect(node.title).toBe(fields.title)
+  expect(node.mode).toBe(fields.mode)
+  expect(node.color).toBe(fields.color)
+  expect(node.bgcolor).toBe(fields.bgcolor)
+  expect(node.shape).toBe(RenderShape.BOX)
+  expect(node.showAdvanced).toBe(true)
+}
+
+describe('LGraphNode configure', () => {
+  beforeEach(() => {
+    LiteGraph.registerNodeType(CONFIGURE_NODE_TYPE, ConfigureTestNode)
+  })
+
+  it('restores saved fields into an empty graph without announcing them', () => {
+    const graph = new LGraph()
+    const changes = observe(graph)
+
+    graph.configure(savedGraphData(SAVED))
+
+    expect(changes).toEqual([])
+    expect(graph.nodes).toHaveLength(1)
+    expectSavedFields(graph.nodes[0], SAVED)
+  })
+
+  it('stays silent when a graph is configured again with the same data', () => {
+    const data = savedGraphData(SAVED)
+    const graph = new LGraph()
+    graph.configure(data)
+    const changes = observe(graph)
+
+    graph.configure(data)
+
+    expect(changes).toEqual([])
+    expectSavedFields(graph.nodes[0], SAVED)
+  })
+
+  it('stays silent when a graph is configured again with other data', () => {
+    const graph = new LGraph()
+    graph.configure(savedGraphData(SAVED))
+    const changes = observe(graph)
+
+    graph.configure(savedGraphData(OTHER_SAVED))
+
+    expect(changes).toEqual([])
+    expectSavedFields(graph.nodes[0], OTHER_SAVED)
+  })
+
+  it('restores a node in a graph without announcing the restored fields', () => {
+    const source = new LGraphNode('Source')
+    applySavedFields(source, SAVED)
+    const info = source.serialize()
+    const { graph, node } = attachedNode()
+    const changes = observe(graph)
+
+    node.configure(info)
+
+    expect(changes).toEqual([])
+    expectSavedFields(node, SAVED)
+  })
+
+  it('announces writes made after configuring', () => {
+    const graph = new LGraph()
+    graph.configure(savedGraphData(SAVED))
+    const node = graph.nodes[0]
+    const changes = observe(graph)
+
+    node.mode = LGraphEventMode.ALWAYS
+    node.title = 'After Configure'
+    node.color = '#abcdef'
+
+    expect(changes).toEqual([
+      {
+        nodeId: node.id,
+        property: 'mode',
+        oldValue: SAVED.mode,
+        newValue: LGraphEventMode.ALWAYS
+      },
+      {
+        nodeId: node.id,
+        property: 'title',
+        oldValue: SAVED.title,
+        newValue: 'After Configure'
+      },
+      {
+        nodeId: node.id,
+        property: 'color',
+        oldValue: SAVED.color,
+        newValue: '#abcdef'
+      }
+    ])
+  })
+
+  it('stays silent for unchanged writes after configuring', () => {
+    const graph = new LGraph()
+    graph.configure(savedGraphData(SAVED))
+    const node = graph.nodes[0]
+    const changes = observe(graph)
+
+    node.mode = SAVED.mode
+    node.title = SAVED.title
+    node.color = SAVED.color
+    node.bgcolor = SAVED.bgcolor
+    node.shape = RenderShape.BOX
+    node.showAdvanced = true
+
+    expect(changes).toEqual([])
   })
 })

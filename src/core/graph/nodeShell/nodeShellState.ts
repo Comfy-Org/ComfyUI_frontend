@@ -65,6 +65,21 @@ export function createNodeShellState(
   }
 }
 
+const silencedNodes = new WeakSet<LGraphNode>()
+
+export function writeNodeStateSilently(
+  node: LGraphNode,
+  write: () => void
+): void {
+  const wasSilenced = silencedNodes.has(node)
+  silencedNodes.add(node)
+  try {
+    write()
+  } finally {
+    if (!wasSilenced) silencedNodes.delete(node)
+  }
+}
+
 /**
  * Writes a shell-state field, emitting `node:property:changed` on change.
  * Returns whether the value changed.
@@ -78,6 +93,7 @@ export function setTrackedNodeState<K extends keyof NodeState>(
   if (oldValue === value) return false
 
   node._state[property] = value
+  if (silencedNodes.has(node)) return true
   node.graph?.trigger('node:property:changed', {
     nodeId: node.id,
     property,
