@@ -53,6 +53,7 @@ it('warns once, only for the pre-MatchType VHS Unbatch definition', async () => 
     expect.objectContaining({
       errorType: 'deprecated_extension_graph_patch',
       level: 'warning',
+      sentryMode: 'never',
       tags: { extension: 'VideoHelperSuite' }
     })
   )

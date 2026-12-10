@@ -38,6 +38,7 @@ test.describe(
           }
         )
         await comfyPage.workflow.newBlankWorkflow()
+        await comfyPage.newTabStart.dismiss()
         await agentPanel.open()
 
         const position = { x: 300, y: 300 }
