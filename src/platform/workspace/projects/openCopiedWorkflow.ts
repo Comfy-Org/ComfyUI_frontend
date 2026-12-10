@@ -27,6 +27,26 @@ function findCopiedWorkflow(
   )
 }
 
+async function ensureDestinationSelected(
+  projectId: string,
+  isDestinationSelected: () => boolean
+): Promise<boolean> {
+  if (!isDestinationSelected()) {
+    const switched = await useProjectSwitchStore().switchTo(projectId)
+    return switched && isDestinationSelected()
+  }
+  await useWorkflowStore().syncWorkflows()
+  return isDestinationSelected()
+}
+
+function toastOpenError(cause: unknown): void {
+  const message =
+    cause instanceof Error && cause.message
+      ? cause.message
+      : t('g.unknownError')
+  useToast().error(message)
+}
+
 /** Switches to the destination project if needed and opens the copied workflow. */
 export async function openCopiedWorkflow(
   projectId: string,
@@ -47,14 +67,9 @@ export async function openCopiedWorkflow(
     projectsStore.available && currentProjectId() === expectedProjectId
 
   try {
-    if (!isDestinationSelected()) {
-      const switched = await useProjectSwitchStore().switchTo(projectId)
-      if (!switched) return false
-    } else {
-      await useWorkflowStore().syncWorkflows()
+    if (!(await ensureDestinationSelected(projectId, isDestinationSelected))) {
+      return false
     }
-
-    if (!isDestinationSelected()) return false
 
     const workflow = findCopiedWorkflow(copied, destination.is_default)
     if (!workflow) {
@@ -67,17 +82,11 @@ export async function openCopiedWorkflow(
       isCurrent: isDestinationSelected
     })
     if (!isDestinationSelected()) return false
-    if (opened && toastId) {
-      useToast().dismiss(toastId)
-    }
+    if (opened && toastId) useToast().dismiss(toastId)
     return opened
   } catch (cause) {
     if (!isDestinationSelected() || isAbortError(cause)) return false
-    useToast().error(
-      cause instanceof Error && cause.message
-        ? cause.message
-        : t('g.unknownError')
-    )
+    toastOpenError(cause)
     return false
   }
 }
