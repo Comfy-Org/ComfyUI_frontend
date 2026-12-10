@@ -396,12 +396,10 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     const opposite = candidates.at(slot)
     const outputType = this.node.outputs[slot].type
 
-    // Any type short circuit - match slot ID, fallback to first slot
     if (type === '*' || type === '') {
       return (opposite ?? candidates[0]).index
     }
 
-    // Prefer input with the same slot ID
     if (
       opposite &&
       litegraph().isValidConnection(opposite.input.type, outputType) &&
@@ -410,11 +408,9 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       return opposite.index
     }
 
-    // Preserve legacy behaviour; use exact match first.
     const exactMatch = candidates.find(({ input }) => input.type === type)
     if (exactMatch) return exactMatch.index
 
-    // Find first matching slot - prefer exact type
     return (
       candidates.find(
         ({ input }) =>
