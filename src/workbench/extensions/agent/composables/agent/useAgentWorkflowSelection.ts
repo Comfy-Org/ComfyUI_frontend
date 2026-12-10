@@ -560,15 +560,7 @@ export function useAgentWorkflowSelection({
     const sparse = (
       content.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
     ).safeParse(content)
-    if (sparse.success) {
-      reportError(new Error('The server copy of the chat workflow is sparse'), {
-        surface: 'agent',
-        errorType: 'agent_workflow_rebuild_sparse',
-        level: 'warning',
-        context: { workflowId, validationError: schemaMismatch }
-      })
-      return sparse.data
-    }
+    if (sparse.success) return sparse.data
     reportError(new Error('The server copy of the chat workflow is invalid'), {
       surface: 'agent',
       errorType: 'agent_workflow_rebuild_invalid',

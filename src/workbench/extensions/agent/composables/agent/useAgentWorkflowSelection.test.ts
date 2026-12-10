@@ -1414,17 +1414,7 @@ describe('historical workflow restoration', () => {
       expect(panel.selectedWorkflow?.isTemporary).toBe(true)
       expect(panel.targetUnavailable).toBe(false)
       expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
-      expect(reportError).not.toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
-      )
-      expect(reportError).toHaveBeenCalledWith(
-        expect.any(Error),
-        expect.objectContaining({
-          errorType: 'agent_workflow_rebuild_sparse',
-          level: 'warning'
-        })
-      )
+      expect(reportError).not.toHaveBeenCalled()
     })
 
     it('rebuilds an out-of-sync saved workflow from the server instead of calling it unavailable', async () => {
