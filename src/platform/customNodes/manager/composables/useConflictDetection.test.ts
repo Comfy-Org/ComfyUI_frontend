@@ -431,7 +431,7 @@ describe('useConflictDetection', () => {
       ).toEqual({ hasConflict: false, conflicts: [] })
     })
 
-    it('forwards supported_os/supported_accelerators to the systemCompatibility checks', () => {
+    it('checks requirements against the running system without a prior collect', () => {
       const { checkNodeCompatibility } = useConflictDetection()
       checkNodeCompatibility({
         status: 'NodeVersionStatusActive',
@@ -439,10 +439,10 @@ describe('useConflictDetection', () => {
         supported_accelerators: ['CUDA']
       })
 
-      expect(checkOSCompatibility).toHaveBeenCalledWith(['Linux'], undefined)
+      expect(checkOSCompatibility).toHaveBeenCalledWith(['Linux'], 'darwin')
       expect(checkAcceleratorCompatibility).toHaveBeenCalledWith(
         ['CUDA'],
-        undefined
+        'mps'
       )
     })
   })

@@ -560,3 +560,41 @@ describe('verified icon', () => {
     expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
   })
 })
+
+describe('multiple selection compatibility', () => {
+  const flushPromises = () => new Promise((resolve) => setTimeout(resolve))
+
+  it.for([
+    { device: 'cpu', badge: en.manager.status.active },
+    { device: 'xpu', badge: en.manager.status.conflicting }
+  ])(
+    'shows $badge for uninstalled CPU-only Active packs on a $device backend',
+    async ({ device, badge }) => {
+      vi.spyOn(api, 'getSystemStats').mockResolvedValue(
+        fromPartial({
+          system: { comfyui_version: '0.3.10', os: 'linux', argv: [] },
+          devices: [{ type: device }]
+        })
+      )
+      vi.spyOn(useComfyRegistryStore().getNodeDefs, 'call').mockResolvedValue({
+        comfy_nodes: []
+      })
+      const cpuOnly: NodePack = {
+        ...pack,
+        supported_accelerators: ['CPU']
+      }
+
+      render(InfoPanelMultiItem, {
+        props: { nodePacks: [cpuOnly, { ...cpuOnly, id: 'other-pack' }] },
+        global: {
+          plugins: [
+            createI18n({ legacy: false, locale: 'en', messages: { en } })
+          ]
+        }
+      })
+      await flushPromises()
+
+      expect(screen.getByText(badge, { exact: true })).toBeVisible()
+    }
+  )
+})

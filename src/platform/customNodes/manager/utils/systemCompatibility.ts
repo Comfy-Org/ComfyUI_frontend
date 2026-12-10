@@ -23,11 +23,6 @@ function getRegistryOS(systemOS?: string): RegistryOS | undefined {
   return undefined
 }
 
-/**
- * Maps device type to Registry accelerator format
- * @param deviceType Raw device type from system stats ('cuda', 'mps', 'rocm', 'cpu', etc)
- * @returns Registry accelerator or undefined if unknown (e.g. Intel 'xpu')
- */
 function getRegistryAccelerator(
   deviceType?: string
 ): RegistryAccelerator | undefined {

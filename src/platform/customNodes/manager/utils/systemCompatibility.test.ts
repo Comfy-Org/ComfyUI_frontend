@@ -159,7 +159,6 @@ describe('systemCompatibility', () => {
     )
 
     it('accepts an explicit cpu device for a CPU requirement', () => {
-      expect(checkAcceleratorCompatibility(['CPU'], 'cpu')).toBeNull()
       expect(checkAcceleratorCompatibility(['CPU'], 'CPU')).toBeNull()
     })
 
