@@ -86,9 +86,10 @@ Extensions that select `.litecontextmenu` or `.litemenu-entry`, wrap
 no longer see the canvas, node, and link menus. The removed `LGraphCanvas` statics are
 `onShowMenuNodeProperties`, `onMenuResizeNode`, `onMenuNodeCollapse`,
 `onMenuToggleAdvanced`, `onMenuNodeMode`, `onMenuNodeShapes`, `onMenuNodeClone`,
-`onNodeAlign`, `createDistributeMenu`, and `showMenuNodeOptionalOutputs`, with
-the node panel (`showShowNodePanel`, `showEditPropertyValue`, `createPanel`,
-`closePanels`). An extension that replaced one of them to restyle the native
+`onNodeAlign`, `createDistributeMenu`, `showMenuNodeOptionalOutputs`, and
+`showEditPropertyValue`. The node panel (`showShowNodePanel`, `createPanel`,
+`closePanels`) stays, and the node menu opens it from Properties Panel in
+litegraph rendering mode. An extension that replaced one of them to restyle the native
 submenu, as ComfyUI-Easy-Use does, sets a property nothing calls; the menu
 already ignored those replacements with Vue nodes. HTML item labels render as text.
 Callbacks that call `getFirstEvent()` or `close()` on the parent menu receive

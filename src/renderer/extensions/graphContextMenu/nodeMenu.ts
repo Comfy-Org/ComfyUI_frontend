@@ -32,7 +32,7 @@ export const NODE_MENU_SECTIONS = {
     'collapse',
     'fitHeight'
   ],
-  properties: ['nodeInfo', 'shape', 'color', 'advanced'],
+  properties: ['nodeInfo', 'propertiesPanel', 'shape', 'color', 'advanced'],
   legacy: ['editSubgraphWidgets', 'copyClipspace', 'pasteClipspace'],
   widgets: [WIDGET_ITEMS],
   delete: ['delete']
@@ -59,6 +59,7 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'convertSubgraph',
     'addSubgraphToLibrary',
     'unpackSubgraph',
+    'propertiesPanel',
     'advanced',
     'nodeInfo'
   ],

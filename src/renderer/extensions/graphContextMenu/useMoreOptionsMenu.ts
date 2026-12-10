@@ -281,6 +281,13 @@ export function useMoreOptionsMenu() {
         }
       })
     }
+    if (node && isSingleNode.value && !shouldRenderVueNodes.value) {
+      options.push({
+        id: 'propertiesPanel',
+        label: t('contextMenu.Properties Panel'),
+        action: () => canvasStore.getCanvas().showShowNodePanel(node)
+      })
+    }
     if (node instanceof SubgraphNode) {
       options.push({
         id: 'editSubgraphWidgets',
