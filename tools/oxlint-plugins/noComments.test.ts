@@ -9,7 +9,7 @@ import { publishedTypeScope } from './publishedTypes.ts'
 const repoFile = (relative: string) =>
   path.resolve(import.meta.dirname, '../..', relative)
 const publishedTypesFile = repoFile('src/lib/litegraph/src/LGraphGroup.ts')
-const ambientTypesFile = repoFile('src/types/axios-augmentation.d.ts')
+const ambientTypesFile = repoFile('src/types/axiosStatusRetryFlag.d.ts')
 
 beforeAll(() => {
   publishedTypeScope(publishedTypesFile)
