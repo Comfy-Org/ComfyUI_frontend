@@ -25,6 +25,7 @@ const STUDIO_PROJECT: Project = {
   name: 'Studio',
   is_default: false,
   writable: true,
+  can_cancel_runs: true,
   shared_cloud_allowed: true,
   capabilities: { can_change_run_on: true, can_edit: true },
   permissions: { 'project.workflow': 'write' },
