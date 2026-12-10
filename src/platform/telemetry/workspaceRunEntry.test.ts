@@ -4,7 +4,11 @@ import { createWorkspaceRunEntry } from './workspaceRunEntry'
 const launch = new URL(
   'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
 )
-const editor = { workflowId: 'initial-tab', graphGeneration: 3 }
+const editor = {
+  workflowId: 'initial-tab',
+  graphGeneration: 3,
+  deploymentConfirmed: true
+}
 
 describe('Workspace run entry', () => {
   it('attributes repeated eligible runs while the original editor workflow remains active', () => {

@@ -1053,7 +1053,7 @@ describe('deployment model options at startup', () => {
       )
       const workflowId = 'workspace-workflow'
       const graphGeneration = 1
-      entry.bind({ workflowId, graphGeneration })
+      entry.bind({ workflowId, graphGeneration, deploymentConfirmed: true })
 
       await router.replace({ hash: '#root' })
       await router.push({ hash: '#subgraph' })
@@ -1252,6 +1252,41 @@ describe('deployment model options at startup', () => {
     expect(useDeploymentPickStore().bootDeployment).toBeNull()
     await vi.waitFor(() => expect(app.setup).toHaveBeenCalledOnce())
     expect(mocks.initializeWorkflow).toHaveBeenCalledOnce()
+  })
+
+  it('leaves a Workspace launch unattributed when its deployment boot cannot be confirmed', async () => {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(
+      new URL(
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+      )
+    )
+    const bind = vi
+      .spyOn(workspaceRunEntry, 'bind')
+      .mockImplementation(entry.bind)
+    const replaceHistory = vi
+      .spyOn(window.history, 'replaceState')
+      .mockImplementation(() => {})
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise<void>(() => {})
+    )
+    const instanceId = 'workspace-workflow'
+    vi.mocked(app.setup).mockImplementation(async (canvas) => {
+      app.canvas.canvas = canvas
+      setRootGraph(new LGraph())
+      useWorkflowStore().activeWorkflow = fromPartial({ instanceId })
+    })
+
+    await mountGraphCanvas()
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+
+    await vi.waitFor(() => expect(bind).toHaveBeenCalledOnce())
+    expect(useDeploymentPickStore().bootDeployment).toBeNull()
+    expect(replaceHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceRunEntryConsumed: true }),
+      ''
+    )
+    expect(entry.forRun(instanceId, 0)).toBeUndefined()
   })
 
   it('boots on the deployment when the lookup answers slowly', async () => {

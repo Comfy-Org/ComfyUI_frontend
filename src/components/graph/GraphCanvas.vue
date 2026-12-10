@@ -647,6 +647,7 @@ function showDeploymentLookupToast() {
 
 function finishWorkspaceRunEntry(
   reloading: boolean | undefined,
+  deploymentConfirmed: boolean,
   loadedTemplateId?: string
 ) {
   if (
@@ -657,6 +658,7 @@ function finishWorkspaceRunEntry(
   ) {
     const settledWorkspaceEntry = workspaceRunEntry.bind({
       workflowId: workflowStore.activeWorkflow?.instanceId,
+      deploymentConfirmed,
       graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph),
       loadedTemplateId,
       activeDeploymentId: useDeploymentPickStore().pickedDeploymentId
@@ -672,6 +674,7 @@ onMounted(async () => {
   workspaceStore.spinner = true
   let startupOutcome: StartupOutcome | undefined
   let urlTemplateId: string | undefined
+  let deploymentConfirmed: boolean
   let bootstrapOutcome: 'completed' | 'failed' = 'failed'
   let startupError: { error: unknown } | undefined
   try {
@@ -714,7 +717,7 @@ onMounted(async () => {
 
     const canvas = canvasRef.value
     if (!canvas) throw new TypeError('GraphCanvas mounted without a canvas')
-    const deploymentConfirmed =
+    deploymentConfirmed =
       !isCloud ||
       (await bootstrapTracer.settle('bootstrap/deployment-pick', () =>
         waitForDeploymentPick(showDeploymentLookupToast)
@@ -762,7 +765,7 @@ onMounted(async () => {
     await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
 
   const reloading = await runUrlActionLoaders()
-  finishWorkspaceRunEntry(reloading, urlTemplateId)
+  finishWorkspaceRunEntry(reloading, deploymentConfirmed, urlTemplateId)
 
   const { useReleaseStore } =
     await import('@/platform/updates/common/releaseStore')

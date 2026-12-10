@@ -10,6 +10,7 @@ const workspaceLaunchTags = [
 interface EditorStartup {
   workflowId?: string
   graphGeneration: number
+  deploymentConfirmed: boolean
   loadedTemplateId?: string
   activeDeploymentId?: string | null
 }
@@ -71,6 +72,7 @@ export function createWorkspaceRunEntry() {
     bind({
       workflowId,
       graphGeneration,
+      deploymentConfirmed,
       loadedTemplateId,
       activeDeploymentId
     }: EditorStartup): boolean {
@@ -83,6 +85,7 @@ export function createWorkspaceRunEntry() {
       entry = { kind: 'closed' }
       const expectedDeployment = deployment === 'standard' ? null : deployment
       if (
+        deploymentConfirmed &&
         workflowId &&
         (template === null || loadedTemplateId === template) &&
         (deployment === null || activeDeploymentId === expectedDeployment)
