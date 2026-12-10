@@ -9,12 +9,12 @@ Proposed
 ## Context
 
 While a prompt is built, `graphToPrompt` calls `applyToGraph` on every virtual
-node. Core primitives, reroutes and pack nodes such as Custom-Scripts' Preset
-Text run code there, and some of them throw to stop the queue. Preset Text
-throws "Preset text '…' not found. Please fix this and queue again." The error
-reaches the queue as a prompt-build failure, but nothing marks the node that
-threw. On Nodes 2.0 the user gets a dialog that names no node. Classic shows
-only a red mark that the pack draws itself.
+node. Core primitives, the core custom combo node and pack nodes such as
+Custom-Scripts' Preset Text run code there, and some of them throw to stop the
+queue. Preset Text throws "Preset text '…' not found. Please fix this and queue
+again." The error reaches the queue as a prompt-build failure, but nothing
+marks the node that threw. The user gets a toast that names no node. On
+classic the pack also draws a red mark on its own widget.
 
 Queue submission calls `app.graphToPrompt`, not the function in
 `src/utils/executionUtil.ts`. Packs wrap `app.graphToPrompt` to add metadata,
@@ -35,10 +35,12 @@ saw before.
 
 Queue submission passes the callback through `app.graphToPrompt`, so every
 wrapper stays in the path. It records the node through
-`executionErrorStore.recordNodeErrors` with the catalog id `queue_hook_failed`:
+`executionErrorStore.surfaceNodeErrors` with the catalog id
+`queue_hook_failed`, which opens the errors overlay only when the failed
+workflow is still on screen:
 
-- When the build rejects, the record carries the error's message, and the
-  errors panel shows it next to the node.
+- When the build rejects, the record carries the error's message, if it has
+  one, and the errors panel shows it next to the node.
 - When a wrapper swallows the error and the build resolves without a prompt,
   the record has no message, and the queue stops instead of failing on the
   missing prompt. Use Everywhere does this while queueing. Following
@@ -46,19 +48,22 @@ wrapper stays in the path. It records the node through
   without guessing a cause.
 
 The node error ring, the errors overlay and the errors panel then work on
-both renderers, as they do for backend validation errors. Callers that pass no options keep the old
-behaviour.
+both renderers, as they do for backend validation errors. Callers that pass no
+options keep the old behaviour.
 
 A wrapper that forwards its arguments (`apply(this, arguments)`, `...args`)
 keeps the marking. Every wrapper in the acceptance pack set forwards them.
 A wrapper that calls the original without arguments loses only the marking:
-the queue fails with the same error and dialog as before.
+the queue fails with the same error and toast as before.
 
 ## Consequences
 
 - `graphToPrompt` has a second optional parameter. Extensions that replace it
   rather than wrap it should accept and forward it.
 - `queue_hook_failed` is a frontend-produced catalog id with its own copy.
+- Setting a node's error flag marks its canvas dirty, so the classic error ring
+  appears without waiting for an unrelated redraw. This applies to every node
+  error, not only this one.
 - A build that resolves without a prompt now stops the queue, which returns
   `false`. Before, the submission rejected with a `TypeError`.
 - A wrapper that swallows the error but still returns a prompt is trusted:
