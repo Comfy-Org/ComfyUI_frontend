@@ -734,25 +734,66 @@ describe('pack swaps', () => {
     )
   })
 
-  it('offers no compatible replacement on the classic canvas, but still offers the original back', () => {
+  function installStandInFixture(
+    original = sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92')
+  ) {
+    return installPackSwapFixture({ source: compatTarget(), target: original })
+  }
+
+  const original: NodeReplacement = {
+    ...compatibility,
+    new_node_id: 'mxSlider',
+    old_node_id: 'mxSlider (Compat)',
+    old_pack: 'comfycompatibilitynodes'
+  }
+
+  it('offers the original back from the compatibility entry, on the classic canvas too', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
-    const restore: NodeReplacement = {
-      ...compatibility,
-      new_node_id: 'mxSlider',
-      old_node_id: 'mxSlider (Compat)',
-      old_pack: 'comfycompatibilitynodes',
-      kind: 'restore'
+    const store = createPackSwapStore()
+    const standIn = installStandInFixture()
+    expect(store.getInstalledPackSwap(standIn, 'compatibility')).toBeNull()
+    expect(store.getInstalledOriginal(standIn)).toEqual(original)
+  })
+
+  it.for([
+    {
+      case: 'no compatibility entry names the stand-in',
+      entries: { mxSlider: [deprecated] }
+    },
+    {
+      case: 'the entry names no pack',
+      entries: { mxSlider: [{ ...compatibility, old_pack: undefined }] }
+    },
+    {
+      case: 'the original comes from another pack',
+      installed: sliderDef('mxSlider', 'custom_nodes.lookalike')
+    },
+    {
+      case: 'the original’s inputs differ',
+      installed: sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit', {
+        max: 5
+      })
+    },
+    { case: 'node replacement is off', replacementsOn: false }
+  ])(
+    'offers no original when $case',
+    ({ entries, installed, replacementsOn = true }) => {
+      const store = createPackSwapStore(entries)
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] =
+        replacementsOn
+      expect(
+        store.getInstalledOriginal(installStandInFixture(installed))
+      ).toBeNull()
     }
-    const store = createPackSwapStore({ 'mxSlider (Compat)': [restore] })
-    const swapped = installPackSwapFixture({
-      source: sliderDef(
-        'mxSlider (Compat)',
-        'custom_nodes.ComfyCompatibilityNodes'
-      ),
-      target: sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+  )
+
+  it('offers no original when the original is not installed', () => {
+    const store = createPackSwapStore()
+    const standIn = installPackSwapFixture({
+      source: compatTarget(),
+      registerTarget: false
     })
-    expect(store.getInstalledPackSwap(swapped, 'compatibility')).toBeNull()
-    expect(store.getInstalledPackSwap(swapped, 'restore')).toEqual(restore)
+    expect(store.getInstalledOriginal(standIn)).toBeNull()
   })
 
   it.for([
