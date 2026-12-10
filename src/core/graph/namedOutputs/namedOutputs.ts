@@ -311,23 +311,35 @@ export function carryOutputName(
   if (!getters(graph, named).length) moveOutputName(graph, named, to)
 }
 
-/** Connects a hidden link labelled `label` from an output to an input and names the output with it; one call is not an undo step. */
+/** Connects a hidden link labelled `label` from an output to an input and names the output with it; false when the nodes refuse. One call is not an undo step. */
 export function connectGetter(
   graph: LGraph,
   output: SlotRef,
   input: SlotRef,
   label: string
-): void {
-  if (!canHoldOutputName(output.node) || !canHoldOutputName(input.node)) return
-  const name = label && claimName(graph, output, label)
+): boolean {
+  if (!canHoldOutputName(output.node) || !canHoldOutputName(input.node))
+    return false
   const link = output.node.connectSlots(
     output.node.outputs[output.slot],
     input.node,
     input.node.inputs[input.slot],
     undefined
   )
-  if (!link) return
-  useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
+  if (!link) return false
+  presentAsGetter(graph, output, link.id, label)
+  return true
+}
+
+/** Hides the link from `output` as a getter labelled `label` and names the output with it. */
+export function presentAsGetter(
+  graph: LGraph,
+  output: SlotRef,
+  linkId: LinkId,
+  label: string
+): void {
+  const name = label && claimName(graph, output, label)
+  useLinkPresentationStore().patch(graphScopeOf(graph), linkId, {
     hidden: true,
     label: name || undefined
   })

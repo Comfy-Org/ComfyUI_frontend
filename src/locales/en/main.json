@@ -772,6 +772,8 @@
     "Hide Links": "Hide Links",
     "Connect to Named Output": "Connect to Named Output",
     "Connect to Input": "Connect to Input",
+    "Connect to Open Inputs": "Connect to {count} Open Input | Connect to {count} Open Inputs",
+    "Connected some open inputs": "Connected {connected} of {offered} open inputs. The other nodes refused the link.",
     "Name Output": "Name Output",
     "Make Setter": "Make Setter",
     "Go to Setter": "Go to Setter",
