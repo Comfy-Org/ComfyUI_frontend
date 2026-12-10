@@ -843,7 +843,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "각 쿼리 블록이 선택된 블록 외에 어텐션하는 추가 상위 점수 토큰 수입니다. 값이 클수록 밀집 방식에 가까워져 어텐션 시간이 늘어납니다. 256을 권장하며, 0은 비활성화합니다. VSA에서는 무시됩니다."
+        "tooltip": "각 쿼리 블록이 선택된 블록 외에 어텐션하는 추가 최고 점수 토큰입니다. 값이 클수록 조밀한 방식에 가까워져 어텐션 시간이 늘어납니다. 256을 권장하며, 0은 비활성화합니다. sol-attn 및 sla에서 사용되며 spark-attn 및 vsa에서는 무시됩니다."
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +855,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "전체 토큰 수준 어텐션에 사용할 키 블록을 선택하는 방법입니다. sol-attn: Sparsifying Online Attention은 각 어텐션 헤드와 쿼리 블록에 학습이 필요 없는 적응형 임계값을 사용합니다. sla: Sparse-Linear Attention은 가장 높은 점수를 받은 키 블록의 고정 비율을 유지합니다. 이 패턴으로 학습된 모델 가중치에서만 사용하세요. vsa: Video Sparse Attention (FastVideo)은 3D 비디오 큐브 타일링과 학습된 거친 어텐션 분기를 사용하며, FastH3 모델 가중치가 필요합니다."
+        "tooltip": "전체 토큰 수준 어텐션에 사용할 키 블록을 선택하는 방법입니다. spark-attn: Spark-Attn (arXiv:2611.24256)은 학습이 필요 없으며, 각 블록이 유사한 키를 갖도록 각 헤드의 토큰을 재그룹화하고, 고정된 비율의 키 블록은 정확하게 유지하며 나머지는 쿼리 행별로 요약합니다. sol-attn: Sparsifying Online Attention은 각 어텐션 헤드와 쿼리 블록에 학습이 필요 없는 적응형 임곗값을 사용합니다. sla: Sparse-Linear Attention은 점수가 가장 높은 키 블록의 고정된 비율을 유지합니다. 이 패턴으로 학습된 모델 가중치에서만 사용하세요. vsa: Video Sparse Attention (FastVideo)은 3D 비디오 타일링과 학습된 거친 어텐션 분기를 사용합니다. FastH3와 같이 VSA로 학습된 모델 가중치가 필요합니다."
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "MiniMax-H3 전용입니다. exact_kv: 모든 쿼리가 패킹된 텍스트/오디오/참조 행에 정확히 어텐션합니다(약 3% 비용). exact_kv_and_rows: 여기에 대상 오디오 쿼리 행을 밀집 방식으로 추가 실행하여 생성된 오디오를 그대로 유지합니다."
+        "tooltip": "MiniMax-H3 전용입니다. exact_kv: 모든 쿼리가 패킹된 텍스트/오디오/참조 행에 정확하게 어텐션합니다(비용 약 3%). exact_kv_and_rows: 대상 오디오 쿼리 행도 추가로 조밀하게 실행합니다(생성된 오디오를 그대로 유지). spark-attn 사용 시에는 모든 컨디셔닝 행이 해당됩니다. text_and_audio: 텍스트와 오디오에만 exact_kv_and_rows를 적용합니다. 참조 이미지/비디오와 가이드 프레임은 대상 비디오와 함께 희소 방식으로 처리됩니다(큰 참조에서 더 빠름). off: 모든 항목을 희소 방식으로 처리합니다."
       },
       "start_percent": {
         "name": "start_percent",
@@ -2563,6 +2563,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "ByteDance Seed TTS 3.0으로 텍스트를 음성으로 변환합니다. 119개 언어와 방언을 말할 수 있는 538개 음성을 제공하며, 텍스트의 [laughs] 또는 [whispering] 같은 오디오 태그로 발화 방식을 지시할 수 있습니다. 오디오와 SRT 자막을 반환합니다.",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "language": {
+        "name": "language",
+        "tooltip": "억양 또는 방언을 설정하며 텍스트를 번역하지는 않습니다. auto는 텍스트에서 이를 감지합니다."
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "# 및 ** 같은 Markdown을 제거하여 소리 내어 읽지 않도록 합니다."
+      },
+      "pitch": {
+        "name": "pitch",
+        "tooltip": "반음 단위의 피치 이동입니다."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      },
+      "speed": {
+        "name": "speed"
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "최대 10,000자입니다. [excited], [whispering], [laughs], [sighs] 등의 오디오 태그는 해당 위치부터 발화 방식을 변경하며, 대괄호 안의 내용은 절대 발화되지 않습니다."
+      },
+      "voice": {
+        "name": "voice",
+        "tooltip": "모든 음성은 모든 언어를 말할 수 있습니다."
+      },
+      "volume": {
+        "name": "volume"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "자막",
+        "tooltip": "SRT이며, 문장당 하나의 큐입니다. 자막을 지원하지 않는 언어와 ByteDance가 긴 텍스트의 일부에 대해서만 타이밍을 반환하는 경우에는 비어 있습니다."
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "이미지를 인코딩하고 메시를 첫 번째 Direct3D-V3 단계의 희소 구조로 복셀화합니다. 단계는 512, 1024, 1536이며 각각 자체 모델을 사용합니다. 캐스케이드는 어느 단계에서든 시작할 수 있고, Direct3D-V3 Upsample Stage가 이후 단계를 설정합니다.",
+    "display_name": "Direct3D-V3 컨디셔닝",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "캐릭터의 뒷모습을 정면으로 본 이미지로, 앞면 이미지와 동일한 크기와 높이로 구도를 맞추고 조명을 적용합니다. 각 단계에서는 추가 뷰 각각에서 메시도 예측하며, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "후면 이미지의 전경 mask입니다."
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+."
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "메시와 정렬된 정면 이미지입니다. 클레이 렌더 또는 노멀 맵 이미지는 표면 세부 묘사를 가장 잘 제공하며, 컬러 사진에만 그려진 세부 사항은 대부분 손실됩니다."
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "Remove Background 등에서 얻은 전경 mask입니다. 없으면 전체 이미지가 피사체로 처리됩니다."
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "정면에서 직각으로 본 캐릭터의 왼쪽 면으로, 정면 이미지와 같은 구도(동일한 크기와 높이) 및 조명을 사용해야 합니다. 각 단계에서는 추가 뷰마다 메시도 예측하고, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "왼쪽 이미지의 전경 mask입니다."
+      },
+      "mesh": {
+        "name": "mesh",
+        "tooltip": "정면 이미지 방향에 맞춘 거친 메시입니다."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "이 단계의 SDF 그리드입니다. 동일한 해상도의 모델을 사용하세요. 이미지는 이후 단계용으로도 인코딩됩니다."
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "캐릭터의 오른쪽 모습을 정면으로 본 이미지로, 앞면 이미지와 동일한 크기와 높이로 구도를 맞추고 조명을 적용합니다. 각 단계에서는 추가 뷰 각각에서 메시도 예측하며, 표면이 해당 뷰를 향하는 부분에 이를 혼합합니다."
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "오른쪽 이미지의 전경 mask입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "포지티브",
+        "tooltip": null
+      },
+      "1": {
+        "name": "네거티브",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "입력 메시의 프레임에서 샘플링된 SDF의 표면(Surface Nets)을 추출합니다.",
+    "display_name": "Direct3D-V3 디코드",
+    "inputs": {
+      "samples": {
+        "name": "샘플"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "메시",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "이전 단계에서 샘플링된 latent를 바탕으로 캐스케이드의 다음 단계를 설정합니다. 이를 디코드하고 첫 번째 단계의 이미지 특징과 함께 더 높은 해상도로 복셀화합니다.",
+    "display_name": "Direct3D-V3 업샘플 단계",
+    "inputs": {
+      "positive": {
+        "name": "포지티브",
+        "tooltip": "이전 단계의 포지티브입니다."
+      },
+      "resolution": {
+        "name": "해상도",
+        "tooltip": "이 단계의 SDF 그리드입니다. 동일한 해상도의 모델을 사용하세요."
+      },
+      "samples": {
+        "name": "샘플",
+        "tooltip": "이전 단계에서 샘플링된 latent입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "포지티브",
+        "tooltip": null
+      },
+      "1": {
+        "name": "네거티브",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "노이즈 비활성화",
     "outputs": {
@@ -8136,6 +8293,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "Gemini Nano Banana 3로 이미지를 생성하거나 편집합니다.",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "배경",
+        "tooltip": "'transparent'는 알파 채널이 있는 이미지를 반환합니다. 'auto'는 모델이 결정하도록 합니다."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "images": {
+        "name": "이미지",
+        "tooltip": "선택적 참조 이미지이며, 최대 14개까지 가능합니다."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "생성할 이미지 또는 적용할 편집 내용을 설명하는 텍스트 프롬프트입니다."
+      },
+      "resolution": {
+        "name": "해상도",
+        "tooltip": "출력 크기입니다. 'custom'은 정확한 픽셀 크기를 설정합니다. 총 너비 × 높이는 최대 2048 × 2048픽셀이며, 종횡비는 최대 8:1입니다."
+      },
+      "resolution_aspect_ratio": {
+        "name": "가로세로 비율"
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "모델은 시드를 무시합니다. 동일한 입력으로 노드를 다시 실행하려면 변경하세요."
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "AI의 동작을 지시하는 기본 지침입니다."
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "이미지",
+        "tooltip": "크기가 같은 이미지는 하나의 배치로 출력됩니다. 크기가 다르면 각 이미지가 별도로 출력되며, 다음 노드는 이미지마다 한 번씩 실행됩니다."
+      },
+      "1": {
+        "name": "텍스트",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "Gemini Nano Banana 3을 사용하여 디자인을 편집 가능한 레이어 SVG로 변환하거나 편집하거나, 프롬프트로 새 SVG를 만듭니다.",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "images": {
+        "name": "이미지",
+        "tooltip": "변환할 선택적 디자인 또는 참조 이미지이며, 최대 14개까지 가능합니다."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "만들 SVG 또는 입력 디자인에 적용할 변환 및 편집 내용을 설명합니다."
+      },
+      "resolution": {
+        "name": "해상도",
+        "tooltip": "확대하거나 인쇄할 때 SVG에 포함된 사진의 선명도입니다. 일반 크기에서는 둘 다 동일하게 보입니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "모델은 시드를 무시합니다. 같은 입력으로 노드를 다시 실행하려면 변경하세요."
+      },
+      "system_prompt": {
+        "name": "시스템 프롬프트",
+        "tooltip": "AI의 동작을 규정하는 기본 지침입니다."
+      },
+      "thinking_level": {
+        "name": "사고 수준",
+        "tooltip": "수준이 높을수록 벡터 세부 사항이 더 추가되지만 시간과 비용이 더 듭니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "SVG",
+        "tooltip": null
+      },
+      "1": {
+        "name": "이미지",
+        "tooltip": "최종 디자인을 Google에서 자체 렌더링한 결과입니다."
+      }
+    }
+  },
   "GeminiNode": {
     "description": "Google의 Gemini AI 모델로 텍스트 응답을 생성합니다. 더 관련성 있고 의미 있는 응답을 생성하기 위해 컨텍스트로 여러 유형의 입력(텍스트, 이미지, 오디오, 비디오)을 제공할 수 있습니다.",
     "display_name": "Google Gemini",
@@ -10351,20 +10603,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "프롬프트를 Ideogram 4.6이 읽는 JSON 캡션으로 확장하며, magic prompt LoRA가 학습된 방식으로 프롬프트를 적용합니다. 참조 이미지가 있으면 편집 지시 캡션을 작성합니다.",
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "magic prompt LoRA가 적용된 Qwen3-VL-8B입니다. LoRA 없이 텍스트 인코더로 캡션을 인코딩하세요."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "height": {
+        "name": "높이"
+      },
+      "images": {
+        "name": "이미지",
+        "tooltip": "참조 이미지입니다. 첫 번째 이미지는 편집할 이미지입니다. ReferenceLatent 체인과 동일한 순서입니다."
+      },
+      "max_length": {
+        "name": "최대 길이"
+      },
+      "prompt": {
+        "name": "프롬프트"
+      },
+      "seed": {
+        "name": "시드"
+      },
+      "temperature": {
+        "name": "온도",
+        "tooltip": "0은 탐욕적 디코딩입니다. 기본값은 LoRA의 샘플링 설정입니다."
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "너비",
+        "tooltip": "출력 크기입니다. 참조 이미지가 없을 때만 가로세로 비율이 사용됩니다. 너비와 높이를 지정하지 않으면 magic prompt가 구도를 직접 선택하므로 출력 크기를 변경해도 다시 실행되지 않습니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "캡션",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "반복 편집 시 픽셀이 변질되지 않도록, 편집으로 변경되지 않은 픽셀을 참조 이미지에서 복원합니다. 미세한 리스타일처럼 전체 이미지를 아주 조금만 변경하는 편집은 일부 되돌려질 수 있습니다. 참조 크기의 각 치수를 32의 배수로 내림한 크기로 생성된 이미지는 먼저 참조 크기로 다시 조정되며, 그 외 크기의 이미지는 변경 없이 통과합니다.",
+    "display_name": "Ideogram 4.6 Snapback",
+    "inputs": {
+      "blur": {
+        "name": "blur",
+        "tooltip": "임계값 적용 전 차이에 대한 가우시안 시그마입니다."
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "블러 처리 후 픽셀이 변경된 것으로 간주되는 평균 RGB 차이(0~255)입니다."
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "변경된 영역에서 참조 이미지로 블렌딩되는 너비(픽셀 단위)입니다."
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "디코딩된 편집입니다."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "항상 편집된 픽셀을 유지하는 영역입니다."
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "편집 중인 이미지(첫 번째 참조)입니다."
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "변경된 영역 바로 바깥의 참조 이미지와 일치하도록 편집 이미지의 색상을 이동합니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 스케줄러",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "스케줄 평균의 해상도 이동: mu + alpha * log(pixels / 512^2). Ideogram 4에는 0.5, Ideogram 4.6에는 0.25입니다."
+      },
       "height": {
         "name": "height"
       },
       "mu": {
-        "name": "mu"
+        "name": "mu",
+        "tooltip": "Ideogram 4에는 0.0, Ideogram 4.6에는 1.25입니다."
       },
       "std": {
-        "name": "std"
+        "name": "std",
+        "tooltip": "Ideogram 4에는 1.75, Ideogram 4.6에는 2.25입니다."
       },
       "steps": {
-        "name": "steps"
+        "name": "steps",
+        "tooltip": "Ideogram 4에는 20, Ideogram 4.6에는 12입니다."
       },
       "width": {
         "name": "width"

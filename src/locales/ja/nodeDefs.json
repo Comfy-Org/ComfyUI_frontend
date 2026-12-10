@@ -843,7 +843,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "各クエリブロックが選択したブロックに加えてアテンションを実行する、高スコアの追加トークン数。値を大きくするとデンス処理に近づき、アテンション時間が増加します。256 を推奨し、0 で無効化します。VSA では無視されます。"
+        "tooltip": "各 query ブロックが、選択したブロックに加えてアテンションを向ける高スコアの追加トークン数。多くするほど密なアテンションに近づき、アテンション計算時間も増えます。推奨値は 256、0 で無効化します。sol-attn と sla で使用され、spark-attn と vsa では無視されます。"
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +855,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "完全なトークンレベルのアテンションに使用するキーブロックを選択する方法。sol-attn: Sparsifying Online Attention は、各アテンションヘッドとクエリブロックに学習不要の適応閾値を使用します。sla: Sparse-Linear Attention は、スコアが最も高いキーブロックの一定割合を維持します。このパターンで学習されたモデルの重みとのみ使用してください。vsa: Video Sparse Attention (FastVideo) は、3D ビデオキューブタイルと学習済みの粗いアテンション分岐を使用します。FastH3 モデルの重みが必要です。"
+        "tooltip": "完全なトークンレベルのアテンションに使用する key ブロックの選択方法。spark-attn: Spark-Attn（arXiv:2611.24256）は学習不要で、各ヘッドのトークンを再グループ化して各ブロックに類似した key を保持し、固定割合の key ブロックを正確に維持しつつ、残りを query 行ごとに要約します。sol-attn: Sparsifying Online Attention は、各アテンションヘッドおよび query ブロックに学習不要の適応的しきい値を使用します。sla: Sparse-Linear Attention は、スコアが最も高い key ブロックの固定割合を維持します。このパターンで学習されたモデルの重みでのみ使用してください。vsa: Video Sparse Attention（FastVideo）は 3D 動画タイル化と学習済みの粗いアテンション分岐を使用します。FastH3 など、VSA で学習されたモデルの重みが必要です。"
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "MiniMax-H3 専用。exact_kv: 各クエリがパックされたテキスト/音声/参照行に対して正確にアテンションを実行します（コスト約 3%）。exact_kv_and_rows: さらにターゲット音声のクエリ行をデンス処理します（生成された音声を維持）。"
+        "tooltip": "MiniMax-H3 専用。exact_kv: すべての query が、パックされたテキスト／音声／参照行に対して正確にアテンションを行います（コストは約 3%）。exact_kv_and_rows: これに加えて target-audio の query 行を密に実行します（生成済み音声をそのまま維持）。spark-attn では、すべての conditioning 行が対象です。text_and_audio: テキストと音声についてのみ exact_kv_and_rows と同様に処理します。参照画像／動画およびガイドフレームは target video とともにスパース処理されます（大きな参照でより高速）。off: すべてスパース処理します。"
       },
       "start_percent": {
         "name": "start_percent",
@@ -2563,6 +2563,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "ByteDance Seed TTS 3.0でテキストを音声に変換します。119の言語と方言を話す538種類の音声に対応し、テキスト内の [laughs] や [whispering] などの音声タグで話し方を指定できます。音声と SRT 字幕を返します。",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "language": {
+        "name": "language",
+        "tooltip": "アクセントまたは方言を設定します。テキストは翻訳されません。auto はテキストから自動検出します。"
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "# や ** などの Markdown を削除し、読み上げないようにします。"
+      },
+      "pitch": {
+        "name": "pitch",
+        "tooltip": "半音単位のピッチシフト。"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed はノードを再実行するかどうかを制御します。seed にかかわらず、結果は非決定的です。"
+      },
+      "speed": {
+        "name": "speed"
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "最大 10,000 文字。[excited]、[whispering]、[laughs]、[sighs] などの音声タグは、出現位置以降の話し方を変更します。角括弧内の内容は読み上げられません。"
+      },
+      "voice": {
+        "name": "voice",
+        "tooltip": "すべての音声で、すべての言語を話せます。"
+      },
+      "volume": {
+        "name": "volume"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "字幕",
+        "tooltip": "SRT。1文につき1キューです。字幕のない言語の場合、および ByteDance が長いテキストの一部に対してのみタイミングを返す場合は空になります。"
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "画像をエンコードし、メッシュを Direct3D-V3 の第1ステージのスパース構造へボクセル化します。ステージは 512、1024、1536 で、それぞれに専用モデルがあります。カスケードはどのステージからでも開始でき、Direct3D-V3 Upsample Stage が後続ステージを設定します。",
+    "display_name": "Direct3D-V3 コンディショニング",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "キャラクターの背面を正対して見た画像です。正面画像と同じスケールおよび高さでフレーミングされ、同様に照明されます。各ステップでは、追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "背面画像の前景mask。"
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+。"
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "メッシュに位置合わせされた正面画像。クレイレンダーまたは法線マップ画像では表面のディテールを最も多く得られます。カラー写真にのみ描かれたディテールは、ほとんど失われます。"
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "前景 mask。例: Remove Background から取得します。指定しない場合、画像全体が被写体になります。"
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "キャラクターの左側面を真横から見た画像。正面画像と同じようにフレーミングし（同じスケールと高さ）、照明も合わせます。各ステップでは追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "左側画像の前景 mask。"
+      },
+      "mesh": {
+        "name": "mesh",
+        "tooltip": "正面画像の向きに合わせた粗いメッシュ。"
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "このステージの SDF グリッド。同じ解像度のモデルを使用してください。画像は後続ステージ用にもエンコードされます。"
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "キャラクターの右側面を正対して見た画像です。正面画像と同じスケールおよび高さでフレーミングされ、同様に照明されます。各ステップでは、追加ビューごとにメッシュも予測し、表面がそのビューを向いている箇所でブレンドします。"
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "右側面画像の前景mask。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "入力メッシュのフレーム内で、サンプリングされたSDFの表面（Surface Nets）を抽出します。",
+    "display_name": "Direct3D-V3 デコード",
+    "inputs": {
+      "samples": {
+        "name": "samples"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "前ステージでサンプリングされたlatentから、カスケードの次ステージをセットアップします。これをデコードして高解像度でボクセル化し、第1ステージの画像特徴を使用します。",
+    "display_name": "Direct3D-V3 アップサンプルステージ",
+    "inputs": {
+      "positive": {
+        "name": "positive",
+        "tooltip": "前ステージのpositive。"
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "このステージのSDFグリッドです。同じ解像度のモデルを使用してください。"
+      },
+      "samples": {
+        "name": "samples",
+        "tooltip": "前ステージでサンプリングされたlatent。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "ノイズを無効にする",
     "outputs": {
@@ -8136,6 +8293,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "Gemini Nano Banana 3で画像を生成または編集します。",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "background",
+        "tooltip": "'transparent'はアルファチャンネル付きの画像を返します。'auto'ではモデルが決定します。"
+      },
+      "control_after_generate": {
+        "name": "生成後に制御"
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "任意の参照画像。最大14枚。"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "生成する画像または適用する編集内容を説明するテキストプロンプト。"
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "出力サイズ。'custom'では正確なピクセル数を設定します。幅 × 高さは合計で最大2048 × 2048ピクセル、アスペクト比は最大8:1です。"
+      },
+      "resolution_aspect_ratio": {
+        "name": "アスペクト比"
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "モデルはseedを無視します。同じ入力でノードを再度実行するには変更してください。"
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "AIの動作を規定する基本指示。"
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "画像",
+        "tooltip": "同じサイズの画像は1つのバッチとして出力されます。サイズが異なる場合、各画像は個別に出力され、後続のノードは画像ごとに1回実行されます。"
+      },
+      "1": {
+        "name": "テキスト",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "Gemini Nano Banana 3を使用して、デザインを編集可能なレイヤー付きSVGに変換したり、編集したり、プロンプトから新規作成したりします。",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "images": {
+        "name": "画像",
+        "tooltip": "変換するデザインまたは参照画像（任意、最大14枚）。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "作成するSVG、または入力デザインに適用する変換と編集を説明します。"
+      },
+      "resolution": {
+        "name": "解像度",
+        "tooltip": "SVGに埋め込まれた写真を拡大または印刷した際の鮮明さです。通常サイズではどちらも同じに見えます。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "モデルはシードを無視します。同じ入力でノードを再実行するには変更してください。"
+      },
+      "system_prompt": {
+        "name": "システムプロンプト",
+        "tooltip": "AIの動作を規定する基本的な指示です。"
+      },
+      "thinking_level": {
+        "name": "思考レベル",
+        "tooltip": "レベルを上げるとベクターのディテールが増えますが、時間とコストも増加します。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "SVG",
+        "tooltip": null
+      },
+      "1": {
+        "name": "画像",
+        "tooltip": "最終デザインをGoogleが独自にレンダリングしたものです。"
+      }
+    }
+  },
   "GeminiNode": {
     "description": "GoogleのGemini AIモデルでテキスト応答を生成します。テキスト、画像、音声、動画など複数の種類の入力をコンテキストとして提供し、より関連性の高い意味のある応答を生成できます。",
     "display_name": "Google Gemini",
@@ -10351,20 +10603,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "プロンプトを、magic prompt LoRAの学習時と同じ方法で促した、Ideogram 4.6が読み取るJSONキャプションに拡張します。参照画像がある場合は、編集指示のキャプションを書き出します。",
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "magic prompt LoRAを適用したQwen3-VL-8Bです。LoRAを適用せずにテキストエンコーダーでキャプションをエンコードしてください。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "height": {
+        "name": "高さ"
+      },
+      "images": {
+        "name": "画像",
+        "tooltip": "参照画像です。最初の画像が編集対象です。ReferenceLatentチェーンと同じ順序です。"
+      },
+      "max_length": {
+        "name": "最大長"
+      },
+      "prompt": {
+        "name": "プロンプト"
+      },
+      "seed": {
+        "name": "シード"
+      },
+      "temperature": {
+        "name": "温度",
+        "tooltip": "0は貪欲デコーディングです。デフォルト値はLoRAのサンプリング設定です。"
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "幅",
+        "tooltip": "出力サイズです。使用されるのはアスペクト比のみで、参照画像がない場合に限られます。幅と高さを指定しない場合、magic promptがフレーミングを自動で選ぶため、出力サイズを変更しても再実行されません。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "キャプション",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "編集で変更されなかったピクセルを参照画像から復元し、繰り返し編集してもずれないようにします。微妙なスタイル変更のように画像全体をわずかにしか変更しない編集は、一部が元に戻される場合があります。参照画像のサイズを32の倍数に切り捨てたサイズで生成された画像は、まず参照画像のサイズに戻してリサイズされます。それ以外のサイズの画像は変更されずに通過します。",
+    "display_name": "Ideogram 4.6 Snapback",
+    "inputs": {
+      "blur": {
+        "name": "blur",
+        "tooltip": "しきい値処理前の差分に適用するガウシアンシグマ。"
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "ぼかし後に、ピクセルが変更されたと見なされる平均RGB差（0～255）。"
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "変更領域から参照画像へのブレンド幅（ピクセル単位）。"
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "デコードされた編集結果。"
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "常に編集後のピクセルを保持する領域。"
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "編集対象の画像（最初の参照画像）。"
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "変更領域のすぐ外側で参照画像に合うよう、編集結果の色をシフトします。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 スケジューラー",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "スケジュール平均の解像度シフト: mu + alpha * log(pixels / 512^2)。Ideogram 4 では0.5、Ideogram 4.6 では0.25。"
+      },
       "height": {
         "name": "高さ"
       },
       "mu": {
-        "name": "μ"
+        "name": "μ",
+        "tooltip": "Ideogram 4 では0.0、Ideogram 4.6 では1.25。"
       },
       "std": {
-        "name": "σ"
+        "name": "σ",
+        "tooltip": "Ideogram 4 では1.75、Ideogram 4.6 では2.25。"
       },
       "steps": {
-        "name": "ステップ数"
+        "name": "ステップ数",
+        "tooltip": "Ideogram 4 では20、Ideogram 4.6 では12。"
       },
       "width": {
         "name": "幅"

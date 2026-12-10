@@ -843,7 +843,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "توکن‌های دارای امتیاز بالاتر اضافی که هر بلوک پرس‌وجو، علاوه بر بلوک‌های انتخاب‌شده‌اش، به آن‌ها توجه می‌کند. برای زمان محاسبهٔ توجه بیشتر به حالت متراکم نزدیک‌تر است؛ ۲۵۶ توصیه می‌شود و ۰ آن را غیرفعال می‌کند. برای VSA نادیده گرفته می‌شود."
+        "tooltip": "توکن‌های اضافی با بالاترین امتیاز که هر بلوک query، علاوه بر بلوک‌های انتخاب‌شده‌اش، به آن‌ها توجه می‌کند. برای زمان توجه بیشتر به حالت متراکم نزدیک‌تر است؛ ۲۵۶ توصیه می‌شود، ۰ غیرفعال می‌کند. توسط sol-attn و sla استفاده می‌شود؛ توسط spark-attn و vsa نادیده گرفته می‌شود."
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +855,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "روش مورد استفاده برای انتخاب بلوک‌های کلیدی جهت توجه کامل در سطح توکن. sol-attn: تنک‌سازی توجه برخط، برای هر سرِ توجه و بلوک پرس‌وجو از یک آستانهٔ تطبیقی بدون نیاز به آموزش استفاده می‌کند. sla: توجه تنک-خطی، درصد ثابتی از بلوک‌های کلیدی با بالاترین امتیاز را نگه می‌دارد؛ فقط با وزن‌های مدلی استفاده کنید که برای این الگو آموزش دیده‌اند. vsa: توجه تنک ویدئویی (FastVideo)، از کاشی‌بندی مکعب ویدئویی 3D و یک شاخهٔ توجه درشتِ یادگرفته‌شده استفاده می‌کند؛ به وزن‌های مدل FastH3 نیاز دارد."
+        "tooltip": "روشی برای انتخاب بلوک‌های کلید جهت توجه کامل در سطح توکن. spark-attn: ‏Spark-Attn (arXiv:2611.24256) بدون نیاز به آموزش است؛ توکن‌های هر head را بازگروه‌بندی می‌کند تا هر بلوک شامل کلیدهای مشابه باشد، درصد ثابتی از بلوک‌های کلید را دقیقاً نگه می‌دارد و بقیه را برای هر ردیف query خلاصه می‌کند. sol-attn: ‏Sparsifying Online Attention برای هر head توجه و بلوک query از یک آستانهٔ تطبیقی بدون نیاز به آموزش استفاده می‌کند. sla: ‏Sparse-Linear Attention درصد ثابتی از بلوک‌های کلید با بالاترین امتیاز را نگه می‌دارد؛ فقط با وزن‌های مدلی استفاده کنید که برای این الگو آموزش دیده‌اند. vsa: ‏Video Sparse Attention (FastVideo) از کاشی‌بندی ویدئویی سه‌بعدی و یک شاخهٔ توجه درشتِ آموزش‌دیده استفاده می‌کند؛ به وزن‌های مدلی نیاز دارد که با VSA آموزش دیده‌اند، مانند FastH3."
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "فقط MiniMax-H3. exact_kv: هر پرس‌وجو دقیقاً به ردیف‌های فشردهٔ متن/صدا/مرجع توجه می‌کند (حدود ۳٪ هزینه). exact_kv_and_rows: افزون بر آن، ردیف‌های پرس‌وجوی صدای هدف را به‌صورت متراکم اجرا می‌کند (صدای تولیدشده را دست‌نخورده نگه می‌دارد)."
+        "tooltip": "فقط MiniMax-H3. ‏exact_kv: هر query دقیقاً به ردیف‌های فشردهٔ متن/صدا/مرجع توجه می‌کند (هزینهٔ ~۳٪). ‏exact_kv_and_rows: علاوه بر این، ردیف‌های query صدای هدف را به‌صورت متراکم اجرا می‌کند (صدای تولیدشده را دست‌نخورده نگه می‌دارد)؛ با spark-attn، هر ردیف conditioning. ‏text_and_audio: مشابه exact_kv_and_rows فقط برای متن و صدا؛ تصاویر/ویدئوهای مرجع و فریم‌های راهنما همراه با ویدئوی هدف sparse می‌شوند (با مراجع بزرگ سریع‌تر است). ‏off: همه‌چیز sparse."
       },
       "start_percent": {
         "name": "start_percent",
@@ -2563,6 +2563,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "تبدیل متن به گفتار با ByteDance Seed TTS 3.0: ‏۵۳۸ صدا که به ۱۱۹ زبان و گویش صحبت می‌کنند، با تگ‌های صوتی مانند [laughs] یا [whispering] در متن برای هدایت نحوهٔ بیان. صدا و زیرنویس‌های SRT را برمی‌گرداند.",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "language": {
+        "name": "language",
+        "tooltip": "لهجه یا گویش را تنظیم می‌کند؛ متن را ترجمه نمی‌کند. auto آن را از متن تشخیص می‌دهد."
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "Markdownهایی مانند # و ** را حذف می‌کند تا با صدای بلند خوانده نشوند."
+      },
+      "pitch": {
+        "name": "pitch",
+        "tooltip": "تغییر pitch بر حسب نیم‌پرده."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed مشخص می‌کند که node باید دوباره اجرا شود یا نه؛ نتایج صرف‌نظر از seed غیرقطعی هستند."
+      },
+      "speed": {
+        "name": "speed"
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "تا ۱۰٬۰۰۰ نویسه. تگ‌های صوتی مانند [excited]، [whispering]، [laughs] یا [sighs] نحوهٔ بیان را از محل ظاهرشدنشان تغییر می‌دهند؛ هر چیزی در کروشه هرگز خوانده نمی‌شود."
+      },
+      "voice": {
+        "name": "voice",
+        "tooltip": "هر صدا می‌تواند به هر زبانی صحبت کند."
+      },
+      "volume": {
+        "name": "volume"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "زیرنویس‌ها",
+        "tooltip": "SRT، یک cue برای هر جمله. برای زبان‌های بدون زیرنویس و هنگامی که ByteDance فقط برای بخشی از یک متن بلند زمان‌بندی برمی‌گرداند، خالی است."
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "تصاویر را کدگذاری می‌کند و mesh را به ساختار sparse مرحلهٔ نخست Direct3D-V3 تبدیل به voxel می‌کند. مراحل ۵۱۲، ۱۰۲۴ و ۱۵۳۶ هستند که هرکدام مدل خود را دارند؛ cascade می‌تواند از هرکدام شروع شود و Direct3D-V3 Upsample Stage مراحل بعدی را تنظیم می‌کند.",
+    "display_name": "شرطی‌سازی Direct3D-V3",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "نمای پشتی شخصیت، کاملاً روبه‌رو، با کادربندی (همان مقیاس و ارتفاع) و نورپردازی مشابه تصویر جلو. در هر گام، مش از هر نمای اضافی نیز پیش‌بینی می‌شود و در جایی که سطح رو به آن نما باشد، با آن ترکیب می‌شود."
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "mask پیش‌زمینهٔ تصویر پشت."
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+."
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "تصویر روبه‌رو، هم‌راستا با mesh. رندرهای گِلی یا تصاویر normal-map بیشترین جزئیات سطح را ارائه می‌دهند؛ جزئیاتی که فقط در یک عکس رنگی نقاشی شده‌اند، عمدتاً از دست می‌روند."
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "mask پیش‌زمینه، مثلاً از Remove Background. بدون آن، کل تصویر سوژه محسوب می‌شود."
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "سمت چپ کاراکتر، از روبه‌رو دیده‌شده، کادربندی‌شده (با همان مقیاس و ارتفاع) و با نورپردازی مشابه تصویر روبه‌رو. هر گام همچنین mesh را از هر نمای اضافی پیش‌بینی می‌کند و آن را در جایی که سطح رو به آن نماست ترکیب می‌کند."
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "mask پیش‌زمینهٔ تصویر چپ."
+      },
+      "mesh": {
+        "name": "mesh",
+        "tooltip": "mesh درشت در جهت‌گیری تصویر روبه‌رو."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "شبکهٔ SDF این مرحله؛ از مدل با همان resolution استفاده کنید. تصاویر همچنین برای مراحل بعدی کدگذاری می‌شوند."
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "نمای راست شخصیت، کاملاً روبه‌رو، با کادربندی (همان مقیاس و ارتفاع) و نورپردازی مشابه تصویر جلو. در هر گام، مش از هر نمای اضافی نیز پیش‌بینی می‌شود و در جایی که سطح رو به آن نما باشد، با آن ترکیب می‌شود."
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "mask پیش‌زمینهٔ تصویر راست."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "سطح SDF نمونه‌برداری‌شده را (Surface Nets) در چارچوب مش ورودی استخراج می‌کند.",
+    "display_name": "رمزگشایی Direct3D-V3",
+    "inputs": {
+      "samples": {
+        "name": "samples"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "مرحلهٔ بعدی cascade را از latent نمونه‌برداری‌شدهٔ مرحلهٔ قبل آماده می‌کند: آن را رمزگشایی و با رزولوشن بالاتر voxelize می‌کند، همراه با ویژگی‌های تصویر مرحلهٔ اول.",
+    "display_name": "مرحلهٔ upsample ‏Direct3D-V3",
+    "inputs": {
+      "positive": {
+        "name": "positive",
+        "tooltip": "positive مرحلهٔ قبل."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "شبکهٔ SDF این مرحله؛ از مدل با همان رزولوشن استفاده کنید."
+      },
+      "samples": {
+        "name": "samples",
+        "tooltip": "latent نمونه‌برداری‌شدهٔ مرحلهٔ قبل."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "غیرفعال‌سازی نویز",
     "outputs": {
@@ -8136,6 +8293,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "با Gemini Nano Banana 3 تصویر تولید یا ویرایش کنید.",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "background",
+        "tooltip": "'transparent' تصاویری با کانال آلفا برمی‌گرداند. 'auto' اجازه می‌دهد مدل تصمیم بگیرد."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "تصاویر مرجع اختیاری، حداکثر تا ۱۴ تصویر."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "prompt متنی که تصویرِ تولیدشونده یا ویرایش‌های اعمال‌شونده را توصیف می‌کند."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "اندازهٔ خروجی. 'custom' پیکسل‌های دقیق را تعیین می‌کند: عرض × ارتفاع، در مجموع حداکثر ۲۰۴۸ × ۲۰۴۸ پیکسل، با نسبت ابعاد حداکثر 8:1."
+      },
+      "resolution_aspect_ratio": {
+        "name": "نسبت ابعاد"
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "مدل seed را نادیده می‌گیرد. برای اجرای دوبارهٔ node با همان ورودی‌ها، آن را تغییر دهید."
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "دستورالعمل‌های بنیادینی که رفتار یک AI را تعیین می‌کنند."
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "تصاویر",
+        "tooltip": "تصاویر هم‌اندازه به‌صورت یک batch خروجی می‌شوند. اگر اندازه‌ها متفاوت باشند، هر تصویر جداگانه خروجی می‌شود و nodeهای بعدی برای هر تصویر یک‌بار اجرا می‌شوند."
+      },
+      "1": {
+        "name": "متن",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "یک طراحی را به SVG لایه‌لایه و قابل‌ویرایش تبدیل کنید، آن را ویرایش کنید، یا با Gemini Nano Banana 3 از یک prompt مورد جدیدی بسازید.",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "images": {
+        "name": "تصاویر",
+        "tooltip": "طراحی‌های اختیاری برای تبدیل یا تصاویر مرجع، تا ۱۴ مورد."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "SVG موردنظر برای ایجاد، یا تبدیل و ویرایش‌هایی را که باید روی طراحی ورودی اعمال شوند، توضیح دهید."
+      },
+      "resolution": {
+        "name": "وضوح",
+        "tooltip": "وضوح عکس‌های جاسازی‌شده در SVG هنگام بزرگ‌نمایی یا چاپ. در اندازهٔ معمول، هر دو یکسان به نظر می‌رسند."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "مدل seed را نادیده می‌گیرد. آن را تغییر دهید تا node با همان ورودی‌ها دوباره اجرا شود."
+      },
+      "system_prompt": {
+        "name": "prompt سیستم",
+        "tooltip": "دستورالعمل‌های بنیادینی که رفتار یک AI را تعیین می‌کنند."
+      },
+      "thinking_level": {
+        "name": "سطح تفکر",
+        "tooltip": "سطوح بالاتر جزئیات vector بیشتری می‌افزایند، اما زمان بیشتری می‌گیرند و هزینهٔ بیشتری دارند."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "تصویر",
+        "tooltip": "رندر خود Google از طراحی نهایی."
+      }
+    }
+  },
   "GeminiNode": {
     "description": "تولید پاسخ متنی با مدل هوش مصنوعی Gemini گوگل. می‌توانید انواع مختلفی از ورودی‌ها (متن، تصویر، صوت، ویدئو) را به عنوان زمینه برای تولید پاسخ‌های مرتبط‌تر و معنادارتر ارائه دهید.",
     "display_name": "Google Gemini",
@@ -10351,20 +10603,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "یک prompt را به caption ‏JSON که Ideogram 4.6 می‌خواند بسط می‌دهد؛ با روشی که LoRA مربوط به magic prompt با آن آموزش دیده است. با تصاویر مرجع، یک caption دستورالعمل ویرایش می‌نویسد.",
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "Qwen3-VL-8B با اعمال LoRA مربوط به magic prompt. caption را با text encoder و بدون LoRA encode کنید."
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "height": {
+        "name": "ارتفاع"
+      },
+      "images": {
+        "name": "تصاویر",
+        "tooltip": "تصاویر مرجع؛ نخستین تصویر، تصویری است که ویرایش می‌شود. ترتیب همانند زنجیرهٔ ReferenceLatent است."
+      },
+      "max_length": {
+        "name": "حداکثر طول"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "seed"
+      },
+      "temperature": {
+        "name": "دما",
+        "tooltip": "۰ به معنی decoding حریصانه است. مقادیر پیش‌فرض، تنظیمات نمونه‌گیری LoRA هستند."
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "عرض",
+        "tooltip": "اندازهٔ خروجی؛ فقط نسبت ابعاد آن استفاده می‌شود و آن هم فقط بدون تصاویر مرجع. بدون عرض و ارتفاع، magic prompt خودش کادربندی را انتخاب می‌کند؛ بنابراین تغییر اندازهٔ خروجی آن را دوباره اجرا نمی‌کند."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "caption",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "پیکسل‌هایی را که یک ویرایش نسبت به مرجع تغییر نداده است بازمی‌گرداند تا در ویرایش‌های مکرر دچار رانش نشوند. ویرایشی که تنها اندکی کل تصویر را تغییر می‌دهد، مانند بازسبک‌سازی ظریف، ممکن است تا حدی بازگردانده شود. تصویری که در اندازهٔ مرجعِ گرد‌شده رو به پایین به مضرب‌های ۳۲ تولید شده باشد، ابتدا دوباره به اندازهٔ مرجع تغییر اندازه داده می‌شود؛ تصاویر با هر اندازهٔ دیگری بدون تغییر عبور می‌کنند.",
+    "display_name": "بازگردانی Ideogram ۴.۶",
+    "inputs": {
+      "blur": {
+        "name": "blur",
+        "tooltip": "سیگمای گاوسیِ اختلاف پیش از اعمال آستانه."
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "اختلاف میانگین RGB (۰–۲۵۵) پس از محوشدن که از آن به بعد یک پیکسل تغییرکرده محسوب می‌شود."
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "عرض بر حسب پیکسلِ ترکیب از نواحی تغییرکرده به مرجع."
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "ویرایش رمزگشایی‌شده."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "ناحیه‌هایی که همواره پیکسل‌های ویرایش‌شده را حفظ می‌کنند."
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "تصویری که در حال ویرایش است (نخستین مرجع)."
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "رنگ‌های ویرایش را جابه‌جا می‌کند تا درست بیرون از نواحی تغییرکرده با مرجع مطابقت داشته باشند."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "زمان‌بندی‌کننده Ideogram 4",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "جابجایی وضوحِ میانگین زمان‌بندی: mu + alpha * log(pixels / 512^2). ۰.۵ برای Ideogram ۴ و ۰.۲۵ برای Ideogram ۴.۶."
+      },
       "height": {
         "name": "ارتفاع"
       },
       "mu": {
-        "name": "میانگین"
+        "name": "میانگین",
+        "tooltip": "۰.۰ برای Ideogram ۴ و ۱.۲۵ برای Ideogram ۴.۶."
       },
       "std": {
-        "name": "انحراف معیار"
+        "name": "انحراف معیار",
+        "tooltip": "۱.۷۵ برای Ideogram ۴ و ۲.۲۵ برای Ideogram ۴.۶."
       },
       "steps": {
-        "name": "گام‌ها"
+        "name": "گام‌ها",
+        "tooltip": "۲۰ برای Ideogram ۴ و ۱۲ برای Ideogram ۴.۶."
       },
       "width": {
         "name": "عرض"

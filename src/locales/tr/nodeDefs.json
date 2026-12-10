@@ -843,7 +843,7 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "Her sorgu bloğunun, seçili bloklarının ötesinde dikkat ettiği en yüksek puanlı ek belirteçler. Daha fazla dikkat süresi için yoğuna daha yakın; 256 önerilir, 0 devre dışı bırakır. VSA için yok sayılır."
+        "tooltip": "Her sorgu bloğunun, seçili bloklarının ötesinde dikkat ettiği ek en yüksek puanlı tokenlar. Daha fazla dikkat süresi için yoğun dikkate yaklaştırın; 256 önerilir, 0 devre dışı bırakır. sol-attn ve sla tarafından kullanılır; spark-attn ve vsa tarafından yok sayılır."
       },
       "min_tokens": {
         "name": "min_tokens",
@@ -855,14 +855,14 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "Tam belirteç düzeyinde dikkat için anahtar blokların seçilmesinde kullanılan yöntem. sol-attn: Sparsifying Online Attention, her dikkat kafası ve sorgu bloğu için eğitim gerektirmeyen uyarlanabilir bir eşik kullanır. sla: Sparse-Linear Attention, en yüksek puanlı anahtar blokların sabit bir yüzdesini korur; yalnızca bu desen için eğitilmiş model ağırlıklarıyla kullanın. vsa: Video Sparse Attention (FastVideo), 3B video küpü döşemesi ve öğrenilmiş kaba dikkat dalı kullanır; FastH3 model ağırlıklarını gerektirir."
+        "tooltip": "Tam token düzeyinde dikkat için anahtar blokları seçmede kullanılan yöntem. spark-attn: Spark-Attn (arXiv:2611.24256) eğitim gerektirmez; her başlığın tokenlarını, her blok benzer anahtarlar içerecek şekilde yeniden gruplar, anahtar blokların sabit bir yüzdesini aynen tutar ve geri kalanını sorgu satırı başına özetler. sol-attn: Sparsifying Online Attention, her dikkat başlığı ve sorgu bloğu için eğitim gerektirmeyen uyarlanabilir bir eşik kullanır. sla: Sparse-Linear Attention, en yüksek puanlı anahtar blokların sabit bir yüzdesini tutar; yalnızca bu düzen için eğitilmiş model ağırlıklarıyla kullanın. vsa: Video Sparse Attention (FastVideo), 3B video döşemesi ve öğrenilmiş kaba dikkat dalı kullanır; FastH3 gibi VSA ile eğitilmiş model ağırlıkları gerektirir."
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "Yalnızca MiniMax-H3. exact_kv: her sorgu, paketlenmiş metin/ses/referans satırlarına tam olarak dikkat eder (~%3 maliyet). exact_kv_and_rows: ek olarak hedef ses sorgu satırlarını yoğun çalıştırır (oluşturulan sesi bozulmadan korur)."
+        "tooltip": "Yalnızca MiniMax-H3. exact_kv: her sorgu, paketlenmiş metin/ses/referans satırlarına tam olarak dikkat eder (~%3 maliyet). exact_kv_and_rows: ek olarak hedef ses sorgu satırlarını yoğun olarak çalıştırır (üretilen sesi bozulmadan korur); spark-attn ile her koşullandırma satırını çalıştırır. text_and_audio: yalnızca metin ve ses için exact_kv_and_rows gibidir; referans görüntüler/videolar ve kılavuz kareler hedef videoyla birlikte seyrekleşir (büyük referanslarda daha hızlı). off: her şey seyrek."
       },
       "start_percent": {
         "name": "start_percent",
@@ -2563,6 +2563,54 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "description": "ByteDance Seed TTS 3.0 ile metni konuşmaya dönüştürün: 119 dil ve lehçeyi konuşan 538 ses ile metindeki [laughs] veya [whispering] gibi ses etiketleriyle sunumu yönlendirebilirsiniz. Sesi ve SRT altyazılarını döndürür.",
+    "display_name": "ByteDance Seed TTS 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "üretim sonrası denetim"
+      },
+      "language": {
+        "name": "dil",
+        "tooltip": "Aksanı veya lehçeyi ayarlar; metni çevirmez. auto, metinden algılar."
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "Sesli okunmaması için # ve ** gibi Markdown işaretlerini kaldırır."
+      },
+      "pitch": {
+        "name": "perde",
+        "tooltip": "Yarım ton cinsinden perde kaydırma."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını belirler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      },
+      "speed": {
+        "name": "hız"
+      },
+      "text": {
+        "name": "metin",
+        "tooltip": "En fazla 10.000 karakter. [excited], [whispering], [laughs] veya [sighs] gibi ses etiketleri, göründükleri yerden itibaren sunumu değiştirir; köşeli parantez içindeki hiçbir şey seslendirilmez."
+      },
+      "voice": {
+        "name": "ses",
+        "tooltip": "Her ses her dili konuşabilir."
+      },
+      "volume": {
+        "name": "ses düzeyi"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "altyazılar",
+        "tooltip": "SRT; cümle başına bir altyazı. Altyazısı olmayan dillerde ve ByteDance uzun bir metnin yalnızca bir bölümü için zamanlamalar döndürdüğünde boştur."
       }
     }
   },
@@ -5428,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "description": "Görüntüleri kodlar ve ağı ilk Direct3D-V3 aşamasının seyrek yapısına vokselize eder. Her biri kendi modeline sahip 512, 1024 ve 1536 aşamaları vardır; basamaklı yapı bunlardan herhangi birinde başlayabilir ve Direct3D-V3 Upsample Stage sonraki aşamaları ayarlar.",
+    "display_name": "Direct3D-V3 Koşullandırma",
+    "inputs": {
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "Karakterin arka tarafı; tam karşıdan görülmüş, ön görüntüyle aynı şekilde kadrajlanmış (aynı ölçek ve yükseklikte) ve aydınlatılmıştır. Her adım ayrıca her ek görünümden mesh'i tahmin eder ve yüzeyin o görünüme baktığı yerlerde bunu harmanlar."
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "Arka görüntünün ön plan mask'i."
+      },
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+."
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "Ağla hizalanmış ön görüntü. Kil renderları veya normal harita görüntüleri en fazla yüzey ayrıntısını sağlar; yalnızca renkli bir fotoğrafa boyanmış ayrıntılar büyük ölçüde kaybolur."
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "Ön plan maskesi; örneğin Remove Background'dan. Maske olmadan görüntünün tamamı konu olarak kabul edilir."
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "Karakterin, doğrudan yandan görülen; kadrajı (aynı ölçek ve yükseklik) ve ışıklandırması ön görüntüyle aynı olan sol tarafı. Her adım ayrıca ağı her ek görünümden tahmin eder ve yüzey o görünüme baktığı yerlerde bunları harmanlar."
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "Sol görüntünün ön plan maskesi."
+      },
+      "mesh": {
+        "name": "ağ",
+        "tooltip": "Ön görüntünün yönelimindeki kaba ağ."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "Bu aşamanın SDF ızgarası; aynı çözünürlükteki modeli kullanın. Görüntüler sonraki aşamalar için de kodlanır."
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "Karakterin sağ tarafı; tam karşıdan görülmüş, ön görüntüyle aynı şekilde kadrajlanmış (aynı ölçek ve yükseklikte) ve aydınlatılmıştır. Her adım ayrıca her ek görünümden mesh'i tahmin eder ve yüzeyin o görünüme baktığı yerlerde bunu harmanlar."
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "Sağ görüntünün ön plan mask'i."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "pozitif",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negatif",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "description": "Örneklenen SDF'nin (Surface Nets) yüzeyini giriş mesh'inin koordinat çerçevesinde çıkarır.",
+    "display_name": "Direct3D-V3 Kod Çözme",
+    "inputs": {
+      "samples": {
+        "name": "örnekler"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "description": "Önceki aşamanın örneklenmiş latent'inden kaskadın sonraki aşamasını kurar: bunu kodunu çözer ve ilk aşamanın görüntü özellikleriyle daha yüksek çözünürlükte vokselize eder.",
+    "display_name": "Direct3D-V3 Üst Örnekleme Aşaması",
+    "inputs": {
+      "positive": {
+        "name": "pozitif",
+        "tooltip": "Önceki aşamanın pozitifi."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "Bu aşamanın SDF ızgarası; aynı çözünürlükteki modeli kullanın."
+      },
+      "samples": {
+        "name": "örnekler",
+        "tooltip": "Önceki aşamanın örneklenmiş latent'i."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "pozitif",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negatif",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "Gürültüyü Devre Dışı Bırak",
     "outputs": {
@@ -8136,6 +8293,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "description": "Gemini Nano Banana 3 ile görüntüler oluşturun veya düzenleyin.",
+    "display_name": "Gemini Nano Banana 3",
+    "inputs": {
+      "background": {
+        "name": "arka plan",
+        "tooltip": "'transparent', alfa kanalı olan görüntüler döndürür. 'auto', karar vermeyi modele bırakır."
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol et"
+      },
+      "images": {
+        "name": "görüntüler",
+        "tooltip": "En fazla 14 isteğe bağlı referans görüntüsü."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "Oluşturulacak görüntüyü veya uygulanacak düzenlemeleri açıklayan metin istemi."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "Çıktı boyutu. 'custom', tam piksel boyutlarını ayarlar: genişlik × yükseklik, toplamda en fazla 2048 × 2048 piksel; en boy oranı en fazla 8:1."
+      },
+      "resolution_aspect_ratio": {
+        "name": "en-boy oranı"
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Model tohumu yok sayar. Düğümü aynı girdilerle yeniden çalıştırmak için değiştirin."
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "Bir yapay zekânın davranışını belirleyen temel talimatlar."
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "görüntüler",
+        "tooltip": "Aynı boyuttaki görüntüler tek bir toplu iş olarak çıkar. Boyutlar farklıysa her görüntü ayrı çıkar ve sonraki düğümler her görüntü için bir kez çalışır."
+      },
+      "1": {
+        "name": "metin",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "description": "Bir tasarımı düzenlenebilir katmanlı bir SVG'ye dönüştürün, düzenleyin veya Gemini Nano Banana 3 ile bir istemden yeni bir tane oluşturun.",
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "images": {
+        "name": "görüntüler",
+        "tooltip": "Dönüştürülecek isteğe bağlı tasarımlar veya referans görüntüleri; en fazla 14 adet."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "Oluşturulacak SVG'yi ya da giriş tasarımına uygulanacak dönüştürme ve düzenlemeleri açıklayın."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "SVG'ye gömülü fotoğrafların yakınlaştırıldığında veya yazdırıldığında keskinliği. Normal boyutta ikisi de aynı görünür."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Model seed'i yok sayar. Düğümü aynı girdilerle yeniden çalıştırmak için değiştirin."
+      },
+      "system_prompt": {
+        "name": "sistem istemi",
+        "tooltip": "Bir yapay zekânın davranışını belirleyen temel talimatlar."
+      },
+      "thinking_level": {
+        "name": "düşünme düzeyi",
+        "tooltip": "Daha yüksek düzeyler daha fazla vektör ayrıntısı ekler ancak daha uzun sürer ve daha pahalıdır."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "görüntü",
+        "tooltip": "Nihai tasarımın Google tarafından oluşturulan render'ı."
+      }
+    }
+  },
   "GeminiNode": {
     "description": "Google'ın Gemini AI modeli ile metin yanıtları oluşturun. Daha alakalı ve anlamlı yanıtlar oluşturmak için bağlam olarak birden fazla girdi türü (metin, görseller, ses, video) sağlayabilirsiniz.",
     "display_name": "Google Gemini",
@@ -10351,20 +10603,115 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "description": "Bir istemi, magic prompt LoRA'nın eğitildiği şekilde istem verilerek Ideogram 4.6'nın okuduğu JSON açıklamasına genişletir. Referans görüntülerle bir düzenleme talimatı açıklaması yazar.",
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "Magic prompt LoRA uygulanmış Qwen3-VL-8B. Açıklamayı LoRA olmadan metin kodlayıcıyla kodlayın."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "height": {
+        "name": "yükseklik"
+      },
+      "images": {
+        "name": "görüntüler",
+        "tooltip": "Referans görüntüleri; ilki düzenlenen görüntüdür. ReferenceLatent zinciriyle aynı sıradadır."
+      },
+      "max_length": {
+        "name": "maksimum uzunluk"
+      },
+      "prompt": {
+        "name": "istem"
+      },
+      "seed": {
+        "name": "seed"
+      },
+      "temperature": {
+        "name": "sıcaklık",
+        "tooltip": "0, açgözlü kod çözmedir. Varsayılanlar LoRA'nın örnekleme ayarlarıdır."
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "genişlik",
+        "tooltip": "Çıktı boyutu; yalnızca en-boy oranı kullanılır ve bu da yalnızca referans görüntüleri olmadığında geçerlidir. Genişlik ve yükseklik olmadan magic prompt kadrajı kendisi seçer; dolayısıyla çıktı boyutunu değiştirmek onu yeniden çalıştırmaz."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "açıklama",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "description": "Bir düzenlemenin değiştirmediği pikselleri referanstan geri yükler; böylece tekrarlanan düzenlemeler boyunca kaymazlar. Hafif bir yeniden biçimlendirme gibi tüm görüntüyü yalnızca biraz değiştiren bir düzenleme kısmen geri alınabilir. Referans boyutunun 32'nin katlarına aşağı yuvarlanmış hâlinde oluşturulan bir görüntü önce yeniden referans boyutuna ölçeklenir; diğer boyutlardaki görüntüler değiştirilmeden geçer.",
+    "display_name": "Ideogram 4.6 Snapback",
+    "inputs": {
+      "blur": {
+        "name": "blur",
+        "tooltip": "Eşik öncesindeki farkın Gaussian sigma değeri."
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "Bulanıklaştırma sonrası, bir pikselin değişmiş sayıldığı ortalama RGB farkı (0-255)."
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "Değiştirilen alanlardan referansa geçişin piksel cinsinden genişliği."
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "Kod çözülmüş düzenleme."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "Düzenlenmiş pikselleri her zaman koruyan alanlar."
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "Düzenlenen görüntü (ilk referans)."
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "Değiştirilen alanların hemen dışındaki referansla eşleşmesi için düzenlemenin renklerini kaydırır."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 Zamanlayıcı",
     "inputs": {
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "Zamanlama ortalamasının çözünürlük kaydırması: mu + alpha * log(pixels / 512^2). Ideogram 4 için 0.5, Ideogram 4.6 için 0.25."
+      },
       "height": {
         "name": "yükseklik"
       },
       "mu": {
-        "name": "mu"
+        "name": "mu",
+        "tooltip": "Ideogram 4 için 0.0, Ideogram 4.6 için 1.25."
       },
       "std": {
-        "name": "std"
+        "name": "std",
+        "tooltip": "Ideogram 4 için 1.75, Ideogram 4.6 için 2.25."
       },
       "steps": {
-        "name": "adımlar"
+        "name": "adımlar",
+        "tooltip": "Ideogram 4 için 20, Ideogram 4.6 için 12."
       },
       "width": {
         "name": "genişlik"
