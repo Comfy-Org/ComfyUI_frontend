@@ -914,16 +914,20 @@ const PACKS: Requirement[] = [
   },
   {
     group: 'efficiency-nodes-comfyui',
-    text: 'KSampler (Efficient) GIF preview',
-    causes: ['NC-11'],
-    ticket: 'FRONT-5118',
-    punted:
-      'preview output is unreachable at upstream HEAD (AnimateDiff Script disabled since 81dc375)',
+    text: "KSampler (Efficient) sampler preview image (with the pack's preview extensions loaded)",
     tests: [
       t(
-        'KSampler (Efficient) preview from an `executed` gifs output sits inside the node and follows a pan'
+        'KSampler (Efficient) sampler preview image sits inside the node, follows a pan and adds no page overlay'
       )
     ]
+  },
+  {
+    group: 'efficiency-nodes-comfyui',
+    text: 'KSampler (Efficient) AnimateDiff GIF preview',
+    causes: ['NC-11'],
+    ticket: 'FRONT-5118',
+    notTested:
+      'Unreachable at the pinned pack: only the AnimateDiff Script sends `gifs`, and that node is disabled upstream (81dc375). Covered by compat/efficiency-nodes-comfyui/upstream.patch and frontend FRONT-5129.'
   },
   {
     group: 'comfyui-inspire-pack',

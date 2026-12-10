@@ -9,6 +9,7 @@ import {
   addPackNode,
   dispatchExecuted,
   expectPackLoaded,
+  inputImage,
   keepMixlabOffNodeDrawHooks,
   legacyWidgetPoint,
   nodeScreenRect,
@@ -17,12 +18,14 @@ import {
   showEmptyGraphAtZoomOne,
   uploadSolidImage
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
-import { contains } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 import {
-  GIF_PREVIEW_NAME,
+  contains,
+  panCanvasBy
+} from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
+import {
   KSAMPLER,
+  PREVIEW_NAME,
   SEED_BUTTON,
-  gifPreviewOutput,
   visibleLoraNameRows,
   setLoraCount,
   previewImageBox
@@ -95,37 +98,32 @@ for (const renderer of PACK_RENDERERS) {
           .toBe(-1)
       })
 
-      test('KSampler (Efficient) preview from an `executed` gifs output sits inside the node and follows a pan', async ({
+      test('KSampler (Efficient) sampler preview image sits inside the node, follows a pan and adds no page overlay', async ({
         comfyPage,
         comfyFiles
       }) => {
         const filename = await uploadSolidImage(
           comfyPage,
           comfyFiles,
-          GIF_PREVIEW_NAME,
+          PREVIEW_NAME,
           GREEN,
           [128, 128]
         )
         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
 
-        await test.step('deliver the GIF preview output through an `executed` message', () =>
-          dispatchExecuted(comfyPage, id, gifPreviewOutput(filename)))
+        await test.step('deliver the sampler preview image through an `executed` message', () =>
+          dispatchExecuted(comfyPage, id, { images: [inputImage(filename)] }))
 
+        const preview = await previewImageBox(comfyPage, id, filename)
         const node = await nodeScreenRect(comfyPage, id)
-        const preview = await previewImageBox(comfyPage, filename)
         expect(contains(padRect(node, 2), preview), 'preview inside node').toBe(
           true
         )
 
-        await comfyPage.page.evaluate(() => {
-          const canvas = window.app!.canvas
-          canvas.ds.offset[0] += 250
-          canvas.ds.offset[1] += 120
-          canvas.setDirty(true, true)
-        })
+        await panCanvasBy(comfyPage, 250, 120)
 
         await expect(async () => {
-          const moved = await previewImageBox(comfyPage, filename)
+          const moved = await previewImageBox(comfyPage, id, filename)
           expect(
             contains(padRect(await nodeScreenRect(comfyPage, id), 2), moved),
             'panned preview inside node'
@@ -139,6 +137,10 @@ for (const renderer of PACK_RENDERERS) {
             'preview follows the pan in y'
           ).toBeCloseTo(120, -1)
         }).toPass({ timeout: 10_000 })
+        await expect(
+          comfyPage.page.locator(`body > img[src*="${filename}"]`),
+          'no page-level overlay copy of the preview'
+        ).toHaveCount(0)
       })
     }
   )
