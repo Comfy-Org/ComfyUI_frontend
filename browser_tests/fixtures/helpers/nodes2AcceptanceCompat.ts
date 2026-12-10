@@ -2,6 +2,8 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 
 /** Run A: the ComfyCompatibilityNodes pack is installed beside the packs. */
 export const COMPAT_PACK_INSTALLED = !!process.env.NODES2_ACCEPTANCE_COMPAT_PACK
@@ -68,18 +70,22 @@ export async function typesOnNodes2(
   return types.map((type) => standInFor.get(type) ?? type)
 }
 
-/** Run A: accepts the load-time offer, as a user would, when the loaded workflow has nodes with stand-ins. */
+/**
+ * Run A on Nodes 2.0: accepts the offer the way a user would, by opening the
+ * Issues tab, when the loaded workflow has nodes with stand-ins.
+ */
 export async function acceptCompatibilityOffer(comfyPage: ComfyPage) {
   if (!swapsInThisRun(comfyPage)) return
   const ids = await nodesWithStandIns(comfyPage)
   if (!ids.length) return
+  await openErrorsTab(comfyPage)
   const offer = comfyPage.page.getByTestId('compatibility-offer-group')
   await offer
     .getByRole('button', { name: /^Use Compatible Replacement/ })
     .click()
   await expect(offer).toBeHidden()
   await expectStandIns(comfyPage, ids)
-  await comfyPage.settings.setSetting('Comfy.RightSidePanel.IsOpen', false)
+  await new PropertiesPanel(comfyPage.page).close()
 }
 
 /** Run A: swaps a node added after the workflow loaded through its Repair menu. */
