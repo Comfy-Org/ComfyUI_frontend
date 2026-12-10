@@ -73,19 +73,7 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
     testWithOpener.use({ openerNodeType: 'KSampler' })
 
     testWithOpener(
-      'Double click an input slot label renames the slot without calling the node onDblClick',
-      async ({ openerNode }) => {
-        await openerNode.renameInputSlot('model', 'base model')
-
-        await expect(
-          openerNode.root.getByText('base model', { exact: true })
-        ).toBeVisible()
-        await expect(openerNode.title).toHaveText('KSampler')
-      }
-    )
-
-    testWithOpener(
-      'Double click an input slot label does not reach a bubbling double click listener on the node element, as a pack adds one',
+      'Double click an input slot label renames the slot without reaching the node onDblClick or a bubbling listener a pack adds to the node element',
       async ({ openerNode }) => {
         await openerNode.root.evaluate((element: HTMLElement) => {
           function record(event: MouseEvent) {
@@ -108,6 +96,7 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
             await expect(openerNode.root).not.toHaveAttribute(
               'data-repeat-clicks'
             )
+            await expect(openerNode.title).toHaveText('KSampler')
           }
         )
 
