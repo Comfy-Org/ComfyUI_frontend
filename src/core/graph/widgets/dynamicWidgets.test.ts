@@ -21,7 +21,10 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 import type {
   ComfyInputsSpec,
@@ -290,6 +293,43 @@ describe('Dynamic Combos', () => {
   })
 })
 describe('Autogrow', () => {
+  test('keeps every link when unpacking a subgraph', () => {
+    class AutogrowTestNode extends LGraphNode {
+      constructor() {
+        super('autogrow')
+        this.widgets = []
+        addAutogrow(this, { input: { required: { image: ['IMAGE', {}] } } })
+      }
+    }
+    LiteGraph.registerNodeType('test/autogrow-unpack', AutogrowTestNode)
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    const graph = host.graph!
+    graph.add(host)
+    const inner = LiteGraph.createNode('test/autogrow-unpack')!
+    subgraph.add(inner)
+    connectInput(inner, 1, subgraph)
+    connectInput(inner, 2, subgraph)
+    const third = connectInput(inner, 3, subgraph)
+    subgraph.getNodeById(third.origin_id)!.title = 'source 3'
+    const second = connectInput(inner, 2, subgraph)
+    subgraph.getNodeById(second.origin_id)!.title = 'source 2'
+    const first = connectInput(inner, 1, subgraph)
+    subgraph.getNodeById(first.origin_id)!.title = 'source 1'
+
+    graph.unpackSubgraph(host, { skipMissingNodes: true })
+
+    const unpacked = graph.nodes.find((n) => n.type === inner.type)!
+    expect(
+      unpacked.inputs.map((_, slot) => unpacked.isInputConnected(slot))
+    ).toStrictEqual([false, true, true, true, false])
+    expect(
+      unpacked.inputs.map((_, slot) => {
+        const link = unpacked.getInputLink(slot)
+        return link ? graph.getNodeById(link.origin_id)?.title : undefined
+      })
+    ).toStrictEqual([undefined, 'source 1', 'source 2', 'source 3', undefined])
+  })
   const inputsSpec = { required: { image: ['IMAGE', {}] } }
   test('Can name by prefix', () => {
     const graph = new LGraph()
