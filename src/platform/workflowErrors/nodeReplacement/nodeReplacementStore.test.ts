@@ -52,20 +52,22 @@ function createStore(settingEnabled = true, serverFeatureEnabled = true) {
   return useNodeReplacementStore()
 }
 
+function booleanDef(name: string, python_module: string, output = ['BOOLEAN']) {
+  return new ComfyNodeDefImpl({
+    name,
+    display_name: name,
+    description: '',
+    category: 'utils',
+    python_module,
+    input: {},
+    output,
+    output_is_list: output.map(() => false),
+    output_name: output,
+    output_node: false
+  })
+}
+
 function installBooleanFixture(source: string, target: string) {
-  const booleanDef = (name: string, python_module: string) =>
-    new ComfyNodeDefImpl({
-      name,
-      display_name: name,
-      description: '',
-      category: 'utils',
-      python_module,
-      input: {},
-      output: ['BOOLEAN'],
-      output_is_list: [false],
-      output_name: ['BOOLEAN'],
-      output_node: false
-    })
   class SourceNode extends LGraphNode {
     static override nodeData = booleanDef('BooleanBasic', source)
 
@@ -149,6 +151,23 @@ describe('useNodeReplacementStore', () => {
       )
     }
   )
+
+  it('offers no installed swap once the node’s definition is reloaded with slots it was not built with', () => {
+    const node = installBooleanFixture(
+      'custom_nodes.ControlAltAI-Nodes',
+      'comfy_extras.nodes_primitive'
+    )
+    const nodeDefStore = useNodeDefStore()
+    nodeDefStore.updateNodeDefs([
+      booleanDef('BooleanBasic', 'custom_nodes.ControlAltAI-Nodes', [
+        'BOOLEAN',
+        'STRING'
+      ]),
+      ...nodeDefStore.nodeDefs.filter(({ name }) => name === 'PrimitiveBoolean')
+    ])
+
+    expect(store.getInstalledNodeReplacement(node)).toBeNull()
+  })
 
   it('omits the replacement and reports a custom serializer failure', () => {
     const node = installBooleanFixture(
