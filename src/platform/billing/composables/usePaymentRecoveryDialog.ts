@@ -10,6 +10,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import SubscriptionPausedDialog from '@/platform/billing/components/SubscriptionPausedDialog.vue'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useDialogService } from '@/services/dialogService'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const DIALOG_KEY = 'subscription-paused'
@@ -25,7 +26,13 @@ export function isTopUpDeniedPastDue(denial: string | undefined): boolean {
 
 /** Opens the Update payment dialog, offering the portal only with `can_manage_billing`. */
 export function usePaymentRecoveryDialog() {
-  const { manageSubscription, renewalInvoice } = useBillingContext()
+  const {
+    manageSubscription,
+    renewalInvoice,
+    subscription,
+    error: billingError
+  } = useBillingContext()
+  const workspaceIdentity = useWorkspaceIdentity()
   const {
     canManageBilling,
     hasResolvedCapabilities,
@@ -81,21 +88,30 @@ export function usePaymentRecoveryDialog() {
     return outcome
   }
 
+  const statusRead = computed(() => subscription.value !== null)
+  const statusSettled = computed(
+    () => statusRead.value || billingError.value !== null
+  )
+
   function reportShown(surface: PaymentRecoverySurface) {
     useTelemetry()?.trackPaymentRecoveryShown({
       surface,
+      workspace_id: workspaceIdentity.activeWorkspaceId,
       can_manage_billing: canManageBilling.value,
-      renewal_invoice_available: renewalInvoice.value !== null
+      renewal_invoice_available: statusRead.value
+        ? renewalInvoice.value !== null
+        : null
     })
   }
 
-  /** Reports `surface` as shown each time `shown` turns true once capabilities have resolved. */
+  /** Reports `surface` as shown each time `shown` turns true once capabilities and billing status have settled. */
   function reportShownWhile(
     surface: PaymentRecoverySurface,
     shown: MaybeRefOrGetter<boolean>
   ) {
     watch(
-      () => toValue(shown) && hasResolvedCapabilities.value,
+      () =>
+        toValue(shown) && hasResolvedCapabilities.value && statusSettled.value,
       (visible) => {
         if (visible) reportShown(surface)
       },
@@ -109,6 +125,7 @@ export function usePaymentRecoveryDialog() {
   ): Promise<BillingPortalOutcome> {
     useTelemetry()?.trackPaymentRecoveryClicked({
       surface,
+      workspace_id: workspaceIdentity.activeWorkspaceId,
       action: 'update_payment'
     })
     paymentPortalRequest.value ??= openPaymentPortal().finally(() => {

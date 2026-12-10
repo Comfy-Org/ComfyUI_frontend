@@ -786,6 +786,7 @@ describe('BillingStatusBanner', () => {
       useTelemetry()?.trackPaymentRecoveryShown
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
+      workspace_id: null,
       can_manage_billing: true,
       renewal_invoice_available: false
     })
@@ -793,6 +794,7 @@ describe('BillingStatusBanner', () => {
       useTelemetry()?.trackPaymentRecoveryClicked
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
+      workspace_id: null,
       action: 'update_payment'
     })
   })
@@ -979,6 +981,7 @@ describe('BillingStatusBanner', () => {
       useTelemetry()?.trackPaymentRecoveryShown
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
+      workspace_id: null,
       can_manage_billing: true,
       renewal_invoice_available: false
     })
@@ -986,6 +989,7 @@ describe('BillingStatusBanner', () => {
       useTelemetry()?.trackPaymentRecoveryClicked
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
+      workspace_id: null,
       action: 'update_payment'
     })
   })
@@ -1002,6 +1006,7 @@ describe('BillingStatusBanner', () => {
       useTelemetry()?.trackPaymentRecoveryShown
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'status_banner',
+      workspace_id: null,
       can_manage_billing: false,
       renewal_invoice_available: false
     })

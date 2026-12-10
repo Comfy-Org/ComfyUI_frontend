@@ -3,7 +3,10 @@ import { computed, effectScope, nextTick, ref } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
-import type { BillingPortalOutcome } from '@/platform/billing/composables/types'
+import type {
+  BillingPortalOutcome,
+  SubscriptionInfo
+} from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -14,6 +17,7 @@ import {
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -23,9 +27,24 @@ vi.mock(import('@/services/dialogService'))
 vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@comfyorg/telemetry'))
 
+const pausedSubscription: SubscriptionInfo = {
+  isActive: false,
+  tier: 'PRO',
+  duration: 'MONTHLY',
+  planSlug: null,
+  scheduledChange: null,
+  renewalDate: null,
+  endDate: null,
+  isCancelled: false,
+  hasFunds: false,
+  agentHasFunds: false,
+  agentScopedHasFundsAuthoritative: false
+}
+
 describe('usePaymentRecoveryDialog', () => {
   beforeEach(() => {
     vi.mocked(useBillingContext).mockReturnValue(useBillingContext())
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-paused' })
   })
 
   it.for([true, false])(
@@ -216,8 +235,9 @@ describe('usePaymentRecoveryDialog', () => {
         useTelemetry()?.trackPaymentRecoveryShown
       ).toHaveBeenCalledExactlyOnceWith({
         surface: 'paused_dialog',
+        workspace_id: 'ws-paused',
         can_manage_billing: granted,
-        renewal_invoice_available: false
+        renewal_invoice_available: null
       })
     }
   )
@@ -234,6 +254,7 @@ describe('usePaymentRecoveryDialog', () => {
       useTelemetry()?.trackPaymentRecoveryClicked
     ).toHaveBeenCalledExactlyOnceWith({
       surface: 'paused_dialog',
+      workspace_id: 'ws-paused',
       action: 'update_payment'
     })
   })
@@ -249,20 +270,23 @@ describe('usePaymentRecoveryDialog', () => {
     const clicked = useTelemetry()?.trackPaymentRecoveryClicked
     expect(clicked).toHaveBeenNthCalledWith(1, {
       surface: 'status_banner',
+      workspace_id: 'ws-paused',
       action: 'update_payment'
     })
     expect(clicked).toHaveBeenNthCalledWith(2, {
       surface: 'credits_flyout',
+      workspace_id: 'ws-paused',
       action: 'update_payment'
     })
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
   })
 
-  it('reports a surface each time it appears once capabilities resolve, with the served renewal invoice', async () => {
+  it('reports a surface each time it appears once capabilities resolve and status is read', async () => {
     const resolved = ref(false)
     useBillingCapabilities().hasResolvedCapabilities = computed(
       () => resolved.value
     )
+    useBillingContext().subscription = computed(() => pausedSubscription)
     useBillingContext().renewalInvoice = computed(() => ({
       amount_due: 2000,
       currency: 'usd',
@@ -287,8 +311,58 @@ describe('usePaymentRecoveryDialog', () => {
     expect(reported).toHaveBeenCalledTimes(2)
     expect(reported).toHaveBeenLastCalledWith({
       surface: 'status_banner',
+      workspace_id: 'ws-paused',
       can_manage_billing: true,
       renewal_invoice_available: true
+    })
+  })
+
+  it('waits for a pending status read instead of reporting the renewal invoice as missing', async () => {
+    const status = ref<SubscriptionInfo | null>(null)
+    useBillingContext().subscription = computed(() => status.value)
+    useBillingContext().renewalInvoice = computed(() =>
+      status.value
+        ? {
+            amount_due: 2000,
+            currency: 'usd',
+            hosted_invoice_url: 'https://invoice.stripe.test/i'
+          }
+        : null
+    )
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('credits_flyout', true)
+    )
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+    expect(reported).not.toHaveBeenCalled()
+
+    status.value = pausedSubscription
+    await nextTick()
+    scope.stop()
+
+    expect(reported).toHaveBeenCalledExactlyOnceWith({
+      surface: 'credits_flyout',
+      workspace_id: 'ws-paused',
+      can_manage_billing: true,
+      renewal_invoice_available: true
+    })
+  })
+
+  it('reports the renewal invoice as unknown when the status read failed', () => {
+    useBillingContext().error = ref('Failed to fetch billing status')
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('credits_flyout', true)
+    )
+    scope.stop()
+
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith({
+      surface: 'credits_flyout',
+      workspace_id: 'ws-paused',
+      can_manage_billing: true,
+      renewal_invoice_available: null
     })
   })
 })

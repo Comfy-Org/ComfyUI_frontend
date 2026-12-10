@@ -379,6 +379,7 @@ describe('BillingTab', () => {
         )
         expect(useTelemetry()?.trackPaymentRecoveryShown).toHaveBeenCalledWith({
           surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
           can_manage_billing: canManageBilling,
           renewal_invoice_available: false
         })
@@ -411,6 +412,7 @@ describe('BillingTab', () => {
         useTelemetry()?.trackPaymentRecoveryClicked
       ).toHaveBeenCalledExactlyOnceWith({
         surface: 'billing_tab_banner',
+        workspace_id: 'workspace-a',
         action: 'update_payment'
       })
     })
