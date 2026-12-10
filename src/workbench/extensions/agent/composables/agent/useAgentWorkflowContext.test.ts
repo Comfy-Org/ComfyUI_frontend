@@ -320,6 +320,17 @@ describe('useAgentWorkflowContext', () => {
       expect(context.boundRootGraphId()).toBeNull()
       expect(context.visibleWorkflowIdFor(fromPartial<LGraph>({}))).toBeNull()
     })
+
+    it('recognizes the live root graph of any open tab', () => {
+      const loaded = workflow('workflows/a.json', 'tab-a', {
+        graph: fromPartial<LGraph>({ id: 'graph-a' })
+      })
+      const unloaded = workflow('workflows/b.json', 'tab-b')
+      const context = setup({ open: [loaded, unloaded], selected: loaded })
+
+      expect(context.isOpenWorkflowRoot('graph-a')).toBe(true)
+      expect(context.isOpenWorkflowRoot('graph-closed')).toBe(false)
+    })
   })
 
   describe('turn tab', () => {
