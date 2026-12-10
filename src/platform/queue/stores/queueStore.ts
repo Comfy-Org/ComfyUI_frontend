@@ -207,16 +207,19 @@ export const useQueueStore = defineStore('queue', () => {
     targets: ('queue' | 'history')[] = ['queue', 'history']
   ) => {
     const pendingJobIds = pendingTasks.value.map((task) => task.jobId)
+    let recordedQueueClear = false
     const results = await Promise.all(
-      targets.map(async (type) => ({
-        type,
-        cleared: await api.clearItems(type)
-      }))
+      targets.map(async (type) => {
+        const cleared = await api.clearItems(type)
+        if (type === 'queue' && cleared && !recordedQueueClear) {
+          recordedQueueClear = true
+          recordClearedRuns()
+        }
+        return { type, cleared }
+      })
     )
-    if (results.some(({ type, cleared }) => type === 'queue' && cleared)) {
+    if (results.some(({ type, cleared }) => type === 'queue' && cleared))
       useExecutionStore().clearInitializationByJobIds(pendingJobIds)
-      recordClearedRuns()
-    }
     const failed = results.filter(({ cleared }) => !cleared)
     if (failed.length) {
       reportError('Failed to clear job lists', {

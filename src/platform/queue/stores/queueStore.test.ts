@@ -1087,6 +1087,45 @@ describe('useQueueStore', () => {
       )
     })
 
+    it('settles a confirmed queue clear before a slow history clear returns', async () => {
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept('pend-1')
+      onTestFinished(() => runImageOutput.observeFailure('pend-1', 'cancelled'))
+
+      let finishHistory!: (cleared: boolean) => void
+      const historyResponse = new Promise<boolean>((resolve) => {
+        finishHistory = resolve
+      })
+      vi.mocked(api.clearItems)
+        .mockResolvedValueOnce(true)
+        .mockReturnValueOnce(historyResponse)
+      vi.mocked(api.getJobStatus).mockResolvedValue('cancelled')
+
+      vi.advanceTimersByTime(119_999)
+      const result = store.clear()
+      await vi.advanceTimersByTimeAsync(2)
+      const outcomeBeforeHistory = emit.mock.lastCall?.[0]
+      finishHistory(false)
+
+      expect(await result).toBe(false)
+      expect(api.clearItems).toHaveBeenNthCalledWith(1, 'queue')
+      expect(api.clearItems).toHaveBeenNthCalledWith(2, 'history')
+      expect(api.getJobStatus).toHaveBeenCalledWith(
+        'pend-1',
+        expect.any(AbortSignal)
+      )
+      expect(emit).toHaveBeenCalledTimes(2)
+      expect(outcomeBeforeHistory).toEqual(
+        expect.objectContaining({
+          phase: 'resolved',
+          outcome: 'cancelled',
+          duration_ms: 119_999
+        })
+      )
+    })
+
     it('keeps listening for completion when history is gone after queue clear', async () => {
       const promptId = 'completed-run'
       const emit = vi.fn()
