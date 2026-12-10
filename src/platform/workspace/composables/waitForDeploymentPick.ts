@@ -7,12 +7,18 @@ import {
   hasDeploymentLink,
   readDeploymentHint
 } from '@/platform/workspace/deploymentHint'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 function bootHint(): DeploymentHint {
   if (hasDeploymentLink()) return 'deployment'
-  return readDeploymentHint(useTeamWorkspaceStore().workspaceId)
+  const projectsStore = useProjectsStore()
+  const project = projectsStore.available
+    ? projectsStore.selectedProject
+    : undefined
+  const projectId = project && !project.is_default ? project.id : undefined
+  return readDeploymentHint(useTeamWorkspaceStore().workspaceId, projectId)
 }
 
 /** Whether this page may boot on a deployment: the boot listing's answer, else false only for a confirmed Comfy Cloud hint. */

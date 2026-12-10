@@ -399,13 +399,20 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     return true
   }
 
+  function activeHintProjectId(): string | undefined {
+    if (!projectsStore.available) return undefined
+    const project = projectsStore.selectedProject
+    return project && !project.is_default ? project.id : undefined
+  }
+
   function noteLoadFailure(workspaceId: string, err: unknown) {
+    const hintProjectId = activeHintProjectId()
     if (
       isTransient(err) &&
-      readDeploymentHint(workspaceId) === 'unknown' &&
+      readDeploymentHint(workspaceId, hintProjectId) === 'unknown' &&
       !hasDeploymentLink()
     ) {
-      setUnconfirmedCloudHint(workspaceId)
+      setUnconfirmedCloudHint(workspaceId, hintProjectId)
     }
     const datadogOnly = gotNoResponse(err) || isSessionRefused(err)
     const reportKind = datadogOnly ? 'datadogOnly' : 'sentry'
@@ -429,12 +436,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   function rememberBootTarget(workspaceId: string) {
     setDeploymentHint(
       workspaceId,
-      pickedDeployment.value?.deployment_id ?? null
+      pickedDeployment.value?.deployment_id ?? null,
+      activeHintProjectId()
     )
   }
 
   function reloadOnto(workspaceId: string, deploymentId: string | null) {
-    setDeploymentHint(workspaceId, deploymentId)
+    setDeploymentHint(workspaceId, deploymentId, activeHintProjectId())
     reloadForDeploymentSwitch(() => {
       dispatch({ type: 'switchFailed' })
       void load()

@@ -13,6 +13,7 @@ import {
 } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { readDeploymentHint } from '@/platform/workspace/deploymentHint'
 import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
@@ -301,5 +302,32 @@ describe('project selection persistence across deployment-switch reload', () => 
     expect(deploymentsCall?.[1]?.headers).toMatchObject({
       'X-Comfy-Project-ID': privateProject.id
     })
+  })
+
+  it('scopes the boot deployment hint by workspace and project for non-default projects without affecting other projects or Projects off', async () => {
+    localStorage.clear()
+    const projectA = {
+      ...listProjectsByRole.owner.projects[1],
+      id: 'proj-a',
+      name: 'Project A'
+    }
+    const projectB = {
+      ...listProjectsByRole.owner.projects[1],
+      id: 'proj-b',
+      name: 'Project B'
+    }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+    })
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    await useDeploymentPickStore().load()
+
+    expect(readDeploymentHint('ws-1', projectA.id)).toBe('deployment')
+    expect(readDeploymentHint('ws-1', projectB.id)).toBe('unknown')
+    expect(readDeploymentHint('ws-1')).toBe('unknown')
   })
 })
