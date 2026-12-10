@@ -123,6 +123,51 @@ export const useProjectsStore = defineStore('projects', () => {
     return true
   }
 
+  function applyLoadedProjects(
+    workspaceId: string | null,
+    response: Awaited<ReturnType<typeof projectsApi.list>>
+  ): void {
+    projects.value = response.projects
+    projectsInUse.value = response.projects_in_use
+    quota.value = response.quota
+    available.value = true
+    revision.value++
+    const canRestoreAtBoot = bootRestorePending
+    bootRestorePending = false
+    if (
+      canRestoreAtBoot &&
+      restoreProjectAfterReload(workspaceId, response.projects)
+    ) {
+      return
+    }
+    if (!response.projects.some(({ id }) => id === currentProjectId())) {
+      setSelectedProjectId(undefined)
+    }
+  }
+
+  function handleLoadFailure(
+    cause: unknown,
+    request: number,
+    workspaceId: string | null,
+    reportFailure: boolean
+  ): ProjectsLoadOutcome {
+    if (projectFailureFrom(cause).kind === 'not_available') {
+      if (request !== latestRequest) return 'superseded'
+      bootRestorePending = false
+      takeDeploymentSwitchProject()
+      reset()
+      unavailableFor = workspaceId
+      return 'not_available'
+    }
+    if (reportFailure) {
+      reportError(cause, {
+        errorType: 'failure_loading_projects',
+        surface: 'workspace'
+      })
+    }
+    return 'failed'
+  }
+
   function load(
     options: { reportFailure?: boolean } = {}
   ): Promise<ProjectsLoadOutcome> {
@@ -136,41 +181,10 @@ export const useProjectsStore = defineStore('projects', () => {
       try {
         const response = await projectsApi.list()
         if (request !== latestRequest) return 'superseded'
-        projects.value = response.projects
-        projectsInUse.value = response.projects_in_use
-        quota.value = response.quota
-        available.value = true
-        revision.value++
-        const canRestoreAtBoot = bootRestorePending
-        bootRestorePending = false
-        if (
-          canRestoreAtBoot &&
-          restoreProjectAfterReload(workspaceId, response.projects)
-        ) {
-          return 'loaded'
-        }
-        if (!response.projects.some(({ id }) => id === currentProjectId())) {
-          setSelectedProjectId(undefined)
-        }
+        applyLoadedProjects(workspaceId, response)
         return 'loaded'
       } catch (cause) {
-        if (projectFailureFrom(cause).kind === 'not_available') {
-          if (request === latestRequest) {
-            bootRestorePending = false
-            takeDeploymentSwitchProject()
-            reset()
-            unavailableFor = workspaceId
-            return 'not_available'
-          }
-          return 'superseded'
-        }
-        if (reportFailure) {
-          reportError(cause, {
-            errorType: 'failure_loading_projects',
-            surface: 'workspace'
-          })
-        }
-        return 'failed'
+        return handleLoadFailure(cause, request, workspaceId, reportFailure)
       } finally {
         if (request === latestRequest) inFlightLoad = null
       }

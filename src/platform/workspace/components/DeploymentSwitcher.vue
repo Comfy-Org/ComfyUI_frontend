@@ -131,7 +131,11 @@ import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/u
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
+import {
+  DEPLOYMENT_SWITCH_CANCELLED,
+  useDeploymentPickStore
+} from '@/platform/workspace/stores/deploymentPickStore'
 
 const { onTeamPlan = false, canSetBudgets = false } = defineProps<{
   onTeamPlan?: boolean
@@ -325,9 +329,10 @@ const hoverTooltip = computed(() => {
   )
 })
 
-function report(summary: string, refusal: string | null) {
+function report(summary: string, refusal: DeploymentSwitchOutcome) {
   if (refusal === null) return
   switchingTo.value = null
+  if (refusal === DEPLOYMENT_SWITCH_CANCELLED) return
   isOpen.value = false
   useToast().error(summary, { description: refusal, duration: 8000 })
 }

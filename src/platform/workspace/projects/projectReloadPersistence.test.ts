@@ -38,7 +38,10 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 import { showProjectDeploymentPickDialog } from '@/platform/workspace/showProjectDeploymentDialogs'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import {
+  DEPLOYMENT_SWITCH_CANCELLED,
+  useDeploymentPickStore
+} from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 
@@ -684,7 +687,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     rejectDelete(
       new WorkspaceApiError('Not permitted', 422, 'deployment_not_permitted')
     )
-    expect(await picking).toBeNull()
+    expect(await picking).toBe(DEPLOYMENT_SWITCH_CANCELLED)
 
     expect(store.sharedCloudAllowed).toBe(true)
     expect(store.noPickReason).toBeNull()
@@ -773,7 +776,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     const getsBefore = getSpy.mock.calls.length
 
     resolveDefaultPut()
-    expect(await settingDefault).toBeNull()
+    expect(await settingDefault).toBe(DEPLOYMENT_SWITCH_CANCELLED)
     expect(store.defaultDeploymentId).toBeNull()
     expect(getSpy.mock.calls.length).toBe(getsBefore)
   })
@@ -901,5 +904,114 @@ describe('project selection persistence across deployment-switch reload', () => 
 
     expect(store.isSwitching).toBe(false)
     expect(window.location.reload).not.toHaveBeenCalled()
+  })
+
+  it('keeps the newer A marker when an older A pick fails after an A -> B -> A round trip', async () => {
+    const projectA = listProjectsByRole.owner.projects[1]
+    const projectB = {
+      ...projectA,
+      id: 'proj-other',
+      name: 'Other Project'
+    }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+    })
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { builds_visible: true, items: [DEPLOYMENT] }
+    })
+
+    let rejectFirstA: (err: unknown) => void = () => {}
+    let resolveSecondA: () => void = () => {}
+    vi.spyOn(ingestApiClient, 'put')
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          rejectFirstA = reject
+        })
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveSecondA = () => resolve({ data: undefined })
+        })
+      )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    const store = useDeploymentPickStore()
+    await store.load()
+
+    const firstA = store.pickTarget(DEPLOYMENT.deployment_id)
+    const firstToken = peekDeploymentSwitchProject()?.token
+    expect(firstToken).toBeDefined()
+
+    useProjectsStore().select(projectB.id)
+    await store.reloadForProjectSwitch()
+    useProjectsStore().select(projectA.id)
+    await store.reloadForProjectSwitch()
+
+    const secondA = store.pickTarget(DEPLOYMENT.deployment_id)
+    const secondToken = peekDeploymentSwitchProject()?.token
+    expect(secondToken).toBeDefined()
+    expect(secondToken).not.toBe(firstToken)
+
+    rejectFirstA(new Error('network'))
+    expect(await firstA).toBe(DEPLOYMENT_SWITCH_CANCELLED)
+    expect(peekDeploymentSwitchProject()?.token).toBe(secondToken)
+
+    resolveSecondA()
+    expect(await secondA).toBeNull()
+    expect(window.location.reload).toHaveBeenCalledOnce()
+  })
+
+  it('does not reload or toast when a stale pick fails through switchToDeployment', async () => {
+    const projectA = listProjectsByRole.owner.projects[1]
+    const projectB = {
+      ...projectA,
+      id: 'proj-other',
+      name: 'Other Project'
+    }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+    })
+    vi.spyOn(ingestApiClient, 'get')
+      .mockResolvedValueOnce({
+        data: { builds_visible: true, items: [DEPLOYMENT] }
+      })
+      .mockResolvedValueOnce({
+        data: LISTING
+      })
+
+    let rejectPut: (err: unknown) => void = () => {}
+    vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectPut = reject
+      })
+    )
+
+    await useProjectsStore().load()
+    useProjectsStore().select(projectA.id)
+    const store = useDeploymentPickStore()
+    await store.load()
+    expect(store.bootDeployment).toBeNull()
+
+    const toastsBefore = useToast().toasts.length
+    const switching = switchToDeployment(
+      DEPLOYMENT.deployment_id,
+      'Studio Build'
+    )
+    await vi.waitFor(() => {
+      expect(store.isSwitching).toBe(true)
+    })
+
+    useProjectsStore().select(projectB.id)
+    await store.reloadForProjectSwitch()
+    expect(store.changeSinceBoot).toBe('deployment')
+
+    rejectPut(new Error('stale failure'))
+    await switching
+
+    expect(window.location.reload).not.toHaveBeenCalled()
+    expect(useToast().toasts.length).toBe(toastsBefore)
   })
 })

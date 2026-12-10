@@ -97,6 +97,24 @@ export function useUnreadyDeploymentRun() {
     })
   }
 
+  function shouldRecheckRun(startedOnScreen: boolean): boolean {
+    if (startedOnScreen) return true
+    return useProjectsStore().available && isRunBlocked()
+  }
+
+  function watchRunInterrupted(
+    startedOnScreen: boolean,
+    runStillStands: () => boolean,
+    onInterrupted: () => void
+  ) {
+    const watchOnScreen = () => isSwitcherOnScreen.value && runStillStands()
+    return watch(
+      startedOnScreen ? watchOnScreen : runStillStands,
+      onInterrupted,
+      { flush: 'sync', once: true }
+    )
+  }
+
   /**
    * Opens the Run on menu in place of a Run the deployment would refuse; false when Run may go ahead.
    * The listing is read again first. A Run made during that read, or one that no longer stands after it, is dropped.
@@ -105,19 +123,16 @@ export function useUnreadyDeploymentRun() {
     runStillStands: () => boolean
   ): Promise<boolean> {
     const startedOnScreen = isSwitcherOnScreen.value
-    if (!startedOnScreen && !(useProjectsStore().available && isRunBlocked())) {
-      return false
-    }
+    if (!shouldRecheckRun(startedOnScreen)) return false
     if (pendingRecheck) return true
     if (!isRunBlocked()) return false
     const changedMeanwhile = shallowRef(false)
-    const watchOnScreen = () => isSwitcherOnScreen.value && runStillStands()
-    const stopWatchingRun = watch(
-      startedOnScreen ? watchOnScreen : runStillStands,
+    const stopWatchingRun = watchRunInterrupted(
+      startedOnScreen,
+      runStillStands,
       () => {
         changedMeanwhile.value = true
-      },
-      { flush: 'sync', once: true }
+      }
     )
     await recheckListingOnce().finally(stopWatchingRun)
     if (changedMeanwhile.value || !runStillStands()) return true

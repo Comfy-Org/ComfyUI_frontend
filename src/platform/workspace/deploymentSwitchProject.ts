@@ -6,6 +6,7 @@ const SWITCH_PROJECT_KEY = 'Comfy.DeploymentSwitch.Project'
 export interface ReloadProjectSelection {
   workspaceId: string
   projectId: string
+  token?: string
 }
 
 export function forgetDeploymentSwitchProject(): void {
@@ -40,7 +41,11 @@ function parseReloadProjectSelection(
     const record = parsed as Record<string, unknown>
     const workspaceId = nonEmptyString(record.workspaceId)
     const projectId = nonEmptyString(record.projectId)
-    return workspaceId && projectId ? { workspaceId, projectId } : null
+    if (!workspaceId || !projectId) return null
+    const token = nonEmptyString(record.token)
+    return token
+      ? { workspaceId, projectId, token }
+      : { workspaceId, projectId }
   } catch {
     return null
   }
