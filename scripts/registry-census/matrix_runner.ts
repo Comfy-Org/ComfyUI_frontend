@@ -79,19 +79,31 @@ interface OpRecord {
   note: string
 }
 
+/** One widget as persisted: [name, named value, positional value at its slot]. */
+type ReloadWidgetPair = [name: string, named: unknown, positional: unknown]
+
+interface ReloadComparisonNode {
+  id: ISerialisedNode['id']
+  widgets: ReloadWidgetPair[]
+}
+
+interface ReloadComparisonGraph {
+  nodes: ReloadComparisonNode[]
+}
+
 // Both persisted widget representations, paired in widget order.
 // widgets_values is positional, so only an ordered pairing exposes a value
 // restored into the wrong slot. Deliberately desynced entries drop from both.
 const normalizeReloadGraph = (
   serialized: ISerialisedGraph,
   isMangled: (nodeId: ISerialisedNode['id'], widgetName: string) => boolean
-) => ({
-  nodes: serialized.nodes.map((node) => {
+): ReloadComparisonGraph => ({
+  nodes: serialized.nodes.map((node): ReloadComparisonNode => {
     const positional = node.widgets_values ?? []
     return {
       id: node.id,
       widgets: Object.entries(node.widgets_values_named ?? {}).flatMap(
-        ([name, value], index) =>
+        ([name, value], index): ReloadWidgetPair[] =>
           isMangled(node.id, name) ? [] : [[name, value, positional[index]]]
       )
     }
