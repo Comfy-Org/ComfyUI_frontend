@@ -10,6 +10,7 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
@@ -129,6 +130,9 @@ describe('Repair menu items', () => {
       )
     }
     Object.assign(LiteGraph.registered_node_types, classes)
+    useNodeDefStore().updateNodeDefs(
+      Object.values(classes).map(({ nodeData }) => nodeData)
+    )
     onTestFinished(() => {
       for (const name of Object.keys(classes))
         delete LiteGraph.registered_node_types[name]

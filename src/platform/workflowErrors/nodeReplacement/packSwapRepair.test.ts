@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import { useNodeReplacementStore } from './nodeReplacementStore'
 import { packSwapRepair } from './packSwapRepair'
@@ -37,6 +38,7 @@ function register(name: string, pythonModule: string) {
     })
   }
   LiteGraph.registered_node_types[name] = Node
+  useNodeDefStore().addNodeDef(Node.nodeData)
   onTestFinished(() => {
     delete LiteGraph.registered_node_types[name]
   })
