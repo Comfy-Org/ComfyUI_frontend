@@ -6,7 +6,7 @@ import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
 import { computed } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { DEFAULT_LIGHT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
@@ -41,7 +41,7 @@ vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
   }
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 beforeEach(() => {
   useCurrentUser().resolvedUserInfo = computed(() => ({
@@ -66,6 +66,22 @@ const workflowExecutionIntent = {
 } as const
 
 describe('DatadogRumTelemetryProvider', () => {
+  it('sends a RUM action when a page session starts on the template catalog', () => {
+    new DatadogRumTelemetryProvider().trackCatalogTemplatesSessionStarted()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_session_started'
+    )
+  })
+
+  it('sends a RUM action when the session returns to the template catalog', () => {
+    new DatadogRumTelemetryProvider().trackCatalogTemplatesRecovered()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_recovered'
+    )
+  })
+
   it.for([
     { paletteId: 'dark', expectedScheme: 'dark' },
     { paletteId: 'light', expectedScheme: 'light' },

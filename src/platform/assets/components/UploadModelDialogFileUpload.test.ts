@@ -1,6 +1,14 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -11,6 +19,13 @@ import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes
 import { taskService } from '@/platform/tasks/services/taskService'
 import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
 import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -615,5 +630,139 @@ describe('model import with a dropped storage connection', () => {
     expect(
       await screen.findByRole('button', { name: 'Finish' })
     ).toBeInTheDocument()
+  })
+})
+
+describe('UploadModelDialog file upload project availability helper', () => {
+  const HELPER_TEXT = enMessages.assetBrowser.modelAvailableInAllProjects
+
+  beforeEach(() => {
+    vi.mocked(api.getModelFolders).mockResolvedValue([
+      { name: 'loras', folders: [] },
+      { name: 'checkpoints', folders: [] }
+    ])
+  })
+
+  afterEach(() => {
+    setSelectedProjectId(undefined)
+  })
+
+  it('shows the workspace availability helper under the type label when a non-default project is selected', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    uploadsOn()
+    const user = userEvent.setup()
+    renderDialog()
+
+    await user.upload(screen.getByTestId('upload-model-file-input'), lora)
+
+    const label = screen.getByText(
+      enMessages.assetBrowser.modelTypeSelectorLabel
+    )
+    const helper = screen.getByText(HELPER_TEXT)
+    expect(helper).toBeInTheDocument()
+    expect(
+      label.compareDocumentPosition(helper) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('hides the workspace availability helper when the default project is selected', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-default')
+    uploadsOn()
+    const user = userEvent.setup()
+    renderDialog()
+
+    await user.upload(screen.getByTestId('upload-model-file-input'), lora)
+
+    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+  })
+
+  it('hides the workspace availability helper when projects are unavailable', async () => {
+    vi.spyOn(projectsApi, 'list').mockRejectedValue(
+      new WorkspaceApiError(
+        'projects not available',
+        403,
+        'projects_not_available'
+      )
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    uploadsOn()
+    const user = userEvent.setup()
+    renderDialog()
+
+    await user.upload(screen.getByTestId('upload-model-file-input'), lora)
+
+    expect(projectsStore.available).toBe(false)
+    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+  })
+
+  it('hides the workspace availability helper for a deployment upload and shows it when switched to the library', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    Object.assign(useDeploymentPickStore(), {
+      bootDeployment: {
+        deployment_id: 'dep-1',
+        release_id: 'release-1',
+        status: 'ready',
+        can_start: false,
+        created_at: '2026-10-01T00:00:00Z'
+      }
+    })
+    Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
+    uploadsOn()
+    const user = userEvent.setup()
+    renderDialog({ initialDestination: 'deployment' })
+
+    await user.upload(screen.getByTestId('upload-model-file-input'), lora)
+
+    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('radio', {
+        name: enMessages.assetBrowser.fileUpload.toLibrary
+      })
+    )
+
+    expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
+  })
+
+  it('hides the workspace availability helper for a deployment-only upload with no library folders', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    Object.assign(useDeploymentPickStore(), {
+      bootDeployment: {
+        deployment_id: 'dep-1',
+        release_id: 'release-1',
+        status: 'ready',
+        can_start: false,
+        created_at: '2026-10-01T00:00:00Z'
+      }
+    })
+    Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
+    uploadsOn([])
+    const user = userEvent.setup()
+    renderDialog({ initialDestination: 'deployment' })
+
+    await user.upload(screen.getByTestId('upload-model-file-input'), lora)
+
+    expect(
+      screen.queryByRole('radio', {
+        name: enMessages.assetBrowser.fileUpload.toLibrary
+      })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(enMessages.assetBrowser.modelTypeSelectorLabel)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
   })
 })
