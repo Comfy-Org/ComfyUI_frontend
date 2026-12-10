@@ -36,10 +36,7 @@ import {
 } from '@/platform/assets/composables/useAssetsQuery'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import {
-  isImageCompareCopy,
-  resolveOutputAssetItems
-} from '@/platform/assets/adapters/outputAssetResolver'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
@@ -59,7 +56,7 @@ import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
 const withoutImageCompareCopies = (assets: readonly AssetItem[]) =>
-  assets.filter((asset) => !isImageCompareCopy(asset.name))
+  assets.filter((asset) => !asset.name.startsWith('comfy.compare.'))
 
 /**
  * Fetch input files from the internal API (OSS version)
