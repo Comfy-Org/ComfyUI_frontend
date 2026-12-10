@@ -141,6 +141,8 @@
     "TelemetryEvents.AGENT_COMPARE_DRAGGED": "app:agent_compare_dragged",
     "TelemetryEvents.AGENT_COMPARE_INSPECTED": "app:agent_compare_inspected",
     "TelemetryEvents.AGENT_PANEL_OPENED": "app:agent_panel_opened",
+    "TelemetryEvents.NEW_TAB_SCREEN_SHOWN": "app:new_tab_screen_shown",
+    "TelemetryEvents.NEW_TAB_ACTION": "app:new_tab_action_taken",
     "TelemetryEvents.AGENT_PANEL_CLOSED": "app:agent_panel_closed",
     "TelemetryEvents.AGENT_PANEL_RENDER_STALLED": "app:agent_panel_render_stalled",
     "TelemetryEvents.AGENT_ENTRY_BUTTON_CLICKED": "app:agent_entry_button_clicked",

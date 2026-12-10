@@ -37,6 +37,8 @@ export type LocalTelemetryMode = 'send' | 'skip' | 'hold'
 
 const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
 
+export { isTemplateVisibleForDistributions }
+
 export function useTemplateFiltering<T extends TemplateInfo>(
   templates: Ref<T[]> | T[],
   options: { telemetryMode?: () => LocalTelemetryMode } = {}
