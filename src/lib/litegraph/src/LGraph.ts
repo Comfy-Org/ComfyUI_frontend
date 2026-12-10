@@ -2574,7 +2574,6 @@ export class LGraph
     })
 
     const linkIdMap = new Map<LinkId, LinkId[]>()
-    // Autogrow inputs regrow one at a time, so connect in slot order
     for (const newLink of sortBy(dedupedNewLinks, ['tslot'])) {
       let created: LLink | null | undefined
       if (newLink.oid == SUBGRAPH_INPUT_ID) {
