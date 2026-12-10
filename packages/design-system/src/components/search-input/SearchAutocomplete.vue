@@ -81,12 +81,18 @@
       <ComboboxContent
         v-if="suggestions.length > 0"
         position="popper"
+        side="bottom"
         :side-offset="4"
+        :avoid-collisions="!contentBoundary"
+        :collision-boundary="contentBoundary"
         :style="contentStyle"
         :class="
           cn(
-            'z-overlay max-h-60 w-(--reka-combobox-trigger-width) overflow-y-auto',
-            'rounded-lg border bg-background p-1 shadow-lg'
+            'z-overlay w-(--reka-combobox-trigger-width) overflow-y-auto',
+            'rounded-lg border bg-background p-1 shadow-lg',
+            contentBoundary
+              ? 'max-h-[min(--spacing(60),var(--reka-combobox-content-available-height))]'
+              : 'max-h-60'
           )
         "
       >
@@ -162,7 +168,8 @@ const {
   optionKey,
   class: className,
   anchorClass,
-  contentStyle
+  contentStyle,
+  contentBoundary
 } = defineProps<{
   placeholder?: string
   accessibleLabel: string
@@ -181,6 +188,7 @@ const {
   class?: HTMLAttributes['class']
   anchorClass?: HTMLAttributes['class']
   contentStyle?: StyleValue
+  contentBoundary?: Element
 }>()
 
 const emit = defineEmits<{
