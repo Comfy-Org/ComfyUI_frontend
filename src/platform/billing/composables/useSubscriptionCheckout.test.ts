@@ -16,7 +16,7 @@ import type {
 import { billingOperation } from './billingOperationTestUtils'
 import type { BillingOperation } from './billingOperationTestUtils'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import { createI18n } from 'vue-i18n'
 
@@ -41,7 +41,7 @@ import {
   findPlanSlug,
   useSubscriptionCheckout
 } from './useSubscriptionCheckout'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 

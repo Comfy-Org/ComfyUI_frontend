@@ -108,7 +108,6 @@ export class LinkConnector {
   overWidget?: IBaseWidget
   /** The type (returned by downstream callback) for {@link overWidget} */
   overWidgetType?: string
-  overInput?: INodeInputSlot
 
   /** The reroute beneath the pointer, if it is a valid connection target. */
   overReroute?: Reroute
@@ -784,8 +783,7 @@ export class LinkConnector {
         this.connectToNode(node, event)
       }
     } else if (connectingTo === 'input') {
-      const hoveredInput = node.inputs.find((i) => i === this.overInput)
-      const input = hoveredInput ?? node.getInputOnPos([canvasX, canvasY])
+      const input = node.getInputOnPos([canvasX, canvasY])
       const inputOrSocket = input ?? node.getSlotFromWidget(this.overWidget)
 
       const droppedOnSlot =
@@ -1118,7 +1116,6 @@ export class LinkConnector {
     outputLinks.length = 0
     floatingLinks.length = 0
     hiddenReroutes.clear()
-    this.overInput = undefined
     state.multi = false
     state.draggingExistingLinks = false
     state.snapLinksPos = undefined

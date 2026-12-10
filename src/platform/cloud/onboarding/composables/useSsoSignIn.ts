@@ -11,6 +11,11 @@ import {
 import type { SsoSignInVia } from '@comfyorg/account-core/sso'
 import type { SsoSurface } from '@comfyorg/account-core/telemetry'
 
+import {
+  cancelWorkspaceSignInHandoff,
+  needsWorkspaceAccountChoice,
+  workspaceSsoReturnTo
+} from '@/platform/auth/session/workspaceSignInHandoff'
 import { toSsoReturnPath } from '@/platform/auth/sso/ssoReturnPath'
 import {
   trackSsoContinueClicked,
@@ -60,6 +65,7 @@ export function useSsoSignIn(surface: SsoSurface) {
   const busy = computed(() => isSsoBusy(state.value))
 
   const disposal = new AbortController()
+  const isDisposed = () => disposal.signal.aborted
   onScopeDispose(() => disposal.abort())
 
   useEventListener(window, 'pageshow', (event) => {
@@ -80,14 +86,32 @@ export function useSsoSignIn(surface: SsoSurface) {
       fetchImpl: (input, init) => fetch(input, init),
       signal: disposal.signal
     })
-    if (disposal.signal.aborted) return true
+    if (isDisposed()) return true
     dispatch({ type: 'discovered', discovery, via })
     if (!sendsToSso(discovery, via)) return false
+    if (needsWorkspaceAccountChoice()) {
+      const recoveryAllowed = await cancelWorkspaceSignInHandoff()
+      if (isDisposed()) return true
+      if (recoveryAllowed === false) {
+        await router.replace({
+          name: 'cloud-workspace-account',
+          query: {
+            previousFullPath: encodeURIComponent(
+              resolveSsoReturnTo(route, router)
+            )
+          }
+        })
+        return true
+      }
+    }
     trackSsoContinueClicked(surface)
     window.location.assign(
       ssoStartUrl({
         email,
-        returnTo: resolveSsoReturnTo(route, router),
+        returnTo: workspaceSsoReturnTo(
+          resolveSsoReturnTo(route, router),
+          email
+        ),
         origin: window.location.origin
       })
     )

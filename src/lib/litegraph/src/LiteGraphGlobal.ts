@@ -373,6 +373,9 @@ export class LiteGraphGlobal {
    */
   namedValuesRestore: boolean = false
 
+  /** If `true`, numeric widgets hide trailing zeros after the decimal point. */
+  trimNumericTrailingZeros: boolean = false
+
   /**
    * When true:
    * - Nodes will calculate slot positions using Vue component dimensions
@@ -393,7 +396,7 @@ export class LiteGraphGlobal {
   LGraphGroup = LGraphGroup
   DragAndScale = DragAndScale
   LGraphCanvas = LGraphCanvas
-  ContextMenu = ContextMenu
+  ContextMenu = allowCallWithoutNew(ContextMenu)
   CurveEditor = CurveEditor
   Reroute = Reroute
 
@@ -920,4 +923,13 @@ type RegisteredLiteGraphGlobal = LiteGraphGlobal
 declare module '@comfyorg/graph-model/entityRegistry' {
   interface SlotTypeDefaultNodeOpts extends RegisteredSlotTypeDefaultNodeOpts {}
   interface LiteGraphGlobal extends RegisteredLiteGraphGlobal {}
+}
+
+function allowCallWithoutNew<T extends new (...args: never[]) => object>(
+  constructor: T
+): T {
+  return new Proxy(constructor, {
+    apply: (target, _thisArg, args: ConstructorParameters<T>) =>
+      new target(...args)
+  })
 }

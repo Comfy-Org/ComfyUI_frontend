@@ -1,5 +1,5 @@
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 
 interface FitToViewOptions {
   selectionOnly?: boolean
@@ -8,7 +8,7 @@ interface FitToViewOptions {
 }
 
 export async function fitToViewInstant(
-  comfyPage: ComfyPage,
+  comfyPage: ComfyPageCore,
   options: FitToViewOptions = {}
 ) {
   const { selectionOnly = false, zoom = 0.75, padding = 10 } = options

@@ -12,7 +12,8 @@ const test = mergeTests(agentConsentTest, hostTelemetryFixture)
 export const agentConsentTelemetryTest = test.extend<{
   consentTelemetry: CapturedTelemetryEvent[]
 }>({
-  consentTelemetry: async ({ hostTelemetry }, use) => use(hostTelemetry),
+  consentTelemetry: async ({ hostTelemetryWithoutBuildStamp }, use) =>
+    use(hostTelemetryWithoutBuildStamp),
   page: async ({ page }, use) => {
     const features: RemoteConfig = {
       'agent-in-app-experience': true,

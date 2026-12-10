@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import type {
+  BillingCapabilitiesResponse,
   DeploymentCompatibility,
   WorkspaceDeploymentList
 } from '@comfyorg/ingest-types'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -30,13 +33,30 @@ const CLOUD_LACKS_THE_PACK: DeploymentCompatibility = {
 }
 
 export async function bootCloudWithoutBuilds(page: Page) {
+  await bootCloudWithBuilds(page, NO_BUILDS, CLOUD_LACKS_THE_PACK)
+}
+
+export async function bootCloudWithBuilds(
+  page: Page,
+  listing: WorkspaceDeploymentList,
+  compatibility: DeploymentCompatibility,
+  {
+    features,
+    billingCapabilities
+  }: {
+    features?: RemoteConfig
+    billingCapabilities?: BillingCapabilitiesResponse
+  } = {}
+) {
   await setupCloudApp(page, {
     workspace: workspace('personal', 'owner'),
     features: {
       comfy_platform_base_url: PLATFORM_ORIGIN,
       custom_deployments_editor_enabled: true,
-      deployment_compatibility_marks_enabled: true
-    }
+      deployment_compatibility_marks_enabled: true,
+      ...features
+    },
+    billingCapabilities
   })
   await page.route('**/api/settings', (route) =>
     route.fulfill(
@@ -61,10 +81,10 @@ export async function bootCloudWithoutBuilds(page: Page) {
   )
   await page.route('https://api.comfy.org/**', (route) => route.abort())
   await page.route('**/api/workspaces/*/deployments', (route) =>
-    route.fulfill(jsonRoute(NO_BUILDS))
+    route.fulfill(jsonRoute(listing))
   )
   await page.route('**/api/workspaces/*/deployments/compatibility', (route) =>
-    route.fulfill(jsonRoute(CLOUD_LACKS_THE_PACK))
+    route.fulfill(jsonRoute(compatibility))
   )
   await page.route(`${PLATFORM_ORIGIN}/**`, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<html></html>' })

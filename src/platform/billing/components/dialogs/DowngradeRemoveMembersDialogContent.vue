@@ -8,10 +8,11 @@
       {{ $t('subscription.downgrade.title', { plan: planName }) }}
     </template>
 
-    <p class="m-0">
+    <p v-if="bodyText" class="m-0">
       {{ bodyText }}
     </p>
-    <label class="flex flex-col gap-2">
+    <ProjectChangeNotice :change="projectChange" />
+    <label v-if="requiresTypedConfirmation" class="flex flex-col gap-2">
       {{ $t('subscription.downgrade.confirmationPrompt', { phrase }) }}
       <Input
         v-model="typedValue"
@@ -41,6 +42,10 @@
 </template>
 
 <script setup lang="ts">
+import type { PlanProjectChange } from '@comfyorg/ingest-types'
+
+import ProjectChangeNotice from '@/platform/billing/components/ProjectChangeNotice.vue'
+import { hasProjectChange } from '@/platform/billing/utils/projectChange'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { computed, ref, watch } from 'vue'
@@ -58,6 +63,7 @@ const {
   requiresRemoval = false,
   requiresReactivation = false,
   chargeCents = 0,
+  projectChange,
   onConfirm
 } = defineProps<{
   planName: string
@@ -65,6 +71,7 @@ const {
   requiresRemoval?: boolean
   requiresReactivation?: boolean
   chargeCents?: number
+  projectChange?: PlanProjectChange
   onConfirm: (planSlug: string, confirmReactivation: boolean) => Promise<void>
 }>()
 
@@ -77,11 +84,19 @@ const phrase = t('subscription.downgrade.confirmationPhrase')
 const typedValue = ref('')
 const isLoading = ref(false)
 
-watch([() => requiresReactivation, () => chargeCents], () => {
-  typedValue.value = ''
-})
+watch(
+  [() => requiresReactivation, () => chargeCents, () => projectChange],
+  () => {
+    typedValue.value = ''
+  }
+)
 
-const isConfirmed = computed(() => typedValue.value === phrase)
+const requiresTypedConfirmation = computed(
+  () => requiresRemoval || !hasProjectChange(projectChange)
+)
+const isConfirmed = computed(
+  () => !requiresTypedConfirmation.value || typedValue.value === phrase
+)
 
 const chargeDisplay = computed(
   () => `$${formatUsdFromCents({ cents: chargeCents })}`
@@ -97,7 +112,9 @@ const bodyText = computed(() => {
       amount: chargeDisplay.value
     })
   }
-  return t('subscription.downgrade.body')
+  return requiresRemoval || !hasProjectChange(projectChange)
+    ? t('subscription.downgrade.body')
+    : ''
 })
 
 function onClose() {

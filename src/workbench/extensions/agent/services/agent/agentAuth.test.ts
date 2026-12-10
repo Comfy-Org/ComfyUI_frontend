@@ -1,5 +1,5 @@
 vi.mock(import('firebase/auth'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/scripts/api'))
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
@@ -9,11 +9,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { AuthStoreError, useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {
@@ -60,15 +60,19 @@ type CreateCustomerResponse = Awaited<
   ReturnType<ReturnType<typeof useAuthStore>['createCustomer']>
 >
 
-function validationPending(): () => Promise<void> {
+function deferredValidation() {
   let resolveValidation: (value: CreateCustomerResponse) => void = () => {}
-  vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
-    new Promise((resolve) => {
-      resolveValidation = resolve
-    })
-  )
+  const promise = new Promise<CreateCustomerResponse>((resolve) => {
+    resolveValidation = resolve
+  })
+  return { promise, resolve: resolveValidation }
+}
+
+function validationPending(): () => Promise<void> {
+  const validation = deferredValidation()
+  vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(validation.promise)
   return async () => {
-    resolveValidation({ id: 'api-key-user' })
+    validation.resolve({ id: 'api-key-user' })
     await vi.waitFor(() =>
       expect(useApiKeyAuthStore().isAuthenticated).toBe(true)
     )
@@ -159,29 +163,25 @@ describe('hasAgentCredential', () => {
     expect(hasAgentCredential()).toBe(true)
   })
 
-  it('is true for a stored API key with no account', async () => {
+  it('is true for a validated stored API key with no account', async () => {
     const finishValidation = validationPending()
     localStorage.setItem('comfy_api_key', 'comfyui-persisted')
     const keys = useApiKeyAuthStore()
+    expect(keys.getAuthHeader()).toEqual({ 'X-API-KEY': 'comfyui-persisted' })
 
-    try {
-      expect(keys.getAuthHeader()).toEqual({
-        'X-API-KEY': 'comfyui-persisted'
-      })
-      expect(hasAgentCredential()).toBe(true)
-    } finally {
-      await finishValidation()
-    }
+    await finishValidation()
+
+    expect(hasAgentCredential()).toBe(true)
   })
 
-  it('is true for a persisted key still validating, while the credential is not', async () => {
+  it('is false for a persisted key still validating, matching the credential', async () => {
     const finishValidation = validationPending()
     localStorage.setItem('comfy_api_key', 'comfyui-unvalidated')
     const keys = useApiKeyAuthStore()
 
     try {
       expect(keys.isAuthenticated).toBe(false)
-      expect(hasAgentCredential()).toBe(true)
+      expect(hasAgentCredential()).toBe(false)
       await expect(agentSettingsAuthHeader()).resolves.toBeNull()
     } finally {
       await finishValidation()
@@ -388,6 +388,113 @@ describe('ensureSignedIn', () => {
     )
 
     await expect(ensureSignedIn()).resolves.toBe(true)
+  })
+
+  it('waits for a validating key and sends with it, without asking', async () => {
+    const finishValidation = validationPending()
+    localStorage.setItem('comfy_api_key', 'comfyui-validating')
+    const keys = useApiKeyAuthStore()
+    expect(keys.isAuthenticated).toBe(false)
+    expect(hasAgentCredential()).toBe(false)
+
+    let settled = false
+    const pending = ensureSignedIn().then((answer) => {
+      settled = true
+      return answer
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(settled).toBe(false)
+
+    await finishValidation()
+
+    await expect(pending).resolves.toBe(true)
+    expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      'X-API-KEY': 'comfyui-validating'
+    })
+  })
+
+  it('waits for the current key when a replacement is still validating', async () => {
+    const previous = deferredValidation()
+    const current = deferredValidation()
+    const createCustomer = vi
+      .spyOn(useAuthStore(), 'createCustomer')
+      .mockReturnValueOnce(previous.promise)
+      .mockReturnValueOnce(current.promise)
+    localStorage.setItem('comfy_api_key', 'comfyui-previous')
+    const keys = useApiKeyAuthStore()
+    await vi.waitFor(() => expect(createCustomer).toHaveBeenCalledOnce())
+
+    const onSettled = vi.fn()
+    const pending = ensureSignedIn().then(onSettled)
+    await keys.storeApiKey('comfyui-current')
+    await vi.waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(2))
+    previous.resolve({ id: 'previous-user' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(onSettled).not.toHaveBeenCalled()
+    current.resolve({ id: 'current-user' })
+    await pending
+    expect(onSettled).toHaveBeenCalledExactlyOnceWith(true)
+    expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      'X-API-KEY': 'comfyui-current'
+    })
+  })
+
+  it('does not wait on a hung validation once its key is replaced', async () => {
+    const createCustomer = vi
+      .spyOn(useAuthStore(), 'createCustomer')
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce({ id: 'current-user' })
+    localStorage.setItem('comfy_api_key', 'comfyui-hung')
+    const keys = useApiKeyAuthStore()
+    await vi.waitFor(() => expect(createCustomer).toHaveBeenCalledOnce())
+
+    const pending = ensureSignedIn()
+    await keys.storeApiKey('comfyui-current')
+
+    await expect(pending).resolves.toBe(true)
+    expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+  })
+
+  it('asks the user to sign in rather than waiting forever on a hung validation', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
+        new Promise(() => {})
+      )
+      vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValue(false)
+      localStorage.setItem('comfy_api_key', 'comfyui-hung')
+
+      let settled = false
+      const pending = ensureSignedIn().then((answer) => {
+        settled = true
+        return answer
+      })
+
+      await vi.advanceTimersByTimeAsync(14_999)
+      expect(settled).toBe(false)
+      expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+
+      await expect(pending).resolves.toBe(false)
+      expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks a user whose stored key fails validation to sign in', async () => {
+    vi.spyOn(useAuthStore(), 'createCustomer').mockRejectedValue(
+      new Error('no associated user')
+    )
+    vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValue(false)
+    localStorage.setItem('comfy_api_key', 'comfyui-rejected')
+
+    await expect(ensureSignedIn()).resolves.toBe(false)
+    expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
   })
 
   it('holds the turn when the sign-in dialog fails to open', async () => {

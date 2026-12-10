@@ -1,3 +1,4 @@
+import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 
@@ -7,21 +8,29 @@ export type DeploymentStartRefusal =
   | 'unavailable'
   | 'failed'
 
+export type DeploymentBudgetLine =
+  | { key: string; resetsAt?: string }
+  | { owner: OwnerBudgetRefusal }
+
+export type DeploymentStartRefused =
+  | { reason: DeploymentStartRefusal; message: string | null }
+  | {
+      reason: 'budget'
+      message: string | null
+      budgetLine: DeploymentBudgetLine
+    }
+
 export type DeploymentStart =
   | { phase: 'requested' }
-  | { phase: 'refused'; reason: DeploymentStartRefusal; message: string | null }
+  | ({ phase: 'refused' } & DeploymentStartRefused)
 
 export type DeploymentStarts = ReadonlyMap<string, DeploymentStart>
 
 export type DeploymentStartEvent =
   | { type: 'requested'; deploymentId: string }
   | { type: 'taken'; deploymentId: string }
-  | {
-      type: 'refused'
-      deploymentId: string
-      reason: DeploymentStartRefusal
-      message: string | null
-    }
+  | { type: 'abandoned'; deploymentId: string }
+  | ({ type: 'refused'; deploymentId: string } & DeploymentStartRefused)
   | { type: 'listed'; deployments: readonly WorkspaceDeployment[] }
 
 export type DeploymentRowAction = 'pick' | 'start' | 'retry' | 'open' | 'none'
@@ -66,15 +75,14 @@ export function reduceDeploymentStarts(
       if (starts.get(event.deploymentId)?.phase === 'requested') return starts
       return new Map(starts).set(event.deploymentId, { phase: 'requested' })
     case 'taken':
+    case 'abandoned':
       if (starts.get(event.deploymentId)?.phase !== 'requested') return starts
       return withoutStart(starts, event.deploymentId)
-    case 'refused':
+    case 'refused': {
       if (starts.get(event.deploymentId)?.phase !== 'requested') return starts
-      return new Map(starts).set(event.deploymentId, {
-        phase: 'refused',
-        reason: event.reason,
-        message: event.message
-      })
+      const { type, deploymentId, ...refused } = event
+      return new Map(starts).set(deploymentId, { phase: 'refused', ...refused })
+    }
     case 'listed':
       return listed(starts, event.deployments)
   }
