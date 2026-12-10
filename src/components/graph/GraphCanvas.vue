@@ -196,7 +196,10 @@ import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { isCloud } from '@/platform/distribution/types'
-import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForDeploymentPick'
+import {
+  waitForDeploymentListing,
+  waitForDeploymentPick
+} from '@/platform/workspace/composables/waitForDeploymentPick'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
   markWorkspaceRunEntryConsumed,
@@ -691,17 +694,55 @@ function readBootDeploymentId() {
   return bootDeployment === null ? null : bootDeployment?.deployment_id
 }
 
+function readListedDeploymentId() {
+  const store = useDeploymentPickStore()
+  if (store.isVisible) return store.pickedDeploymentId
+  if (store.listingRefused) return null
+  return store.bootDeployment?.deployment_id
+}
+
+function matchesLinkedTemplateDestination(
+  activeDeploymentId: string | null | undefined
+) {
+  return workspaceRunEntry.canLoadLinkedTemplate({
+    activeWorkspaceId: useTeamWorkspaceStore().workspaceId,
+    activeDeploymentId
+  })
+}
+
+async function prepareStartupDeployment(hasLinkedTemplateNavigation: boolean) {
+  if (!isCloud) return true
+  const bootWaitCompleted = await bootstrapTracer.settle(
+    'bootstrap/deployment-pick',
+    () => waitForDeploymentPick(showDeploymentLookupToast)
+  )
+  if (!disposed && !bootWaitCompleted) showDeploymentLookupToast()
+  if (!hasLinkedTemplateNavigation) return bootWaitCompleted
+
+  const listed = readListedDeploymentId()
+  return listed !== undefined && listed === readBootDeploymentId()
+}
+
+async function resolveListedDeploymentId(isCurrent: () => boolean) {
+  const listed = readListedDeploymentId()
+  if (listed !== undefined || hasRetryableDeploymentLink() || !isCurrent())
+    return listed
+  await waitForDeploymentListing()
+  return readListedDeploymentId()
+}
+
 async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
   const reloading = await runEarlyUrlActionTargets(isCurrent)
-  const store = useDeploymentPickStore()
+  const listed = reloading
+    ? undefined
+    : await resolveListedDeploymentId(isCurrent)
+  const matchesBoot = listed !== undefined && listed === readBootDeploymentId()
   return {
     reloading,
-    retryOnReload: !store.isVisible && !store.listingRefused,
-    deploymentConfirmed:
-      !hasRetryableDeploymentLink() &&
-      store.bootDeployment === null &&
-      store.pickedDeploymentId === null &&
-      (store.isVisible || store.listingRefused)
+    retryOnReload:
+      listed === undefined ||
+      (!matchesBoot && matchesLinkedTemplateDestination(listed)),
+    deploymentConfirmed: matchesBoot && !hasRetryableDeploymentLink()
   }
 }
 
@@ -713,10 +754,7 @@ function loadStartupTemplate(
   if (
     hasLinkedTemplateNavigation &&
     (!deploymentConfirmed ||
-      !workspaceRunEntry.canLoadLinkedTemplate({
-        activeWorkspaceId: useTeamWorkspaceStore().workspaceId,
-        activeDeploymentId: readBootDeploymentId()
-      }))
+      !matchesLinkedTemplateDestination(readBootDeploymentId()))
   )
     return
 
@@ -923,13 +961,10 @@ onMounted(async () => {
 
     const canvas = canvasRef.value
     if (!canvas) throw new TypeError('GraphCanvas mounted without a canvas')
-    deploymentConfirmed =
-      !isCloud ||
-      (await bootstrapTracer.settle('bootstrap/deployment-pick', () =>
-        waitForDeploymentPick(showDeploymentLookupToast)
-      ))
+    deploymentConfirmed = await prepareStartupDeployment(
+      hasLinkedTemplateNavigation
+    )
     if (disposed) return
-    if (!deploymentConfirmed) showDeploymentLookupToast()
     await comfyApp.setup(canvas)
     await themeService.loadCustomThemePresets()
     if (disposed) return

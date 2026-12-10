@@ -1031,6 +1031,56 @@ describe('deployment model options at startup', () => {
     })
 
     it.for([
+      { hint: 'unknown' as const, picked: null },
+      { hint: 'unknown' as const, picked: 'dep-1' },
+      { hint: 'deployment' as const, picked: 'dep-1' }
+    ])(
+      'keeps a Workspace template pending across fallback boot until a $hint listing selects $picked',
+      async ({ hint, picked }) => {
+        vi.mocked(readDeploymentHint).mockReturnValue(hint)
+        const store = useDeploymentPickStore()
+        const wait =
+          hint === 'deployment'
+            ? DEPLOYMENT_LISTING_BACKSTOP_MS
+            : DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
+        listingAnswersAt(wait + 2_000, picked)
+        vi.spyOn(
+          workspaceRunEntry,
+          'hasLinkedTemplateNavigation',
+          'get'
+        ).mockReturnValue(true)
+        vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockReturnValue(
+          true
+        )
+        vi.mocked(app.setup).mockImplementationOnce(async () =>
+          setRootGraph(new LGraph())
+        )
+        if (hint === 'deployment') {
+          mocks.runEarlyUrlActionTargets.mockImplementationOnce(async () => {
+            await store.loadOnce()
+            return false
+          })
+        }
+
+        const onReady = vi.fn()
+        await mountGraphCanvas({}, undefined, { onReady })
+        await vi.advanceTimersByTimeAsync(wait)
+        expect(onReady).toHaveBeenCalledOnce()
+        expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+        expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(2_000)
+
+        expect(store.bootDeployment).toBeNull()
+        expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
+          picked ? 0 : 1
+        )
+        expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
+          picked ? 0 : 1
+        )
+      }
+    )
+
+    it.for([
       { answer: 'names a deployment', picked: 'dep-1', toasts: 1 },
       { answer: 'says Comfy Cloud', picked: null, toasts: 0 }
     ])(
