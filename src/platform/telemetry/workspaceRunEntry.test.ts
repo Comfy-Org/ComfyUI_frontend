@@ -52,34 +52,56 @@ describe('Workspace run entry', () => {
     ).toBe(false)
   })
 
-  it.for([{ originalSettled: false }, { originalSettled: true }])(
-    'attributes a replacement template on reload when the original was settled: $originalSettled',
-    ({ originalSettled }) => {
-      const historyState: unknown = window.history.state
-      onTestFinished(() => window.history.replaceState(historyState, ''))
-      const original = new URL(
-        `${launch.href}&template=original&workspace=team&deployment=linked&workspace_shell_ui_version=0.1.24`
-      )
-      createWorkspaceRunEntry().capture(original, window.history)
-      if (originalSettled) markWorkspaceRunEntryConsumed(window.history)
+  it('attributes a replacement template while the original launch is pending', () => {
+    const historyState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(historyState, ''))
+    const original = new URL(
+      `${launch.href}&template=original&workspace=team&deployment=linked&workspace_shell_ui_version=0.1.24`
+    )
+    createWorkspaceRunEntry().capture(original, window.history)
 
-      const entry = createWorkspaceRunEntry()
-      entry.capture(
-        new URL(`${launch.href}&template=replacement`),
-        window.history
-      )
-      entry.bind({
-        ...editor,
-        activeWorkspaceId: 'personal',
-        activeDeploymentId: null,
-        loadedTemplateId: 'replacement'
-      })
+    const entry = createWorkspaceRunEntry()
+    entry.capture(
+      new URL(`${launch.href}&template=replacement`),
+      window.history
+    )
+    entry.bind({
+      ...editor,
+      activeWorkspaceId: 'personal',
+      activeDeploymentId: null,
+      loadedTemplateId: 'replacement'
+    })
 
-      expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
-        workspace_target: 'workspace_web'
-      })
-    }
-  )
+    expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
+      workspace_target: 'workspace_web'
+    })
+  })
+
+  it('attributes a replacement template after the original launch settles', () => {
+    const historyState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(historyState, ''))
+    const original = new URL(
+      `${launch.href}&template=original&workspace=team&deployment=linked&workspace_shell_ui_version=0.1.24`
+    )
+    createWorkspaceRunEntry().capture(original, window.history)
+    markWorkspaceRunEntryConsumed(window.history)
+
+    const entry = createWorkspaceRunEntry()
+    entry.capture(
+      new URL(`${launch.href}&template=replacement`),
+      window.history
+    )
+    entry.bind({
+      ...editor,
+      activeWorkspaceId: 'personal',
+      activeDeploymentId: null,
+      loadedTemplateId: 'replacement'
+    })
+
+    expect(entry.forRun(editor.workflowId, editor.graph)).toEqual({
+      workspace_target: 'workspace_web'
+    })
+  })
 
   it('retains the originating Web release through a pending deployment reload', () => {
     const historyState: unknown = window.history.state
