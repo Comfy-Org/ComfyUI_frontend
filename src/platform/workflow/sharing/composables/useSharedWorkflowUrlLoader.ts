@@ -24,6 +24,7 @@ import {
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -224,14 +225,15 @@ export function useSharedWorkflowUrlLoader() {
             initiator: 'user'
           }
         )
-        if (
+        const opensAsApp =
           loaded !== false &&
           opensAsAppForGuest(payload.workflowJson, {
             narrowScreen: narrowScreen.value,
             returningGuest
           })
-        )
-          setMode('app')
+        if (opensAsApp) setMode('app')
+        if (isSignedOutPreview() && loaded !== false && !opensAsApp)
+          installGuestViewOnly()
       } catch (error) {
         console.error(
           '[useSharedWorkflowUrlLoader] Failed to load workflow graph:',

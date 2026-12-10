@@ -19,6 +19,7 @@ import {
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
@@ -49,6 +50,10 @@ vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
 })
 
 vi.mock(import('@/platform/workflow/sharing/services/workflowShareService'))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/guestViewOnly'), () => ({
+  installGuestViewOnly: vi.fn(() => () => {})
+}))
 
 const mockLoadGraphData = vi.hoisted(() => vi.fn())
 
@@ -592,6 +597,18 @@ describe('useSharedWorkflowUrlLoader', () => {
     )
   })
 
+  it('leaves a signed-in visitor free to edit the graph', async () => {
+    setRouteQuery({ share: 'share-id-1' })
+    mockShowLayoutDialog.mockImplementation(() =>
+      resolveDialogWithConfirm(makePayload())
+    )
+
+    const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+    await loadSharedWorkflowFromUrl()
+
+    expect(installGuestViewOnly).not.toHaveBeenCalled()
+  })
+
   describe('for a guest back signed in from the guest view', () => {
     beforeEach(() => {
       vi.mocked(takeGuestReturn).mockReturnValue(true)
@@ -672,6 +689,36 @@ describe('useSharedWorkflowUrlLoader', () => {
         await loadSharedWorkflowFromUrl()
 
         expect(vi.mocked(useAppMode().setMode).mock.calls).toEqual(modes)
+      }
+    )
+
+    it('lets the guest only look at the graph', async () => {
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+        makePayload()
+      )
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+      await loadSharedWorkflowFromUrl()
+
+      expect(installGuestViewOnly).toHaveBeenCalledOnce()
+    })
+
+    it.for([
+      { case: 'opens as an app', opensAsApp: true, loaded: undefined },
+      { case: 'fails to load', opensAsApp: false, loaded: false }
+    ])(
+      'leaves the guard off when the share $case',
+      async ({ opensAsApp, loaded }) => {
+        vi.mocked(opensAsAppForGuest).mockReturnValue(opensAsApp)
+        mockLoadGraphData.mockResolvedValue(loaded)
+        vi.mocked(
+          useWorkflowShareService().getSharedWorkflow
+        ).mockResolvedValue(makePayload())
+
+        const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+        await loadSharedWorkflowFromUrl()
+
+        expect(installGuestViewOnly).not.toHaveBeenCalled()
       }
     )
 

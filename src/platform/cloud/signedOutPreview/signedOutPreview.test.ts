@@ -197,6 +197,35 @@ describe('guestFetchApi', () => {
   })
 
   it.for([
+    { route: '/settings/Comfy.Minimap.Visible', method: 'POST' },
+    { route: '/settings', method: 'POST' },
+    { route: '/settings/Comfy.LinkRenderMode?x=1', method: 'PUT' }
+  ])(
+    'keeps a $method to $route on the page without asking the visitor to sign up',
+    async ({ route, method }) => {
+      const preview = await load()
+      const blocked = vi.fn()
+      preview.onSignedOutPreviewBlocked(blocked)
+
+      const response = await preview.guestFetchApi(route, { method })
+
+      expect(response.status).toBe(200)
+      expect(blocked).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
+
+  it('still asks the visitor to sign up for a write that only starts with settings', async () => {
+    const preview = await load()
+    const blocked = vi.fn()
+    preview.onSignedOutPreviewBlocked(blocked)
+
+    await preview.guestFetchApi('/settingsx', { method: 'POST' })
+
+    expect(blocked).toHaveBeenCalledOnce()
+  })
+
+  it.for([
     '/users',
     '/settings',
     '/i18n',

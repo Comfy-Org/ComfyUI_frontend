@@ -196,8 +196,13 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
+function isGuestSettingWrite(route: string): boolean {
+  return /^\/settings(\/|$)/.test(route.split('?')[0])
+}
+
 export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
   const method = (options?.method ?? 'GET').toUpperCase()
+  if (method !== 'GET' && isGuestSettingWrite(route)) return jsonResponse({})
   if (method !== 'GET') {
     blockedHandler()
     return jsonResponse(
