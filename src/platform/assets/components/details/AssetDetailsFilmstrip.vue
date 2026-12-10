@@ -7,8 +7,9 @@
     @scroll.passive="measureEdges"
   >
     <li
-      v-for="{ item, thumbnail } in thumbnails"
+      v-for="{ item, thumbnail, videoId } in thumbnails"
       :key="item.id"
+      :data-video-thumb="videoId"
       class="shrink-0"
     >
       <Button
@@ -29,6 +30,25 @@
           :draggable="false"
           @error="markFailed(item)"
         />
+        <template v-else-if="thumbnail.kind === 'video'">
+          <video
+            :src="thumbnail.src"
+            preload="metadata"
+            muted
+            playsinline
+            tabindex="-1"
+            data-testid="asset-details-thumb-video"
+            class="pointer-events-none size-full object-cover"
+            @loadedmetadata="markReady(item)"
+            @error="markFailed(item)"
+          />
+          <i
+            v-if="!readyIds.has(item.id)"
+            aria-hidden="true"
+            data-testid="asset-details-thumb-loading"
+            class="absolute inset-0 m-auto icon-[lucide--loader-circle] size-5 animate-spin text-muted-foreground"
+          />
+        </template>
         <AssetFileTile
           v-else
           :name="item.name"
@@ -77,12 +97,23 @@ import Button from '@comfyorg/design-system/button/Button'
 import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
-import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getAssetInlineMediaUrl,
+  resolveMediaSrc
+} from '@/platform/assets/utils/assetUrlUtil'
 
 const {
   assets,
@@ -143,22 +174,74 @@ watch(
   { immediate: true }
 )
 
+const VIDEO_POSTER_TIME = '#t=0.1'
+const NEAR_VIEW_MARGIN = '0px 120px'
+
 const failedIds = ref(new Set<string>())
+const readyIds = ref(new Set<string>())
+const nearViewIds = ref(new Set<string>())
 
 function markFailed(asset: AssetItem) {
   failedIds.value.add(asset.id)
 }
 
-type Thumbnail = { kind: 'image'; src: string } | { kind: 'tile' }
+function markReady(asset: AssetItem) {
+  readyIds.value.add(asset.id)
+}
+
+let nearView: IntersectionObserver | undefined
+
+function markNearView(entries: IntersectionObserverEntry[]) {
+  for (const { target, isIntersecting } of entries) {
+    const id = target instanceof HTMLElement && target.dataset.videoThumb
+    if (!isIntersecting || !id) continue
+    nearViewIds.value.add(id)
+    nearView?.unobserve(target)
+  }
+}
+
+function watchVideoThumbs() {
+  const el = strip.value
+  if (!el) return
+  nearView ??= new IntersectionObserver(markNearView, {
+    root: el,
+    rootMargin: NEAR_VIEW_MARGIN
+  })
+  for (const thumb of el.querySelectorAll<HTMLElement>('[data-video-thumb]')) {
+    if (!nearViewIds.value.has(thumb.dataset.videoThumb ?? ''))
+      nearView.observe(thumb)
+  }
+}
+
+onMounted(watchVideoThumbs)
+watch(() => assets.map((asset) => asset.id).join(), watchVideoThumbs, {
+  flush: 'post'
+})
+onBeforeUnmount(() => nearView?.disconnect())
+
+type Thumbnail = { kind: 'image' | 'video'; src: string } | { kind: 'tile' }
+
+function isVideo(asset: AssetItem) {
+  return getMediaTypeFromFilename(asset.name) === 'video'
+}
 
 function thumbnailOf(asset: AssetItem): Thumbnail {
   if (failedIds.value.has(asset.id)) return { kind: 'tile' }
-  if (getMediaTypeFromFilename(asset.name) !== 'image') return { kind: 'tile' }
   const src = resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
-  return src ? { kind: 'image', src } : { kind: 'tile' }
+  if (!isVideo(asset)) {
+    const isImage = getMediaTypeFromFilename(asset.name) === 'image'
+    return isImage && src ? { kind: 'image', src } : { kind: 'tile' }
+  }
+  if (!nearViewIds.value.has(asset.id)) return { kind: 'tile' }
+  const videoSrc = src || getAssetInlineMediaUrl(asset)
+  return { kind: 'video', src: `${videoSrc}${VIDEO_POSTER_TIME}` }
 }
 
 const thumbnails = computed(() =>
-  assets.map((item) => ({ item, thumbnail: thumbnailOf(item) }))
+  assets.map((item) => ({
+    item,
+    thumbnail: thumbnailOf(item),
+    videoId: isVideo(item) ? item.id : undefined
+  }))
 )
 </script>

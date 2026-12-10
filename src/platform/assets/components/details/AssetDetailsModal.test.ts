@@ -1,4 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -287,7 +288,6 @@ describe('AssetDetailsModal', () => {
   }
 
   it.for([
-    { name: 'clip.mp4', kind: 'video' },
     { name: 'voice.flac', kind: 'audio' },
     { name: 'notes.txt', kind: 'doc' }
   ])('draws $name as a $kind tile in the filmstrip', async ({ name, kind }) => {
@@ -296,6 +296,120 @@ describe('AssetDetailsModal', () => {
     expect(
       within(filmstripThumb(name)).getByTestId('asset-file-tile')
     ).toHaveAttribute('data-kind', kind)
+  })
+
+  function watchNearView() {
+    const watched = new Set<Element>()
+    let report: IntersectionObserverCallback = () => {}
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          report = callback
+        }
+        observe(target: Element) {
+          watched.add(target)
+        }
+        unobserve(target: Element) {
+          watched.delete(target)
+        }
+        disconnect() {
+          watched.clear()
+        }
+      }
+    )
+    function bringIntoView(name: string) {
+      const target = within(
+        screen.getByRole('list', { name: 'Assets in this list' })
+      )
+        .getAllByRole('listitem')
+        .find((item) => within(item).queryByRole('button', { name }))
+      expect(watched).toContain(target)
+      report(
+        [
+          fromPartial<IntersectionObserverEntry>({
+            target,
+            isIntersecting: true
+          })
+        ],
+        fromPartial<IntersectionObserver>({})
+      )
+    }
+    return { bringIntoView }
+  }
+
+  function videoFrame(name: string) {
+    return within(filmstripThumb(name)).queryByTestId(
+      'asset-details-thumb-video'
+    )
+  }
+
+  function loadingMark(name: string) {
+    return within(filmstripThumb(name)).queryByTestId(
+      'asset-details-thumb-loading'
+    )
+  }
+
+  it('keeps the tile, without asking for the file, for a video that is out of view', async () => {
+    watchNearView()
+    await renderModal(image)
+
+    expect(videoFrame('clip.mp4')).toBeNull()
+    expect(
+      within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile')
+    ).toHaveAttribute('data-kind', 'video')
+  })
+
+  it('asks for a frame of a video once it comes into view, and spins until it is ready', async () => {
+    const { bringIntoView } = watchNearView()
+    await renderModal(image)
+
+    bringIntoView('clip.mp4')
+    const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
+      'asset-details-thumb-video'
+    )
+
+    expect(frame).toHaveAttribute('src', '/thumb/clip.mp4#t=0.1')
+    expect(frame).toHaveAttribute('preload', 'metadata')
+    expect(frame).toHaveProperty('muted', true)
+    expect(loadingMark('clip.mp4')).not.toBeNull()
+
+    await fireEvent.loadedMetadata(frame)
+
+    expect(loadingMark('clip.mp4')).toBeNull()
+    expect(videoFrame('clip.mp4')).not.toBeNull()
+  })
+
+  it('goes back to the tile for a video that fails to load', async () => {
+    const { bringIntoView } = watchNearView()
+    await renderModal(image)
+    bringIntoView('clip.mp4')
+    const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
+      'asset-details-thumb-video'
+    )
+
+    await fireEvent.error(frame)
+
+    expect(videoFrame('clip.mp4')).toBeNull()
+    expect(loadingMark('clip.mp4')).toBeNull()
+    expect(
+      within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile')
+    ).toHaveAttribute('data-kind', 'video')
+  })
+
+  it('asks for the videos of a page that loads later once they come into view', async () => {
+    const { bringIntoView } = watchNearView()
+    const later = asset('later.mp4')
+    const { rerender } = await renderModal(image)
+
+    await rerender({ assets: [...assets, later] })
+    bringIntoView('later.mp4')
+
+    expect(
+      await within(filmstripThumb('later.mp4')).findByTestId(
+        'asset-details-thumb-video'
+      )
+    ).toHaveAttribute('src', '/thumb/later.mp4#t=0.1')
   })
 
   it('draws a tile in the filmstrip for a thumbnail that fails to load', async () => {
