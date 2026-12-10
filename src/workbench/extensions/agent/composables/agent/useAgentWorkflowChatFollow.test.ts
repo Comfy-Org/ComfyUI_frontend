@@ -63,6 +63,7 @@ function createHarness(
     async (): Promise<ThreadListing['status'] | 'superseded'> => 'complete'
   )
   const trackThreadStarted = vi.fn()
+  const trackChatOpenFailed = vi.fn()
   const adoptWorkflowTarget = vi.fn()
   const adoptRestoredWorkflowTab = vi.fn()
 
@@ -83,6 +84,7 @@ function createHarness(
     loadThread,
     showBlankChat,
     trackThreadStarted,
+    trackChatOpenFailed,
     restoreThreadWorkflow: () => true,
     adoptWorkflowTarget,
     adoptRestoredWorkflowTab,
@@ -101,6 +103,7 @@ function createHarness(
     refreshCloudWorkflowListing,
     refreshHistory,
     trackThreadStarted,
+    trackChatOpenFailed,
     adoptWorkflowTarget,
     adoptRestoredWorkflowTab,
     setActive: (next: typeof workflowA) => {
@@ -247,41 +250,52 @@ describe('useAgentWorkflowChatFollow', () => {
       status: 'failed'
     })
     expect(h.follow.openingWorkflowName.value).toBeUndefined()
+    expect(h.trackChatOpenFailed).toHaveBeenCalledExactlyOnceWith(
+      'chat_load_failed'
+    )
 
     h.follow.retryFollow()
     await vi.waitFor(() => expect(h.getThreadId()).toBe('th-b1'))
     expect(h.follow.landing.value).toBeNull()
+    expect(h.trackChatOpenFailed).toHaveBeenCalledOnce()
   })
 
   it.for([
     {
       name: 'complete listing with no cloud id for the tab',
       listing: 'complete' as const,
-      expectedLanding: null
+      expectedLanding: null,
+      tracked: []
     },
     {
       name: 'incomplete listing with no cloud id for the tab (LK-02)',
       listing: 'incomplete' as const,
-      expectedLanding: { workflowName: 'beta', status: 'failed' }
+      expectedLanding: { workflowName: 'beta', status: 'failed' },
+      tracked: [['workflow_lookup_failed']]
     },
     {
       name: 'failed cloud workflow listing (LK-04)',
       listing: 'failed' as const,
-      expectedLanding: { workflowName: 'beta', status: 'failed' }
+      expectedLanding: { workflowName: 'beta', status: 'failed' },
+      tracked: [['workflow_lookup_failed']]
     }
-  ])('T1-02 T1-09: handles $name', async ({ listing, expectedLanding }) => {
-    const h = createHarness({
-      cloudIdFor: (workflow) =>
-        workflow.path === h.workflowA.path ? 'wf-a' : undefined
-    })
-    h.refreshCloudWorkflowListing.mockResolvedValue(listing)
-    h.setActive(h.workflowB)
+  ])(
+    'T1-02 T1-09: handles $name',
+    async ({ listing, expectedLanding, tracked }) => {
+      const h = createHarness({
+        cloudIdFor: (workflow) =>
+          workflow.path === h.workflowA.path ? 'wf-a' : undefined
+      })
+      h.refreshCloudWorkflowListing.mockResolvedValue(listing)
+      h.setActive(h.workflowB)
 
-    await h.follow.followTab(h.workflowB)
+      await h.follow.followTab(h.workflowB)
 
-    expect(h.follow.landing.value).toEqual(expectedLanding)
-    expect(h.loadThread).not.toHaveBeenCalled()
-  })
+      expect(h.follow.landing.value).toEqual(expectedLanding)
+      expect(h.loadThread).not.toHaveBeenCalled()
+      expect(h.trackChatOpenFailed.mock.calls).toEqual(tracked)
+    }
+  )
 
   it.for([
     { outcome: 'failed' as const },
@@ -300,6 +314,9 @@ describe('useAgentWorkflowChatFollow', () => {
         workflowName: 'beta',
         status: 'failed'
       })
+      expect(h.trackChatOpenFailed).toHaveBeenCalledExactlyOnceWith(
+        'history_incomplete'
+      )
 
       h.chats.set('wf-b', [chat('th-b1', 'wf-b', 100)])
       h.refreshHistory.mockResolvedValueOnce('complete')
@@ -628,6 +645,27 @@ describe('useAgentWorkflowChatFollow', () => {
       'th-error'
     ])
     expect(transient.follow.landing.value?.status).toBe('failed')
+  })
+
+  it('does not report a failed open for a follow the user already left', async () => {
+    const h = createHarness()
+    let resolveHistory!: (status: ThreadListing['status']) => void
+    h.refreshHistory.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveHistory = resolve
+        })
+    )
+    h.setActive(h.workflowB)
+
+    const running = h.follow.followTab(h.workflowB)
+    await vi.waitFor(() => expect(resolveHistory).toBeTypeOf('function'))
+    h.setActive(h.workflowA)
+    void h.follow.followTab(h.workflowA)
+    resolveHistory('failed')
+    await running
+
+    expect(h.trackChatOpenFailed).not.toHaveBeenCalled()
   })
 
   it('settles on blank when the cached newest chat is missing (404) and refresh confirms no chats remain', async () => {

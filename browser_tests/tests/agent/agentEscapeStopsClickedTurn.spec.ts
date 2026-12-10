@@ -7,6 +7,7 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
+  MESSAGE_DONE_EVENT,
   agentTest,
   pushAgentEvent,
   thinkingEvent
@@ -23,7 +24,7 @@ test.describe(
   () => {
     test.use({ connectWebSocketToServer: false })
 
-    test('the turn stops without the composer ever regaining focus', async ({
+    test('Escape stops the turn after focus leaves the composer', async ({
       agentPanel,
       postedMessages,
       page
@@ -48,13 +49,13 @@ test.describe(
         await agentPanel.sendButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
         await expect(stopButton).toBeVisible()
+        await expect(agentPanel.composer).toBeFocused()
       })
 
-      await test.step('focus is not inside the prompt editor', async () => {
-        await expect(
-          agentPanel.composer,
-          'a clicked Send leaves focus outside the editor; otherwise this degrades into the Enter path'
-        ).not.toBeFocused()
+      await test.step('user moves focus to Stop', async () => {
+        await stopButton.focus()
+        await expect(stopButton).toBeFocused()
+        await expect(agentPanel.composer).not.toBeFocused()
       })
 
       await test.step('user presses Escape', async () => {
@@ -69,6 +70,43 @@ test.describe(
           })
           .toBe(1)
       })
+    })
+
+    test('Stop keeps its position and preserves a draft typed during the turn', async ({
+      agentPanel,
+      getAgentSocket,
+      page,
+      postedMessages
+    }) => {
+      const draft = 'Use a wider shot'
+      await agentPanel.open()
+      await agentPanel.composer.fill(PROMPT)
+      await agentPanel.sendButton.click()
+
+      await expect(agentPanel.stopButton).toBeVisible()
+      const stopPosition = await agentPanel.stopButton.boundingBox()
+      expect(stopPosition).not.toBeNull()
+
+      await agentPanel.composer.fill(draft)
+      await expect(agentPanel.sendButton).toBeVisible()
+      await expect(agentPanel.stopButton).toBeVisible()
+      await expect
+        .poll(async () => (await agentPanel.stopButton.boundingBox())?.x)
+        .toBe(stopPosition?.x)
+
+      const cancelResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/cancel')
+      )
+      await agentPanel.stopButton.click()
+      expect((await cancelResponse).ok()).toBe(true)
+      pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
+
+      await expect(agentPanel.stopButton).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.composer).toBeFocused()
+      expect(postedMessages).toHaveLength(1)
     })
 
     test.describe('with an attachment preview', () => {

@@ -76,7 +76,7 @@ export function getExecutionContext(): ExecutionContext {
 
   if (activeWorkflow?.filename) {
     const templateName = activeWorkflow.fullFilename.replace(/\.json$/i, '')
-    const isTemplate = templatesStore.knownTemplateNames.has(templateName)
+    const isTemplate = templatesStore.isKnownTemplateName(templateName)
 
     if (isTemplate) {
       const template = templatesStore.getTemplateByName(templateName)

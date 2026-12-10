@@ -225,6 +225,15 @@ export function ownerBudgetRefusal(
   }
 }
 
+export function ownerBudgetRefusalKey(
+  cap: BudgetCapScope | 'heldApiKey',
+  { canSetBudgets }: { canSetBudgets: boolean }
+): string {
+  return canSetBudgets
+    ? `subscription.plansLink.budgetRefused.owner.${cap}`
+    : `subscription.plansLink.budgetRefused.owner.cannotRaise.${cap}`
+}
+
 export function servedBudgetCapRefusal(
   response: unknown
 ): { reason: BudgetCapDeniedReason; hasResetDate: boolean } | undefined {

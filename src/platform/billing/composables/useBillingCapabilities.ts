@@ -19,8 +19,8 @@ import { sessionEndedReporting } from '@/platform/billing/composables/sessionEnd
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { reportWorkspaceScopeMismatch } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 
@@ -126,6 +126,12 @@ function useBillingCapabilitiesInternal() {
   )
   const hasResolvedCapabilities = computed(() => capabilities.value !== null)
   const canTopUp = computed(() => capabilities.value?.can_top_up ?? false)
+  const canViewWorkspaceUsage = computed(() =>
+    receiveServerFact(
+      'can_view_workspace_usage',
+      capabilities.value?.can_view_workspace_usage ?? false
+    )
+  )
   const topUpDenial = computed(() =>
     parseBillingTopUpDenial(resolvedResponse.value?.denied_reasons?.can_top_up)
   )
@@ -224,6 +230,12 @@ function useBillingCapabilitiesInternal() {
     receiveServerFact(
       'can_view_auto_top_up_member_notice',
       capabilities.value?.can_view_auto_top_up_member_notice ?? false
+    )
+  )
+  const canViewProjectsOwnerNotice = computed(() =>
+    receiveServerFact(
+      'can_view_projects_owner_notice',
+      capabilities.value?.can_view_projects_owner_notice === true
     )
   )
   const autoTopUpEnabled = computed(() =>
@@ -614,6 +626,7 @@ function useBillingCapabilitiesInternal() {
 
   return {
     canTopUp,
+    canViewWorkspaceUsage,
     topUpDenial,
     canManageBilling,
     canSubscribeSelfServe,
@@ -635,6 +648,7 @@ function useBillingCapabilitiesInternal() {
     canManageAutoTopUp,
     canViewAutoTopUpCard,
     canViewAutoTopUpMemberNotice,
+    canViewProjectsOwnerNotice,
     autoTopUpEnabled,
     autoTopUpSetup,
     autoTopUpMemberView,

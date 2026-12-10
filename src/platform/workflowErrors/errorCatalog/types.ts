@@ -15,6 +15,7 @@ export interface ResolvedErrorMessage {
   displayItemLabel?: string
   toastTitle?: string
   toastMessage?: string
+  toastUnclamped?: true
 }
 
 export type ResolvedCatalogErrorMessage = ResolvedErrorMessage & {

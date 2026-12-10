@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { generateErrorReport } from '@/utils/errorReportUtil'
@@ -111,7 +110,7 @@ describe('buildErrorReportForHandoff', () => {
     expect(report).toEqual({ status: 'ready', text: 'REPORT(boom)' })
   })
 
-  it('marks a section that throws instead of dropping it silently', async () => {
+  it('declines the attachment when only one section throws', async () => {
     vi.mocked(generateErrorReport)
       .mockImplementationOnce(() => {
         throw new TypeError('bad workflow')
@@ -119,21 +118,13 @@ describe('buildErrorReportForHandoff', () => {
       .mockImplementationOnce(() => 'REPORT(second)')
 
     const report = await buildErrorReportForHandoff([
-      {
-        ...card([
-          { message: 'first', isRuntimeError: true },
-          { message: 'second', isRuntimeError: true }
-        ]),
-        nodeId: createNodeExecutionId([3])
-      }
+      card([
+        { message: 'first', isRuntimeError: true },
+        { message: 'second', isRuntimeError: true }
+      ])
     ])
 
-    expect(report).toEqual({
-      status: 'ready',
-      text:
-        '## Report unavailable\n\nThe report for KSampler (node 3) could not be generated: TypeError.' +
-        '\n\n---\n\nREPORT(second)'
-    })
+    expect(report).toEqual({ status: 'unavailable' })
     expect(reportError).toHaveBeenCalledWith(
       new Error('Error report sections unavailable'),
       expect.objectContaining({

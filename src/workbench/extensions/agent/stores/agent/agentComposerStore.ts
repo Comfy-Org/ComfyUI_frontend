@@ -338,6 +338,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function markErrorReportMissing(chipId: string): void {
     chipsMissingReport.add(chipId)
   }
+  const errorReportAttached = computed(
+    () =>
+      errorChipId.value !== undefined &&
+      attachments.value.some(
+        (attachment) => attachment.errorReportChipId === errorChipId.value
+      )
+  )
   const promptOrigin = ref<AgentInputMethod>('typed')
   const starterPrompt = ref<AgentStarterPromptSource | null>(null)
   const insertionPoint = shallowRef<ComposerInsertionPoint>({
@@ -1629,6 +1636,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     errorChipId,
     errorContext,
     errorReportMissing,
+    errorReportAttached,
     markErrorReportMissing,
     insertionPoint,
     gateHold,

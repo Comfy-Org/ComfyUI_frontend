@@ -1,6 +1,9 @@
 import { getDatadogRum } from '@comfyorg/telemetry/rumContext'
 
-import { getFirebaseConfig, getFirebaseConfigSource } from '@/config/firebase'
+import {
+  getFirebaseConfig,
+  getFirebaseConfigSource
+} from '@/platform/auth/config/firebase'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const BOOTSTRAP_FALLBACK_ACTION = 'remote_config_bootstrap_fallback'

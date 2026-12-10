@@ -14,7 +14,7 @@ import enMessages from '@/locales/en/main.json'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import PlatformFrameHost from './PlatformFrameHost.vue'
 import { keepBuild } from './platformFrameBuild'

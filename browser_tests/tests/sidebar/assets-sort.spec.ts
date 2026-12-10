@@ -34,6 +34,7 @@ const CLOUD_ASSETS: Asset[] = JOBS_WITH_MISALIGNED_SORT_AXES.flatMap((spec) => {
       job_id: jobId,
       mime_type: 'image/png',
       tags: ['output'],
+      can_modify: true,
       preview_url: `/api/view?filename=${spec.id}_extra.png&type=output`,
       created_at: new Date(spec.createTime).toISOString(),
       updated_at: new Date(spec.createTime).toISOString(),
@@ -45,6 +46,7 @@ const CLOUD_ASSETS: Asset[] = JOBS_WITH_MISALIGNED_SORT_AXES.flatMap((spec) => {
       job_id: jobId,
       mime_type: 'image/png',
       tags: ['output'],
+      can_modify: true,
       preview_url: `/api/view?filename=${spec.filename}&type=output`,
       created_at: new Date(
         spec.createTime + REPRESENTATIVE_CREATED_AFTER_EXTRA_MS

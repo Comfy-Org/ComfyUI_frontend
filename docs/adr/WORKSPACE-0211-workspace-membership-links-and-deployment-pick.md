@@ -33,7 +33,7 @@ Teleporting the controls into the header blurs focus and aborts IME composition,
 
 ### URL loaders
 
-Loaders strip their params before any switch or pick reloads the page, or the reload would replay the link. A loader that triggers a reload returns `true` and the caller stops running loaders, because `location.reload()` does not halt the script. A repeated or bare `?workspace` value is invalid. A deployment link's workspace switch is recorded once; if it did not land, it is never tried again.
+Loaders strip their params before any switch or pick reloads the page, or the reload would replay the link. The one exception is a deployment link's workspace switch: it keeps `?workspace` and `?deployment` across that reload so the next boot can pick the deployment (see AUTH-WORKSPACE-0107). A loader that triggers a reload returns `true` and the caller stops running loaders, because `location.reload()` does not halt the script. A repeated or bare `?workspace` value is invalid. A deployment link's workspace switch is recorded once; if it did not land, it is never tried again.
 
 ### Deployment pick
 

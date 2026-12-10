@@ -40,9 +40,14 @@ several values or as absent.
 
 Unknown paths redirect to root and the auth guard routes from there. The
 reported error message is static so all unmatched paths group into one issue;
-the path rides along as context, truncated because it is attacker-supplied,
-but not redacted, because routes are static literals and secrets travel in the
-query string, which is excluded.
+the path rides along as context, truncated because it is attacker-supplied.
+An unmatched path is not bounded by the route table, so it can hold anything a
+user or a link put there, including a credential. We accept that exposure
+instead of redacting the path: the specific bad path is the diagnostic, and
+both error providers already receive the same path in the page URL, which
+telemetry scrubs of query strings and credentials but not of path segments.
+Redacting `context.path` alone would hide the diagnostic without removing the
+path from the report.
 
 ## Consequences
 

@@ -56,37 +56,47 @@
 
       <div
         id="results-list"
+        ref="resultsViewportRef"
         role="listbox"
         tabindex="-1"
         class="flex-1 overflow-y-auto py-2 pr-3 pl-1 select-none"
         @pointermove="onPointerMove"
       >
         <div
-          v-for="(node, index) in displayedResults"
-          :id="`result-item-${index}`"
-          :key="node.name"
-          role="option"
-          data-testid="result-item"
-          :tabindex="index === selectedIndex ? 0 : -1"
-          :aria-selected="index === selectedIndex"
-          :class="
-            cn(
-              'flex h-14 cursor-pointer items-center rounded-lg px-4 outline-none focus-visible:ring-2 focus-visible:ring-primary',
-              index === selectedIndex && 'bg-secondary'
-            )
-          "
-          @click="emit('addNode', node, $event)"
-          @keydown.down.prevent="navigateResults(1, true)"
-          @keydown.up.prevent="navigateResults(-1, true)"
-          @keydown.enter.prevent="selectCurrentResult"
+          role="presentation"
+          class="relative"
+          :style="{ height: `${virtualizer.getTotalSize()}px` }"
         >
-          <NodeSearchListItem
-            :node-def="node"
-            :current-query="searchQuery"
-            show-description
-            :show-source-badge="rootFilter !== RootCategory.Essentials"
-            :hide-bookmark-icon="selectedCategory === RootCategory.Favorites"
-          />
+          <div
+            v-for="{ node, index, offsetTop } in mountedResults"
+            :id="`result-item-${index}`"
+            :key="node.name"
+            role="option"
+            data-testid="result-item"
+            :tabindex="index === selectedIndex ? 0 : -1"
+            :aria-selected="index === selectedIndex"
+            :aria-posinset="index + 1"
+            :aria-setsize="optionCount"
+            :style="{ transform: `translateY(${offsetTop}px)` }"
+            :class="
+              cn(
+                'absolute inset-x-0 top-0 flex h-14 cursor-pointer items-center rounded-lg px-4 outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                index === selectedIndex && 'bg-secondary'
+              )
+            "
+            @click="emit('addNode', node, $event)"
+            @keydown.down.prevent="navigateResults(1, true)"
+            @keydown.up.prevent="navigateResults(-1, true)"
+            @keydown.enter.prevent="selectCurrentResult"
+          >
+            <NodeSearchListItem
+              :node-def="node"
+              :current-query="searchQuery"
+              show-description
+              :show-source-badge="rootFilter !== RootCategory.Essentials"
+              :hide-bookmark-icon="selectedCategory === RootCategory.Favorites"
+            />
+          </div>
         </div>
         <template v-if="agentQuery">
           <p
@@ -104,6 +114,8 @@
             data-testid="agent-option"
             :tabindex="agentOptionIndex === selectedIndex ? 0 : -1"
             :aria-selected="agentOptionIndex === selectedIndex"
+            :aria-posinset="optionCount"
+            :aria-setsize="optionCount"
             :class="
               cn(
                 'flex h-14 cursor-pointer items-center rounded-lg px-4 outline-none focus-visible:ring-2 focus-visible:ring-primary',
@@ -130,7 +142,10 @@
 </template>
 
 <script setup lang="ts">
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual'
+import type { Range } from '@tanstack/vue-virtual'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
+import { uniq } from 'es-toolkit'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -158,6 +173,11 @@ import {
 } from '@/types/nodeSource'
 import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
 import { cn } from '@comfyorg/tailwind-utils'
+
+const RESULT_ROW_HEIGHT_REM = 3.5
+const resultRowHeightPx =
+  RESULT_ROW_HEIGHT_REM *
+  parseFloat(getComputedStyle(document.documentElement).fontSize)
 
 const sourceCategoryFilters: Record<string, (n: ComfyNodeDefImpl) => boolean> =
   {
@@ -201,6 +221,7 @@ const nodeAvailability = computed(() => {
 })
 
 const dialogRef = ref<HTMLElement>()
+const resultsViewportRef = ref<HTMLElement | null>(null)
 const searchInputRef = ref<InstanceType<typeof NodeSearchInput>>()
 
 const searchQuery = ref('')
@@ -357,6 +378,32 @@ const displayedResults = computed<ComfyNodeDefImpl[]>(() => {
   return getCategoryResults(source, category)
 })
 
+function rangeIncludingIndex(range: Range, index: number) {
+  const indexes = defaultRangeExtractor(range)
+  if (index >= range.count) return indexes
+  return uniq([...indexes, index]).sort((a, b) => a - b)
+}
+
+const virtualizer = useVirtualizer({
+  get count() {
+    return displayedResults.value.length
+  },
+  get rangeExtractor() {
+    const index = selectedIndex.value
+    return (range: Range) => rangeIncludingIndex(range, index)
+  },
+  estimateSize: () => resultRowHeightPx,
+  getScrollElement: () => resultsViewportRef.value,
+  overscan: 5
+})
+
+const mountedResults = computed(() =>
+  virtualizer.value.getVirtualItems().flatMap(({ index, start }) => {
+    const node = displayedResults.value[index]
+    return node ? [{ node, index, offsetTop: start }] : []
+  })
+)
+
 const askAgentPort = useAskAgentPort()
 const agentQuery = computed(() =>
   askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
@@ -382,28 +429,33 @@ watch(
 
 watch([selectedCategory, searchQuery, rootFilter, () => filters.length], () => {
   selectedIndex.value = 0
+  virtualizer.value.scrollToOffset(0)
 })
 
 function onPointerMove(event: PointerEvent) {
-  const item = (event.target as HTMLElement).closest('[role=option]')
+  const item = (event.target as HTMLElement).closest<HTMLElement>(
+    '[role=option]'
+  )
   if (!item) return
   const index = Number(item.id.replace('result-item-', ''))
-  if (!isNaN(index) && index !== selectedIndex.value)
-    selectedIndex.value = index
+  if (isNaN(index) || index === selectedIndex.value) return
+  selectedIndex.value = index
+  if (resultsViewportRef.value?.contains(document.activeElement))
+    item.focus({ preventScroll: true })
 }
 
-function navigateResults(direction: number, focusItem = false) {
-  const newIndex = selectedIndex.value + direction
-  if (newIndex >= 0 && newIndex < optionCount.value) {
-    selectedIndex.value = newIndex
-    nextTick(() => {
-      const el = dialogRef.value?.querySelector(
-        `#result-item-${newIndex}`
-      ) as HTMLElement | null
-      el?.scrollIntoView({ block: 'nearest' })
-      if (focusItem) el?.focus()
-    })
-  }
+async function navigateResults(direction: number, focusItem = false) {
+  const targetIndex = selectedIndex.value + direction
+  if (targetIndex < 0 || targetIndex >= optionCount.value) return
+
+  selectedIndex.value = targetIndex
+  await nextTick()
+
+  const targetOption = dialogRef.value?.querySelector<HTMLElement>(
+    `#result-item-${targetIndex}`
+  )
+  targetOption?.scrollIntoView({ block: 'nearest' })
+  if (focusItem) targetOption?.focus()
 }
 
 function selectCurrentResult() {

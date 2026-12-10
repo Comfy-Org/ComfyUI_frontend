@@ -15,7 +15,10 @@ const TEMPLATE_INSTRUCTIONS: readonly (readonly [string, RegExp])[] = [
     'eslint directive',
     /^eslint-(?:disable(?:-next-line|-line)?|enable)(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?$/
   ],
-  ['vue language tools directive', /^@vue-(?:ignore|expect-error|skip)$/],
+  [
+    'vue language tools directive',
+    /^@vue-(?:ignore|expect-error|skip)$|^@vue-generic\s+\{[^]*\}$/
+  ],
   [
     'fallow-ignore',
     /^fallow-ignore(?:-next-line|-line|-file)?(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?$/

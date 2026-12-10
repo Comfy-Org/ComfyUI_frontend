@@ -5,9 +5,10 @@ import { ssoStartUrl } from '@comfyorg/account-core/sso'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import type { SsoRequiredContext } from '@/platform/auth/sso/ssoRequiredContext'
+import { workspaceSsoReturnTo } from '@/platform/auth/session/workspaceSignInHandoff'
 import { toSsoReturnPath } from '@/platform/auth/sso/ssoReturnPath'
 import { trackSsoContinueClicked } from '@/platform/auth/sso/ssoTelemetry'
-import { SSO_ENTRY_OPEN_QUERY } from '@/platform/cloud/onboarding/sso/ssoEntryQuery'
+import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
 import { useAuthStoreAccess } from '@/platform/auth/authStoreAccess'
 
 export function useContinueWithSso(context: () => SsoRequiredContext) {
@@ -20,7 +21,10 @@ export function useContinueWithSso(context: () => SsoRequiredContext) {
   function ssoDestination(): string | undefined {
     const { returnTo, organizationId } = context()
     const back = {
-      returnTo: toSsoReturnPath(returnTo ?? router.currentRoute.value.fullPath),
+      returnTo: workspaceSsoReturnTo(
+        toSsoReturnPath(returnTo ?? router.currentRoute.value.fullPath),
+        knownEmail.value ?? undefined
+      ),
       origin: window.location.origin
     }
     if (organizationId) {

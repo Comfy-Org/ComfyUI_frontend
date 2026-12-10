@@ -162,9 +162,8 @@ function commentLine(source: string, comment: ReportedComment) {
   }
 }
 
-function separator(before: string, after: string): string {
-  const touchesCode = before.trim() !== '' && !/\s$/.test(before)
-  return touchesCode && !/^\s/.test(after) ? ' ' : ''
+function separator(before: string): string {
+  return before.trim() !== '' && !/\s$/.test(before) ? ' ' : ''
 }
 
 function removeInlineComment(source: string, comment: ReportedComment): string {
@@ -180,7 +179,7 @@ function removeInlineComment(source: string, comment: ReportedComment): string {
   const gap =
     comment.text.includes('\n') && before.trim() !== ''
       ? '\n'
-      : separator(before, after)
+      : separator(before)
   return (
     source.slice(0, comment.start) +
     gap +
