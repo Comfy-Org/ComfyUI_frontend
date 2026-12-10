@@ -107,7 +107,7 @@ function getQueueButtonIcon() {
   return screen.getByTestId('queue-button-icon')
 }
 
-it('enables Run after the Workspace launch workflow settles', async () => {
+it('runs normally without Workspace attribution before launch settles', async () => {
   const entry = createWorkspaceRunEntry()
   entry.capture(
     new URL(
@@ -119,22 +119,29 @@ it('enables Run after the Workspace launch workflow settles', async () => {
   )
   const { user } = renderQueueButton()
   const commands = useCommandStore()
+  const startupWorkflow = { workflowId: 'startup-workflow', graphGeneration: 0 }
+  const runTarget = vi.fn(() =>
+    entry.forRun(startupWorkflow.workflowId, startupWorkflow.graphGeneration)
+  )
+  vi.mocked(commands.execute).mockImplementation(async () => {
+    runTarget()
+  })
   const run = screen.getByTestId('queue-button')
 
-  expect(run).toBeDisabled()
+  expect(entry.isPending).toBe(true)
   await user.click(run)
-  expect(commands.execute).not.toHaveBeenCalled()
 
-  entry.bind({
-    workflowId: 'startup-workflow',
-    graphGeneration: 0,
-    deploymentConfirmed: true
-  })
-  await nextTick()
-
-  expect(run).toBeEnabled()
-  await user.click(run)
-  expect(commands.execute).toHaveBeenCalledOnce()
+  expect(commands.execute).toHaveBeenCalledExactlyOnceWith(
+    'Comfy.QueuePrompt',
+    {
+      metadata: { subscribe_to_run: false, trigger_source: 'button' }
+    }
+  )
+  expect(runTarget).toHaveReturnedWith(undefined)
+  expect(entry.bind({ ...startupWorkflow, deploymentConfirmed: true })).toBe(
+    true
+  )
+  expect(runTarget()).toBeUndefined()
 })
 
 const missingModelCandidate: MissingModelCandidate = {

@@ -6,7 +6,6 @@
       tooltip-side="bottom"
       :variant="queueButtonVariant"
       size="unset"
-      :disabled="!paymentRecoveryLock && workspaceRunEntry.isPending"
       :class="
         cn(
           'h-full gap-1.5 rounded-l-lg rounded-r-none px-4',
@@ -62,7 +61,6 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type { UnreadyDeploymentReason } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
