@@ -259,7 +259,10 @@ function setRootGraph(graph: LGraph | undefined) {
 async function mountGraphCanvas(
   stubs: Record<string, unknown> = {},
   errorHandler?: (error: unknown) => void,
-  { settingsReady = true }: { settingsReady?: boolean } = {}
+  {
+    settingsReady = true,
+    onReady
+  }: { settingsReady?: boolean; onReady?: () => void } = {}
 ) {
   const pinia = getActivePinia()!
   const router = createRouter({
@@ -278,6 +281,7 @@ async function mountGraphCanvas(
   useBootstrapStore().isI18nReady = true
 
   render(GraphCanvas, {
+    props: { onReady },
     shallow: true,
     global: {
       plugins: [
@@ -1193,15 +1197,20 @@ describe('deployment model options at startup', () => {
         })
       )
 
-      await mountGraphCanvas()
+      const onReady = vi.fn()
+      await mountGraphCanvas({}, undefined, { onReady })
       await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
       expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+      expect(mocks.initializeWorkflow).toHaveBeenCalledOnce()
+      expect(useWorkspaceStore().spinner).toBe(false)
+      expect(onReady).toHaveBeenCalledOnce()
 
       vi.spyOn(store, 'isVisible', 'get').mockReturnValue(true)
       vi.spyOn(store, 'pickedDeploymentId', 'get').mockReturnValue(null)
       confirmTarget(reloading)
       await vi.advanceTimersByTimeAsync(0)
 
+      expect(onReady).toHaveBeenCalledOnce()
       expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
         reloading ? 0 : 1
       )

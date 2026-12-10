@@ -212,8 +212,7 @@ export function createWorkspaceRunEntry() {
     },
     trackStartupWorkflow(workflowId: string | undefined): void {
       const launch = entry.value
-      if (launch.kind === 'pending' && workflowId)
-        entry.value = { ...launch, workflowId }
+      if (launch.kind === 'pending') entry.value = { ...launch, workflowId }
     },
     leaveWorkflow(workflowId: string | undefined): boolean {
       const launch = entry.value

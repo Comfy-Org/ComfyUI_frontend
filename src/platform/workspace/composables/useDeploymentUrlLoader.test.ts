@@ -27,13 +27,15 @@ vi.mock(
 )
 
 const mockRouteQuery = vi.hoisted(() => ({
-  value: {} as Record<string, unknown>
+  value: {} as Record<string, unknown>,
+  hash: undefined as string | undefined
 }))
 const mockRouterReplace = vi.hoisted(() => vi.fn(async () => undefined))
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: () => ({
-    query: mockRouteQuery.value
+    query: mockRouteQuery.value,
+    hash: mockRouteQuery.hash
   }),
   useRouter: () => ({
     replace: mockRouterReplace
@@ -103,6 +105,7 @@ describe('useDeploymentUrlLoader', () => {
   beforeEach(() => {
     sessionStorage.clear()
     mockRouteQuery.value = {}
+    mockRouteQuery.hash = undefined
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue(undefined)
     mockRouterReplace.mockResolvedValue(undefined)
     Object.assign(useTeamWorkspaceStore(), { activeWorkspace: homeBase })
@@ -130,11 +133,13 @@ describe('useDeploymentUrlLoader', () => {
       other: 'param'
     }
 
+    mockRouteQuery.hash = '#subgraph'
     const { loadDeploymentFromUrl } = useDeploymentUrlLoader()
     await expect(loadDeploymentFromUrl()).resolves.toBe(true)
 
     expect(mockRouterReplace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
+      hash: '#subgraph'
     })
     expect(useDeploymentPickStore().pickFromLink).toHaveBeenCalledWith('dep-1')
     // The pick reloads the page, which would run the link again if the

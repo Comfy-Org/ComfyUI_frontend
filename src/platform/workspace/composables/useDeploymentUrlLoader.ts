@@ -95,7 +95,7 @@ export function useDeploymentUrlLoader() {
     const cleanQuery = { ...query }
     for (const key of keys) delete cleanQuery[key]
     try {
-      await router.replace({ query: cleanQuery })
+      await router.replace({ query: cleanQuery, hash: route.hash })
     } catch (error) {
       console.warn(
         '[useDeploymentUrlLoader] Failed to clean URL params:',

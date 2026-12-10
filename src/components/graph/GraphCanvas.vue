@@ -671,13 +671,7 @@ function readBootDeploymentId() {
   return bootDeployment === null ? null : bootDeployment?.deployment_id
 }
 
-async function settleLinkedTemplateDestination(
-  hasLinkedTemplateNavigation: boolean,
-  deploymentConfirmed: boolean
-) {
-  if (!hasLinkedTemplateNavigation || deploymentConfirmed)
-    return { reloading: false, deploymentConfirmed }
-
+async function settleLinkedTemplateDestination() {
   const reloading = await runEarlyUrlActionTargets()
   const store = useDeploymentPickStore()
   return {
@@ -749,6 +743,71 @@ async function loadStartupLinks(
   } finally {
     if (ownsWorkspaceRunEntry() && workspaceRunEntry.isPending)
       workspaceRunEntry.close()
+  }
+}
+
+async function showReadyEditor() {
+  const { useReleaseStore } =
+    await import('@/platform/updates/common/releaseStore')
+  if (disposed) return
+  const releaseStore = useReleaseStore()
+  void releaseStore.initialize()
+  emit('ready')
+  void useSubgraphStore().fetchSubgraphs()
+}
+
+async function loadDeferredLinkedTemplate() {
+  await showReadyEditor()
+  if (disposed) return
+
+  const destination = await settleLinkedTemplateDestination()
+  if (disposed) return
+  if (destination.reloading) {
+    if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()
+    return
+  }
+
+  workspaceRunEntry.trackStartupWorkflow(undefined)
+  const template = await loadStartupTemplate(
+    true,
+    destination.deploymentConfirmed
+  )
+  return { template, deploymentConfirmed: destination.deploymentConfirmed }
+}
+
+async function completeStartupLinks(
+  startupWorkflow: ReturnType<typeof captureStartupWorkflow>,
+  deploymentConfirmed: boolean,
+  urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>,
+  hasLinkedTemplateNavigation: boolean,
+  startupOutcome: StartupOutcome | undefined
+) {
+  const showFallbackFirst = hasLinkedTemplateNavigation && !deploymentConfirmed
+  if (showFallbackFirst) {
+    const deferred = await loadDeferredLinkedTemplate()
+    if (!deferred || disposed) return
+    urlTemplate = deferred.template
+    deploymentConfirmed = deferred.deploymentConfirmed
+    if (urlTemplate) startupWorkflow = captureStartupWorkflow()
+  }
+  const sharedStatus = await loadStartupLinks(
+    startupWorkflow,
+    deploymentConfirmed,
+    urlTemplate?.id,
+    hasLinkedTemplateNavigation
+  )
+
+  if (!showFallbackFirst) await showReadyEditor()
+
+  await nextTick()
+  try {
+    await useFirstRunEntry().handleUrlWorkflow(
+      startupOutcome,
+      urlTemplate?.source === 'default' ? urlTemplate.id : undefined,
+      sharedStatus
+    )
+  } catch (error) {
+    console.error('[GraphCanvas] Failed to offer the first-run tour:', error)
   }
 }
 
@@ -831,15 +890,6 @@ onMounted(async () => {
       cleanupErrorHooks = installErrorClearingHooks(comfyApp.canvas.graph)
     }
 
-    const destination = await settleLinkedTemplateDestination(
-      hasLinkedTemplateNavigation,
-      deploymentConfirmed
-    )
-    if (disposed || destination.reloading) {
-      bootstrapOutcome = 'completed'
-      return
-    }
-    deploymentConfirmed = destination.deploymentConfirmed
     await bootstrapTracer.settle('bootstrap/workflow-restore', async () => {
       startupOutcome = await workflowPersistence.initializeWorkflow()
       await workflowPersistence.restoreWorkflowTabsState()
@@ -859,32 +909,13 @@ onMounted(async () => {
   } finally {
     finishStartup(bootstrapOutcome, startupError)
   }
-  const sharedStatus = await loadStartupLinks(
+  await completeStartupLinks(
     startupWorkflow,
     deploymentConfirmed,
-    urlTemplate?.id,
-    hasLinkedTemplateNavigation
+    urlTemplate,
+    hasLinkedTemplateNavigation,
+    startupOutcome
   )
-
-  const { useReleaseStore } =
-    await import('@/platform/updates/common/releaseStore')
-  const releaseStore = useReleaseStore()
-  void releaseStore.initialize()
-
-  emit('ready')
-
-  void useSubgraphStore().fetchSubgraphs()
-
-  await nextTick()
-  try {
-    await useFirstRunEntry().handleUrlWorkflow(
-      startupOutcome,
-      urlTemplate?.source === 'default' ? urlTemplate.id : undefined,
-      sharedStatus
-    )
-  } catch (error) {
-    console.error('[GraphCanvas] Failed to offer the first-run tour:', error)
-  }
 })
 
 onBeforeUnmount(() => {
