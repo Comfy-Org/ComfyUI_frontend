@@ -11,6 +11,7 @@ import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   startDesktopHostSession,
@@ -77,7 +78,10 @@ import {
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
-import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
+import type {
+  NodeReplacement,
+  NodeReplacementResponse
+} from '@/platform/workflowErrors/nodeReplacement/types'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
 import * as litegraphUtil from '@/utils/litegraphUtil'
@@ -7934,6 +7938,33 @@ describe('ComfyApp', () => {
 
       expect(registerNodeDef).not.toHaveBeenCalled()
       expect(useExtensionStore().takeOwedNodeDefHooks()).toBe(false)
+    })
+
+    it('fetches the node replacements again, for a restarted server that serves other packs', async () => {
+      const restarted: NodeReplacementResponse = {
+        mxSlider: [
+          fromPartial<NodeReplacement>({
+            new_node_id: 'mxSlider (Compat)',
+            old_node_id: 'mxSlider'
+          })
+        ]
+      }
+      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+      vi.spyOn(api, 'getServerFeature').mockImplementation(
+        (flag, defaultValue) =>
+          flag === ServerFeatureFlag.NODE_REPLACEMENTS ? true : defaultValue
+      )
+      vi.spyOn(api, 'fetchApi')
+        .mockResolvedValueOnce(Response.json({}))
+        .mockResolvedValueOnce(Response.json(restarted))
+      const store = useNodeReplacementStore()
+      await store.load()
+
+      await app.reloadNodeDefs({})
+
+      expect(store.replacements).toEqual(restarted)
     })
 
     it('registers the definitions it is given without fetching them', async () => {
