@@ -927,7 +927,7 @@ const PACKS: Requirement[] = [
     causes: ['NC-11'],
     ticket: 'FRONT-5118',
     notTested:
-      'Unreachable at the pinned pack: only the AnimateDiff Script sends `gifs`, and that node is disabled upstream (81dc375). Covered by compat/efficiency-nodes-comfyui/upstream.patch and frontend FRONT-5129.'
+      'Unreachable at the pinned pack: only the AnimateDiff Script sends `gifs`, and that node is disabled upstream (81dc375). Tracked by compat/efficiency-nodes-comfyui/upstream.patch, which also needs frontend FRONT-5129.'
   },
   {
     group: 'comfyui-inspire-pack',
