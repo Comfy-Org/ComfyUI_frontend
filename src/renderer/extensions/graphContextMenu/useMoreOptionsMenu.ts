@@ -22,7 +22,11 @@ import {
   shouldHideLinkedCoreMediaInputPreview
 } from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
 import { getExtraOptionsForWidget } from '@/services/litegraphService'
-import { getNodeMenuCallbackId } from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import {
+  CLASSIC_NODE_MENU_SECTIONS,
+  NODE_MENU_SECTIONS,
+  getNodeMenuCallbackId
+} from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { clipspace, pasteFromClipspace } from '@/scripts/clipspace'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -39,6 +43,7 @@ import { useNodeMenuOptions } from './useNodeMenuOptions'
 import { useSelectionMenuOptions } from './useSelectionMenuOptions'
 import type { MenuOption } from './menuOption'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
+import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 
 // Global singleton for NodeOptions component reference
 let nodeOptionsInstance: null | NodeOptionsInstance = null
@@ -111,6 +116,7 @@ export function registerNodeOptionsInstance(
 
 export function useMoreOptionsMenu() {
   const { t } = useI18n()
+  const { shouldRenderVueNodes } = useVueFeatureFlags()
   const {
     selectedItems,
     selectedNodes,
@@ -339,7 +345,13 @@ export function useMoreOptionsMenu() {
       )
     )
 
-    return buildStructuredMenu(options, t('contextMenu.Extensions'))
+    return buildStructuredMenu(
+      options,
+      t('contextMenu.Extensions'),
+      shouldRenderVueNodes.value
+        ? NODE_MENU_SECTIONS
+        : CLASSIC_NODE_MENU_SECTIONS
+    )
   })
 
   const menuOptionsWithSubmenu = computed(() =>

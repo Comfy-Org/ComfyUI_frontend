@@ -79,16 +79,16 @@ describe('NodeContextMenu', () => {
         .map((item) => item.getAttribute('aria-label'))
     ).toEqual([
       'Copier',
+      'Convertir en sous-graphe',
       'Renommer',
+      'Ajuster à la hauteur',
+      'Réduire le nœud',
+      'Épingler',
+      'Couleur',
+      'Forme',
+      'Contourner',
       'Copier',
       'Dupliquer',
-      'Épingler',
-      'Contourner',
-      'Convertir en sous-graphe',
-      'Réduire le nœud',
-      'Ajuster à la hauteur',
-      'Forme',
-      'Couleur',
       'Supprimer'
     ])
     expect(screen.getByRole('menuitem', { name: 'Supprimer' })).toHaveAttribute(
