@@ -1076,13 +1076,9 @@ describe('useFeatureFlags', () => {
       }
     )
 
-    it('uses the remote config on cloud, where assets is always on', () => {
+    it('follows the server features on cloud too', () => {
       vi.mocked(distributionTypes).isCloud = true
-      serveFlags({})
-      useRemoteConfigStore().acceptConfig(
-        { asset_management: true, asset_search: true },
-        false
-      )
+      serveFlags({ asset_management: true, asset_search: true })
 
       expect(assetFlags()).toEqual({
         management: true,
