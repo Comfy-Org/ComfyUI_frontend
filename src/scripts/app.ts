@@ -165,8 +165,8 @@ import type {
   ComfyExtension,
   ComfyWidgetConstructor,
   CustomComfyWidgetConstructor,
-  LoadGraphDataOptions,
   GraphToPromptOptions,
+  LoadGraphDataOptions,
   NodeDefsFetch,
   QueuePromptOptions
 } from '@/types/comfy'
