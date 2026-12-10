@@ -169,15 +169,23 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     )
   }
 
-  function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
-    if (!node.graph || node.last_serialization) return null
-    const installed = nodeDefStore.fromLGraphNode(node)
+  function installedDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
+    return node.graph && !node.last_serialization
+      ? nodeDefStore.fromLGraphNode(node)
+      : null
+  }
+
+  function isBuiltWith(node: LGraphNode, installed: ComfyNodeDefImpl) {
     const built = nodeDefinition(node)
-    return installed &&
+    return (
       built instanceof ComfyNodeDefImpl &&
       isEqual(slotsOf(built), slotsOf(installed))
-      ? installed
-      : null
+    )
+  }
+
+  function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
+    const installed = installedDefinition(node)
+    return installed && isBuiltWith(node, installed) ? installed : null
   }
 
   function isCoreTarget(type: string): boolean {
@@ -186,7 +194,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
 
   function getInstalledNodeReplacement(node: LGraphNode) {
     if (!isEnabled.value) return null
-    const source = liveDefinition(node)
+    const source = installedDefinition(node)
     if (!source || source.output_node || source.output_is_list?.some(Boolean))
       return null
     const local = getInstalledCoreEquivalent(
@@ -194,7 +202,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
       source.python_module,
       () => serializeForReplacement(node)
     )
-    if (!local) return null
+    if (!local || !isBuiltWith(node, source)) return null
     return isCoreTarget(local.new_node_id) ? local : null
   }
 
