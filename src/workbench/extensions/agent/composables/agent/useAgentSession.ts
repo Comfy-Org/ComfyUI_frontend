@@ -3184,13 +3184,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
       isDeletedThreadOrigin(origin) ||
       currentWorkspaceId() !== workspaceIdAtSend
     const cancelled = () => stopped || userCancelled()
-    let cancelledByUser = false
     const stopWatching = watch(
       cancelled,
       (ended) => {
-        if (!ended) return
-        cancelledByUser ||= userCancelled()
-        controller.abort()
+        if (ended) controller.abort(userCancelled() ? 'user' : 'teardown')
       },
       { flush: 'sync', immediate: true }
     )
@@ -3199,7 +3196,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     try {
       const reconnected = await waitForLocalAgentReturn(controller.signal)
       if (controller.signal.aborted || cancelled()) {
-        if (cancelledByUser || userCancelled())
+        if (controller.signal.reason === 'user' || userCancelled())
           conversationStore.takePendingSend(sendId)
         else recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
