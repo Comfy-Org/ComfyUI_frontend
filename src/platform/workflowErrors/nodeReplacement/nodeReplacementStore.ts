@@ -129,7 +129,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
         Object.values(replacements.value)
           .flat()
           .flatMap((entry) =>
-            entry.kind === 'compatibility' && entry.old_pack
+            isPackSwap(entry) && entry.old_pack
               ? [[entry.new_node_id, entry.old_pack] as const]
               : []
           )
