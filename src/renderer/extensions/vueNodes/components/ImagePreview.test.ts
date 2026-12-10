@@ -178,8 +178,9 @@ describe('ImagePreview', () => {
     const coveringNode = document.createElement('div')
     document.body.append(coveringNode)
     onTestFinished(() => coveringNode.remove())
+    let covered = true
     vi.spyOn(document, 'elementFromPoint').mockImplementation(() =>
-      coveringNode.isConnected ? coveringNode : image.parentElement
+      covered ? coveringNode : image.parentElement
     )
 
     await fireEvent.load(image)
@@ -218,7 +219,7 @@ describe('ImagePreview', () => {
     const cssVisibility = vi
       .spyOn(image, 'checkVisibility')
       .mockReturnValue(false)
-    coveringNode.remove()
+    image.style.opacity = '0'
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     expect(emit).toHaveBeenCalledTimes(1)
@@ -227,6 +228,13 @@ describe('ImagePreview', () => {
     cssVisibility.mockReturnValue(true)
     image.style.opacity = '1'
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    covered = false
+    coveringNode.dispatchEvent(new Event('transitionend', { bubbles: true }))
+    expect(observe).toHaveBeenCalledWith(image)
     notify(true)
     notify(true)
     expect(emit).toHaveBeenCalledTimes(2)

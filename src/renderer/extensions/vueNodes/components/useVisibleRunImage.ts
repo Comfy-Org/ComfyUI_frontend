@@ -56,17 +56,26 @@ export function useVisibleRunImage() {
   const pending = new Map<HTMLImageElement, PendingImage>()
   let observer: IntersectionObserver | undefined
   let visibilityObserver: MutationObserver | undefined
+  let stopMotionListeners: (() => void) | undefined
   let disposed = false
   const dialogs = useDialogStore()
 
   function stopVisibilityObserver() {
     visibilityObserver?.disconnect()
     visibilityObserver = undefined
+    stopMotionListeners?.()
+    stopMotionListeners = undefined
   }
 
   function waitForVisibilityChange() {
     if (visibilityObserver) return
     visibilityObserver = new MutationObserver(reobserveVisiblePreviews)
+    stopMotionListeners = useEventListener(
+      document,
+      ['transitionend', 'transitioncancel', 'animationend', 'animationcancel'],
+      reobserveVisiblePreviews,
+      { capture: true }
+    )
     visibilityObserver.observe(document.body, {
       childList: true,
       subtree: true,
