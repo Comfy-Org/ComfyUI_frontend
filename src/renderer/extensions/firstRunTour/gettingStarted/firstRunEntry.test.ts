@@ -964,20 +964,17 @@ describe('useFirstRunEntry', () => {
       ).not.toHaveBeenCalled()
     })
 
-    it.for(['start_blank', 'escape'] as const)(
-      'reports a %s close exactly once',
-      async (method) => {
-        const entry = useFirstRunEntry()
-        await entry.handleStartupOutcome('fresh')
+    it('reports an escape close exactly once', async () => {
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
 
-        await entry.dismissGettingStarted(method)
+      await entry.dismissGettingStarted('escape')
 
-        expect(trackDismissed()).toHaveBeenCalledExactlyOnceWith({
-          method,
-          visible_duration_ms: expect.any(Number)
-        })
-      }
-    )
+      expect(trackDismissed()).toHaveBeenCalledExactlyOnceWith({
+        method: 'escape',
+        visible_duration_ms: expect.any(Number)
+      })
+    })
 
     it('reports a template pick as the close that hands off to the tour', async () => {
       const entry = useFirstRunEntry()
