@@ -34,11 +34,7 @@ interface AgentWorkflowContextOptions {
 }
 
 /**
- * Resolves which workflow a turn targets and captures its context: the
- * origin tab, the pinned identity sent with the turn, the canvas draft that
- * may accompany it, the bound document's root graph, and how the turn's tab
- * is classified. Every consumer reads these decisions from here rather than
- * re-deriving them from binding state.
+ * Resolves the workflow an Agent turn targets and the context sent with it.
  */
 export function useAgentWorkflowContext({
   resolver,
@@ -139,9 +135,6 @@ export function useAgentWorkflowContext({
     return target ? serializedCanvas(target) : null
   }
 
-  // Reads the bound workflow's serialized root id, not the live canvas:
-  // `beforeLoadNewGraph` deactivates the outgoing tracker, capturing its
-  // `activeState`, before the shared renderer graph is rewritten.
   function boundRootGraphId(): RootGraphId | null {
     const bound = boundWorkflowId()
     if (bound === null) return null
