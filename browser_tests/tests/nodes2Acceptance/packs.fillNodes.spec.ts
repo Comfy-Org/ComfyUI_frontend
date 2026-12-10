@@ -1,8 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+
 import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-
+import type { Rgb } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   BLUE,
   GREEN,
@@ -11,6 +13,7 @@ import {
   RED,
   addPackNode,
   countColour,
+  countLiveListeners,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   nodeScreenRect,
@@ -31,8 +34,14 @@ import {
   folderTreeRect,
   gradientBarPoint,
   gradientBarRect,
-  gradientStops
+  IMAGE_ADJUSTER_PREVIEW_EVENT,
+  IMAGE_ADJUSTER_STAND_IN,
+  gradientStops,
+  imageAdjusterInputs,
+  moveHueSlider,
+  runImageAdjusters
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.fillNodes'
+import { COMPAT_PACK_INSTALLED } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 
 for (const renderer of PACK_RENDERERS) {
   test.describe(
@@ -188,20 +197,11 @@ for (const renderer of PACK_RENDERERS) {
           'no green preview before the run'
         ).toBeLessThan(previewPixels)
 
-        await comfyPage.page.evaluate(
-          async ({ loadId, id, filename, hue }) => {
-            const graph = window.app!.graph
-            const load = graph.getNodeById(loadId)!
-            const adjuster = graph.getNodeById(id)
-            if (!adjuster) throw new Error(`node ${id} is missing`)
-            load.widgets!.find((widget) => widget.name === 'image')!.value =
-              filename
-            adjuster.widgets!.find((widget) => widget.name === 'hue')!.value =
-              hue
-            load.connect(0, adjuster, 0)
-            await window.app!.queuePrompt(0)
-          },
-          { loadId, id, filename, hue: hueRedToGreen }
+        await runImageAdjusters(
+          comfyPage,
+          loadId,
+          filename,
+          new Map([[id, hueRedToGreen]])
         )
 
         await expect
@@ -219,6 +219,126 @@ for (const renderer of PACK_RENDERERS) {
           )
           .toBeGreaterThan(previewPixels)
       })
+
+      if (COMPAT_PACK_INSTALLED)
+        test.describe('Image Adjuster stand-in (Run A)', () => {
+          const previewPixels = 10_000
+          const hueRedToGreen = 85
+
+          test('each adjuster shows the image it made, not the last one that ran', async ({
+            comfyPage,
+            comfyFiles
+          }) => {
+            const filename = await uploadSolidImage(
+              comfyPage,
+              comfyFiles,
+              'fl_image_adjuster_pair.png',
+              RED,
+              [128, 128]
+            )
+            const loadId = await addPackNode(
+              comfyPage,
+              'LoadImage',
+              [-200, 160]
+            )
+            const greenId = await addPackNode(
+              comfyPage,
+              IMAGE_ADJUSTER_STAND_IN,
+              [200, 60],
+              [300, 420]
+            )
+            const redId = await addPackNode(
+              comfyPage,
+              IMAGE_ADJUSTER_STAND_IN,
+              [560, 60],
+              [300, 420]
+            )
+
+            await runImageAdjusters(
+              comfyPage,
+              loadId,
+              filename,
+              new Map([
+                [greenId, hueRedToGreen],
+                [redId, 0]
+              ])
+            )
+
+            const pixels = async (id: NodeId, rgb: Rgb) =>
+              countColour(comfyPage, await nodeScreenRect(comfyPage, id), rgb)
+            await expect
+              .poll(() => pixels(greenId, GREEN), {
+                message: 'the hue-shifted adjuster shows green',
+                timeout: 60_000
+              })
+              .toBeGreaterThan(previewPixels)
+            await expect
+              .poll(() => pixels(redId, RED), {
+                message: 'the unshifted adjuster shows red'
+              })
+              .toBeGreaterThan(previewPixels)
+            expect(await pixels(greenId, RED)).toBeLessThan(previewPixels)
+            expect(await pixels(redId, GREEN)).toBeLessThan(previewPixels)
+          })
+
+          test('preview listeners live only while an adjuster is in the graph', async ({
+            comfyPage
+          }) => {
+            const liveListeners = await countLiveListeners(
+              comfyPage,
+              IMAGE_ADJUSTER_PREVIEW_EVENT
+            )
+            await comfyPage.page.evaluate((type) => {
+              if (!window.LiteGraph!.createNode(type))
+                throw new Error(`${type} is not registered`)
+            }, IMAGE_ADJUSTER_STAND_IN)
+            expect(await liveListeners()).toBe(0)
+
+            const id = await addPackNode(
+              comfyPage,
+              IMAGE_ADJUSTER_STAND_IN,
+              [200, 160],
+              [300, 420]
+            )
+            expect(await liveListeners()).toBe(1)
+
+            await comfyPage.page.evaluate((id) => {
+              const graph = window.app!.graph
+              graph.remove(graph.getNodeById(id)!)
+            }, id)
+            expect(await liveListeners()).toBe(0)
+          })
+
+          test('the Hue slider sets the hidden hue input and Reset clears every input', async ({
+            comfyPage
+          }) => {
+            const id = await addPackNode(
+              comfyPage,
+              IMAGE_ADJUSTER_STAND_IN,
+              [200, 160],
+              [300, 420]
+            )
+
+            await moveHueSlider(comfyPage, id)
+            await expect
+              .poll(async () => (await imageAdjusterInputs(comfyPage, id)).hue)
+              .not.toBe(0)
+            expect(await widgetState(comfyPage, id, 'Hue', ['value'])).toBe(
+              (await imageAdjusterInputs(comfyPage, id)).hue
+            )
+
+            await clickButtonWidget(comfyPage, id, 'Reset')
+            await expect
+              .poll(() => imageAdjusterInputs(comfyPage, id))
+              .toEqual({
+                hue: 0,
+                saturation: 0,
+                brightness: 0,
+                contrast: 0,
+                sharpness: 0
+              })
+          })
+        })
 
       test('Save Images shows its folder tree and removes the folder picked in it', async ({
         comfyPage

@@ -6,6 +6,7 @@ import type {
   Rgb
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
+  legacyWidgetPoint,
   redrawCanvas,
   widgetState
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
@@ -186,4 +187,67 @@ export async function expectImageAdjusterInputsHidden(
   expect(withOriginals, 'the hidden original inputs take no space').toBe(
     withoutOriginals
   )
+}
+
+export const IMAGE_ADJUSTER_STAND_IN = 'FL_ImageAdjuster (Compat)'
+
+export const IMAGE_ADJUSTER_PREVIEW_EVENT = 'fl_image_adjuster'
+
+/** Feeds `loadId`'s image to each adjuster with its hue, then queues the workflow. */
+export async function runImageAdjusters(
+  comfyPage: ComfyPage,
+  loadId: NodeId,
+  filename: string,
+  hues: ReadonlyMap<NodeId, number>
+) {
+  await comfyPage.page.evaluate(
+    async ({ loadId, filename, hues }) => {
+      const graph = window.app!.graph
+      const load = graph.getNodeById(loadId)!
+      load.widgets!.find((widget) => widget.name === 'image')!.value = filename
+      for (const [id, hue] of hues) {
+        const adjuster = graph.getNodeById(id)!
+        adjuster.widgets!.find((widget) => widget.name === 'hue')!.value = hue
+        load.connect(0, adjuster, 0)
+      }
+      await window.app!.queuePrompt(0)
+    },
+    { loadId, filename, hues: [...hues] }
+  )
+}
+
+/** The Image Adjuster's hidden inputs, by name. */
+export function imageAdjusterInputs(comfyPage: ComfyPage, id: NodeId) {
+  return comfyPage.page.evaluate(
+    ({ nodeId, names }) => {
+      const widgets = window.app!.graph.getNodeById(nodeId)!.widgets!
+      return Object.fromEntries(
+        names.map((name) => [
+          name,
+          widgets.find((widget) => widget.name === name)?.value
+        ])
+      )
+    },
+    { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS }
+  )
+}
+
+/** Moves the Hue slider through the UI: types into it on Nodes 2.0, clicks near its right end on the classic canvas. */
+export async function moveHueSlider(comfyPage: ComfyPage, id: NodeId) {
+  if (comfyPage.isVueNodes) {
+    const input = comfyPage.vueNodes
+      .getNodeLocator(id)
+      .locator('[data-widget-name="Hue"] input')
+    await input.fill('40')
+    await input.press('Enter')
+    return
+  }
+  const point = await legacyWidgetPoint(
+    comfyPage,
+    id,
+    'Hue',
+    (await nodeWidth(comfyPage, id)) - 20,
+    10
+  )
+  await comfyPage.page.mouse.click(point.x, point.y)
 }

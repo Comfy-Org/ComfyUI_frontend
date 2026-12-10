@@ -4,6 +4,7 @@ import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   BLUE,
   RED,
+  countLiveListeners,
   dispatchPackEvent,
   legacyWidgetPoint,
   nodeGeometry,
@@ -71,34 +72,8 @@ export function chooserState(comfyPage: ComfyPage, nodeId: NodeId) {
 }
 
 /** Starts counting live `easyuse-image-choose` listeners; returns a reader. */
-export async function countChooseListeners(comfyPage: ComfyPage) {
-  await comfyPage.page.evaluate((type) => {
-    const live = new Set<unknown>()
-    Reflect.set(window, '__n2aChooseListeners', live)
-    const add = EventTarget.prototype.addEventListener
-    const remove = EventTarget.prototype.removeEventListener
-    EventTarget.prototype.addEventListener = function (
-      name,
-      listener,
-      ...rest
-    ) {
-      if (name === type) live.add(listener)
-      return add.call(this, name, listener, ...rest)
-    }
-    EventTarget.prototype.removeEventListener = function (
-      name,
-      listener,
-      ...rest
-    ) {
-      if (name === type) live.delete(listener)
-      return remove.call(this, name, listener, ...rest)
-    }
-  }, CHOOSE_EVENT)
-  return () =>
-    comfyPage.page.evaluate(() => {
-      const live: unknown = Reflect.get(window, '__n2aChooseListeners')
-      return live instanceof Set ? live.size : -1
-    })
+export function countChooseListeners(comfyPage: ComfyPage) {
+  return countLiveListeners(comfyPage, CHOOSE_EVENT)
 }
 
 export async function selectedImages(comfyPage: ComfyPage, nodeId: NodeId) {

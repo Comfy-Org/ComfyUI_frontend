@@ -410,6 +410,37 @@ export async function widgetState(
   )
 }
 
+/** Starts counting live listeners for one event type; returns a reader. */
+export async function countLiveListeners(comfyPage: ComfyPage, type: string) {
+  await comfyPage.page.evaluate((type) => {
+    const live = new Set<unknown>()
+    Reflect.set(window, '__n2aLiveListeners', live)
+    const add = EventTarget.prototype.addEventListener
+    const remove = EventTarget.prototype.removeEventListener
+    EventTarget.prototype.addEventListener = function (
+      name,
+      listener,
+      ...rest
+    ) {
+      if (name === type) live.add(listener)
+      return add.call(this, name, listener, ...rest)
+    }
+    EventTarget.prototype.removeEventListener = function (
+      name,
+      listener,
+      ...rest
+    ) {
+      if (name === type) live.delete(listener)
+      return remove.call(this, name, listener, ...rest)
+    }
+  }, type)
+  return () =>
+    comfyPage.page.evaluate(() => {
+      const live: unknown = Reflect.get(window, '__n2aLiveListeners')
+      return live instanceof Set ? live.size : -1
+    })
+}
+
 export async function nodeValue(
   comfyPage: ComfyPage,
   nodeId: NodeId,
