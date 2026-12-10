@@ -76,8 +76,10 @@ const SLIDER_MODULES = {
   'E2E_Slider (Compat)': 'custom_nodes.ComfyCompatibilityNodes'
 }
 
-/** Adds the named sliders to `/object_info`, as an installed pack serves
- * E2E_Slider and the ComfyCompatibilityNodes pack serves its stand-in. */
+/**
+ * Adds the named sliders to `/object_info`, as an installed pack serves
+ * E2E_Slider and the ComfyCompatibilityNodes pack serves its stand-in.
+ */
 export function addSliders(
   objectInfo: ObjectInfoResponse,
   names: (keyof typeof SLIDER_MODULES)[]
