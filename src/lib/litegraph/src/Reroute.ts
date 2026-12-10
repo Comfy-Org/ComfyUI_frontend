@@ -166,7 +166,9 @@ export class Reroute
   }
 
   syncPosition(): void {
-    const { x, y } = this.storedPosition
+    const { x, y } =
+      layoutStore.readReroutePosition(this.rootGraphId, this.id) ??
+      this.storedPosition
     this.position.length = 2
     this.position[0] = x
     this.position[1] = y
