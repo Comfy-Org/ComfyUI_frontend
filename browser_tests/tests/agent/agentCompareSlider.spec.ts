@@ -78,12 +78,18 @@ test.describe(
 
     test('compares only the paired reply image, also after a reload', async ({
       page,
-      hostTelemetry
+      hostTelemetryWithoutBuildStamp
     }) => {
       const shown = () =>
-        capturedProperties(hostTelemetry, TelemetryEvents.AGENT_COMPARE_SHOWN)
+        capturedProperties(
+          hostTelemetryWithoutBuildStamp,
+          TelemetryEvents.AGENT_COMPARE_SHOWN
+        )
       const dragged = () =>
-        capturedProperties(hostTelemetry, TelemetryEvents.AGENT_COMPARE_DRAGGED)
+        capturedProperties(
+          hostTelemetryWithoutBuildStamp,
+          TelemetryEvents.AGENT_COMPARE_DRAGGED
+        )
       const metadata = { kind: 'upscale', surface: 'chat' }
       const panel = await new AgentPanel(page).open()
       const divider = panel.getByRole('slider', {
@@ -186,11 +192,11 @@ test.describe(
 
     test('keeps the visible comparison split when closing the zoomed inspector', async ({
       page,
-      hostTelemetry
+      hostTelemetryWithoutBuildStamp
     }) => {
       const inspections = () =>
         capturedProperties(
-          hostTelemetry,
+          hostTelemetryWithoutBuildStamp,
           TelemetryEvents.AGENT_COMPARE_INSPECTED
         )
       const panel = await new AgentPanel(page).open()
@@ -268,10 +274,13 @@ test.describe(
 
     test('counts a divider drag in the inspector once for the comparison', async ({
       page,
-      hostTelemetry
+      hostTelemetryWithoutBuildStamp
     }) => {
       const dragged = () =>
-        capturedProperties(hostTelemetry, TelemetryEvents.AGENT_COMPARE_DRAGGED)
+        capturedProperties(
+          hostTelemetryWithoutBuildStamp,
+          TelemetryEvents.AGENT_COMPARE_DRAGGED
+        )
       const metadata = { kind: 'upscale', surface: 'chat' }
       const panel = await new AgentPanel(page).open()
       const dialog = page.getByRole('dialog')
