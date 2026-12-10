@@ -26,10 +26,12 @@ import {
 import {
   KSAMPLER,
   PREVIEW_NAME,
+  PREVIEW_SIZE,
   SEED_BUTTON,
   visibleLoraNameRows,
   setLoraCount,
-  previewImageBox
+  drawnPreviewBox,
+  waitForDrawnPreview
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.efficiency'
 
 for (const renderer of PACK_RENDERERS) {
@@ -115,23 +117,23 @@ for (const renderer of PACK_RENDERERS) {
           comfyFiles,
           PREVIEW_NAME,
           GREEN,
-          [128, 128]
+          PREVIEW_SIZE
         )
         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
 
         await test.step('deliver the sampler preview image through an `executed` message', () =>
           dispatchExecuted(comfyPage, id, { images: [inputImage(filename)] }))
 
-        const preview = await previewImageBox(comfyPage, id, filename)
+        const preview = await waitForDrawnPreview(comfyPage, id, filename)
         const node = await nodeScreenRect(comfyPage, id)
         expect(contains(padRect(node, 2), preview), 'preview inside node').toBe(
           true
         )
 
-        await panCanvasBy(comfyPage, 250, 120)
+        await panCanvasBy(comfyPage, 250, -60)
 
         await expect(async () => {
-          const moved = await previewImageBox(comfyPage, id, filename)
+          const moved = await drawnPreviewBox(comfyPage, id, filename)
           expect(
             contains(padRect(await nodeScreenRect(comfyPage, id), 2), moved),
             'panned preview inside node'
@@ -143,7 +145,7 @@ for (const renderer of PACK_RENDERERS) {
           expect(
             moved.y - preview.y,
             'preview follows the pan in y'
-          ).toBeCloseTo(120, -1)
+          ).toBeCloseTo(-60, -1)
         }).toPass({ timeout: 10_000 })
       })
     }

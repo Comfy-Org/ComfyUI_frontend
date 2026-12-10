@@ -1,4 +1,8 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  boundsToEdges,
+  clipRectToBounds
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
@@ -48,65 +52,105 @@ export async function setLoraCount(
 
 export const PREVIEW_NAME = 'n2a_eff_preview.png'
 
-export async function previewImageBox(
+export const PREVIEW_SIZE = [128, 128] as const
+
+const HALF_THE_SENT_PIXELS = (PREVIEW_SIZE[0] * PREVIEW_SIZE[1]) / 2
+
+async function visibleOnCanvas(
+  comfyPage: ComfyPage,
+  rect: ClientRect
+): Promise<ClientRect> {
+  const canvas = await comfyPage.canvas.boundingBox()
+  if (!canvas) throw new Error('the canvas has no box')
+  const { left, top, right, bottom } = clipRectToBounds(
+    boundsToEdges(rect),
+    boundsToEdges(canvas)
+  )
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
+
+async function vuePreviewBox(
+  comfyPage: ComfyPage,
+  nodeId: NodeId,
+  filename: string
+): Promise<ClientRect | null> {
+  const image = comfyPage.vueNodes
+    .getNodeLocator(nodeId)
+    .locator(`img[data-testid="main-image"][src*="${filename}"]`)
+  const loaded =
+    (await image.isVisible()) &&
+    (await image.evaluate((element: HTMLImageElement) => element.complete))
+  return loaded ? image.boundingBox() : null
+}
+
+async function classicPreviewBox(
+  comfyPage: ComfyPage,
+  nodeId: NodeId,
+  filename: string
+): Promise<ClientRect | null> {
+  const corners = await comfyPage.page.evaluate(
+    ({ id, filename }) => {
+      const node = window.app!.graph.getNodeById(id)
+      const preview = node?.widgets?.find(
+        (w) => w.name === '$$canvas-image-preview'
+      )
+      const image = node?.imgs?.[0]
+      if (
+        !node ||
+        !preview?.computedHeight ||
+        !image?.complete ||
+        !image.src.includes(filename)
+      )
+        return null
+      const top = node.pos[1] + preview.y
+      return [
+        window.app!.canvasPosToClientPos([node.pos[0], top]),
+        window.app!.canvasPosToClientPos([
+          node.pos[0] + node.size[0],
+          top + preview.computedHeight
+        ])
+      ]
+    },
+    { id: nodeId, filename }
+  )
+  if (!corners) return null
+  const [[left, top], [right, bottom]] = corners
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
+
+/**
+ * The preview's box, once the sent image is laid out in it and more green
+ * pixels show there, inside the canvas, than half the sent image holds. It
+ * does not wait: it throws otherwise.
+ */
+export async function drawnPreviewBox(
   comfyPage: ComfyPage,
   nodeId: NodeId,
   filename: string
 ): Promise<ClientRect> {
-  if (comfyPage.isVueNodes) {
-    const image = comfyPage.vueNodes
-      .getNodeLocator(nodeId)
-      .locator(`img[data-testid="main-image"][src*="${filename}"]`)
-    await expect(image).toBeVisible()
-    await expect
-      .poll(() =>
-        image.evaluate((element: HTMLImageElement) => element.complete)
-      )
-      .toBe(true)
-    const box = await image.boundingBox()
-    if (!box) throw new Error('preview image has no box')
-    return box
-  }
-  await expect
-    .poll(
-      () =>
-        comfyPage.page.evaluate(
-          ({ id, filename }) => {
-            const node = window.app!.graph.getNodeById(id)!
-            const preview = node.widgets?.find(
-              (w) => w.name === '$$canvas-image-preview'
-            )
-            return (
-              !!preview?.computedHeight &&
-              !!node.imgs?.[0]?.complete &&
-              node.imgs[0].src.includes(filename)
-            )
-          },
-          { id: nodeId, filename }
-        ),
-      { message: 'node.imgs[0] is the sent image and its preview is laid out' }
-    )
-    .toBe(true)
-  const [left, top, right, bottom] = await comfyPage.page.evaluate((id) => {
-    const node = window.app!.graph.getNodeById(id)!
-    const preview = node.widgets!.find(
-      (w) => w.name === '$$canvas-image-preview'
-    )!
-    const [x0, y0] = window.app!.canvasPosToClientPos([
-      node.pos[0],
-      node.pos[1] + preview.y
-    ])
-    const [x1, y1] = window.app!.canvasPosToClientPos([
-      node.pos[0] + node.size[0],
-      node.pos[1] + preview.y + preview.computedHeight!
-    ])
-    return [x0, y0, x1, y1]
-  }, nodeId)
-  const box = { x: left, y: top, width: right - left, height: bottom - top }
-  await expect
-    .poll(() => countColour(comfyPage, box, GREEN), {
-      message: 'the sent green image is drawn in the preview area'
-    })
-    .toBeGreaterThan(400)
+  const box = comfyPage.isVueNodes
+    ? await vuePreviewBox(comfyPage, nodeId, filename)
+    : await classicPreviewBox(comfyPage, nodeId, filename)
+  if (!box) throw new Error('the sent image is not laid out in the preview')
+  const green = await countColour(
+    comfyPage,
+    await visibleOnCanvas(comfyPage, box),
+    GREEN
+  )
+  if (green <= HALF_THE_SENT_PIXELS)
+    throw new Error(`only ${green} pixels of the sent green image are drawn`)
+  return box
+}
+
+export async function waitForDrawnPreview(
+  comfyPage: ComfyPage,
+  nodeId: NodeId,
+  filename: string
+): Promise<ClientRect> {
+  let box: ClientRect | undefined
+  await expect(async () => {
+    box = await drawnPreviewBox(comfyPage, nodeId, filename)
+  }).toPass({ timeout: 10_000 })
+  if (!box) throw new Error('the preview was never drawn')
   return box
 }
