@@ -148,7 +148,7 @@ for (const renderer of PACK_RENDERERS) {
           ).toHaveAttribute('data-error', 'error')
           await expect(
             comfyPage.vueNodes.getNodeLocator(encodeId)
-          ).not.toHaveAttribute('data-error', 'error')
+          ).not.toHaveAttribute('data-error')
           return
         }
         expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
