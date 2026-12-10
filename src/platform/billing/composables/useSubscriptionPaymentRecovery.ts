@@ -250,7 +250,8 @@ export function useSubscriptionPaymentRecovery(
     workspaceId: WorkspaceId,
     request: CancellationRequest,
     live: () => boolean,
-    limit: number
+    limit: number,
+    signal: AbortSignal
   ) {
     let exact: BillingOperation | undefined
     for (let attempt = 0; attempt < limit && live(); attempt++) {
@@ -260,7 +261,7 @@ export function useSubscriptionPaymentRecovery(
         )
       if (!live()) return
       const next = await billingApi
-        .getBillingOpStatus(id)
+        .getBillingOpStatus(id, signal)
         .catch(() => undefined)
       if (!live()) return
       exact = acceptExactRead(id, workspaceId, next)
@@ -286,17 +287,19 @@ export function useSubscriptionPaymentRecovery(
 
   function beginReconciliation(key: string, request: CancellationRequest) {
     const active: Cancellation = { phase: 'reading', request }
+    const controller = new AbortController()
     const paused: Cancellation = { phase: 'unresolved', request }
     const live = () => cancelingOperations.get(key) === active
     const owned = () => live() || cancelingOperations.get(key) === paused
     const pause = () => {
+      controller.abort()
       if (live()) cancelingOperations.set(key, paused)
       if (pauseReconciliation === pause) pauseReconciliation = undefined
     }
     pauseReconciliation?.()
     pauseReconciliation = pause
     cancelingOperations.set(key, active)
-    return { live, owned, pause }
+    return { live, owned, pause, signal: controller.signal }
   }
 
   async function applyCancellationRead(
@@ -340,7 +343,8 @@ export function useSubscriptionPaymentRecovery(
         workspaceId,
         request,
         read.live,
-        limit
+        limit,
+        read.signal
       )
       await applyCancellationRead(
         id,
@@ -486,7 +490,10 @@ export function useSubscriptionPaymentRecovery(
     const recovery = subscriptionPaymentRecovery.value
     if (!recovery || isOpeningPayment.value || cancellation.value) return
     const workspaceId = workspace.activeWorkspaceId
-    const lastRead = lastCancellationRead(recovery.billing_op_id, workspaceId)
+    const lastStatus = lastCancellationRead(
+      recovery.billing_op_id,
+      workspaceId
+    )?.status
     const tab = reserveBillingTab()
     if (!tab) {
       toast.warning(t('g.warning'), {
@@ -500,8 +507,8 @@ export function useSubscriptionPaymentRecovery(
         recovery.billing_op_id
       )
       if (
-        lastRead !==
-          lastCancellationRead(recovery.billing_op_id, workspaceId) ||
+        lastStatus !==
+          lastCancellationRead(recovery.billing_op_id, workspaceId)?.status ||
         !canOpenPayment(recovery.billing_op_id, workspaceId)
       ) {
         tab.close()

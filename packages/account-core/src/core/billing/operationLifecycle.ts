@@ -185,6 +185,7 @@ export interface BillingRecoverOptions {
   readonly includeSettled?: boolean
   /** Keep the workspace's current lock ahead of a named historical attempt. */
   readonly preferWorkspacePending?: boolean
+  readonly signal?: AbortSignal
   /** Recover this operation instead of whatever the status reports pending by default. */
   readonly operation?: {
     readonly id: string
@@ -616,10 +617,10 @@ export function createBillingOperationLifecycle(
     })
   }
 
-  function readOperation(operationId: string) {
+  function readOperation(operationId: string, signal?: AbortSignal) {
     return readValidatedBillingResponse(
       transport,
-      { method: 'GET', route: operationRoute(operationId) },
+      { method: 'GET', route: operationRoute(operationId), signal },
       (body) => BillingOpStatusSchema.safeParse(body)
     )
   }
@@ -997,10 +998,11 @@ export function createBillingOperationLifecycle(
   async function probePointer(
     pointer: BillingOperationPointer,
     context: BillingScopeContext,
-    includeSettled: boolean
+    includeSettled: boolean,
+    signal?: AbortSignal
   ): Promise<BillingResult<BillingOperationState | undefined>> {
-    const probe = await readOperation(pointer.operationId)
-    if (!isLive(context)) return SUPERSEDED
+    const probe = await readOperation(pointer.operationId, signal)
+    if (signal?.aborted || !isLive(context)) return SUPERSEDED
     if (probe.status === 'error') {
       if (probe.code !== 'NOT_FOUND') return probe
       pointers.clear(context.scope, pointer.operationId)
@@ -1029,13 +1031,31 @@ export function createBillingOperationLifecycle(
     rail: BillingStatusData['billing_rail'],
     pointer: BillingOperationPointer | undefined,
     context: BillingScopeContext,
-    includeSettled: boolean
+    includeSettled: boolean,
+    pending: ServerPendingOperation | undefined,
+    signal?: AbortSignal
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const before = operations.get(named.id)?.state
-    const read = await readOperation(named.id)
-    if (!isLive(context) || commandsBegun !== named.commandsAtStart)
+    const read = await readOperation(named.id, signal)
+    if (
+      signal?.aborted ||
+      !isLive(context) ||
+      commandsBegun !== named.commandsAtStart
+    )
       return SUPERSEDED
     if (read.status === 'error') {
+      if (
+        pending?.id === named.id &&
+        pending.kind === named.kind &&
+        (read.code === 'NOT_FOUND' || read.code === 'REQUEST_FAILED')
+      )
+        return resumeServerPending(
+          pending,
+          rail,
+          pointer,
+          context,
+          includeSettled
+        )
       return read.code === 'NOT_FOUND'
         ? { status: 'ok', value: undefined }
         : read
@@ -1074,11 +1094,12 @@ export function createBillingOperationLifecycle(
   async function recover({
     includeSettled = false,
     preferWorkspacePending = false,
-    operation
+    operation,
+    signal
   }: BillingRecoverOptions = {}): Promise<
     BillingResult<BillingOperationState | undefined>
   > {
-    if (lifetime.disposed) return SUPERSEDED
+    if (lifetime.disposed || signal?.aborted) return SUPERSEDED
     const context = scopeTracker.capture()
     if (context === undefined) return NOT_AUTHENTICATED
     const named =
@@ -1086,8 +1107,14 @@ export function createBillingOperationLifecycle(
         ? undefined
         : { ...operation, commandsAtStart: commandsBegun }
 
-    const status = await statusReader.read()
-    if (!isLive(context) || (named && commandsBegun !== named.commandsAtStart))
+    const status = await statusReader.read(
+      signal === undefined ? undefined : { signal }
+    )
+    if (
+      signal?.aborted ||
+      !isLive(context) ||
+      (named && commandsBegun !== named.commandsAtStart)
+    )
       return SUPERSEDED
     const pointer = readPointer(context.scope, includeSettled)
     if (status.status === 'error') {
@@ -1100,7 +1127,8 @@ export function createBillingOperationLifecycle(
       pointer,
       context,
       includeSettled,
-      preferWorkspacePending
+      preferWorkspacePending,
+      signal
     )
   }
 
@@ -1110,7 +1138,8 @@ export function createBillingOperationLifecycle(
     pointer: BillingOperationPointer | undefined,
     context: BillingScopeContext,
     includeSettled: boolean,
-    preferWorkspacePending: boolean
+    preferWorkspacePending: boolean,
+    signal?: AbortSignal
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const pending = pendingFromStatus(status)
     if (
@@ -1126,7 +1155,9 @@ export function createBillingOperationLifecycle(
         status.billing_rail,
         pointer,
         context,
-        includeSettled
+        includeSettled,
+        pending,
+        signal
       )
     }
     if (pending !== undefined) {
@@ -1142,7 +1173,7 @@ export function createBillingOperationLifecycle(
     }
     if (pointer === undefined)
       return Promise.resolve({ status: 'ok', value: undefined })
-    return probePointer(pointer, context, includeSettled)
+    return probePointer(pointer, context, includeSettled, signal)
   }
 
   function wake() {

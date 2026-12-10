@@ -44,6 +44,10 @@ import {
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import { createNamedSignup } from '@/checkout/namedSignup'
 import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
+import {
+  cancellationSettled,
+  useUnsettledCancellation
+} from '@/checkout/unsettledCancellation'
 import { quoteFailureEndingOf } from '@/checkout/checkoutJourney'
 import type { PaymentChoice } from '@/checkout/checkoutRequest'
 import {
@@ -179,7 +183,7 @@ function recoveryHasNotReachedCheckout(
 
 function resolveUncertainCancellation(id: string | undefined) {
   if (!id || uncertainCancellationId.value !== id) return
-  uncertainCancellationId.value = undefined
+  unsettledCancellation.clear(id)
   cancelPaymentError.value = undefined
 }
 
@@ -190,18 +194,26 @@ function applySignupRecovery(
   awaitingRecoveredOperation.value = recoveryHasNotReachedCheckout(operation)
     ? operation?.id
     : undefined
-  if (!awaitingRecoveredOperation.value && operation?.phase !== 'timed_out')
-    resolveUncertainCancellation(uncertainId)
+  if (
+    operation &&
+    operation.id === uncertainId &&
+    cancellationSettled(operation)
+  )
+    resolveUncertainCancellation(operation.id)
 }
 
 let recoveryGeneration = 0
 
-async function recoverSignup() {
+async function recoverSignup(preferEntry = false) {
   const generation = ++recoveryGeneration
   const workspace = billedWorkspace()
   const namedId = entry.value?.operationId
   const uncertainId = uncertainCancellationId.value
-  const recoveryId = awaitingRecoveredOperation.value ?? uncertainId
+  const recoveryId = preferEntry
+    ? undefined
+    : (uncertainId ?? awaitingRecoveredOperation.value)
+  const checkingCancellation =
+    uncertainId !== undefined && recoveryId === uncertainId
   const named =
     recoveryId === undefined
       ? namedSignup.recoverOptions(entry.value)
@@ -211,7 +223,9 @@ async function recoverSignup() {
     .recover(
       named.operation === undefined
         ? named
-        : { ...named, includeSettled: true, preferWorkspacePending: true }
+        : checkingCancellation
+          ? { ...named, includeSettled: true }
+          : { ...named, includeSettled: true, preferWorkspacePending: true }
     )
     .catch(() => ({ status: 'error' as const }))
   if (
@@ -220,7 +234,17 @@ async function recoverSignup() {
     namedId !== entry.value?.operationId
   )
     return
-  if (result.status === 'ok') applySignupRecovery(result.value, uncertainId)
+  if (result.status === 'ok') {
+    applySignupRecovery(result.value, uncertainId)
+    if (
+      checkingCancellation &&
+      uncertainCancellationId.value === undefined &&
+      result.value?.id !== namedId
+    ) {
+      await recoverSignup(true)
+      return
+    }
+  }
   namedRecovery.value = result.status === 'error' ? 'failed' : 'done'
 }
 
@@ -233,9 +257,9 @@ watch(
   () => entry.value?.operationId,
   () => {
     awaitingRecoveredOperation.value = undefined
-    resolveUncertainCancellation(uncertainCancellationId.value)
+    cancelPaymentError.value = undefined
     replacementOperationId.value = undefined
-    void recoverSignup()
+    void recoverSignup(true)
   }
 )
 
@@ -433,7 +457,8 @@ const cancelingPayment = computed(
   () => cancelingOperationId.value !== undefined
 )
 const cancelPaymentError = ref<string>()
-const uncertainCancellationId = ref<string>()
+const unsettledCancellation = useUnsettledCancellation(billedWorkspace())
+const uncertainCancellationId = unsettledCancellation.operationId
 const replacementOperationId = ref<string>()
 const CANCEL_READS = 10
 let cancelGeneration = 0
@@ -458,25 +483,31 @@ async function cancelPayment() {
     generation === cancelGeneration &&
     cancelingOperationId.value === operationId
   cancelingOperationId.value = operationId
+  unsettledCancellation.remember(operationId)
   cancelPaymentError.value = undefined
-  const answer = await withinCancellationDeadline(async (active) => {
-    const result = await commands.cancelOperation(operationId).catch(() => ({
-      status: 'error' as const,
-      code: 'REQUEST_FAILED' as const
-    }))
-    if (result.status === 'cancel_requested')
-      await pollCancellation(operationId, () => active() && current())
+  const answer = await withinCancellationDeadline(async (signal) => {
+    const result = await commands
+      .cancelOperation(operationId, signal)
+      .catch(() => ({
+        status: 'error' as const,
+        code: 'REQUEST_FAILED' as const
+      }))
+    if (signal.aborted || !current()) return
+    if (result.status === 'error')
+      cancelPaymentError.value = t('checkout.preview.cancelPaymentFailed')
+    if (result.status === 'cancel_requested' || result.status === 'error')
+      await pollCancellation(operationId, current, signal)
     return result
   })
   if (!current()) return
   cancelingOperationId.value = undefined
-  if (answer === undefined || answer.status === 'cancel_requested') {
-    uncertainCancellationId.value = operationId
+  if (answer?.status === 'canceled' || answer?.status === 'not_canceled') {
+    resolveUncertainCancellation(operationId)
+    if (answer.status === 'not_canceled')
+      cancelPaymentError.value = t(CANCEL_REFUSAL_COPY[answer.code])
+  } else {
     cancelPaymentError.value = t('checkout.preview.cancelPaymentFailed')
-  } else if (answer.status === 'error')
-    cancelPaymentError.value = t('checkout.preview.cancelPaymentFailed')
-  else if (answer.status === 'not_canceled')
-    cancelPaymentError.value = t(CANCEL_REFUSAL_COPY[answer.code])
+  }
 }
 
 /** The app keeps a closed progress toast closed until the operation's state changes. */
@@ -498,7 +529,12 @@ const reconciliationOperationId = computed(() => {
   return null
 })
 
-async function pollCancellation(id: string, isCurrent: () => boolean) {
+async function pollCancellation(
+  id: string,
+  current: () => boolean,
+  signal: AbortSignal
+) {
+  const isCurrent = () => !signal.aborted && current()
   for (let attempt = 0; attempt < CANCEL_READS && isCurrent(); attempt++) {
     await new Promise((resolve) =>
       setTimeout(resolve, OPERATION_POLL_TIMING.initialMs)
@@ -507,18 +543,13 @@ async function pollCancellation(id: string, isCurrent: () => boolean) {
     const result = await lifecycle
       .recover({
         includeSettled: true,
-        preferWorkspacePending: true,
-        operation: { id, kind: 'subscription' }
+        operation: { id, kind: 'subscription' },
+        signal
       })
       .catch(() => undefined)
     if (!isCurrent()) return
     if (result?.status !== 'ok') continue
     if (result.value === undefined) return
-    if (result.value.id !== id && result.value.phase === 'pending') {
-      applySignupRecovery(result.value, uncertainCancellationId.value)
-      cancelingOperationId.value = undefined
-      return
-    }
     observeCancellation(result.value)
   }
 }
@@ -538,8 +569,7 @@ function failedPayment(
 }
 
 function observeCancellation(operation: BillingOperationState) {
-  if (operation.phase === 'failed' || operation.phase === 'succeeded')
-    resolveUncertainCancellation(operation.id)
+  if (cancellationSettled(operation)) resolveUncertainCancellation(operation.id)
   if (
     operation.id !== cancelingOperationId.value ||
     operation.phase === 'pending'
@@ -547,8 +577,7 @@ function observeCancellation(operation: BillingOperationState) {
     return false
   cancelingOperationId.value = undefined
   cancelPaymentError.value = undefined
-  if (operation.phase === 'timed_out') {
-    uncertainCancellationId.value = operation.id
+  if (!cancellationSettled(operation)) {
     cancelPaymentError.value = t('checkout.preview.cancelPaymentFailed')
     return true
   }
@@ -559,10 +588,9 @@ watch(checkout.operation, (operation) => {
   if (!operation) return
   if (
     operation.id === awaitingRecoveredOperation.value &&
-    operation.phase !== 'timed_out'
+    (operation.phase === 'pending' || cancellationSettled(operation))
   ) {
     awaitingRecoveredOperation.value = undefined
-    resolveUncertainCancellation(uncertainCancellationId.value)
   }
   journey.operationIssued(operation.id)
   if (observeCancellation(operation)) return
@@ -722,6 +750,7 @@ const showCancelPayment = computed(
 const canRetryRecovery = computed(
   () =>
     namedRecovery.value !== 'checking' &&
+    !cancelingPayment.value &&
     (namedRecovery.value === 'failed' ||
       uncertainCancellationId.value !== undefined ||
       awaitingRecoveredOperation.value !== undefined)

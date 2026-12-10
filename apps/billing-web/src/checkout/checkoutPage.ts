@@ -97,7 +97,7 @@ export type Reactivation = 'not_required' | 'required' | 'invalid' | 'confirmed'
  * Cancel payment on a challenge still pending. `canceling` from the click
  * until the server settles it, the code once the server kept the payment.
  */
-type PaymentCancel = 'canceling' | CancelRefusalCode
+type PaymentCancel = 'canceling' | 'unanswered' | CancelRefusalCode
 
 /**
  * `sent` from the Pay click until the attempt settles, so an operation the
@@ -310,6 +310,11 @@ export type CheckoutPageEvent =
   | { readonly type: 'cancelRefused'; readonly code: CancelRefusalCode }
   /** The cancel got no answer that names the payment's fate. */
   | { readonly type: 'cancelFailed' }
+  | {
+      readonly type: 'cancelStillPending'
+      readonly operation: PendingBillingOperation
+    }
+  | { readonly type: 'cancelUnconfirmed'; readonly operationId: string }
 
 export const RESOLVING: CheckoutPage = { kind: 'resolving' }
 
@@ -509,6 +514,8 @@ type CancelEvent = Extract<
       | 'cancelRequested'
       | 'cancelRefused'
       | 'cancelFailed'
+      | 'cancelStillPending'
+      | 'cancelUnconfirmed'
       | 'paymentCanceled'
   }
 >
@@ -517,6 +524,8 @@ const CANCEL_EVENT: Readonly<Record<CancelEvent['type'], true>> = {
   cancelRequested: true,
   cancelRefused: true,
   cancelFailed: true,
+  cancelStillPending: true,
+  cancelUnconfirmed: true,
   paymentCanceled: true
 }
 
@@ -534,7 +543,13 @@ function reduceCancel(page: CheckoutPage, event: CancelEvent): CheckoutPage {
     case 'cancelRefused':
       return isCanceling(page) ? withCancel(page, event.code) : page
     case 'cancelFailed':
-      return isCanceling(page) ? withCancel(page, undefined) : page
+      return isCanceling(page) ? withCancel(page, 'unanswered') : page
+    case 'cancelStillPending':
+      return page.kind === 'waiting' && page.operation.id === event.operation.id
+        ? { ...page, operation: event.operation, cancel: 'unanswered' }
+        : { kind: 'waiting', operation: event.operation, cancel: 'unanswered' }
+    case 'cancelUnconfirmed':
+      return { kind: 'unconfirmed', operationId: event.operationId }
     case 'paymentCanceled':
       return canceled(page, event.operationId)
   }
@@ -881,7 +896,9 @@ function isInFlight(
 function nothingPending(page: CheckoutPage): CheckoutPage {
   switch (page.kind) {
     case 'waiting':
-      return isCanceling(page) ? page : RESOLVING
+      return isCanceling(page) || page.cancel === 'unanswered'
+        ? page
+        : RESOLVING
     case 'unconfirmed':
       return RESOLVING
     case 'capture':
@@ -933,6 +950,7 @@ export function waitingOn(operation: PendingBillingOperation): WaitingOn {
  */
 export function awaitingServer(page: CheckoutPage): boolean {
   if (page.kind === 'unconfirmed') return page.needsSupport !== true
+  if (cancelOf(page) === 'unanswered') return true
   return (
     page.kind === 'terminal' &&
     page.operation !== undefined &&
@@ -1024,7 +1042,11 @@ function followedCancellation(
   operation: BillingOperationState,
   outcome: OperationOutcome | undefined
 ): CheckoutPage | undefined {
-  const cancelId = cancelingOperationId(page)
+  const cancel = cancelOf(page)
+  const cancelId =
+    page.kind === 'waiting' && cancel === 'unanswered'
+      ? page.operation.id
+      : cancelingOperationId(page)
   if (cancelId === undefined || operation.id !== cancelId) return undefined
   if (cancellationOutcomeUnknown(operation)) return unconfirmed(operation)
   if (operation.phase === 'pending' && page.kind === 'waiting')
@@ -1353,7 +1375,10 @@ function phaseOver(
 }
 
 const CANCEL_OFFER: Readonly<
-  Record<Exclude<PaymentCancel, 'PAYMENT_IN_FLIGHT'>, CancelOffer>
+  Record<
+    Exclude<PaymentCancel, 'PAYMENT_IN_FLIGHT' | 'unanswered'>,
+    CancelOffer
+  >
 > = {
   canceling: 'canceling',
   NOT_CANCELABLE: 'not_cancelable'
@@ -1369,7 +1394,7 @@ function cancelOfferOf(
     operation.challenge?.status === 'in_progress'
   )
     return {}
-  if (cancel !== undefined) return { cancel: CANCEL_OFFER[cancel] }
+  if (cancel === 'NOT_CANCELABLE') return { cancel: CANCEL_OFFER[cancel] }
   return operation.cancelable === true ? { cancel: 'offered' } : {}
 }
 

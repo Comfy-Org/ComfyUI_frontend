@@ -1353,7 +1353,10 @@ describe('CheckoutView', () => {
       ).toBeDisabled()
 
       await userEvent.click(screen.getByRole('button', { name: CANCEL }))
-      expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith('op_1')
+      expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith(
+        'op_1',
+        expect.any(AbortSignal)
+      )
 
       fake.publishOperation(failedOperation('authentication_failed'))
 
@@ -1398,6 +1401,33 @@ describe('CheckoutView', () => {
         }
       }
     )
+
+    it('keeps Confirm locked after rechecking a parked cancellation that has not settled', async () => {
+      const fake = await renderDeclinedPlanChange(true, {
+        cancelOperation: { status: 'cancel_requested' }
+      })
+      fake.recover.mockResolvedValueOnce({
+        status: 'ok',
+        value: unresolvedOperation('superseded')
+      })
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+        await user.click(screen.getByRole('button', { name: CANCEL }))
+        await vi.advanceTimersByTimeAsync(1_500)
+        const parked = serverPhasePendingOperation('awaiting_payment_method')
+        fake.publishOperation(parked)
+        fake.recover.mockResolvedValueOnce({ status: 'ok', value: parked })
+        await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+        expect(
+          screen.getByRole('button', { name: 'Confirm upgrade' })
+        ).toBeDisabled()
+        expect(fake.subscribe).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
 
     it.for([
       {

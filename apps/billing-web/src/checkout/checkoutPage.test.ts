@@ -1993,12 +1993,18 @@ describe('reduceCheckoutPage through Cancel payment', () => {
       cancelable: true
     }
     const settling = { ...payment, cancelable: false }
-    const page = replay([reconciled(payment), cancel, reconciled(settling)])
+    const page = replay([
+      reconciled(payment),
+      cancel,
+      reconciled(settling),
+      { type: 'cancelFailed' },
+      reconciled(settling)
+    ])
 
     expect(page).toMatchObject({
       kind: 'waiting',
       operation: settling,
-      cancel: 'canceling'
+      cancel: 'unanswered'
     })
     expect(railAcceptsPay(page)).toBe(false)
   })
@@ -2101,7 +2107,7 @@ describe('reduceCheckoutPage through Cancel payment', () => {
         expected: capturing({
           kind: 'sent',
           operation: challengedOperation(),
-          cancel: undefined
+          cancel: 'unanswered'
         })
       },
       {

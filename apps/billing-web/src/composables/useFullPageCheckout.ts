@@ -52,6 +52,10 @@ import {
 } from '@/checkout/checkoutPage'
 import { createNamedSignup } from '@/checkout/namedSignup'
 import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
+import {
+  cancellationSettled,
+  useUnsettledCancellation
+} from '@/checkout/unsettledCancellation'
 import { methodKindOf } from '@/checkout/checkoutJourney'
 import { endingOf } from '@/checkout/endingScreen'
 import { platformPlansUrl } from '@/checkout/platformLinks'
@@ -308,8 +312,9 @@ export function useFullPageCheckout() {
   let generation = 0
   let latest: Promise<void> = Promise.resolve()
   const namedSignup = createNamedSignup()
+  const unsettledCancellation = useUnsettledCancellation(billedWorkspace())
 
-  function recoverPayment(cancelId: string | undefined) {
+  function recoverPayment(cancelId: string | undefined, signal?: AbortSignal) {
     const named =
       cancelId === undefined
         ? namedSignup.recoverOptions(entry.value)
@@ -317,6 +322,7 @@ export function useFullPageCheckout() {
     return lifecycle
       .recover({
         includeSettled: true,
+        ...(signal === undefined ? {} : { signal }),
         ...(named.operation && cancelId === undefined
           ? { preferWorkspacePending: true }
           : {}),
@@ -337,27 +343,53 @@ export function useFullPageCheckout() {
     if (recovered.value === undefined) {
       dispatch({ type: 'cancelFailed' })
     } else if (recovered.value.id === id) {
+      if (cancellationSettled(recovered.value)) unsettledCancellation.clear(id)
       dispatch(reconciledEvent(recovered, 'subscription'))
     }
   }
 
-  async function reconcileOnce(): Promise<void> {
+  function reconcileRememberedCancellation(
+    remembered: string | undefined,
+    recovered: BillingResult<BillingOperationState | undefined>
+  ) {
+    if (
+      remembered === undefined ||
+      remembered !== unsettledCancellation.operationId.value
+    )
+      return false
+    const operation = recovered.status === 'ok' ? recovered.value : undefined
+    if (operation?.id === remembered) return retainCancellation(operation)
+    if (page.value.kind === 'resolving')
+      dispatch({ type: 'cancelUnconfirmed', operationId: remembered })
+    return true
+  }
+
+  async function reconcileOnce(signal?: AbortSignal): Promise<void> {
     const mine = ++generation
     const workspace = billedWorkspace()
-    const cancelId = cancelingOperationId(page.value)
+    const activeCancel = cancelingOperationId(page.value)
+    const remembered = unsettledCancellation.operationId.value
     const cancelRequest = cancelGeneration
-    const recovered = await recoverPayment(cancelId)
-    if (disposed || mine !== generation || billedWorkspace() !== workspace)
+    const recovered = await recoverPayment(activeCancel ?? remembered, signal)
+    if (
+      signal?.aborted ||
+      disposed ||
+      mine !== generation ||
+      billedWorkspace() !== workspace
+    )
       return
-    if (cancelId === undefined)
-      dispatch(reconciledEvent(recovered, 'subscription'))
-    else if (cancelRequest === cancelGeneration)
-      reconcileCancellation(cancelId, recovered)
+    if (activeCancel !== undefined) {
+      if (cancelRequest === cancelGeneration)
+        reconcileCancellation(activeCancel, recovered)
+      return
+    }
+    if (reconcileRememberedCancellation(remembered, recovered)) return
+    dispatch(reconciledEvent(recovered, 'subscription'))
   }
 
   /** Re-reads what the workspace is waiting on; the newest run's answer wins. */
-  function reconcile(): Promise<void> {
-    latest = reconcileOnce()
+  function reconcile(signal?: AbortSignal): Promise<void> {
+    latest = reconcileOnce(signal)
     return latest
   }
 
@@ -685,9 +717,30 @@ export function useFullPageCheckout() {
     })
   }
 
+  function retainCancellation(operation: BillingOperationState) {
+    if (operation.id !== unsettledCancellation.operationId.value) return false
+    if (cancellationSettled(operation)) {
+      unsettledCancellation.clear(operation.id)
+      return false
+    }
+    if (
+      operation.phase === 'pending' &&
+      cancelingOperationId(page.value) === undefined
+    ) {
+      dispatch({ type: 'cancelStillPending', operation })
+      return true
+    }
+    if (operation.phase !== 'pending' && page.value.kind === 'resolving') {
+      dispatch({ type: 'cancelUnconfirmed', operationId: operation.id })
+      return true
+    }
+    return false
+  }
+
   watch(checkout.operation, (operation) => {
     if (operation === undefined) return
     journey.operationIssued(operation.id)
+    if (retainCancellation(operation)) return
     const own =
       page.value.kind === 'capture' && page.value.attempt.kind === 'sent'
     dispatch({
@@ -750,6 +803,7 @@ export function useFullPageCheckout() {
       railAcceptsPay(page.value) &&
       preview.value?.allowed === true &&
       !moneyInFlight.value &&
+      unsettledCancellation.operationId.value === undefined &&
       !promo.busy.value
   )
 
@@ -923,6 +977,7 @@ export function useFullPageCheckout() {
     const operationId = cancelTarget(page.value)
     if (operationId === undefined) return
     dispatch({ type: 'cancelRequested' })
+    unsettledCancellation.remember(operationId)
     const request = ++cancelGeneration
     const workspace = billedWorkspace()
     const current = () =>
@@ -930,8 +985,8 @@ export function useFullPageCheckout() {
       cancelGeneration === request &&
       billedWorkspace() === workspace &&
       cancelingOperationId(page.value) === operationId
-    const cancellation = withinCancellationDeadline((active) =>
-      askToCancel(operationId, () => active() && current())
+    const cancellation = withinCancellationDeadline((signal) =>
+      askToCancel(operationId, () => !signal.aborted && current(), signal)
     )
     canceling = cancellation
     await cancellation
@@ -940,54 +995,57 @@ export function useFullPageCheckout() {
       dispatch({ type: 'cancelFailed' })
   }
 
-  const askOnce = (operationId: string) =>
-    commands.cancelOperation(operationId).catch((): CancelOperationResult => ({
-      status: 'error',
-      code: 'REQUEST_FAILED'
-    }))
+  const askOnce = (operationId: string, signal: AbortSignal) =>
+    commands
+      .cancelOperation(operationId, signal)
+      .catch((): CancelOperationResult => ({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      }))
 
   function releaseChallenge(
     operationId: string,
     workspace: string | undefined
   ) {
-    return withinCancellationDeadline(async (active) => {
-      let answer = await askOnce(operationId)
+    return withinCancellationDeadline(async (signal) => {
+      let answer = await askOnce(operationId, signal)
       for (
         let asked = 1;
         answer.status === 'cancel_requested' && asked < CANCEL_ASKS;
         asked++
       ) {
         await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
-        if (!active() || disposed || billedWorkspace() !== workspace)
+        if (signal.aborted || disposed || billedWorkspace() !== workspace)
           return answer
-        answer = await askOnce(operationId)
+        answer = await askOnce(operationId, signal)
       }
       return answer
     })
   }
 
-  async function askToCancel(operationId: string, current: () => boolean) {
-    const answer = await askOnce(operationId)
+  async function askToCancel(
+    operationId: string,
+    current: () => boolean,
+    signal: AbortSignal
+  ) {
+    const answer = await askOnce(operationId, signal)
     if (!current()) return
-    if (answer.status !== 'cancel_requested') {
+    if (answer.status === 'canceled' || answer.status === 'not_canceled') {
+      unsettledCancellation.clear(operationId)
       settleCancel(operationId, answer)
       return
     }
     for (let attempt = 0; attempt < CANCEL_ASKS && current(); attempt++) {
       await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
-      if (current()) await reconcile()
+      if (current()) await reconcile(signal)
     }
   }
 
   watch(checkout.operation, (operation) => {
-    if (
-      release &&
-      (operation?.id !== release.operationId || operation.phase !== 'pending')
-    )
-      release = undefined
     const operationId = abandonedChallengeOf(operation)
-    if (operationId === undefined || release?.operationId === operationId)
-      return
+    if (operationId === release?.operationId) return
+    release = undefined
+    if (operationId === undefined) return
     const workspace = billedWorkspace()
     release = {
       operationId,
@@ -1005,7 +1063,13 @@ export function useFullPageCheckout() {
       operationId,
       workspace
     ))
-    if (!current()) return false
+    if (!current() || !submitting.value) return false
+    if (release !== pending) {
+      if (!moneyInFlight.value) return true
+      dispatch({ type: 'payRejectedAsPending' })
+      await reconcile()
+      return false
+    }
     if (
       answer === undefined ||
       answer.status === 'cancel_requested' ||
@@ -1020,7 +1084,7 @@ export function useFullPageCheckout() {
       if (answer?.status === 'not_canceled') void reconcile()
       return false
     }
-    if (release === pending) release = undefined
+    release = undefined
     return true
   }
 

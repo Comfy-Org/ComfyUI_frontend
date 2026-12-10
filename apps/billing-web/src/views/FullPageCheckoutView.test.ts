@@ -2644,7 +2644,10 @@ describe('FullPageCheckoutView payment authentication', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Canceling…' }))
 
-    expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith('op_3ds')
+    expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith(
+      'op_3ds',
+      expect.any(AbortSignal)
+    )
     answer({ status: 'canceled' })
 
     await waitFor(() => expect(footnote()).toHaveTextContent(''))
@@ -2716,7 +2719,10 @@ describe('FullPageCheckoutView payment authentication', () => {
           screen.getByRole('button', { name: 'Cancel payment' })
         ).toBeEnabled()
         expect(form.locked()).toBe(true)
-        expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith('op_3ds')
+        expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith(
+          'op_3ds',
+          expect.any(AbortSignal)
+        )
         const reads = fake.recover.mock.calls.length
         await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 15)
         expect(fake.recover).toHaveBeenCalledTimes(reads)
@@ -2725,6 +2731,31 @@ describe('FullPageCheckoutView payment authentication', () => {
       }
     }
   )
+
+  it('keeps a parked payment locked after reloading during a cancellation', async () => {
+    const payment: PendingBillingOperation = {
+      ...pendingOperation('op_cancel_reload'),
+      serverPhase: 'awaiting_payment_method',
+      cancelable: true
+    }
+    const first = await payHeld()
+    first.cancelOperation.mockResolvedValue({ status: 'cancel_requested' })
+    first.publishOperation(challengedOperation(payment.id, 'required'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancel payment' })
+    )
+    expect(first.cancelOperation).toHaveBeenCalledOnce()
+    cleanup()
+
+    const second = await renderCheckout({
+      recover: { status: 'ok', value: { ...payment, cancelable: false } }
+    })
+    await waitFor(() => expect(form.locked()).toBe(true))
+    expect(
+      screen.getByRole('button', { name: 'Pay and subscribe' })
+    ).toBeDisabled()
+    expect(second.subscribe).not.toHaveBeenCalled()
+  })
 
   it('releases the cancel spinner at its deadline while a status request hangs', async () => {
     const fake = await payHeld()
@@ -2808,7 +2839,10 @@ describe('FullPageCheckoutView payment authentication', () => {
     expect(
       await screen.findByRole('button', { name: 'Cancel payment' })
     ).toBeEnabled()
-    expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith('op_3ds')
+    expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith(
+      'op_3ds',
+      expect.any(AbortSignal)
+    )
     expect(footnote()).toHaveTextContent(PHASE_A)
   })
 

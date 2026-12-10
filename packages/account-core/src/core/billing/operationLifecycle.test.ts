@@ -920,6 +920,27 @@ describe('createBillingOperationLifecycle', () => {
       })
     })
 
+    it('keeps the lock reported by billing status when the named operation read returns 404', async () => {
+      const { lifecycle } = harness({
+        embedded: true,
+        status: statusSnapshot({
+          pending_billing_op_id: 'op-lock',
+          pending_billing_op_type: 'subscription'
+        }),
+        answers: [httpStatus(404), httpOk(opStatus({ id: 'op-lock' }))]
+      })
+
+      const recovered = await lifecycle.recover({
+        operation: { id: 'op-lock', kind: 'subscription' },
+        preferWorkspacePending: true
+      })
+
+      expect(recovered).toMatchObject({
+        status: 'ok',
+        value: { id: 'op-lock', phase: 'pending' }
+      })
+    })
+
     it('updates a tracked payment from a newer pending exact read', async () => {
       const { lifecycle } = harness({
         embedded: true,
