@@ -185,11 +185,7 @@ describe('the saved copy loader in index.html', () => {
   ].join('')
 
   function reply(status: number, body: string): Response {
-    return fromPartial<Response>({
-      ok: status >= 200 && status < 300,
-      status,
-      text: () => Promise.resolve(body)
-    })
+    return new Response(body, { status })
   }
 
   function serve(
@@ -233,6 +229,9 @@ describe('the saved copy loader in index.html', () => {
     ).not.toBeNull()
     const root = document.getElementById('share-snapshot')?.shadowRoot
     expect(root?.querySelector('.snap-body')).not.toBeNull()
+    expect(
+      root?.querySelector('[data-share-snapshot]')?.hasAttribute('inert')
+    ).toBe(true)
   })
 
   it.for([

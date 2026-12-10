@@ -140,10 +140,16 @@ export function sharedGraphView(
   const leftToRight = [...working, ...notesInSpan]
     .map(rectOfItem)
     .sort((a, b) => a[0] - b[0])
-  const firstFitting = leftToRight.findIndex((_, start) => {
-    const [x0, , x1] = boundsOf(leftToRight.slice(start))
-    return (x1 - x0) * MIN_SCALE <= width
-  })
+  const rightFrom = leftToRight.reduceRight<number[]>(
+    (rights, [x, , w], index) => {
+      rights[index] = Math.max(x + w, rights[index + 1] ?? -Infinity)
+      return rights
+    },
+    []
+  )
+  const firstFitting = leftToRight.findIndex(
+    ([x0], start) => (rightFrom[start] - x0) * MIN_SCALE <= width
+  )
   const shown = leftToRight.slice(
     firstFitting === -1 ? leftToRight.length - 1 : firstFitting
   )
