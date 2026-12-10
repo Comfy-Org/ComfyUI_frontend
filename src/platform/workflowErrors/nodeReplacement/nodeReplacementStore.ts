@@ -17,6 +17,7 @@ import {
   getCoreEquivalent,
   getInstalledCoreEquivalent
 } from './coreEquivalentAllowlist'
+import { memoizedByPair } from './memoizedByPair'
 import { fetchNodeReplacements } from './nodeReplacementService'
 import type {
   NodeReplacement,
@@ -30,14 +31,20 @@ export function isPackSwap(replacement: NodeReplacement): boolean {
   return PACK_SWAP_KINDS.some((kind) => kind === replacement.kind)
 }
 
-function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
-  return (
+const hasSameInterface = memoizedByPair(
+  (source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) =>
     isEqual(source.input, target.input) &&
     isEqual(source.output, target.output) &&
     isEqual(source.output_is_list, target.output_is_list) &&
     isEqual(source.output_name, target.output_name)
-  )
-}
+)
+
+const hasSameSlots = memoizedByPair(
+  (
+    built: Pick<ComfyNodeDefImpl, 'inputs' | 'outputs'>,
+    installed: ComfyNodeDefImpl
+  ) => isEqual(slotsOf(built), slotsOf(installed))
+)
 
 function slotsOf({
   inputs,
@@ -145,7 +152,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     if (!node.graph || node.last_serialization) return null
     const installed = nodeDefStore.fromLGraphNode(node)
     const built = nodeDefinition(node)
-    return installed && built && isEqual(slotsOf(built), slotsOf(installed))
+    return installed && built && hasSameSlots(built, installed)
       ? installed
       : null
   }
