@@ -67,7 +67,7 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { AGENT_ATTACH_ACCEPT } from './utils/attachableFiles'
+import { AGENT_ATTACH_ACCEPT, isFileDrag } from './utils/attachableFiles'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 // The composition root injects the renderer-owned layout port; follower core
@@ -3702,9 +3702,7 @@ function isAssetDrag(event: DragEvent): boolean {
 }
 
 function isAttachableDrag(event: DragEvent): boolean {
-  return (
-    (event.dataTransfer?.types ?? []).includes('Files') || isAssetDrag(event)
-  )
+  return isFileDrag(event) || isAssetDrag(event)
 }
 
 function clearAssetDrag(): void {

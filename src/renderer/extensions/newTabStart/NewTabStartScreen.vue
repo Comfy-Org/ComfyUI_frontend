@@ -5,6 +5,7 @@
       ref="rootRef"
       class="group/screen pointer-events-none fixed z-2 flex flex-col"
       :data-dragging="isDragging || undefined"
+      :data-dragging-files="isDraggingFiles || undefined"
       :style="area"
       role="region"
       :aria-label="t('newTabStart.screenLabel')"
@@ -218,7 +219,7 @@ const activeOptionId = computed(() => {
   return index >= 0 ? resultOptionId(index) : undefined
 })
 
-const isDragging = useDragInProgress()
+const { isDragging, isDraggingFiles } = useDragInProgress()
 const isListOpen = ref(false)
 const rootRef = useTemplateRef<HTMLElement>('rootRef')
 const searchRef = useTemplateRef<HTMLElement>('searchRef')

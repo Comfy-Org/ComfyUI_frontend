@@ -1,5 +1,13 @@
 <template>
-  <div data-testid="new-tab-start-composer" @keydown="exitOnEscape">
+  <div
+    class="relative group-data-dragging-files/screen:pointer-events-auto"
+    data-testid="new-tab-start-composer"
+    @keydown="exitOnEscape"
+    @dragenter="onDragEnter"
+    @dragleave="onDragLeave"
+    @dragover="onDragOver"
+    @drop="onDrop"
+  >
     <Composer
       ref="composerRef"
       :framed="false"
@@ -15,6 +23,18 @@
       @attach-files="attachment.addFiles"
       @remove-attachment="attachment.cancelUpload"
     />
+    <div
+      v-if="fileDragActive"
+      role="status"
+      data-testid="new-tab-start-composer-drop-hint"
+      class="pointer-events-none absolute inset-1 z-20 flex items-center justify-center gap-2 rounded-md border-2 border-dashed border-muted-foreground bg-secondary/95 px-4 text-sm text-foreground"
+    >
+      <i
+        aria-hidden="true"
+        class="icon-[lucide--upload] text-muted-foreground"
+      />
+      <span>{{ t('agent.dragAndDropAssets') }}</span>
+    </div>
     <input
       ref="fileInputRef"
       type="file"
@@ -28,18 +48,24 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { onMounted, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+import { useTelemetry } from '@comfyorg/telemetry'
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
 import { useAgentAttachmentUploads } from '@/workbench/extensions/agent/composables/agent/useAgentAttachmentUploads'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
-import { AGENT_ATTACH_ACCEPT } from '@/workbench/extensions/agent/utils/attachableFiles'
+import {
+  AGENT_ATTACH_ACCEPT,
+  isFileDrag
+} from '@/workbench/extensions/agent/utils/attachableFiles'
 
 import { isPlainEscape } from './startScreenEscape'
-import { useStartScreenWorkflowReferences } from './useStartScreenWorkflowReferences'
 import { COMPOSER_TEXT_INSET } from './startScreenStyles'
+import { useStartScreenWorkflowReferences } from './useStartScreenWorkflowReferences'
 
 const { uploadScope, draftKey } = defineProps<{
   uploadScope: string
@@ -51,6 +77,7 @@ const emit = defineEmits<{
   manageSkills: []
 }>()
 
+const { t } = useI18n()
 const references = useStartScreenWorkflowReferences(() => draftKey)
 
 const composerRef = useTemplateRef<{ focus: () => void }>('composerRef')
@@ -58,6 +85,50 @@ const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
 const { attachment } = useAgentAttachmentUploads({
   draftScope: () => uploadScope
 })
+
+let fileDragDepth = 0
+const fileDragActive = ref(false)
+
+function clearFileDrag(): void {
+  fileDragDepth = 0
+  fileDragActive.value = false
+}
+
+useEventListener(window, 'dragend', clearFileDrag, { capture: true })
+useEventListener(window, 'drop', clearFileDrag, { capture: true })
+useEventListener(
+  window,
+  'dragleave',
+  (event: DragEvent) => {
+    if (!event.relatedTarget) clearFileDrag()
+  },
+  { capture: true }
+)
+
+function onDragEnter(event: DragEvent): void {
+  if (!isFileDrag(event)) return
+  fileDragDepth += 1
+  fileDragActive.value = true
+}
+
+function onDragLeave(): void {
+  if (fileDragDepth === 0) return
+  fileDragDepth -= 1
+  if (fileDragDepth === 0) fileDragActive.value = false
+}
+
+function onDragOver(event: DragEvent): void {
+  if (isFileDrag(event)) event.preventDefault()
+}
+
+async function onDrop(event: DragEvent): Promise<void> {
+  clearFileDrag()
+  const files = Array.from(event.dataTransfer?.files ?? [])
+  if (files.length === 0) return
+  event.preventDefault()
+  if (await attachment.addFiles(files))
+    useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
+}
 
 function onSend(
   text: string,
