@@ -10,7 +10,7 @@ Accepted
 
 Several layers own parts of a signed-in session: the app's auth composables and stores, the billing-web sign-in controller, and the `account-core` session and web-session clients. Their ordering and precedence rules come from Firebase, the Desktop host, the cloud backend, the account packages and the shared `__Host-comfy_session` cookie defined by AUTH-SESSION-0037.
 
-The `account-core` session client mints short-lived workspace JWTs from the signed-in identity and can refresh them on a schedule coordinated across tabs. It was extracted from the cloud app's token store (now `requestToken` in `src/platform/workspace/stores/legacyWorkspaceTokenRail.ts`) and builds on AUTH-CREDENTIALS-0011 and AUTH-IDENTITY-0033. billing-web signs customers in either on its own Firebase identity or on the shared web session (`unified_web_session`), and mints a workspace-scoped credential; Firebase listeners, popup flows and entry links that rebind the workspace all race each other.
+The `account-core` session client mints short-lived workspace JWTs from the signed-in identity and can refresh them on a schedule coordinated across tabs. It was extracted from the cloud app's token store (now `requestToken` in `src/platform/auth/workspace/legacyWorkspaceTokenRail.ts`) and builds on AUTH-CREDENTIALS-0011 and AUTH-IDENTITY-0033. billing-web signs customers in either on its own Firebase identity or on the shared web session (`unified_web_session`), and mints a workspace-scoped credential; Firebase listeners, popup flows and entry links that rebind the workspace all race each other.
 
 These records were moved out of code comments when the repository adopted a no-comments policy.
 
@@ -70,7 +70,7 @@ These records were moved out of code comments when the repository adopted a no-c
   back to the product to pick another workspace. The refused workspace is left
   off the return link and never swapped for the personal one.
 - **Tests.** Regression tests drive the real account-core resolution chain
-  instead of mocking `@/config/firebase`, so account-core caching regressions
+  instead of mocking `apps/billing-web/src/config/firebase.ts`, so account-core caching regressions
   show up. A session test builds the identity from the freshly reset module
   graph, because the client accepts only an identity branded by its own package
   instance.
