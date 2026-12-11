@@ -37,6 +37,7 @@ export function getDesktopRunImageOutputBridge() {
 const LOCAL_FLAG_REFRESH_MS = 60_000
 const LOCAL_FLAG_MAX_AGE_MS = 120_000
 let localFlagExpiresAt = 0
+let reportedDispatchFailure = false
 
 export function isLocalDesktopRunImageOutputEnabled(): boolean {
   return Date.now() < localFlagExpiresAt
@@ -105,6 +106,12 @@ export function forwardDesktopRunImageOutput(
       }
     )
   } catch (error) {
-    console.error('[Telemetry] Desktop Run image output dispatch failed', error)
+    if (reportedDispatchFailure) return
+    reportedDispatchFailure = true
+    reportError(error, {
+      errorType: 'failure_dispatching_desktop_run_image_output',
+      surface: 'platform',
+      level: 'warning'
+    })
   }
 }

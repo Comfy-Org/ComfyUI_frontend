@@ -3420,6 +3420,23 @@ describe('ComfyApp', () => {
       return workflow
     }
 
+    function prepareVisibleImageRunRefusal() {
+      const graph = new LGraph()
+      const node = new LGraphNode('SaveImage')
+      node.comfyClass = 'SaveImage'
+      graph.add(node)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
+      const post = vi.spyOn(api, 'queuePrompt')
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+      return { post, trackRunImageOutput }
+    }
+
     it.for([
       {
         platform: 'browser',
@@ -3433,29 +3450,12 @@ describe('ComfyApp', () => {
         platform: 'Desktop without the dedicated relay',
         host: { Telemetry: { capture: vi.fn() } },
         events: []
-      },
-      {
-        platform: 'Desktop without native enrollment',
-        host: { Telemetry: { captureRunImageOutput: vi.fn() } },
-        events: []
       }
     ])(
       'checks visible-image cohort eligibility before a Run refusal on $platform',
       async ({ host, events }) => {
         vi.stubGlobal('__comfyDesktop2', host)
-        const graph = new LGraph()
-        const node = new LGraphNode('SaveImage')
-        node.comfyClass = 'SaveImage'
-        graph.add(node)
-        prepareEmptyPromptQueue(app, graph)
-        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-        vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
-        const post = vi.spyOn(api, 'queuePrompt')
-        const trackRunImageOutput = vi.fn()
-        const registry = new TelemetryRegistry()
-        registry.registerProvider({ trackRunImageOutput })
-        setTelemetryRegistry(registry)
-        onTestFinished(() => setTelemetryRegistry(null))
+        const { post, trackRunImageOutput } = prepareVisibleImageRunRefusal()
 
         await expect(
           app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
@@ -3464,11 +3464,21 @@ describe('ComfyApp', () => {
         expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
           events.map((event) => expect.objectContaining(event))
         )
-        if (host && 'captureRunImageOutput' in host.Telemetry) {
-          expect(host.Telemetry.captureRunImageOutput).not.toHaveBeenCalled()
-        }
       }
     )
+
+    it('sends no Run vitals from Desktop without native enrollment', async () => {
+      const captureRunImageOutput = vi.fn()
+      vi.stubGlobal('__comfyDesktop2', { Telemetry: { captureRunImageOutput } })
+      const { post, trackRunImageOutput } = prepareVisibleImageRunRefusal()
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(false)
+      expect(post).not.toHaveBeenCalled()
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+      expect(captureRunImageOutput).not.toHaveBeenCalled()
+    })
 
     it('uses native Run enrollment without enabling generic local telemetry', async () => {
       const captureRunImageOutput = vi.fn()
