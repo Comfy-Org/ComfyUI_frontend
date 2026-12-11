@@ -39,7 +39,6 @@
               :data-pending-id="member.id"
               :label="member.name"
               :aria-current="member.id === highlightedId"
-              :data-state="member.id === highlightedId ? 'active' : 'inactive'"
               :class="
                 member.id === highlightedId &&
                 'outline-1 outline-offset-1 outline-ring'
