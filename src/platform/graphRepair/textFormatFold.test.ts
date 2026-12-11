@@ -589,6 +589,27 @@ describe('applyGraphRewrite', () => {
     })
   })
 
+  it('takes back a new node whose add hook refuses removal before it throws', () => {
+    const graph = new LGraph()
+    const node = concatenate(graph, 'a', 'b')
+    const [rewrite] = planExpressionFold(
+      graph,
+      graph.nodes,
+      textFormatFold
+    ).rewrites
+    LiteGraph.registered_node_types.StringFormat.prototype.onAdded = function (
+      this: LGraphNode
+    ) {
+      this.ignore_remove = true
+      throw new Error('extension add hook failed')
+    }
+
+    const applied = applyGraphRewrite(graph, rewrite)
+
+    expect(applied).toBe(false)
+    expect(graph.nodes).toEqual([node])
+  })
+
   it('removes the rest of the chain when the removal hook of one node throws', () => {
     const graph = new LGraph()
     const first = concatenate(graph, 'a', 'b')

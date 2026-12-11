@@ -4,6 +4,7 @@ import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import type { GraphRemoveOptions } from '@/lib/litegraph/src/LGraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
@@ -162,10 +163,14 @@ function addNodes(graph: LGraph, nodes: readonly LGraphNode[]): boolean {
   }
 }
 
-function removeNodes(graph: LGraph, nodes: readonly LGraphNode[]) {
+function removeNodes(
+  graph: LGraph,
+  nodes: readonly LGraphNode[],
+  options: GraphRemoveOptions = {}
+) {
   for (const node of nodes) {
     try {
-      graph.remove(node)
+      graph.remove(node, options)
     } catch (error) {
       reportError(error, {
         surface: 'graph',
@@ -198,7 +203,8 @@ function addAndConnect(
   if (addNodes(graph, nodes) && moveLinks(graph, placed)) return true
   removeNodes(
     graph,
-    nodes.filter((node) => node.graph === graph)
+    nodes.filter((node) => node.graph === graph),
+    { force: true }
   )
   return false
 }
