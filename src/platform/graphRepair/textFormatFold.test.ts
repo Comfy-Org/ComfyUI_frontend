@@ -610,6 +610,41 @@ describe('applyGraphRewrite', () => {
     expect(graph.nodes).toEqual([node])
   })
 
+  it('leaves the graph unchanged when a widget of the new node rejects its value', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Subject')
+    const node = concatenate(graph, source, 'b')
+    const sink = textSink(graph)
+    node.connect(0, sink, 0)
+    const [rewrite] = planExpressionFold(
+      graph,
+      graph.nodes,
+      textFormatFold
+    ).rewrites
+    const failure = new Error('extension widget setter failed')
+    LiteGraph.registered_node_types.StringFormat.prototype.onNodeCreated =
+      function (this: LGraphNode) {
+        const widget = this.widgets?.find(({ name }) => name === 'f_string')
+        assert.exists(widget)
+        Object.defineProperty(widget, 'value', {
+          set() {
+            throw failure
+          }
+        })
+      }
+
+    const applied = applyGraphRewrite(graph, rewrite)
+
+    expect(applied).toBe(false)
+    expect(graph.nodes).toEqual([source, node, sink])
+    expect(inputLink(graph, sink.id, 0)?.origin_id).toBe(node.id)
+    expect(inputLink(graph, node.id, 0)?.origin_id).toBe(source.id)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
+      surface: 'graph',
+      errorType: 'failure_setting_graph_rewrite_widget'
+    })
+  })
+
   it('removes the whole chain when a disconnection callback of one node throws', () => {
     const graph = new LGraph()
     const first = concatenate(graph, 'a', 'b')
