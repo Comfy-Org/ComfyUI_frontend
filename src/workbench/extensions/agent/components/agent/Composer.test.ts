@@ -38,13 +38,14 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
@@ -2608,11 +2609,12 @@ describe('Composer', () => {
   it('removes an inline node without focusing its canvas node', async () => {
     const store = useAgentComposerStore()
     store.setNodeScope('workflow-a')
-    store.setNodes([{ id: '5', title: 'KSampler' }])
+    const node = { id: '5', title: 'KSampler' }
+    store.setNodes([node])
     const { emitted } = mount({ selectionTags: store.nodes })
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.keyboard('{Control>}a{/Control}{Backspace}')
-    expect(emitted().removeTag).toEqual([['5']])
+    expect(emitted().removeTag).toEqual([[selectedNodeKey(node)]])
     expect(emitted().focusTag).toBeUndefined()
     expect(store.nodes).toEqual([])
   })

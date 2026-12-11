@@ -57,28 +57,17 @@ test.describe('Template graphs from the catalog', { tag: '@workflow' }, () => {
     expect(requests).toEqual([CATALOG_GRAPH])
   })
 
-  test('tries the static graph once when catalog media answers 503', async ({
-    comfyPage
-  }) => {
-    await serveCatalogGraph(comfyPage.page, 503)
-    await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
-    await comfyPage.templates.selectTemplate(TEMPLATE)
+  for (const status of [503, 404, 429]) {
+    test(`tries the static graph once when catalog media answers ${status}`, async ({
+      comfyPage
+    }) => {
+      await serveCatalogGraph(comfyPage.page, status)
+      await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
+      await comfyPage.templates.selectTemplate(TEMPLATE)
 
-    await expect(comfyPage.templates.content).toBeHidden()
-    await comfyPage.nodeOps.waitForGraphNodes(1)
-    expect(requests).toEqual([CATALOG_GRAPH, `/templates/${TEMPLATE}.json`])
-  })
-
-  test('does not try the static graph when catalog media answers 404', async ({
-    comfyPage
-  }) => {
-    await serveCatalogGraph(comfyPage.page, 404)
-    await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
-    await comfyPage.templates.selectTemplate(TEMPLATE)
-
-    await expect(
-      comfyPage.toast.withText("Couldn't open the template")
-    ).toBeVisible()
-    expect(requests).toEqual([CATALOG_GRAPH])
-  })
+      await expect(comfyPage.templates.content).toBeHidden()
+      await comfyPage.nodeOps.waitForGraphNodes(1)
+      expect(requests).toEqual([CATALOG_GRAPH, `/templates/${TEMPLATE}.json`])
+    })
+  }
 })

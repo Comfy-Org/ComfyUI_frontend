@@ -93,6 +93,8 @@ export interface DocOpMinterDeps {
    * switch is loading another workflow into the shared canvas graph.
    */
   boundRootGraphId(): RootGraphId | null
+  /** Whether `graphId` belongs to an open workflow tab that is not on the canvas. */
+  isBackgroundWorkflowRoot?(graphId: string): boolean
   /**
    * The bound document's input slot names for a node, in document order, or
    * null when the document holds no such node (its `add_node` is still in
@@ -127,6 +129,13 @@ export interface DocOpMinterDeps {
   isPreMintBinding?(): boolean
   /** Whether the bound document holds a subgraph definition by this id. */
   docHasSubgraphDefinition(definitionId: string): boolean
+  /** See `docRoutesInteriorThroughHost`; absent mints no interior route. */
+  docRoutesInteriorThroughHost?(
+    hostId: NodeId,
+    definitionId: string,
+    interiorNodeId: NodeId | string,
+    interiorLinkIds?: readonly WireNodeId[]
+  ): boolean
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
 }
 
@@ -405,6 +414,14 @@ function documentAcceptsLiveIndex(
   return doc.valueCount === liveNames.length && namesMatch
 }
 
+interface UnresolvedOwnerRoots {
+  boundRootGraphId: string | null
+  visibleRootGraphId: string
+  ownerRootGraphId: string | null
+  ownerResolved: boolean
+  intentGraphRegistered: boolean
+}
+
 function routedWidgetOperation(
   graph: LGraph,
   rootGraphId: string,
@@ -433,6 +450,10 @@ function routedWidgetOperation(
     path: [head, ...rest, String(event.nodeId)],
     inner_widget: event.name
   }
+}
+
+function isInteriorRoute(route: string[]): route is [string, ...string[]] {
+  return route.length > 0
 }
 
 function withoutCancelledAdd<Op extends PendingOp>(
@@ -888,34 +909,100 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onUnboundVisibleIntent?.(rootGraph)
   }
 
-  /** True when `graph` is the bound document's root graph. */
-  function isMintableRootScope(
+  function isBoundRootGraph(
     graph: LGraph,
     action: string,
     entityId: NodeId | string | number
   ): boolean {
     const boundRootGraphId = deps.boundRootGraphId()
     const rootGraphId = graph.rootGraph.id
-    if (boundRootGraphId !== null && rootGraphId !== boundRootGraphId) {
-      noteVisibleUnboundEdit(rootGraphId)
-      reportOnce(
-        `${action}:${rootGraphId}:${boundRootGraphId}`,
-        `${action} targets graph ${rootGraphId}, not the bound document's root graph ${boundRootGraphId}; refusing to mint`,
-        'agent_crdt_op_for_unbound_graph',
-        { graphId: rootGraphId, boundRootGraphId, entityId }
-      )
-      return false
+    if (boundRootGraphId === null || rootGraphId === boundRootGraphId)
+      return true
+    noteVisibleUnboundEdit(rootGraphId)
+    reportOnce(
+      `${action}:${rootGraphId}:${boundRootGraphId}`,
+      `${action} targets graph ${rootGraphId}, not the bound document's root graph ${boundRootGraphId}; refusing to mint`,
+      'agent_crdt_op_for_unbound_graph',
+      { graphId: rootGraphId, boundRootGraphId, entityId }
+    )
+    return false
+  }
+
+  function reportUnrepresentableInterior(
+    graph: LGraph,
+    action: string,
+    entityId: NodeId | string | number
+  ): void {
+    reportOnce(
+      `${action}:${graph.id}:interior`,
+      `Subgraph-interior ${action} has no wire op; the bound doc diverges from the local graph`,
+      `agent_crdt_unrepresentable_subgraph_${action}`,
+      { graphId: graph.rootGraph.id, ownerGraphId: graph.id, entityId }
+    )
+  }
+
+  /** True when `graph` is the bound document's root graph. */
+  function isMintableRootScope(
+    graph: LGraph,
+    action: string,
+    entityId: NodeId | string | number
+  ): boolean {
+    if (!isBoundRootGraph(graph, action, entityId)) return false
+    if (graph.isRootGraph) return true
+    reportUnrepresentableInterior(graph, action, entityId)
+    return false
+  }
+
+  function soleInteriorRoute(
+    graph: LGraph,
+    interiorNodeId: NodeId | string,
+    interiorLinkIds: readonly WireNodeId[]
+  ): [string] | null {
+    const definitionId = graph.id
+    const rootGraph = graph.rootGraph
+    const hosts: LGraphNode[] = []
+    const count = (scope: LGraph) => {
+      for (const node of scope.nodes)
+        if (node.isSubgraphNode() && node.subgraph.id === definitionId)
+          hosts.push(node)
     }
-    if (!graph.isRootGraph) {
-      reportOnce(
-        `${action}:${graph.id}:interior`,
-        `Subgraph-interior ${action} has no wire op; the bound doc diverges from the local graph`,
-        `agent_crdt_unrepresentable_subgraph_${action}`,
-        { graphId: rootGraphId, ownerGraphId: graph.id, entityId }
-      )
-      return false
+    count(rootGraph)
+    for (const subgraph of rootGraph.subgraphs.values()) count(subgraph)
+    const [host] = hosts
+    if (hosts.length !== 1 || host.graph !== rootGraph) return null
+    const accepts = deps.docRoutesInteriorThroughHost?.(
+      host.id,
+      definitionId,
+      interiorNodeId,
+      interiorLinkIds
+    )
+    return accepts ? [String(host.id)] : null
+  }
+
+  function deleteNodeRoute(
+    graph: LGraph,
+    nodeId: NodeId | string,
+    removedLinks: readonly WireNodeId[]
+  ): string[] | null {
+    if (!isBoundRootGraph(graph, 'node_delete', nodeId)) return null
+    if (graph.isRootGraph) return []
+    const route = soleInteriorRoute(graph, nodeId, removedLinks)
+    if (route) return route
+    reportUnrepresentableInterior(graph, 'node_delete', nodeId)
+    return null
+  }
+
+  function deleteNodeOperation(
+    route: string[],
+    nodeId: WireNodeId,
+    removedLinks: readonly WireNodeId[]
+  ): GraphOperation {
+    return {
+      op: 'delete_node',
+      ...(isInteriorRoute(route) ? { path: route } : {}),
+      node_id: nodeId,
+      removed_links: [...removedLinks]
     }
-    return true
   }
 
   function rootGraphIdForWidgetWrite(
@@ -953,7 +1040,16 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (rootGraphId === null) return
     const routed = routedWidgetOperation(graph, rootGraphId, event, owner, deps)
     if ('unresolvedGraphId' in routed) {
-      reportUnresolvedWidgetOwner(routed.unresolvedGraphId, event)
+      if (owner === null && deps.isBackgroundWorkflowRoot?.(event.graphId))
+        return
+      reportUnresolvedWidgetOwner(routed.unresolvedGraphId, event, {
+        boundRootGraphId: deps.boundRootGraphId(),
+        visibleRootGraphId: graph.rootGraph.id,
+        ownerRootGraphId:
+          owner?.graph?.rootGraph.id ?? eventGraph?.rootGraph.id ?? null,
+        ownerResolved: owner !== null,
+        intentGraphRegistered: findSubgraphByUuid(graph, event.graphId) !== null
+      })
       return
     }
     if ('reason' in routed) {
@@ -1026,7 +1122,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function reportUnresolvedWidgetOwner(
     graphId: string,
-    event: IntentOf<'set_widget'>
+    event: IntentOf<'set_widget'>,
+    roots: UnresolvedOwnerRoots
   ): void {
     const key = `owner:${nodeKey(graphId, event.nodeId)}:${event.name}`
     if (reportedRefusals.has(key)) return
@@ -1036,7 +1133,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       errorType: 'agent_crdt_widget_owner_unresolved',
       graphId,
       nodeId: event.nodeId,
-      widget: event.name
+      widget: event.name,
+      intentSource: event.source,
+      ...roots
     })
   }
 
@@ -1246,7 +1345,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function mintRemoveNode(event: IntentOf<'remove_node'>): void {
-    if (!isMintableRootScope(event.graph, 'node_delete', event.node.id)) return
+    const route = deleteNodeRoute(
+      event.graph,
+      event.node.id,
+      event.removedLinkIds
+    )
+    if (route === null) return
     forgetPendingNodeState(event.node.id)
     const key = nodeKey(event.graph.id, event.node.id)
     if (pendingAdds.get(key) === event.node) {
@@ -1257,11 +1361,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
     schedule({
       kind: 'op',
-      operation: {
-        op: 'delete_node',
-        node_id: event.node.id,
-        removed_links: [...event.removedLinkIds]
-      }
+      operation: deleteNodeOperation(route, event.node.id, event.removedLinkIds)
     })
   }
 
@@ -1540,18 +1640,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): void {
     for (const id of before.nodes.keys()) {
       if (after.nodes.has(id)) continue
-      if (!isMintableRootScope(graph, 'node_delete', id)) continue
-      forgetPendingNodeState(id)
       const removedLinks = [...before.links.values()]
         .filter((link) => link.origin_id === id || link.target_id === id)
         .map((link) => link.id)
+      const route = deleteNodeRoute(graph, id, removedLinks)
+      if (route === null) continue
+      forgetPendingNodeState(id)
       schedule({
         kind: 'op',
-        operation: {
-          op: 'delete_node',
-          node_id: id,
-          removed_links: removedLinks
-        }
+        operation: deleteNodeOperation(route, id, removedLinks)
       })
     }
     for (const link of before.links.values()) {

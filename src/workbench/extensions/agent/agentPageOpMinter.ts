@@ -24,6 +24,8 @@ export interface AgentPanelOpMinterInputs {
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
+  /** Whether an open workflow tab holds a live root graph or subgraph with this id. */
+  isOpenWorkflowGraph?(graphId: string): boolean
   /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
   tabPathForWorkflow?(workflowId: string): string | undefined
   showWaitingEdits?(tabPaths: readonly string[]): void
@@ -58,7 +60,9 @@ export function retainDocOpMinterForPage(
   const existing = minters.get(transport)
   if (existing !== undefined) {
     existing.inputs = inputs
-    return { deliverHeldRestores: () => existing.minter?.deliverHeldRestores() }
+    return {
+      deliverHeldRestores: () => existing.minter?.deliverHeldRestores()
+    }
   }
   const owner: PageOpMinter = {
     transport,
@@ -91,6 +95,12 @@ export function retainDocOpMinterForPage(
     },
     getGraph: () => owner.inputs.getGraph(),
     boundRootGraphId: () => owner.inputs.boundRootGraphId(),
+    isBackgroundWorkflowRoot: (graphId: string) => {
+      const visible = owner.inputs.getGraph()?.rootGraph
+      if (visible?.id === graphId || visible?.subgraphs.has(graphId))
+        return false
+      return owner.inputs.isOpenWorkflowGraph?.(graphId) ?? false
+    },
     docInputNames: (nodeId: NodeId) => session()?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
       session()?.docWidgetValue(nodeId, widgetName),
@@ -101,6 +111,18 @@ export function retainDocOpMinterForPage(
     isPreMintBinding: () => session()?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       session()?.docHasSubgraphDefinition(definitionId) ?? false,
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds?: readonly (NodeId | string)[]
+    ) =>
+      session()?.docRoutesInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName)
   })

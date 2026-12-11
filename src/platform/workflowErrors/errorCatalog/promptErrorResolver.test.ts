@@ -17,9 +17,35 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
     ).toEqual({
       displayTitle: "Your workflow didn't run",
       displayMessage:
-        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.'
+        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.',
+      toastUnclamped: true
     })
   })
+
+  it.for([
+    [7, 10, "7 of 10 runs queued. 3 didn't run."],
+    [1, 2, "1 of 2 runs queued. 1 didn't run."]
+  ] as const)(
+    'heads the overlay with how much of a batch ran when %i of %i runs queued, and keeps the whole refusal below it',
+    ([queued, requested, line]) => {
+      const partialBatchRefusal = {
+        ...budgetCapError,
+        batch_queued: queued,
+        batch_requested: requested
+      }
+      const refusal =
+        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.'
+      expect(
+        resolvePromptErrorMessage(partialBatchRefusal, { isCloud: true })
+      ).toEqual({
+        displayTitle: "Your workflow didn't run",
+        displayMessage: `${line}\n${refusal}`,
+        toastUnclamped: true,
+        toastTitle: line,
+        toastMessage: refusal
+      })
+    }
+  )
 
   it('keeps the deployment sentence free of a reset date', () => {
     const deploymentCapError = { ...budgetCapError, budget_cap: 'deployment' }
@@ -31,9 +57,11 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
     )
   })
 
-  it('does not use the budget sentence off Cloud', () => {
+  it('ignores the hard-cap fields off Cloud', () => {
+    const unnamedCapError = { ...budgetCapError, message: 'Payment Required' }
     expect(
-      resolvePromptErrorMessage(budgetCapError, { isCloud: false }).displayTitle
+      resolvePromptErrorMessage(unnamedCapError, { isCloud: false })
+        .displayTitle
     ).toBeUndefined()
   })
 })

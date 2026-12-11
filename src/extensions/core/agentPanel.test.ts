@@ -12,7 +12,7 @@ import {
 import type { Mocked } from 'vitest'
 import { computed, defineComponent, effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 let setupScope: EffectScope
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
@@ -38,6 +38,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import * as automaticPanelOpens from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
@@ -81,7 +82,7 @@ function beginFirstRunScreenHandoff(): void {
   firstRunScreenState.value = 'handoff'
 }
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -2470,6 +2471,25 @@ describe('AgentPanel extension flag gate', () => {
     expect(agentStore.gateSettled).toBe(false)
   })
 
+  it('keeps the panel off while the editor runs on a custom deployment (PM-2802)', async () => {
+    const deploymentPick = useDeploymentPickStore()
+    deploymentPick.bootDeployment = undefined
+    setAgentReady(true)
+
+    await loadEntryAndSetup()
+    expect(agentStore.enabled).toBe(true)
+
+    deploymentPick.bootDeployment = fromPartial({
+      deployment_id: 'dep-custom'
+    })
+    await nextTick()
+    expect(agentStore.enabled).toBe(false)
+
+    deploymentPick.bootDeployment = null
+    await nextTick()
+    expect(agentStore.enabled).toBe(true)
+  })
+
   it('enables the panel once ComfyUI reports its agent ready', async () => {
     Object.assign(agentStore, {
       comfyAgent: { state: 'starting', reason: null }
@@ -2620,6 +2640,7 @@ describe('AgentPanel extension flag gate', () => {
       {
         id: 'shared',
         locatorId: createNodeLocatorId(subgraph.id, subgraphNode.id),
+        address: '11/shared',
         title: 'Old subgraph'
       },
       { id: 'missing', title: 'Missing' }
@@ -2644,6 +2665,7 @@ describe('AgentPanel extension flag gate', () => {
       {
         id: 'shared',
         locatorId: '12345678-1234-1234-1234-123456789abc:shared',
+        address: '11/shared',
         title: 'Renamed subgraph'
       }
     ])

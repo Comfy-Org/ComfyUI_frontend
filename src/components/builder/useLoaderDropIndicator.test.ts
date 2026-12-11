@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
@@ -16,6 +17,8 @@ vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: false }))
 vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/scripts/app'))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'))
 
 beforeEach(() => {
   vi.mocked(api.apiURL).mockImplementation(
@@ -71,6 +74,21 @@ describe('getLoaderDropIndicator', () => {
     )
     expect(indicator?.label).toBe('linearMode.dragAndDropImage')
     expect(indicator?.onMaskEdit).toBeTypeOf('function')
+  })
+
+  it("shows a guest the share's own signed image", () => {
+    const signed =
+      'https://storage.example.com/input/abc.png?X-Goog-Signature=1'
+    vi.mocked(guestShareFileUrl).mockReturnValueOnce(signed)
+    const node = makeNode('LoadImage', [makeWidget('image')])
+
+    const indicator = getLoaderDropIndicator(node, imageId, {
+      ...options,
+      widgetValueStore: makeWidgetValueStore('abc.png')
+    })
+
+    expect(guestShareFileUrl).toHaveBeenCalledWith('abc.png')
+    expect(indicator?.mediaUrl).toBe(signed)
   })
 
   it('builds a video preview for LoadVideo without appending the image preview format param', () => {

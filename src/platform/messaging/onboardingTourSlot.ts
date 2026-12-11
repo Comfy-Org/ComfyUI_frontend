@@ -183,7 +183,8 @@ export function holdPushedSlotDuringTours(
   }
 }
 
-function defaultSlotLocks(): SlotLocks {
+/** Web Locks where available, otherwise a lock for this tab only. */
+export function defaultSlotLocks(): SlotLocks {
   if (!('locks' in navigator)) return createTabLocalLocks()
   return navigator.locks
 }
