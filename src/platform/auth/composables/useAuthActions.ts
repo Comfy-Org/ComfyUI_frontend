@@ -16,6 +16,10 @@ import { st, t } from '@/i18n'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { cancelWorkspaceSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
+import {
+  reloadPreservingSafeExtensionBoot,
+  withSafeExtensionBootPath
+} from '@/platform/customNodes/safeExtensionBoot'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { AuthFlowAction } from '@comfyorg/telemetry/types'
@@ -120,9 +124,9 @@ export const useAuthActions = () => {
 
   function navigateToCloudSignIn(path: string) {
     try {
-      window.location.href = path
+      window.location.href = withSafeExtensionBootPath(path)
     } catch {
-      window.location.reload()
+      reloadPreservingSafeExtensionBoot()
     }
   }
 

@@ -15,6 +15,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { st, t } from '@/i18n'
 import enLocale from '@/locales/en/main.json'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -204,21 +205,43 @@ describe('useAuthActions.logout', () => {
     expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
   })
 
-  it('opens the recovery sign-in after a failed Cloud sign-out', async () => {
-    const navigation = vi
-      .spyOn(window.location, 'href', 'set')
-      .mockImplementation(() => {})
-    const error = new Error('network failed')
-    vi.mocked(mockAuthStore.logout).mockRejectedValueOnce(error)
-    const { logout } = useAuthActions()
-    const signInPath = '/cloud/login?switchAccount=true'
+  it.for([
+    {
+      boot: '/cloud/auth-timeout',
+      expected: '/cloud/login?switchAccount=true&previousFullPath=%252F#resume'
+    },
+    {
+      boot: '/cloud/auth-timeout?safe=1',
+      expected:
+        '/cloud/login?switchAccount=true&previousFullPath=%252F&safe=1#resume'
+    }
+  ])(
+    'opens the recovery sign-in after a failed Cloud sign-out from $boot',
+    async ({ boot, expected }, { onTestFinished }) => {
+      const originalUrl = window.location.href
+      const originalState: unknown = window.history.state
+      onTestFinished(() => {
+        window.history.replaceState(originalState, '', originalUrl)
+        captureSafeExtensionBoot()
+      })
+      window.history.replaceState(null, '', boot)
+      captureSafeExtensionBoot()
+      const navigation = vi
+        .spyOn(window.location, 'href', 'set')
+        .mockImplementation(() => {})
+      const error = new Error('network failed')
+      vi.mocked(mockAuthStore.logout).mockRejectedValueOnce(error)
+      const { logout } = useAuthActions()
+      const signInPath =
+        '/cloud/login?switchAccount=true&previousFullPath=%252F#resume'
 
-    await logout({ signInPath, continueToSignInOnError: true })
+      await logout({ signInPath, continueToSignInOnError: true })
 
-    expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(error)
-    expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
-    expect(navigation).toHaveBeenCalledExactlyOnceWith(signInPath)
-  })
+      expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(error)
+      expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
+      expect(navigation).toHaveBeenCalledExactlyOnceWith(expected)
+    }
+  )
 
   it('cancels sign-out when the dialog is dismissed (null)', async () => {
     Object.assign(mockWorkflowStore, {

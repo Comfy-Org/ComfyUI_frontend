@@ -147,7 +147,6 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { rememberPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { syncWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { withSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 
@@ -358,7 +357,7 @@ async function handleSignOut(): Promise<void> {
         previousFullPath: encodeURIComponent(retryPath)
       }
     })
-    await useAuthActions().logout({ signInPath: withSafeExtensionBoot(href) })
+    await useAuthActions().logout({ signInPath: href })
   } finally {
     signingOut = false
   }
