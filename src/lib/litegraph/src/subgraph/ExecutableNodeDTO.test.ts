@@ -388,8 +388,7 @@ describe('Input link whose origin node does not exist', () => {
   })
 
   it('skips a link whose origin id was minted from an object', () => {
-    const objectOrigin = { id: 3 } as unknown as number
-    const dto = targetWithLinkFrom(toNodeId(objectOrigin))
+    const dto = targetWithLinkFrom(toNodeId(String({ id: 3 })))
 
     expect(() => dto.resolveInput(0)).not.toThrow()
     expect(dto.resolveInput(0)).toBeUndefined()
