@@ -389,6 +389,14 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     updateWorkspace(activeWorkspaceId.value, updates)
   }
 
+  function requiresWorkspaceSso(error: unknown): boolean {
+    return (
+      flags.ssoEnabled &&
+      error instanceof WorkspaceAuthError &&
+      error.code === 'SSO_REQUIRED'
+    )
+  }
+
   async function selectBootWorkspace(
     preferredIds: readonly (string | null | undefined)[],
     canRecoverRefusedWorkspace: boolean,
@@ -408,7 +416,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         if (
           !canRecoverRefusedWorkspace ||
           !(error instanceof WorkspaceAuthError) ||
-          !isWorkspaceSelectionDenied(error.code)
+          !isWorkspaceSelectionDenied(error.code) ||
+          requiresWorkspaceSso(error)
         ) {
           return { ok: false, error }
         }
@@ -563,7 +572,12 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         failure.status !== 429
 
       const delay = initRetryDelay(failure, attempt, sessionRevokedRetries)
-      if (isNoWorkspacesError || isPermanentCredentialError || delay === null) {
+      if (
+        isNoWorkspacesError ||
+        isPermanentCredentialError ||
+        requiresWorkspaceSso(failure) ||
+        delay === null
+      ) {
         error.value =
           failure instanceof Error ? failure : new Error('Unknown error')
         initState.value = 'error'

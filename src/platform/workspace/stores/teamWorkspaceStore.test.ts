@@ -616,6 +616,26 @@ describe('useTeamWorkspaceStore', () => {
       }
     )
 
+    it('stops Open Cloud recovery when the requested workspace needs SSO', async () => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = `http://localhost/?workspace=${mockTeamWorkspace.id}&workspace_open=1`
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      const ssoRequired = new WorkspaceAuthError('Use SSO', 'SSO_REQUIRED')
+      switchWorkspace.mockRejectedValueOnce(ssoRequired)
+
+      const store = useTeamWorkspaceStore()
+      const initialized = store.initialize().catch((error) => error)
+      await vi.runAllTimersAsync()
+
+      expect(await initialized).toBe(ssoRequired)
+      expect(switchWorkspace.mock.calls).toEqual([[mockTeamWorkspace.id]])
+      expect(store.initState).toBe('error')
+    })
+
     it('resumes Open Cloud recovery when the user retries initialization', async () => {
       const originalUrl = mockLocation.href
       mockLocation.href = `http://localhost/?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`

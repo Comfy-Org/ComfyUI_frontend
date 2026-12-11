@@ -7,6 +7,7 @@ import type {
   SessionErrorCode
 } from '@comfyorg/account-core/session'
 import { createWebCrossTabRefreshPort } from '@comfyorg/account-core/web'
+import { classifyWebSessionFailure } from '@comfyorg/account-core/webSession'
 import {
   SESSION_ERROR_CODES,
   createSessionClient,
@@ -348,17 +349,19 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       { method: 'GET', cache: 'no-store' },
       { ...scope, workspaceId }
     )
+    const body: unknown = await response.json().catch(() => undefined)
     const current = zCurrentWorkspaceResponse.safeParse(
-      response.ok ? await response.json() : undefined
+      response.ok ? body : undefined
     )
     if (!current.success || current.data.id !== workspaceId) {
+      const { code } = classifyWebSessionFailure(response.status, body)
       throw new WorkspaceAuthError(
         `Workspace switch refused with ${response.status}`,
-        response.status === 403
-          ? 'ACCESS_DENIED'
-          : response.status === 404
-            ? 'WORKSPACE_NOT_FOUND'
-            : undefined
+        response.status === 404
+          ? 'WORKSPACE_NOT_FOUND'
+          : code === 'WORKSPACE_ACCESS_DENIED'
+            ? 'ACCESS_DENIED'
+            : code
       )
     }
     const { id, name, type, role = 'member' } = current.data
@@ -641,6 +644,12 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     unifiedTarget = null
     if (result === undefined) {
       throw new WorkspaceAuthError('Workspace identity changed during switch')
+    }
+    if (result.code === 'SSO_REQUIRED') {
+      presentSsoRequired('session_refused', {
+        email: authUser.email ?? undefined,
+        organizationId: result.organizationId
+      })
     }
     throw new WorkspaceAuthError(
       t(sessionErrorMessageKey(result.code)),

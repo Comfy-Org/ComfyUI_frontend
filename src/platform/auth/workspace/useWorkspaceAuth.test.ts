@@ -351,6 +351,35 @@ describe('useWorkspaceAuthStore', () => {
       expect(isAuthenticated.value).toBe(true)
     })
 
+    it('offers SSO when the Cloud switch token is refused with sso_required', async () => {
+      mockDistributionTypes.isCloud = true
+      Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue('firebase-token')
+      respondToFetch(TOKEN_URL, () =>
+        Response.json(
+          {
+            code: 'sso_required',
+            message: 'use SSO',
+            organization_id: 'org-workspace'
+          },
+          { status: 403 }
+        )
+      )
+
+      await expect(
+        useWorkspaceAuthStore().switchWorkspace('workspace-123')
+      ).rejects.toMatchObject({
+        code: 'SSO_REQUIRED'
+      })
+      await vi.dynamicImportSettled()
+
+      expect(
+        useDialogStore().dialogStack.find(
+          ({ key }) => key === SSO_REQUIRED_DIALOG_KEY
+        )
+      ).toMatchObject({ contentProps: { organizationId: 'org-workspace' } })
+    })
+
     it('waits for the matching session cookie before exchanging a workspace token', async () => {
       let confirmSession: () => void = () => {}
       mockEnsureSessionCookie.mockReturnValue(

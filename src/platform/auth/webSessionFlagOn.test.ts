@@ -1227,6 +1227,41 @@ describe('cloud API requests on the shared web session', () => {
 
   it.for([
     {
+      name: 'an origin refusal',
+      body: { code: 'origin_not_allowed', message: 'origin refused' },
+      expected: 'SESSION_REQUEST_REFUSED'
+    },
+    {
+      name: 'a cross-site refusal',
+      body: { code: 'cross_site_request', message: 'cross-site request' },
+      expected: 'SESSION_REQUEST_REFUSED'
+    },
+    {
+      name: 'an unclassified refusal',
+      body: {},
+      expected: 'SESSION_REQUEST_REFUSED'
+    },
+    {
+      name: 'an SSO requirement',
+      body: { code: 'sso_required', message: 'use SSO' },
+      expected: 'SSO_REQUIRED'
+    }
+  ])(
+    'keeps $name distinct from a workspace denial',
+    async ({ body, expected }) => {
+      const ingest = await bootOnSession()
+      ingest.currentWorkspaceDown = () => jsonResponse(body, 403)
+
+      await expect(
+        useWorkspaceAuthStore().switchWorkspace('ws-team')
+      ).rejects.toMatchObject({
+        code: expected
+      })
+    }
+  )
+
+  it.for([
+    {
       name: 'a 503',
       down: () => jsonResponse({ code: 'internal', message: 'down' }, 503)
     },
