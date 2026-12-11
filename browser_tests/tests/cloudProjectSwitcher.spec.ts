@@ -39,9 +39,18 @@ const STUDIO_PROJECT: Project = {
   name: 'Studio',
   is_default: false,
   writable: true,
+  can_cancel_runs: true,
   shared_cloud_allowed: true,
   capabilities: { can_change_run_on: true, can_edit: true },
-  permissions: {},
+  permissions: {
+    project: 'write',
+    'project.assets': 'write_all',
+    'project.deployments': 'write',
+    'project.members': 'write',
+    'project.queue': 'write_all',
+    'project.usage': 'read_all',
+    'project.workflow': 'write'
+  },
   create_time: '2026-01-01T00:00:00Z',
   update_time: '2026-01-01T00:00:00Z'
 }
@@ -82,6 +91,7 @@ function modelAsset(id: string, filename: string) {
     size: 1024,
     mime_type: 'application/octet-stream',
     tags: ['models', 'checkpoints'],
+    can_modify: true,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
     user_metadata: { filename }
@@ -95,6 +105,7 @@ function outputAsset(id: string, name: string, projectId: string): Asset {
     size: 1024,
     mime_type: 'image/png',
     tags: ['output'],
+    can_modify: true,
     project_id: projectId,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',

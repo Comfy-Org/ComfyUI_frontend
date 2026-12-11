@@ -11,6 +11,7 @@ import {
   projectWorkflowPath
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackCopyOpened } from '@/platform/workspace/projects/projectsTelemetry'
 import type { ToastId } from '@/types/toastId'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
@@ -30,18 +31,22 @@ function findCopiedWorkflow(
 async function ensureDestinationSelected(
   projectId: string,
   isDestinationSelected: () => boolean
-): Promise<boolean> {
+): Promise<'ready' | 'stayed' | 'failed'> {
   if (!isDestinationSelected()) {
     try {
-      const switched = await useProjectSwitchStore().switchTo(projectId)
-      return switched && isDestinationSelected()
+      const switchOutcome =
+        await useProjectSwitchStore().switchToOutcome(projectId)
+      if (switchOutcome === 'failed') return 'failed'
+      if (switchOutcome === 'stayed') return 'stayed'
+      return isDestinationSelected() ? 'ready' : 'stayed'
     } catch (cause) {
-      if (!isAbortError(cause)) toastOpenError(cause)
-      return false
+      if (isAbortError(cause)) return 'stayed'
+      toastOpenError(cause)
+      return 'failed'
     }
   }
   await useWorkflowStore().syncWorkflows()
-  return isDestinationSelected()
+  return isDestinationSelected() ? 'ready' : 'stayed'
 }
 
 function toastOpenError(cause: unknown): void {
@@ -64,6 +69,7 @@ export async function openCopiedWorkflow(
   const destination = projectsStore.projects.find(({ id }) => id === projectId)
   if (!destination) {
     useToast().error(t('projects.errors.notFound'))
+    trackCopyOpened('not_found')
     return false
   }
 
@@ -72,13 +78,19 @@ export async function openCopiedWorkflow(
     projectsStore.available && currentProjectId() === expectedProjectId
 
   try {
-    if (!(await ensureDestinationSelected(projectId, isDestinationSelected))) {
+    const selectOutcome = await ensureDestinationSelected(
+      projectId,
+      isDestinationSelected
+    )
+    if (selectOutcome !== 'ready') {
+      trackCopyOpened(selectOutcome)
       return false
     }
 
     const workflow = findCopiedWorkflow(copied, destination.is_default)
     if (!workflow) {
       useToast().error(t('g.unknownError'))
+      trackCopyOpened(useWorkflowStore().isSyncFailed ? 'failed' : 'not_found')
       return false
     }
 
@@ -86,12 +98,20 @@ export async function openCopiedWorkflow(
       initiator: 'user',
       isCurrent: isDestinationSelected
     })
-    if (!isDestinationSelected()) return false
+    if (!isDestinationSelected()) {
+      trackCopyOpened('stayed')
+      return false
+    }
     if (opened && toastId) useToast().dismiss(toastId)
+    trackCopyOpened(opened ? 'opened' : 'failed')
     return opened
   } catch (cause) {
-    if (!isDestinationSelected() || isAbortError(cause)) return false
+    if (!isDestinationSelected() || isAbortError(cause)) {
+      trackCopyOpened('stayed')
+      return false
+    }
     toastOpenError(cause)
+    trackCopyOpened('failed')
     return false
   }
 }

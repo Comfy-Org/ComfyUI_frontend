@@ -90,7 +90,7 @@ test.describe(
       })
 
       await test.step('Choose Convert All Primitive Nodes', async () => {
-        await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
+        await comfyPage.contextMenu.clickMenuEntry(convertAll)
       })
 
       await test.step('Five convert, keeping values and links', async () => {
@@ -220,7 +220,7 @@ test.describe(
       await test.step('Right-click the canvas and choose Convert All Primitive Nodes', async () => {
         await comfyPage.canvasOps.rightClick(1150, 300)
         await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
-        await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
+        await comfyPage.contextMenu.clickMenuEntry(convertAll)
       })
 
       await test.step('The Sampler converts; the filtered Scheduler stays legacy', async () => {

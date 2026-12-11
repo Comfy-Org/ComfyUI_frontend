@@ -4,6 +4,7 @@ import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { QueueSubmission } from '@/platform/queue/submission/queueSubmission'
 import { useCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
 import { normalizeCameraState } from '@/renderer/core/canvas/cameraState'
@@ -65,6 +66,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
 import type {
   DroppedFileKind,
+  NodeAddSource,
   WorkflowOpenSource
 } from '@comfyorg/telemetry/types'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
@@ -727,17 +729,20 @@ export class ComfyApp implements IComfyApp {
           }
 
           if (hasMultipleMedia || dropAsMedia) {
+            const nodeSource: NodeAddSource = dropAsMedia
+              ? 'file_drop_alt'
+              : 'file_drop'
             for (const file of files.filter((f) => !isMediaFile(f))) {
               await this.handleFile(file, 'file_drop', handleFileOptions)
             }
             if (imageFiles.length > 0) {
-              await this.handleFileList(imageFiles)
+              await this.handleFileList(imageFiles, nodeSource)
             }
             if (audioFiles.length > 0) {
-              await this.handleAudioFileList(audioFiles)
+              await this.handleAudioFileList(audioFiles, nodeSource)
             }
             if (videoFiles.length > 0) {
-              await this.handleVideoFileList(videoFiles)
+              await this.handleVideoFileList(videoFiles, nodeSource)
             }
           } else {
             for (const file of files) {
@@ -840,11 +845,24 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(true, false)
     })
 
+    api.addEventListener('execution_cached', ({ detail }) => {
+      runImageOutput.recordCachedNodes(detail.prompt_id, detail.nodes)
+    })
+
     api.addEventListener('executing', () => {
       this.canvas.setDirty(true, false)
     })
 
+    api.addEventListener('execution_success', ({ detail }) => {
+      runImageOutput.observeExecutionCompleted(detail.prompt_id)
+    })
+
+    api.addEventListener('execution_interrupted', ({ detail }) => {
+      runImageOutput.observeFailure(detail.prompt_id, 'cancelled')
+    })
+
     api.addEventListener('executed', ({ detail }) => {
+      runImageOutput.recordOutput(detail.prompt_id, detail.node, detail.output)
       const executionStore = useExecutionStore()
       const isActive = executionStore.rememberStampAndCheckOutputOwner(
         detail.prompt_id,
@@ -883,6 +901,7 @@ export class ComfyApp implements IComfyApp {
     })
 
     api.addEventListener('execution_error', ({ detail }) => {
+      runImageOutput.observeFailure(detail.prompt_id, 'execution_failed')
       const precondition = resolveAccountPrecondition({
         exceptionType: detail.exception_type,
         exceptionMessage: detail.exception_message
@@ -2000,6 +2019,12 @@ export class ComfyApp implements IComfyApp {
       return false
 
     if (!(workflow || prompt || parameters || templates)) {
+      const nodeSource: NodeAddSource | undefined =
+        openSource !== 'file_drop'
+          ? undefined
+          : options?.altHeld
+            ? 'file_drop_alt'
+            : 'file_drop'
       const mediaNodeTypes: Record<string, [string, typeof pasteImageNode]> = {
         image: ['LoadImage', pasteImageNode],
         audio: ['LoadAudio', pasteAudioNode],
@@ -2013,14 +2038,14 @@ export class ComfyApp implements IComfyApp {
         const [nodeType, pasteFn] = mediaNodeTypes[mediaType]
         const transfer = new DataTransfer()
         transfer.items.add(file)
-        const node = await createNode(this.canvas, nodeType)
+        const node = await createNode(this.canvas, nodeType, nodeSource)
         await pasteFn(this.canvas, transfer.items, node)
         if (node) options?.onNodeCreated?.(node)
         return
       }
 
       if (isMeshModelFile(file)) {
-        const node = await this.handleMeshFile(file)
+        const node = await this.handleMeshFile(file, nodeSource)
         if (node) options?.onNodeCreated?.(node)
         return
       }
@@ -2209,11 +2234,14 @@ export class ComfyApp implements IComfyApp {
    * Uploads a mesh model file and creates a Load3DAdvanced node displaying it
    * @param {File} file
    */
-  private async handleMeshFile(file: File): Promise<LGraphNode | null> {
+  private async handleMeshFile(
+    file: File,
+    source?: NodeAddSource
+  ): Promise<LGraphNode | null> {
     const uploadedPath = await Load3dUtils.uploadFile(file, '3d')
     if (!uploadedPath) return null
 
-    const node = await createNode(this.canvas, 'Load3DAdvanced')
+    const node = await createNode(this.canvas, 'Load3DAdvanced', source)
     if (!node) return null
 
     const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
@@ -2232,14 +2260,15 @@ export class ComfyApp implements IComfyApp {
    * Loads multiple files, connects to a batch node, and selects them
    * @param {FileList} fileList
    */
-  async handleFileList(fileList: File[]) {
+  async handleFileList(fileList: File[], source?: NodeAddSource) {
     if (fileList.length === 0) return
     if (!fileList[0].type.startsWith('image')) return
 
-    const imageNodes = await pasteImageNodes(this.canvas, fileList)
+    const imageNodes = await pasteImageNodes(this.canvas, fileList, source)
     if (imageNodes.length === 0) return
 
     if (imageNodes.length > 1) {
+      // Not a dropped file: leave the batch node out of file_drop counts.
       const batchImagesNode = await createNode(this.canvas, 'BatchImagesNode')
       if (!batchImagesNode) return
 
@@ -2254,16 +2283,16 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  async handleAudioFileList(fileList: File[]) {
-    const audioNodes = await pasteAudioNodes(this.canvas, fileList)
+  async handleAudioFileList(fileList: File[], source?: NodeAddSource) {
+    const audioNodes = await pasteAudioNodes(this.canvas, fileList, source)
     if (audioNodes.length === 0) return
 
     this.positionNodes(audioNodes)
     this.canvas.selectItems(audioNodes)
   }
 
-  async handleVideoFileList(fileList: File[]) {
-    const videoNodes = await pasteVideoNodes(this.canvas, fileList)
+  async handleVideoFileList(fileList: File[], source?: NodeAddSource) {
+    const videoNodes = await pasteVideoNodes(this.canvas, fileList, source)
     if (videoNodes.length === 0) return
 
     this.positionNodes(videoNodes)

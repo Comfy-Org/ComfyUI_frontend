@@ -34,25 +34,34 @@ export function useSelectionMenuOptions() {
 
   const { canTidy, tidyUp } = useSelectionGrid()
 
-  const getBasicSelectionOptions = (): MenuOption[] => [
-    {
-      id: 'rename',
-      label: t('contextMenu.Rename'),
-      action: renameSelection
-    },
-    {
-      id: 'copy',
-      label: t('contextMenu.Copy'),
-      shortcut: 'Ctrl+C',
-      action: copySelection
-    },
-    {
-      id: 'duplicate',
-      label: t('contextMenu.Duplicate'),
-      shortcut: 'Ctrl+D',
-      action: duplicateSelection
-    }
-  ]
+  const getBasicSelectionOptions = ({
+    canDuplicate
+  }: {
+    canDuplicate: boolean
+  }): MenuOption[] => {
+    const options: MenuOption[] = [
+      {
+        id: 'rename',
+        label: t('contextMenu.Rename'),
+        action: renameSelection
+      },
+      {
+        id: 'copy',
+        label: t('contextMenu.Copy'),
+        shortcut: 'Ctrl+C',
+        action: copySelection
+      },
+      {
+        id: 'duplicate',
+        label: t('contextMenu.Duplicate'),
+        shortcut: 'Ctrl+D',
+        action: duplicateSelection
+      }
+    ]
+    return canDuplicate
+      ? options
+      : options.filter((option) => option.id !== 'duplicate')
+  }
 
   const getSubgraphOptions = ({
     hasSubgraphs,

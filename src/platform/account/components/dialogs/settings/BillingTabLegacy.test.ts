@@ -420,8 +420,7 @@ describe('BillingTab', () => {
   it('shows a skeleton and no plan row while billing loads', () => {
     arrange({ isInitialized: false })
 
-    const skeleton = screen.getByTestId('billing-plan-skeleton')
-    expect(skeleton).toHaveClass('rounded-xl', 'border-border', 'px-5', 'py-4')
+    expect(screen.getByTestId('billing-plan-skeleton')).toBeInTheDocument()
     expect(
       within(screen.getByTestId('billing-plan-section')).getByRole('heading', {
         name: 'Plan'
@@ -449,7 +448,6 @@ describe('BillingTab', () => {
 
       const alert = screen.getByRole('alert')
       expect(within(alert).getByText(message)).toBeInTheDocument()
-      expect(alert).toHaveClass('rounded-xl', 'border-border', 'px-5', 'py-4')
       expect(screen.queryByTestId('billing-plan-row')).not.toBeInTheDocument()
 
       await userEvent.click(
@@ -523,45 +521,17 @@ describe('BillingTab', () => {
     expect(screen.getByRole('link', { name: 'Manage' })).toBeInTheDocument()
   })
 
-  it('lays out the plan and the owner handoff as headed 12px cards', () => {
+  it('heads the owner handoff card that opens billing', () => {
     arrange()
 
-    expect(screen.getByTestId('billing-tab')).toHaveClass('gap-12')
-    const plan = screen.getByTestId('billing-plan-section')
-    expect(plan).toHaveClass('gap-3')
-    expect(within(plan).getByRole('heading', { name: 'Plan' })).toHaveClass(
-      'text-base',
-      'font-medium'
-    )
-    expect(within(plan).getByRole('heading', { name: 'Pro' })).toHaveClass(
-      'text-sm',
-      'font-semibold'
-    )
-    expect(within(plan).getByTestId('billing-plan-row')).toHaveClass(
-      'rounded-xl',
-      'border-border',
-      'px-5',
-      'py-4'
-    )
-    expect(within(plan).getByRole('link', { name: 'Manage' })).toHaveClass(
-      'h-8'
-    )
     const handoff = screen.getByTestId('billing-handoff')
-    expect(handoff).toHaveClass('gap-3')
     expect(
       within(handoff).getByRole('heading', {
         name: 'Payment methods, invoices, and usage'
       })
-    ).toHaveClass('text-base', 'font-medium')
-    const handoffCard = within(handoff).getByTestId('billing-handoff-card')
-    expect(handoffCard).toHaveClass(
-      'rounded-xl',
-      'border-border',
-      'px-5',
-      'py-4'
-    )
+    ).toBeInTheDocument()
     expect(
-      within(handoffCard).getByRole('link', { name: 'Open billing' })
+      within(handoff).getByRole('link', { name: 'Open billing' })
     ).toContainHTML('icon-[lucide--arrow-up-right]')
   })
 

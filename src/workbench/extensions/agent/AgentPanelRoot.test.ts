@@ -144,6 +144,7 @@ const withConsent = vi.fn<
 >(async (_trigger, onAccept) => onAccept())
 
 vi.mock(import('./composables/agent/useAgentConsent'), { spy: true })
+vi.mock(import('./composables/agent/useAgentSession'), { spy: true })
 
 vi.mock<unknown>(import('@/composables/canvas/useFocusNode'), () => ({
   useFocusNode: () => ({ focusNodeInstance })
@@ -328,6 +329,7 @@ import type { ComposerReference } from './types/composerPrompt'
 import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
 import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
+import { useAgentSession } from './composables/agent/useAgentSession'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS
@@ -842,6 +844,92 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(screen.queryByTestId('user-message-bubble')).not.toBeInTheDocument()
   })
 
+  function mockMessagePost() {
+    const requests: { url: string; body: string }[] = []
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          requests.push({ url: String(input), body: String(init.body) })
+          return json(202, {
+            thread_id: `th-${requests.length}`,
+            message_id: `m-${requests.length}`
+          })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    return requests
+  }
+
+  it.for([
+    { name: 'after mount', setBeforeMount: false },
+    { name: 'before mount', setBeforeMount: true }
+  ])(
+    'sends a pending start screen prompt set $name as the first message',
+    async ({ setBeforeMount }) => {
+      const requests = mockMessagePost()
+      workflowStore.activeWorkflow = addTab('workflows/blank.json')
+      const queue = () => {
+        useAgentPanelStore().pendingSendPrompt = {
+          text: 'A knitted octopus playing jazz',
+          tab: workflowStore.activeWorkflow
+        }
+      }
+      if (setBeforeMount) queue()
+      renderWithSelectedTarget()
+      if (!setBeforeMount) {
+        await screen.findByRole('textbox')
+        queue()
+      }
+
+      await screen.findByRole('button', { name: 'Stop' })
+      await waitFor(() => expect(requests).toHaveLength(1))
+      expect(
+        await screen.findByTestId('user-message-bubble')
+      ).toHaveTextContent('A knitted octopus playing jazz')
+      expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+    }
+  )
+
+  it('drops a start screen prompt once its tab is no longer active, instead of sending it on a later visit', async () => {
+    const requests = mockMessagePost()
+    const asking = addTab('workflows/asking.json')
+    const other = addTab('workflows/other.json')
+    workflowStore.activeWorkflow = other
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+
+    useAgentPanelStore().pendingSendPrompt = {
+      text: 'A knitted octopus playing jazz',
+      tab: asking
+    }
+    await nextTick()
+    expect(requests).toHaveLength(0)
+    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+
+    workflowStore.activeWorkflow = asking
+    await nextTick()
+    await nextTick()
+    expect(requests).toHaveLength(0)
+  })
+
+  it("sends a start screen prompt into its own tab's new chat, not the chat the panel showed", async () => {
+    const requests = mockMessagePost()
+    const first = addTab('workflows/first.json')
+    workflowStore.activeWorkflow = first
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+    useAgentPanelStore().pendingSendPrompt = { text: 'first ask', tab: first }
+    await waitFor(() => expect(requests).toHaveLength(1))
+
+    const second = addTab('workflows/second.json')
+    workflowStore.activeWorkflow = second
+    useAgentPanelStore().pendingSendPrompt = { text: 'second ask', tab: second }
+    await waitFor(() => expect(requests).toHaveLength(2))
+
+    expect(requests[1].url + requests[1].body).not.toContain('th-1')
+  })
+
   it('opens directly to the composer without another dialog', async () => {
     const history = useAgentChatHistoryStore()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -1059,6 +1147,19 @@ describe('AgentPanelRoot first-use experience', () => {
     conversation.resolvePaywalls()
 
     expect(await freeUseNotice()).toBeInTheDocument()
+  })
+})
+
+describe('AgentPanelRoot setup order', () => {
+  it('mounts when a session callback reaches turn dispatch during setup', async () => {
+    vi.mocked(useAgentSession).mockImplementationOnce((options) => {
+      options.onTurnDispatched?.(undefined, null, undefined)
+      return useAgentSession(options)
+    })
+
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
   })
 })
 

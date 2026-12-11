@@ -97,7 +97,7 @@
         "patterns": [
           "src/renderer/extensions/graphContextMenu/NodeContextMenu.vue",
           "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.ts",
-          "src/renderer/extensions/graphContextMenu/useGroupContextMenu.ts",
+          "src/renderer/extensions/graphContextMenu/useCanvasContextMenus.ts",
           "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.ts",
           "src/renderer/extensions/graphContextMenu/nodeMenu.ts"
         ]
@@ -1016,7 +1016,6 @@
           "src/lib/litegraph/src/LGraphCanvas.cloneZIndex.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.connectionMenu.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.deprecated.test.ts",
-          "src/lib/litegraph/src/LGraphCanvas.distributeMenu.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.drawConnections.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.gesture.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.ghost.test.ts",
@@ -1188,6 +1187,7 @@
           "src/stores/helpCenterStore.ts",
           "src/platform/keybindings/**",
           "src/utils/modalUtil.ts",
+          "src/utils/modalUtil.overlays.test.ts",
           "src/utils/modalUtil.test.ts",
           "packages/keybindings/src/**",
           "src/extensions/core/load3d/components/lightInfo/**",
