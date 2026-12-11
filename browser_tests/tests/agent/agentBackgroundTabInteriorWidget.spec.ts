@@ -27,9 +27,8 @@ import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-prom
 
 // Found while landing https://github.com/Comfy-Org/ComfyUI_frontend/pull/25395:
 // a widget write from inside the bound workflow's subgraph, arriving while the
-// canvas already shows another tab, was sent with no subgraph path. The
-// fixture's root host and interior KSampler are both node 11, so a pathless
-// write names the wrong node, or (as for the text node here) none at all.
+// canvas already shows another tab, was sent with no subgraph path, so it
+// named no node in the bound document.
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)

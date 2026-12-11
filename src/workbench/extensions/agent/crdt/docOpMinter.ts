@@ -95,14 +95,10 @@ export interface DocOpMinterDeps {
   boundRootGraphId(): RootGraphId | null
   /** Whether a widget write's node lives only in background, non-bound tabs. */
   isBackgroundWorkflowWrite?(graphId: string, nodeId: NodeId): boolean
-  /**
-   * The bound workflow's own live root graph, whether or not its tab is on
-   * the canvas. A widget write the bound workflow makes while the canvas shows
-   * another tab names a node only this graph holds, so the interior path must
-   * be read here: minted against the canvas graph it would lose its `path`
-   * and land on whichever root node shares the interior node's id.
-   */
+  /** The bound workflow's own live root graph, on the canvas or not. */
   boundGraph?(): LGraph | null
+  /** Whether an open tab other than the bound workflow holds this node. */
+  isHeldByUnboundTab?(graphId: string, nodeId: NodeId): boolean
   /**
    * The bound document's input slot names for a node, in document order, or
    * null when the document holds no such node (its `add_node` is still in
@@ -1031,13 +1027,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return null
   }
 
-  /**
-   * The root graph a widget write's owner lives in, and the scope its
-   * `graphId` names. The canvas graph answers first; the bound workflow's own
-   * live graph answers only when the canvas cannot reach that scope, so an
-   * interior write from the bound tab keeps its path while another tab is
-   * on the canvas.
-   */
   function widgetIntentScope(
     graph: LGraph,
     event: IntentOf<'set_widget'>
@@ -1046,7 +1035,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (visible) return { ownerRoot: graph, eventGraph: visible }
     const bound = deps.boundGraph?.() ?? null
     const reached =
-      bound !== null && bound.id === deps.boundRootGraphId()
+      bound !== null &&
+      bound.id === deps.boundRootGraphId() &&
+      !deps.isHeldByUnboundTab?.(event.graphId, event.nodeId)
         ? reachableIntentGraph(bound, event.graphId)
         : null
     if (!bound || !reached) return { ownerRoot: graph, eventGraph: null }
@@ -1087,7 +1078,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         ownerRootGraphId:
           owner?.graph?.rootGraph.id ?? eventGraph?.rootGraph.id ?? null,
         ownerResolved: owner !== null,
-        intentGraphRegistered: findSubgraphByUuid(graph, event.graphId) !== null
+        intentGraphRegistered:
+          findSubgraphByUuid(ownerRoot, event.graphId) !== null
       })
       return
     }

@@ -101,6 +101,10 @@ export function retainDocOpMinterForPage(
     getGraph: () => owner.inputs.getGraph(),
     boundRootGraphId: () => owner.inputs.boundRootGraphId(),
     boundGraph: () => owner.inputs.boundGraph?.() ?? null,
+    isHeldByUnboundTab: (graphId: string, nodeId: NodeId) =>
+      (owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []).some(
+        (workflow) => !owner.inputs.isBoundWorkflow(workflow)
+      ),
     isBackgroundWorkflowWrite: (graphId: string, nodeId: NodeId) => {
       const visible = owner.inputs.getGraph()?.rootGraph
       if (visible?.id === graphId || visible?.subgraphs.has(graphId))
