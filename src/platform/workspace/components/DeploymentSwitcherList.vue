@@ -93,6 +93,7 @@
   />
   <DeploymentSwitcherBuildAction
     :has-deployments="deployments.length > 0"
+    :can-create="can('project.deployments', 'write')"
     @create-custom-deployment="emit('createCustomDeployment')"
   />
   <template v-if="deployments.length > 0">
@@ -130,6 +131,7 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { buildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import {
   platformSurfaceLink,
@@ -158,6 +160,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { can } = useProjectPermissions()
 const {
   deployments,
   pickedDeploymentId,
@@ -221,7 +224,12 @@ function buildParts(row: DeploymentRow) {
 }
 
 function updateLabel(row: DeploymentRow): string | null {
-  if (!updatesInEditor.value || !row.updatable) return null
+  if (
+    !updatesInEditor.value ||
+    !row.updatable ||
+    !can('project.deployments', 'write')
+  )
+    return null
   return t(
     'platformFrame.updateDeployment',
     { deployment: row.title },

@@ -11,11 +11,13 @@ import { getActivePinia } from 'pinia'
 import { createApp, defineComponent, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
+  currentProjectId,
   onProjectNotFound,
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
@@ -38,6 +40,7 @@ import {
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   clearProjectWorkflowMeta,
+  getProjectWorkflowMeta,
   projectWorkflowDraftKey
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import {
@@ -51,7 +54,9 @@ import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
 
+vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/confirmUnsavedWorkBeforeSwitch'), {
@@ -207,6 +212,7 @@ function createPersistenceTestHarness(
 }
 
 beforeEach(() => {
+  stubFirebaseAuthHarness()
   clearProjectWorkflowMeta()
   setSelectedProjectId(undefined)
   useWorkflowStore().provideChangeTracker(ChangeTracker)
@@ -459,6 +465,23 @@ describe('project workflows panel integration', () => {
       ])
     }
   )
+
+  it('sets isSyncFailed when syncWorkflows fails and clears it on a later successful sync', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const store = useWorkflowStore()
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500)
+    )
+
+    await store.syncWorkflows()
+    expect(store.isSyncFailed).toBe(true)
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'recovered')
+    ])
+    await store.syncWorkflows()
+    expect(store.isSyncFailed).toBe(false)
+  })
 
   it('applies both overlapping userdata syncs and reports an error from the first when Projects is off', async () => {
     const store = useWorkflowStore()
@@ -3068,5 +3091,140 @@ describe('project workflows panel integration', () => {
     } finally {
       harness.unmount()
     }
+  })
+
+  it('opens a workflow file as a temporary workflow and saves it into the selected non-default project via POST /api/workflows', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const store = useWorkflowStore()
+    const service = useWorkflowService()
+    const importedGraph = {
+      ...structuredClone(defaultGraph),
+      extra: { importedMarker: 'from-local-file' }
+    }
+    const sourceSnapshot = structuredClone(importedGraph)
+    const mockGraph = fromPartial<typeof app.rootGraph>({
+      id: importedGraph.id,
+      extra: {},
+      serialize: () => importedGraph
+    })
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(mockGraph)
+    vi.spyOn(useApp(), 'rootGraphOrUndefined', 'get').mockReturnValue(mockGraph)
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(useDialogStore(), 'showDialog').mockImplementation(({ props }) => {
+      if (
+        props &&
+        'onConfirm' in props &&
+        typeof props.onConfirm === 'function'
+      ) {
+        props.onConfirm('defaultValue' in props ? props.defaultValue : '')
+      }
+      return fromPartial({})
+    })
+
+    await service.afterLoadNewGraph(
+      'imported-portrait',
+      importedGraph,
+      mockGraph
+    )
+
+    const opened = store.activeWorkflow
+    assert(opened)
+    expect(opened.isTemporary).toBe(true)
+    expect(opened.isPersisted).toBe(false)
+    expect(opened.path).toBe('workflows/imported-portrait.json')
+    expect(projectWorkflowsApi.create).not.toHaveBeenCalled()
+    expect(api.storeUserData).not.toHaveBeenCalled()
+
+    vi.mocked(projectWorkflowsApi.create).mockResolvedValueOnce(
+      row('wf-imported', 'imported-portrait', {
+        latest_version: 1,
+        project_id: 'proj-studio'
+      })
+    )
+
+    const saved = await service.saveWorkflow(opened)
+
+    expect(saved).toBe(true)
+    expect(currentProjectId()).toBe('proj-studio')
+    expect(projectWorkflowsApi.create).toHaveBeenCalledWith({
+      name: 'imported-portrait',
+      workflow_json: expect.objectContaining({
+        extra: { importedMarker: 'from-local-file' }
+      }),
+      default_view: 'workflow'
+    })
+    expect(api.storeUserData).not.toHaveBeenCalled()
+    expect(opened.isPersisted).toBe(true)
+    expect(getProjectWorkflowMeta(opened.instanceId)).toMatchObject({
+      id: 'wf-imported',
+      projectId: 'proj-studio',
+      latestVersion: 1
+    })
+    expect(importedGraph).toEqual(sourceSnapshot)
+  })
+
+  it('saves an opened workflow file to userdata when Projects is off', async () => {
+    const store = useWorkflowStore()
+    const service = useWorkflowService()
+    const importedGraph = {
+      ...structuredClone(defaultGraph),
+      extra: { importedMarker: 'from-local-file-projects-off' }
+    }
+    const mockGraph = fromPartial<typeof app.rootGraph>({
+      id: importedGraph.id,
+      extra: {},
+      serialize: () => importedGraph
+    })
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(mockGraph)
+    vi.spyOn(useApp(), 'rootGraphOrUndefined', 'get').mockReturnValue(mockGraph)
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(useDialogStore(), 'showDialog').mockImplementation(({ props }) => {
+      if (
+        props &&
+        'onConfirm' in props &&
+        typeof props.onConfirm === 'function'
+      ) {
+        props.onConfirm('defaultValue' in props ? props.defaultValue : '')
+      }
+      return fromPartial({})
+    })
+    vi.mocked(api.storeUserData).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          path: 'workflows/imported-portrait.json',
+          modified: 2000,
+          size: 64
+        }),
+        { status: 200 }
+      )
+    )
+
+    await service.afterLoadNewGraph(
+      'imported-portrait',
+      importedGraph,
+      mockGraph
+    )
+
+    const opened = store.activeWorkflow
+    assert(opened)
+    expect(useProjectsStore().available).toBe(false)
+
+    const saved = await service.saveWorkflow(opened)
+
+    expect(saved).toBe(true)
+    expect(api.storeUserData).toHaveBeenCalledOnce()
+    const [storedPath, storedContent] = vi.mocked(api.storeUserData).mock
+      .calls[0]
+    expect(storedPath).toBe('workflows/imported-portrait.json')
+    expect(typeof storedContent).toBe('string')
+    assert(typeof storedContent === 'string')
+    expect(JSON.parse(storedContent)).toMatchObject({
+      extra: { importedMarker: 'from-local-file-projects-off' }
+    })
+    expect(projectWorkflowsApi.create).not.toHaveBeenCalled()
   })
 })

@@ -4,6 +4,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { isCloud } from '@/platform/distribution/types'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { EXECUTION_FAILED_CATALOG_ID } from '@/platform/workflowErrors/errorCatalog/catalogIds'
 import { resolveRuntimeCatalogMatch } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
@@ -1094,6 +1095,10 @@ export const useExecutionStore = defineStore('execution', () => {
   function handlePromptOutputsSkipped(
     e: CustomEvent<PromptOutputsSkippedData>
   ) {
+    runImageOutput.recordSubmissionSkips(
+      e.detail.prompt_id,
+      e.detail.node_errors
+    )
     const nodeErrors = normalizeRelayedNodeErrors(e.detail.node_errors)
     if (Object.keys(nodeErrors).length === 0) return
     recordSkippedOutputs(e.detail.prompt_id, nodeErrors)

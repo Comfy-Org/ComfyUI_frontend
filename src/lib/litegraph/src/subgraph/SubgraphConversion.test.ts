@@ -684,6 +684,37 @@ describe('SubgraphConversion', () => {
         })
       ).toEqual(['source 0', 'source 2', 'source 4'])
     })
+    it('does not reconnect a removed duplicate-named input onto its sibling', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const target = createTestNode(graph, [], [], 'duplicate target')
+      target.addInput('duplicate', 'number')
+      target.addInput('duplicate', 'number')
+      const first = createTestNode(graph, [], ['number'], 'first')
+      const removed = createTestNode(graph, [], ['number'], 'removed')
+      first.connect(0, target, 0)
+      removed.connect(0, target, 1)
+      const { node: wrapper } = graph.convertToSubgraph(
+        new Set<Positionable>([first, removed, target])
+      )
+      const targetPrototype = Object.getPrototypeOf(target) as LGraphNode
+      targetPrototype.onConfigure = function () {
+        if (this.inputs.length === 2) this.removeInput(1)
+      }
+
+      graph.unpackSubgraph(wrapper)
+
+      const unpackedTarget = graph.nodes.find(
+        (node) => node.title === 'duplicate target'
+      )
+      assert(unpackedTarget)
+      expect(
+        unpackedTarget.inputs.map((_, slot) => {
+          const link = unpackedTarget.getInputLink(slot)
+          return link ? graph.getNodeById(link.origin_id)?.title : undefined
+        })
+      ).toEqual(['first'])
+    })
     it('does not serialize input tracking data on missing-node placeholders', () => {
       const graph = createTestRootGraph()
       onTestFinished(enableSubgraphNodeCreation(graph))

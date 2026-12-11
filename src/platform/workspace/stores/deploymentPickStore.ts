@@ -16,6 +16,7 @@ import {
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   hasDeploymentLink,
@@ -906,7 +907,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
           )
     const selection = request.then<LinkPickOutcome, LinkPickOutcome>(
       () => ({ kind: 'picked' }),
-      (error: unknown) => ({ kind: 'refused', message: errorMessage(error) })
+      (error: unknown) => {
+        trackProjectActionRefusedFromError(error, 'deployments')
+        return { kind: 'refused', message: errorMessage(error) }
+      }
     )
     const outcome = await Promise.race([
       selection,
@@ -939,6 +943,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       invalidateCurrentPick?: boolean
     } = {}
   ): DeploymentSwitchOutcome {
+    trackProjectActionRefusedFromError(err, 'deployments')
     forgetOwnSwitchProject(scope)
     if (!isSameSwitchScope(scope)) {
       endStaleSwitch(scope)
