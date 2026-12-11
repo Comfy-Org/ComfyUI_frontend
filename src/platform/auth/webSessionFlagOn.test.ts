@@ -3333,6 +3333,29 @@ describe('booting the cloud identity from the session', () => {
       }
     )
 
+    it('opens the Workspace SSO destination while Firebase is still initializing', async ({
+      router
+    }) => {
+      await install(
+        { userId: 'user-b', provider: 'saml.workos' },
+        { sso_enabled: true }
+      )
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(
+        workspaceSsoReturnTo(destination, 'user-b@example.com')
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      await navigation
+
+      expect(router.currentRoute.value.fullPath).toBe(destination)
+      expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-b')
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
     it('waits for a retrying SSO cookie even with a saved API key', async ({
       router
     }) => {

@@ -339,8 +339,15 @@ function installCloudAuthGuards(router: Router): void {
     rerouteWhenSignedOutElsewhere()
     rerouteWhenAccountLeaves()
     const authStore = useAuthStore()
+    const ssoReturn = to.query[WORKSPACE_SSO_RETURN_PARAM]
+    const workspaceSsoReturn = isWorkspaceSsoReturn(ssoReturn)
+    const returningFromSso = workspaceSsoReturn && !to.query.sso_error
 
-    if (!authStore.isInitialized) {
+    if (
+      !authStore.isInitialized &&
+      !returningFromSso &&
+      !authStore.signedInWithSso
+    ) {
       const isInteractiveAccountRoute =
         WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name)) &&
         to.query.switchAccount === 'true'
@@ -373,10 +380,7 @@ function installCloudAuthGuards(router: Router): void {
       }
     }
 
-    const ssoReturn = to.query[WORKSPACE_SSO_RETURN_PARAM]
-    const workspaceSsoReturn = isWorkspaceSsoReturn(ssoReturn)
     const ssoError = readSsoError(to.query.sso_error)
-    const returningFromSso = workspaceSsoReturn && !to.query.sso_error
     const webSession = useCloudWebSessionStore()
     let signIn = await signInOrCurrentUser(() => {
       if (returningFromSso) return workspaceSsoSignIn()
