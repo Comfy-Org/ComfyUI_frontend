@@ -920,6 +920,20 @@ describe('useCoreCommands', () => {
       expect(useNewTabStartStore().offer).toHaveBeenCalledWith(tab)
     })
 
+    it('Comfy.ExportWorkflowImage asks the export to leave out the workflow only when told to', async () => {
+      const { exportWorkflowImage } = useWorkflowService()
+
+      await findCmd('Comfy.ExportWorkflowImage').function()
+      await findCmd('Comfy.ExportWorkflowImage').function({
+        embedWorkflow: false
+      })
+
+      expect(vi.mocked(exportWorkflowImage).mock.calls).toEqual([
+        ['workflow', expect.any(Function), { embedWorkflow: true }],
+        ['workflow', expect.any(Function), { embedWorkflow: false }]
+      ])
+    })
+
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {
       Object.assign(app.rootGraph, { _nodes: [] })
 

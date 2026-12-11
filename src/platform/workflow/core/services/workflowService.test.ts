@@ -298,6 +298,26 @@ describe('useWorkflowService', () => {
       })
     })
 
+    it('downloads the bare image even when the graph cannot be serialized', async () => {
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
+      vi.spyOn(app.rootGraph, 'serialize').mockImplementation(() => {
+        throw new Error('unserializable')
+      })
+      const image = await encodeRgbaAsPng({
+        width: 1,
+        height: 1,
+        data: new Uint8ClampedArray([17, 39, 81, 255])
+      })
+
+      await useWorkflowService().exportWorkflowImage(
+        'workflow',
+        async () => ({ ok: true, image }),
+        { embedWorkflow: false }
+      )
+
+      expect(downloadBlob).toHaveBeenCalledWith('workflow.png', image)
+    })
+
     it('reports a refused image without downloading a partial workflow', async () => {
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
       vi.mocked(app.graphToPrompt).mockResolvedValue({
