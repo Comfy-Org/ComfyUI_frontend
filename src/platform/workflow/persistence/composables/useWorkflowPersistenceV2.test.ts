@@ -507,6 +507,26 @@ describe('useWorkflowPersistenceV2', () => {
       ).toBe('{}')
     })
 
+    it('drops unread V1 drafts off cloud after the new-user check', async () => {
+      const newUserService = useNewUserService()
+      newUserService.reset()
+      localStorage.setItem('Comfy.Workflow.Drafts', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v2:personal:abc', '{}')
+
+      mountWorkflowPersistence()
+      await nextTick()
+
+      expect(localStorage.getItem('Comfy.Workflow.Drafts')).toBe('{}')
+
+      await newUserService.initializeIfNewUser()
+      await nextTick()
+
+      expect(localStorage.getItem('Comfy.Workflow.Drafts')).toBe(null)
+      expect(localStorage.getItem('Comfy.Workflow.Draft.v2:personal:abc')).toBe(
+        '{}'
+      )
+    })
+
     it('waits for workflow metadata before restoring tab pointers', async () => {
       const workflowStore = useWorkflowStore()
       const loadWorkflowsSpy = vi.spyOn(workflowStore, 'loadWorkflows')
