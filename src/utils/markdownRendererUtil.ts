@@ -33,6 +33,7 @@ function escapeHtml(value: string): string {
 // javascript, data, ...) must keep their original form for sanitizing.
 const NON_REBASEABLE_HREF = /^(?:[/#?]|[a-z][a-z0-9+.-]*:)/i
 const COMFY_ORG_HOST = /(?:^|\.)comfy\.org$/
+const EDGE_ASCII_WHITESPACE = /^[\t\n\f\r ]+|[\t\n\f\r ]+$/g
 
 export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   if (!baseUrl) return href
@@ -53,8 +54,8 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
 function rebaseMediaSources(html: string, baseUrl: string): string {
   const { body } = new DOMParser().parseFromString(html, 'text/html')
   for (const media of body.querySelectorAll('img, source, video')) {
-    const src = media.getAttribute('src')
-    if (src && !NON_REBASEABLE_HREF.test(src.trim())) {
+    const src = media.getAttribute('src')?.replace(EDGE_ASCII_WHITESPACE, '')
+    if (src && !NON_REBASEABLE_HREF.test(src)) {
       media.setAttribute('src', `${baseUrl}/${src}`)
     }
   }

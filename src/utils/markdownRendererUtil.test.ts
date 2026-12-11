@@ -76,6 +76,15 @@ describe('markdownRendererUtil', () => {
       expect(html).toContain('<video src="/docs/Some Node/out.mp4"></video>')
     })
 
+    it('drops edge whitespace but keeps inner spaces when rebasing', () => {
+      const html = renderMarkdownToHtml(
+        '<video src=" \tmy clip.mp4\n "></video>',
+        '/api'
+      )
+
+      expect(html).toContain('src="/api/my clip.mp4"')
+    })
+
     it('leaves absolute and rooted link hrefs alone', () => {
       const html = renderMarkdownToHtml(
         '[a](https://example.com/x) [b](/api/view?f=1)',
