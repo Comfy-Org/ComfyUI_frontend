@@ -130,6 +130,10 @@ function setSteps(nodeId: number, value: number): GraphOperation {
   }
 }
 
+function appliedOutcome({ op_id }: Op) {
+  return { op_id, outcome: 'applied' }
+}
+
 function followerSession(
   documentInteriors: readonly InteriorSpec[],
   liveInteriors: readonly InteriorSpec[]
@@ -159,7 +163,7 @@ function followerSession(
     const vector = Y.encodeStateVector(hostDoc)
     const ops = operations.map(toOp)
     expect(applyOps(hostDoc, ops, CATALOG).outcomes).toEqual(
-      ops.map(({ op_id }) => ({ op_id, outcome: 'applied' }))
+      ops.map(appliedOutcome)
     )
     const update = Y.encodeStateAsUpdate(hostDoc, vector)
     follower.applyRemoteUpdate(update)
