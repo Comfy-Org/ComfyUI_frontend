@@ -27,7 +27,8 @@ function mapHistoryToAssets(historyItems: JobListItem[]): AssetItem[] {
         task.previewableOutputsCount ??
         task.outputsCount ??
         task.previewableOutputs.length,
-      allOutputs: task.previewableOutputs
+      allOutputs: task.previewableOutputs,
+      can_delete: job.can_delete
     }
     assetItems.push(assetItem)
   }

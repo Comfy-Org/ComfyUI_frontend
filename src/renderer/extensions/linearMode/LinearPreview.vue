@@ -8,6 +8,7 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useAppMode } from '@/composables/useAppMode'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
@@ -26,7 +27,7 @@ import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
-const { can, canCancelQueue, canModifyAsset } = useProjectPermissions()
+const { can, canCancelQueue, canDeleteJob } = useProjectPermissions()
 const mediaActions = useMediaAssetActions()
 const { isBuilderMode, isArrangeMode } = useAppMode()
 const { outputs, allOutputs, isWorkflowActive, cancelActiveWorkflowJobs } =
@@ -47,7 +48,8 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
   const item = selectedItem.value
   if (!item) return []
 
-  const canDelete = canModifyAsset(item)
+  const metadata = getOutputAssetMetadata(item.user_metadata)
+  const canDelete = canDeleteJob({ can_delete: metadata?.can_delete })
   return [
     ...(allOutputs(item).length > 1
       ? [

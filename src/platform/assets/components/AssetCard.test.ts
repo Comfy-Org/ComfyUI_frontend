@@ -246,7 +246,7 @@ describe('AssetCard', () => {
       listProjectsByRole.editor,
       false,
       undefined,
-      true
+      false
     ],
     [
       'projects on, mutable with can_modify absent on viewer',

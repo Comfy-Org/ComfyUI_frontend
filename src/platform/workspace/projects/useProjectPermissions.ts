@@ -4,7 +4,6 @@ import type {
 } from '@comfyorg/ingest-types'
 import { computed } from 'vue'
 
-import { projectRoles } from '@/platform/workspace/api/projectRoles'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
@@ -111,14 +110,9 @@ export function useProjectPermissions() {
 
   function canCancelQueue(): boolean {
     if (!projectsStore.available) return true
-    const project = projectsStore.selectedProject
-    if (typeof project?.can_cancel_runs === 'boolean') {
-      return project.can_cancel_runs
-    }
-    return (
-      can('project.queue', 'write_own') ||
-      (project?.writable === false && project.my_role !== projectRoles.viewer)
-    )
+    const canCancelRuns = projectsStore.selectedProject?.can_cancel_runs
+    if (typeof canCancelRuns === 'boolean') return canCancelRuns
+    return false
   }
 
   function canCancelJob(job?: { can_cancel?: boolean } | null): boolean {
@@ -140,7 +134,7 @@ export function useProjectPermissions() {
   function canModifyAsset(asset?: { can_modify?: boolean } | null): boolean {
     if (typeof asset?.can_modify === 'boolean') return asset.can_modify
     if (!projectsStore.available) return true
-    return can('project.assets', 'write_own')
+    return false
   }
 
   function canEditAssetMetadata(

@@ -1121,12 +1121,13 @@ describe('AssetsSidebarTab project assets', () => {
     expect(await screen.findByText('teammate-output.png')).toBeVisible()
   })
 
-  it('hides the Delete context menu item reactively when project permissions change while the menu is open', async () => {
-    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.viewer)
+  it('hides the Delete context menu item reactively when can_modify refreshes to false while the menu is open', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
-    projectsStore.select('proj-default')
-    useAssetsStore().outputAssets.items = [folderAsset]
+    projectsStore.select('proj-studio')
+    const assetsStore = useAssetsStore()
+    assetsStore.outputAssets.items = [{ ...folderAsset, can_modify: true }]
     renderTab()
 
     await fireEvent.contextMenu(
@@ -1138,7 +1139,7 @@ describe('AssetsSidebarTab project assets', () => {
       })
     ).toBeVisible()
 
-    projectsStore.select('proj-studio')
+    assetsStore.outputAssets.items = [{ ...folderAsset, can_modify: false }]
     await nextTick()
 
     expect(
