@@ -96,13 +96,15 @@ describe('extensionStore', () => {
       )
     })
 
-    const completionWith = (option: object) => ({
-      id: 'invalid-completion-option',
-      kind: 'text-completion',
-      target: { nodeType: 'TestNode', widgetName: 'prompt' },
-      suggest: () => [],
-      ...option
-    })
+    function completionWith(option: object) {
+      return {
+        id: 'invalid-completion-option',
+        kind: 'text-completion',
+        target: { nodeType: 'TestNode', widgetName: 'prompt' },
+        suggest: () => [],
+        ...option
+      }
+    }
 
     it.for([
       null,

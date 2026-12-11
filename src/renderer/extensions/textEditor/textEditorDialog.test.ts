@@ -676,7 +676,7 @@ describe('showTextEditor', () => {
     })
   })
 
-  it('gives each provider the widget unchanged by another provider', async () => {
+  it('refuses a provider that writes to the widget and gives the others it unchanged', async () => {
     const user = userEvent.setup()
     const widgetNames = new Set<string>()
     const editor = await openCompletionEditor(
@@ -699,6 +699,11 @@ describe('showTextEditor', () => {
     await user.type(editor, 'blue')
 
     expect(widgetNames).toEqual(new Set(['prompt']))
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError), {
+      errorType: 'error_evaluating_widget_augmentation',
+      surface: 'platform',
+      context: { extension: 'test.completion', augmentation: 'rename' }
+    })
   })
 
   it('ends the query only at the provider delimiters', async () => {
