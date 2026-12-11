@@ -369,6 +369,28 @@ describe('openCopiedWorkflow', () => {
     })
   })
 
+  it('still opens an already-cached copy when a list refresh fails and tracks opened', async () => {
+    await loadProjects()
+    useProjectsStore().select('proj-studio')
+    const copied = registerCopiedWorkflow()
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500)
+    )
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(true)
+    expect(openWorkflowMock).toHaveBeenCalledWith(copied, {
+      initiator: 'user',
+      isCurrent: expect.any(Function)
+    })
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:copy_opened',
+      properties: { outcome: 'opened' }
+    })
+  })
+
   it('does not open a different workflow occupying the same path in a non-default project', async () => {
     await loadProjects()
     const workflowStore = useWorkflowStore()

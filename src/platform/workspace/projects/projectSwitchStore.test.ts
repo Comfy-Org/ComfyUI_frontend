@@ -1003,4 +1003,39 @@ describe('useProjectSwitchStore', () => {
       }
     ])
   })
+
+  it('tracks projects:project_switched as stayed when the user cancels the filename prompt during save', async () => {
+    scenario.state.open.push('workflows/Unsaved Workflow.json')
+    scenario.state.blankFiles.add('workflows/Unsaved Workflow.json')
+    scenario.state.modified.add('workflows/Unsaved Workflow.json')
+    scenario.showTabs()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(false)
+    const projectSwitch = await loadedSwitch()
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(false)
+
+    expect(
+      vi
+        .mocked(useTelemetry()!.trackProjectsEvent)
+        .mock.calls.map(([event]) => event)
+    ).toEqual([
+      {
+        name: 'projects:unsaved_dialog_resolved',
+        properties: {
+          choice: 'save_and_switch',
+          unsaved_count_bucket: '1'
+        }
+      },
+      {
+        name: 'projects:project_switched',
+        properties: {
+          to_default: false,
+          from_default: true,
+          had_unsaved: true,
+          outcome: 'stayed'
+        }
+      }
+    ])
+  })
 })

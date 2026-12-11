@@ -123,8 +123,9 @@ async function askThenSave(
     (workflow: ComfyWorkflow) => workflowService.saveWorkflow(workflow)
   )
   for (const workflow of workflows) {
-    if ((await save(workflow)) !== true) {
-      prompt.onSaveFailed?.()
+    const saved = await save(workflow)
+    if (saved !== true) {
+      if (saved === undefined) prompt.onSaveFailed?.()
       return false
     }
   }

@@ -244,6 +244,14 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     expect(onSaveFailed).toHaveBeenCalledOnce()
 
     onSaveFailed.mockClear()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(false)
+
+    expect(
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+    ).toBe(false)
+    expect(onSaveFailed).not.toHaveBeenCalled()
+
     vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(null)
 
     expect(
