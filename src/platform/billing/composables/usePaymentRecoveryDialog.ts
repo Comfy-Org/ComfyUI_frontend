@@ -97,10 +97,6 @@ export function usePaymentRecoveryDialog() {
     })
   }
 
-  /**
-   * Reports `surface` once per appearance and workspace once capabilities resolve; a capability reload is not a new appearance.
-   * Pass `open` when the surface can close while capabilities reload, so that closing it starts a new appearance.
-   */
   function reportShownWhile(
     surface: PaymentRecoverySurface,
     shown: MaybeRefOrGetter<boolean>,

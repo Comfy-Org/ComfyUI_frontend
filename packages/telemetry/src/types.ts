@@ -2100,20 +2100,14 @@ export type PaymentRecoverySurface =
 
 export interface PaymentRecoveryShownMetadata {
   surface: PaymentRecoverySurface
-  /** The workspace offered recovery; joins `workspace_id` on `team_billing:invoice_paid`. */
   workspace_id: string | null
   /** The served `can_manage_billing` fact when the surface was shown. */
   can_manage_billing: boolean
-  /**
-   * Whether `GET /api/billing/status` served a payable `renewal_invoice`.
-   * `null` when no status read had succeeded, so it is unknown, not absent.
-   */
   renewal_invoice_available: boolean | null
 }
 
 export interface PaymentRecoveryClickedMetadata {
   surface: PaymentRecoverySurface
-  /** The workspace offered recovery; joins `workspace_id` on `team_billing:invoice_paid`. */
   workspace_id: string | null
   action: 'update_payment'
 }
