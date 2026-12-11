@@ -40,7 +40,7 @@ describe('formatAgentErrorContext redaction', () => {
     { category: 'validation', reportAttached: true },
     { category: 'execution_failure', reportAttached: true }
   ] as const)(
-    'redacts secrets, URLs and local paths from messages and details (%o)',
+    'redacts secrets, URLs and local paths from messages and details ($category, report attached: $reportAttached)',
     (options) => {
       const ctx = context({
         problems: [
