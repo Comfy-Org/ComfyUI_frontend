@@ -245,6 +245,7 @@ const activeTab = ref<'input' | 'output'>('output')
 const folderJobId = ref<string | null>(null)
 const folderParentAssetId = ref<string | null>(null)
 const folderParentCanModify = ref<boolean | undefined>(undefined)
+const folderParentCanDelete = ref<boolean | undefined>(undefined)
 const folderExecutionTime = ref<number | undefined>(undefined)
 const expectedFolderCount = ref(0)
 const isInFolderView = computed(() => folderJobId.value !== null)
@@ -312,7 +313,10 @@ function canRemove(asset: AssetItem): boolean {
   if (!projectsStore.available) return true
   const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId
   if (!jobId) return false
-  return historyJobCanDelete.value.get(jobId) === true
+  const listed = historyJobCanDelete.value
+  if (listed.has(jobId)) return listed.get(jobId) === true
+  if (jobId === folderJobId.value) return folderParentCanDelete.value === true
+  return false
 }
 
 const toast = useToast()
@@ -421,6 +425,9 @@ watch(
   (liveParent) => {
     if (liveParent) {
       folderParentCanModify.value = liveParent.can_modify
+      folderParentCanDelete.value = getOutputAssetMetadata(
+        liveParent.user_metadata
+      )?.can_delete
     }
   },
   { flush: 'sync' }
@@ -871,6 +878,7 @@ const enterFolderView = async (asset: AssetItem) => {
   folderJobId.value = jobId
   folderParentAssetId.value = asset.id
   folderParentCanModify.value = asset.can_modify
+  folderParentCanDelete.value = metadata.can_delete
   folderExecutionTime.value = executionTimeInSeconds
   expectedFolderCount.value = metadata.outputCount ?? 0
 
@@ -888,6 +896,7 @@ const exitFolderView = () => {
   folderJobId.value = null
   folderParentAssetId.value = null
   folderParentCanModify.value = undefined
+  folderParentCanDelete.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
   folderAssets.value = []

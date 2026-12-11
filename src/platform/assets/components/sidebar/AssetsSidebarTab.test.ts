@@ -1160,6 +1160,70 @@ describe('AssetsSidebarTab project assets', () => {
     }
   )
 
+  it.for([
+    ['keeps', 'the parent drops off the page', undefined, true],
+    ['hides', 'the refreshed parent denies it', false, false]
+  ] as const)(
+    '%s Delete on a history folder child when %s',
+    async ([, , refreshed, expected]) => {
+      distribution.isCloud = false
+      vi.mocked(projectsApi.list).mockResolvedValueOnce(
+        listProjectsByRole.editor
+      )
+      const projectsStore = useProjectsStore()
+      await projectsStore.load()
+      projectsStore.select('proj-studio')
+      const parent = {
+        ...folderAsset,
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
+      }
+      const assetsStore = useAssetsStore()
+      assetsStore.outputAssets.items = [parent]
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        {
+          ...folderAsset,
+          id: 'multi-output-child',
+          user_metadata: {
+            jobId: 'multi-output-job',
+            nodeId: '1',
+            subfolder: ''
+          }
+        }
+      ])
+      renderTab()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
+
+      assetsStore.outputAssets.items =
+        refreshed === undefined
+          ? []
+          : [
+              {
+                ...parent,
+                user_metadata: {
+                  ...parent.user_metadata,
+                  can_delete: refreshed
+                }
+              }
+            ]
+      await nextTick()
+
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.copyJobId'
+      })
+      expect(
+        screen.queryByRole('menuitem', {
+          name: 'mediaAsset.actions.delete'
+        }) !== null
+      ).toBe(expected)
+    }
+  )
+
   it('ignores can_delete in user_metadata when the Assets API is on', async () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
     const projectsStore = useProjectsStore()
