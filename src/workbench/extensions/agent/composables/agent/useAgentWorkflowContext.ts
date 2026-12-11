@@ -6,6 +6,7 @@ import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
@@ -32,6 +33,18 @@ interface AgentWorkflowContextOptions {
   resolver: WorkflowContextResolver
   boundWorkflowId: () => string | null
   crdtStatus: () => WorkflowContextCrdtStatus
+}
+
+/** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
+export function workflowsHoldingNode(
+  workflows: readonly ComfyWorkflow[],
+  graphId: string,
+  nodeId: NodeId
+): ComfyWorkflow[] {
+  return workflows.filter(({ graph }) => {
+    const owning = graph?.id === graphId ? graph : graph?.subgraphs.get(graphId)
+    return owning ? findNodeInHierarchy(owning, nodeId) !== null : false
+  })
 }
 
 /**
@@ -147,11 +160,7 @@ export function useAgentWorkflowContext({
     graphId: string,
     nodeId: NodeId
   ): ComfyWorkflow[] {
-    return workflowStore.openWorkflows.filter(({ graph }) => {
-      const owning =
-        graph?.id === graphId ? graph : graph?.subgraphs.get(graphId)
-      return owning?.getNodeById(nodeId) != null
-    })
+    return workflowsHoldingNode(workflowStore.openWorkflows, graphId, nodeId)
   }
 
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {

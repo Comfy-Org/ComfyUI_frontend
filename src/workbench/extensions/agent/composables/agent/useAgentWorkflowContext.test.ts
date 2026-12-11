@@ -329,8 +329,9 @@ describe('useAgentWorkflowContext', () => {
         graph: fromPartial<LGraph>({
           id: 'graph-a',
           getNodeById: holding,
+          nodes: [],
           subgraphs: new Map([
-            ['subgraph-a', fromPartial({ getNodeById: holding })]
+            ['subgraph-a', fromPartial({ getNodeById: holding, nodes: [] })]
           ])
         })
       })
@@ -338,6 +339,7 @@ describe('useAgentWorkflowContext', () => {
         graph: fromPartial<LGraph>({
           id: 'graph-a',
           getNodeById: () => null,
+          nodes: [],
           subgraphs: new Map()
         })
       })

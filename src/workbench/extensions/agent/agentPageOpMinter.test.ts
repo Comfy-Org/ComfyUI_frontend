@@ -9,7 +9,11 @@ import {
   withGraphIntentSource
 } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -19,6 +23,7 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { emitGraphRestored } from '@/scripts/graphRestore'
 
+import { workflowsHoldingNode } from './composables/agent/useAgentWorkflowContext'
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
 import type { GraphOperation } from './crdt/graphOperations'
 import type { AgentFollowerSession } from './crdt/useAgentCrdtFollower'
@@ -121,15 +126,10 @@ describe('retainDocOpMinterForPage', () => {
     return fromPartial<ComfyWorkflow>({ path, graph: root })
   }
 
-  /** Mirrors `useAgentWorkflowContext().openWorkflowsHoldingNode`. */
   function openTabs(...tabs: ComfyWorkflow[]) {
     return {
       openWorkflowsHoldingNode: (graphId: string, nodeId: NodeId) =>
-        tabs.filter(({ graph: root }) => {
-          const owning =
-            root?.id === graphId ? root : root?.subgraphs.get(graphId)
-          return owning?.getNodeById(nodeId) != null
-        })
+        workflowsHoldingNode(tabs, graphId, nodeId)
     }
   }
 
@@ -139,10 +139,6 @@ describe('retainDocOpMinterForPage', () => {
       .mock.calls.map(([, options]) => options.context?.graphId)
   }
 
-  /**
-   * A node inside subgraph definition `definitionId` on `root`, with its widget
-   * keyed by that subgraph id so a write naming it reaches the owner lookup.
-   */
   function subgraphNode(root: LGraph, definitionId?: string) {
     const subgraph = createTestSubgraph({ rootGraph: root })
     const id = definitionId ?? subgraph.id
@@ -193,6 +189,31 @@ describe('retainDocOpMinterForPage', () => {
 
     expect(minted).toEqual([])
     expect(reportedGraphIds()).toEqual([unknownGraph.id])
+  })
+
+  it('drops a root-keyed widget write from inside a background tab subgraph', async () => {
+    const backgroundGraph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: backgroundGraph })
+    backgroundGraph.add(createTestSubgraphNode(subgraph))
+    const interior = new TestSource()
+    interior.id = toNodeId(99)
+    withGraphIntentSource('load', () => subgraph.add(interior))
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs(
+        openTabs(
+          tab('workflows/background.json', backgroundGraph),
+          tab('workflows/visible.json', graph)
+        )
+      )
+    )
+
+    interior.widgets![0].value = 21
+    await afterFlush()
+
+    expect(backgroundGraph.getNodeById(interior.id)).toBeNull()
+    expect(minted).toEqual([])
+    expect(reportedGraphIds()).toEqual([])
   })
 
   it('reports a late write in the bound workflow subgraph after the canvas switched tabs', async () => {
