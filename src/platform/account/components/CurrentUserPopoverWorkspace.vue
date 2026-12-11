@@ -122,7 +122,7 @@
         variant="secondary"
         size="sm"
         :loading="isUpdatingPayment"
-        @click="updatePayment"
+        @click="updatePayment('workspace_popover')"
       >
         {{ $t('workspacePanel.billingStatus.updatePayment') }}
       </Button>
@@ -326,7 +326,13 @@ const {
   canViewWorkspaceUsage,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile(
+  'workspace_popover',
+  paymentRecoveryAvailable,
+  () => !accountActionsOnly
+)
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,

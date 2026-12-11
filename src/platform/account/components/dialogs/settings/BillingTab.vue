@@ -7,7 +7,7 @@
       :view="pausedView(capabilities.canManageBilling.value)"
       :copy="bannerCopy"
       :loading="isUpdatingPayment"
-      @action="updatePayment"
+      @action="updatePayment('billing_tab_banner')"
     />
     <BillingBanner
       v-if="otherPlanCheckout"
@@ -347,7 +347,9 @@ const planNotStartedBannerView = computed(() => {
 const signupBanner = computed(
   () => signupVerificationView.value ?? planNotStartedBannerView.value
 )
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile('billing_tab_banner', isPaused)
 const {
   view: creditBanner,
   copy: creditBannerCopy,
