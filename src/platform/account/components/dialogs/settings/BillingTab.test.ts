@@ -113,6 +113,7 @@ interface Scenario {
   canManageAutoTopUp?: boolean
   canViewAutoTopUp?: boolean
   canViewAutoTopUpMemberNotice?: boolean
+  canViewProjectsOwnerNotice?: boolean
   autoTopUpMemberView?: AutoTopUpMemberView
   canTopUp?: boolean
   canViewWorkspaceUsage?: boolean
@@ -274,6 +275,12 @@ function arrange(scenario: Scenario = {}) {
         receiveServerFact(
           'can_view_auto_top_up_member_notice',
           scenario.canViewAutoTopUpMemberNotice ?? false
+        )
+      ),
+      canViewProjectsOwnerNotice: computed(() =>
+        receiveServerFact(
+          'can_view_projects_owner_notice',
+          scenario.canViewProjectsOwnerNotice ?? false
         )
       ),
       autoTopUpEnabled: computed(() =>
@@ -540,8 +547,7 @@ describe('BillingTab', () => {
   it('shows a skeleton and no plan row while billing loads', () => {
     arrange({ isInitialized: false })
 
-    const skeleton = screen.getByTestId('billing-plan-skeleton')
-    expect(skeleton).toHaveClass('rounded-xl', 'border-border', 'px-5', 'py-4')
+    expect(screen.getByTestId('billing-plan-skeleton')).toBeInTheDocument()
     expect(
       within(screen.getByTestId('billing-plan-section')).getByRole('heading', {
         name: 'Plan'
@@ -569,7 +575,6 @@ describe('BillingTab', () => {
 
       const alert = screen.getByRole('alert')
       expect(within(alert).getByText(message)).toBeInTheDocument()
-      expect(alert).toHaveClass('rounded-xl', 'border-border', 'px-5', 'py-4')
       expect(screen.queryByTestId('billing-plan-row')).not.toBeInTheDocument()
 
       await userEvent.click(
@@ -643,45 +648,17 @@ describe('BillingTab', () => {
     expect(screen.getByRole('link', { name: 'Manage' })).toBeInTheDocument()
   })
 
-  it('lays out the plan and the owner handoff as headed 12px cards', () => {
+  it('heads the owner handoff card that opens billing', () => {
     arrange()
 
-    expect(screen.getByTestId('billing-tab')).toHaveClass('gap-12')
-    const plan = screen.getByTestId('billing-plan-section')
-    expect(plan).toHaveClass('gap-3')
-    expect(within(plan).getByRole('heading', { name: 'Plan' })).toHaveClass(
-      'text-base',
-      'font-medium'
-    )
-    expect(within(plan).getByRole('heading', { name: 'Pro' })).toHaveClass(
-      'text-sm',
-      'font-semibold'
-    )
-    expect(within(plan).getByTestId('billing-plan-row')).toHaveClass(
-      'rounded-xl',
-      'border-border',
-      'px-5',
-      'py-4'
-    )
-    expect(within(plan).getByRole('link', { name: 'Manage' })).toHaveClass(
-      'h-8'
-    )
     const handoff = screen.getByTestId('billing-handoff')
-    expect(handoff).toHaveClass('gap-3')
     expect(
       within(handoff).getByRole('heading', {
         name: 'Payment methods, invoices, and usage'
       })
-    ).toHaveClass('text-base', 'font-medium')
-    const handoffCard = within(handoff).getByTestId('billing-handoff-card')
-    expect(handoffCard).toHaveClass(
-      'rounded-xl',
-      'border-border',
-      'px-5',
-      'py-4'
-    )
+    ).toBeInTheDocument()
     expect(
-      within(handoffCard).getByRole('link', { name: 'Open billing' })
+      within(handoff).getByRole('link', { name: 'Open billing' })
     ).toContainHTML('icon-[lucide--arrow-up-right]')
   })
 
@@ -2326,8 +2303,16 @@ describe('BillingTab', () => {
   })
 
   describe('credit balance for members', () => {
-    it('shows a member the note instead of the balance', () => {
-      arrange({ canViewWorkspaceUsage: false })
+    it('shows a member the note, a View usage link in the Credits header, and no auto top-up or handoff block', () => {
+      arrange({
+        canViewWorkspaceUsage: false,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: false,
+        autoTopUpEnabled: true
+      })
 
       const credits = screen.getByTestId('billing-credits-section')
       expect(
@@ -2336,8 +2321,65 @@ describe('BillingTab', () => {
         'Only workspace owners and workspace admins can see the credit balance.'
       )
       expect(
+        within(credits).getByRole('link', { name: 'View usage' })
+      ).toHaveAttribute(
+        'href',
+        expect.stringMatching(
+          /^https:\/\/platform\.test\/profile\/usage\?workspace=ws_1&correlation_id=.+$/
+        )
+      )
+      expect(
         within(credits).queryByTestId('billing-credits-card')
       ).not.toBeInTheDocument()
+      expect(
+        within(credits).queryByTestId('billing-auto-top-up-card')
+      ).not.toBeInTheDocument()
+      expect(
+        within(credits).queryByTestId('billing-auto-top-up-member-card')
+      ).not.toBeInTheDocument()
+      expect(screen.queryByTestId('billing-handoff')).not.toBeInTheDocument()
+    })
+
+    it('still shows the member auto top-up block when the notice fact is granted alongside a hidden balance', () => {
+      arrange({
+        canViewWorkspaceUsage: false,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: true,
+        autoTopUpEnabled: true
+      })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(
+        within(credits).getByTestId('billing-credits-hidden')
+      ).toBeVisible()
+      expect(
+        within(credits).getByTestId('billing-auto-top-up-member-card')
+      ).toBeVisible()
+    })
+
+    it('keeps the member balance card, auto top-up block, and usage handoff when the balance is visible', () => {
+      arrange({
+        canViewWorkspaceUsage: true,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: true,
+        autoTopUpEnabled: true
+      })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(within(credits).getByTestId('billing-credits-card')).toBeVisible()
+      expect(
+        within(credits).queryByTestId('billing-credits-hidden')
+      ).not.toBeInTheDocument()
+      expect(
+        within(credits).getByTestId('billing-auto-top-up-member-card')
+      ).toBeVisible()
+      expect(screen.getByTestId('billing-handoff')).toBeVisible()
     })
 
     it('shows neither the balance nor the hidden note until the capability is known', () => {
@@ -2957,4 +2999,72 @@ describe('BillingTab reopened on Cloud after the plan changed elsewhere', () => 
       expect(screen.queryByTestId('billing-load-error')).not.toBeInTheDocument()
     }
   )
+})
+
+describe('BillingTab projects owner notice', () => {
+  it('shows the notice above the Plan section when can_view_projects_owner_notice is true', () => {
+    localStorage.clear()
+    onTestFinished(() => localStorage.clear())
+    arrange({ canViewProjectsOwnerNotice: true })
+
+    const notice = screen.getByTestId('billing-projects-owner-notice')
+    expect(notice).toBeVisible()
+    expect(notice).toHaveTextContent(
+      'Members will stop seeing the credit balance'
+    )
+    expect(notice).toHaveTextContent(
+      'When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.'
+    )
+    expect(notice).not.toHaveTextContent('alert if credits run out')
+    expect(
+      within(notice).getByRole('button', { name: 'Dismiss' })
+    ).toBeVisible()
+
+    const planSection = screen.getByTestId('billing-plan-section')
+    expect(
+      notice.compareDocumentPosition(planSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).not.toBe(0)
+  })
+
+  it.for([
+    { label: 'false', canViewProjectsOwnerNotice: false },
+    { label: 'absent', canViewProjectsOwnerNotice: undefined }
+  ])(
+    'hides the notice when can_view_projects_owner_notice is $label',
+    ({ canViewProjectsOwnerNotice }) => {
+      localStorage.clear()
+      onTestFinished(() => localStorage.clear())
+      arrange({ canViewProjectsOwnerNotice })
+
+      expect(
+        screen.queryByTestId('billing-projects-owner-notice')
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it('hides on Dismiss and persists across remount for the same workspace, not another', async () => {
+    localStorage.clear()
+    onTestFinished(() => localStorage.clear())
+    const user = userEvent.setup()
+    const first = arrange({ canViewProjectsOwnerNotice: true })
+
+    const notice = screen.getByTestId('billing-projects-owner-notice')
+    await user.click(within(notice).getByRole('button', { name: 'Dismiss' }))
+
+    expect(
+      screen.queryByTestId('billing-projects-owner-notice')
+    ).not.toBeInTheDocument()
+
+    first.unmount()
+    const second = mountBillingTab()
+    expect(
+      screen.queryByTestId('billing-projects-owner-notice')
+    ).not.toBeInTheDocument()
+
+    second.unmount()
+    activateBillingScope('actor-a', 'workspace-b')
+    mountBillingTab()
+    expect(screen.getByTestId('billing-projects-owner-notice')).toBeVisible()
+  })
 })

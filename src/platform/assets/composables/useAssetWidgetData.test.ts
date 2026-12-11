@@ -2,11 +2,12 @@ import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true
@@ -18,6 +19,7 @@ const mockErrorByKey = new Map<string, Error | undefined>()
 const mockInitializedKeys = new Set<string>()
 
 beforeEach(() => {
+  setSelectedProjectId(undefined)
   vi.mocked(useAssetsStore().getAssets).mockImplementation(
     (key) => mockAssetsByKey.get(key) ?? []
   )
@@ -249,6 +251,51 @@ describe('useAssetWidgetData (cloud mode, isCloud=true)', () => {
       expect(assets.value).toEqual([])
       expect(isLoading.value).toBe(false)
       expect(error.value).toBeNull()
+    })
+
+    it('refetches choices when the selected project changes while nodeType stays the same', async () => {
+      const defaultModels = [
+        createMockAsset('default-1', 'Default Model', 'default.safetensors')
+      ]
+      const projectModels = [
+        createMockAsset('proj-1', 'Studio Model', 'studio.safetensors')
+      ]
+      const currentModels = ref<AssetItem[]>([])
+      const modelsByFetch = [defaultModels, projectModels]
+      let fetchIndex = 0
+      const assetsStore = useAssetsStore()
+
+      vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
+        'checkpoints'
+      )
+      vi.mocked(assetsStore.getAssets).mockImplementation(
+        () => currentModels.value
+      )
+      vi.mocked(assetsStore.updateModelsForNodeType).mockImplementation(
+        async (key: string) => {
+          mockInitializedKeys.add(key)
+          currentModels.value = modelsByFetch[fetchIndex++] ?? []
+          mockLoadingByKey.set(key, false)
+        }
+      )
+
+      const scope = effectScope()
+      const { assets } = scope.run(() =>
+        useAssetWidgetData('CheckpointLoaderSimple')
+      )!
+      onTestFinished(() => scope.stop())
+
+      await vi.waitFor(() => expect(assets.value).toEqual(defaultModels))
+
+      mockInitializedKeys.clear()
+      currentModels.value = []
+      setSelectedProjectId('proj-studio')
+      await nextTick()
+
+      await vi.waitFor(() =>
+        expect(assetsStore.updateModelsForNodeType).toHaveBeenCalledTimes(2)
+      )
+      expect(assets.value).toEqual(projectModels)
     })
   })
 })

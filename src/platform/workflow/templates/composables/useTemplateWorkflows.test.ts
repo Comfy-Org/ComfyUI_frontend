@@ -497,6 +497,25 @@ describe('useTemplateWorkflows', () => {
     })
   })
 
+  it('adds where the catalog list came from to template telemetry', async () => {
+    const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
+    vi.mocked(mockWorkflowTemplatesStore.catalogTelemetry).mockReturnValue({
+      template_catalog_source: 'cache',
+      template_catalog_version: 'snap-1'
+    })
+
+    mockWorkflowTemplatesStore.isLoaded = true
+    await loadWorkflowTemplate('template1', 'default')
+    await flushPromises()
+
+    expect(mockTrackTemplate).toHaveBeenCalledWith({
+      workflow_name: 'template1',
+      template_source: 'default',
+      template_catalog_source: 'cache',
+      template_catalog_version: 'snap-1'
+    })
+  })
+
   it('does not fire template telemetry in OSS builds', async () => {
     mockIsCloud.value = false
     const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
