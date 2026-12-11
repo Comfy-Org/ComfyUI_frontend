@@ -134,8 +134,15 @@ function uploadErrorDetail(
   const body = backendErrorBody(cause)
   const text = body ? backendErrorText(body) : undefined
   if (!text?.trim()) return undefined
-  const bounded = text.slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH * 4)
-  const words = (fileName ? bounded.replaceAll(fileName, '<file>') : bounded)
+  const named = (
+    fileName ? text.replaceAll(fileName, '<file>') : text
+  ).trimStart()
+  const limit = MAX_UPLOAD_ERROR_DETAIL_LENGTH * 4
+  const cut =
+    named.length > limit ? named.slice(0, limit + 1).search(/\s\S*$/) : -1
+  const bounded =
+    named.length > limit ? named.slice(0, Math.max(cut, 0)) : named
+  const words = bounded
     .split(/\s+/)
     .filter(Boolean)
     .map((word) =>

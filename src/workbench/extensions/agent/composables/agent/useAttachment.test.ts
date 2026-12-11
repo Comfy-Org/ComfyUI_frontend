@@ -1311,8 +1311,26 @@ describe('useAttachment', () => {
     const detail = String(
       vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
     )
-    expect(detail).toMatch(/^bad !+$/)
-    expect(detail.length).toBeLessThanOrEqual(120)
+    expect(detail).toBe('bad')
+  })
+
+  it('never leaks a word split by the length bound', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `${' '.repeat(470)}decode failed ${'a'.repeat(460)} patient-confidential`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    const detail = String(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    )
+    expect(detail.startsWith('decode failed')).toBe(true)
+    expect(detail).not.toContain('patient')
   })
 
   it.for([
