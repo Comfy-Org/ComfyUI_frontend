@@ -82,6 +82,24 @@ async function withToastsHeld<T>(ask: () => Promise<T>): Promise<T> {
   }
 }
 
+async function saveUnsavedWorkflows(
+  workflows: ComfyWorkflow[],
+  onSaveFailed?: () => void
+): Promise<boolean> {
+  const workflowService = useWorkflowService()
+  const save = useErrorHandling().wrapWithErrorHandlingAsync(
+    (workflow: ComfyWorkflow) => workflowService.saveWorkflow(workflow)
+  )
+  for (const workflow of workflows) {
+    const saved = await save(workflow)
+    if (saved !== true) {
+      if (saved === undefined) onSaveFailed?.()
+      return false
+    }
+  }
+  return true
+}
+
 async function askThenSave(
   target: string,
   prompt: UnsavedWorkPrompt
@@ -118,18 +136,7 @@ async function askThenSave(
     prompt.onDiscard?.(workflows)
     return true
   }
-  const workflowService = useWorkflowService()
-  const save = useErrorHandling().wrapWithErrorHandlingAsync(
-    (workflow: ComfyWorkflow) => workflowService.saveWorkflow(workflow)
-  )
-  for (const workflow of workflows) {
-    const saved = await save(workflow)
-    if (saved !== true) {
-      if (saved === undefined) prompt.onSaveFailed?.()
-      return false
-    }
-  }
-  return true
+  return saveUnsavedWorkflows(workflows, prompt.onSaveFailed)
 }
 
 export function switchReloadNote(): string {
