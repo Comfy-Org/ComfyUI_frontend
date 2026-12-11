@@ -1,39 +1,25 @@
 <template>
   <main class="mx-auto flex min-h-screen max-w-lg flex-col justify-center p-6">
-    <section v-if="challenge" class="flex flex-col gap-8">
+    <OAuthConsentAccountSignIn
+      v-if="challenge?.account_sign_in"
+      :client-name="challenge.client_display_name"
+      :account="signedInAccount"
+      :can-switch="canSwitchAccount"
+      :submitting="submitting === 'allow'"
+      :switching="switchingAccount"
+      :error-message="errorMessage"
+      @continue="submit('allow')"
+      @switch="switchAccount"
+    />
+    <section v-else-if="challenge" class="flex flex-col gap-8">
       <header class="flex flex-col items-center gap-4 text-center">
-        <div class="flex items-center gap-4">
-          <div
-            class="flex size-14 items-center justify-center rounded-2xl bg-white"
-          >
-            <i
-              class="icon-[lucide--app-window] size-8 text-black"
-              aria-hidden="true"
-              data-testid="client-icon"
-            />
-          </div>
-          <i
-            class="icon-[lucide--arrow-left-right] size-6 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <div
-            class="flex size-14 items-center justify-center rounded-2xl bg-plum-600"
-          >
-            <i
-              class="icon-[comfy--comfy-c] size-8 text-white"
-              aria-hidden="true"
-            />
-          </div>
-        </div>
+        <OAuthConsentAppIcons />
         <div class="flex flex-col items-center gap-2">
           <h1 class="m-0 text-2xl/tight font-semibold text-foreground">
             {{
-              t(
-                accountSignIn
-                  ? 'oauth.consent.accountSignInTitle'
-                  : 'oauth.consent.title',
-                { client: challenge.client_display_name }
-              )
+              t('oauth.consent.title', {
+                client: challenge.client_display_name
+              })
             }}
           </h1>
           <p
@@ -74,57 +60,21 @@
               }}
             </p>
           </template>
-          <p v-if="accountSignIn" class="m-0 text-sm text-muted-foreground">
-            {{
-              t('oauth.consent.accountSignInNotice', {
-                client: challenge.client_display_name
-              })
-            }}
-          </p>
-          <p v-else class="m-0 text-sm text-muted-foreground">
+          <p class="m-0 text-sm text-muted-foreground">
             {{ t('oauth.consent.subtitle', { resource: resourceName }) }}
           </p>
         </div>
       </header>
 
-      <section
-        v-if="signedInAccount"
-        class="flex items-center gap-3 rounded-lg bg-ink-400 p-3"
-        :aria-label="t('oauth.consent.signedInAs')"
-      >
-        <UserAvatar
-          :label="t('auth.login.userAvatar')"
-          :photo-url="signedInAccount.photoUrl"
-          class="shrink-0"
-        />
-        <div class="flex min-w-0 flex-1 flex-col">
-          <span
-            v-if="signedInAccount.displayName"
-            class="truncate text-sm text-foreground"
-          >
-            {{ signedInAccount.displayName }}
-          </span>
-          <span class="truncate text-xs text-muted-foreground">
-            {{ signedInAccount.email }}
-          </span>
-        </div>
-        <div v-if="canSwitchAccount" class="flex shrink-0 flex-col items-end">
-          <span class="text-xs text-muted-foreground">
-            {{ t('oauth.consent.notYou') }}
-          </span>
-          <Button
-            variant="textonly"
-            size="sm"
-            :loading="switchingAccount"
-            :disabled="isSubmitting || switchingAccount"
-            @click="switchAccount"
-          >
-            {{ t('oauth.consent.switchAccount') }}
-          </Button>
-        </div>
-      </section>
+      <OAuthConsentAccountRow
+        :account="signedInAccount"
+        :can-switch="canSwitchAccount"
+        :switching="switchingAccount"
+        :disabled="isSubmitting || switchingAccount"
+        @switch="switchAccount"
+      />
 
-      <section v-if="!accountSignIn" class="flex flex-col gap-2">
+      <section class="flex flex-col gap-2">
         <p class="m-0 text-sm font-medium">
           {{ t('oauth.consent.workspaceLabel') }}
         </p>
@@ -174,7 +124,7 @@
         </RadioGroupRoot>
       </section>
 
-      <section v-if="!accountSignIn" class="flex flex-col gap-3">
+      <section class="flex flex-col gap-3">
         <p class="m-0 text-sm font-medium">
           {{ t('oauth.consent.detailsHeader') }}
         </p>
@@ -230,13 +180,14 @@
           size="lg"
           class="w-full bg-ink-500 hover:bg-ink-400"
           :loading="submitting === 'allow'"
-          :disabled="isSubmitting || switchingAccount || !canAllow"
+          :disabled="
+            isSubmitting || switchingAccount || !selectedWorkspaceIsValid
+          "
           @click="submit('allow')"
         >
           {{ t('oauth.consent.allow') }}
         </Button>
         <Button
-          v-if="!accountSignIn"
           variant="secondary"
           size="lg"
           class="w-full bg-ink-600 hover:bg-ink-400"
@@ -281,7 +232,6 @@ import { useRoute } from 'vue-router'
 
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
-import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -303,6 +253,9 @@ import {
   getOAuthRequestId,
   isOAuthRequestId
 } from '@/platform/cloud/oauth/oauthState'
+import OAuthConsentAccountRow from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
+import OAuthConsentAccountSignIn from '@/platform/cloud/oauth/OAuthConsentAccountSignIn.vue'
+import OAuthConsentAppIcons from '@/platform/cloud/oauth/OAuthConsentAppIcons.vue'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 
 const { initialChallenge } = defineProps<{
