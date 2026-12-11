@@ -298,13 +298,21 @@ const shouldShowDeleteButton = computed(
     selectedAssets.value.every((asset) => canRemove(asset))
 )
 
-// Job-history outputs (the Assets API off) carry the job's can_delete, not an
-// asset's can_modify; with Projects on, only an explicit true allows Delete.
+const historyJobCanDelete = computed(() => {
+  const byJob = new Map<string, boolean | undefined>()
+  for (const item of mediaAssets.value) {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    if (metadata?.jobId) byJob.set(metadata.jobId, metadata.can_delete)
+  }
+  return byJob
+})
+
 function canRemove(asset: AssetItem): boolean {
-  const metadata = getOutputAssetMetadata(asset.user_metadata)
-  if (!metadata || !('can_delete' in metadata)) return canModifyAsset(asset)
+  if (flags.assetsEnabled) return canModifyAsset(asset)
   if (!projectsStore.available) return true
-  return metadata.can_delete === true
+  const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId
+  if (!jobId) return false
+  return historyJobCanDelete.value.get(jobId) === true
 }
 
 const toast = useToast()

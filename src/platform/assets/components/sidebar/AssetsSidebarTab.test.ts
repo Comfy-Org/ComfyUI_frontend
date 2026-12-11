@@ -860,6 +860,10 @@ describe('AssetsSidebarTab asset details modal', () => {
 })
 
 describe('AssetsSidebarTab project assets', () => {
+  beforeEach(() => {
+    distribution.isCloud = true
+  })
+
   async function selectNonDefaultProject() {
     vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
@@ -1127,6 +1131,7 @@ describe('AssetsSidebarTab project assets', () => {
   ] as const)(
     '%s Delete for a job-history output whose can_delete is %s',
     async ([, canDelete]) => {
+      distribution.isCloud = false
       vi.mocked(projectsApi.list).mockResolvedValueOnce(
         listProjectsByRole.editor
       )
@@ -1154,6 +1159,64 @@ describe('AssetsSidebarTab project assets', () => {
       ).toBe(canDelete)
     }
   )
+
+  it('ignores can_delete in user_metadata when the Assets API is on', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        can_modify: false,
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
+      }
+    ]
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await screen.findByRole('menuitem', {
+      name: 'mediaAsset.actions.copyJobId'
+    })
+    expect(
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeNull()
+  })
+
+  it('keeps Delete on a job-history folder child when the job allows it', async () => {
+    distribution.isCloud = false
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
+      }
+    ]
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      {
+        ...folderAsset,
+        id: 'multi-output-child',
+        user_metadata: { jobId: 'multi-output-job', nodeId: '1', subfolder: '' }
+      }
+    ])
+    renderTab()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    expect(
+      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeVisible()
+  })
 
   it('hides the Delete context menu item reactively when can_modify refreshes to false while the menu is open', async () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
