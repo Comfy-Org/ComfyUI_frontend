@@ -344,7 +344,6 @@ const marqueePanelRef = computed(() => {
 
 const {
   downloadAssets,
-  deleteAssets,
   deleteAssetsWithOutcome,
   addWorkflow,
   openWorkflow,
@@ -574,6 +573,28 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+function removeFromOpenFolder(deleted: AssetItem[]) {
+  // Without the assets API, deleting one output removes its whole job
+  if (!flags.assetsEnabled) {
+    const removedOpenJob = deleted.some(
+      (asset) =>
+        getOutputAssetMetadata(asset.user_metadata)?.jobId === folderJobId.value
+    )
+    if (removedOpenJob) exitFolderView()
+    return
+  }
+  const deletedIds = new Set(deleted.map((asset) => asset.id))
+  folderAssets.value = folderAssets.value.filter(
+    (item) => !deletedIds.has(item.id)
+  )
+}
+
+async function deleteShownAssets(assets: AssetItem[]) {
+  const outcome = await deleteAssetsWithOutcome(assets)
+  if (outcome === 'success') removeFromOpenFolder(assets)
+  return outcome !== 'cancelled'
+}
+
 const deletingFromDetails = new Set<string>()
 
 async function deleteFromDetails(asset: AssetItem) {
@@ -721,7 +742,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         command: async () => {
           const current = resolveCurrentAsset(assetId)
           if (!current || !canDeleteAsset(current)) return
-          if (await deleteAssets(current)) await refreshAssets()
+          if (await deleteShownAssets([current])) await refreshAssets()
         }
       }
     ]
@@ -735,7 +756,7 @@ const handleBulkDownload = (assets: AssetItem[]) => {
 }
 
 const handleBulkDelete = async (assets: AssetItem[]) => {
-  if (await deleteAssets(assets)) {
+  if (await deleteShownAssets(assets)) {
     clearSelection()
   }
 }

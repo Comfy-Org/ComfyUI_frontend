@@ -72,10 +72,6 @@
     "classification": "live-defect"
   },
   {
-    "id": "vitest:src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts:stops showing an output deleted from inside an open folder:1",
-    "classification": "live-defect"
-  },
-  {
     "id": "vitest:src/workbench/extensions/agent/crdt/semanticLayoutSeparation.guard.test.ts:omits pos and size from a minted node payload:1",
     "classification": "live-defect"
   }

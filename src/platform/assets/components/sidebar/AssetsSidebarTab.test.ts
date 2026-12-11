@@ -292,16 +292,26 @@ describe('AssetsSidebarTab folder navigation', () => {
       .map((item) => item.textContent.trim())
   }
 
-  async function deleteFirstOutputInsideFolder() {
+  type DeleteOutcome = Awaited<
+    ReturnType<
+      ReturnType<typeof useMediaAssetActions>['deleteAssetsWithOutcome']
+    >
+  >
+
+  async function deleteFirstOutputInsideFolder({
+    assetsEnabled = true,
+    outcome = 'success'
+  }: { assetsEnabled?: boolean; outcome?: DeleteOutcome } = {}) {
+    if (assetsEnabled) {
+      localStorage.setItem('ff:assets', 'true')
+      onTestFinished(() => localStorage.removeItem('ff:assets'))
+    }
     vi.mocked(resolveOutputAssetItems).mockResolvedValue([
       folderAsset,
       siblingOutput
     ])
-    vi.mocked(useMediaAssetActions().deleteAssets).mockImplementation(
-      async () => {
-        useAssetsStore().outputAssets.items = [siblingOutput]
-        return true
-      }
+    vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome).mockResolvedValue(
+      outcome
     )
     renderTab()
     await userEvent.click(
@@ -322,19 +332,37 @@ describe('AssetsSidebarTab folder navigation', () => {
     )
   }
 
-  it('deletes the chosen output from inside an open folder', async () => {
+  it('stops showing an output deleted from inside an open folder', async () => {
     await deleteFirstOutputInsideFolder()
 
-    expect(useMediaAssetActions().deleteAssets).toHaveBeenCalledExactlyOnceWith(
-      folderAsset
+    expect(
+      useMediaAssetActions().deleteAssetsWithOutcome
+    ).toHaveBeenCalledExactlyOnceWith([folderAsset])
+    await waitFor(() =>
+      expect(shownAssetNames()).toEqual(['multi-output-b.png'])
     )
   })
 
-  it.fails('stops showing an output deleted from inside an open folder', async () => {
-    await deleteFirstOutputInsideFolder()
+  it.for(['cancelled', 'warning', 'error'] as const)(
+    'keeps the open folder unchanged when the delete outcome is %s',
+    async (outcome) => {
+      await deleteFirstOutputInsideFolder({ outcome })
+      await nextTick()
+
+      expect(shownAssetNames()).toEqual([
+        'multi-output.png',
+        'multi-output-b.png'
+      ])
+    }
+  )
+
+  it('leaves the folder when the delete removed the whole job', async () => {
+    await deleteFirstOutputInsideFolder({ assetsEnabled: false })
 
     await waitFor(() =>
-      expect(shownAssetNames()).toEqual(['multi-output-b.png'])
+      expect(
+        screen.queryByRole('button', { name: 'Back to all assets' })
+      ).not.toBeInTheDocument()
     )
   })
 })
