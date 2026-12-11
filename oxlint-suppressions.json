@@ -524,11 +524,6 @@
       "count": 1
     }
   },
-  "src/platform/auth/composables/useAuthActions.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/auth/firebaseIdentity.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -1035,7 +1030,7 @@
   },
   "src/platform/workspace/stores/teamWorkspaceStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 16
+      "count": 15
     }
   },
   "src/renderer/core/canvas/canvasStore.ts": {
