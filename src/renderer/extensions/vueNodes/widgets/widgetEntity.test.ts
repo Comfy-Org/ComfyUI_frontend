@@ -232,7 +232,54 @@ describe('widgetEntity', () => {
 
     expect(widgetValue(id)).toBe(42)
     expect(steps.value).toBe(42)
-    expect(callback).toHaveBeenCalledWith(42, app.canvas, node)
+    expect(callback).toHaveBeenCalledWith(
+      42,
+      app.canvas,
+      node,
+      app.canvas.graph_mouse,
+      undefined
+    )
+  })
+
+  it('reports a changed value to the node as the canvas does', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Target')
+    node.properties.bound = 1.5
+    const steps = node.addWidget('number', 'steps', 1.5, () => {}, {
+      property: 'bound'
+    })
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const versionBefore = graph._version
+
+    setWidgetValue(widgetId(graph.id, node.id, 'steps'), 1.51)
+
+    expect(onWidgetChanged).toHaveBeenCalledOnce()
+    expect(onWidgetChanged).toHaveBeenCalledWith('steps', 1.51, 1.5, steps)
+    expect(graph._version).toBeGreaterThan(versionBefore)
+    expect(node.properties.bound).toBe(1.51)
+  })
+
+  it('calls only the callback when the value written is unchanged', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Loader')
+    const callback = vi.fn()
+    node.addWidget('combo', 'image', 'a.png', callback, {
+      values: ['a.png']
+    })
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const versionBefore = graph._version
+
+    setWidgetValue(widgetId(graph.id, node.id, 'image'), 'a.png')
+
+    expect(callback).toHaveBeenCalledOnce()
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    expect(graph._version).toBe(versionBefore)
   })
 
   it('shows combo options a sibling widget callback replaced in place', async () => {

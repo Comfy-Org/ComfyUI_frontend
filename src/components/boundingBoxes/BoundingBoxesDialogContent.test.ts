@@ -159,7 +159,9 @@ describe('BoundingBoxesDialogContent', () => {
     expect(callback).toHaveBeenLastCalledWith(
       [box('a dog')],
       expect.anything(),
-      node
+      node,
+      expect.anything(),
+      undefined
     )
     expect(node.widgets?.find((w) => w.name === 'bboxes')?.value).toEqual([
       box('a dog')

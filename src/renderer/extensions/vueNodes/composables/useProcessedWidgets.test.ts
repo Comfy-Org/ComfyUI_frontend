@@ -1158,7 +1158,9 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     expect(callback).toHaveBeenCalledWith(
       42,
       app.canvas,
-      expect.any(LGraphNode)
+      expect.any(LGraphNode),
+      app.canvas.graph_mouse,
+      undefined
     )
   })
 
@@ -1181,7 +1183,9 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     expect(callback).toHaveBeenCalledWith(
       42,
       app.canvas,
-      expect.any(LGraphNode)
+      expect.any(LGraphNode),
+      app.canvas.graph_mouse,
+      undefined
     )
   })
 

@@ -13,6 +13,7 @@ import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { notifyWidgetValueChanged } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -328,17 +329,22 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
   return undefined
 }
 
-/** Writes a value from the UI: store, live widget callback, and stale errors. */
+/** Writes a value from the UI: store, live widget change as the canvas reports it, and stale errors. */
 export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
   const store = widgetStore()
   if (!store.getWidget(id)) return
-  store.setValue(id, value)
   const live = widgetLive(id)
+  const oldValue = live?.widget.value
+  store.setValue(id, value)
   if (live) {
+    const { node, widget } = live
+    const canvas = useApp().canvas
     const normalized = normalizeWidgetValue(value)
-    live.widget.value = normalized
-    live.widget.callback?.(normalized, useApp().canvas, live.node)
-    live.node.widgets?.forEach((w) => w.triggerDraw?.())
+    widget.value = normalized
+    if (normalized === oldValue) widget.callback?.(normalized, canvas, node)
+    else
+      notifyWidgetValueChanged(widget, normalized, oldValue, { node, canvas })
+    node.widgets?.forEach((w) => w.triggerDraw?.())
   }
 
   const { min, max } = widgetOptions(id)
