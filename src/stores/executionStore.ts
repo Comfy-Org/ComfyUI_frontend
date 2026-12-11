@@ -1,6 +1,6 @@
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { isCloud } from '@/platform/distribution/types'
@@ -921,7 +921,9 @@ export const useExecutionStore = defineStore('execution', () => {
     nodeProgressStatesByJob.value = pruned
   }
 
-  const pendingProgressStatesByJob = new Map<JobId, ProgressStateWsMessage>()
+  const pendingProgressStatesByJob = shallowReactive(
+    new Map<JobId, ProgressStateWsMessage>()
+  )
   const progressStateCoalescer = createRafCoalescer<null>(() => {
     const updates = [...pendingProgressStatesByJob.values()]
     pendingProgressStatesByJob.clear()
@@ -930,7 +932,6 @@ export const useExecutionStore = defineStore('execution', () => {
 
   /** The executing node, counting a progress_state waiting for its frame. */
   function pendingExecutingNodeId(): string | null {
-    const applied = executingNodeId.value
     const jobId = activeJobId.value
     const pending = jobId ? pendingProgressStatesByJob.get(jobId) : undefined
     const activeWorkflow = workflowStore.activeWorkflow
@@ -939,7 +940,7 @@ export const useExecutionStore = defineStore('execution', () => {
       !activeWorkflow ||
       !isJobOwnedBy(pending.prompt_id, activeWorkflow, pending.workflow_id)
     )
-      return applied
+      return executingNodeId.value
     return primaryRunningNodeId(pending.nodes, pending.prompt_id)
   }
 
