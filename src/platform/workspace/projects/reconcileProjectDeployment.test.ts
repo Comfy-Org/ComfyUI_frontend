@@ -608,6 +608,25 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(trackRunTargetFallbackApplied).not.toHaveBeenCalled()
   })
 
+  it('does not record a Comfy Cloud fallback while the default project still needs a pick', async () => {
+    await setupProjects([defaultProject, projectB])
+    useProjectsStore().select(defaultProject.id)
+    await nextTick()
+    useDeploymentPickStore().markNeedsPickAfterSwitch()
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+      builds_visible: true,
+      items: [DEP_B],
+      gone_picked_deployment_id: 'dep-gone'
+    } satisfies WorkspaceDeploymentList)
+
+    await useDeploymentPickStore().load()
+    await nextTick()
+
+    expect(useDeploymentPickStore().goneDeployment).toBe('pick')
+    expect(useDeploymentPickStore().noPickReason).toBe('needsPick')
+    expect(trackRunTargetFallbackApplied).not.toHaveBeenCalled()
+  })
+
   it('records the Comfy Cloud fallback once when the default project pick is gone', async () => {
     await setupProjects([defaultProject, projectB])
     useProjectsStore().select(defaultProject.id)

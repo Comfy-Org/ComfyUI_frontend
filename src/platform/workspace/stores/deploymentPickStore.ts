@@ -716,7 +716,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   })
 
   watch(
-    () => isDefaultProject.value && goneDeployment.value === 'pick',
+    () =>
+      isDefaultProject.value &&
+      goneDeployment.value === 'pick' &&
+      sharedCloudAllowed.value &&
+      noPickReason.value === null,
     (fellBack) => {
       if (fellBack) trackRunTargetFallbackApplied()
     }

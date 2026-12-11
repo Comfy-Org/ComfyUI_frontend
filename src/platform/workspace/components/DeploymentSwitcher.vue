@@ -349,12 +349,13 @@ async function confirmSwitchTo(
 async function choose(deploymentId: string | null) {
   trackDeploymentSwitchClicked('run_on', deploymentId)
   const repick = store.needsPickAfterSwitch
+  const optionCount =
+    store.deployments.length + (store.sharedCloudAllowed ? 1 : 0)
   const confirmed = await confirmSwitchTo(targetLabel(deploymentId))
   if (repick) {
     trackRunTargetRepicked({
       source: 'menu',
-      optionCount:
-        store.deployments.length + (store.sharedCloudAllowed ? 1 : 0),
+      optionCount,
       outcome: confirmed ? 'picked' : 'not_now'
     })
   }
