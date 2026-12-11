@@ -5704,6 +5704,57 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
     })
 
+    it('saves a name ending in dots under a path the server accepts', async () => {
+      const workflow = createTemporaryWorkflow()
+      vi.mocked(workflowStore.getWorkflowByPath).mockReturnValue(null)
+      vi.mocked(useDialogService().prompt).mockResolvedValue(
+        ' Ideogram 4.6.     Dojo-Garden 3D jedöns ....'
+      )
+
+      const result = await service.saveWorkflowAs(workflow)
+
+      expect(result).toBe(true)
+      expect(workflowStore.renameWorkflow).toHaveBeenCalledWith(
+        workflow,
+        'workflows/Ideogram 4.6.     Dojo-Garden 3D jedöns.json'
+      )
+      expect(useToast().info).toHaveBeenCalledWith(
+        t('workflowService.workflowNameAdjusted', {
+          name: 'Ideogram 4.6.     Dojo-Garden 3D jedöns'
+        }),
+        expect.anything()
+      )
+    })
+
+    it('refuses a name made only of dots without calling the server', async () => {
+      const workflow = createTemporaryWorkflow()
+      vi.mocked(workflowStore.getWorkflowByPath).mockReturnValue(null)
+
+      const result = await service.saveWorkflowAs(workflow, {
+        filename: '....'
+      })
+
+      expect(result).toBe(false)
+      expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+        description: t('workflowService.invalidWorkflowName')
+      })
+      expect(workflowStore.renameWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('does not announce a rename for an ordinary name', async () => {
+      const workflow = createTemporaryWorkflow()
+      vi.mocked(workflowStore.getWorkflowByPath).mockReturnValue(null)
+
+      await service.saveWorkflowAs(workflow, { filename: 'v1.2 final' })
+
+      expect(workflowStore.renameWorkflow).toHaveBeenCalledWith(
+        workflow,
+        'workflows/v1.2 final.json'
+      )
+      expect(useToast().info).not.toHaveBeenCalled()
+    })
+
     it('should return false when no filename is provided', async () => {
       const workflow = createModeTestWorkflow({
         path: 'workflows/test.json'
