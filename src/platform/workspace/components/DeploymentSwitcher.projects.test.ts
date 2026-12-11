@@ -367,6 +367,40 @@ describe('DeploymentSwitcher project-scoped states', () => {
     )
   })
 
+  it('records a menu re-pick when the workspace-default deployment is chosen after a switch', async () => {
+    const defaultProject = listProjectsByRole.owner.projects[0]
+    await enableProjects([defaultProject], defaultProject.id)
+    const otherDep = {
+      ...STUDIO_DEP,
+      deployment_id: 'dep-other',
+      deployment_name: 'other'
+    }
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+      builds_visible: true,
+      items: [STUDIO_DEP, otherDep],
+      default_deployment_id: STUDIO_DEP.deployment_id,
+      picked_deployment_id: otherDep.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+
+    const user = renderSwitcher()
+    await screen.findByTestId('deployment-switcher-trigger')
+    useDeploymentPickStore().markNeedsPickAfterSwitch()
+    await nextTick()
+    await openMenu(user)
+    await user.click(
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+    )
+
+    await waitFor(() =>
+      expect(trackRunTargetRepicked).toHaveBeenCalledExactlyOnceWith({
+        source: 'menu',
+        optionCount: 3,
+        outcome: 'picked'
+      })
+    )
+  })
+
   it('does not record a menu re-pick for an ordinary pick', async () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
     const studioB = makeProject({ shared_cloud_allowed: true })
