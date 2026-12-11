@@ -21,7 +21,6 @@ import { isAbortError } from '@/utils/typeGuardUtil'
 
 const PROJECT_NAMESPACE = PRESERVED_QUERY_NAMESPACES.PROJECT
 const WORKFLOW_ID_NAMESPACE = PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID
-const MAX_PROJECTS_LOAD_ATTEMPTS = 3
 
 interface ProjectLink {
   readonly rawProject: unknown
@@ -167,15 +166,11 @@ export function useProjectWorkflowUrlLoader() {
   const isProjectsAvailable = () => projectsStore.available
 
   async function ensureProjectsAvailable(): Promise<
-    'ready' | 'not_available' | 'failed'
+    'ready' | 'not_available' | 'failed' | 'superseded'
   > {
     if (isProjectsAvailable()) return 'ready'
-    let result: Awaited<ReturnType<typeof projectsStore.load>> = 'failed'
-    for (let attempt = 0; attempt < MAX_PROJECTS_LOAD_ATTEMPTS; attempt++) {
-      result = await projectsStore.load()
-      if (result !== 'superseded' || isProjectsAvailable()) break
-    }
-    if (result === 'not_available') return 'not_available'
+    const result = await projectsStore.load()
+    if (result === 'not_available' || result === 'superseded') return result
     return isProjectsAvailable() ? 'ready' : 'failed'
   }
 
@@ -230,7 +225,7 @@ export function useProjectWorkflowUrlLoader() {
     const isStillCurrent = () => isSameLink(link, readLinkParams())
 
     const availability = await ensureProjectsAvailable()
-    if (!isStillCurrent()) return 'superseded'
+    if (!isStillCurrent() || availability === 'superseded') return 'superseded'
     if (availability === 'not_available') {
       await stripParams(['project'], [PROJECT_NAMESPACE])
       return 'not_handled'

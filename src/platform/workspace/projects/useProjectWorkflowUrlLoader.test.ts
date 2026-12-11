@@ -373,42 +373,20 @@ describe('useProjectWorkflowUrlLoader', () => {
     ).toBeUndefined()
   })
 
-  it('retries when a concurrent load supersedes the loader request and opens the workflow', async () => {
-    let finishFirst: (response: ListProjectsResponse) => void = () => {}
-    vi.mocked(projectsApi.list)
-      .mockReturnValueOnce(
-        new Promise<ListProjectsResponse>((resolve) => {
-          finishFirst = resolve
-        })
-      )
-      .mockResolvedValueOnce(structuredClone(listProjectsByRole.owner))
-    await router.replace({
-      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
-    })
-    const workflow = registerStudioWorkflow()
-    mockSwitchToSelectsProject()
-
-    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
-    await useProjectsStore().load()
-    finishFirst(structuredClone(listProjectsByRole.owner))
-
-    await expect(pending).resolves.toBe('handled')
-    expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
-      initiator: 'user',
-      isCurrent: expect.any(Function)
-    })
-    expect(useToast().toasts).toEqual([])
-  })
-
-  it('retries and opens the workflow when a superseded load fails with 503 while a newer load succeeds', async () => {
+  it('opens the workflow after a pending replacement discovery load succeeds', async () => {
     let failFirst: (cause: unknown) => void = () => {}
+    let finishReplacement: (response: ListProjectsResponse) => void = () => {}
     vi.mocked(projectsApi.list)
       .mockReturnValueOnce(
         new Promise<ListProjectsResponse>((_, reject) => {
           failFirst = reject
         })
       )
-      .mockResolvedValueOnce(structuredClone(listProjectsByRole.owner))
+      .mockReturnValueOnce(
+        new Promise<ListProjectsResponse>((resolve) => {
+          finishReplacement = resolve
+        })
+      )
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
     })
@@ -416,12 +394,15 @@ describe('useProjectWorkflowUrlLoader', () => {
     mockSwitchToSelectsProject()
 
     const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
-    await useProjectsStore().load()
+    const replacement = useProjectsStore().load()
     failFirst(
       new WorkspaceApiError('service unavailable', 503, 'service_unavailable')
     )
+    finishReplacement(structuredClone(listProjectsByRole.owner))
 
+    await expect(replacement).resolves.toBe('loaded')
     await expect(pending).resolves.toBe('handled')
+    expect(projectsApi.list).toHaveBeenCalledTimes(2)
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
       isCurrent: expect.any(Function)
@@ -429,7 +410,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(useToast().toasts).toEqual([])
   })
 
-  it('falls back to the default loader when a superseded load is followed by not_available', async () => {
+  it('falls back to the default loader when a replacement discovery load reports not_available', async () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
     let finishFirst: (response: ListProjectsResponse) => void = () => {}
     vi.mocked(projectsApi.list)
@@ -453,6 +434,31 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([])
     expect(router.currentRoute.value.query).toEqual({
+      workflowId: STUDIO_WORKFLOW_ID
+    })
+  })
+
+  it('keeps the link with no toast when discovery is superseded by a workspace change', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    let finishFirst: (response: ListProjectsResponse) => void = () => {}
+    vi.mocked(projectsApi.list).mockReturnValueOnce(
+      new Promise<ListProjectsResponse>((resolve) => {
+        finishFirst = resolve
+      })
+    )
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
+    finishFirst(structuredClone(listProjectsByRole.owner))
+
+    await expect(pending).resolves.toBe('superseded')
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
+    expect(router.currentRoute.value.query).toEqual({
+      project: 'proj-studio',
       workflowId: STUDIO_WORKFLOW_ID
     })
   })

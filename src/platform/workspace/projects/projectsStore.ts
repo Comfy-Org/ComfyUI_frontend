@@ -24,6 +24,8 @@ export type ProjectOutcome =
 
 export type CreateEntry = 'hidden' | 'allowed' | 'limit_reached' | 'frozen'
 
+type ProjectsLoadResult = 'loaded' | 'not_available' | 'failed' | 'superseded'
+
 const unavailable: ProjectOutcome = {
   ok: false,
   failure: { kind: 'not_available' }
@@ -37,6 +39,11 @@ export const useProjectsStore = defineStore('projects', () => {
   const quota = shallowRef<ProjectQuota | null>(null)
   const available = ref(false)
   let latestRequest = 0
+  let latestLoad: {
+    request: number
+    workspaceId: string | null
+    promise: Promise<ProjectsLoadResult>
+  } | null = null
   let unavailableFor: string | null = null
   let recoveringProjectId: string | null = null
 
@@ -53,6 +60,7 @@ export const useProjectsStore = defineStore('projects', () => {
     () => workspaceStore.activeWorkspaceId,
     () => {
       latestRequest++
+      latestLoad = null
       unavailableFor = null
       reset()
     },
@@ -85,36 +93,53 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   })
 
-  async function load(): Promise<
-    'loaded' | 'not_available' | 'failed' | 'superseded'
-  > {
+  function adoptOrSupersede(
+    workspaceId: string | null
+  ): Promise<ProjectsLoadResult> | 'superseded' {
+    return latestLoad?.request === latestRequest &&
+      latestLoad.workspaceId === workspaceId
+      ? latestLoad.promise
+      : 'superseded'
+  }
+
+  function load(): Promise<ProjectsLoadResult> {
     const workspaceId = workspaceStore.activeWorkspaceId
-    if (workspaceId && workspaceId === unavailableFor) return 'not_available'
-    const request = ++latestRequest
-    try {
-      const response = await projectsApi.list()
-      if (request !== latestRequest) return 'superseded'
-      projects.value = response.projects
-      projectsInUse.value = response.projects_in_use
-      quota.value = response.quota
-      available.value = true
-      if (!response.projects.some(({ id }) => id === currentProjectId())) {
-        setSelectedProjectId(undefined)
-      }
-      return 'loaded'
-    } catch (cause) {
-      if (request !== latestRequest) return 'superseded'
-      if (projectFailureFrom(cause).kind === 'not_available') {
-        reset()
-        unavailableFor = workspaceId
-        return 'not_available'
-      }
-      reportError(cause, {
-        errorType: 'failure_loading_projects',
-        surface: 'workspace'
-      })
-      return 'failed'
+    if (workspaceId && workspaceId === unavailableFor) {
+      return Promise.resolve('not_available')
     }
+    const request = ++latestRequest
+    const promise: Promise<ProjectsLoadResult> = (async () => {
+      try {
+        const response = await projectsApi.list()
+        if (request !== latestRequest) {
+          return await adoptOrSupersede(workspaceId)
+        }
+        projects.value = response.projects
+        projectsInUse.value = response.projects_in_use
+        quota.value = response.quota
+        available.value = true
+        if (!response.projects.some(({ id }) => id === currentProjectId())) {
+          setSelectedProjectId(undefined)
+        }
+        return 'loaded'
+      } catch (cause) {
+        if (request !== latestRequest) {
+          return await adoptOrSupersede(workspaceId)
+        }
+        if (projectFailureFrom(cause).kind === 'not_available') {
+          reset()
+          unavailableFor = workspaceId
+          return 'not_available'
+        }
+        reportError(cause, {
+          errorType: 'failure_loading_projects',
+          surface: 'workspace'
+        })
+        return 'failed'
+      }
+    })()
+    latestLoad = { request, workspaceId, promise }
+    return promise
   }
 
   async function settle(

@@ -100,7 +100,7 @@ describe('useProjectsStore across requests and workspaces', () => {
 
     await expect(store.load()).resolves.toBe('loaded')
     finishOlder(listProjectsAtLimit)
-    await expect(older).resolves.toBe('superseded')
+    await expect(older).resolves.toBe('loaded')
 
     expect(store.quota).toEqual(listProjectsByRole.owner.quota)
   })
@@ -122,7 +122,7 @@ describe('useProjectsStore across requests and workspaces', () => {
     expect(store.quota).toBeNull()
     expect(store.projects).toEqual([])
     finishLate(listProjectsAtLimit)
-    await late
+    await expect(late).resolves.toBe('superseded')
 
     expect(store.quota).toBeNull()
     expect(store.createEntry).toBe('hidden')
@@ -147,25 +147,48 @@ describe('useProjectsStore across requests and workspaces', () => {
     expect(store.available).toBe(true)
   })
 
-  it('returns superseded without reporting when an older request fails with 503 after a newer one starts', async () => {
-    let failOlder: (cause: unknown) => void = () => {}
-    vi.mocked(projectsApi.list).mockReturnValueOnce(
-      new Promise<ListProjectsResponse>((_, reject) => {
-        failOlder = reject
-      })
-    )
-    const store = useProjectsStore()
-    const older = store.load()
+  it.for(['success', 'error'] as const)(
+    'adopts a pending replacement load when an older request settles with %s first',
+    async (olderOutcome) => {
+      let resolveOlder: (response: ListProjectsResponse) => void = () => {}
+      let rejectOlder: (cause: unknown) => void = () => {}
+      let resolveNewer: (response: ListProjectsResponse) => void = () => {}
+      vi.mocked(projectsApi.list)
+        .mockReturnValueOnce(
+          new Promise<ListProjectsResponse>((resolve, reject) => {
+            resolveOlder = resolve
+            rejectOlder = reject
+          })
+        )
+        .mockReturnValueOnce(
+          new Promise<ListProjectsResponse>((resolve) => {
+            resolveNewer = resolve
+          })
+        )
+      const store = useProjectsStore()
+      const older = store.load()
+      const newer = store.load()
 
-    await expect(store.load()).resolves.toBe('loaded')
-    failOlder(
-      new WorkspaceApiError('service unavailable', 503, 'service_unavailable')
-    )
+      if (olderOutcome === 'success') {
+        resolveOlder(listProjectsAtLimit)
+      } else {
+        rejectOlder(
+          new WorkspaceApiError(
+            'service unavailable',
+            503,
+            'service_unavailable'
+          )
+        )
+      }
+      resolveNewer(listProjectsByRole.owner)
 
-    await expect(older).resolves.toBe('superseded')
-    expect(reportError).not.toHaveBeenCalled()
-    expect(store.available).toBe(true)
-  })
+      await expect(older).resolves.toBe('loaded')
+      await expect(newer).resolves.toBe('loaded')
+      expect(reportError).not.toHaveBeenCalled()
+      expect(store.available).toBe(true)
+      expect(store.quota).toEqual(listProjectsByRole.owner.quota)
+    }
+  )
 
   it('asks again only after a workspace switch once Projects answered off', async () => {
     const store = useProjectsStore()
