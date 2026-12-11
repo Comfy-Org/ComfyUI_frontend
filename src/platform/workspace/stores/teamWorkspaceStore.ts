@@ -403,7 +403,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
   async function selectBootWorkspace(
     preferredIds: readonly (string | null | undefined)[],
-    recoverableSwitchTargetId: string | null,
+    canRecoverRefusedWorkspace: boolean,
     refusedIds: Set<string>,
     generation: number
   ): Promise<BootWorkspaceSelection> {
@@ -417,10 +417,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         await workspaceAuthStore.switchWorkspace(id)
         return { ok: true, workspaceId: id }
       } catch (error) {
-        const recoveringSwitch =
-          id === recoverableSwitchTargetId || refusedIds.size > 0
         if (
-          !recoveringSwitch ||
+          !canRecoverRefusedWorkspace ||
           !(error instanceof WorkspaceAuthError) ||
           !isWorkspaceSelectionDenied(error.code)
         ) {
@@ -554,7 +552,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
             response.default_workspace_id,
             getLastWorkspaceId()
           ],
-          openCloudRecovery?.targetId ?? null,
+          openCloudRecovery !== null,
           refusedSwitchIds,
           generation
         )

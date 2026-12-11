@@ -505,6 +505,42 @@ describe('useTeamWorkspaceStore', () => {
       }
     )
 
+    it('tries another workspace when the Open Cloud target disappears and the default is refused', async () => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = `http://localhost/?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      sessionStorage.setItem(
+        WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+        mockTeamWorkspace.id
+      )
+      mockWorkspaceApi.list.mockResolvedValue({
+        workspaces: [mockPersonalWorkspace, mockMemberWorkspace],
+        default_workspace_id: mockPersonalWorkspace.id
+      })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      switchWorkspace.mockImplementation(async (id) => {
+        if (id === mockPersonalWorkspace.id) {
+          throw new WorkspaceAuthError(
+            'Workspace is unavailable',
+            'ACCESS_DENIED'
+          )
+        }
+      })
+
+      const store = useTeamWorkspaceStore()
+      const initialized = store.initialize().catch((error) => error)
+      await vi.runAllTimersAsync()
+      expect(await initialized).toBeUndefined()
+      expect(switchWorkspace.mock.calls).toEqual([
+        [mockPersonalWorkspace.id],
+        [mockMemberWorkspace.id]
+      ])
+      expect(store.activeWorkspaceId).toBe(mockMemberWorkspace.id)
+      expect(store.initState).toBe('ready')
+    })
+
     it('resumes Open Cloud recovery when the user retries initialization', async () => {
       const originalUrl = mockLocation.href
       mockLocation.href = `http://localhost/?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`

@@ -69,7 +69,10 @@ export function useOpenCloudWorkspace() {
       await clearWorkspaceOpen()
       return 'ready'
     }
-    if (launch === OPEN_CLOUD_SWITCH_STARTED) return 'choose_workspace'
+    if (launch === OPEN_CLOUD_SWITCH_STARTED) {
+      selectionFailed.value = true
+      return 'choose_workspace'
+    }
     return (await switchForLaunch(target)) ? 'switching' : 'choose_workspace'
   }
 

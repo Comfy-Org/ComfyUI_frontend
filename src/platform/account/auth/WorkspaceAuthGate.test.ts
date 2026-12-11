@@ -226,6 +226,9 @@ describe('WorkspaceAuthGate', () => {
       expect(
         await screen.findByRole('heading', { name: 'Choose a workspace' })
       ).toBeVisible()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Failed to switch workspace. Please try again.'
+      )
       expect(switchWorkspace).toHaveBeenCalledOnce()
       expect(screen.queryByTestId('slot-content')).toBeNull()
 
