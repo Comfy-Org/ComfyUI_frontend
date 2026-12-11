@@ -45,6 +45,8 @@ on:
         description: Comma-separated E2E jobs that left no snapshot updates to commit
         value: ${{ jobs.harvest.outputs.missing }}
 
+permissions: {}
+
 jobs:
   setup:
     runs-on: ubuntu-latest
@@ -58,7 +60,7 @@ jobs:
     steps:
       - name: Verify sender permissions
         if: github.event_name == 'issue_comment' && github.event.comment.user.login == 'github-actions[bot]'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
@@ -71,7 +73,7 @@ jobs:
 
       - name: Get PR info
         id: pr-info
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PR_NUMBER: ${{ github.event.number || github.event.issue.number }}
         with:
@@ -89,7 +91,7 @@ jobs:
             core.setOutput('branch', pr.head.ref)
             core.setOutput('head-sha', pr.head.sha)
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/actions/upsert-comment-section
           persist-credentials: false

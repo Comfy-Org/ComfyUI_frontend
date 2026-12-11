@@ -22,7 +22,7 @@ jobs:
     outputs:
       should-run: ${{ steps.changes.outputs.should-run-source }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - id: changes
@@ -33,7 +33,7 @@ jobs:
     if: ${{ needs.changes.outputs.should-run == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -47,7 +47,7 @@ jobs:
           set -euo pipefail
           echo '🔍 Checking production dependency licenses...'
 
-          if pnpx license-checker-rseidelsohn@4 \
+          if pnpx license-checker-rseidelsohn@4.4.2 \
             --production \
             --summary \
             --excludePackages '@comfyorg/comfyui-frontend;@comfyorg/account-core;@comfyorg/comfyui-api-types;@comfyorg/account-ui;@comfyorg/api-client;@comfyorg/assets-core;@comfyorg/billing-contract;@comfyorg/billing-core;@comfyorg/design-system;@comfyorg/graph-model;@comfyorg/ingest-types;@comfyorg/keybindings;@comfyorg/layer-editor;@comfyorg/layer-editor-ui;@comfyorg/mask-editor;@comfyorg/registry-types;@comfyorg/settings-core;@comfyorg/shared-frontend-utils;@comfyorg/tailwind-utils;@comfyorg/telemetry;@comfyorg/test-utils;@comfyorg/theme-core;@comfyorg/viewport3d;@comfyorg/comfyui-electron-types;@comfyorg/comfy-multi-player' \
@@ -265,7 +265,7 @@ jobs:
 
       - name: Upload size data
         if: ${{ !cancelled() && steps.size.outcome == 'success' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: size-data
           path: temp/size

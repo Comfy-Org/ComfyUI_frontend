@@ -17,12 +17,15 @@ on:
         type: string
         default: 'Comfy-Org'
 
+permissions:
+  contents: read
+
 jobs:
   update-locales:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Blobless full history: the locale pipeline lazily fetches the
           # English source blobs recorded in src/locales/.source-manifest.json
@@ -41,7 +44,7 @@ jobs:
 
       # Install the custom node repository
       - name: Checkout custom node repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.owner }}/${{ inputs.repository }}
           path: 'ComfyUI/custom_nodes/${{ inputs.repository }}'

@@ -22,6 +22,8 @@ concurrency:
   cancel-in-progress: false
   queue: max
 
+permissions: {}
+
 jobs:
   publish_types_manual:
     name: Publish @comfyorg/comfyui-frontend-types
@@ -61,7 +63,7 @@ jobs:
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.resolve_ref.outputs.ref }}
           fetch-depth: 1
@@ -70,7 +72,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: '.nvmrc'
           package-manager-cache: false
@@ -135,7 +137,7 @@ jobs:
 
       - name: Checkout publishing helpers
         if: steps.check_npm.outputs.exists == 'false'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.workflow_sha }}
           path: release-scripts
@@ -156,7 +158,7 @@ jobs:
 
       - name: Set up Node.js for npm Trusted Publishing
         if: steps.check_npm.outputs.exists == 'false'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
