@@ -131,11 +131,14 @@ describe('the pack registerPack names', () => {
       url: `${BASE}bad%E0%A4%A/main.js`
     },
     { name: 'a relative URL', url: 'ComfyUI_Anchors/main.js' }
-  ])('is refused for a module outside a pack folder: $name', ({ url }) => {
-    const { registered, expectRefused } = setup([ANCHORS])
+  ])(
+    'is refused for a module outside a pack folder, with no list to check it against: $name',
+    ({ url }) => {
+      const { registered, expectRefused } = setup(undefined)
 
-    expectRefused(registered(url))
-  })
+      expectRefused(registered(url))
+    }
+  )
 
   it.for([
     { name: 'nothing', meta: undefined },
@@ -182,12 +185,6 @@ describe('the pack registerPack names', () => {
       const { registered } = setup(undefined)
 
       expect(registered(`${BASE}title/main.js`).pack.id).toBe('folder:title')
-    })
-
-    it('is still refused for a module outside a pack folder', () => {
-      const { registered, expectRefused } = setup(undefined)
-
-      expectRefused(registered('https://comfy.test/extensions/Anchors/main.js'))
     })
   })
 
