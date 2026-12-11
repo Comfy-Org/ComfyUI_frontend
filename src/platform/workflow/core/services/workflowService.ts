@@ -20,6 +20,7 @@ import {
   ensureWorkflowId,
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
+import { normalizeWorkflowSaveName } from '@/platform/workflow/core/utils/workflowSaveName'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
@@ -537,8 +538,21 @@ export const useWorkflowService = () => {
     workflow: ComfyWorkflow,
     options: { filename?: string; isApp?: boolean } = {}
   ): Promise<boolean> => {
-    const newFilename = options.filename ?? (await workflow.promptSave())
-    if (!newFilename) return false
+    const enteredFilename = options.filename ?? (await workflow.promptSave())
+    if (!enteredFilename) return false
+    const newFilename = normalizeWorkflowSaveName(enteredFilename)
+    if (!newFilename) {
+      toast.error(t('g.error'), {
+        description: t('workflowService.invalidWorkflowName')
+      })
+      return false
+    }
+    if (newFilename !== enteredFilename.trim()) {
+      toast.info(
+        t('workflowService.workflowNameAdjusted', { name: newFilename }),
+        { duration: 5000 }
+      )
+    }
     if (!(await loadForSave(workflow))) return false
 
     const isApp = options.isApp ?? workflow.initialMode === 'app'
