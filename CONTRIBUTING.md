@@ -297,7 +297,9 @@ The original litegraph repository (https://github.com/Comfy-Org/litegraph.js) is
    - `refactor:` for code refactoring
    - `test:` for test additions/changes
    - `chore:` for maintenance tasks
-5. **Draft PRs**: Mark as Draft if not ready for review
+5. **Draft PRs**: Mark as Draft if not ready for review. Same-repo PRs,
+   drafts included, get a [static preview](docs/pr-static-previews.md) on
+   testcloud; fork PRs do not
 6. **Assign Reviewer**: When ready, set one person as `Assignee` — they'll
    receive a Slack notification. Use git blame and context to pick someone
    relevant.

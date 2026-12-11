@@ -76,7 +76,7 @@ jobs:
                 echo ""
                 echo "Preview: ${url} @ \`${SHA:0:7}\`"
                 echo ""
-                echo "<sub>A static cloud build of this commit against shared testcloud, behind Cloudflare Access. Removed when the PR closes or merges.</sub>"
+                echo "<sub>A static cloud build of this commit against shared testcloud, behind Cloudflare Access. Removed when the PR closes or merges. [About static previews](https://github.com/${REPOSITORY}/blob/main/docs/pr-static-previews.md)</sub>"
               } > "$REPORT_FILE"
               {
                 echo "skip=false"
