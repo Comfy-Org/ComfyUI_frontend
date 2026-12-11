@@ -85,7 +85,7 @@ import { ensureNonZeroUuid } from '@/utils/uuid'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
 
 export type WorkflowImageRender =
-  | { ok: true; image: Blob }
+  | { ok: true; image: Blob; omittedMedia?: number }
   | { ok: false; cause?: unknown }
 
 export function readWorkflowDraftLineage(path: string) {
@@ -505,6 +505,16 @@ export const useWorkflowService = () => {
       return
     }
     downloadBlob(file, await insertPngTextChunk(render.image, 'workflow', json))
+    if (render.omittedMedia) {
+      reportError(new Error('Workflow image left out cross-origin media'), {
+        surface: 'graph',
+        errorType: 'workflow_image_omitted_media',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { omitted_media: render.omittedMedia }
+      })
+      toast.warning(t('toastMessages.workflowImageMissingMedia'))
+    }
   }
   /**
    * Save a workflow as a new file
