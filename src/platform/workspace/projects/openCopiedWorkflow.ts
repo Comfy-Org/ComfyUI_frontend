@@ -57,6 +57,30 @@ function toastOpenError(cause: unknown): void {
   useToast().error(message)
 }
 
+async function locateCopiedWorkflow(
+  copied: WorkflowResponse,
+  isDefaultProject: boolean,
+  isDestinationSelected: () => boolean
+): Promise<
+  | {
+      kind: 'found'
+      workflow: NonNullable<ReturnType<typeof findCopiedWorkflow>>
+    }
+  | { kind: 'missing'; outcome: 'stayed' | 'not_found' | 'failed' }
+> {
+  const cached = findCopiedWorkflow(copied, isDefaultProject)
+  if (cached) return { kind: 'found', workflow: cached }
+
+  const synced = await useWorkflowStore().syncWorkflows()
+  if (!isDestinationSelected()) return { kind: 'missing', outcome: 'stayed' }
+
+  const refreshed = findCopiedWorkflow(copied, isDefaultProject)
+  if (refreshed) return { kind: 'found', workflow: refreshed }
+
+  useToast().error(t('g.unknownError'))
+  return { kind: 'missing', outcome: synced ? 'not_found' : 'failed' }
+}
+
 /** Switches to the destination project if needed and opens the copied workflow. */
 export async function openCopiedWorkflow(
   projectId: string,
@@ -87,22 +111,17 @@ export async function openCopiedWorkflow(
       return false
     }
 
-    let workflow = findCopiedWorkflow(copied, destination.is_default)
-    if (!workflow) {
-      const synced = await useWorkflowStore().syncWorkflows()
-      if (!isDestinationSelected()) {
-        trackCopyOpened('stayed')
-        return false
-      }
-      workflow = findCopiedWorkflow(copied, destination.is_default)
-      if (!workflow) {
-        useToast().error(t('g.unknownError'))
-        trackCopyOpened(synced ? 'not_found' : 'failed')
-        return false
-      }
+    const located = await locateCopiedWorkflow(
+      copied,
+      destination.is_default,
+      isDestinationSelected
+    )
+    if (located.kind === 'missing') {
+      trackCopyOpened(located.outcome)
+      return false
     }
 
-    const opened = await useWorkflowService().openWorkflow(workflow, {
+    const opened = await useWorkflowService().openWorkflow(located.workflow, {
       initiator: 'user',
       isCurrent: isDestinationSelected
     })

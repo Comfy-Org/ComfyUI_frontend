@@ -153,6 +153,39 @@ function handleCopyError(cause: unknown): void {
   )
 }
 
+function notifyCopySuccess(
+  target: { id: string; name: string },
+  copied: WorkflowResponse
+): void {
+  if (projectsStore.selectedProject?.id === target.id) {
+    void workflowStore.syncWorkflows()
+  }
+  let toastId: ToastId | undefined
+  let opening = false
+  toastId = toast.success(t('projects.copy.copied', { project: target.name }), {
+    description: t('projects.copy.copiedDescription', {
+      name: workflowName,
+      project: target.name
+    }),
+    ...(projectsStore.available
+      ? {
+          action: {
+            label: t('projects.copy.openCopy'),
+            onClick: () => {
+              if (opening) return
+              opening = true
+              void openCopiedWorkflow(target.id, copied, toastId).finally(
+                () => {
+                  opening = false
+                }
+              )
+            }
+          }
+        }
+      : {})
+  })
+}
+
 async function copy() {
   const target = destination.value
   if (!target || copying.value) return
@@ -172,36 +205,7 @@ async function copy() {
       outcome: 'succeeded',
       destinationIsDefault: target.is_default
     })
-    if (projectsStore.selectedProject?.id === target.id) {
-      void workflowStore.syncWorkflows()
-    }
-    let toastId: ToastId | undefined
-    let opening = false
-    toastId = toast.success(
-      t('projects.copy.copied', { project: target.name }),
-      {
-        description: t('projects.copy.copiedDescription', {
-          name: workflowName,
-          project: target.name
-        }),
-        ...(projectsStore.available
-          ? {
-              action: {
-                label: t('projects.copy.openCopy'),
-                onClick: () => {
-                  if (opening) return
-                  opening = true
-                  void openCopiedWorkflow(target.id, copied, toastId).finally(
-                    () => {
-                      opening = false
-                    }
-                  )
-                }
-              }
-            }
-          : {})
-      }
-    )
+    notifyCopySuccess(target, copied)
     if (!disposed) close()
   } catch (cause) {
     if (forked) {
