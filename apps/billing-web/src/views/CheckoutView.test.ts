@@ -1,7 +1,7 @@
 import { datadogRum } from '@datadog/browser-rum'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, shallowReactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import type {
@@ -13,6 +13,7 @@ import type { AccountCredential } from '@comfyorg/account-core/session'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
 
+import { awaitCheckoutUiVariant } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
 import type { FakeBillingClientOptions } from '@/test/fakeBillingClient'
@@ -24,10 +25,12 @@ import {
   pendingOperation,
   previewOf,
   succeededOperation,
-  serverPhasePendingOperation
+  serverPhasePendingOperation,
+  unresolvedOperation
 } from '@/test/fakeBillingClient'
 import { trackedBillingEvents } from '@/test/trackedBillingEvents'
 import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
+import CheckoutRouteView from '@/views/CheckoutRouteView.vue'
 import CheckoutView from '@/views/CheckoutView.vue'
 
 const ENTRY_QUERY = 'product=comfyui&return_to=comfyui_workspace'
@@ -35,6 +38,7 @@ const ENTRY_QUERY_PATH = `/v1/checkout?${ENTRY_QUERY}`
 const CHECKOUT_PATH = `${ENTRY_QUERY_PATH}&plan=creator_monthly`
 
 vi.mock(import('@datadog/browser-rum'))
+vi.mock(import('@/config/checkoutUi'), { spy: true })
 
 /** The values this view and its surface read; a test-family key stands in for a deployment's. */
 vi.mock<unknown>(import('@/config/env'), () => ({
@@ -47,10 +51,10 @@ vi.mock(import('@/config/stripeKey'), () => ({
   useBillingWebStripeKey: () => ref('pk_test_example')
 }))
 
-const workspace = vi.hoisted(() => ({
+const workspace = shallowReactive({
   session: undefined as AccountCredential | undefined,
   bound: undefined as string | undefined
-}))
+})
 
 vi.mock(import('@/session/billingWebSession'), async () => {
   const { computed } = await import('vue')
@@ -176,7 +180,8 @@ async function renderCheckout(
   path = CHECKOUT_PATH,
   options: FakeBillingClientOptions = {},
   /** Published before mount, the way a lifecycle that already holds one would. */
-  live?: BillingOperationState
+  live?: BillingOperationState,
+  throughRoute = false
 ) {
   recordBillingEntry(parseBillingEntry(path))
   const router = createRouter({
@@ -190,7 +195,7 @@ async function renderCheckout(
   if (live !== undefined) fake.publishOperation(live)
   await router.push(path)
   await router.isReady()
-  render(CheckoutView, {
+  render(throughRoute ? CheckoutRouteView : CheckoutView, {
     global: {
       plugins: [createBillingI18n(), router],
       provide: {
@@ -211,9 +216,204 @@ function stubNavigation() {
 
 describe('CheckoutView', () => {
   beforeEach(() => {
+    vi.mocked(awaitCheckoutUiVariant).mockResolvedValue('embedded')
     workspace.session = undefined
     workspace.bound = undefined
     formProps.mounted = false
+  })
+
+  it('offers to recheck a retry link when the read throws, then releases a missing operation', async () => {
+    const fake = await renderCheckout(`${CHECKOUT_PATH}&operation=op_gone`, {
+      recover: { status: 'error', code: 'REQUEST_FAILED' }
+    })
+
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    fake.recover.mockRejectedValueOnce(new Error('connection dropped'))
+    await userEvent.click(retry)
+    expect(
+      await screen.findByRole('button', { name: 'Try again' })
+    ).toBeEnabled()
+    fake.recover.mockResolvedValueOnce({ status: 'ok', value: undefined })
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Contact support' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps Pay disabled until checkout observes a recovered pending payment', async () => {
+    const fake = await renderCheckout(`${CHECKOUT_PATH}&operation=op_recover`, {
+      recover: { status: 'error', code: 'REQUEST_FAILED' }
+    })
+
+    const pay = await screen.findByRole('button', { name: 'Pay and subscribe' })
+    const operation = serverPhasePendingOperation(
+      'awaiting_payment_method',
+      'op_recover'
+    )
+    fake.recover.mockResolvedValueOnce({ status: 'ok', value: operation })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+    expect(pay).toHaveAttribute('aria-busy', 'true')
+    reportConfirm('ctoken_1')
+    expect(fake.subscribe).not.toHaveBeenCalled()
+
+    fake.publishOperation(operation)
+    expect(
+      await screen.findByRole('button', { name: 'Complete your payment' })
+    ).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers a status recheck when a recovered upgrade times out before checkout observes it', async () => {
+    const fake = await renderCheckout(
+      `${CHECKOUT_PATH}&operation=op_previous`,
+      {
+        preview: { status: 'ok', value: upgradeQuote() },
+        recover: { status: 'error', code: 'REQUEST_FAILED' }
+      }
+    )
+    fake.recover.mockResolvedValueOnce({
+      status: 'ok',
+      value: serverPhasePendingOperation(
+        'awaiting_payment_method',
+        'op_upgrade'
+      )
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+
+    fake.publishOperation(unresolvedOperation('timed_out', 'op_upgrade'))
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    fake.recover.mockResolvedValueOnce({ status: 'ok', value: undefined })
+    await userEvent.click(retry)
+
+    expect(fake.recover).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        operation: { id: 'op_upgrade', kind: 'subscription' }
+      })
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Confirm upgrade' })
+    ).toBeEnabled()
+  })
+
+  it('reads the newly named operation even while waiting for the previous recovery', async () => {
+    const fake = await renderCheckout(
+      `${CHECKOUT_PATH}&operation=op_previous`,
+      { recover: { status: 'error', code: 'REQUEST_FAILED' } }
+    )
+    const pay = await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.recover.mockResolvedValueOnce({
+      status: 'ok',
+      value: serverPhasePendingOperation(
+        'awaiting_payment_method',
+        'op_previous'
+      )
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+    expect(pay).toHaveAttribute('aria-busy', 'true')
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: serverPhasePendingOperation('awaiting_payment_method', 'op_next')
+    })
+
+    recordBillingEntry(parseBillingEntry(`${CHECKOUT_PATH}&operation=op_next`))
+    await waitFor(() =>
+      expect(fake.recover).toHaveBeenLastCalledWith({
+        includeSettled: true,
+        preferWorkspacePending: true,
+        operation: { id: 'op_next', kind: 'subscription' }
+      })
+    )
+
+    reportConfirm('ctoken_1')
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('lets the subscription checkout proceed when recovery finds a pending top-up', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      recover: {
+        status: 'ok',
+        value: { ...pendingOperation('op_top_up'), kind: 'topup' }
+      }
+    })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+
+    reportConfirm('ctoken_1')
+
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+  })
+
+  it('clears cancellation feedback after switching the billed workspace', async () => {
+    workspace.bound = 'ws-previous'
+    const message = "We couldn't cancel this payment. Please try again."
+    const fake = await renderCheckout(
+      CHECKOUT_PATH,
+      { cancelOperation: { status: 'error', code: 'REQUEST_FAILED' } },
+      {
+        ...serverPhasePendingOperation('awaiting_payment_method'),
+        cancelable: true,
+        declineReason: 'card_declined'
+      },
+      true
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancel payment' })
+    )
+    expect(await screen.findByText(message)).toBeInTheDocument()
+
+    vi.spyOn(fake.client.lifecycle, 'getSnapshot').mockReturnValue([])
+    workspace.bound = 'ws-new'
+    await waitFor(() => expect(fake.recover).toHaveBeenCalledTimes(2))
+
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+  })
+
+  it('clears the replacement action after switching the billed workspace', async () => {
+    workspace.bound = 'ws-previous'
+    const fake = await renderCheckout(CHECKOUT_PATH, {}, undefined, true)
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.publishOperation({
+      ...failedOperation('card_declined'),
+      recoveryAction: 'replace_payment_method'
+    })
+    const action = { name: 'Try another payment method' }
+    expect(await screen.findByRole('button', action)).toBeInTheDocument()
+
+    vi.spyOn(fake.client.lifecycle, 'getSnapshot').mockReturnValue([])
+    workspace.bound = 'ws-new'
+    await waitFor(() => expect(fake.recover).toHaveBeenCalledTimes(2))
+
+    expect(screen.queryByRole('button', action)).not.toBeInTheDocument()
+  })
+
+  it('offers support when the declined signup is still pending and cannot be canceled', async () => {
+    await renderCheckout(
+      CHECKOUT_PATH,
+      {},
+      {
+        ...serverPhasePendingOperation('awaiting_payment_method'),
+        declineReason: 'card_declined'
+      }
+    )
+
+    const support = await screen.findByRole('link', { name: 'Contact support' })
+    expect(support).toHaveAttribute('href', expect.stringContaining('op_1'))
+    expect(
+      screen.queryByRole('button', { name: 'Cancel payment' })
+    ).not.toBeInTheDocument()
   })
 
   it('quotes the plan the link names and prices the confirm from it', async () => {
@@ -825,6 +1025,8 @@ describe('CheckoutView', () => {
 
     await vi.waitFor(() =>
       expect(fake.recover).toHaveBeenCalledWith({
+        includeSettled: true,
+        preferWorkspacePending: true,
         operation: { id: 'op_signup', kind: 'subscription' }
       })
     )
@@ -1151,7 +1353,10 @@ describe('CheckoutView', () => {
       ).toBeDisabled()
 
       await userEvent.click(screen.getByRole('button', { name: CANCEL }))
-      expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith('op_1')
+      expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith(
+        'op_1',
+        expect.any(AbortSignal)
+      )
 
       fake.publishOperation(failedOperation('authentication_failed'))
 
@@ -1161,6 +1366,67 @@ describe('CheckoutView', () => {
         ).toBeEnabled()
       )
       expect(screen.queryByRole('button', { name: CANCEL })).toBeNull()
+    })
+
+    it.for([
+      'timed_out',
+      'reconciliation_needed',
+      'superseded',
+      'missing'
+    ] as const)(
+      'ends the cancellation wait when the exact status is %s',
+      async (phase) => {
+        const fake = await renderDeclinedPlanChange(true, {
+          cancelOperation: { status: 'cancel_requested' }
+        })
+        fake.recover.mockResolvedValue({
+          status: 'ok',
+          value: phase === 'missing' ? undefined : unresolvedOperation(phase)
+        })
+
+        vi.useFakeTimers({ toFake: ['setTimeout'] })
+        try {
+          await userEvent
+            .setup({ advanceTimers: vi.advanceTimersByTime })
+            .click(screen.getByRole('button', { name: CANCEL }))
+          await vi.advanceTimersByTimeAsync(1500)
+          expect(
+            screen.queryByRole('button', { name: 'Canceling…' })
+          ).not.toBeInTheDocument()
+          const reads = fake.recover.mock.calls.length
+          await vi.advanceTimersByTimeAsync(45000)
+          expect(fake.recover).toHaveBeenCalledTimes(reads)
+        } finally {
+          vi.useRealTimers()
+        }
+      }
+    )
+
+    it('keeps Confirm locked after rechecking a parked cancellation that has not settled', async () => {
+      const fake = await renderDeclinedPlanChange(true, {
+        cancelOperation: { status: 'cancel_requested' }
+      })
+      fake.recover.mockResolvedValueOnce({
+        status: 'ok',
+        value: unresolvedOperation('superseded')
+      })
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+        await user.click(screen.getByRole('button', { name: CANCEL }))
+        await vi.advanceTimersByTimeAsync(1_500)
+        const parked = serverPhasePendingOperation('awaiting_payment_method')
+        fake.publishOperation(parked)
+        fake.recover.mockResolvedValueOnce({ status: 'ok', value: parked })
+        await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+        expect(
+          screen.getByRole('button', { name: 'Confirm upgrade' })
+        ).toBeDisabled()
+        expect(fake.subscribe).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it.for([
@@ -1271,30 +1537,30 @@ describe('CheckoutView', () => {
     )
   })
 
-  it('keeps Confirm closed on the stale quote when its refresh fails', async () => {
-    const fake = await renderCheckout(CHECKOUT_PATH, {
-      preview: { status: 'ok', value: upgradeQuote() }
-    })
-    fake.subscribe.mockResolvedValueOnce({
-      status: 'error',
-      code: 'QUOTE_STALE'
-    })
-    fake.previewSubscribe.mockResolvedValueOnce({
-      status: 'error',
-      code: 'REQUEST_FAILED'
-    })
+  it.for(['QUOTE_STALE', 'REACTIVATION_CONFIRMATION_REQUIRED'] as const)(
+    'keeps Confirm closed when refreshing a rejected quote fails ($0)',
+    async (code) => {
+      const fake = await renderCheckout(CHECKOUT_PATH, {
+        preview: { status: 'ok', value: upgradeQuote() }
+      })
+      fake.subscribe.mockResolvedValueOnce({ status: 'error', code })
+      fake.previewSubscribe.mockResolvedValueOnce({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Confirm upgrade' })
-    )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Confirm upgrade' })
+      )
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Your quote expired and couldn't be refreshed. Choose your plan again."
-    )
-    expect(
-      screen.getByRole('button', { name: 'Confirm upgrade' })
-    ).toBeDisabled()
-  })
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "Your quote expired and couldn't be refreshed. Choose your plan again."
+      )
+      expect(
+        screen.getByRole('button', { name: 'Confirm upgrade' })
+      ).toBeDisabled()
+    }
+  )
 
   it('tells the customer when the subscribe itself was refused and keeps the form', async () => {
     await renderCheckout(CHECKOUT_PATH, {

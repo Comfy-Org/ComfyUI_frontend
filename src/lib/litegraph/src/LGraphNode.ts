@@ -20,7 +20,7 @@ import type {
 import type { LGraphNodeConstructor } from '@/lib/litegraph/src/types/nodeConstructor'
 import { NODE_CREATION_GRAPH_FACTORY, nodeDefinition } from './nodeConstruction'
 import type { NodeConstructionCapability } from './nodeConstruction'
-import { toValue } from 'vue'
+import { shallowReactive, toValue } from 'vue'
 
 import {
   createNodeShellState,
@@ -764,7 +764,7 @@ export class LGraphNode
       this
     )
   }
-  title_buttons: LGraphButton[] = []
+  title_buttons: LGraphButton[] = shallowReactive([])
   onOutputRemoved?(this: LGraphNode, slot: number): void
   onInputRemoved?(this: LGraphNode, slot: number, input: INodeInputSlot): void
   /**
@@ -1161,13 +1161,8 @@ export class LGraphNode
     e: CanvasPointerEvent
   ): void
   onGetPropertyInfo?(this: LGraphNode, property: string): INodePropertyInfo
-  onNodeOutputAdd?(this: LGraphNode, value: unknown): void
   onNodeInputAdd?(this: LGraphNode, value: unknown): void
   onMenuNodeInputs?(
-    this: LGraphNode,
-    entries: (IContextMenuValue<INodeSlotContextItem> | null)[]
-  ): (IContextMenuValue<INodeSlotContextItem> | null)[]
-  onMenuNodeOutputs?(
     this: LGraphNode,
     entries: (IContextMenuValue<INodeSlotContextItem> | null)[]
   ): (IContextMenuValue<INodeSlotContextItem> | null)[]
@@ -2473,6 +2468,10 @@ export class LGraphNode
     return widget
   }
 
+  /**
+   * Adds an icon button to the node header. Vue nodes render only buttons
+   * with an `iconClass`; pass `label` to name the button for screen readers.
+   */
   addTitleButton(options: LGraphButtonOptions): LGraphButton {
     const button = new LGraphButton(options)
     this.title_buttons.push(button)

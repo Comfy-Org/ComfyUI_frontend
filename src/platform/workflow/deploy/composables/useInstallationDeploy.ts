@@ -135,7 +135,7 @@ export function useInstallationDeploy() {
     stopUploading()
   }
 
-  async function deploy() {
+  async function deploy(correlationId?: string) {
     const workflow = captureOpenWorkflow()
     state.value = { status: 'uploading' }
     const credential = await signedInCredential()
@@ -147,7 +147,11 @@ export function useInstallationDeploy() {
     if (!bundle.ok) return fail(bundle)
     state.value = {
       status: 'ready',
-      url: tagPlatformUrl(bundle.url, 'deploy-installation-button')
+      url: tagPlatformUrl(
+        bundle.url,
+        'deploy-installation-button',
+        correlationId
+      )
     }
   }
 

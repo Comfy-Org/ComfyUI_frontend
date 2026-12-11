@@ -91,8 +91,8 @@
     "name": "Habilitar opciones de modo de desarrollo (guardar API, etc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Desactivar el redondeo predeterminado del widget de valores flotantes (obsoleto).",
-    "tooltip": "(requiere recargar la página) Obsoleto y activado de forma predeterminada. Al desactivarlo, los valores flotantes editados se redondean a las posiciones decimales del paso del widget. El redondeo declarado por el nodo siempre se aplica."
+    "name": "Desactivar el redondeo predeterminado de los widgets de números de coma flotante (obsoleto)",
+    "tooltip": "Obsoleto: ya no tiene ningún efecto. Los widgets de números de coma flotante toman sus decimales y redondeo del nodo."
   },
   "Comfy_DisableSliders": {
     "name": "Desactivar los deslizadores del widget del nodo"
@@ -126,8 +126,8 @@
     "tooltip": "Método de vista previa en vivo durante la generación de imágenes. \"default\" utiliza la configuración CLI del servidor."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Decimales de redondeo del widget de coma flotante [0 = automático].",
-    "tooltip": "(requiere recargar la página)"
+    "name": "Anulación de decimales de los widgets de números de coma flotante (obsoleto)",
+    "tooltip": "Obsoleto: ya no tiene ningún efecto. Los widgets de números de coma flotante toman sus decimales y redondeo del nodo."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Velocidad de auto-desplazamiento",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Relleno del elemento del explorador de árboles"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Ocultar ceros finales en los widgets de números de coma flotante",
+    "tooltip": "Muestra 1.50 como 1.5 y 2.00 como 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Diseño de barra de pestañas",
     "options": {
@@ -456,6 +460,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Validar flujos de trabajo"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Ordenación sin distinción entre mayúsculas y minúsculas",
+    "tooltip": "Solo Nodos 2.0. Ordena alfabéticamente las listas de archivos, como los modelos, sin distinguir entre mayúsculas y minúsculas, incluido para el control posterior a la generación. Las listas que el servidor envía en un orden deliberado lo conservan."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Diseño moderno de nodos (Nodos 2.0)",
     "tooltip": "Moderno: Renderizado basado en DOM con interactividad mejorada, funciones nativas del navegador y diseño visual actualizado. Clásico: Renderizado tradicional en lienzo."
@@ -463,6 +471,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "Ocultar las extensiones .safetensors y .sft",
     "tooltip": "Solo para Nodes 2.0. Oculta estas extensiones en los widgets de modelo cerrados. Las demás extensiones permanecen visibles; las opciones de los menús desplegables y los valores guardados conservan los nombres de archivo completos."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Mostrar la ruta contenedora de los valores anidados",
+    "options": {
+      "Always": "Siempre",
+      "Never": "Nunca",
+      "When Locked": "Cuando está bloqueado"
+    },
+    "tooltip": "Solo Nodos 2.0. Muestra la ruta de la carpeta antes del nombre de archivo en los widgets de modelo cerrados. \"Cuando está bloqueado\" la muestra solo mientras el widget está bloqueado en una carpeta. Mientras está bloqueado, los valores dentro de la carpeta bloqueada muestran la ruta relativa a ella; los demás valores muestran la ruta completa."
   },
   "Comfy_WidgetControlMode": {
     "name": "Modo de control del widget",
@@ -488,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Mostrar confirmación al eliminar flujos de trabajo"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Grafo cargado cuando no hay ningún flujo de trabajo abierto",
+    "options": {
+      "Default": "Predeterminado",
+      "Empty": "Vacío",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Restaurar valores de widget por nombre"
