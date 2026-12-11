@@ -355,8 +355,13 @@ function installCloudAuthGuards(router: Router): void {
       const isInteractiveAccountRoute =
         WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name)) &&
         to.query.switchAccount === 'true'
+      const isPendingAccountChoice =
+        to.name === 'cloud-workspace-account' &&
+        needsWorkspaceAccountChoice() &&
+        !hasPendingInteractiveSignIn()
       if (
         isInteractiveAccountRoute ||
+        isPendingAccountChoice ||
         STATIC_PUBLIC_ROUTE_NAMES.has(String(to.name))
       )
         return

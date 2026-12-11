@@ -3333,6 +3333,28 @@ describe('booting the cloud identity from the session', () => {
       }
     )
 
+    it('keeps Workspace account choice available after the SSO deadline while Firebase initializes', async ({
+      router
+    }) => {
+      await install('network', { sso_enabled: true })
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(
+        workspaceSsoReturnTo(destination, 'user-b@example.com')
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
+      expect(router.currentRoute.value.query.previousFullPath).toBe(
+        encodeURIComponent(destination)
+      )
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
     it('opens the Workspace SSO destination while Firebase is still initializing', async ({
       router
     }) => {
