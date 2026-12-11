@@ -37,7 +37,7 @@
         data-testid="sidebar-top-group"
         :class="groupClasses"
       >
-        <ComfyMenuButton />
+        <ComfyMenuButton v-if="!hideMenuButton" />
         <SidebarExtensionTabButton
           v-for="tab in tabs"
           :key="tab.id"
@@ -121,11 +121,13 @@ import SidebarTemplatesButton from './SidebarTemplatesButton.vue'
 const {
   visibleTabIds,
   forceConnected = false,
-  hideWorkspaceToggles = false
+  hideWorkspaceToggles = false,
+  hideMenuButton = false
 } = defineProps<{
   visibleTabIds?: string[]
   forceConnected?: boolean
   hideWorkspaceToggles?: boolean
+  hideMenuButton?: boolean
 }>()
 
 const NightlySurveyController =

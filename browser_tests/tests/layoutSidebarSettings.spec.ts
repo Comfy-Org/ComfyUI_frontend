@@ -92,6 +92,46 @@ test.describe('Layout & sidebar settings', { tag: ['@settings'] }, () => {
     })
   })
 
+  test.describe('Comfy menu placement', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.Sidebar.Size': 'small',
+        'Comfy.Sidebar.Location': 'left',
+        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
+      }
+    })
+
+    test('sits in the top-left corner above a connected sidebar', async ({
+      comfyPage
+    }) => {
+      await comfyPage.settings.setSetting('Comfy.Sidebar.Style', 'connected')
+      const topbar = comfyPage.page.getByTestId('topbar-workflow-tabs')
+      const menuButton = topbar.getByTestId('comfy-menu-button')
+      await expect(menuButton).toBeVisible()
+      await expect(
+        comfyPage.menu.sideToolbar.getByTestId('comfy-menu-button')
+      ).toHaveCount(0)
+
+      const corner = await topbar
+        .getByTestId('topbar-comfy-menu-corner')
+        .boundingBox()
+      const sidebar = await comfyPage.menu.sideToolbar.boundingBox()
+      expect(corner?.x).toBe(0)
+      expect(corner?.y).toBe(0)
+      expect(corner?.width).toBe(sidebar?.width)
+    })
+
+    test('stays at the top of a floating sidebar', async ({ comfyPage }) => {
+      await comfyPage.settings.setSetting('Comfy.Sidebar.Style', 'floating')
+      await expect(
+        comfyPage.menu.sideToolbar.getByTestId('comfy-menu-button')
+      ).toBeVisible()
+      await expect(
+        comfyPage.page.getByTestId('topbar-comfy-menu-corner')
+      ).toHaveCount(0)
+    })
+  })
+
   test.describe('Comfy.TreeExplorer.ItemPadding', () => {
     test.describe('legacy node library', () => {
       test.use({ initialSettings: { 'Comfy.NodeLibrary.NewDesign': false } })
