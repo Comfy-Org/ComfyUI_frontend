@@ -206,7 +206,7 @@ export class CanvasHelper {
   }
 
   async moveMouseToEmptyArea(): Promise<void> {
-    await this.page.mouse.move(10, 10)
+    await this.page.mouse.move(-1, -1)
   }
 
   async isReadOnly(): Promise<boolean> {

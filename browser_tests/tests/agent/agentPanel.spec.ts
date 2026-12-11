@@ -291,7 +291,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     getAgentSocket,
     postedMessages
   }) => {
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await agentPanel.open()
 
     await test.step('Receive a reply with an image and a video', async () => {
@@ -385,7 +385,7 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
       'says a generated video could not be loaded',
       { tag: '@screenshot' },
       async ({ agentPanel, comfyPage, getAgentSocket, postedMessages }) => {
-        await comfyPage.page.mouse.move(0, 0)
+        await comfyPage.page.mouse.move(-1, -1)
         await agentPanel.open()
 
         await agentPanel.sendMessage('Generate a short video')

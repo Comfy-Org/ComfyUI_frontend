@@ -192,7 +192,7 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
       .getByRole('button', {
         name: enMessages.agent.removeAsset.replace('{name}', 'renamed.mp4')
       })
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await expect(removeButton).toHaveCSS('opacity', '0')
     await agentPanel.attachmentChip('renamed.mp4').hover()
     await expect(removeButton).toHaveCSS('opacity', '1')
