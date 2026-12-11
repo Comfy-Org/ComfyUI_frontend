@@ -41,6 +41,7 @@
       by="key"
       :disabled
       ignore-filter
+      loop
       selection-behavior="replace"
       :reset-search-term-on-select="false"
       @update:model-value="selectOption"
