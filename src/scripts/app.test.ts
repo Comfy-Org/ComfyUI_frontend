@@ -4148,6 +4148,43 @@ describe('ComfyApp', () => {
         expect(useToast().toasts).toEqual([failedToQueueToast()])
       })
 
+      it.for([
+        { errorsTab: true, reportedIn: 'the errors overlay' },
+        { errorsTab: false, reportedIn: 'the rejection' }
+      ])(
+        'resolves the Run image attempt once when the failure is reported in $reportedIn',
+        async ({ errorsTab }) => {
+          const graph = new LGraph()
+          const save = new LGraphNode('SaveImage')
+          save.comfyClass = 'SaveImage'
+          graph.add(save)
+          addPresetText(graph, new Error('missing preset'))
+          queueThrough(graph)
+          const settings = useSettingStore().settingValues
+          settings['Comfy.RightSidePanel.ShowErrorsTab'] = errorsTab
+          settings['Comfy.VueNodes.Enabled'] = true
+          const trackRunImageOutput = vi.fn()
+          const registry = new TelemetryRegistry()
+          registry.registerProvider({ trackRunImageOutput })
+          setTelemetryRegistry(registry)
+          onTestFinished(() => setTelemetryRegistry(null))
+
+          await app
+            .queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+            .catch(() => undefined)
+
+          expect(
+            trackRunImageOutput.mock.calls.map(([event]) => event)
+          ).toEqual([
+            expect.objectContaining({ phase: 'started' }),
+            expect.objectContaining({
+              phase: 'resolved',
+              outcome: 'submission_failed'
+            })
+          ])
+        }
+      )
+
       it('does not open the errors overlay over a workflow the user switched to during the build', async () => {
         const graph = new LGraph()
         const thrown = new Error('late failure')
