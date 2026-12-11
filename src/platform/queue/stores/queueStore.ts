@@ -1,9 +1,16 @@
 import { defineStore } from 'pinia'
 import { isEqual, sortBy } from 'es-toolkit'
 import { computed, ref, shallowRef, toValue } from 'vue'
+import {
+  awaitWithAbort,
+  createTimeoutSignal
+} from '@comfyorg/api-client/abortSignal'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
+import { isCloud } from '@/platform/distribution/types'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
@@ -69,7 +76,7 @@ export const useQueueStore = defineStore('queue', () => {
     )
   }
   function logFetchFailure(label: string, error: unknown) {
-    if (!isAbortError(error)) {
+    if (!isAbortError(error) && !(error instanceof JobsAuthSuppressedError)) {
       console.error(label, error)
     }
   }
@@ -185,19 +192,33 @@ export const useQueueStore = defineStore('queue', () => {
       }
     }
   }
+  function trackQueueClear(response: Promise<boolean>) {
+    const confirmation = awaitWithAbort(response, createTimeoutSignal(5_000))
+    runImageOutput.reconcileQueueClear(confirmation, async (jobId) => {
+      const signal = createTimeoutSignal(5_000)
+      const status = await awaitWithAbort(
+        api.getJobStatus(jobId, signal),
+        signal
+      )
+      if (status === 'cancelled') return status
+      if (status === undefined || (!isCloud && status === 'not_found'))
+        return 'unknown'
+    })
+  }
+
   const clear = async (
     targets: ('queue' | 'history')[] = ['queue', 'history']
   ) => {
     const pendingJobIds = pendingTasks.value.map((task) => task.jobId)
     const results = await Promise.all(
-      targets.map(async (type) => ({
-        type,
-        cleared: await api.clearItems(type)
-      }))
+      targets.map(async (type) => {
+        const response = Promise.resolve().then(() => api.clearItems(type))
+        if (type === 'queue') trackQueueClear(response)
+        return { type, cleared: await response }
+      })
     )
-    if (results.some(({ type, cleared }) => type === 'queue' && cleared)) {
+    if (results.some(({ type, cleared }) => type === 'queue' && cleared))
       useExecutionStore().clearInitializationByJobIds(pendingJobIds)
-    }
     const failed = results.filter(({ cleared }) => !cleared)
     if (failed.length) {
       reportError('Failed to clear job lists', {
@@ -209,6 +230,19 @@ export const useQueueStore = defineStore('queue', () => {
     if (results.some(({ cleared }) => cleared)) await update()
     return failed.length === 0
   }
+  async function cancelJob(jobId: string) {
+    const result = await api.cancelJob(jobId)
+    if (result?.cancelled) runImageOutput.observeFailure(jobId, 'cancelled')
+    return result
+  }
+
+  async function cancelJobs(jobIds: string[]) {
+    const result = await api.cancelJobs(jobIds)
+    for (const jobId of result?.cancelled ?? []) {
+      runImageOutput.observeFailure(jobId, 'cancelled')
+    }
+  }
+
   const deleteTask = async (task: TaskItemImpl) => {
     await api.deleteItem(task.apiTaskType, task.jobId)
     await update()
@@ -229,6 +263,8 @@ export const useQueueStore = defineStore('queue', () => {
     update,
     updateFresh,
     clear,
+    cancelJob,
+    cancelJobs,
     delete: deleteTask
   }
 })

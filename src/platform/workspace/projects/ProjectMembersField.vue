@@ -11,9 +11,12 @@
         class="min-w-0 flex-1"
         :anchor-class="
           cn(
-            'h-auto min-h-10 flex-wrap gap-1 [&_input]:min-w-16 [&_input]:text-sm',
-            pendingMembers.length > 0 && 'pl-8 [&_input]:pl-0'
+            'h-auto min-h-10 flex-wrap gap-1',
+            pendingMembers.length > 0 && 'pl-9'
           )
+        "
+        :input-class="
+          cn('text-sm', pendingMembers.length > 0 && 'min-w-16 pl-0')
         "
         size="lg"
         :placeholder="
@@ -126,11 +129,10 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ProjectMemberInput } from '@comfyorg/ingest-types'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'

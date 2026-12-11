@@ -38,15 +38,6 @@ function resolveFlag<T>(
   return remoteConfigValue ?? api.getServerFeature(flagKey, defaultValue)
 }
 
-/**
- * A flag that enables a payment flow: same channels as `resolveFlag`, but only
- * a literal `true` counts. A malformed wire value (`'true'`, `1`) or a failed
- * lookup resolves to false rather than switching a charge onto a new transport.
- *
- * Needs no auth gate: the server returns a concrete `false` for these keys to
- * an unauthenticated caller, so the anonymous window resolves to the legacy
- * rail and cannot enable a flow before authenticated config confirms it.
- */
 function resolveStrictBooleanFlag(
   flagKey: string,
   remoteConfigValue: unknown
@@ -130,6 +121,12 @@ export function useFeatureFlags() {
     )
 
   const flags = reactive({
+    get workflowRunImageOutputEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.WORKFLOW_RUN_IMAGE_OUTPUT_ENABLED,
+        remoteConfig().workflow_run_image_output_enabled
+      )
+    },
     get supportsPreviewMetadata() {
       return api.getServerFeature(ServerFeatureFlag.SUPPORTS_PREVIEW_METADATA)
     },
