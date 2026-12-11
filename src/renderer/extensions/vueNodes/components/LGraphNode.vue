@@ -95,9 +95,8 @@
             !isRerouteNode && !compactHeader && 'min-w-(--min-node-width)',
             shapeClass,
             hasAnyError && 'ring-4',
-            (errorSeverity === 'missing' || errorSeverity === 'warning') &&
-              'ring-warning',
-            errorSeverity === 'error' && 'ring-destructive',
+            errorTone === 'warning' && 'ring-warning',
+            errorTone === 'destructive' && 'ring-destructive',
             bypassed && bypassOverlayClass,
             muted && mutedOverlayClass,
             isDraggingOver && 'bg-primary/10 ring-4 ring-primary'
@@ -334,6 +333,7 @@ import {
   nonWidgetedInputs
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import { getNodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
+import { getErrorSeverityTone } from '@/utils/errorSeverityTone'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { useApp } from '@/scripts/appInstance'
@@ -407,6 +407,8 @@ const { executing, progress } = useNodeExecutionState(nodeLocatorId)
 const errorSeverity = computed(() =>
   getNodeErrorSeverity(nodeData, canvasStore.rootGraphId, lgraphNode.value)
 )
+
+const errorTone = computed(() => getErrorSeverityTone(errorSeverity.value))
 
 const hasAnyError = computed(() => errorSeverity.value !== 'none')
 
