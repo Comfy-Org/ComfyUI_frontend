@@ -275,23 +275,40 @@ describe('PM-2809 subgraph interior identity', () => {
     expect(steps(subgraph, 12)).toBe(20)
   })
 
-  it('pairs a re-numbered interior by position among the interiors without an id match', () => {
-    const { subgraph, apply } = followerSession(
-      [
-        { id: 11, type: SAMPLER },
-        { id: 10, type: 'CLIPLoader' }
-      ],
-      [
+  it.for([
+    {
+      name: 'a retained compatible id',
+      liveInteriors: [
         { id: 10, type: 'CLIPLoader' },
         { id: 12, type: SAMPLER }
-      ]
-    )
+      ],
+      clipId: 10
+    },
+    {
+      name: 'an incompatible occupant of the old id',
+      liveInteriors: [
+        { id: 12, type: SAMPLER },
+        { id: 11, type: 'CLIPLoader' }
+      ],
+      clipId: 11
+    }
+  ] as const)(
+    'pairs a re-numbered interior by remaining position with $name',
+    ({ liveInteriors, clipId }) => {
+      const { subgraph, apply } = followerSession(
+        [
+          { id: 11, type: SAMPLER },
+          { id: 10, type: 'CLIPLoader' }
+        ],
+        liveInteriors
+      )
 
-    apply(setSteps(11, 7))
+      apply(setSteps(11, 7))
 
-    expect(steps(subgraph, 12)).toBe(7)
-    expect(liveInterior(subgraph, 10)).toEqual({
-      clip_name: 'clip.safetensors'
-    })
-  })
+      expect(steps(subgraph, 12)).toBe(7)
+      expect(liveInterior(subgraph, clipId)).toEqual({
+        clip_name: 'clip.safetensors'
+      })
+    }
+  )
 })
