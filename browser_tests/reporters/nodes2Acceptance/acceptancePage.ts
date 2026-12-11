@@ -400,39 +400,65 @@ const causeLinks = (causes: string[]) =>
 const notPassing = (item: Item) =>
   item.outcome === 'FAIL' || item.outcome === 'NO RESULT'
 
+const ISSUE_CELLS = {
+  FAIL: '<td class="fail">FAIL</td>',
+  PASS: '<td class="pass">PASS</td>',
+  SKIP: '<td class="skip">SKIP</td>',
+  NONE: '<td>—</td>'
+} as const
+
+function issueOutcome(
+  issue: CompatibilityIssue,
+  citing: Item[],
+  broken: Item[]
+): keyof typeof ISSUE_CELLS {
+  if (issue.punted) return 'SKIP'
+  if (citing.length === 0) return 'NONE'
+  return broken.length ? 'FAIL' : 'PASS'
+}
+
+function namesOf(items: Item[]) {
+  const names = items.map((item) => `${item.group} · ${item.text}`)
+  return names.length > 8
+    ? `${names.slice(0, 8).join('; ')}; and ${names.length - 8} more`
+    : names.join('; ')
+}
+
+function issueEffect(issue: CompatibilityIssue, citing: Item[]) {
+  if (issue.punted) {
+    const unmet = citing.filter((item) => item.outcome !== 'PASS')
+    return unmet.length
+      ? `${issue.punted}. ${unmet.length} of the ${citing.length} custom node tests that depend on it do not pass: ${namesOf(unmet)}.`
+      : `${issue.punted}.`
+  }
+  const broken = citing.filter(notPassing)
+  if (broken.length)
+    return `Breaks ${broken.length} of the ${citing.length} custom node tests that depend on it: ${namesOf(broken)}.`
+  return citing.length
+    ? `All ${citing.length} custom node tests that depend on it pass.`
+    : 'No custom node test depends on it yet.'
+}
+
+const isBreaking = (issue: CompatibilityIssue, items: Item[]) =>
+  !issue.punted &&
+  items.some(
+    (item) =>
+      item.category === PACKS &&
+      item.causes.includes(issue.code) &&
+      notPassing(item)
+  )
+
 function issueRow(issue: CompatibilityIssue, items: Item[]) {
   const citing = items.filter(
     (item) => item.category === PACKS && item.causes.includes(issue.code)
   )
-  const broken = citing.filter(notPassing)
-  const outcome = citing.length === 0 ? '—' : broken.length ? 'FAIL' : 'PASS'
-  const cell =
-    outcome === 'FAIL'
-      ? '<td class="fail">FAIL</td>'
-      : outcome === 'PASS'
-        ? '<td class="pass">PASS</td>'
-        : '<td>—</td>'
-  const names = broken.map((item) => `${item.group} · ${item.text}`)
-  const shown =
-    names.length > 8
-      ? `${names.slice(0, 8).join('; ')}; and ${names.length - 8} more`
-      : names.join('; ')
-  const breaks = broken.length
-    ? `Breaks ${broken.length} of the ${citing.length} custom node tests that depend on it: ${shown}.`
-    : citing.length
-      ? `All ${citing.length} custom node tests that depend on it pass.`
-      : 'No custom node test depends on it yet.'
-  return `<tr id="${escapeHtml(issue.code)}" class="${broken.length ? 'failing' : ''}"><td><b>${escapeHtml(issue.code)}</b> ${escapeHtml(issue.title)}</td>${cell}<td>${escapeHtml(issue.detail)}<br><small>${escapeHtml(breaks)}</small></td><td>${ticketLinks(issue.ticket)}</td></tr>`
+  const outcome = issueOutcome(issue, citing, citing.filter(notPassing))
+  return `<tr id="${escapeHtml(issue.code)}" class="${outcome === 'FAIL' ? 'failing' : ''}"><td><b>${escapeHtml(issue.code)}</b> ${escapeHtml(issue.title)}</td>${ISSUE_CELLS[outcome]}<td>${escapeHtml(issue.detail)}<br><small>${escapeHtml(issueEffect(issue, citing))}</small></td><td>${ticketLinks(issue.ticket)}</td></tr>`
 }
 
 function issuesHtml(items: Item[]) {
   const failing = COMPATIBILITY_ISSUES.filter((issue) =>
-    items.some(
-      (item) =>
-        item.category === PACKS &&
-        item.causes.includes(issue.code) &&
-        notPassing(item)
-    )
+    isBreaking(issue, items)
   ).length
   return `<h2>Nodes 2.0 features that custom nodes rely on: ${failing} of ${COMPATIBILITY_ISSUES.length} breaking custom nodes</h2>
 <p>Each is a Litegraph behavior Nodes 2.0 does not provide yet. The custom node rows below cite the code of the cause where it is known. A feature passes once every custom node test that depends on it passes; its failures are counted once, in those custom node rows.</p>

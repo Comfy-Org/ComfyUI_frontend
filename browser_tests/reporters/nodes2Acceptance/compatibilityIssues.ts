@@ -3,6 +3,7 @@ export interface CompatibilityIssue {
   title: string
   detail: string
   ticket?: string
+  punted?: string
 }
 
 /** Litegraph behaviors custom nodes depend on that Nodes 2.0 does not provide yet, each with a code the acceptance results cite. */
@@ -11,8 +12,10 @@ export const COMPATIBILITY_ISSUES: CompatibilityIssue[] = [
     code: 'NC-01',
     title: 'Node draw hooks are not called',
     detail:
-      "Nodes 2.0 never calls onDrawForeground or onDrawBackground, so anything a pack draws on its node is missing, and so is anything it sets up while drawing: click areas, popups, applied run output. App won't fix; fixed in the packs (Ben, 11 Dec).",
-    ticket: 'FRONT-4441'
+      'Nodes 2.0 never calls onDrawForeground or onDrawBackground, so anything a pack draws on its node is missing, and so is anything it sets up while drawing: click areas, popups, applied run output.',
+    ticket: 'FRONT-4441',
+    punted:
+      "WON'T FIX in the app (Ben, 11 Dec); the custom nodes are fixed in their packs"
   },
   {
     code: 'NC-02',
@@ -59,8 +62,10 @@ export const COMPATIBILITY_ISSUES: CompatibilityIssue[] = [
     code: 'NC-08',
     title: 'widget.last_y is not the widget’s row position',
     detail:
-      "Core widgets leave last_y undefined and pack canvas widgets get their own canvas top, so packs that place previews, overlays or hit tests from another widget’s row get 0 or nothing. App won't fix; fixed in the packs (Ben, 11 Dec).",
-    ticket: 'FRONT-4471'
+      'Core widgets leave last_y undefined and pack canvas widgets get their own canvas top, so packs that place previews, overlays or hit tests from another widget’s row get 0 or nothing.',
+    ticket: 'FRONT-4471',
+    punted:
+      "WON'T FIX in the app (Ben, 11 Dec); the custom nodes are fixed in their packs"
   },
   {
     code: 'NC-09',
