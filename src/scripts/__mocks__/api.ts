@@ -68,6 +68,7 @@ const actions = vi.mockObject<
     | 'deleteItem'
     | 'cancelJob'
     | 'getJobDetail'
+    | 'getJobStatus'
     | 'getJobAssets'
     | 'getModels'
     | 'getModelFolders'
@@ -128,6 +129,7 @@ const actions = vi.mockObject<
     deleteItem: async () => true,
     async cancelJob() {},
     getJobDetail: async () => undefined,
+    getJobStatus: async () => undefined,
     async getJobAssets() {
       assert.fail('Configure api.getJobAssets for this test')
     },

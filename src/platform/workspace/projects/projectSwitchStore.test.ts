@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { union } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,6 +29,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true
 }))
@@ -933,5 +935,107 @@ describe('useProjectSwitchStore', () => {
     expect(await projectSwitch.switchTo('proj-default')).toBe(false)
 
     expect(showUnsavedWorkDialog).not.toHaveBeenCalled()
+  })
+
+  it('tracks projects:project_switched as failed when saving unsaved work fails', async () => {
+    scenario.state.modified.add('workflows/b.json')
+    scenario.showTabs()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(
+      new Error('disk full')
+    )
+    const projectSwitch = await loadedSwitch()
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(false)
+
+    expect(
+      vi
+        .mocked(useTelemetry()!.trackProjectsEvent)
+        .mock.calls.map(([event]) => event)
+    ).toEqual([
+      {
+        name: 'projects:unsaved_dialog_resolved',
+        properties: {
+          choice: 'save_and_switch',
+          unsaved_count_bucket: '1'
+        }
+      },
+      {
+        name: 'projects:project_switched',
+        properties: {
+          to_default: false,
+          from_default: true,
+          had_unsaved: true,
+          outcome: 'failed'
+        }
+      }
+    ])
+  })
+
+  it('tracks projects:project_switched as stayed when the user closes the unsaved-work dialog', async () => {
+    scenario.state.modified.add('workflows/b.json')
+    scenario.showTabs()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(null)
+    const projectSwitch = await loadedSwitch()
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(false)
+
+    expect(
+      vi
+        .mocked(useTelemetry()!.trackProjectsEvent)
+        .mock.calls.map(([event]) => event)
+    ).toEqual([
+      {
+        name: 'projects:unsaved_dialog_resolved',
+        properties: {
+          choice: 'stay',
+          unsaved_count_bucket: '1'
+        }
+      },
+      {
+        name: 'projects:project_switched',
+        properties: {
+          to_default: false,
+          from_default: true,
+          had_unsaved: true,
+          outcome: 'stayed'
+        }
+      }
+    ])
+  })
+
+  it('tracks projects:project_switched as stayed when the user cancels the filename prompt during save', async () => {
+    scenario.state.open.push('workflows/Unsaved Workflow.json')
+    scenario.state.blankFiles.add('workflows/Unsaved Workflow.json')
+    scenario.state.modified.add('workflows/Unsaved Workflow.json')
+    scenario.showTabs()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(false)
+    const projectSwitch = await loadedSwitch()
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(false)
+
+    expect(
+      vi
+        .mocked(useTelemetry()!.trackProjectsEvent)
+        .mock.calls.map(([event]) => event)
+    ).toEqual([
+      {
+        name: 'projects:unsaved_dialog_resolved',
+        properties: {
+          choice: 'save_and_switch',
+          unsaved_count_bucket: '1'
+        }
+      },
+      {
+        name: 'projects:project_switched',
+        properties: {
+          to_default: false,
+          from_default: true,
+          had_unsaved: true,
+          outcome: 'stayed'
+        }
+      }
+    ])
   })
 })
