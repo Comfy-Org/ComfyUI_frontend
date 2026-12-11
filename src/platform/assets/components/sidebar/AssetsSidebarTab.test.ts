@@ -1121,6 +1121,40 @@ describe('AssetsSidebarTab project assets', () => {
     expect(await screen.findByText('teammate-output.png')).toBeVisible()
   })
 
+  it.for([
+    ['shows', true],
+    ['hides', false]
+  ] as const)(
+    '%s Delete for a job-history output whose can_delete is %s',
+    async ([, canDelete]) => {
+      vi.mocked(projectsApi.list).mockResolvedValueOnce(
+        listProjectsByRole.editor
+      )
+      const projectsStore = useProjectsStore()
+      await projectsStore.load()
+      projectsStore.select('proj-studio')
+      useAssetsStore().outputAssets.items = [
+        {
+          ...folderAsset,
+          user_metadata: { ...folderAsset.user_metadata, can_delete: canDelete }
+        }
+      ]
+      renderTab()
+
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.copyJobId'
+      })
+      expect(
+        screen.queryByRole('menuitem', {
+          name: 'mediaAsset.actions.delete'
+        }) !== null
+      ).toBe(canDelete)
+    }
+  )
+
   it('hides the Delete context menu item reactively when can_modify refreshes to false while the menu is open', async () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
     const projectsStore = useProjectsStore()
