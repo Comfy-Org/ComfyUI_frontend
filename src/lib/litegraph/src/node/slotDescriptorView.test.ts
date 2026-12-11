@@ -194,4 +194,17 @@ describe('slot identity', () => {
     expect(node.inputs[0]).toBe(input)
     expect(Object.isExtensible(node.inputs)).toBe(true)
   })
+
+  it('returns the adapter an indexed accessor yields', () => {
+    const node = new LGraphNode('Node')
+    const retained = node.addInput('input', 'INT')
+
+    Object.defineProperty(node.inputs, '0', {
+      configurable: true,
+      get: () => retained
+    })
+
+    expect(node.inputs[0]).toBe(retained)
+    expect(node.inputs.indexOf(retained)).toBe(0)
+  })
 })

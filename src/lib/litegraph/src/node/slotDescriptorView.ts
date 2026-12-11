@@ -47,7 +47,7 @@ function createSlotView(
   assignedViews?: WeakMap<INodeInputSlot, INodeInputSlot>
 ): SlotDescriptor[] {
   function adapter(value: unknown): unknown {
-    if (!isSlot(value)) return value
+    if (!isSlot(value) || value instanceof Slot) return value
     return slotAdapters.get(toRaw(value)) ?? new Slot(value, node, value)
   }
 
