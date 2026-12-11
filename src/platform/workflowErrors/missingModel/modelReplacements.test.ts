@@ -243,6 +243,20 @@ describe('resolveModelOption resolution', () => {
       expected: { status: 'missing' }
     },
     {
+      case: 'no quantization variant whose folder differs only by letter case',
+      mode: 'Alternative quantization',
+      missing: 'sub/flux1-dev-fp8.safetensors',
+      options: ['SUB/flux1-dev-bf16.safetensors'],
+      expected: { status: 'missing' }
+    },
+    {
+      case: 'the quantization variant in the same folder',
+      mode: 'Alternative quantization',
+      missing: 'sub\\flux1-dev-fp8.safetensors',
+      options: ['sub/flux1-dev-bf16.safetensors'],
+      expected: { status: 'replaced', option: 'sub/flux1-dev-bf16.safetensors' }
+    },
+    {
       case: 'nothing when only a vowel sign tells the models apart',
       mode: 'Alternative quantization',
       missing: 'मॉडल-v1-fp8.safetensors',
