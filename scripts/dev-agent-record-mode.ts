@@ -224,7 +224,11 @@ async function writeCatalog(fixture: string, dataDir: string): Promise<string> {
   return path
 }
 
-function recordEnv(options: Options, catalogPath: string, secret: string) {
+export function recordEnv(
+  options: Options,
+  catalogPath: string,
+  secret: string
+) {
   const env = { ...process.env }
   for (const key of [
     'AGENT_RUNNER_ENDPOINT',
