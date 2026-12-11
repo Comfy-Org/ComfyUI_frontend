@@ -1,4 +1,9 @@
-import type { BrowserContext, TestDetails, TestInfo } from '@playwright/test'
+import type {
+  BrowserContext,
+  Request,
+  TestDetails,
+  TestInfo
+} from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import { SessionTab } from '@e2e/fixtures/helpers/SessionTab'
@@ -72,11 +77,9 @@ async function installSessionRouting(
       await route.fulfill({ response, headers })
       return
     }
-    const refused = refusedComfyEgress(url, networkPolicy.origins)
-    if (refused) {
-      networkPolicy.unexpected.add(
-        `${refused} ${request.method()} ${url.origin}${url.pathname}`
-      )
+    const violation = networkPolicy.violation(request)
+    if (violation) {
+      networkPolicy.unexpected.add(violation)
       await route.abort('blockedbyclient')
       return
     }
@@ -133,7 +136,15 @@ export const crossOriginSessionFixture = base.extend<
   sessionEnv: parseCrossOriginSessionEnv(process.env),
   networkPolicy: async ({ sessionEnv }, use, testInfo) => {
     const unexpected = new Set<string>()
-    await use({ origins: allowedOrigins(sessionEnv), unexpected })
+    const origins = allowedOrigins(sessionEnv)
+    const violation = (request: Request) => {
+      const url = new URL(request.url())
+      const refused = refusedComfyEgress(url, origins)
+      return (
+        refused && `${refused} ${request.method()} ${url.origin}${url.pathname}`
+      )
+    }
+    await use({ origins, unexpected, violation })
     const blocked = [...unexpected]
     await testInfo.attach('blocked-egress.json', {
       body: JSON.stringify(blocked),

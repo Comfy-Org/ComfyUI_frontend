@@ -2,6 +2,7 @@ import type {
   APIRequestContext,
   BrowserContext,
   Page,
+  Request,
   Route
 } from '@playwright/test'
 import { expect, test as base } from '@playwright/test'
@@ -64,18 +65,10 @@ function guardApiRequests(
   }
 }
 
-function blockAndRecordExternal({ origins, unexpected }: NetworkPolicy) {
+function blockAndRecord({ unexpected, violation }: NetworkPolicy) {
   return (route: Route) => {
-    const request = route.request()
-    const url = new URL(request.url())
-    if (!origins.has(url.origin))
-      unexpected.add(
-        getLiveCloudDestinationViolation(
-          url,
-          origins,
-          request.isNavigationRequest()
-        ) ?? getBlockedRequestViolation(url, request.method())
-      )
+    const entry = violation(route.request())
+    if (entry) unexpected.add(entry)
     return route.abort('blockedbyclient')
   }
 }
@@ -93,7 +86,7 @@ async function dropRoutesInFlight(
   context: BrowserContext,
   networkPolicy: NetworkPolicy
 ) {
-  const block = blockAndRecordExternal(networkPolicy)
+  const block = blockAndRecord(networkPolicy)
   for (const page of context.pages()) await blockPage(page, block)
   await context.unrouteAll({ behavior: 'ignoreErrors' })
   await context.route('**/*', block)
@@ -137,7 +130,18 @@ export const networkIsolationFixture = base.extend<{
             ].flatMap((url) => (url ? [new URL(url).origin] : []))
           )
       const unexpected = new Set<string>()
-      await use({ origins, unexpected })
+      const violation = (request: Request) => {
+        const url = new URL(request.url())
+        if (origins.has(url.origin)) return undefined
+        return (
+          getLiveCloudDestinationViolation(
+            url,
+            origins,
+            request.isNavigationRequest()
+          ) ?? getBlockedRequestViolation(url, request.method())
+        )
+      }
+      await use({ origins, unexpected, violation })
       const blocked = [...unexpected]
       if (liveCloudBillingConfig) {
         await testInfo.attach('blocked-egress.json', {
