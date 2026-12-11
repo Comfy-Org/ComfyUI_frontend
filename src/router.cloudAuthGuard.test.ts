@@ -2,7 +2,6 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { User } from 'firebase/auth'
 import { computed } from 'vue'
-import type { Router } from 'vue-router'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
@@ -60,16 +59,6 @@ function launchRouterForDesktopAccount(desktopAccount: string) {
   return createAppRouter()
 }
 
-function interceptEditorNavigation(router: Router) {
-  const openEditor = vi.fn()
-  router.beforeEach((to) => {
-    if (to.name !== 'GraphView') return
-    openEditor(to.query)
-    return false
-  })
-  return openEditor
-}
-
 describe('cloud sign-in guard', () => {
   afterEach(() => {
     resolveWorkspaceAccountChoice()
@@ -77,6 +66,9 @@ describe('cloud sign-in guard', () => {
 
   const workspaceDestination = encodeURIComponent(
     '/?workspace=team-a&workspace_open=1'
+  )
+  const userCheckDestination = encodeURIComponent(
+    `/cloud/user-check?previousFullPath=${encodeURIComponent(workspaceDestination)}`
   )
   const desktopLaunch =
     '/cloud/user-check?workspace=team-a&desktop_open_cloud=1'
@@ -89,19 +81,18 @@ describe('cloud sign-in guard', () => {
     expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
     expect(router.currentRoute.value.query).toEqual({
       desktopLaunch: '1',
-      previousFullPath: workspaceDestination
+      previousFullPath: userCheckDestination
     })
   })
 
-  it('opens the requested workspace when the Desktop account matches', async () => {
+  it('checks Cloud account status before opening the workspace for a matching Desktop account', async () => {
     const router = await launchRouterForDesktopAccount('cloud-user')
-    const openEditor = interceptEditorNavigation(router)
 
     await router.push(desktopLaunch)
 
-    expect(openEditor).toHaveBeenCalledExactlyOnceWith({
-      workspace: 'team-a',
-      workspace_open: '1'
+    expect(router.currentRoute.value.name).toBe('cloud-user-check')
+    expect(router.currentRoute.value.query).toEqual({
+      previousFullPath: workspaceDestination
     })
   })
 
@@ -147,7 +138,7 @@ describe('cloud sign-in guard', () => {
 
     expect(router.currentRoute.value.name).toBe('cloud-login')
     expect(router.currentRoute.value.query.previousFullPath).toBe(
-      workspaceDestination
+      userCheckDestination
     )
   })
 

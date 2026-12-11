@@ -3356,6 +3356,52 @@ describe('booting the cloud identity from the session', () => {
       expect(useAuthStore().isInitialized).toBe(false)
     })
 
+    it('restores an existing SSO session on a cold Cloud route while Firebase initializes', async ({
+      router
+    }) => {
+      await install(
+        { userId: 'user-b', provider: 'saml.workos' },
+        { sso_enabled: true }
+      )
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(destination)
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.fullPath).toBe(destination)
+      expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-b')
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('keeps the error and destination from a failed Workspace SSO return while Firebase initializes', async ({
+      router
+    }) => {
+      await install('none', { sso_enabled: true })
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const returned = new URL(
+        workspaceSsoReturnTo(destination, 'user-b@example.com'),
+        location.origin
+      )
+      returned.searchParams.set('sso_error', 'SSO_IDP_ERROR')
+      const navigation = router.push(
+        returned.pathname + returned.search + returned.hash
+      )
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.query).toMatchObject({
+        previousFullPath: encodeURIComponent(destination),
+        sso_error: 'SSO_IDP_ERROR'
+      })
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
     it('waits for a retrying SSO cookie even with a saved API key', async ({
       router
     }) => {

@@ -1,6 +1,5 @@
 import { until } from '@vueuse/core'
 import { delay, omit } from 'es-toolkit'
-import { storeToRefs } from 'pinia'
 import { computed, watch } from 'vue'
 import {
   createRouter,
@@ -341,11 +340,11 @@ function installCloudAuthGuards(router: Router): void {
     const authStore = useAuthStore()
     const ssoReturn = to.query[WORKSPACE_SSO_RETURN_PARAM]
     const workspaceSsoReturn = isWorkspaceSsoReturn(ssoReturn)
-    const returningFromSso = workspaceSsoReturn && !to.query.sso_error
+    const webSession = useCloudWebSessionStore()
 
     if (
       !authStore.isInitialized &&
-      !returningFromSso &&
+      !workspaceSsoReturn &&
       !authStore.signedInWithSso
     ) {
       const isInteractiveAccountRoute =
@@ -358,8 +357,10 @@ function installCloudAuthGuards(router: Router): void {
         return
 
       try {
-        const { isInitialized } = storeToRefs(authStore)
-        await until(isInitialized).toBe(true, {
+        if (useFeatureFlags().flags.ssoEnabled) webSession.start()
+        await until(
+          () => authStore.isInitialized || authStore.signedInWithSso
+        ).toBe(true, {
           timeout: 16_000,
           throwOnTimeout: to.name !== 'cloud-oauth-consent'
         })
@@ -381,9 +382,8 @@ function installCloudAuthGuards(router: Router): void {
     }
 
     const ssoError = readSsoError(to.query.sso_error)
-    const webSession = useCloudWebSessionStore()
     let signIn = await signInOrCurrentUser(() => {
-      if (returningFromSso) return workspaceSsoSignIn()
+      if (workspaceSsoReturn) return workspaceSsoSignIn()
       return isPublicRoute(to) ? publicRouteSignIn() : cloudSignIn()
     })
     if (to.query.desktop_open_cloud === '1') {
@@ -392,12 +392,24 @@ function installCloudAuthGuards(router: Router): void {
         to.name === 'cloud-user-check' && query.workspace ? '/' : to.path
       if (path === '/' && query.workspace && !query.deployment)
         query.workspace_open = '1'
-      const destination = {
+      const launchRoute = {
         path,
         query,
         hash: to.hash,
         replace: true
       }
+      const destination =
+        path === to.path
+          ? launchRoute
+          : {
+              name: 'cloud-user-check',
+              query: {
+                previousFullPath: encodeURIComponent(
+                  router.resolve(launchRoute).fullPath
+                )
+              },
+              replace: true
+            }
       const desktop = window.__comfyDesktop2?.Auth
       if (desktop?.getCloudLaunchAccount && signIn !== 'signed_out') {
         const desktopAccount = await desktop
@@ -478,9 +490,12 @@ function installCloudAuthGuards(router: Router): void {
       if (to.meta.requiresAuth && !isLoggedIn) {
         return {
           name: 'cloud-login',
-          query: needsFirebaseForDesktopCode
-            ? { switchAccount: 'true' }
-            : undefined
+          query: {
+            ...(getSafePreviousFullPath(to.query) && {
+              previousFullPath: encodeURIComponent(to.fullPath)
+            }),
+            ...(needsFirebaseForDesktopCode && { switchAccount: 'true' })
+          }
         }
       }
       return
