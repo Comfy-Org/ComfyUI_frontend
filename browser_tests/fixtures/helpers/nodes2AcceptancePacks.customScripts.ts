@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { Locator } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { addPackNode } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
@@ -7,14 +8,22 @@ import { TestIds } from '@e2e/fixtures/selectors'
 
 export async function exportWorkflowPng(comfyPage: ComfyPage) {
   const { page } = comfyPage
-  const entry = (label: string) =>
-    page.getByRole('menuitem', { name: label, exact: true }).last()
+  const openSubmenu = async (parent: Locator, label: string) => {
+    await parent.getByRole('menuitem', { name: label, exact: true }).focus()
+    await page.keyboard.press('ArrowRight')
+    const submenu = page.getByRole('menu', { name: label, exact: true })
+    await expect(submenu).toBeVisible()
+    return submenu
+  }
   await comfyPage.settings.setSetting('Comfy.PromptFilename', false)
   await comfyPage.canvasOps.rightClick(750, 160)
-  await entry('Workflow Image').click()
-  await entry('Export').click()
+  await page.mouse.move(0, 0)
+  const canvasMenu = comfyPage.contextMenu.ariaMenu.first()
+  const imageMenu = await openSubmenu(canvasMenu, 'Workflow Image')
+  const exportMenu = await openSubmenu(imageMenu, 'Export')
   const download = page.waitForEvent('download')
-  await entry('png').click()
+  await exportMenu.getByRole('menuitem', { name: 'png', exact: true }).focus()
+  await page.keyboard.press('Enter')
   const file = await (await download).path()
   return readFile(file)
 }
