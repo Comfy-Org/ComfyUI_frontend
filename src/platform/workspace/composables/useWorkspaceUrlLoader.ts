@@ -78,7 +78,11 @@ export function useWorkspaceUrlLoader() {
   /** Strips `workspace`, keeping other params, and clears the stash. Must
    * complete before a workspace switch reloads the page, or the reload would
    * re-trigger this loader on the same link. */
-  async function stripParam(query: LocationQueryRaw) {
+  async function stripParam(
+    query: LocationQueryRaw,
+    isCurrent?: () => boolean
+  ) {
+    if (isCurrent?.() === false) return
     const cleanQuery = { ...query }
     delete cleanQuery.workspace
     try {
@@ -86,7 +90,7 @@ export function useWorkspaceUrlLoader() {
     } catch (error) {
       console.warn('[useWorkspaceUrlLoader] Failed to clean URL params:', error)
     }
-    clearPreservedQuery(NAMESPACE)
+    if (isCurrent?.() !== false) clearPreservedQuery(NAMESPACE)
   }
 
   /**
@@ -97,7 +101,10 @@ export function useWorkspaceUrlLoader() {
    * (e.g. settings unconditionally strips `?settings=`) can otherwise land
    * on the still-live page and get baked into the URL the reload re-fetches.
    */
-  async function loadWorkspaceFromUrl(): Promise<boolean> {
+  async function loadWorkspaceFromUrl(
+    isCurrent?: () => boolean
+  ): Promise<boolean> {
+    if (isCurrent?.() === false) return false
     hydratePreservedQuery(NAMESPACE)
     const query =
       mergePreservedQueryIntoQuery(NAMESPACE, route.query) ?? route.query
@@ -105,34 +112,35 @@ export function useWorkspaceUrlLoader() {
     if (!link) return false
 
     if (link.status === 'absent') {
-      await stripParam(query)
+      await stripParam(query, isCurrent)
       return false
     }
 
     if (link.status === 'invalid') {
-      await stripParam(query)
-      notifyStayed()
+      await stripParam(query, isCurrent)
+      if (isCurrent?.() !== false) notifyStayed()
       return false
     }
 
     // Already there: strip and say nothing, nothing changed.
     if (link.workspaceId === activeWorkspace.value?.id) {
-      await stripParam(query)
+      await stripParam(query, isCurrent)
       return false
     }
 
-    return switchFromLink(query, link.workspaceId)
+    return switchFromLink(query, link.workspaceId, isCurrent)
   }
 
   async function switchFromLink(
     query: LocationQueryRaw,
-    workspaceId: string
+    workspaceId: string,
+    isCurrent?: () => boolean
   ): Promise<boolean> {
     const keepSafeBoot = isSafeExtensionBootActive()
-    await stripParam(keepSafeBoot ? { ...query, safe: '' } : query)
-    if (await switchWorkspace(workspaceId)) return true
-    if (keepSafeBoot) await stripParam(query)
-    notifyStayed()
+    await stripParam(keepSafeBoot ? { ...query, safe: '' } : query, isCurrent)
+    if (await switchWorkspace(workspaceId, isCurrent)) return true
+    if (keepSafeBoot) await stripParam(query, isCurrent)
+    if (isCurrent?.() !== false) notifyStayed()
     return false
   }
 

@@ -44,6 +44,7 @@ import {
   canObserveVisibleRunImage,
   runImageOutput
 } from '@/platform/telemetry/runImageOutput'
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
@@ -288,9 +289,17 @@ function startRunImageOutput(
 
   if (!useFeatureFlags().flags.workflowRunImageOutputEnabled) return
 
+  const workspaceAttribution = workspaceRunEntry.forRun(
+    workflow?.instanceId,
+    graph
+  )
   return runImageOutput.start(
     isCloud ? 'cloud' : 'local',
-    (metadata) => telemetry.trackRunImageOutput(metadata),
+    (metadata) =>
+      telemetry.trackRunImageOutput({
+        ...metadata,
+        ...workspaceAttribution
+      }),
     options.runImageClickedAt
   )
 }

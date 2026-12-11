@@ -6,6 +6,7 @@ import {
   createTimeoutSignal
 } from '@comfyorg/api-client/abortSignal'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { isCloud } from '@/platform/distribution/types'
@@ -75,7 +76,7 @@ export const useQueueStore = defineStore('queue', () => {
     )
   }
   function logFetchFailure(label: string, error: unknown) {
-    if (!isAbortError(error)) {
+    if (!isAbortError(error) && !(error instanceof JobsAuthSuppressedError)) {
       console.error(label, error)
     }
   }
