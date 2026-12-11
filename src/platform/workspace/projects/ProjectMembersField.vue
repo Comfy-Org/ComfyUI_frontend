@@ -9,7 +9,12 @@
         ref="search"
         v-model="query"
         class="min-w-0 flex-1"
-        anchor-class="h-auto min-h-10 flex-wrap gap-1 [&_input]:text-sm"
+        :anchor-class="
+          cn(
+            'h-auto min-h-10 flex-wrap gap-1 [&_input]:min-w-16 [&_input]:text-sm',
+            pendingMembers.length > 0 && 'pl-8 [&_input]:pl-0'
+          )
+        "
         size="lg"
         :placeholder="
           pendingMembers.length > 0
@@ -29,30 +34,23 @@
         @select="query = ''"
       >
         <template #leading>
-          <div
-            v-if="pendingMembers.length > 0"
-            class="ml-7 flex flex-wrap items-center gap-1"
-          >
-            <Tag
-              v-for="member in pendingMembers"
-              :key="member.id"
-              :data-pending-id="member.id"
-              :label="member.name"
-              :aria-current="member.id === highlightedId"
-              :class="
-                member.id === highlightedId &&
-                'outline-1 outline-offset-1 outline-ring'
-              "
-              removable
-              :remove-label="
-                $t('projects.members.remove', { name: member.name })
-              "
-              :remove-tooltip="
-                $t('projects.members.remove', { name: member.name })
-              "
-              @remove="removePending(member.id, $event)"
-            />
-          </div>
+          <Tag
+            v-for="member in pendingMembers"
+            :key="member.id"
+            :data-pending-id="member.id"
+            :label="member.name"
+            :aria-current="member.id === highlightedId"
+            :class="
+              member.id === highlightedId &&
+              'outline-1 outline-offset-1 outline-ring'
+            "
+            removable
+            :remove-label="$t('projects.members.remove', { name: member.name })"
+            :remove-tooltip="
+              $t('projects.members.remove', { name: member.name })
+            "
+            @remove="removePending(member.id, $event)"
+          />
         </template>
         <template #suggestion="{ suggestion }">
           <MemberIdentity :name="suggestion.name" :email="suggestion.email" />
@@ -131,6 +129,8 @@
 import type { ProjectMemberInput } from '@comfyorg/ingest-types'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+import { cn } from '@comfyorg/tailwind-utils'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'
