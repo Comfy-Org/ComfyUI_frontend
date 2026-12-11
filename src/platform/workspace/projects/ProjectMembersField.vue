@@ -23,7 +23,6 @@
         option-key="id"
         :selected-keys="pendingIds"
         open-on-focus
-        :content-boundary="dialog"
         :update-model-on-select="false"
         :disabled
         @update:selected-keys="setPending"
@@ -166,9 +165,6 @@ const { t } = useI18n()
 const query = ref('')
 const search = useTemplateRef('search')
 const root = useTemplateRef<HTMLElement>('root')
-const dialog = computed(
-  () => root.value?.closest('[role="dialog"]') ?? undefined
-)
 const pendingIds = ref<string[]>([])
 const highlightedId = ref<string>()
 
