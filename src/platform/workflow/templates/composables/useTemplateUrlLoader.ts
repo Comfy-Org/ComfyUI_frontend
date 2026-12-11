@@ -4,6 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import {
+  normalizeSearchAttribution,
+  parseTemplateUrlOpenSource
+} from '@/platform/telemetry/utils/searchAttribution'
 import { useTelemetry } from '@comfyorg/telemetry'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -52,24 +56,39 @@ export function useTemplateUrlLoader() {
   }
 
   /**
-   * Removes template, source, and mode parameters from URL
+   * Removes template, source, mode, and search attribution parameters from URL
    */
   const clearTemplateUrlIntent = () => {
     const newQuery = { ...route.query }
     delete newQuery.template
     delete newQuery.source
     delete newQuery.mode
+    delete newQuery.search_id
+    delete newQuery.search_session_id
+    delete newQuery.open_source
     clearPreservedQuery(TEMPLATE_NAMESPACE)
     return router.replace({ query: newQuery, hash: route.hash })
   }
 
-  const withTemplateMode = (
+  const withTemplateOptions = (
     mode: string | undefined,
+    searchOptions: Pick<
+      TemplateActivationOptions,
+      'openSource' | 'searchId' | 'searchSessionId'
+    >,
     activation?: TemplateActivationOptions
   ): TemplateActivationOptions | undefined => {
-    if (mode !== 'linear') return activation
+    const hasSearchOptions =
+      searchOptions.openSource !== undefined ||
+      searchOptions.searchId !== undefined ||
+      searchOptions.searchSessionId !== undefined
+    const baseActivation =
+      hasSearchOptions || activation
+        ? { ...searchOptions, ...activation }
+        : undefined
+    if (mode !== 'linear') return baseActivation
     return {
-      ...activation,
+      ...baseActivation,
       onActivated(workflow) {
         activation?.onActivated?.(workflow)
         if (activation?.isCurrent?.() === false) return
@@ -128,6 +147,23 @@ export function useTemplateUrlLoader() {
       )
     }
 
+    const { searchId, searchSessionId } = normalizeSearchAttribution({
+      searchId: route.query.search_id,
+      searchSessionId: route.query.search_session_id
+    })
+    const openSource = parseTemplateUrlOpenSource({
+      rawOpenSource: route.query.open_source,
+      hasSearchAttribution: Boolean(searchId)
+    })
+    const searchOptions: Pick<
+      TemplateActivationOptions,
+      'openSource' | 'searchId' | 'searchSessionId'
+    > = {
+      ...(openSource && { openSource }),
+      ...(searchId && { searchId }),
+      ...(searchSessionId && { searchSessionId })
+    }
+
     try {
       await templateWorkflows.loadTemplates()
       if (sourceParam === 'default')
@@ -138,7 +174,7 @@ export function useTemplateUrlLoader() {
       const result = await templateWorkflows.loadWorkflowTemplate(
         templateParam,
         sourceParam,
-        withTemplateMode(modeParam, activation)
+        withTemplateOptions(modeParam, searchOptions, activation)
       )
 
       if (result !== 'loaded') return

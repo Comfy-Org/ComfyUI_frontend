@@ -16,9 +16,34 @@ import {
 } from './HostTelemetrySink'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.mock(import('@/platform/telemetry/utils/getExecutionContext'), () => ({
+  getExecutionContext: () => state.executionContext
+}))
+vi.mock(import('@/platform/telemetry/utils/getAgentPanelOpen'), () => ({
+  getAgentPanelOpen: () => state.agentPanelOpen
+}))
 
 const state = vi.hoisted(() => ({
-  capture: vi.fn()
+  capture: vi.fn(),
+  agentPanelOpen: false,
+  executionContext: {
+    is_template: true,
+    workflow_name: 'flux_inpaint.app',
+    is_app: true,
+    is_app_mode: true,
+    search_id: 'search-host-1',
+    search_session_id: 'session-host-1',
+    template_source: 'default',
+    custom_node_count: 0,
+    api_node_count: 0,
+    toolkit_node_count: 0,
+    subgraph_count: 0,
+    total_node_count: 5,
+    has_api_nodes: false,
+    api_node_names: [] as string[],
+    has_toolkit_nodes: false,
+    toolkit_node_names: [] as string[]
+  }
 }))
 
 function withBuild(properties: object = {}) {
@@ -31,6 +56,7 @@ function withBuild(properties: object = {}) {
 
 describe('HostTelemetrySink', () => {
   beforeEach(() => {
+    state.agentPanelOpen = false
     window.__comfyDesktop2 = {
       isRemote: () => false,
       Telemetry: {
@@ -141,6 +167,167 @@ describe('HostTelemetrySink', () => {
         missing_node_types: ['MissingA', 'MissingB'],
         open_source: 'file_drop',
         share_id: 'share-id'
+      })
+    )
+  })
+
+  it('forwards execution_start, execution_success, shell_layout, template_workflow_opened, and missing-model events with Desktop/Cloud parity', () => {
+    const sink = new HostTelemetrySink()
+    state.agentPanelOpen = true
+
+    sink.trackTemplate({
+      workflow_name: 'flux_inpaint.app',
+      template_source: 'default',
+      open_source: 'launcher_search',
+      search_id: 'search-host-1',
+      search_session_id: 'session-host-1'
+    })
+    sink.trackWorkflowImported({
+      missing_node_count: 0,
+      missing_node_types: [],
+      open_source: 'launcher_search',
+      search_id: 'search-host-1',
+      search_session_id: 'session-host-1'
+    })
+    sink.trackShellLayout({
+      view_mode: 'app',
+      is_app_mode: true,
+      dock_state: 'docked',
+      actionbar_position: 'Top',
+      active_sidebar_tab: null,
+      right_side_panel_open: false,
+      bottom_panel_open: false,
+      open_workflow_tabs: 1
+    })
+    sink.trackRunButton({
+      subscribe_to_run: false,
+      workflow_type: 'template',
+      workflow_name: 'flux_inpaint.app',
+      custom_node_count: 0,
+      total_node_count: 5,
+      subgraph_count: 0,
+      has_api_nodes: false,
+      api_node_names: [],
+      has_toolkit_nodes: false,
+      toolkit_node_names: [],
+      trigger_source: 'linear',
+      view_mode: 'app',
+      is_app_mode: true,
+      is_app: true,
+      search_id: 'search-host-1',
+      search_session_id: 'session-host-1',
+      dock_state: 'docked',
+      agent_panel_open: true
+    })
+    sink.trackWorkflowExecution()
+    sink.trackExecutionSuccess({
+      jobId: 'job-host-1',
+      workflow_name: 'flux_inpaint.app',
+      is_template: true,
+      is_app: true,
+      is_app_mode: true,
+      search_id: 'search-host-1',
+      search_session_id: 'session-host-1'
+    })
+    sink.trackMissingModelsShown({
+      surface: 'error_panel',
+      missing_model_count: 1,
+      downloadable_count: 1,
+      gated_count: 0,
+      is_template: true,
+      workflow_name: 'flux_inpaint.app',
+      search_id: 'search-host-1',
+      search_session_id: 'session-host-1'
+    })
+    sink.trackMissingModelsAction({
+      surface: 'error_panel',
+      action: 'download_single',
+      model_directory: 'checkpoints',
+      is_gated: false,
+      is_template: true,
+      workflow_name: 'flux_inpaint.app',
+      search_id: 'search-host-1',
+      search_session_id: 'session-host-1'
+    })
+
+    expect(state.capture).toHaveBeenCalledWith(
+      TelemetryEvents.TEMPLATE_WORKFLOW_OPENED,
+      withBuild({
+        workflow_name: 'flux_inpaint.app',
+        template_source: 'default',
+        open_source: 'launcher_search',
+        search_id: 'search-host-1',
+        search_session_id: 'session-host-1'
+      })
+    )
+    expect(state.capture).toHaveBeenCalledWith(
+      TelemetryEvents.SHELL_LAYOUT,
+      withBuild({
+        view_mode: 'app',
+        is_app_mode: true,
+        dock_state: 'docked',
+        actionbar_position: 'Top',
+        active_sidebar_tab: null,
+        right_side_panel_open: false,
+        bottom_panel_open: false,
+        open_workflow_tabs: 1
+      })
+    )
+    expect(state.capture).toHaveBeenCalledWith(
+      TelemetryEvents.EXECUTION_START,
+      withBuild({
+        ...state.executionContext,
+        trigger_source: 'linear',
+        agent_panel_open: true
+      })
+    )
+    expect(state.capture).toHaveBeenCalledWith(
+      TelemetryEvents.EXECUTION_SUCCESS,
+      withBuild({
+        jobId: 'job-host-1',
+        workflow_name: 'flux_inpaint.app',
+        is_template: true,
+        is_app: true,
+        is_app_mode: true,
+        search_id: 'search-host-1',
+        search_session_id: 'session-host-1'
+      })
+    )
+    expect(state.capture).toHaveBeenCalledWith(
+      TelemetryEvents.MISSING_MODELS_SHOWN,
+      withBuild({
+        surface: 'error_panel',
+        missing_model_count: 1,
+        downloadable_count: 1,
+        gated_count: 0,
+        is_template: true,
+        workflow_name: 'flux_inpaint.app',
+        search_id: 'search-host-1',
+        search_session_id: 'session-host-1'
+      })
+    )
+    expect(state.capture).toHaveBeenCalledWith(
+      TelemetryEvents.MISSING_MODELS_ACTION_TAKEN,
+      withBuild({
+        surface: 'error_panel',
+        action: 'download_single',
+        model_directory: 'checkpoints',
+        is_gated: false,
+        is_template: true,
+        workflow_name: 'flux_inpaint.app',
+        search_id: 'search-host-1',
+        search_session_id: 'session-host-1'
+      })
+    )
+
+    // Subsequent trackWorkflowExecution without a preceding trackRunButton resets trigger_source to 'unknown'
+    sink.trackWorkflowExecution()
+    expect(state.capture).toHaveBeenLastCalledWith(
+      TelemetryEvents.EXECUTION_START,
+      withBuild({
+        ...state.executionContext,
+        trigger_source: 'unknown',
+        agent_panel_open: true
       })
     )
   })

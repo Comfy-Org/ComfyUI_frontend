@@ -13,6 +13,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { isLocalDesktopHost } from '@/utils/envUtil'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
+import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TemplateInput } from '@comfyorg/api-client/templateSchema'
@@ -49,7 +50,13 @@ import { prepareTemplateInputs } from '@/platform/workflow/templates/services/te
 
 export type TemplateActivationOptions = Pick<
   NonNullable<Parameters<ComfyApp['loadGraphData']>[4]>,
-  'isReady' | 'isCurrent' | 'beforeActivate' | 'onActivated'
+  | 'isReady'
+  | 'isCurrent'
+  | 'beforeActivate'
+  | 'onActivated'
+  | 'openSource'
+  | 'searchId'
+  | 'searchSessionId'
 >
 
 type TemplateLoadResult = 'loaded' | 'graph-failed' | 'not-started'
@@ -308,17 +315,28 @@ export function useTemplateWorkflows() {
       json,
       template
     }: Pick<PreparedWorkflowTemplate['data'], 'json' | 'template'>,
+    templateId: string,
     workflowName: string,
     sourceModule: string,
     activation: TemplateActivationOptions
   ): Promise<TemplateLoadResult> {
+    const { searchId, searchSessionId } = normalizeSearchAttribution(activation)
+    const openSource =
+      activation.openSource ?? (searchId ? 'launcher_search' : 'template')
     try {
       const loadedWorkflow = await useApp().loadGraphData(
         json as ComfyWorkflowJSON,
         true,
         true,
         workflowName,
-        { openSource: 'template', initiator: 'user', ...activation }
+        {
+          ...activation,
+          openSource,
+          ...(searchId && { searchId }),
+          ...(searchSessionId && { searchSessionId }),
+          ...(workflowName !== templateId && { templateName: templateId }),
+          initiator: 'user'
+        }
       )
       if (loadedWorkflow === false) return 'graph-failed'
       if (loadedWorkflow === undefined) return 'not-started'
@@ -448,17 +466,26 @@ export function useTemplateWorkflows() {
       )
         return 'not-started'
 
+      const { searchId, searchSessionId } =
+        normalizeSearchAttribution(activation)
+      const openSource =
+        activation.openSource ?? (searchId ? 'launcher_search' : undefined)
+
       useTelemetry()?.trackTemplate({
         workflow_name: id,
         template_source: sourceModule,
         ...(sourceModule === 'default' &&
-          workflowTemplatesStore.catalogTelemetry(id))
+          workflowTemplatesStore.catalogTelemetry(id)),
+        ...(openSource && { open_source: openSource }),
+        ...(searchId && { search_id: searchId }),
+        ...(searchSessionId && { search_session_id: searchSessionId })
       })
 
       dialogStore.closeDialog()
       if (shouldDownloadAssets) startTemplateInputDownloads(id, sourceModule)
       return await loadTemplateGraph(
         preparedData,
+        id,
         workflowName,
         sourceModule,
         activation

@@ -612,12 +612,19 @@ describe('GraphView - missing nodes notice', () => {
 describe('GraphView - shell layout telemetry', () => {
   afterEach(() => {
     distribution.isCloud = false
+    distribution.isDesktop = false
   })
 
-  it.for([{ open: true }, { open: false }])(
-    'reports the properties panel as open=$open once the graph is ready on Cloud',
-    async ({ open }) => {
-      distribution.isCloud = true
+  it.for([
+    { surface: 'Cloud', isCloud: true, isDesktop: false, open: true },
+    { surface: 'Cloud', isCloud: true, isDesktop: false, open: false },
+    { surface: 'Desktop', isCloud: false, isDesktop: true, open: true },
+    { surface: 'Desktop', isCloud: false, isDesktop: true, open: false }
+  ])(
+    'reports the properties panel as open=$open once the graph is ready on $surface',
+    async ({ isCloud, isDesktop, open }) => {
+      distribution.isCloud = isCloud
+      distribution.isDesktop = isDesktop
       vi.mocked(runWhenGlobalIdle).mockImplementation((callback) => {
         callback({ didTimeout: false, timeRemaining: () => 50 })
         return { dispose: () => {} }

@@ -76,6 +76,8 @@ import type {
   InAppSurveyEvent,
   InAppSurveyStage,
   LinkDedupDropMetadata,
+  MissingModelsActionMetadata,
+  MissingModelsShownMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
   NodeAddedMetadata,
@@ -832,5 +834,13 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
     this.dispatch((provider) => provider.trackUnroutableJobFrame?.(metadata))
+  }
+
+  trackMissingModelsShown(metadata: MissingModelsShownMetadata): void {
+    this.dispatch((provider) => provider.trackMissingModelsShown?.(metadata))
+  }
+
+  trackMissingModelsAction(metadata: MissingModelsActionMetadata): void {
+    this.dispatch((provider) => provider.trackMissingModelsAction?.(metadata))
   }
 }

@@ -12,6 +12,12 @@ import type {
 } from '@/platform/workflowErrors/missingModel/types'
 import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import { fromPartial } from '@total-typescript/shoehorn'
+
+vi.mock(import('@comfyorg/telemetry'))
 
 const mockDownloadModel = vi.mocked(downloadModel)
 
@@ -554,5 +560,51 @@ describe('MissingModelCard (OSS)', () => {
     expect(
       screen.queryByTestId('missing-model-actions')
     ).not.toBeInTheDocument()
+  })
+
+  it('logs missing-model card impression and download_all action with active workflow_name and search_id', async () => {
+    useWorkflowTemplatesStore().knownTemplateNames = new Set(['flux-fill'])
+    useWorkflowStore().activeWorkflow = fromPartial({
+      instanceId: 'wf-1',
+      filename: 'flux-fill',
+      fullFilename: 'flux-fill.json',
+      searchId: 'search-card-1',
+      searchSessionId: 'session-card-1'
+    })
+
+    mountCard({
+      missingModelGroups: [
+        makeGroup({
+          withDownloadUrls: true,
+          modelNames: ['first.safetensors', 'second.safetensors']
+        })
+      ]
+    })
+
+    expect(useTelemetry()?.trackMissingModelsShown).toHaveBeenCalledWith({
+      surface: 'error_panel',
+      missing_model_count: 2,
+      downloadable_count: 2,
+      gated_count: 0,
+      is_template: true,
+      workflow_name: 'flux-fill',
+      search_id: 'search-card-1',
+      search_session_id: 'session-card-1'
+    })
+
+    await userEvent.click(screen.getByTestId('missing-model-download-all'))
+
+    expect(useTelemetry()?.trackMissingModelsAction).toHaveBeenCalledWith({
+      surface: 'error_panel',
+      action: 'download_all',
+      missing_model_count: 2,
+      is_template: true,
+      workflow_name: 'flux-fill',
+      search_id: 'search-card-1',
+      search_session_id: 'session-card-1'
+    })
+
+    useWorkflowStore().activeWorkflow = null
+    useWorkflowTemplatesStore().knownTemplateNames = new Set()
   })
 })

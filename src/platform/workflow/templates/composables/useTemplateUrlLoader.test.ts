@@ -483,4 +483,64 @@ describe('useTemplateUrlLoader', () => {
       expect(useCanvasStore().linearMode).toBe(false)
     }
   })
+
+  it('propagates search_id, search_session_id, and open_source from URL and strips them on cleanup', async () => {
+    mockQueryParams = {
+      template: 'flux_simple',
+      source: 'default',
+      search_id: 'search-abc-123',
+      search_session_id: 'session-xyz-789',
+      open_source: 'launcher_search',
+      workspace: 'personal'
+    }
+
+    const { loadTemplateFromUrl } = useTemplateUrlLoader()
+    await loadTemplateFromUrl()
+
+    expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
+      'flux_simple',
+      'default',
+      expect.objectContaining({
+        searchId: 'search-abc-123',
+        searchSessionId: 'session-xyz-789',
+        openSource: 'launcher_search'
+      })
+    )
+    expect(mockRouterReplace).toHaveBeenCalledWith({
+      query: { workspace: 'personal' },
+      hash: undefined
+    })
+  })
+
+  it('defaults openSource to launcher_search when search_id is present and ignores unsafe search_id values', async () => {
+    mockQueryParams = {
+      template: 'flux_simple',
+      search_id: 'search-only-1'
+    }
+
+    const { loadTemplateFromUrl } = useTemplateUrlLoader()
+    await loadTemplateFromUrl()
+
+    expect(mockLoadWorkflowTemplate).toHaveBeenLastCalledWith(
+      'flux_simple',
+      'default',
+      expect.objectContaining({
+        searchId: 'search-only-1',
+        openSource: 'launcher_search'
+      })
+    )
+
+    mockLoadWorkflowTemplate.mockClear()
+    mockQueryParams = {
+      template: 'flux_simple',
+      search_id: '../bad id with spaces'
+    }
+    await useTemplateUrlLoader().loadTemplateFromUrl()
+
+    expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
+      'flux_simple',
+      'default',
+      undefined
+    )
+  })
 })

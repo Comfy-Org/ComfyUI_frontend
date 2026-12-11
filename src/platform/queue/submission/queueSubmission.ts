@@ -9,6 +9,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { normalizeExecutionTriggerSource } from '@comfyorg/telemetry/types'
 import type {
   ExecutionContext,
+  QueuedExecutionSnapshot,
   WorkflowExecutionContext,
   WorkflowExecutionIntent,
   WorkflowQueueIntent
@@ -47,7 +48,10 @@ import {
 } from '@/platform/telemetry/runImageOutput'
 import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
-import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import {
+  getExecutionContext,
+  getQueuedExecutionSnapshot
+} from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promptBuildErrorFingerprint'
@@ -314,6 +318,7 @@ export class QueueSubmission {
     workflowQueueIntent?: WorkflowQueueIntent
     submission?: QueuePromptOptions['submission']
     imageRun?: RunImageOutputAttempt
+    executionSnapshot?: QueuedExecutionSnapshot
   })[] = []
   private nextQueueRequestId = 1
   private processingQueue = false
@@ -346,6 +351,15 @@ export class QueueSubmission {
       imageRun?.rejectSubmission()
       return false
     }
+    let executionSnapshot: QueuedExecutionSnapshot | undefined
+    try {
+      executionSnapshot = getQueuedExecutionSnapshot(
+        queueingWorkflow,
+        getWorkflowMode(queueingWorkflow)
+      )
+    } catch (error) {
+      console.error('[Telemetry] Queued snapshot collection failed', error)
+    }
     const requestId = this.nextQueueRequestId++
     this.queueItems.push({
       number,
@@ -358,7 +372,8 @@ export class QueueSubmission {
         queueingWorkflow?.instanceId ?? queueingWorkflow?.path,
       queueingGraph,
       queueingGraphGeneration: getGraphLoadGeneration(queueingGraph),
-      imageRun
+      imageRun,
+      executionSnapshot
     })
     api.dispatchCustomEvent('promptQueueing', {
       requestId,
@@ -449,6 +464,7 @@ export class QueueSubmission {
           workflowQueueIntent,
           submission,
           imageRun,
+          executionSnapshot,
           ...queueingScope
         } = this.queueItems.pop()!
         activeSubmission = submission
@@ -476,7 +492,10 @@ export class QueueSubmission {
           let submissionAccepted = false
           if (telemetry) {
             try {
-              executionContext = getExecutionContext()
+              executionContext = getExecutionContext(
+                useWorkspaceStore().workflow.activeWorkflow,
+                queueingGraph
+              )
             } catch (error) {
               console.error(
                 '[Telemetry] Workflow context collection failed',
@@ -637,7 +656,8 @@ export class QueueSubmission {
                   workflow: queuedWorkflow,
                   mode: queuedMode,
                   workflowContext,
-                  workflowExecutionIntent
+                  workflowExecutionIntent,
+                  executionSnapshot
                 })
               }
             } catch (error) {

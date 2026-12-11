@@ -1,12 +1,21 @@
+import type { AppMode } from '@comfyorg/graph-model/appMode'
+import { getWorkflowMode, isAppModeValue } from '@comfyorg/graph-model/appMode'
+import type {
+  ExecutionContext,
+  QueuedExecutionSnapshot
+} from '@comfyorg/telemetry/types'
+
 import { TOOLKIT_NODES } from '@/constants/essentialsNodes'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import { isAppTemplate } from '@/platform/workflow/templates/utils/templateDisplay'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
 import { reduceAllNodes } from '@/utils/graphTraversalUtil'
-
-import type { ExecutionContext } from '@comfyorg/telemetry/types'
 
 type NodeMetrics = {
   custom_node_count: number
@@ -20,14 +29,26 @@ type NodeMetrics = {
   toolkit_node_names: string[]
 }
 
-export function getExecutionContext(): ExecutionContext {
-  const workflowStore = useWorkflowStore()
-  const templatesStore = useWorkflowTemplatesStore()
-  const nodeDefStore = useNodeDefStore()
-  const activeWorkflow = workflowStore.activeWorkflow
+export type WorkflowAttributionInput = Partial<
+  Pick<
+    ComfyWorkflow,
+    | 'filename'
+    | 'fullFilename'
+    | 'path'
+    | 'isPersisted'
+    | 'initialMode'
+    | 'activeMode'
+    | 'activeState'
+    | 'searchId'
+    | 'searchSessionId'
+    | 'templateName'
+  >
+>
 
-  const nodeCounts = reduceAllNodes<NodeMetrics>(
-    useApp().rootGraph,
+function collectNodeMetrics(graph: LGraph): NodeMetrics {
+  const nodeDefStore = useNodeDefStore()
+  return reduceAllNodes<NodeMetrics>(
+    graph,
     (metrics, node) => {
       const nodeDef = nodeDefStore.fromLGraphNode(node)
       const isCustomNode =
@@ -73,43 +94,143 @@ export function getExecutionContext(): ExecutionContext {
       toolkit_node_names: []
     }
   )
+}
 
-  if (activeWorkflow?.filename) {
+function isWorkflowLinearApp(
+  workflow: WorkflowAttributionInput | null | undefined
+): boolean {
+  return (
+    workflow?.initialMode === 'app' ||
+    workflow?.activeState?.extra?.linearMode === true
+  )
+}
+
+function resolveWorkflowIdentity(
+  workflow: WorkflowAttributionInput | null | undefined,
+  modeOverride?: AppMode
+): QueuedExecutionSnapshot & {
+  resolvedTemplateName?: string
+} {
+  const templatesStore = useWorkflowTemplatesStore()
+  const resolvedMode =
+    modeOverride ??
+    getWorkflowMode(workflow as ComfyWorkflow | null | undefined)
+  const isAppMode = isAppModeValue(resolvedMode)
+  const { searchId, searchSessionId } = normalizeSearchAttribution({
+    searchId: workflow?.searchId,
+    searchSessionId: workflow?.searchSessionId
+  })
+  const searchProps = {
+    ...(searchId && { search_id: searchId }),
+    ...(searchId && searchSessionId && { search_session_id: searchSessionId })
+  }
+
+  const rawFullFilename =
+    workflow?.fullFilename ??
+    workflow?.filename ??
+    (workflow?.path ? workflow.path.split('/').pop() : undefined)
+
+  if (rawFullFilename) {
     // Use fullFilename minus .json to reconstruct the template name, which
-    // preserves compound suffixes like ".app" (e.g. "foo.app.json" → "foo.app").
+    // preserves compound suffixes like ".app" (e.g. "foo.app.json" -> "foo.app").
     // Using just `filename` strips ".app.json" entirely (e.g. "foo"), which
     // won't match knownTemplateNames entries like "foo.app".
-    const templateName = activeWorkflow.fullFilename.replace(/\.json$/i, '')
-    const isTemplate = templatesStore.isKnownTemplateName(templateName)
+    const filenameStem = rawFullFilename.replace(/\.json$/i, '')
+    const candidateTemplateName = templatesStore.isKnownTemplateName(
+      filenameStem
+    )
+      ? filenameStem
+      : !workflow?.isPersisted &&
+          workflow?.templateName &&
+          templatesStore.isKnownTemplateName(workflow.templateName)
+        ? workflow.templateName
+        : filenameStem
+    const isTemplate = templatesStore.isKnownTemplateName(candidateTemplateName)
 
     if (isTemplate) {
-      const template = templatesStore.getTemplateByName(templateName)
-
-      const englishMetadata = templatesStore.getEnglishMetadata(templateName)
-
+      const template = templatesStore.getTemplateByName(candidateTemplateName)
+      const isApp =
+        template?.isApp !== undefined
+          ? isAppTemplate(template)
+          : isWorkflowLinearApp(workflow)
       return {
         is_template: true,
-        workflow_name: templateName,
-        template_source: template?.sourceModule,
-        template_category: englishMetadata?.category ?? template?.category,
-        template_tags: englishMetadata?.tags ?? template?.tags,
-        template_models: englishMetadata?.models ?? template?.models,
-        template_use_case: englishMetadata?.useCase ?? template?.useCase,
-        template_license: englishMetadata?.license ?? template?.license,
-        ...nodeCounts
+        workflow_name: candidateTemplateName,
+        resolvedTemplateName: candidateTemplateName,
+        is_app: isApp,
+        is_app_mode: isAppMode,
+        ...searchProps
       }
     }
 
     return {
       is_template: false,
-      workflow_name: activeWorkflow.filename,
-      ...nodeCounts
+      workflow_name: workflow?.filename ?? filenameStem,
+      is_app: isWorkflowLinearApp(workflow),
+      is_app_mode: isAppMode,
+      ...searchProps
     }
   }
 
   return {
     is_template: false,
     workflow_name: undefined,
+    is_app: isWorkflowLinearApp(workflow),
+    is_app_mode: isAppMode,
+    ...searchProps
+  }
+}
+
+/**
+ * Snapshots workflow & search attribution onto a queued job so canvas tab
+ * switches or subsequent non-search loads do not misattribute `execution_success`
+ * or `execution_error` events.
+ */
+export function getQueuedExecutionSnapshot(
+  workflow?: WorkflowAttributionInput | null,
+  modeOverride?: AppMode
+): QueuedExecutionSnapshot {
+  const targetWorkflow =
+    workflow === undefined ? useWorkflowStore().activeWorkflow : workflow
+  const { resolvedTemplateName: _, ...snapshot } = resolveWorkflowIdentity(
+    targetWorkflow,
+    modeOverride
+  )
+  return snapshot
+}
+
+export function getExecutionContext(
+  workflow?: ComfyWorkflow | null,
+  graph?: LGraph | null
+): ExecutionContext {
+  const workflowStore = useWorkflowStore()
+  const templatesStore = useWorkflowTemplatesStore()
+  const targetWorkflow =
+    workflow === undefined ? workflowStore.activeWorkflow : workflow
+  const targetGraph = graph ?? targetWorkflow?.graph ?? useApp().rootGraph
+  const nodeCounts = collectNodeMetrics(targetGraph)
+  const { resolvedTemplateName, ...snapshot } =
+    resolveWorkflowIdentity(targetWorkflow)
+
+  if (snapshot.is_template && resolvedTemplateName) {
+    const template = templatesStore.getTemplateByName(resolvedTemplateName)
+    const englishMetadata =
+      templatesStore.getEnglishMetadata(resolvedTemplateName)
+
+    return {
+      ...snapshot,
+      template_source: template?.sourceModule,
+      template_category: englishMetadata?.category ?? template?.category,
+      template_tags: englishMetadata?.tags ?? template?.tags,
+      template_models: englishMetadata?.models ?? template?.models,
+      template_use_case: englishMetadata?.useCase ?? template?.useCase,
+      template_license: englishMetadata?.license ?? template?.license,
+      ...nodeCounts
+    }
+  }
+
+  return {
+    ...snapshot,
     ...nodeCounts
   }
 }
