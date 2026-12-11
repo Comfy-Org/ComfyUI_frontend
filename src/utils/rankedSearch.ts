@@ -1,6 +1,8 @@
+import { isString, memoize } from 'es-toolkit'
+
 import { createTermMatchSearch } from '@/base/common/termSearch'
 
-export type SearchAuxScore = number[]
+type RankScore = number[]
 
 export interface OptionFilterWithValue<T, O = string> {
   filterDef: OptionFilter<T, O>
@@ -69,16 +71,16 @@ export class OptionFilter<T, O = string> {
   }
 }
 
-export interface RankedSearchable {
-  postProcessSearchScores: (scores: SearchAuxScore) => SearchAuxScore
+interface RankText {
+  lower: string
+  compact: string
+  words: string[]
 }
 
-function isRankedSearchable(item: unknown): item is RankedSearchable {
-  return (
-    typeof item === 'object' &&
-    item !== null &&
-    'postProcessSearchScores' in item
-  )
+interface RankQuery {
+  text: string
+  compact: string
+  parts: string[]
 }
 
 const matchTiers = ['literal', 'typo', 'approximate']
@@ -87,132 +89,149 @@ function compactText(text: string): string {
   return text.replace(/[^\p{L}\p{N}]/gu, '')
 }
 
-function searchFields<T>(entry: T, keys: readonly (keyof T)[]): string[] {
-  if (typeof entry === 'string') return [entry]
+function toRankText(value: string): RankText {
+  const lower = value.toLocaleLowerCase()
+  return {
+    lower,
+    compact: compactText(lower),
+    words: value
+      .split(/ |\b|(?<=[a-z])(?=[A-Z])|(?=[A-Z][a-z])/)
+      .map((word) => word.toLocaleLowerCase())
+  }
+}
+
+function toRankQuery(query: string): RankQuery {
+  const text = query.toLocaleLowerCase()
+  return { text, compact: compactText(text), parts: text.split(' ') }
+}
+
+function matchFields<T>(item: T, keys: readonly (keyof T)[]): string[] {
+  if (isString(item)) return [item]
   return keys
-    .flatMap((key) => entry[key])
+    .flatMap((key) => item[key])
     .filter((value) => typeof value === 'string')
+}
+
+function rankFields<T>(item: T, keys: readonly (keyof T)[]): string[] {
+  if (isString(item)) return [item]
+  return keys
+    .map((key) => item[key])
+    .filter((value) => typeof value === 'string')
+}
+
+function spanScore(item: string, start: number, end: number): number {
+  return end - start + end * 0.5 + item.length * 0.5
+}
+
+function scoreRankText(query: RankQuery, value: RankText): RankScore {
+  const { lower: item, words } = value
+  const { text, parts } = query
+  const lengthPenalty =
+    0.2 *
+    (1 -
+      Math.min(item.length, text.length) / Math.max(item.length, text.length))
+  const length = item.length
+  if (item === text || value.compact === query.compact)
+    return [0, 0, 0, lengthPenalty]
+  if (item.startsWith(text)) return [1, 0, length, lengthPenalty]
+  const position = item.indexOf(text)
+  if (position !== -1)
+    return [
+      words.includes(text) ? 2 : 3,
+      position + length * 0.5,
+      length,
+      lengthPenalty
+    ]
+  if (parts.every((part) => words.includes(part))) {
+    const indexes = parts.map((part) => words.indexOf(part))
+    const span = spanScore(item, Math.min(...indexes), Math.max(...indexes))
+    return [4, span, length, lengthPenalty]
+  }
+  if (parts.every((part) => item.includes(part))) {
+    const starts = parts.map((part) => item.indexOf(part))
+    const ends = parts.map((part, i) => starts[i] + part.length)
+    const span = spanScore(item, Math.min(...starts), Math.max(...ends))
+    return [5, span, length, lengthPenalty]
+  }
+  return [9, 0, 0, lengthPenalty]
+}
+
+/** Scores how closely `item` matches `query`, lower first: tier, then position, length and length difference. */
+export function rankScore(query: string, item: string): RankScore {
+  return scoreRankText(toRankQuery(query), toRankText(item))
+}
+
+/** Orders rank scores by their first differing value, then by length. */
+export function compareRankScores(a: RankScore, b: RankScore): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++)
+    if (a[i] !== b[i]) return a[i] - b[i]
+  return a.length - b.length
+}
+
+function scoreItem(
+  query: RankQuery,
+  texts: readonly RankText[],
+  tieBreak: number | undefined
+): RankScore {
+  const scores = texts.map((text) => scoreRankText(query, text))
+  const [tier = 9, ...rest] = scores.reduce<RankScore>(
+    (best, score) => (compareRankScores(score, best) < 0 ? score : best),
+    scores[0] ?? []
+  )
+  const deprecated = texts.some(({ lower }) => lower.includes('deprecated'))
+  const penalized = tier + (deprecated && tier !== 0 ? 5 : 0)
+  return tieBreak === undefined
+    ? [penalized, ...rest]
+    : [penalized, tieBreak, ...rest]
 }
 
 /** Searches `data` with the shared term matcher, optionally ranking results by match quality instead of keeping data order. */
 export class RankedSearch<T> {
-  public readonly keys: readonly (keyof T)[]
   public readonly data: T[]
-  public readonly advancedScoring: boolean
-  public readonly search: (query: string) => T[]
+  public readonly search: (query: string, limit?: number) => T[]
 
   constructor(
     data: T[],
-    options: {
+    {
+      keys = [],
+      advancedScoring = false,
+      approximate,
+      tieBreaker
+    }: {
       keys?: readonly (keyof T)[]
       advancedScoring?: boolean
       approximate?: boolean
+      /** Created once per search; ranks items lower first among equally matching ones. */
+      tieBreaker?: () => (item: T) => number
     } = {}
   ) {
-    const { keys = [], advancedScoring = false, approximate } = options
     this.data = data
-    this.keys = keys
-    this.advancedScoring = advancedScoring
     const match = createTermMatchSearch(
       data,
-      (entry) => searchFields(entry, keys),
+      (item) => matchFields(item, keys),
       { approximate }
     )
-    this.search = (query) => {
-      const matches = match(query)
-      if (!advancedScoring) return matches.map(({ item }) => item)
-      return matches
+    if (!advancedScoring) {
+      this.search = (query, limit) =>
+        match(query, limit).map(({ item }) => item)
+      return
+    }
+    const rankTexts = memoize((item: T) =>
+      rankFields(item, keys).map(toRankText)
+    )
+    this.search = (query, limit) => {
+      const rankQuery = toRankQuery(query)
+      const tieBreak = tieBreaker?.()
+      return match(query, limit)
         .map(({ item, match }) => ({
           item,
-          scores: [
+          score: [
             matchTiers.indexOf(match),
-            ...this.calcAuxScores(query.toLocaleLowerCase(), item, 0)
+            ...scoreItem(rankQuery, rankTexts(item), tieBreak?.(item))
           ]
         }))
-        .sort((a, b) => this.compareAux(a.scores, b.scores))
+        .sort((a, b) => compareRankScores(a.score, b.score))
         .map(({ item }) => item)
     }
-  }
-
-  public calcAuxScores(query: string, entry: T, score: number): SearchAuxScore {
-    let values: string[] = []
-    if (typeof entry === 'string') {
-      values = [entry]
-    } else if (typeof entry === 'object' && entry !== null) {
-      values = this.keys
-        .map((key) => entry[key])
-        .filter((value) => typeof value === 'string')
-    }
-    const scores = values.map((x) => this.calcAuxSingle(query, x, score))
-    let result = scores.sort(this.compareAux)[0]
-
-    const deprecated = values.some((x) =>
-      x.toLocaleLowerCase().includes('deprecated')
-    )
-    result[0] += deprecated && result[0] !== 0 ? 5 : 0
-    if (isRankedSearchable(entry)) {
-      result = entry.postProcessSearchScores(result)
-    }
-    return result
-  }
-
-  public calcAuxSingle(
-    query: string,
-    item: string,
-    score: number
-  ): SearchAuxScore {
-    const itemWords = item
-      .split(/ |\b|(?<=[a-z])(?=[A-Z])|(?=[A-Z][a-z])/)
-      .map((x) => x.toLocaleLowerCase())
-    const queryParts = query.split(' ')
-    item = item.toLocaleLowerCase()
-
-    let main = 9
-    let aux1 = 0
-    let aux2 = 0
-
-    if (item == query || compactText(item) === compactText(query)) {
-      main = 0
-    } else if (item.startsWith(query)) {
-      main = 1
-      aux2 = item.length
-    } else if (itemWords.includes(query)) {
-      main = 2
-      aux1 = item.indexOf(query) + item.length * 0.5
-      aux2 = item.length
-    } else if (item.includes(query)) {
-      main = 3
-      aux1 = item.indexOf(query) + item.length * 0.5
-      aux2 = item.length
-    } else if (queryParts.every((x) => itemWords.includes(x))) {
-      const indexes = queryParts.map((x) => itemWords.indexOf(x))
-      const min = Math.min(...indexes)
-      const max = Math.max(...indexes)
-      main = 4
-      aux1 = max - min + max * 0.5 + item.length * 0.5
-      aux2 = item.length
-    } else if (queryParts.every((x) => item.includes(x))) {
-      const min = Math.min(...queryParts.map((x) => item.indexOf(x)))
-      const max = Math.max(...queryParts.map((x) => item.indexOf(x) + x.length))
-      main = 5
-      aux1 = max - min + max * 0.5 + item.length * 0.5
-      aux2 = item.length
-    }
-
-    const lengthPenalty =
-      0.2 *
-      (1 -
-        Math.min(item.length, query.length) /
-          Math.max(item.length, query.length))
-    return [main, aux1, aux2, score + lengthPenalty]
-  }
-
-  public compareAux(a: SearchAuxScore, b: SearchAuxScore) {
-    for (let i = 0; i < Math.min(a.length, b.length); i++) {
-      if (a[i] !== b[i]) {
-        return a[i] - b[i]
-      }
-    }
-    return a.length - b.length
   }
 }
