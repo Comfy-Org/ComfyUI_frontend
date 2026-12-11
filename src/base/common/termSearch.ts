@@ -178,44 +178,17 @@ function bitParallelScore(
   return best
 }
 
-function dynamicProgrammingScore(term: string, field: string): number {
-  const maxEdits = Math.floor(term.length * approximateThreshold)
-  const window = approximateWindow(term.length, field.length)
-  let previous = new Uint16Array(window + 1)
-  let current = new Uint16Array(window + 1)
-  for (let i = 1; i <= term.length; i++) {
-    current[0] = i
-    let rowMin = i
-    for (let j = 1; j <= window; j++) {
-      const substitution = term[term.length - i] === field[window - j] ? 0 : 1
-      current[j] = Math.min(
-        previous[j] + 1,
-        current[j - 1] + 1,
-        previous[j - 1] + substitution
-      )
-      rowMin = Math.min(rowMin, current[j])
-    }
-    if (rowMin > maxEdits) return Infinity
-    ;[previous, current] = [current, previous]
-  }
-  let best = Infinity
-  for (let end = 0; end <= window; end++)
-    best = Math.min(best, placedScore(previous[end], term.length, window, end))
-  return best
-}
-
 function matchesApproximately(
   term: SearchTerm,
   fields: readonly SearchText[]
 ): boolean {
   const { compact, charBits } = term
+  if (!charBits) return false
   const maxEdits = Math.floor(compact.length * approximateThreshold)
   return fields.some(
     (field) =>
       bitCount(term.charMask & ~field.charMask) <= maxEdits &&
-      (charBits
-        ? bitParallelScore(charBits, compact.length, field.compact)
-        : dynamicProgrammingScore(compact, field.compact)) <=
+      bitParallelScore(charBits, compact.length, field.compact) <=
         approximateThreshold
   )
 }
