@@ -35,9 +35,7 @@ function node(id: number, type: string, widgetName = 'value'): NodeState {
         boundingRect: [0, 0, 0, 0]
       }
     ],
-    outputs: [
-      { name: 'INT', type: 'INT', boundingRect: [0, 0, 0, 0] }
-    ],
+    outputs: [{ name: 'INT', type: 'INT', boundingRect: [0, 0, 0, 0] }],
     mode: LGraphEventMode.ALWAYS,
     properties: {}
   }
