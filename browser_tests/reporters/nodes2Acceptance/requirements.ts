@@ -2,6 +2,7 @@ export interface TestRef {
   title: string
   context?: string
   litegraphConstant?: boolean
+  compatPackOnly?: boolean
 }
 
 export type Priority = 'MUST' | 'SHOULD' | 'NICE' | 'TBD'
@@ -45,6 +46,11 @@ const t = (title: string, context?: string): TestRef => ({ title, context })
 const againstConstant = (title: string): TestRef => ({
   title,
   litegraphConstant: true
+})
+/** A stand-in check that runs only with the compatibility pack (Run A). */
+const withCompatPack = (title: string): TestRef => ({
+  title,
+  compatPackOnly: true
 })
 
 const NOT_IMPORTANT = 'Marked SKIP: the team agreed this is not important.'
@@ -759,8 +765,12 @@ const PACKS: Requirement[] = [
     tests: [
       t('Image Adjuster hides its original inputs'),
       t('Image Adjuster shows its adjusted output as the node preview'),
-      t('each adjuster shows the image it made, not the last one that ran'),
-      t('preview listeners live only while an adjuster is in the graph'),
+      withCompatPack(
+        'each adjuster shows the image it made, not the last one that ran'
+      ),
+      withCompatPack(
+        'preview listeners live only while an adjuster is in the graph'
+      ),
       t('the Hue slider sets the hidden hue input and Reset clears every input')
     ]
   },
@@ -834,10 +844,12 @@ const PACKS: Requirement[] = [
       t(
         'Image Chooser paused in Always Pause (`easyuse-image-choose` event) lets the user pick an image and confirm it'
       ),
-      t(
+      withCompatPack(
         'an event for one chooser touches only that chooser, and the other still works after the first is removed'
       ),
-      t('chooser listeners live only while a chooser is in the graph'),
+      withCompatPack(
+        'chooser listeners live only while a chooser is in the graph'
+      ),
       t('the saved mode follows the mode widget')
     ]
   },

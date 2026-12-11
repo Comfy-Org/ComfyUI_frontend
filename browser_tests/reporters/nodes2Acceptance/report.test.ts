@@ -138,6 +138,21 @@ describe('buildSection', () => {
     expect(row).toMatchObject({ litegraph: 'none', nodes2: 'pass' })
   })
 
+  it('judges a row without its compatibility-pack stand-in checks when they did not run', () => {
+    const tests = [
+      'Image Adjuster hides its original inputs',
+      'Image Adjuster shows its adjusted output as the node preview',
+      'the Hue slider sets the hidden hue input and Reset clears every input'
+    ].flatMap((title) => pair({ title, file: 'packs.fillNodes.spec.ts' }, {}))
+
+    const row = rowNamed(
+      rows(tests, 'nodes2-acceptance-packs'),
+      'Image Adjuster preview'
+    )
+
+    expect(row).toMatchObject({ litegraph: 'pass', nodes2: 'pass' })
+  })
+
   it('is a test failure when repeated runs disagree', () => {
     const row = rowNamed(
       rows([

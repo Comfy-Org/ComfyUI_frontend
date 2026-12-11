@@ -154,8 +154,9 @@ const statuses = (runs: RecordedTest[]) =>
   runs.map((run) => run.status).join(', ')
 
 function testedRuns(refs: TestRef[], tests: RecordedTest[]): RefRuns[] {
-  return refs.map((ref) => {
+  return refs.flatMap((ref) => {
     const runs = tests.filter(matches(ref))
+    if (ref.compatPackOnly && runs.length === 0) return []
     return {
       ref,
       classic: runs.filter((run) => run.renderer === 'classic'),
