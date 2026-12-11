@@ -444,44 +444,67 @@ function takePlace(
     return false
   }
 
-  for (const { connection, link, topology } of topologyPlan.removals) {
+  disconnectRemovedLinks(nodeGraph, topologyPlan.removals)
+  putInPlace(node, newNode, nodeGraph, idx)
+  return true
+}
+
+function disconnectRemovedLinks(
+  nodeGraph: LGraph,
+  removals: ReplacementTopologyPlan['removals']
+) {
+  for (const { connection, link, topology } of removals) {
     link.disconnect(nodeGraph)
     nodeGraph.incrementVersion()
-    if (connection.inputNode && connection.input) {
-      try {
-        connection.inputNode.onConnectionsChange?.(
-          NodeSlotType.INPUT,
-          topology.targetSlot,
-          false,
-          link,
-          connection.input
-        )
-      } catch (error) {
-        console.error(`Failed to notify disconnected link ${link.id}`, error)
-      }
-    }
-    if (connection.outputNode && connection.output) {
-      try {
-        connection.outputNode.onConnectionsChange?.(
-          NodeSlotType.OUTPUT,
-          topology.originSlot,
-          false,
-          link,
-          connection.output
-        )
-      } catch (error) {
-        console.error(`Failed to notify disconnected link ${link.id}`, error)
-      }
-    }
+    notifyDisconnected(
+      connection.inputNode,
+      NodeSlotType.INPUT,
+      topology.targetSlot,
+      link,
+      connection.input
+    )
+    notifyDisconnected(
+      connection.outputNode,
+      NodeSlotType.OUTPUT,
+      topology.originSlot,
+      link,
+      connection.output
+    )
   }
+}
 
+type RemovedConnection =
+  ReplacementTopologyPlan['removals'][number]['connection']
+
+function notifyDisconnected(
+  node: RemovedConnection['inputNode'],
+  type: NodeSlotType,
+  slot: number,
+  link: LLink,
+  slotInfo: RemovedConnection['input'] | RemovedConnection['output']
+) {
+  if (!node || !slotInfo) return
+  try {
+    node.onConnectionsChange?.(type, slot, false, link, slotInfo)
+  } catch (error) {
+    console.error(`Failed to notify disconnected link ${link.id}`, error)
+  }
+}
+
+function putInPlace(
+  node: LGraphNode,
+  newNode: LGraphNode,
+  nodeGraph: LGraph,
+  idx: number
+) {
   try {
     node.onRemoved?.()
   } catch (error) {
     console.error(`Failed to remove replaced node ${node.id}`, error)
   }
+  const { rootGraphId } = graphScopeOf(nodeGraph)
   const components = useWidgetComponents()
-  components.writeNode(scope.rootGraphId, node.id, newNode.properties)
+  components.writeNode(rootGraphId, node.id, newNode.properties)
   clearNodeOwnedStoreState(node)
 
   nodeGraph._nodes[idx] = newNode
@@ -489,8 +512,7 @@ function takePlace(
   node.graph = null
   nodeGraph._nodes_by_id[newNode.id] = newNode
   nodeGraph.incrementVersion()
-  components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
-  return true
+  components.adoptNode(rootGraphId, newNode.id, newNode.properties)
 }
 
 function bindWidgets(newNode: LGraphNode) {
