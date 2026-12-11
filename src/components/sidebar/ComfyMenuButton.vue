@@ -9,13 +9,13 @@
         variant="textonly"
         size="unset"
         :tooltip="t('sideToolbar.labels.menu')"
-        tooltip-side="right"
+        :tooltip-side
         data-testid="comfy-menu-button"
         type="button"
         :aria-label="t('sideToolbar.labels.menu')"
         :class="
           cn(
-            'flex h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 flex-col rounded-none p-2',
+            'flex h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 flex-col rounded-none p-2 focus-visible:ring-inset',
             open && 'bg-muted hover:bg-muted'
           )
         "
@@ -56,6 +56,10 @@ import { normalizeI18nKey } from '@/utils/formatUtil'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
 import { backHomeAction } from '@/platform/distribution/backHome'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+
+const { tooltipSide = 'right' } = defineProps<{
+  tooltipSide?: 'right' | 'bottom'
+}>()
 
 const { t } = useI18n()
 const menuItemStore = useMenuItemStore()

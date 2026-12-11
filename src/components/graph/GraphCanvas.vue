@@ -73,16 +73,25 @@
         <div
           v-if="menuInTopbarCorner"
           data-testid="topbar-comfy-menu-corner"
+          :inert="canvasStore.isPickingNodes"
+          :aria-hidden="canvasStore.isPickingNodes"
           :class="
             cn(
-              'flex h-full w-(--sidebar-width) shrink-0 border-r border-border/50 [--sidebar-item-height:100%]',
+              'flex h-full w-(--sidebar-width) shrink-0 border-r border-border/50 transition-[max-width,opacity] duration-300 ease-in-out [--sidebar-item-height:100%]',
               isSmallSidebar
                 ? '[--sidebar-width:var(--sidebar-small-connected-width)]'
-                : '[--sidebar-width:var(--sidebar-default-connected-width)]'
+                : '[--sidebar-width:var(--sidebar-default-connected-width)]',
+              canvasStore.isPickingNodes &&
+                'pointer-events-none overflow-hidden border-r-0 opacity-0'
             )
           "
+          :style="{
+            maxWidth: canvasStore.isPickingNodes
+              ? '0px'
+              : 'var(--sidebar-width)'
+          }"
         >
-          <ComfyMenuButton />
+          <ComfyMenuButton tooltip-side="bottom" />
         </div>
         <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
         <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
