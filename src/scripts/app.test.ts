@@ -7684,6 +7684,48 @@ describe('ComfyApp', () => {
       ).toEqual(nodeErrors)
     })
 
+    it('drops the resource candidates of an owned root graph it clears', () => {
+      const graph = new LGraph()
+      const owner = new ComfyWorkflow({
+        path: 'workflows/cleared-resources.json',
+        modified: 0,
+        size: 0
+      })
+      owner.adoptGraph(graph)
+      useWorkflowStore().attachWorkflow(owner)
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const rootGraphId = toRootGraphId(graph.id)
+      useMissingModelStore().setMissingModels(rootGraphId, [
+        {
+          nodeId: '4',
+          nodeType: 'CheckpointLoaderSimple',
+          widgetName: 'ckpt_name',
+          isAssetSupported: false,
+          name: 'gone.safetensors',
+          isMissing: true
+        }
+      ])
+      useMissingMediaStore().setMissingMedia(rootGraphId, [
+        {
+          nodeId: '5',
+          nodeType: 'LoadImage',
+          widgetName: 'image',
+          mediaType: 'image',
+          name: 'gone.png',
+          isMissing: true
+        }
+      ])
+      useExecutionErrorStore().showErrorOverlay(rootGraphId)
+
+      app.clean()
+
+      expect([
+        useMissingModelStore().missingModelCandidatesFor(rootGraphId),
+        useMissingMediaStore().missingMediaCandidatesFor(rootGraphId),
+        useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId)
+      ]).toEqual([null, null, false])
+    })
+
     it('keeps the id and run errors of a second live copy it reloads in place', async () => {
       const serializedId = '6f1d3c2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d'
       const data = { ...createWorkflowGraphData(), id: serializedId }
@@ -7732,6 +7774,28 @@ describe('ComfyApp', () => {
         secondId: secondRootGraphId,
         secondErrors: nodeErrors
       })
+    })
+
+    it('takes the id of a different workflow it loads in place', async () => {
+      const incomingId = '0b6e1f7c-3d2a-4c5b-8e9f-a1b2c3d4e5f6'
+      const graph = new LGraph()
+      const owner = new ComfyWorkflow({
+        path: 'workflows/replaced-in-place.json',
+        modified: 0,
+        size: 0
+      })
+      owner.adoptGraph(graph)
+      useWorkflowStore().attachWorkflow(owner)
+      Reflect.set(app, 'rootGraphInternal', graph)
+
+      await app.loadGraphData(
+        { ...createWorkflowGraphData(), id: incomingId },
+        true,
+        false,
+        owner
+      )
+
+      expect(graph.id).toBe(incomingId)
     })
 
     it('keeps flagging node errors on the root graph it clears for reuse', async () => {

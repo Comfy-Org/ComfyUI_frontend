@@ -88,6 +88,7 @@ import {
 } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { disposeRootGraph } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { isRootGraphIdHeld } from '@/stores/rekeyGraphId'
 import { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import type {
   ComfyApiWorkflow,
@@ -392,6 +393,10 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
   )
   setBackendNodeText(Object.values(defs))
   return _.mapValues(defs, (def) => translateNodeDef(def))
+}
+
+function isHeldByAnotherLiveRoot(id: unknown, graph: LGraph): boolean {
+  return typeof id === 'string' && id !== graph.id && isRootGraphIdHeld(id)
 }
 
 export class ComfyApp implements IComfyApp {
@@ -1540,7 +1545,9 @@ export class ComfyApp implements IComfyApp {
         }
         if (clean) {
           presentRootGraph(this, graph)
-          withGraphIntentSource('load', () => this.clean())
+          withGraphIntentSource('load', () =>
+            this.cleanRootGraph({ keepResourceVerdicts: skipAssetScans })
+          )
         }
 
         if (
@@ -1731,7 +1738,8 @@ export class ComfyApp implements IComfyApp {
         }
         try {
           graph.configure(
-            (contentsBeforeReload
+            (contentsBeforeReload &&
+            isHeldByAnotherLiveRoot(graphData.id, graph)
               ? { ...graphData, id: contentsBeforeReload.id }
               : graphData) as ISerialisedGraph,
             undefined,
@@ -2782,6 +2790,14 @@ export class ComfyApp implements IComfyApp {
    * Clean current state
    */
   clean() {
+    this.cleanRootGraph({ keepResourceVerdicts: false })
+  }
+
+  private cleanRootGraph({
+    keepResourceVerdicts
+  }: {
+    keepResourceVerdicts: boolean
+  }) {
     const nodeOutputStore = useNodeOutputStore()
     nodeOutputStore.resetAllOutputsAndPreviews()
     const rootGraphId = toRootGraphId(this.rootGraph.id)
@@ -2791,10 +2807,12 @@ export class ComfyApp implements IComfyApp {
       useMissingModelStore().abortVerification(rootGraphId)
       useMissingMediaStore().abortVerification(rootGraphId)
       const owned = isOwnedByWorkflow(this.rootGraph)
-      if (!owned) {
-        useExecutionErrorStore().clearRunErrors(rootGraphId)
+      if (!owned) useExecutionErrorStore().clearRunErrors(rootGraphId)
+      if (!owned || !keepResourceVerdicts) {
         useMissingModelStore().clearMissingModels(rootGraphId)
         useMissingMediaStore().clearMissingMedia(rootGraphId)
+        if (useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId))
+          useExecutionErrorStore().dismissErrorOverlay()
       }
       this.rootGraph.clear()
       if (owned) this.rootGraph.id = rootGraphId
