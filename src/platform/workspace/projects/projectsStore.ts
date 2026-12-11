@@ -103,8 +103,8 @@ export const useProjectsStore = defineStore('projects', () => {
       }
       return 'loaded'
     } catch (cause) {
+      if (request !== latestRequest) return 'superseded'
       if (projectFailureFrom(cause).kind === 'not_available') {
-        if (request !== latestRequest) return 'superseded'
         reset()
         unavailableFor = workspaceId
         return 'not_available'

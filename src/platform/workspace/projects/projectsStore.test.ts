@@ -147,6 +147,26 @@ describe('useProjectsStore across requests and workspaces', () => {
     expect(store.available).toBe(true)
   })
 
+  it('returns superseded without reporting when an older request fails with 503 after a newer one starts', async () => {
+    let failOlder: (cause: unknown) => void = () => {}
+    vi.mocked(projectsApi.list).mockReturnValueOnce(
+      new Promise<ListProjectsResponse>((_, reject) => {
+        failOlder = reject
+      })
+    )
+    const store = useProjectsStore()
+    const older = store.load()
+
+    await expect(store.load()).resolves.toBe('loaded')
+    failOlder(
+      new WorkspaceApiError('service unavailable', 503, 'service_unavailable')
+    )
+
+    await expect(older).resolves.toBe('superseded')
+    expect(reportError).not.toHaveBeenCalled()
+    expect(store.available).toBe(true)
+  })
+
   it('asks again only after a workspace switch once Projects answered off', async () => {
     const store = useProjectsStore()
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })

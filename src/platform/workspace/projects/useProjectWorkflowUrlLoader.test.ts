@@ -404,6 +404,35 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(useToast().toasts).toEqual([])
   })
 
+  it('retries and opens the workflow when a superseded load fails with 503 while a newer load succeeds', async () => {
+    let failFirst: (cause: unknown) => void = () => {}
+    vi.mocked(projectsApi.list)
+      .mockReturnValueOnce(
+        new Promise<ListProjectsResponse>((_, reject) => {
+          failFirst = reject
+        })
+      )
+      .mockResolvedValueOnce(structuredClone(listProjectsByRole.owner))
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+    const workflow = registerStudioWorkflow()
+    mockSwitchToSelectsProject()
+
+    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+    await useProjectsStore().load()
+    failFirst(
+      new WorkspaceApiError('service unavailable', 503, 'service_unavailable')
+    )
+
+    await expect(pending).resolves.toBe(true)
+    expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
+      initiator: 'user',
+      isCurrent: expect.any(Function)
+    })
+    expect(useToast().toasts).toEqual([])
+  })
+
   it('falls back to the default loader when a superseded load is followed by not_available', async () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
     let finishFirst: (response: ListProjectsResponse) => void = () => {}

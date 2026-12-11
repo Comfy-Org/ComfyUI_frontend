@@ -912,4 +912,71 @@ describe('useUrlActionLoaders', () => {
       )
     ).toBe('wf-2')
   })
+
+  it('re-runs the project loader for a replacement project link without calling the legacy workflowId loader', async () => {
+    await router.replace({
+      query: { project: 'proj-a', workflowId: 'wf-x', keep: 'yes' }
+    })
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.PROJECT,
+      { project: 'proj-a', workflowId: 'wf-x' },
+      ['project', 'workflowId']
+    )
+    const seenQueries: Array<Record<string, unknown>> = []
+    mocks.loadProjectWorkflow
+      .mockImplementationOnce(async () => {
+        seenQueries.push({ ...router.currentRoute.value.query })
+        await router.replace({
+          query: { project: 'proj-b', workflowId: 'wf-y', keep: 'yes' }
+        })
+        capturePreservedQuery(
+          PRESERVED_QUERY_NAMESPACES.PROJECT,
+          { project: 'proj-b', workflowId: 'wf-y' },
+          ['project', 'workflowId']
+        )
+        return true
+      })
+      .mockImplementationOnce(async () => {
+        seenQueries.push({ ...router.currentRoute.value.query })
+        return true
+      })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(mocks.loadProjectWorkflow).toHaveBeenCalledTimes(2)
+    expect(seenQueries).toEqual([
+      { project: 'proj-a', workflowId: 'wf-x', keep: 'yes' },
+      { project: 'proj-b', workflowId: 'wf-y', keep: 'yes' }
+    ])
+    expect(workflowLinkUrlLoader.openWorkflowLinkFromUrl).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({ keep: 'yes' })
+  })
+
+  it('does not sweep or fall back to the legacy loader when an unhandled replacement project link remains', async () => {
+    await router.replace({
+      query: { project: 'proj-1', workflowId: 'wf-1', keep: 'yes' }
+    })
+    let step = 1
+    mocks.loadProjectWorkflow.mockImplementation(async () => {
+      step++
+      await router.replace({
+        query: {
+          project: `proj-${step}`,
+          workflowId: `wf-${step}`,
+          keep: 'yes'
+        }
+      })
+      return true
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(mocks.loadProjectWorkflow).toHaveBeenCalledTimes(3)
+    expect(workflowLinkUrlLoader.openWorkflowLinkFromUrl).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({
+      project: 'proj-4',
+      workflowId: 'wf-4',
+      keep: 'yes'
+    })
+  })
 })

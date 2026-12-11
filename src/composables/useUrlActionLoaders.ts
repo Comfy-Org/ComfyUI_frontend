@@ -109,6 +109,13 @@ function deploymentLinkSteps(
   ]
 }
 
+interface ProjectLinkIdentity {
+  readonly project: string
+  readonly workflowId: string | undefined
+}
+
+const MAX_PROJECT_LINK_PASSES = 3
+
 function currentWorkflowId(
   router: ReturnType<typeof useRouter>
 ): string | undefined {
@@ -120,19 +127,67 @@ function currentWorkflowId(
   )
 }
 
+function readActiveProjectLink(
+  router: ReturnType<typeof useRouter>
+): ProjectLinkIdentity | null {
+  const query = router.currentRoute.value.query
+  if ('project' in query) {
+    return {
+      project: String(query.project ?? ''),
+      workflowId:
+        typeof query.workflowId === 'string' ? query.workflowId : undefined
+    }
+  }
+  if ('workflowId' in query) return null
+  const stashedProject = getPreservedQueryParam(
+    PRESERVED_QUERY_NAMESPACES.PROJECT,
+    'project'
+  )
+  if (stashedProject === undefined) return null
+  return {
+    project: stashedProject,
+    workflowId: getPreservedQueryParam(
+      PRESERVED_QUERY_NAMESPACES.PROJECT,
+      'workflowId'
+    )
+  }
+}
+
+function isSameProjectLink(
+  a: ProjectLinkIdentity | null,
+  b: ProjectLinkIdentity | null
+): boolean {
+  return (
+    a !== null &&
+    b !== null &&
+    a.project === b.project &&
+    a.workflowId === b.workflowId
+  )
+}
+
 function projectWorkflowSteps(
   loader: UrlActionLoaders['projectWorkflowUrlLoader'],
   router: ReturnType<typeof useRouter>,
-  onHandled: (workflowId: string | undefined) => void
+  onHandled: (link: ProjectLinkIdentity) => void
 ): UrlActionStep[] {
   if (!loader) return []
   return [
     {
       failureMessage: 'Failed to open the linked project workflow from URL:',
       run: async () => {
-        const workflowId = currentWorkflowId(router)
-        if (await loader.loadProjectWorkflowFromUrl()) {
-          onHandled(workflowId)
+        for (let pass = 0; pass < MAX_PROJECT_LINK_PASSES; pass++) {
+          const activeLink = readActiveProjectLink(router)
+          if (!activeLink) {
+            if (pass === 0) await loader.loadProjectWorkflowFromUrl()
+            return
+          }
+          const handled = await loader.loadProjectWorkflowFromUrl()
+          if (!handled) return
+          const nextLink = readActiveProjectLink(router)
+          if (!nextLink || isSameProjectLink(activeLink, nextLink)) {
+            onHandled(activeLink)
+            return
+          }
         }
       }
     }
@@ -142,15 +197,19 @@ function projectWorkflowSteps(
 function workflowLinkSteps(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   router: ReturnType<typeof useRouter>,
-  handledWorkflowId: () => string | undefined
+  handledProjectLink: () => ProjectLinkIdentity | null
 ): UrlActionStep[] {
   if (!loader) return []
   return [
     {
       failureMessage: 'Failed to open the linked workflow from URL:',
       run: async () => {
-        const handled = handledWorkflowId()
-        if (handled !== undefined && currentWorkflowId(router) === handled) {
+        if (readActiveProjectLink(router)) return
+        const handled = handledProjectLink()
+        if (
+          handled?.workflowId !== undefined &&
+          currentWorkflowId(router) === handled.workflowId
+        ) {
           return
         }
         await loader.openWorkflowLinkFromUrl(true)
@@ -162,23 +221,23 @@ function workflowLinkSteps(
 function sweptWorkflowLinkParams(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   query: LocationQuery,
-  handledWorkflowId: () => string | undefined
+  handledWorkflowId: string | undefined
 ): string[] {
-  const handled = handledWorkflowId()
   const stashed = getPreservedQueryParam(
     PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
     'workflowId'
   )
   if (
     stashed !== undefined &&
-    ((handled !== undefined && stashed === handled) ||
+    ((handledWorkflowId !== undefined && stashed === handledWorkflowId) ||
       loader?.isLinkSettled(stashed))
   ) {
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID)
   }
   if (
     'workflowId' in query &&
-    ((handled !== undefined && query.workflowId === handled) ||
+    ((handledWorkflowId !== undefined &&
+      query.workflowId === handledWorkflowId) ||
       loader?.isLinkSettled(query.workflowId))
   ) {
     return ['workflowId']
@@ -189,7 +248,7 @@ function sweptWorkflowLinkParams(
 function sweepStep(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   router: ReturnType<typeof useRouter>,
-  handledWorkflowId: () => string | undefined
+  handledProjectLink: () => ProjectLinkIdentity | null
 ): UrlActionStep {
   return {
     failureMessage: 'Failed to clear handled deep-link params from the URL:',
@@ -197,10 +256,19 @@ function sweepStep(
       clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS)
       forgetPaymentLinkWorkspace()
       const query = { ...router.currentRoute.value.query }
-      const params = [
-        ...HANDLED_PARAMS.filter((param) => param in query),
-        ...sweptWorkflowLinkParams(loader, query, handledWorkflowId)
-      ]
+      const activeProjectLink = readActiveProjectLink(router)
+      const handled = handledProjectLink()
+      const keepUnhandledProjectLink =
+        activeProjectLink !== null &&
+        !isSameProjectLink(activeProjectLink, handled)
+      const handledParams = HANDLED_PARAMS.filter(
+        (param) =>
+          param in query && (!keepUnhandledProjectLink || param !== 'project')
+      )
+      const workflowParams = keepUnhandledProjectLink
+        ? []
+        : sweptWorkflowLinkParams(loader, query, handled?.workflowId)
+      const params = [...handledParams, ...workflowParams]
       if (params.length === 0) return
       for (const param of params) delete query[param]
       await router.replace({ query })
@@ -256,8 +324,8 @@ function buildUrlActionSteps(
     ...deploymentLinkSteps(loaders.deploymentUrlLoader)
   ]
 
-  let projectHandledWorkflowId: string | undefined
-  const handledWorkflowId = () => projectHandledWorkflowId
+  let projectHandledLink: ProjectLinkIdentity | null = null
+  const handledProjectLink = () => projectHandledLink
 
   if (loaders.workspaceUrlLoader) {
     const loader = loaders.workspaceUrlLoader
@@ -270,14 +338,14 @@ function buildUrlActionSteps(
     ...projectWorkflowSteps(
       loaders.projectWorkflowUrlLoader,
       router,
-      (workflowId) => {
-        projectHandledWorkflowId = workflowId
+      (link) => {
+        projectHandledLink = link
       }
     ),
     ...workflowLinkSteps(
       loaders.workflowLinkUrlLoader,
       router,
-      handledWorkflowId
+      handledProjectLink
     )
   )
 
@@ -332,7 +400,7 @@ function buildUrlActionSteps(
     })
   }
   laterSteps.push(
-    sweepStep(loaders.workflowLinkUrlLoader, router, handledWorkflowId)
+    sweepStep(loaders.workflowLinkUrlLoader, router, handledProjectLink)
   )
 
   return [
