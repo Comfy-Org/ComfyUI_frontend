@@ -188,7 +188,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       screen.queryByTestId('custom-deployment-missing')
     ).not.toHaveTextContent('comfyui-old')
     expect(
-      screen.getByRole('link', { name: /Create a Custom Build/ })
+      screen.getByRole('link', { name: /Create Custom Build/ })
     ).toBeInTheDocument()
     expect(
       screen.queryByTestId('custom-deployment-video')
@@ -215,9 +215,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       })
     )
 
-    await user.click(
-      screen.getByRole('link', { name: /Create a Custom Build/ })
-    )
+    await user.click(screen.getByRole('link', { name: /Create Custom Build/ }))
 
     expect(open).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining('/profile/builds/new?step=import&handoff='),
@@ -314,7 +312,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       }
     })
     expect(
-      screen.getByRole('link', { name: /Create a Custom Build/ })
+      screen.getByRole('link', { name: /Create Custom Build/ })
     ).toBeInTheDocument()
 
     marks.set('production', { kind: 'runs' })
@@ -322,7 +320,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
 
     expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: /Create a Custom Build/ })
+      screen.queryByRole('link', { name: /Create Custom Build/ })
     ).not.toBeInTheDocument()
     expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
       [{ surface: 'dialog', offer: 'create', basis: 'check' }],
@@ -410,7 +408,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('link', { name: /Create a Custom Build/ })
+      screen.getByRole('link', { name: /Create Custom Build/ })
     ).toBeInTheDocument()
     expect(trackBuildOfferShown).not.toHaveBeenCalled()
   })
@@ -425,7 +423,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('link', { name: /Create a Custom Build/ })
+      screen.getByRole('link', { name: /Create Custom Build/ })
     ).toBeInTheDocument()
     expect(trackBuildOfferShown).toHaveBeenLastCalledWith({
       surface: 'dialog',
@@ -434,7 +432,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
     })
   })
 
-  it('stops offering Switch when the deployment it offered stops', async () => {
+  it('keeps offering Switch when the deployment it offered stops, so Run on can start it', async () => {
     renderCard({
       checked: {
         experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
@@ -455,12 +453,10 @@ describe('WorkflowNeedsDeploymentCard', () => {
     )
     await nextTick()
 
-    expect(
-      screen.queryByRole('button', { name: 'Switch' })
-    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
   })
 
-  it('stops offering Switch when the deployment it offered stops while a new check has not answered yet', async () => {
+  it('keeps offering Switch when the deployment it offered stops while a new check has not answered yet', async () => {
     renderCard({
       checked: {
         experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
@@ -482,9 +478,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
     )
     await nextTick()
 
-    expect(
-      screen.queryByRole('button', { name: 'Switch' })
-    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
   })
 
   it('keeps its offer when another workflow opens behind the dialog', async () => {
@@ -502,7 +496,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
   })
 
-  it('offers Switch again when the offered deployment restarts while another workflow is open behind the dialog', async () => {
+  it('keeps offering Switch while the offered deployment stops and restarts with another workflow open behind the dialog', async () => {
     renderCard({
       checked: {
         experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
@@ -522,9 +516,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       })
     )
     await nextTick()
-    expect(
-      screen.queryByRole('button', { name: 'Switch' })
-    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
 
     useDeploymentPickStore().state = reduceDeploymentPick(
       { phase: 'idle' },
@@ -589,7 +581,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: /Create a Custom Build/ })
+      screen.getByRole('link', { name: /Create Custom Build/ })
     ).toBeInTheDocument()
   })
 
@@ -606,7 +598,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       const user = renderCard({ entry: openedFrom })
 
       await user.click(
-        screen.getByRole('link', { name: 'Create a Custom Build' })
+        screen.getByRole('link', { name: 'Create Custom Build' })
       )
 
       expect(openFrame).toHaveBeenCalledExactlyOnceWith(
@@ -632,7 +624,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Create a Custom Build' })
+      screen.getByRole('link', { name: 'Create Custom Build' })
     ).toBeInTheDocument()
   })
 

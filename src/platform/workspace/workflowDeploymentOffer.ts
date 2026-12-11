@@ -68,13 +68,22 @@ function runs(choice: DeploymentChoice): boolean {
   return choice.mark?.kind === 'runs'
 }
 
-function switchableNow(deployment: WorkspaceDeployment): boolean {
-  return pendingServerFact('BE-27617', deployment.status === 'ready')
+/** Whether Switch may pick this deployment: it runs the workflow. A deployment in any status may be picked, and Run on offers to start one that is not ready. */
+export function canSwitchTo(choice: DeploymentChoice): boolean {
+  return runs(choice)
 }
 
-/** Whether Switch may pick this deployment: it runs the workflow and is ready. */
-export function canSwitchTo(choice: DeploymentChoice): boolean {
-  return runs(choice) && switchableNow(choice.deployment)
+/** Switch's list: ready deployments that run the workflow first, then the others that run it, then the rest. */
+export function inSwitchOrder(
+  choices: readonly DeploymentChoice[]
+): DeploymentChoice[] {
+  const runsReady = (choice: DeploymentChoice) =>
+    runs(choice) && choice.deployment.status === 'ready'
+  return [
+    ...choices.filter(runsReady),
+    ...choices.filter((choice) => runs(choice) && !runsReady(choice)),
+    ...choices.filter((choice) => !runs(choice))
+  ]
 }
 
 /** Whether the offer falls back to the editor's own missing list: the check for this workflow's node types could not answer, and the workflow runs nodes the editor found missing. */
@@ -115,14 +124,7 @@ export function workflowDeploymentOffer(
     mark: markFor(deployment.deployment_id)
   }))
   if (choices.some(canSwitchTo)) {
-    return {
-      kind: 'switch',
-      choices: [
-        ...choices.filter(canSwitchTo),
-        ...choices.filter((choice) => runs(choice) && !canSwitchTo(choice)),
-        ...choices.filter((choice) => !runs(choice))
-      ]
-    }
+    return { kind: 'switch', choices: inSwitchOrder(choices) }
   }
   if (choices.some(runs)) return { kind: 'unchecked' }
   const everyDeploymentAnswered = choices.every(({ mark }) => mark !== null)

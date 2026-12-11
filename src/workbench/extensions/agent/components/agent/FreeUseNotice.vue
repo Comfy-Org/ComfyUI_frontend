@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
 import { AGENT_COST_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'

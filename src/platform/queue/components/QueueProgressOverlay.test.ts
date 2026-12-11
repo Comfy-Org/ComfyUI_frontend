@@ -2,7 +2,15 @@ import { scheduler } from 'node:timers/promises'
 import { getActivePinia } from 'pinia'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { defineComponent, h, toValue } from 'vue'
 
 import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
@@ -12,11 +20,20 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
 import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import type { JobDetail, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
-import { api } from '@/scripts/api'
+import type {
+  JobDetail,
+  JobListItem,
+  JobStatus
+} from '@comfyorg/api-client/jobs/jobTypes'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { api } from '@/scripts/api'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -50,19 +67,25 @@ const QueueOverlayExpandedStub = defineComponent({
   `
 })
 
-function createTask(id: string, status: JobStatus): TaskItemImpl {
+function createTask(
+  id: string,
+  status: JobStatus,
+  overrides: Partial<JobListItem> = {}
+): TaskItemImpl {
   return new TaskItemImpl({
     id,
     status,
     create_time: 0,
-    priority: 0
+    priority: 0,
+    ...overrides
   })
 }
 
 function renderComponent(
   runningTasks: TaskItemImpl[],
   pendingTasks: TaskItemImpl[],
-  mountAssetsSidebar = false
+  mountAssetsSidebar = false,
+  expanded = true
 ) {
   const pinia = getActivePinia()!
   const queueStore = useQueueStore(pinia)
@@ -76,7 +99,7 @@ function renderComponent(
   const Host = defineComponent({
     setup() {
       return () => [
-        h(QueueProgressOverlay, { expanded: true }),
+        h(QueueProgressOverlay, { expanded }),
         mountAssetsSidebar && sidebarTabStore.activeSidebarTabId === 'assets'
           ? h(AssetsSidebarTab)
           : null
@@ -89,7 +112,10 @@ function renderComponent(
       plugins: [pinia, i18n],
       stubs: {
         QueueOverlayExpanded: QueueOverlayExpandedStub,
-        QueueOverlayActive: true,
+        QueueOverlayActive: defineComponent({
+          emits: ['interruptAll'],
+          template: `<button @click="$emit('interruptAll')">Interrupt all</button>`
+        }),
         MediaLightbox: true,
         SidebarTabTemplate: defineComponent({
           setup(_, { slots }) {
@@ -157,10 +183,78 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
+function renderActiveOverlay(runningTasks: TaskItemImpl[]) {
+  const pinia = getActivePinia()!
+  const queueStore = useQueueStore(pinia)
+  queueStore.runningTasks = runningTasks
+  queueStore.pendingTasks = []
+  vi.spyOn(queueStore, 'update').mockResolvedValue()
+
+  const user = userEvent.setup()
+
+  render(QueueProgressOverlay, {
+    props: {
+      expanded: false,
+      menuHovered: true
+    },
+    global: {
+      plugins: [pinia, i18n],
+      stubs: {
+        QueueOverlayExpanded: QueueOverlayExpandedStub,
+        MediaLightbox: true
+      }
+    }
+  })
+
+  return { user }
+}
+
 describe('QueueProgressOverlay', () => {
   beforeEach(() => {
     i18n.global.locale.value = 'en'
     itemToView = undefined
+  })
+
+  afterEach(() => {
+    setSelectedProjectId(undefined)
+  })
+
+  it('settles only the Runs confirmed by Interrupt All without interruption frames', async () => {
+    const confirmed = 'confirmed-run'
+    const unconfirmed = 'unconfirmed-run'
+    const confirmedEvents = vi.fn()
+    const unconfirmedEvents = vi.fn()
+    const confirmedRun = runImageOutput.start('local', confirmedEvents)
+    const unconfirmedRun = runImageOutput.start('local', unconfirmedEvents)
+    confirmedRun.beginSubmission(['save-image'])
+    confirmedRun.accept(confirmed)
+    unconfirmedRun.beginSubmission(['save-image'])
+    unconfirmedRun.accept(unconfirmed)
+    onTestFinished(() => {
+      runImageOutput.observeFailure(confirmed, 'cancelled')
+      runImageOutput.observeFailure(unconfirmed, 'cancelled')
+    })
+    const cancelJobs = vi.spyOn(api, 'cancelJobs').mockResolvedValue({
+      cancelled: [confirmed]
+    })
+    vi.spyOn(useQueueStore(), 'update').mockResolvedValue(undefined)
+    const { user } = renderComponent(
+      [
+        createTask(confirmed, 'in_progress'),
+        createTask(unconfirmed, 'in_progress')
+      ],
+      [],
+      false,
+      false
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Interrupt all' }))
+
+    expect(cancelJobs).toHaveBeenCalledWith([confirmed, unconfirmed])
+    expect(confirmedEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ phase: 'resolved', outcome: 'cancelled' })
+    )
+    expect(unconfirmedEvents).toHaveBeenCalledTimes(1)
   })
 
   it('shows expanded header with running and queued labels', () => {
@@ -311,5 +405,72 @@ describe('QueueProgressOverlay', () => {
     })
     await scheduler.yield()
     expect(assetSelectionStore.selectedIdsArray).toEqual(['newer-asset'])
+  })
+
+  it('hides Interrupt All while keeping total running count when project allows cancel but all running jobs have can_cancel false', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+      listProjectsByRole.editor
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+
+    renderActiveOverlay([
+      createTask('other-1', 'in_progress', { can_cancel: false }),
+      createTask('other-2', 'in_progress', { can_cancel: false })
+    ])
+
+    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Interrupt all running jobs' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows Interrupt All and cancels only eligible runs when project-wide cancel is false but a running job has can_cancel true', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+      listProjectsByRole.runner
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    const cancelJobs = vi.spyOn(api, 'cancelJobs').mockResolvedValue(undefined)
+
+    const { user } = renderActiveOverlay([
+      createTask('own-running', 'in_progress', { can_cancel: true }),
+      createTask('other-running', 'in_progress', { can_cancel: false })
+    ])
+
+    expect(screen.getByText('2')).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'Interrupt all running jobs' })
+    )
+
+    expect(cancelJobs).toHaveBeenCalledExactlyOnceWith(['own-running'])
+  })
+
+  it('keeps Interrupt All visible and cancels running jobs when Projects is off and can_cancel is absent', async () => {
+    const cancelJobs = vi.spyOn(api, 'cancelJobs').mockResolvedValue(undefined)
+
+    const { user } = renderActiveOverlay([
+      createTask('local-running', 'in_progress')
+    ])
+
+    expect(screen.getByText('1')).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'Interrupt all running jobs' })
+    )
+
+    expect(cancelJobs).toHaveBeenCalledExactlyOnceWith(['local-running'])
+  })
+
+  it('hides Interrupt All when Projects is off and every running job has explicit can_cancel false', () => {
+    renderActiveOverlay([
+      createTask('denied-running', 'in_progress', { can_cancel: false })
+    ])
+
+    expect(screen.getByText('1')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Interrupt all running jobs' })
+    ).not.toBeInTheDocument()
   })
 })

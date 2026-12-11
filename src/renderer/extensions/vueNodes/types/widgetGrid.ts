@@ -27,7 +27,6 @@ export interface WidgetGridItem {
   spec?: InputSpecV2
   visible: boolean
   vueComponent?: Component
-  inputRole?: 'socket' | 'autogrowGroup'
   handleContextMenu?: (e: PointerEvent) => void
   hasError?: boolean
   readonly sizing?: WidgetSizing
