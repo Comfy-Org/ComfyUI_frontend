@@ -295,6 +295,20 @@ describe('subgraph input node ports', () => {
     }
   )
 
+  it('leaves a Ctrl+Alt press after a click to break links instead of renaming', async () => {
+    await renderInputNode('inputNode', ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const label = screen.getByText('first')
+    vi.advanceTimersByTime(1)
+
+    await user.click(label)
+    await user.keyboard('{Control>}{Alt>}')
+    await user.click(label)
+    await user.keyboard('{/Alt}{/Control}')
+
+    expect(useDialogService().prompt).not.toHaveBeenCalled()
+  })
+
   it('does not count a drag as the first click of a rename', async () => {
     await renderInputNode('inputNode', ['first'])
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

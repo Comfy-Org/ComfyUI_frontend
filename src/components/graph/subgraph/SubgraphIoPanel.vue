@@ -22,6 +22,7 @@ import {
   hideLinks
 } from '@/lib/litegraph/src/canvas/linkVisibility'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
@@ -334,7 +335,13 @@ async function renameOnDoubleClick(event: PointerEvent, port: Port) {
   const onControl =
     event.target instanceof Element &&
     !!event.target.closest('.lg-node-widgets, button')
-  if (event.button !== 0 || onControl || !isEditable(port)) return
+  if (
+    event.button !== 0 ||
+    onControl ||
+    isBreakLinkClick(event) ||
+    !isEditable(port)
+  )
+    return
   if (!completesDoubleClick(event, port)) return
   pressing = undefined
   event.stopPropagation()
