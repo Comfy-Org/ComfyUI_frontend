@@ -2083,6 +2083,15 @@ describe('useWorkflowStore', () => {
 
         expect(store.nodeLocatorIdToNode(locatorId)).toBeNull()
       })
+
+      it.for([undefined, null, 123, '', 'a:b:c'])(
+        'returns null for a locator a pack did not get from the host: %s',
+        (value) => {
+          expect(
+            store.nodeLocatorIdToNode(fromAny<NodeLocatorId, unknown>(value))
+          ).toBeNull()
+        }
+      )
     })
   })
 

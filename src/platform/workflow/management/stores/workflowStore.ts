@@ -35,6 +35,7 @@ import type {
 import {
   createLeafNodeExecutionId,
   createNodeLocatorId,
+  isNodeLocatorId,
   parseNodeExecutionId,
   parseNodeLocatorId,
   tryNormalizeNodeExecutionId
@@ -766,12 +767,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     parseNodeLocatorId(locatorId)?.localNodeId ?? null
 
   /**
-   * Find the node a NodeLocatorId names, in the root graph or any subgraph
-   * @param locatorId The NodeLocatorId
-   * @returns The node, or null if no node has that locator
+   * The node a locator names in the open workflow.
+   * Null when no node has it, or for any value that is not a locator.
    */
-  const nodeLocatorIdToNode = (locatorId: NodeLocatorId): LGraphNode | null =>
-    getNodeByLocatorId(useApp().rootGraph, locatorId)
+  function nodeLocatorIdToNode(locatorId: NodeLocatorId): LGraphNode | null {
+    return isNodeLocatorId(locatorId)
+      ? getNodeByLocatorId(useApp().rootGraph, locatorId)
+      : null
+  }
 
   /**
    * Convert a NodeLocatorId to an execution ID for a specific context

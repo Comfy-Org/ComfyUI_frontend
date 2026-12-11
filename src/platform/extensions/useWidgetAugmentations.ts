@@ -51,11 +51,11 @@ export function useWidgetAugmentations(
   const widget = computed<AugmentedWidget | undefined>(() =>
     nodeType.value === undefined || widgetName.value === undefined
       ? undefined
-      : {
+      : Object.freeze({
           nodeType: nodeType.value,
           widgetName: widgetName.value,
           nodeLocator: nodeLocator.value
-        }
+        })
   )
   const registrations = computed(() => {
     const current = widget.value

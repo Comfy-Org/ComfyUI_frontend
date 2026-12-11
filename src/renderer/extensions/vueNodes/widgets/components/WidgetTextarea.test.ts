@@ -476,6 +476,57 @@ describe('WidgetTextarea autocomplete', () => {
   })
 })
 
+describe('WidgetTextarea shared widget descriptor', () => {
+  it("keeps the locator one pack's action receives when another pack writes to it", async () => {
+    const user = userEvent.setup()
+    const transform = vi.fn((value: string) => value)
+    useExtensionStore().registerExtension({
+      name: 'test.A',
+      widgetAugmentations: [
+        {
+          id: 'meddle',
+          kind: 'hint',
+          target: (widget) => {
+            Object.assign(widget, { nodeLocator: 'someone-else' })
+            return false
+          },
+          text: () => ''
+        }
+      ]
+    })
+    useExtensionStore().registerExtension({
+      name: 'test.B',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: { nodeType: 'TestNode', widgetName: 'test_textarea' },
+          label: 'Speak text',
+          transform
+        }
+      ]
+    })
+    render(WidgetTextarea, {
+      props: {
+        widgetId: createTextareaWidget('a fox'),
+        modelValue: 'a fox',
+        nodeType: 'TestNode'
+      },
+      global: { plugins: [i18n] }
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Speak text' }))
+
+    expect(transform).toHaveBeenCalledExactlyOnceWith('a fox', {
+      widget: {
+        nodeType: 'TestNode',
+        widgetName: 'test_textarea',
+        nodeLocator: '1'
+      }
+    })
+  })
+})
+
 describe('WidgetTextarea expand to editor', () => {
   function registerTextWidget(
     init: { label?: string; options?: IWidgetOptions } = {}

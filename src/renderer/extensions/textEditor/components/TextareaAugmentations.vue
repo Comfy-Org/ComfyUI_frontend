@@ -100,9 +100,7 @@ function apply(action: (typeof actions.value)[number]) {
   if (!previous || !widgetTarget) return
   const text = evaluate(action, () =>
     requireText(
-      action.augmentation.transform(previous.value, {
-        widget: { ...widgetTarget }
-      })
+      action.augmentation.transform(previous.value, { widget: widgetTarget })
     )
   )
   if (text === undefined || text === previous.value) return
