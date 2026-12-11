@@ -466,6 +466,23 @@ describe('project workflows panel integration', () => {
     }
   )
 
+  it('sets isSyncFailed when syncWorkflows fails and clears it on a later successful sync', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const store = useWorkflowStore()
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500)
+    )
+
+    await store.syncWorkflows()
+    expect(store.isSyncFailed).toBe(true)
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'recovered')
+    ])
+    await store.syncWorkflows()
+    expect(store.isSyncFailed).toBe(false)
+  })
+
   it('applies both overlapping userdata syncs and reports an error from the first when Projects is off', async () => {
     const store = useWorkflowStore()
     expect(useProjectsStore().available).toBe(false)
