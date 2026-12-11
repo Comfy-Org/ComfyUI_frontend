@@ -311,6 +311,24 @@ describe('cloud sign-in guard', () => {
     }
   })
 
+  it('takes a saved share copy down on a public page such as sign-up', async () => {
+    vi.mocked(cloudSignIn).mockResolvedValue('signed_out')
+    vi.mocked(useCurrentUser).mockReturnValue({
+      ...useCurrentUser(),
+      isLoggedIn: computed(() => false)
+    })
+    useAuthStore().isInitialized = true
+    const copy = document.createElement('div')
+    copy.id = 'share-snapshot'
+    document.body.append(copy)
+    const router = await createAppRouter()
+
+    await router.push('/cloud/signup')
+
+    expect(router.currentRoute.value.path).toBe('/cloud/signup')
+    expect(copy.isConnected).toBe(false)
+  })
+
   it('lets a still signed-in user through when the sign-in check throws', async () => {
     failSignInCheck(true)
     const router = await createAppRouter()

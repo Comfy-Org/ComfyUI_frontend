@@ -619,7 +619,7 @@ describe('useWorkflowActionsMenu', () => {
           setProjectWorkflowMeta(mockWorkflowStore.activeWorkflow.instanceId, {
             id: 'wf-other',
             projectId: 'proj-studio',
-            createdBy: 'user-other',
+            delete_restorable: true,
             latestVersion: 1
           })
         }

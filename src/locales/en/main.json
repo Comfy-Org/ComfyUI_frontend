@@ -164,6 +164,14 @@
     "resizeFromTopRight": "Resize from top-right corner",
     "resizeFromBottomLeft": "Resize from bottom-left corner",
     "resizeFromTopLeft": "Resize from top-left corner",
+    "resizeSelectionFromTop": "Resize selection from top",
+    "resizeSelectionFromRight": "Resize selection from right",
+    "resizeSelectionFromBottom": "Resize selection from bottom",
+    "resizeSelectionFromLeft": "Resize selection from left",
+    "resizeSelectionFromTopLeft": "Resize selection from top-left corner",
+    "resizeSelectionFromTopRight": "Resize selection from top-right corner",
+    "resizeSelectionFromBottomRight": "Resize selection from bottom-right corner",
+    "resizeSelectionFromBottomLeft": "Resize selection from bottom-left corner",
     "resizePreviewHeight": "Resize preview height",
     "resizeNumberedPreviewHeight": "Resize preview {index} height",
     "resizeWidgetHeight": "Resize {name} height",
@@ -1376,6 +1384,7 @@
         "audio": "Audio"
       },
       "installed": "Installed",
+      "willUse": "Will use {model}",
       "unavailable": "Unavailable",
       "unknown": "Unknown",
       "downloadModel": "Download model",
@@ -2835,6 +2844,7 @@
     "altDropHint": "Tip: hold Alt (Option on Mac) while dropping to add the file as a Load node instead of opening its workflow.",
     "missingMediaVerificationFailed": "Failed to verify missing media. Some inputs may not be shown in the Issues tab.",
     "missingModelVerificationFailed": "Failed to verify missing models. Some models may not be shown in the Issues tab.",
+    "missingModelsReplaced": "Replaced {count} missing model | Replaced {count} missing models",
     "interrupted": "Execution has been interrupted",
     "pendingTasksDeleted": "Pending tasks deleted",
     "nothingToGroup": "Nothing to group",
@@ -7800,5 +7810,14 @@
       "findAndDownload": "Ask agent to find and download it",
       "findSimilar": "Ask agent to find a similar model"
     }
+  },
+  "signedOutPreview": {
+    "dialogTitle": "Sign up to continue",
+    "heading": "Run this workflow on Comfy Cloud",
+    "body": "Make a free account to run this workflow, upload your own files, download results and share. You come back to this same workflow after you sign up.",
+    "keepExploring": "Keep exploring",
+    "signUp": "Sign up",
+    "bannerText": "You're exploring Comfy Cloud without an account",
+    "bannerAction": "Sign in to run"
   }
 }

@@ -943,6 +943,42 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards payment recovery clicks to the host bridge', () => {
+    new HostTelemetrySink().trackPaymentRecoveryClicked({
+      surface: 'status_banner',
+      workspace_id: 'ws-paused',
+      action: 'update_payment'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.PAYMENT_RECOVERY_CLICKED,
+      withBuild({
+        surface: 'status_banner',
+        workspace_id: 'ws-paused',
+        action: 'update_payment'
+      })
+    )
+  })
+
+  it('forwards payment recovery impressions to the host bridge', () => {
+    new HostTelemetrySink().trackPaymentRecoveryShown({
+      surface: 'credit_banner',
+      workspace_id: 'ws-paused',
+      can_manage_billing: false,
+      renewal_invoice_available: true
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.PAYMENT_RECOVERY_SHOWN,
+      withBuild({
+        surface: 'credit_banner',
+        workspace_id: 'ws-paused',
+        can_manage_billing: false,
+        renewal_invoice_available: true
+      })
+    )
+  })
+
   it('forwards version update surface impressions to the host bridge', () => {
     new HostTelemetrySink().trackVersionUpdateSurfaceShown({
       surface: 'release_toast',
