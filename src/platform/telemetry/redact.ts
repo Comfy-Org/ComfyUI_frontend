@@ -60,28 +60,45 @@ function sanitizeSecretAssignments(value: string): string {
         `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}`
     )
 }
-const PRIVATE_DIAGNOSTIC_URL = /\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]+/gi
+const PRIVATE_DIAGNOSTIC_URL = /\b[a-z][a-z\d+.-]{0,63}:\/\/[^\s"'<>]+/gi
 const AUTH_SCHEME_TOKEN = /\b(?:Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
 const DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN = new RegExp(
   `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}|${AUTH_SCHEME_TOKEN.source}`,
   'gi'
 )
 const PRIVATE_DIAGNOSTIC_PATH =
-  /(["'])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n]*?\1|(^|[\s(=])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?:[^:\r\n"'<>),]+(?=:[ \t])|[^\s"'<>),]+)/gim
+  /(["'])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n]*?\1|(^|[\s(=])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\s"'<>),]+/gim
+// A path with spaces is only recognisable by the `: ` that ends it. Consuming
+// each run once keeps this linear; a lookahead per path start was quadratic.
+const DIAGNOSTIC_RUN = /(?:\b[a-z]:(?=[\\/])|[^:\r\n"'<>),])+(?=(:[ \t])?)/gi
+const SPACED_PATH_START =
+  /[\s(=](?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?=.)/i
+
+function redactSpacedPaths(value: string): string {
+  return value.replace(
+    DIAGNOSTIC_RUN,
+    (run: string, colon: string | undefined, offset: number) => {
+      if (!colon) return run
+      const bounded = (value[offset - 1] ?? '\n') + run
+      const start = SPACED_PATH_START.exec(bounded)
+      return start ? bounded.slice(1, start.index + 1) + REDACTED : run
+    }
+  )
+}
 
 export function sanitizeDiagnosticText(value: string): string {
-  return value
+  const withoutSecrets = value
     .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
     .replace(
       DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN,
       (_match, prefix: string | undefined, quote: string | undefined) =>
         prefix ? `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}` : REDACTED
     )
-    .replace(
-      PRIVATE_DIAGNOSTIC_PATH,
-      (_match, quote: string | undefined, prefix: string | undefined) =>
-        quote ? `${quote}${REDACTED}${quote}` : `${prefix ?? ''}${REDACTED}`
-    )
+  return redactSpacedPaths(withoutSecrets).replace(
+    PRIVATE_DIAGNOSTIC_PATH,
+    (_match, quote: string | undefined, prefix: string | undefined) =>
+      quote ? `${quote}${REDACTED}${quote}` : `${prefix ?? ''}${REDACTED}`
+  )
 }
 
 export function sanitizeArgv(argv: readonly string[]): string {
