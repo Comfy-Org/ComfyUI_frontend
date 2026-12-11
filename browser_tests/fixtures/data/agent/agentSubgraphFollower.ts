@@ -10,7 +10,7 @@ export const AGENT_SUBGRAPH_WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 export const AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID =
   'b92718a4-02ae-41e6-ae85-c33b7bb880f7'
 export const AGENT_SUBGRAPH_HOST_ID = 11
-const AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID = 10
+export const AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID = 10
 export const AGENT_SUBGRAPH_REUSED_HOST_ID = 5_123_456_789_012
 export const AGENT_SUBGRAPH_LINK_ID = 21
 export const AGENT_SUBGRAPH_CLIP_SOURCE_ID = 20
@@ -299,6 +299,11 @@ export function agentSubgraphInteriorFrames(): {
     }
   ])
   return { initial, stepsEdit, textEdit }
+}
+
+/** A host document seeded from the asset alone: one root host, no agent edits. */
+export function agentSubgraphHostDoc(): HostDoc {
+  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, subgraphWorkflow, catalog)
 }
 
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {

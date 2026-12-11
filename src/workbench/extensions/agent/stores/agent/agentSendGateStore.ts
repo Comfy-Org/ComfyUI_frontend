@@ -52,15 +52,6 @@ export const MAX_HOLD_MS =
  * useAgentSession.sendMessage until the POST that carries the message has
  * settled.
  *
- * NOT from the send click, and the gap is not nothing.
- * useAgentDraftSubmission.submit clears the draft before it calls `send`, so
- * anything AgentPanelRoot awaits in between runs with the composer already
- * looking sent and no hold taken — on main that is the first-message consent
- * check and the coach tour it waits on. A mode picked inside that window still
- * precedes the POST. It is one consent round trip on an account's first
- * message; closing it means taking the hold at startSubmission and passing the
- * release through.
- *
  * It exists because that window is not visible anywhere else. The composer's
  * submission looks like it, but New Chat and switching threads both clear it
  * (agentComposerStore.invalidateSubmission) while the POST is still in flight —

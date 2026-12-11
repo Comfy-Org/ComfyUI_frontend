@@ -112,6 +112,75 @@ test.describe(
       }
     })
 
+    for (const palette of ['classic', 'morning-class']) {
+      test.describe(`with the ${palette} theme`, () => {
+        test.use({
+          initialSettings: {
+            'Comfy.Minimap.Visible': false,
+            'Comfy.ColorPalette': palette
+          }
+        })
+
+        test('link endpoints sit on every expanded and collapsed slot dot', async ({
+          comfyPage
+        }) => {
+          await expect(comfyPage.page.locator(':root')).toHaveAttribute(
+            'data-theme',
+            palette
+          )
+          const nodes = NODE_IDS.map(
+            (id) => new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(id))
+          )
+
+          await test.step('expanded', async () => {
+            await expect
+              .poll(() =>
+                Promise.all(
+                  nodes.map(
+                    async (node) => (await maxEndpointDeviation(node)) < 1
+                  )
+                )
+              )
+              .toEqual(NODE_IDS.map(() => true))
+          })
+
+          await test.step('collapsed', async () => {
+            await comfyPage.keyboard.selectAll()
+            await comfyPage.canvas.press('Alt+c')
+            await expect(
+              comfyPage.page.locator('[data-collapsed]')
+            ).toHaveCount(3)
+            await expect
+              .poll(() =>
+                Promise.all(
+                  nodes.map(
+                    async (node) => (await maxEndpointDeviation(node)) < 1
+                  )
+                )
+              )
+              .toEqual(NODE_IDS.map(() => true))
+          })
+        })
+
+        test('link endpoints sit on the slot dots of a reroute', async ({
+          comfyPage
+        }) => {
+          await comfyPage.workflow.loadWorkflow(
+            'links/single_connected_reroute_node'
+          )
+          const rerouteId = await comfyPage.page.evaluate(() =>
+            String(
+              window.app!.graph.nodes.find(({ type }) => type === 'Reroute')?.id
+            )
+          )
+          const reroute = new VueNodeFixture(
+            comfyPage.vueNodes.getNodeLocator(rerouteId)
+          )
+          await expect.poll(() => maxEndpointDeviation(reroute)).toBeLessThan(1)
+        })
+      })
+    }
+
     test.describe('without a header', () => {
       let nodeId: string
 

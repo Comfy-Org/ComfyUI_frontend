@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute inset-0 isolate">
+  <div class="absolute inset-0 isolate" :inert="projectSwitch.isSwitching">
     <canvas
       id="graph-canvas"
       ref="canvasRef"
@@ -15,7 +15,7 @@
       @pointerdown.capture="forwardPointerDownPanEvent"
       @pointerup.capture="forwardPointerUpPanEvent"
       @pointermove.capture="forwardPointerMovePanEvent"
-      @keydown.space="forwardSpaceKeyEvent"
+      @keydown="forwardKeyDownToCanvas"
     >
       <LGraphNode
         v-for="nodeData in allNodes"
@@ -62,11 +62,16 @@
   <LiteGraphCanvasSplitterOverlay v-if="comfyAppReady">
     <template v-if="showUI" #workflow-tabs>
       <div
-        v-if="workflowTabsPosition === 'Topbar'"
-        data-testid="topbar-workflow-tabs"
+        v-if="showTopbarRow"
+        :data-testid="
+          workflowTabsPosition === 'Topbar'
+            ? 'topbar-workflow-tabs'
+            : 'topbar-project-switcher'
+        "
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
-        <WorkflowTabs />
+        <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
+        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
       </div>
     </template>
     <template #side-toolbar>
@@ -108,13 +113,16 @@
           !isBuilderMode &&
           !canvasStore.isPickingNodes
         "
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <GraphCanvasMenu
         v-if="canvasMenuEnabled && !isBuilderMode"
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <NodeSelectionModeBanner />
+      <NewTabStartScreen v-if="comfyAppReady" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
 </template>
@@ -127,6 +135,7 @@ let activeStartup: symbol | undefined
 import { until, useEventListener } from '@vueuse/core'
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onMounted,
   onUnmounted,
@@ -143,6 +152,8 @@ import {
   isMiddleButtonHeld,
   isMiddlePointerInput
 } from '@/base/pointerUtils'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
@@ -155,7 +166,7 @@ import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
 import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import LinkOverlayCanvas from '@/components/graph/LinkOverlayCanvas.vue'
 import NodeTooltip from '@/components/graph/NodeTooltip.vue'
-import NodeContextMenu from '@/components/graph/NodeContextMenu.vue'
+import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
 import NodeDragPreview from '@/components/graph/NodeDragPreview.vue'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
@@ -167,14 +178,17 @@ import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useA
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
-import { useGroupContextMenu } from '@/composables/graph/useGroupContextMenu'
+import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
 import { useNodeEmphasis } from '@/systems/nodeEmphasisSystem'
 import { useTextPreviewSystem } from '@/systems/textPreviewSystem'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
-import { useContextMenuTranslation } from '@/composables/useContextMenuTranslation'
+import { useContextMenuTranslation } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
 import { useGlobalLitegraph } from '@/composables/useGlobalLitegraph'
 import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
 import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget'
@@ -199,6 +213,7 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
@@ -270,6 +285,13 @@ const openSubgraph = computed(() =>
   isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass
+} = useStartScreenChrome('bottom')
+const NewTabStartScreen = defineAsyncComponent(
+  () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue')
+)
 const executionStore = useExecutionStore()
 const executionErrorStore = useExecutionErrorStore()
 const toast = useToast()
@@ -284,8 +306,15 @@ const { isReady: isSettingsReady, error: settingsError } =
 const betaMenuEnabled = computed(
   () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
 )
+const projectsStore = useProjectsStore()
+const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
   settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
+)
+const showTopbarRow = computed(
+  () =>
+    workflowTabsPosition.value === 'Topbar' ||
+    (projectsStore.available && Boolean(projectsStore.selectedProject))
 )
 const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')
@@ -375,6 +404,15 @@ const allNodes = computed((): NodeState[] => {
   if (!rootGraphId || graphId === undefined) return []
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
+
+useViewportPreview({
+  canvasElement: () => canvasRef.value,
+  enabled: () =>
+    shouldRenderVueNodes.value &&
+    settingStore.get('Comfy.Node.DownscaleImagePreviews'),
+  nodes: () => allNodes.value
+})
+
 function onLinkOverlayReady(el: HTMLCanvasElement) {
   if (!canvasStore.canvas) return
   canvasStore.canvas.overlayCanvas = el
@@ -535,7 +573,7 @@ useTextPreviewSystem()
 
 useGlobalLitegraph()
 useContextMenuTranslation()
-useGroupContextMenu()
+useCanvasContextMenus()
 useGraphClipboard()
 useWorkflowAutoSave()
 
@@ -741,15 +779,13 @@ function forwardPointerUpPanEvent(e: PointerEvent) {
   forwardPanEvent(e, isMiddleButtonEvent)
 }
 
-function forwardSpaceKeyEvent(e: KeyboardEvent) {
+function forwardKeyDownToCanvas(e: KeyboardEvent) {
   const target = e.target
   if (
-    !layoutStore.isDraggingVueNodes.value ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
-    target instanceof HTMLButtonElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
+    e.defaultPrevented ||
+    (target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.closest('input, textarea, select, button, video, audio')))
   )
     return
 

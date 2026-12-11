@@ -91,8 +91,8 @@
     "name": "開発モードオプションを有効にする（API保存など）"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "デフォルトの浮動小数点ウィジェットの丸めを無効化（非推奨）。",
-    "tooltip": "（ページの再読み込みが必要です）非推奨で、デフォルトでオンになっています。これをオフにすると、編集した浮動小数点値はウィジェットのステップの小数点以下桁数に丸められます。ノードで宣言された丸めは常に適用されます。"
+    "name": "デフォルトの浮動小数点ウィジェットの丸めを無効にする（非推奨）",
+    "tooltip": "非推奨：この設定はもう効果がありません。浮動小数点ウィジェットの小数点以下の桁数と丸めはノードから取得されます。"
   },
   "Comfy_DisableSliders": {
     "name": "ノードウィジェットスライダーを無効にする"
@@ -126,8 +126,8 @@
     "tooltip": "画像生成中のライブプレビューメソッド。「default」はサーバーのCLI設定を使用します。"
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "浮動小数点ウィジェットの丸め小数点数 [0 = 自動]。",
-    "tooltip": "(ページの再読み込みが必要)"
+    "name": "浮動小数点ウィジェットの小数点以下の桁数の上書き（非推奨）",
+    "tooltip": "非推奨：この設定はもう効果がありません。浮動小数点ウィジェットの小数点以下の桁数と丸めはノードから取得されます。"
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "自動パン速度",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "ツリーエクスプローラーアイテムのパディング"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "浮動小数点ウィジェットで末尾のゼロを非表示にする",
+    "tooltip": "1.50 を 1.5 として、2.00 を 2 として表示します。"
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "タブバーのレイアウト",
     "options": {
@@ -456,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "ワークフローを検証"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "大文字と小文字を区別しない並べ替え",
+    "tooltip": "Nodes 2.0 のみ。モデルなどのファイルリストを、大文字・小文字に関係なくアルファベット順に並べ替えます。生成後の control にも適用されます。サーバーが意図的な順序で送信するリストは、その順序を維持します。"
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "モダンノードデザイン（Vueノード）",
     "tooltip": "モダン：DOMベースのレンダリングで、操作性の向上、ネイティブブラウザ機能、最新のビジュアルデザインを実現。クラシック：従来のキャンバスレンダリング。"
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "モデルウィジェットで .safetensors と .sft 拡張子を非表示にする",
+    "tooltip": "Nodes 2.0 のみ。閉じたモデルウィジェットでこれらの拡張子を非表示にします。他の拡張子は表示されたままです。ドロップダウンの選択肢と保存済みの値では完全なファイル名が維持されます。"
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "ネストされた値の格納パスを表示する",
+    "options": {
+      "Always": "常に",
+      "Never": "表示しない",
+      "When Locked": "ロック時"
+    },
+    "tooltip": "Nodes 2.0 のみ。閉じたモデルウィジェットで、ファイル名の前にフォルダーパスを表示します。\"ロック時\"では、ウィジェットがフォルダーにロックされている間だけ表示します。ロック中は、ロックされたフォルダー内の値はそのフォルダーからの相対パスで表示され、その他の値はフルパスで表示されます。"
   },
   "Comfy_WidgetControlMode": {
     "name": "ウィジェット制御モード",
@@ -484,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "ワークフローを削除する際に確認を表示"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "ワークフローが開かれていないときに読み込むグラフ",
+    "options": {
+      "Default": "デフォルト",
+      "Empty": "空",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "ウィジェット値を名前で復元"

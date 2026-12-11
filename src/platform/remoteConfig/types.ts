@@ -100,6 +100,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   firebase_config?: FirebaseRuntimeConfig
   firebase_env?: 'dev'
   telemetry_disabled_events?: TelemetryEventName[]
+  workflow_run_image_output_enabled?: boolean
   enable_telemetry?: boolean
   model_upload_button_enabled?: boolean
   private_models_enabled?: boolean
@@ -141,6 +142,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   local_mcp_connect?: boolean
   billing_control_enabled?: boolean
   member_credit_limits_enabled?: boolean
+  workspace_budgets_hard_caps_enabled?: boolean
   billing_new_ux_enabled?: boolean
   billing_auto_top_up_at_checkout_enabled?: boolean
   v1_payment_recovery?: boolean

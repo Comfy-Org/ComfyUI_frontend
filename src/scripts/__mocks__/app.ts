@@ -5,10 +5,10 @@ import { shallowRef } from 'vue'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type {
   ANIM_PREVIEW_WIDGET as realAnimationWidget,
-  ComfyApp as RealComfyApp,
-  sanitizeNodeName as realSanitizeNodeName
+  ComfyApp as RealComfyApp
 } from '@/scripts/app'
 
 type Canvas = Pick<
@@ -34,6 +34,7 @@ const canvasActions = vi.mockObject<
   Pick<
     RealComfyApp['canvas'],
     | '_deserializeItems'
+    | 'adjustMouseEvent'
     | 'copyToClipboard'
     | 'deleteSelected'
     | 'emitAfterChange'
@@ -59,6 +60,7 @@ const canvasActions = vi.mockObject<
     _deserializeItems() {
       assert.fail('Configure app.canvas._deserializeItems for this test')
     },
+    adjustMouseEvent() {},
     copyToClipboard: () => '',
     pasteFromClipboard() {},
     selectItems() {},
@@ -87,6 +89,8 @@ const actions = vi.mockObject<
     | 'graphToPrompt'
     | 'handleFile'
     | 'hasPendingCamera'
+    | 'isApiJson'
+    | 'loadApiJson'
     | 'loadGraphData'
     | 'openClipspace'
     | 'queuePrompt'
@@ -104,6 +108,8 @@ const actions = vi.mockObject<
     async loadGraphData() {
       return false
     },
+    isApiJson: (_data): _data is ComfyApiWorkflow => false,
+    async loadApiJson() {},
     async queuePrompt() {
       return false
     },
@@ -359,10 +365,6 @@ export const ComfyApp = {
     state().clipspace.clipspace_return_node = value
   }
 }
-
-export const sanitizeNodeName = vi.fn<typeof realSanitizeNodeName>(() => {
-  assert.fail('Configure sanitizeNodeName for this test')
-})
 
 export const ANIM_PREVIEW_WIDGET: typeof realAnimationWidget =
   '$$comfy_animation_preview'

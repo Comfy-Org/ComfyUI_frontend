@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { assert } from 'vitest'
 import type { VNode } from 'vue'
+import { nextTick } from 'vue'
 
 import type {
   AutoReloadSettings,
@@ -9,6 +10,7 @@ import type {
   BillingOperationReceipt,
   BillingOperationState,
   BillingResult,
+  FailedBillingOperation,
   PendingBillingOperation,
   SavedPaymentMethod,
   SucceededBillingOperation,
@@ -193,6 +195,21 @@ function settledTopup(
 }
 
 const payButton = () => screen.getByRole('button', { name: 'Pay' })
+
+const ABOVE_LIMIT_COPY =
+  "This amount is above your workspace's top-up limit. Nothing has been charged. Choose a smaller amount, or contact support to raise your limit."
+
+const ABOVE_LIMIT_SERVER_REFUSAL = {
+  status: 'error',
+  code: 'INVALID_AMOUNT',
+  details: { reason: 'above_max' },
+  httpStatus: 400,
+  serverCode: readBillingErrorCode({
+    code: 'INVALID_AMOUNT',
+    message: "Amount is above this workspace's top-up limit."
+  }),
+  serverMessage: "Amount is above this workspace's top-up limit."
+} as const
 
 let featureReader = 0
 
@@ -422,6 +439,64 @@ describe('FullPageTopupView', () => {
     )
   })
 
+  it('ends an above-limit quote with guidance to choose a smaller amount', async () => {
+    const user = userEvent.setup()
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    const fake = renderTopup({
+      topupQuote: ABOVE_LIMIT_SERVER_REFUSAL
+    })
+
+    expect(
+      await screen.findByRole('heading', { name: 'Amount above limit' })
+    ).toBeVisible()
+    expect(screen.getByText(ABOVE_LIMIT_COPY)).toBeVisible()
+    expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
+      'INVALID_AMOUNT'
+    )
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull()
+    expect(fake.createTopupCheckout).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Add credits' }))
+
+    expect(assign).toHaveBeenCalledWith(
+      'https://testplatform.comfy.org/settings/billing?workspace=ws-team'
+    )
+  })
+
+  it.for<{ name: string; result: TopupQuoteResult }>([
+    {
+      name: 'below-minimum',
+      result: { status: 'error', code: 'INVALID_AMOUNT' }
+    },
+    {
+      name: 'part-dollar',
+      result: {
+        status: 'error',
+        code: 'REQUEST_FAILED',
+        httpStatus: 400,
+        serverCode: readBillingErrorCode({
+          code: 'INVALID_AMOUNT',
+          message: 'Amount must be whole dollars.'
+        }),
+        serverMessage: 'Amount must be whole dollars.'
+      }
+    }
+  ])('keeps the existing $name quote failure', async ({ result }) => {
+    renderTopup({ topupQuote: result })
+
+    expect(
+      await screen.findByRole('heading', {
+        name: "Couldn't load your checkout"
+      })
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    expect(screen.queryByText(ABOVE_LIMIT_COPY)).toBeNull()
+  })
+
   it.for([
     { name: 'no amount', query: '' },
     { name: 'an unreadable amount', query: '&amount_cents=12.50' }
@@ -547,6 +622,47 @@ function readyCardForm() {
 describe('FullPageTopupView paying once', () => {
   beforeEach(() => {
     form.mounts = 0
+  })
+
+  it.for<{ name: string; result: TopupResult; copy: string }>([
+    {
+      name: 'above-limit',
+      result: ABOVE_LIMIT_SERVER_REFUSAL,
+      copy: ABOVE_LIMIT_COPY
+    },
+    {
+      name: 'below-minimum',
+      result: { status: 'error', code: 'INVALID_AMOUNT' },
+      copy: 'Something went wrong. Please try again.'
+    },
+    {
+      name: 'part-dollar',
+      result: {
+        status: 'error',
+        code: 'REQUEST_FAILED',
+        httpStatus: 400,
+        serverCode: readBillingErrorCode({
+          code: 'INVALID_AMOUNT',
+          message: 'Amount must be whole dollars.'
+        }),
+        serverMessage: 'Amount must be whole dollars.'
+      },
+      copy: 'Amount must be whole dollars.'
+    }
+  ])('shows the $name Pay refusal inline', async ({ result, copy }) => {
+    const user = userEvent.setup()
+    renderTopup({
+      topupQuote: PAYS_ONCE,
+      paymentMethods: { status: 'ok', value: [VISA] },
+      topup: result
+    })
+    await screen.findByText('Add credits · Acme Team')
+
+    await user.click(payButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy)
+    expect(payButton()).toBeEnabled()
+    expect(screen.queryByTestId('checkout-ending')).toBeNull()
   })
 
   it('pays with the saved card the customer picks, though none is the invoice default, and offers only cards', async () => {
@@ -734,6 +850,43 @@ describe('FullPageTopupView paying once', () => {
       ([request]) => request
     )
     expect(resent).toStrictEqual(first)
+  })
+
+  it('offers carried-balance checkout when a timed-out payment later fails', async () => {
+    const { fake, purchase } = renderPurchase(purchaseRead('open'))
+    purchase.read = purchaseRead('open', 'op_topup')
+    fake.createInteractiveTopup.mockResolvedValueOnce({
+      status: 'unsettled',
+      operation: {
+        ...pendingOperation('op_topup'),
+        kind: 'topup',
+        phase: 'timed_out'
+      }
+    })
+    await screen.findByText('Add credits · Acme Team')
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: {
+        ...pendingOperation('op_topup'),
+        kind: 'topup',
+        phase: 'failed',
+        declineReason: 'generic',
+        retryable: false,
+        hostedCheckoutAmountCents: 2500
+      }
+    })
+
+    await userEvent.click(payButton())
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout'
+      })
+    ).toBeEnabled()
+    expect(fake.recover).toHaveBeenCalledWith({
+      includeSettled: true,
+      operation: { id: 'op_topup', kind: 'topup' }
+    })
   })
 
   it('keeps an unconfirmed purchase on its key when recovery only finds an earlier settled operation', async () => {
@@ -954,6 +1107,27 @@ describe('FullPageTopupView paying once', () => {
     }
   )
 
+  it('a Pay refused before sending because purchases are paused says so, not that the account cannot manage billing', async () => {
+    const fake = renderTopup({
+      topupQuote: PAYS_ONCE,
+      paymentMethods: { status: 'ok', value: [VISA] }
+    })
+    fake.createInteractiveTopup.mockResolvedValueOnce({
+      status: 'error',
+      code: 'ACCESS_DENIED',
+      denial: 'topup_purchases_paused'
+    })
+    await screen.findByText('Add credits · Acme Team')
+
+    await userEvent.click(payButton())
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Buying credits isn't available right now")
+    expect(alert).not.toHaveTextContent(
+      "This account can't manage billing for that workspace."
+    )
+  })
+
   it('a Pay blocked by a pending operation follows that operation, never a retry card', async () => {
     const fake = renderTopup({
       topupQuote: PAYS_ONCE,
@@ -1157,7 +1331,8 @@ const purchaseRefused = (
 
 function renderPurchase(
   initial: TopupPurchaseResult,
-  options: FakeBillingClientOptions = {}
+  options: FakeBillingClientOptions = {},
+  path = PURCHASE_PATH
 ) {
   const purchase = { read: initial }
   const readTopupPurchase = vi.fn<
@@ -1169,7 +1344,7 @@ function renderPurchase(
       paymentMethods: { status: 'ok', value: [VISA, MASTERCARD] },
       ...options
     },
-    PURCHASE_PATH,
+    path,
     (built) => {
       built.client.topup.readTopupPurchase = readTopupPurchase
     }
@@ -1197,6 +1372,181 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       purchaseId: 'tpp_1',
       payment: { savedPaymentMethodId: 'pm_visa' }
     })
+  })
+
+  it('offers the original amount after a carried balance and lets the customer retry a lost checkout response', async () => {
+    const operation: FailedBillingOperation = {
+      ...pendingOperation('op_topup'),
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+      hostedCheckoutAmountCents: 2500
+    }
+    const { fake } = renderPurchase(purchaseRead('open'), {
+      topup: { status: 'declined', operation }
+    })
+    const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_carry'
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockResolvedValue({ status: 'ok', url: checkoutUrl })
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    await screen.findByText('Add credits · Acme Team')
+    await userEvent.click(payButton())
+
+    const fallback = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    expect(hosted).not.toHaveBeenCalled()
+    hosted.mockResolvedValueOnce({
+      status: 'error',
+      code: 'REQUEST_FAILED'
+    })
+
+    await userEvent.click(fallback)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Payment couldn't be processed"
+    )
+    expect(hosted).toHaveBeenCalledOnce()
+
+    await userEvent.click(fallback)
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(checkoutUrl))
+    const request = {
+      amountCents: 2500,
+      returnUrl: `${window.location.origin}/return/topup`,
+      carriedBalance: { purchaseId: 'tpp_1', expectedBillingOpId: 'op_topup' }
+    }
+    expect(hosted.mock.calls).toEqual([[request], [request]])
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+  })
+
+  it('offers hosted recovery when the purchase followed on reload later fails', async () => {
+    const pending = topupInFlight({
+      authenticationState: 'processing',
+      serverPhase: 'in_progress'
+    })
+    const { fake } = renderPurchase(purchaseRead('processing', pending.id), {
+      recover: { status: 'ok', value: pending }
+    })
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    expect(fake.recover).toHaveBeenCalledWith({
+      includeSettled: true,
+      operation: { id: pending.id, kind: 'topup' }
+    })
+
+    const failed: FailedBillingOperation = {
+      ...pending,
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+      hostedCheckoutAmountCents: 2500
+    }
+    fake.publishOperation({
+      ...failed,
+      id: 'op_other_purchase',
+      hostedCheckoutAmountCents: 1000
+    })
+    await nextTick()
+    expect(
+      screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Checkout not available' })
+    ).not.toBeInTheDocument()
+
+    fake.publishOperation(failed)
+
+    expect(
+      await screen.findByRole('button', { name: 'Continue to Stripe Checkout' })
+    ).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: 'Pay' })
+    ).not.toBeInTheDocument()
+    expect(hosted).not.toHaveBeenCalled()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    {
+      mismatch: 'link',
+      path: PURCHASE_PATH.replace('amount_cents=2500', 'amount_cents=1000')
+    },
+    { mismatch: 'quote', path: PURCHASE_PATH }
+  ])(
+    'refuses recovery when the $mismatch amount differs from the original purchase',
+    async ({ path }) => {
+      const operation: FailedBillingOperation = {
+        ...topupInFlight({}),
+        phase: 'failed',
+        declineReason: 'generic',
+        retryable: false,
+        hostedCheckoutAmountCents: 2500
+      }
+      const { fake } = renderPurchase(
+        purchaseRead('open', operation.id),
+        {
+          recover: { status: 'ok', value: operation },
+          topupQuote: {
+            status: 'ok',
+            value: { ...PAYS_ONCE.value, amountCents: 1000, credits: 2110 }
+          }
+        },
+        path
+      )
+      const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+
+      expect(
+        await screen.findByRole('heading', { name: 'Checkout not available' })
+      ).toBeVisible()
+      expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
+        'PURCHASE_NOT_PAYABLE_HERE'
+      )
+      expect(
+        screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Pay' })
+      ).not.toBeInTheDocument()
+      expect(hosted).not.toHaveBeenCalled()
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
+
+  it('does not open hosted checkout if another tab paid the purchase', async () => {
+    const operation: FailedBillingOperation = {
+      ...pendingOperation('op_topup'),
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+      hostedCheckoutAmountCents: 2500
+    }
+    const { fake, purchase } = renderPurchase(purchaseRead('open'), {
+      topup: { status: 'declined', operation }
+    })
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockResolvedValue({ status: 'error', code: 'CONFLICT' })
+    await screen.findByText('Add credits · Acme Team')
+    await userEvent.click(payButton())
+
+    const fallback = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    purchase.read = purchaseRead('paid', 'op_newer')
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: succeededOperation('op_newer')
+    })
+    await userEvent.click(fallback)
+
+    await waitFor(() => expect(fallback).not.toBeInTheDocument())
+    expect(hosted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        carriedBalance: { purchaseId: 'tpp_1', expectedBillingOpId: 'op_topup' }
+      })
+    )
   })
 
   it.for<{ name: string; read: TopupPurchaseResult; heading: string }>([
@@ -1478,6 +1828,29 @@ function renderAutoTopUp(
 describe('FullPageTopupView with auto top-up from the link', () => {
   beforeEach(() => {
     form.mounts = 0
+  })
+
+  it('shows an above-limit hosted Pay refusal inline', async () => {
+    const user = userEvent.setup()
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    const { createHostedTopupCheckout } = renderAutoTopUp(
+      `${AUTO_TOP_UP_PATH}&auto_top_up_monthly_budget_cents=5000`
+    )
+    createHostedTopupCheckout.mockResolvedValue({
+      status: 'error',
+      code: 'INVALID_AMOUNT',
+      details: { reason: 'above_max' }
+    })
+    await screen.findByTestId('checkout-auto-top-up-consent')
+
+    await user.click(payButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(ABOVE_LIMIT_COPY)
+    expect(payButton()).toBeEnabled()
+    expect(assign).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('checkout-ending')).toBeNull()
   })
 
   it('shows the consent with the chosen monthly limit and pays on the hosted checkout with the settings', async () => {

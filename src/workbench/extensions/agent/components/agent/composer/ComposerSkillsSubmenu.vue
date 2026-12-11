@@ -2,23 +2,36 @@
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
-import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import MenuSub from '@comfyorg/design-system/menu/MenuSub'
 import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import MenuSubTrigger from '@comfyorg/design-system/menu/MenuSubTrigger'
-import { SKILL_CATALOG_STATUS_LABELS } from '@/platform/skills/composables/useSkillCatalogStatus'
-import type { SkillCatalogStatus } from '@/platform/skills/composables/useSkillCatalogStatus'
+import type {
+  BuiltinSkillCatalogStatus,
+  SkillCatalogStatus
+} from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+import ComposerSkillsMenuBody from './ComposerSkillsMenuBody.vue'
 
-const { skills, status, statusMessage } = defineProps<{
+const {
+  skills,
+  status,
+  statusMessage,
+  comfySkills = [],
+  comfyStatus,
+  comfyStatusMessage
+} = defineProps<{
   skills: SkillReferenceMetadata[]
   status?: SkillCatalogStatus
   statusMessage?: string
+  comfySkills?: SkillReferenceMetadata[]
+  comfyStatus?: BuiltinSkillCatalogStatus
+  comfyStatusMessage?: string
 }>()
 const emit = defineEmits<{
   opened: []
   pick: [skill: SkillReferenceMetadata]
   retry: []
+  retryComfy: []
   manage: []
 }>()
 const { t } = useI18n()
@@ -41,45 +54,27 @@ watch(open, (isOpen) => {
       :side-offset="4"
       width="compact"
       max-height="compact"
-      class="agent-scope"
+      class="agent-scope flex flex-col overflow-hidden p-0"
     >
-      <MenuItem @select.prevent="open = false">
-        <i aria-hidden="true" class="icon-[lucide--chevron-left]" />
-        <span>{{ t('g.back') }}</span>
-      </MenuItem>
-      <MenuItem
-        v-for="skill in skills"
-        :key="skill.name"
-        :aria-label="skill.name"
-        :aria-description="skill.description"
-        @select="emit('pick', skill)"
+      <ComposerSkillsMenuBody
+        :skills
+        :status
+        :status-message
+        :comfy-skills
+        :comfy-status
+        :comfy-status-message
+        @pick="emit('pick', $event)"
+        @retry="emit('retry')"
+        @retry-comfy="emit('retryComfy')"
+        @manage="emit('manage')"
       >
-        <i aria-hidden="true" class="icon-[lucide--book-open-text]" />
-        <span class="flex max-w-64 min-w-0 flex-col">
-          <span class="truncate">{{ skill.name }}</span>
-          <span
-            v-if="skill.description"
-            class="truncate text-xs text-muted-foreground"
-            >{{ skill.description }}</span
-          >
-        </span>
-      </MenuItem>
-      <div
-        v-if="status"
-        role="status"
-        class="px-2 py-1 text-xs text-muted-foreground"
-      >
-        {{ statusMessage ?? t(SKILL_CATALOG_STATUS_LABELS[status]) }}
-      </div>
-      <MenuItem v-if="status === 'failed'" @select.prevent="emit('retry')">
-        <i aria-hidden="true" class="icon-[lucide--rotate-cw]" />
-        <span>{{ t('g.retry') }}</span>
-      </MenuItem>
-      <MenuSeparator />
-      <MenuItem @select="emit('manage')">
-        <i aria-hidden="true" class="icon-[lucide--settings-2]" />
-        <span>{{ t('agent.manageSkills') }}</span>
-      </MenuItem>
+        <template #prepend>
+          <MenuItem @select.prevent="open = false">
+            <i aria-hidden="true" class="icon-[lucide--chevron-left]" />
+            <span>{{ t('g.back') }}</span>
+          </MenuItem>
+        </template>
+      </ComposerSkillsMenuBody>
     </MenuSubContent>
   </MenuSub>
 </template>

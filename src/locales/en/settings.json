@@ -88,8 +88,8 @@
     "name": "Enable dev mode options (API save, etc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Disable default float widget rounding (deprecated).",
-    "tooltip": "(requires page reload) Deprecated and on by default. Turning it off rounds edited float values to the decimal places of the widget step. Rounding declared by the node always applies."
+    "name": "Disable default float widget rounding (deprecated)",
+    "tooltip": "Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node."
   },
   "Comfy_DisableSliders": {
     "name": "Disable node widget sliders"
@@ -126,8 +126,8 @@
     }
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Float widget rounding decimal places [0 = auto].",
-    "tooltip": "(requires page reload)"
+    "name": "Float widget decimal places override (deprecated)",
+    "tooltip": "Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Auto-pan speed",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Tree explorer item padding"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Hide trailing zeros in float widgets",
+    "tooltip": "Shows 1.50 as 1.5 and 2.00 as 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Tab Bar Layout",
     "tooltip": "Controls the elements contained in the integrated tab bar.",
@@ -456,6 +460,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Validate workflows"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Case insensitive sorting",
+    "tooltip": "Nodes 2.0 only. Sort file lists, such as models, alphabetically regardless of letter case, including for control after generate. Lists the server sends in a deliberate order keep it."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Modern Node Design (Nodes 2.0)",
     "tooltip": "Modern: DOM-based rendering with enhanced interactivity, native browser features, and updated visual design. Classic: Traditional canvas rendering."
@@ -463,6 +471,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "Hide .safetensors and .sft extensions",
     "tooltip": "Nodes 2.0 only. Hide these extensions in closed model widgets. Other extensions remain visible; dropdown options and saved values keep full filenames."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Show the containing path for nested values",
+    "tooltip": "Nodes 2.0 only. Show the folder path before the filename in closed model widgets. \"When Locked\" shows it only while the widget is locked to a folder. While locked, values inside the locked folder show the path relative to it; other values show the full path.",
+    "options": {
+      "Never": "Never",
+      "Always": "Always",
+      "When Locked": "When Locked"
+    }
   },
   "Comfy_WidgetControlMode": {
     "name": "Widget control mode",
@@ -488,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Show confirmation when deleting workflows"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Graph loaded when no workflow is open",
+    "options": {
+      "Default": "Default",
+      "Empty": "Empty",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Restore widget values by name"

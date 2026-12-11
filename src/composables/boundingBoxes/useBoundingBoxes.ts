@@ -3,8 +3,16 @@ import { useElementSize, useEventBus } from '@vueuse/core'
 import type { EventBusKey } from '@vueuse/core'
 import { cloneDeep, isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
-import type { Ref, ShallowRef } from 'vue'
-import { computed, nextTick, onBeforeUnmount, readonly, ref, watch } from 'vue'
+import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  readonly,
+  ref,
+  toValue,
+  watch
+} from 'vue'
 
 import {
   applyDrag,
@@ -31,7 +39,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useBoundingBoxesSources } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxesSources'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   readableTextColor,
   textOnColor
@@ -61,8 +69,8 @@ interface InlineEditorState {
 interface UseBoundingBoxesOptions {
   canvasEl: Readonly<ShallowRef<HTMLCanvasElement | null>>
   inlineEditorEl: Readonly<ShallowRef<HTMLTextAreaElement | null>>
-  modelValue: Ref<BoundingBox[]>
-  widget: Pick<SimplifiedWidget, 'name' | 'nodeLocatorId'>
+  modelValue: Ref<unknown, BoundingBox[]>
+  widgetId: MaybeRefOrGetter<WidgetId>
   alwaysShowActive?: boolean
   maxBoxes?: number
 }
@@ -73,7 +81,7 @@ export function useBoundingBoxes(
     canvasEl,
     inlineEditorEl,
     modelValue,
-    widget,
+    widgetId: id,
     alwaysShowActive = false,
     maxBoxes
   }: UseBoundingBoxesOptions
@@ -94,7 +102,7 @@ export function useBoundingBoxes(
   const { width: canvasWidth, height: canvasHeight } = useElementSize(canvasEl)
 
   const litegraphNode = useLiveGraphNode(() => {
-    const location = locateWidgetNode(widget, nodeId)
+    const location = locateWidgetNode(toValue(id), nodeId)
     return location?.graph.getNodeById(location.nodeId)
   })
   const { selectedNodeIds } = storeToRefs(useCanvasStore())
@@ -107,7 +115,7 @@ export function useBoundingBoxes(
   const widthValue = computed(() => dimWidget('width') ?? 1024)
   const heightValue = computed(() => dimWidget('height') ?? 1024)
 
-  function regionsWithinLimit(boxes: readonly unknown[]) {
+  function regionsWithinLimit(boxes: unknown) {
     return fromBoundingBoxes(boxes, widthValue.value, heightValue.value).slice(
       0,
       maxBoxes
@@ -687,7 +695,7 @@ export function useBoundingBoxes(
     inlineEditor.value = null
   }
 
-  function adoptExternalValue(boxes: BoundingBox[]) {
+  function adoptExternalValue(boxes: unknown) {
     if (drawing.value) return
     const current = toBoundingBoxes(
       state.value.regions,
@@ -697,14 +705,14 @@ export function useBoundingBoxes(
     if (isEqual(boxes, current)) return
     const regions = regionsWithinLimit(boxes)
     replaceRegions(regions)
-    if (regions.length < boxes.length) syncState()
+    if (Array.isArray(boxes) && regions.length < boxes.length) syncState()
     syncBaseline()
     requestDraw()
   }
 
   const { canUndo, canRedo, undo, redo, commit, syncBaseline } =
     useWidgetValueHistory({
-      scope: () => widgetHistoryScope(widget, nodeId),
+      scope: () => widgetHistoryScope(toValue(id), nodeId),
       read: () => state.value.regions,
       apply: restoreRegions
     })
@@ -721,7 +729,13 @@ export function useBoundingBoxes(
     () => requestDraw()
   )
   watch([isNodeSelected, activeIndex], () => requestDraw())
-  watch([widthValue, heightValue], () => syncState(), { flush: 'post' })
+  watch(
+    [widthValue, heightValue],
+    () => {
+      if (Array.isArray(modelValue.value)) syncState()
+    },
+    { flush: 'post' }
+  )
 
   watch(
     litegraphNode,
@@ -734,7 +748,7 @@ export function useBoundingBoxes(
   )
   const gridBus = useEventBus(gridBusKey)
   gridBus.on(({ widgetId, enabled }) => {
-    if (widgetId === widgetHistoryScope(widget, nodeId)?.widgetId)
+    if (widgetId === widgetHistoryScope(toValue(id), nodeId)?.widgetId)
       grid.value = enabled
   })
   watch(grid, (enabled) => {
@@ -742,7 +756,7 @@ export function useBoundingBoxes(
       | Record<string, unknown>
       | undefined
     if (props) props.bboxGrid = enabled
-    const widgetId = widgetHistoryScope(widget, nodeId)?.widgetId
+    const widgetId = widgetHistoryScope(toValue(id), nodeId)?.widgetId
     if (widgetId) gridBus.emit({ widgetId, enabled })
     requestDraw()
   })
@@ -846,7 +860,11 @@ export function useBoundingBoxes(
     commitEdit()
   }
 
-  if (state.value.regions.length < modelValue.value.length) syncState()
+  if (
+    Array.isArray(modelValue.value) &&
+    state.value.regions.length < modelValue.value.length
+  )
+    syncState()
   applyIncomingBoxes(incomingBoxes.value, false)
   watch(incomingBoxes, (incoming) => {
     if (backgroundLoading.value) incomingPending.value = true

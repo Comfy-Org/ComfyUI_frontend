@@ -30,6 +30,7 @@ export interface ErrorReporterDependencies {
   isCloud: () => boolean
   isHostTelemetryEnabled: () => boolean
   getDesktopTelemetry: () => unknown
+  frontendVersion?: string
 }
 let dependencies: ErrorReporterDependencies | undefined
 
@@ -127,7 +128,10 @@ function dispatchToDesktop(
         ...tags,
         error_type: errorType,
         surface,
-        ...(level ? { level } : {})
+        ...(level ? { level } : {}),
+        ...(dependencies?.frontendVersion
+          ? { frontend_version: dependencies.frontendVersion }
+          : {})
       }
     )
     return true
@@ -278,10 +282,17 @@ function dispatch(
     desktop: desktopDelivered
   }
 }
+function isSentryExcluded({ options }: PendingReport): boolean {
+  return options.sentryMode === 'never'
+}
 function enqueuePendingReport(report: PendingReport): void {
-  if (pendingReports.length < MAX_PENDING_REPORTS) {
-    pendingReports.push(report)
+  if (pendingReports.length >= MAX_PENDING_REPORTS) {
+    if (report.delivered.sentry) return
+    const excluded = pendingReports.findIndex(isSentryExcluded)
+    if (excluded === -1) return
+    pendingReports.splice(excluded, 1)
   }
+  pendingReports.push(report)
 }
 function isPending(
   delivered: DeliveryState,

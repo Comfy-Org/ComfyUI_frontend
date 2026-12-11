@@ -10,7 +10,7 @@ import AgentPanel from './AgentPanel.vue'
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
@@ -32,10 +32,10 @@ function mountPanel() {
 }
 
 describe('Greeting prefill focus and animation', () => {
-  it('preserves the focused reference button when a prefill arrives', async () => {
+  it('preserves the focused composer button when a prefill arrives', async () => {
     const view = mountPanel()
     const control = screen.getByRole('button', {
-      name: enMessages.agent.reference
+      name: enMessages.agent.addToPrompt
     })
     control.focus()
     expect(control).toHaveFocus()

@@ -27,7 +27,8 @@ import { LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID } from '@/renderer/extensions/l
 import PartnerNodesList from '@/renderer/extensions/linearMode/PartnerNodesList.vue'
 import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useAppMode } from '@/composables/useAppMode'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -35,6 +36,7 @@ import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/mis
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 
 const { t } = useI18n()
+const { can } = useProjectPermissions()
 const commandStore = useCommandStore()
 const { batchCount } = storeToRefs(useQueueSettingsStore())
 const settingStore = useSettingStore()
@@ -256,7 +258,7 @@ function replayAppModeTour() {
       </section>
       <PartnerNodesList v-if="!mobile" />
       <section
-        v-if="mobile"
+        v-if="can('project.queue', 'write_own') && mobile"
         :data-testid="linearRunButtonTestId"
         class="border-t p-4 pb-6"
       >
@@ -324,7 +326,7 @@ function replayAppModeTour() {
         </div>
       </section>
       <section
-        v-else
+        v-else-if="can('project.queue', 'write_own')"
         :data-testid="linearRunButtonTestId"
         class="border-t p-4 pb-6"
       >

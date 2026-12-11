@@ -51,6 +51,7 @@ const CAPABILITIES = {
   can_view_pending_invites: false,
   can_view_team_usage: false,
   can_view_workspace_usage: false,
+  can_view_unallocated_usage: false,
   can_reactivate: false,
   can_revert_scheduled_change: false,
   can_edit_workspace: false,
@@ -119,6 +120,23 @@ describe('createCapabilitiesReader', () => {
 
       expect(result.status).toBe('ok')
       expect(reader.getSnapshot()?.billingWebCheckoutUi).toBe(expected)
+    }
+  )
+
+  it.for([
+    { wire: { billing_web_topup_hosted_methods: true }, expected: true },
+    { wire: { billing_web_topup_hosted_methods: false }, expected: false },
+    { wire: { billing_web_topup_hosted_methods: 'true' }, expected: undefined },
+    { wire: {}, expected: false }
+  ])(
+    'serves the hosted-method decision $expected as received',
+    async ({ wire, expected }) => {
+      const { scopeSource } = fakeSession()
+      const { transport } = fakeTransport([httpOk(capabilitiesBody(wire))])
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      expect(await reader.read()).toMatchObject({ status: 'ok' })
+      expect(reader.getSnapshot()?.billingWebTopupHostedMethods).toBe(expected)
     }
   )
 
@@ -588,7 +606,8 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
-            resolved_for: { user_id: 'uid-1', workspace_id: 'ws-other' }
+            resolved_for: { user_id: 'uid-1', workspace_id: 'ws-other' },
+            billing_web_topup_hosted_methods: true
           })
         )
       ])
