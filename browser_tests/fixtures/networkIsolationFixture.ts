@@ -12,7 +12,10 @@ import { HERO_SLIDES } from '@/platform/cloud/onboarding/constants/heroSlides'
 import { installSeededServerFlags } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import type { LiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBillingConfig'
-import { installLiveCloudBillingRouting } from '@e2e/fixtures/utils/liveCloudBillingContext'
+import {
+  getLiveCloudMutationViolation,
+  installLiveCloudBillingRouting
+} from '@e2e/fixtures/utils/liveCloudBillingContext'
 import {
   getBlockedRequestViolation,
   getLiveCloudDestinationViolation,
@@ -130,15 +133,23 @@ export const networkIsolationFixture = base.extend<{
             ].flatMap((url) => (url ? [new URL(url).origin] : []))
           )
       const unexpected = new Set<string>()
-      const violation = (request: Request) => {
+      function violation(request: Request) {
         const url = new URL(request.url())
-        if (origins.has(url.origin)) return undefined
         return (
           getLiveCloudDestinationViolation(
             url,
             origins,
             request.isNavigationRequest()
-          ) ?? getBlockedRequestViolation(url, request.method())
+          ) ??
+          (liveCloudBillingConfig &&
+            getLiveCloudMutationViolation(
+              request,
+              origins,
+              liveCloudBillingConfig
+            )) ??
+          (origins.has(url.origin)
+            ? undefined
+            : getBlockedRequestViolation(url, request.method()))
         )
       }
       await use({ origins, unexpected, violation })

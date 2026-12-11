@@ -137,7 +137,7 @@ export const crossOriginSessionFixture = base.extend<
   networkPolicy: async ({ sessionEnv }, use, testInfo) => {
     const unexpected = new Set<string>()
     const origins = allowedOrigins(sessionEnv)
-    const violation = (request: Request) => {
+    function violation(request: Request) {
       const url = new URL(request.url())
       const refused = refusedComfyEgress(url, origins)
       return (
