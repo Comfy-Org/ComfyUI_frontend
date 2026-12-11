@@ -24,6 +24,11 @@ import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsa
 import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDeploymentPickAtBoot'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import {
+  trackRunTargetFallbackApplied,
+  trackRunTargetRepicked,
+  trackRunTargetUnavailable
+} from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   reconcileProjectDeploymentOnSwitch,
@@ -39,6 +44,9 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/workspace/confirmUnsavedWorkBeforeSwitch'))
 vi.mock(import('@/platform/workspace/showProjectDeploymentDialogs'))
+vi.mock(import('@/platform/workspace/projects/projectsTelemetry'), {
+  spy: true
+})
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
@@ -162,6 +170,11 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
     expect(useDeploymentPickStore().noPickReason).toBe('noTargets')
     expect(useDeploymentPickStore().deployments).toEqual([])
+    await nextTick()
+    expect(trackRunTargetUnavailable).toHaveBeenCalledExactlyOnceWith(
+      'nothing_allowed'
+    )
+    expect(trackRunTargetRepicked).not.toHaveBeenCalled()
   })
 
   it('auto-picks without a dialog when switching to a project with exactly 1 option (deployment only)', async () => {
@@ -194,6 +207,11 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
       'ws-1',
       { deployment_id: DEP_B.deployment_id }
     )
+    expect(trackRunTargetRepicked).toHaveBeenCalledExactlyOnceWith({
+      source: 'auto',
+      optionCount: 1,
+      outcome: 'picked'
+    })
   })
 
   it('auto-picks Comfy Cloud without a dialog when switching from a deployment to a project with only Comfy Cloud', async () => {
@@ -260,6 +278,11 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(
       useDeploymentPickStore().deployments.map((d) => d.deployment_id)
     ).toEqual([DEP_B.deployment_id])
+    expect(trackRunTargetRepicked).toHaveBeenCalledExactlyOnceWith({
+      source: 'dialog',
+      optionCount: 2,
+      outcome: 'picked'
+    })
   })
 
   it('leaves nothing picked when the user chooses Not now in the re-pick dialog', async () => {
@@ -286,6 +309,11 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(useDeploymentPickStore().noPickReason).toBe('needsPick')
     expect(workspaceApi.pickDeployment).not.toHaveBeenCalled()
     expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
+    expect(trackRunTargetRepicked).toHaveBeenCalledExactlyOnceWith({
+      source: 'dialog',
+      optionCount: 2,
+      outcome: 'not_now'
+    })
   })
 
   it('does not prompt when switching from Comfy Cloud to a project that allows Comfy Cloud', async () => {
@@ -573,6 +601,32 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(useDeploymentPickStore().noPickReason).toBe('pickGone')
     expect(useToast().toasts).toEqual([])
     expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
+    await nextTick()
+    expect(trackRunTargetUnavailable).toHaveBeenCalledExactlyOnceWith(
+      'pick_gone'
+    )
+    expect(trackRunTargetFallbackApplied).not.toHaveBeenCalled()
+  })
+
+  it('records the Comfy Cloud fallback once when the default project pick is gone', async () => {
+    await setupProjects([defaultProject, projectB])
+    useProjectsStore().select(defaultProject.id)
+    await nextTick()
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+      builds_visible: true,
+      items: [DEP_B],
+      gone_picked_deployment_id: 'dep-gone'
+    } satisfies WorkspaceDeploymentList)
+
+    await useDeploymentPickStore().load()
+    await nextTick()
+    await useDeploymentPickStore().load()
+    await nextTick()
+
+    expect(useDeploymentPickStore().goneDeployment).toBe('pick')
+    expect(useDeploymentPickStore().noPickReason).toBeNull()
+    expect(trackRunTargetFallbackApplied).toHaveBeenCalledOnce()
+    expect(trackRunTargetUnavailable).not.toHaveBeenCalled()
   })
 
   it('guards auto-pick and dialog Done with confirmUnsavedWorkBeforeSwitch and keeps Run blocked when cancelled (4868094925)', async () => {
@@ -603,6 +657,11 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledOnce()
     expect(workspaceApi.pickDeployment).not.toHaveBeenCalled()
     expect(useDeploymentPickStore().noPickReason).toBe('needsPick')
+    expect(trackRunTargetRepicked).toHaveBeenCalledExactlyOnceWith({
+      source: 'auto',
+      optionCount: 1,
+      outcome: 'not_now'
+    })
   })
 
   it('waits for projectSwitchStore.isSwitching to settle before auto-picking and reloading (4868094925)', async () => {

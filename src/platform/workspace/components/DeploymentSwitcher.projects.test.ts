@@ -24,6 +24,7 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -35,6 +36,9 @@ vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workspace/projects/projectsTelemetry'), {
+  spy: true
+})
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -334,6 +338,52 @@ describe('DeploymentSwitcher project-scoped states', () => {
     expect(
       screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
     ).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('records a menu re-pick after a project switch left nothing picked', async () => {
+    const defaultProject = listProjectsByRole.owner.projects[0]
+    const studioB = makeProject({ shared_cloud_allowed: true })
+    await enableProjects([defaultProject, studioB], studioB.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+      builds_visible: true,
+      items: [STUDIO_DEP]
+    } satisfies WorkspaceDeploymentList)
+
+    const user = renderSwitcher()
+    await screen.findByTestId('deployment-switcher-trigger')
+    useDeploymentPickStore().markNeedsPickAfterSwitch()
+    await nextTick()
+    await openMenu(user)
+    await user.click(
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+    )
+
+    await waitFor(() =>
+      expect(trackRunTargetRepicked).toHaveBeenCalledExactlyOnceWith({
+        source: 'menu',
+        optionCount: 2,
+        outcome: 'picked'
+      })
+    )
+  })
+
+  it('does not record a menu re-pick for an ordinary pick', async () => {
+    const defaultProject = listProjectsByRole.owner.projects[0]
+    const studioB = makeProject({ shared_cloud_allowed: true })
+    await enableProjects([defaultProject, studioB], studioB.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+      builds_visible: true,
+      items: [STUDIO_DEP]
+    } satisfies WorkspaceDeploymentList)
+
+    const user = renderSwitcher()
+    await openMenu(user)
+    await user.click(
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+    )
+
+    await waitFor(() => expect(workspaceApi.pickDeployment).toHaveBeenCalled())
+    expect(trackRunTargetRepicked).not.toHaveBeenCalled()
   })
 
   it('shows warning trigger, blocked Run, and project empty copy when project allows nothing (R5e-5 / R7)', async () => {

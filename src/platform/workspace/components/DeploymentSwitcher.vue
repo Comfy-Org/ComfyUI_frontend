@@ -114,6 +114,7 @@ import {
   COMFY_CLOUD_ROW,
   useDeploymentLabels
 } from '@/platform/workspace/composables/useDeploymentLabels'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymentRows'
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { useDeploymentVersionWatch } from '@/platform/workspace/composables/useDeploymentVersionWatch'
@@ -347,7 +348,17 @@ async function confirmSwitchTo(
 
 async function choose(deploymentId: string | null) {
   trackDeploymentSwitchClicked('run_on', deploymentId)
-  if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
+  const repick = store.needsPickAfterSwitch
+  const confirmed = await confirmSwitchTo(targetLabel(deploymentId))
+  if (repick) {
+    trackRunTargetRepicked({
+      source: 'menu',
+      optionCount:
+        store.deployments.length + (store.sharedCloudAllowed ? 1 : 0),
+      outcome: confirmed ? 'picked' : 'not_now'
+    })
+  }
+  if (!confirmed) return
   switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
   report(
     t('deploymentSwitcher.failedToSwitch'),
