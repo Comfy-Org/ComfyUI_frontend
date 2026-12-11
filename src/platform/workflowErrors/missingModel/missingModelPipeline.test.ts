@@ -1127,6 +1127,57 @@ describe('missingModelPipeline', () => {
       expect(captureCanvasState).toHaveBeenCalledOnce()
     })
 
+    it('announces and captures deferred replacements that settle together as one change', async () => {
+      const candidates = (['unet_a', 'unet_b'] as const).map(
+        (widgetName, i): MissingModelCandidate => ({
+          nodeId: createNodeExecutionId([i + 1]),
+          nodeType: 'UNETLoader',
+          widgetName,
+          name: `${widgetName}-fp8.safetensors`,
+          isAssetSupported: false,
+          isMissing: undefined
+        })
+      )
+      mockHandles.state.enrichedCandidates = candidates
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async (_candidates, _signal, onCandidateVerified) => {
+          for (const candidate of candidates) {
+            Object.assign(candidate, {
+              isMissing: false,
+              name: `${candidate.widgetName}-bf16.safetensors`,
+              rewrittenFrom: candidate.name,
+              replacedAutomatically: true
+            })
+            onCandidateVerified?.(candidate)
+          }
+          await new Promise(() => {})
+        }
+      )
+      const captureCanvasState = vi.fn()
+      useWorkflowStore().activeWorkflow = fromPartial({
+        activeState: createWorkflowGraphData(),
+        pendingWarnings: null,
+        changeTracker: { captureCanvasState }
+      })
+
+      await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() => expect(useToast().info).toHaveBeenCalled())
+      expect(useToast().info).toHaveBeenCalledExactlyOnceWith(
+        t('toastMessages.missingModelsReplaced', 2),
+        {
+          description:
+            'unet_a-fp8.safetensors → unet_a-bf16.safetensors\nunet_b-fp8.safetensors → unet_b-bf16.safetensors'
+        }
+      )
+      expect(captureCanvasState).toHaveBeenCalledOnce()
+    })
+
     it('announces models that deferred verification replaced automatically', async () => {
       const candidate: MissingModelCandidate = {
         nodeId: createNodeExecutionId([1]),

@@ -1732,15 +1732,23 @@ describe('realtime verification staleness guards', () => {
   it.for([
     {
       case: 'announces and saves a realtime replacement on a kept node',
+      immediate: false,
+      deleteNode: false,
+      announced: true
+    },
+    {
+      case: 'announces and saves a replacement the realtime scan resolves at once',
+      immediate: true,
       deleteNode: false,
       announced: true
     },
     {
       case: 'neither announces nor saves a realtime replacement on a deleted node',
+      immediate: false,
       deleteNode: true,
       announced: false
     }
-  ])('$case', async ({ deleteNode, announced }) => {
+  ])('$case', async ({ immediate, deleteNode, announced }) => {
     const graph = new LGraph()
     const node = new LGraphNode('UNETLoader')
     graph.add(node)
@@ -1750,6 +1758,12 @@ describe('realtime verification staleness guards', () => {
       changeTracker: { captureCanvasState }
     })
 
+    const replacement = {
+      isMissing: false,
+      name: 'flux1-dev-bf16.safetensors',
+      rewrittenFrom: 'flux1-dev-fp8.safetensors',
+      replacedAutomatically: true
+    }
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
       {
         nodeId: String(node.id),
@@ -1757,7 +1771,8 @@ describe('realtime verification staleness guards', () => {
         widgetName: 'unet_name',
         isAssetSupported: false,
         name: 'flux1-dev-fp8.safetensors',
-        isMissing: undefined
+        isMissing: undefined,
+        ...(immediate ? replacement : {})
       }
     ])
     let resolveVerify: (() => void) | undefined
@@ -1767,13 +1782,7 @@ describe('realtime verification staleness guards', () => {
       'verifyAssetSupportedCandidates'
     ).mockImplementation(async (candidates) => {
       await verifyPromise
-      for (const c of candidates)
-        Object.assign(c, {
-          isMissing: false,
-          name: 'flux1-dev-bf16.safetensors',
-          rewrittenFrom: 'flux1-dev-fp8.safetensors',
-          replacedAutomatically: true
-        })
+      for (const c of candidates) Object.assign(c, replacement)
     })
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
 
@@ -1795,7 +1804,7 @@ describe('realtime verification staleness guards', () => {
     expect(captureCanvasState.mock.calls.length > 0).toBe(announced)
   })
 
-  it('still surfaces missing models when saving a replacement throws', () => {
+  it('still surfaces missing models when saving a replacement throws', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('UNETLoader')
     graph.add(node)
@@ -1842,11 +1851,13 @@ describe('realtime verification staleness guards', () => {
     expect(
       useMissingModelStore().missingModelCandidates?.map((c) => c.name)
     ).toEqual(['absent.safetensors'])
-    expect(reportError).toHaveBeenCalledWith(
-      new Error('extension serialize failed'),
-      expect.objectContaining({
-        errorType: 'failure_capturing_rewritten_model_values'
-      })
+    await vi.waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(
+        new Error('extension serialize failed'),
+        expect.objectContaining({
+          errorType: 'failure_capturing_rewritten_model_values'
+        })
+      )
     )
   })
 

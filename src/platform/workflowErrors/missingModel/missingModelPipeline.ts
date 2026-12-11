@@ -16,8 +16,7 @@ import type {
 } from '@/platform/workflowErrors/missingModel/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { announceAutomaticReplacements } from '@/platform/workflowErrors/missingModel/announceAutomaticReplacements'
-import { captureRewrittenValues } from '@/platform/workflowErrors/missingModel/captureRewrittenValues'
+import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
@@ -178,8 +177,7 @@ async function scanAndVerify(
     )
     if (!uncommitted.length) return
     for (const c of uncommitted) committed.add(c)
-    captureRewrittenValues(activeWf, uncommitted)
-    announceAutomaticReplacements(uncommitted)
+    commitRewrittenValues(activeWf, uncommitted)
   }
   commitRewrites()
   updatePendingWarnings(activeWf, {
