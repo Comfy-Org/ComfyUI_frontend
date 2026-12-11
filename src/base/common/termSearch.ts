@@ -37,13 +37,29 @@ function bitCount(bits: number): number {
   return count
 }
 
+function toWords(value: string, boundary: RegExp): string[] {
+  return value
+    .split(boundary)
+    .filter(Boolean)
+    .map((word) => word.toLocaleLowerCase())
+}
+
 function toSearchText(value: string): SearchText {
-  const text = deburr(value).toLocaleLowerCase()
+  const plain = deburr(value)
+  const text = plain.toLocaleLowerCase()
   const compact = text.replace(/[^\p{L}\p{N}]/gu, '')
   return {
     text,
     compact,
-    words: text.split(/[^\p{L}\p{N}]+/u).filter(Boolean),
+    words: [
+      ...new Set([
+        ...toWords(plain, /[^\p{L}\p{N}]+/u),
+        ...toWords(
+          plain,
+          /[^\p{L}\p{N}]+|(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})/u
+        )
+      ])
+    ],
     charMask: charMaskOf(compact)
   }
 }
