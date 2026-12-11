@@ -28,6 +28,7 @@
           numericFormatOptions(precision, { trimZeros, value: modelValue })
         "
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
+        @keydown.capture="stepByKey"
       >
         <NumberFieldInput
           :id="inputId"
@@ -49,8 +50,7 @@ import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   numericFormatOptions,
-  precisionOption,
-  snapSteppedValue
+  precisionOption
 } from '@/lib/litegraph/src/utils/numericWidget'
 import {
   STANDARD_EXCLUDED_PROPS,
@@ -59,6 +59,7 @@ import {
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'
 import {
   widgetName,
   widgetOptions
@@ -77,11 +78,6 @@ const options = computed(() => widgetOptions(widgetId))
 const modelValue = defineModel<number>({ default: 0 })
 const inputId = useId()
 
-const updateLocalValue = (newValue: number[] | undefined): void => {
-  if (newValue?.length)
-    modelValue.value = snapSteppedValue(newValue[0], step.value, options.value)
-}
-
 const filteredProps = computed(() =>
   filterWidgetProps(options.value, STANDARD_EXCLUDED_PROPS)
 )
@@ -92,4 +88,9 @@ const trimZeros = computed(() =>
 )
 
 const step = useNumberStepCalculation(options, precision, true)
+const { slideTo, stepByKey } = useSliderStepping(modelValue, options, step)
+
+function updateLocalValue(newValue: number[] | undefined) {
+  if (newValue?.length) slideTo(newValue[0])
+}
 </script>

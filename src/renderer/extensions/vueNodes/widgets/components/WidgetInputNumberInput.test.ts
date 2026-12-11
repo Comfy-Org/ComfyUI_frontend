@@ -471,15 +471,15 @@ describe('WidgetInputNumberInput stepping and typing', () => {
   const options = { min: 0, max: 10, step2: 0.1, round: 0.05, precision: 2 }
 
   it.for([
-    { button: 'increment', expected: [[0.2]] },
-    { button: 'decrement', expected: [[0]] }
+    { button: 'increment', expected: [[5.2]] },
+    { button: 'decrement', expected: [[5]] }
   ])(
     'snaps the $button step to the declared round',
     async ({ button, expected }) => {
       const user = userEvent.setup()
       const { emitted } = renderComponent(
-        createNumberInputWidget(0.123456, 'float', options),
-        0.123456
+        createNumberInputWidget(5.123456, 'float', options),
+        5.123456
       )
 
       await user.click(screen.getByTestId(button))

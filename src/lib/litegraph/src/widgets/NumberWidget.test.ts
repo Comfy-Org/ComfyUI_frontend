@@ -1,7 +1,5 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type {
   INumericWidget,
   TWidgetValue
@@ -10,6 +8,10 @@ import type {
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
+import {
+  createMockCanvas,
+  createMockCanvasPointerEvent
+} from '@/utils/__tests__/canvasTestUtils'
 
 function createWidget(): { node: LGraphNode; widget: NumberWidget } {
   const node = new LGraphNode('TestNode')
@@ -27,28 +29,37 @@ function createWidget(): { node: LGraphNode; widget: NumberWidget } {
   return { node, widget }
 }
 
-function createSteppedWidget(options: INumericWidget['options']) {
+function createSteppedWidget(
+  value: number,
+  options: INumericWidget['options']
+) {
   const node = new LGraphNode('TestNode')
   node.size = [200, 100]
   const widget = new NumberWidget(
-    { type: 'number', name: 'test', value: 0.123456, options, y: 0 },
+    { type: 'number', name: 'test', value, options, y: 0 },
     node
   )
   node.addCustomWidget(widget)
   const prompts: ((typed: string) => void)[] = []
-  const canvas: Pick<LGraphCanvas, 'prompt'> = {
-    prompt: (_title, _value, callback) => {
+  const canvas = createMockCanvas({
+    prompt: (_title: string, _value: number, callback: (v: string) => void) => {
       prompts.push(callback)
       return document.createElement('div')
     }
-  }
+  })
   const click = (canvasX: number) =>
     widget.onClick({
-      e: { canvasX } as CanvasPointerEvent,
+      e: createMockCanvasPointerEvent(canvasX, 0),
       node,
-      canvas: canvas as Partial<LGraphCanvas> as LGraphCanvas
+      canvas
     })
-  return { widget, click, prompts }
+  const drag = (deltaX: number) =>
+    widget.onDrag({
+      e: createMockCanvasPointerEvent(100, 0, { deltaX }),
+      node,
+      canvas
+    })
+  return { widget, click, drag, prompts }
 }
 
 function persistedNode(value: TWidgetValue): ISerialisedNode {
@@ -104,12 +115,12 @@ describe('NumberWidget', () => {
     const options = { min: 0, max: 10, step2: 0.1, round: 0.05, precision: 2 }
 
     it.for([
-      { name: 'right arrow', canvasX: 190, expected: 0.2 },
-      { name: 'left arrow', canvasX: 10, expected: 0 }
+      { name: 'right arrow', canvasX: 190, expected: 5.2 },
+      { name: 'left arrow', canvasX: 10, expected: 5 }
     ])(
       'snaps the $name step to the declared round',
       ({ canvasX, expected }) => {
-        const { widget, click } = createSteppedWidget(options)
+        const { widget, click } = createSteppedWidget(5.123456, options)
 
         click(canvasX)
 
@@ -118,13 +129,26 @@ describe('NumberWidget', () => {
     )
 
     it('keeps every digit of a typed value', () => {
-      const { widget, click, prompts } = createSteppedWidget(options)
+      const { widget, click, prompts } = createSteppedWidget(5.123456, options)
 
       click(100)
       prompts[0]('0.987654321')
 
       expect(widget.value).toBe(0.987654321)
       expect(widget._displayValue).toBe('0.987654321')
+    })
+
+    it('steps once sub-pixel drags add up to a whole step', () => {
+      const { widget, drag } = createSteppedWidget(0.5, {
+        step2: 0.1,
+        precision: 1
+      })
+
+      drag(0.4)
+      drag(0.4)
+      drag(0.4)
+
+      expect(widget.value).toBe(0.6)
     })
   })
 })

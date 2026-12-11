@@ -98,6 +98,20 @@ describe('snapSteppedValue', () => {
     ],
     ['a quarter step at one decimal', 0.25 + 0.25, 0.25, { precision: 1 }, 0.5],
     ['away float error', 0.1 + 0.2, 0.1, { precision: 1 }, 0.3],
+    [
+      'away float error in a legacy step',
+      0.1 * 0.1 * 3,
+      0.1 * 0.1,
+      { precision: 2 },
+      0.03
+    ],
+    [
+      'onto the round grid with a legacy step',
+      0.15000000000000102,
+      3 * 0.1,
+      { round: 0.05 },
+      0.15
+    ],
     ['nothing without step or precision', 0.123456, undefined, {}, 0.123456]
   ])('snaps %s', ([_label, value, step, options, expected]) => {
     expect(snapSteppedValue(value, step, options)).toBe(expected)

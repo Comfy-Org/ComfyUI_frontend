@@ -57,25 +57,31 @@ export function snapToRound(
   return Number((Math.round(value / round) * round).toFixed(precision))
 }
 
+const SIGNIFICANT_DIGITS = 15
+
 /** Snaps a value reached by stepping `step` to `round`, else to the decimals of `precision` and `step`. */
 export function snapSteppedValue(
   value: number,
   step: number | undefined,
   { round, precision }: { round?: unknown; precision?: unknown }
 ): number {
-  if (!Number.isFinite(value)) return value
-  const stepPlaces = positive(step) === undefined ? 0 : decimalPlaces(step!)
-  const places = Math.max(precisionOption(precision) ?? 0, stepPlaces)
+  const declared = precisionOption(precision)
   const grid = positive(round)
   if (grid !== undefined)
-    return snapToRound(value, grid, Math.max(places, decimalPlaces(grid)))
-  if (precisionOption(precision) === undefined && stepPlaces === 0) return value
-  return Number(value.toFixed(places))
+    return snapToRound(
+      value,
+      grid,
+      Math.max(declared ?? 0, decimalPlaces(grid))
+    )
+  const stepSize = positive(step)
+  const stepPlaces =
+    stepSize === undefined
+      ? 0
+      : decimalPlaces(Number(stepSize.toPrecision(SIGNIFICANT_DIGITS)))
+  if (declared === undefined && stepPlaces === 0) return value
+  return Number(value.toFixed(Math.max(declared ?? 0, stepPlaces)))
 }
 
-const SIGNIFICANT_DIGITS = 15
-
-/** Decimals that show `value` to 15 significant digits: every typed digit, but no float error. */
 function fractionDigitsOf(value: number): number {
   const magnitude =
     Number.isFinite(value) && value !== 0

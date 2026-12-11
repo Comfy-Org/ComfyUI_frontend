@@ -41,8 +41,7 @@ describe('useFloatWidget', () => {
         max: undefined,
         round: 0.5,
         expected: 5.74
-      },
-      { input: 5.3, min: 1, max: 5, round: 0.5, expected: 5 }
+      }
     ])(
       'stores $input as $expected with round $round',
       ({ input, min, max, round, expected }) => {

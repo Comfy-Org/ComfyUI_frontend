@@ -83,46 +83,31 @@ export class SliderWidget
     Object.assign(ctx, { textAlign, strokeStyle, fillStyle })
   }
 
-  /**
-   * Handles click events for the slider widget
-   */
   override onClick(options: WidgetEventOptions) {
     if (this.options.read_only) return
 
-    const { e, node } = options
-    const width = this.width || node.size[0]
-    const x = e.canvasX - node.pos[0]
-
-    // Calculate new value based on click position
-    const slideFactor = clamp((x - 15) / (width - 30), 0, 1)
-    const newValue = clamp(
-      snapSteppedValue(
-        this.options.min + (this.options.max - this.options.min) * slideFactor,
-        getWidgetStep(this.options),
-        this.options
-      ),
-      this.options.min,
-      this.options.max
-    )
+    const newValue = this.valueAtPointer(options)
 
     if (newValue !== this.value) {
       this.setValue(newValue, options)
     }
   }
 
-  /**
-   * Handles drag events for the slider widget
-   */
   override onDrag(options: WidgetEventOptions) {
     if (this.options.read_only) return false
 
-    const { e, node } = options
+    const newValue = this.valueAtPointer(options)
+
+    if (newValue !== this.value) {
+      this.setValue(newValue, options)
+    }
+  }
+
+  private valueAtPointer({ e, node }: WidgetEventOptions) {
     const width = this.width || node.size[0]
     const x = e.canvasX - node.pos[0]
-
-    // Calculate new value based on drag position
     const slideFactor = clamp((x - 15) / (width - 30), 0, 1)
-    const newValue = clamp(
+    return clamp(
       snapSteppedValue(
         this.options.min + (this.options.max - this.options.min) * slideFactor,
         getWidgetStep(this.options),
@@ -131,9 +116,5 @@ export class SliderWidget
       this.options.min,
       this.options.max
     )
-
-    if (newValue !== this.value) {
-      this.setValue(newValue, options)
-    }
   }
 }

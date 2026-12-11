@@ -13,6 +13,8 @@ export class NumberWidget
   extends BaseSteppedWidget<INumericWidget>
   implements INumericWidget
 {
+  private pendingDragSteps = 0
+
   override get _displayValue() {
     if (this.computedDisabled) return ''
     return formatNumericWidgetValue(this.value, this.options.precision, {
@@ -83,6 +85,10 @@ export class NumberWidget
     const delta = x < 40 ? -1 : x > width - 40 ? 1 : 0
 
     if (delta && x > -3 && x < width + 3) return
-    this.stepBy(e.deltaX, { e, node, canvas })
+    this.pendingDragSteps += e.deltaX
+    const steps = Math.trunc(this.pendingDragSteps)
+    if (!steps) return
+    this.pendingDragSteps -= steps
+    this.stepBy(steps, { e, node, canvas })
   }
 }
