@@ -2832,6 +2832,7 @@
     "linkedWorkflowLoadFailed": "Couldn't open this workflow. Please try again.",
     "failedToSaveDraft": "Failed to save workflow draft",
     "failedToExportWorkflowImage": "Failed to export workflow image",
+    "workflowImageMissingMedia": "Some images could not be included in the workflow image",
     "failedExecutionPathResolution": "Could not resolve path to selected nodes",
     "no3dScene": "No 3D scene to apply texture",
     "failedToApplyTexture": "Failed to apply texture",
