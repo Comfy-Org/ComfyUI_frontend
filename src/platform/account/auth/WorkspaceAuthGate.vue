@@ -127,6 +127,7 @@ import {
   useTemplateRef,
   watch
 } from 'vue'
+import { useRouter } from 'vue-router'
 
 import Button from '@comfyorg/design-system/button/Button'
 import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
@@ -147,6 +148,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { rememberPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { syncWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
+import { withSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 
@@ -164,9 +166,14 @@ const initializationState = ref<
 const initializationRetryable = ref(true)
 const errorPanel = useTemplateRef<HTMLElement>('errorPanel')
 const workspacePicker = useTemplateRef<HTMLElement>('workspacePicker')
+const router = useRouter()
 const { userEmail } = useCurrentUser()
-const { resolveWorkspaceOpen, chooseWorkspace, selectionFailed } =
-  useOpenCloudWorkspace()
+const {
+  resolveWorkspaceOpen,
+  chooseWorkspace,
+  selectionFailed,
+  getWorkspaceRetryPath
+} = useOpenCloudWorkspace()
 const billingCapabilities = useBillingCapabilities()
 const remoteConfigStore = useRemoteConfigStore()
 syncWorkspaceTelemetryContext()
@@ -324,8 +331,20 @@ async function retryInitialization(): Promise<void> {
 }
 
 async function handleSignOut(): Promise<void> {
+  const retryPath = getWorkspaceRetryPath()
   cancelInitialization()
-  await useAuthActions().logout()
+  if (retryPath === undefined) {
+    await useAuthActions().logout()
+    return
+  }
+  const { href } = router.resolve({
+    name: 'cloud-login',
+    query: {
+      switchAccount: 'true',
+      previousFullPath: encodeURIComponent(retryPath)
+    }
+  })
+  await useAuthActions().logout({ signInPath: withSafeExtensionBoot(href) })
 }
 
 async function initializeWorkspaceMode(): Promise<void> {

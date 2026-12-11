@@ -13,6 +13,7 @@ import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspac
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const OPEN_CLOUD_PARAM = 'workspace_open'
+const SWITCH_TARGET_PARAM = 'workspace_open_target'
 const SWITCH_STARTED = 'switching'
 
 /** Resolves the Workspace launch after Cloud has authenticated and loaded its workspace list. */
@@ -26,6 +27,7 @@ export function useOpenCloudWorkspace() {
   async function clearWorkspaceOpen() {
     const query = { ...route.query }
     delete query[OPEN_CLOUD_PARAM]
+    delete query[SWITCH_TARGET_PARAM]
     delete query[WORKSPACE_LINK_PARAM]
     await router.replace({ query, hash: route.hash })
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
@@ -37,12 +39,12 @@ export function useOpenCloudWorkspace() {
       query: {
         ...route.query,
         [OPEN_CLOUD_PARAM]: SWITCH_STARTED,
-        [WORKSPACE_LINK_PARAM]: id
+        [SWITCH_TARGET_PARAM]: id
       }
     })
     if (
       route.query[OPEN_CLOUD_PARAM] !== SWITCH_STARTED ||
-      route.query[WORKSPACE_LINK_PARAM] !== id
+      route.query[SWITCH_TARGET_PARAM] !== id
     ) {
       return false
     }
@@ -56,15 +58,18 @@ export function useOpenCloudWorkspace() {
     if (launch !== '1' && launch !== SWITCH_STARTED) return 'ready'
     if (launch === '1') onLaunch(route.query)
     const link = readWorkspaceLink(route.fullPath)
-    if (link.status !== 'ok') return 'choose_workspace'
-    if (link.workspaceId === workspaceStore.activeWorkspaceId) {
+    const requestedId = link.status === 'ok' ? link.workspaceId : undefined
+    const target =
+      launch === SWITCH_STARTED
+        ? (route.query[SWITCH_TARGET_PARAM] ?? requestedId)
+        : requestedId
+    if (typeof target !== 'string') return 'choose_workspace'
+    if (target === workspaceStore.activeWorkspaceId) {
       await clearWorkspaceOpen()
       return 'ready'
     }
     if (launch === SWITCH_STARTED) return 'choose_workspace'
-    return (await switchForLaunch(link.workspaceId))
-      ? 'switching'
-      : 'choose_workspace'
+    return (await switchForLaunch(target)) ? 'switching' : 'choose_workspace'
   }
 
   async function chooseWorkspace(id: string): Promise<boolean> {
@@ -77,5 +82,20 @@ export function useOpenCloudWorkspace() {
     return false
   }
 
-  return { resolveWorkspaceOpen, chooseWorkspace, selectionFailed }
+  function getWorkspaceRetryPath(): string | undefined {
+    const launch = route.query[OPEN_CLOUD_PARAM]
+    if (launch !== '1' && launch !== SWITCH_STARTED) return undefined
+    const query = { ...route.query }
+    query[OPEN_CLOUD_PARAM] = '1'
+    delete query[SWITCH_TARGET_PARAM]
+    return router.resolve({ path: route.path, query, hash: route.hash })
+      .fullPath
+  }
+
+  return {
+    resolveWorkspaceOpen,
+    chooseWorkspace,
+    selectionFailed,
+    getWorkspaceRetryPath
+  }
 }

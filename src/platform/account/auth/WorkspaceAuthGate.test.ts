@@ -31,6 +31,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import {
   forgetPaymentLinkWorkspace,
   isPaymentLinkWorkspaceRefused
@@ -143,7 +144,14 @@ describe('WorkspaceAuthGate', () => {
   const createTestRouter = () =>
     createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/', component: WorkspaceAuthGate }]
+      routes: [
+        { path: '/', component: WorkspaceAuthGate },
+        {
+          name: 'cloud-login',
+          path: '/cloud/login',
+          component: { template: '<div />' }
+        }
+      ]
     })
 
   const mountComponent = (router = createTestRouter()) =>
@@ -265,6 +273,50 @@ describe('WorkspaceAuthGate', () => {
     )
     expect(otherWorkspace).toBeEnabled()
     expect(screen.queryByTestId('slot-content')).toBeNull()
+  })
+
+  it('retries the original workspace after signing out from the picker', async () => {
+    Object.assign(useAuthStore(), {
+      isInitialized: true,
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+    })
+    const workspaceStore = useTeamWorkspaceStore()
+    Object.assign(workspaceStore, {
+      workspaces: [{ id: 'fallback', name: 'Fallback workspace' }]
+    })
+    const switchWorkspace = vi.mocked(workspaceStore.switchWorkspace)
+    switchWorkspace.mockResolvedValue(false)
+    const router = createTestRouter()
+    const initialPath = '/?workspace=original&workspace_open=1#graph'
+    await router.push(initialPath)
+    const firstLoad = mountComponent(router)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Fallback workspace/ })
+    )
+    expect(await screen.findByRole('alert')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Log Out' }))
+
+    const logout = vi.mocked(useAuthActions().logout)
+    const signInPath = logout.mock.calls[0]?.[0]?.signInPath
+    expect(signInPath).toBeDefined()
+    const signInRoute = router.resolve(signInPath ?? '')
+    expect(signInRoute.name).toBe('cloud-login')
+    expect(signInRoute.query.switchAccount).toBe('true')
+    expect(signInRoute.query.previousFullPath).toBe(
+      encodeURIComponent(initialPath)
+    )
+    firstLoad.unmount()
+
+    switchWorkspace.mockClear()
+    switchWorkspace.mockResolvedValue(true)
+    const nextRouter = createTestRouter()
+    await nextRouter.push(getSafePreviousFullPath(signInRoute.query) ?? '/')
+    mountComponent(nextRouter)
+
+    await vi.waitFor(() =>
+      expect(switchWorkspace.mock.calls[0]?.[0]).toBe('original')
+    )
   })
 
   describe('non-cloud builds', () => {
