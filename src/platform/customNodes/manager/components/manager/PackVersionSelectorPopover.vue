@@ -189,7 +189,6 @@ onMounted(() => {
   const initialVersion =
     getInitialSelectedVersion() ?? SelectedVersionValues.LATEST
   selectedVersion.value =
-    // Use NIGHTLY when version is a Git hash
     validSemver(initialVersion) ||
     initialVersion === SelectedVersionValues.LATEST
       ? initialVersion

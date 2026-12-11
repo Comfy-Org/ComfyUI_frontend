@@ -70,17 +70,10 @@ export function checkOSCompatibility(
   return null
 }
 
-/**
- * Checks accelerator compatibility
- * @param supported Supported accelerators from Registry (null/undefined = all accelerators supported)
- * @param current Current device type
- * @returns ConflictDetail if incompatible, null if compatible
- */
 export function checkAcceleratorCompatibility(
   supported?: RegistryAccelerator[] | null,
   current?: string
 ): ConflictDetail | null {
-  // null/undefined/empty = all accelerator supported
   if (isNil(supported) || isEmpty(supported)) return null
 
   const currentAcc = getRegistryAccelerator(current)

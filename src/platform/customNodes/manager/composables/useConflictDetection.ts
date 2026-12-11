@@ -555,10 +555,6 @@ export function useConflictDetection() {
     return hasActualConflicts && canShowModal
   }
 
-  /**
-   * Check compatibility for a node.
-   * Used by components like PackVersionSelectorPopover.
-   */
   function checkNodeCompatibility(
     node: Node | components['schemas']['NodeVersion']
   ) {

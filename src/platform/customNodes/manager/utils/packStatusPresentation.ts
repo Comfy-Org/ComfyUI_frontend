@@ -13,7 +13,7 @@ interface PackStatusPresentation {
   severity: PackStatusSeverity
 }
 
-const STATUS_PRESENTATION: Record<PackStatusType, PackStatusPresentation> = {
+const STATUS_PRESENTATION: Partial<Record<string, PackStatusPresentation>> = {
   NodeStatusActive: { label: 'active', severity: 'success' },
   NodeStatusDeleted: { label: 'deleted', severity: 'warning' },
   NodeStatusBanned: { label: 'banned', severity: 'error' },
@@ -22,7 +22,7 @@ const STATUS_PRESENTATION: Record<PackStatusType, PackStatusPresentation> = {
   NodeVersionStatusDeleted: { label: 'deleted', severity: 'warning' },
   NodeVersionStatusFlagged: { label: 'flagged', severity: 'warning' },
   NodeVersionStatusBanned: { label: 'banned', severity: 'error' }
-}
+} satisfies Record<PackStatusType, PackStatusPresentation>
 
 const UNKNOWN_PRESENTATION: PackStatusPresentation = {
   label: 'unknown',
@@ -34,16 +34,15 @@ export function resolvePackStatusPresentation({
   hasCompatibilityIssues = false,
   importFailed = false
 }: {
-  statusType: PackStatusType
+  statusType: string
   hasCompatibilityIssues?: boolean
   importFailed?: boolean
 }): PackStatusPresentation {
   if (importFailed) return { label: 'importFailed', severity: 'error' }
 
-  const presentation =
-    statusType in STATUS_PRESENTATION
-      ? STATUS_PRESENTATION[statusType]
-      : UNKNOWN_PRESENTATION
+  const presentation = Object.hasOwn(STATUS_PRESENTATION, statusType)
+    ? (STATUS_PRESENTATION[statusType] ?? UNKNOWN_PRESENTATION)
+    : UNKNOWN_PRESENTATION
 
   if (deriveStatusFlags(statusType).isBanned) return presentation
 

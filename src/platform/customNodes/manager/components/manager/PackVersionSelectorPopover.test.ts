@@ -681,33 +681,12 @@ describe('PackVersionSelectorPopover', () => {
       {
         packStatus: 'NodeStatusActive',
         status: 'NodeVersionStatusFlagged',
-        hasConflict: false,
-        conflicts: [],
-        name: '0.9.0'
-      },
-      {
-        packStatus: 'NodeStatusActive',
-        status: 'NodeVersionStatusFlagged',
         hasConflict: true,
         conflicts: [osConflict],
         name: OS_WARNING
       },
       {
         packStatus: 'NodeStatusBanned',
-        status: 'NodeVersionStatusActive',
-        hasConflict: false,
-        conflicts: [],
-        name: '0.9.0'
-      },
-      {
-        packStatus: 'NodeStatusDeleted',
-        status: 'NodeVersionStatusActive',
-        hasConflict: false,
-        conflicts: [],
-        name: '0.9.0'
-      },
-      {
-        packStatus: undefined,
         status: 'NodeVersionStatusActive',
         hasConflict: false,
         conflicts: [],

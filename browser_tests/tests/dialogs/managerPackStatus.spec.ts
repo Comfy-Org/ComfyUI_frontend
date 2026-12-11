@@ -1,122 +1,28 @@
-import type { Locator } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type { components as RegistryComponents } from '@comfyorg/registry-types'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { ManagerDialog } from '@e2e/fixtures/components/ManagerDialog'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
+import {
+  BANNED_PACK,
+  BANNED_PACK_ID,
+  FLAGGED_PACK,
+  FLAGGED_PACK_ID,
+  INSTALLED_VERSIONS,
+  MOCK_ALGOLIA_RESPONSE,
+  MOCK_INSTALLED_PACKS,
+  VERIFIED_PACK,
+  VERIFIED_PACK_ID,
+  emptyComfyNodes,
+  registryListResponse
+} from '@e2e/fixtures/data/managerPackStatus'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
-
-type RegistryNodePack = RegistryComponents['schemas']['Node']
-type RegistryNodeVersion = RegistryComponents['schemas']['NodeVersion']
-
-const FLAGGED_PACK_ID = 'flagged-pack'
-const BANNED_PACK_ID = 'banned-pack'
-const VERIFIED_PACK_ID = 'verified-pack'
-const VERIFIED = enMessages.manager.status.verified
-const VERIFIED_TOOLTIP = enMessages.manager.status.verifiedTooltip
-const CONFLICT_WARNING =
-  'This package may have compatibility issues with your current environment'
-
-const FLAGGED_PACK: RegistryNodePack = {
-  id: FLAGGED_PACK_ID,
-  name: 'Flagged Pack',
-  description: 'A pack whose newest version tripped a scanner rule',
-  downloads: 1200,
-  status: 'NodeStatusActive',
-  publisher: { id: 'flagged-publisher', name: 'Flagged Publisher' },
-  latest_version: { version: '1.1.0', status: 'NodeVersionStatusFlagged' },
-  repository: 'https://github.com/test/flagged-pack'
-}
-
-const BANNED_PACK: RegistryNodePack = {
-  id: BANNED_PACK_ID,
-  name: 'Banned Pack',
-  description: 'A pack a reviewer rejected',
-  downloads: 40,
-  status: 'NodeStatusBanned',
-  publisher: { id: 'banned-publisher', name: 'Banned Publisher' },
-  latest_version: { version: '0.9.0', status: 'NodeVersionStatusBanned' },
-  repository: 'https://github.com/test/banned-pack'
-}
-
-const VERIFIED_PACK: RegistryNodePack = {
-  id: VERIFIED_PACK_ID,
-  name: 'Verified Pack',
-  description: 'A pack installed at a release that passed review',
-  downloads: 300,
-  status: 'NodeStatusActive',
-  publisher: { id: 'verified-publisher', name: 'Verified Publisher' },
-  latest_version: { version: '2.0.0', status: 'NodeVersionStatusFlagged' },
-  repository: 'https://github.com/test/verified-pack'
-}
-
-const VERIFIED_PACK_INSTALLED_VERSION: RegistryNodeVersion = {
-  node_id: VERIFIED_PACK_ID,
-  version: '1.0.0',
-  status: 'NodeVersionStatusActive'
-}
-
-const INSTALLED_VERSIONS: RegistryNodeVersion[] = [
-  VERIFIED_PACK_INSTALLED_VERSION,
-  {
-    node_id: FLAGGED_PACK_ID,
-    version: '1.1.0',
-    status: 'NodeVersionStatusFlagged'
-  },
-  {
-    node_id: BANNED_PACK_ID,
-    version: '0.9.0',
-    status: 'NodeVersionStatusBanned'
-  }
-]
-
-const MOCK_INSTALLED_PACKS: ManagerComponents['schemas']['InstalledPacksResponse'] =
-  {
-    [FLAGGED_PACK_ID]: { ver: '1.1.0', cnr_id: FLAGGED_PACK_ID, enabled: true },
-    [BANNED_PACK_ID]: { ver: '0.9.0', cnr_id: BANNED_PACK_ID, enabled: true },
-    [VERIFIED_PACK_ID]: {
-      ver: '1.0.0',
-      cnr_id: VERIFIED_PACK_ID,
-      enabled: true
-    }
-  }
-
-function algoliaHit(pack: RegistryNodePack): Partial<AlgoliaNodePack> {
-  return {
-    objectID: pack.id,
-    id: pack.id,
-    name: pack.name,
-    description: pack.description,
-    publisher_id: pack.publisher?.id,
-    total_install: pack.downloads,
-    latest_version: pack.latest_version?.version,
-    latest_version_status: pack.latest_version?.status,
-    status: pack.status,
-    comfy_nodes: []
-  }
-}
-
-const MOCK_ALGOLIA_RESPONSE = {
-  results: [
-    {
-      hits: [
-        algoliaHit(FLAGGED_PACK),
-        algoliaHit(BANNED_PACK),
-        algoliaHit(VERIFIED_PACK)
-      ],
-      nbHits: 3,
-      page: 0,
-      nbPages: 1,
-      hitsPerPage: 20
-    }
-  ]
-}
+import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.describe('Manager pack status', { tag: '@ui' }, () => {
   test.beforeEach(async ({ page }) => {
@@ -161,13 +67,6 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
       route.fulfill({ json: MOCK_ALGOLIA_RESPONSE })
     )
 
-    const registryListResponse = {
-      total: 3,
-      nodes: [FLAGGED_PACK, BANNED_PACK, VERIFIED_PACK],
-      page: 1,
-      limit: 64,
-      totalPages: 1
-    }
     await page.route('**/api.comfy.org/nodes/search**', (route) =>
       route.fulfill({ json: registryListResponse })
     )
@@ -212,8 +111,7 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
     )
     await page.route(
       '**/api.comfy.org/nodes/*/versions/*/comfy-nodes**',
-      (route) =>
-        route.fulfill({ json: { comfy_nodes: [], totalNumberOfPages: 0 } })
+      (route) => route.fulfill({ json: emptyComfyNodes })
     )
 
     await new FeatureFlagHelper(page).seedServerFlags({
@@ -223,57 +121,70 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
     })
   })
 
-  async function openManager(comfyPage: ComfyPage) {
-    await comfyPage.command.executeCommand('Comfy.OpenManagerDialog')
-    const dialog = comfyPage.page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    return dialog
-  }
-
-  async function showPackInfo(dialog: Locator, packName: string) {
-    await dialog.getByText(packName, { exact: true }).first().click()
-    const panel = dialog.getByRole('complementary')
-    await expect(panel.getByText(packName, { exact: true })).toBeVisible()
-    return panel
-  }
-
   test('an installed Flagged version reads Active and raises no conflict', async ({
     comfyPage
   }) => {
-    const dialog = await openManager(comfyPage)
+    const manager = new ManagerDialog(comfyPage)
+    const conflictWarning =
+      'This package may have compatibility issues with your current environment'
+    await manager.open()
 
     await test.step('Check the Banned badge and warning', async () => {
-      const bannedPanel = await showPackInfo(dialog, 'Banned Pack')
+      const bannedPanel = await manager.showPackInfo('Banned Pack')
       const badge = bannedPanel.getByRole('alert')
       await expect(badge).toHaveText(/Banned/)
       await expect(badge).not.toHaveText(/Conflicting/)
       await expect(
-        bannedPanel.getByRole('button', { name: CONFLICT_WARNING })
+        bannedPanel.getByRole('button', { name: conflictWarning })
       ).toBeVisible()
     })
 
-    const panel = await showPackInfo(dialog, 'Flagged Pack')
+    const panel = await manager.showPackInfo('Flagged Pack')
 
     await expect(panel.getByRole('alert')).toHaveText('Active')
     await expect(
-      panel.getByRole('button', { name: CONFLICT_WARNING })
+      panel.getByRole('button', { name: conflictWarning })
     ).toHaveCount(0)
     await expect(
       panel.getByRole('switch', { name: 'Enable or disable pack' })
     ).toBeEnabled()
-    await expect(panel.getByRole('img', { name: VERIFIED })).toHaveCount(0)
-  })
-
-  test('marks the installed Active version verified while the latest is Flagged', async ({
-    comfyPage
-  }) => {
-    const dialog = await openManager(comfyPage)
-    const panel = await showPackInfo(dialog, 'Verified Pack')
-
-    await panel.getByRole('img', { name: VERIFIED }).hover()
-
     await expect(
-      new Tooltip(comfyPage.page).named(VERIFIED_TOOLTIP)
-    ).toBeVisible()
+      panel.getByRole('img', { name: enMessages.manager.status.verified })
+    ).toHaveCount(0)
   })
+
+  test(
+    'marks the installed Active version verified while the latest is Flagged',
+    { tag: '@screenshot' },
+    async ({ comfyPage }) => {
+      const manager = new ManagerDialog(comfyPage)
+
+      await test.step('Inspect the installed Active release', async () => {
+        await manager.open()
+        await manager.showPackInfo('Verified Pack')
+      })
+
+      await test.step('Read why this release is Verified', async () => {
+        const verified = manager.infoPanel.getByRole('img', {
+          name: enMessages.manager.status.verified
+        })
+        await verified.hover()
+        const tooltips = new Tooltip(comfyPage.page)
+        const tooltip = tooltips.named(
+          enMessages.manager.status.verifiedTooltip
+        )
+        await expect(tooltip).toBeVisible()
+        await expectRegionScreenshot(
+          comfyPage.page,
+          [
+            manager.infoPanel.getByRole('alert'),
+            verified,
+            tooltips.surface(tooltip)
+          ],
+          'manager-verified-status-tooltip.png',
+          { padding: 0 }
+        )
+      })
+    }
+  )
 })

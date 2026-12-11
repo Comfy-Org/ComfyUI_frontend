@@ -156,7 +156,6 @@ describe('useConflictDetection', () => {
   }
 
   beforeEach(() => {
-    // Setup mocks
     vi.mocked(useManagerState()).isNewManagerUI = computed(() => true)
     vi.mocked(useComfyManagerService).mockReturnValue(mockComfyManagerService)
     vi.mocked(useComfyRegistryService).mockReturnValue(mockRegistryService)
@@ -166,7 +165,6 @@ describe('useConflictDetection', () => {
     mockSystemStatsStore = useSystemStatsStore()
     mockSystemStatsStore.$patch({ systemStats, isInitialized: true })
 
-    // Reset mock implementations
     vi.mocked(mockInstalledPacks.startFetchInstalled).mockResolvedValue(
       undefined
     )
@@ -178,7 +176,8 @@ describe('useConflictDetection', () => {
       {}
     )
 
-    // Reset the installedPacksWithVersions data
+    mockInstalledPacks.installedPacks.value = []
+    mockInstalledPacks.isReady.value = false
     mockInstalledPacksWithVersions.value = []
   })
 
@@ -326,6 +325,9 @@ describe('useConflictDetection', () => {
 
     it('does not report an installed Flagged version as a conflict', async () => {
       mockInstalledPacks.isReady.value = true
+      mockInstalledPacks.installedPacks.value = [
+        { id: 'flagged-pack', name: 'Flagged Pack' }
+      ]
       mockInstalledPacksWithVersions.value = [
         { id: 'flagged-pack', version: '1.1.0' }
       ]
@@ -358,6 +360,9 @@ describe('useConflictDetection', () => {
 
     it('should detect import failures', async () => {
       mockInstalledPacks.isReady.value = true
+      mockInstalledPacks.installedPacks.value = [
+        { id: 'fail-pack', name: 'Fail Pack' }
+      ]
       mockInstalledPacksWithVersions.value = [
         {
           id: 'fail-pack',
@@ -368,14 +373,9 @@ describe('useConflictDetection', () => {
       vi.mocked(
         mockComfyManagerService.getImportFailInfoBulk
       ).mockResolvedValue({
-        'fail-pack': {
-          error: 'Import error',
-          name: 'fail-pack',
-          path: '/path/to/pack'
-        } as { error?: string; traceback?: string } | null // The actual API returns different structure than types
+        'fail-pack': { error: 'Import error' }
       })
 
-      // Mock registry response for the package
       vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
         node_versions: []
       })
@@ -384,7 +384,6 @@ describe('useConflictDetection', () => {
       const result = await runFullConflictAnalysis()
 
       expect(result.results).toHaveLength(1)
-      // Import failure should match the actual implementation
       expect(result.results[0].conflicts).toContainEqual({
         type: 'import_failed',
         current_value: 'Import error',

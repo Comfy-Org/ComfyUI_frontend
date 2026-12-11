@@ -125,9 +125,6 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     NodePack
   >(registryService.inferPackFromNodeName, { maxSize: PACK_BY_ID_CACHE_SIZE })
 
-  /**
-   * Clear all cached data
-   */
   const clearCache = () => {
     getNodeDefs.clear()
     listAllPacks.clear()
@@ -136,9 +133,6 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     inferPackFromNodeName.clear()
   }
 
-  /**
-   * Cancel all any in-flight requests.
-   */
   const cancelRequests = () => {
     getNodeDefs.cancel()
     listAllPacks.cancel()

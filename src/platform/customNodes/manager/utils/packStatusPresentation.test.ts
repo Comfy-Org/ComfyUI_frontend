@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PackStatusType } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 import {
   isVerifiedVersion,
   resolvePackStatusPresentation
@@ -21,18 +20,6 @@ describe('resolvePackStatusPresentation', () => {
       label,
       severity
     })
-  })
-
-  it('presents flagged at a lower severity than banned', () => {
-    const flagged = resolvePackStatusPresentation({
-      statusType: 'NodeVersionStatusFlagged'
-    })
-    const banned = resolvePackStatusPresentation({
-      statusType: 'NodeVersionStatusBanned'
-    })
-
-    expect(flagged.severity).toBe('warning')
-    expect(banned.severity).toBe('error')
   })
 
   it.for(['NodeVersionStatusBanned', 'NodeStatusBanned'] as const)(
@@ -69,13 +56,15 @@ describe('resolvePackStatusPresentation', () => {
     ).toEqual({ label: 'importFailed', severity: 'error' })
   })
 
-  it('falls back to unknown for an unrecognised status', () => {
-    expect(
-      resolvePackStatusPresentation({
-        statusType: 'NotARealStatus' as PackStatusType
+  it.for(['NotARealStatus', 'toString'])(
+    'falls back to unknown for unrecognised status %s',
+    (statusType) => {
+      expect(resolvePackStatusPresentation({ statusType })).toEqual({
+        label: 'unknown',
+        severity: 'secondary'
       })
-    ).toEqual({ label: 'unknown', severity: 'secondary' })
-  })
+    }
+  )
 })
 
 describe('isVerifiedVersion', () => {
