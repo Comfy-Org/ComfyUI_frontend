@@ -220,7 +220,8 @@ describe('DeploySetupCard', () => {
   })
 
   it("uses the dialog's id for the first click, then a new one", async () => {
-    renderCard({ initialCorrelationId: 'dialog-id' })
+    const onPlatformClicked = vi.fn()
+    renderCard({ initialCorrelationId: 'dialog-id', onPlatformClicked })
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })
     link.addEventListener('click', (event) => event.preventDefault())
 
@@ -233,6 +234,7 @@ describe('DeploySetupCard', () => {
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith(
       expect.objectContaining({ correlation_id: 'dialog-id' })
     )
+    expect(onPlatformClicked).toHaveBeenCalledOnce()
     await vi.waitFor(() =>
       expect(
         new URL(link.getAttribute('href')!).searchParams.get('correlation_id')

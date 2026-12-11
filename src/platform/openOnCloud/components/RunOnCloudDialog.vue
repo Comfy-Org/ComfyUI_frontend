@@ -12,7 +12,8 @@
     :title="$t('openOnCloud.deploySetupDialog.missingTitle')"
     :missing="missingRows"
     :body="$t('openOnCloud.deploySetupDialog.missingBody')"
-    :initial-correlation-id="correlationId"
+    :initial-correlation-id="platformClicked ? undefined : correlationId"
+    @platform-clicked="platformClicked = true"
     @done="finish"
     @dismiss="dismiss"
   />
@@ -69,6 +70,7 @@ const emit = defineEmits<{
 }>()
 
 const correlationId = createJourneyId()
+const platformClicked = ref(false)
 const checkRequested = ref(false)
 const checkConsent = new AbortController()
 onBeforeUnmount(() => checkConsent.abort())
@@ -90,7 +92,9 @@ function startCheck(trigger: 'button' | 'remembered', dontAskAgain = false) {
 }
 
 onMounted(() => {
-  if (startsWithoutAsking) startCheck('remembered')
+  if (!startsWithoutAsking) return
+  startCheck('remembered')
+  if (!checkRequested.value) trackConsentShown()
 })
 
 const { state: check } = storeToRefs(useCloudWorkflowCheckStore())
@@ -174,6 +178,19 @@ function asksBeforeCheck() {
 let lastShown: Exclude<RunOnCloudModalState['kind'], 'checking'> | undefined
 let consentShown = false
 
+function trackConsentShown() {
+  if (consentShown || !asksBeforeCheck()) return
+  consentShown = true
+  useTelemetry()?.trackRunOnCloudEvent({
+    name: 'app:run_on_cloud_dialog_shown',
+    properties: {
+      state: 'consent',
+      source: 'cloud_button',
+      correlation_id: correlationId
+    }
+  })
+}
+
 watch(
   state,
   (shown) => {
@@ -182,16 +199,7 @@ watch(
       useTelemetry()?.trackRunOnCloudEvent(dialogShownEvent(shown))
       return
     }
-    if (consentShown || !asksBeforeCheck() || startsWithoutAsking) return
-    consentShown = true
-    useTelemetry()?.trackRunOnCloudEvent({
-      name: 'app:run_on_cloud_dialog_shown',
-      properties: {
-        state: 'consent',
-        source: 'cloud_button',
-        correlation_id: correlationId
-      }
-    })
+    if (!startsWithoutAsking) trackConsentShown()
   },
   { immediate: true }
 )

@@ -155,6 +155,7 @@ const {
 const emit = defineEmits<{
   done: []
   dismiss: []
+  platformClicked: []
 }>()
 
 const { t } = useI18n()
@@ -180,6 +181,7 @@ function trackPlatformClick(id: string) {
     element_group: 'run_on_cloud',
     correlation_id: id
   })
+  emit('platformClicked')
 }
 
 function startNextHandoff() {

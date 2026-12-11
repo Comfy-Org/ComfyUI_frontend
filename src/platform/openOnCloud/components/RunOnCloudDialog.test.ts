@@ -399,6 +399,22 @@ describe('Run on Cloud dialog', () => {
       ])
     })
 
+    it('reports the question when a remembered check is refused', () => {
+      vi.mocked(skipsCloudCheckQuestion).mockReturnValue(true)
+      renderConsent(vi.fn(() => false))
+
+      expect(events()).toEqual([
+        {
+          name: 'app:run_on_cloud_dialog_shown',
+          properties: {
+            state: 'consent',
+            source: 'cloud_button',
+            correlation_id: expect.any(String)
+          }
+        }
+      ])
+    })
+
     it('reports the question, the check and the close with one id', async () => {
       const { view } = renderConsent()
       await userEvent
@@ -421,10 +437,16 @@ describe('Run on Cloud dialog', () => {
       expect([...ids][0]).toEqual(expect.any(String))
     })
 
-    it("gives the dialog's id to its Deploy on Platform card", async () => {
+    it("gives the dialog's id to its Deploy on Platform card until a click uses it", async () => {
       const CardWithId = defineComponent({
         props: { initialCorrelationId: { type: String, default: undefined } },
-        setup: (props) => () => h('output', props.initialCorrelationId)
+        emits: ['platformClicked'],
+        setup:
+          (props, { emit }) =>
+          () => [
+            h('output', props.initialCorrelationId ?? 'none'),
+            h('button', { onClick: () => emit('platformClicked') }, 'Deploy')
+          ]
       })
       useCurrentUser().isLoggedIn = computed(() => true)
       vi.mocked(checkCloudCompatibility).mockResolvedValue({
@@ -442,6 +464,12 @@ describe('Run on Cloud dialog', () => {
         'correlation_id',
         screen.getByRole('status').textContent
       )
+
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Deploy' }))
+
+      expect(screen.getByRole('status')).toHaveTextContent('none')
     })
   })
 })
