@@ -25,10 +25,6 @@ interface DeploymentListing {
   /** The workspace's default deployment an owner set, or null. */
   defaultDeploymentId: string | null
   gonePickedDeploymentId: string | null
-  /**
-   * The server will not run on Comfy Cloud for this browser's pick in the
-   * selected project, so a run needs a new pick first.
-   */
   pickRequired: boolean
   /**
    * The workspace's default deployment, when it is gone; then

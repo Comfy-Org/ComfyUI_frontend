@@ -254,7 +254,8 @@ describe('DeploymentSwitcher project-scoped states', () => {
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       items: [STUDIO_DEP],
-      gone_picked_deployment_id: 'dep-gone'
+      gone_picked_deployment_id: 'dep-gone',
+      pick_required: true
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()

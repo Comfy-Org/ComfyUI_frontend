@@ -81,10 +81,6 @@ export type { ListWorkspacesResponse }
 export type { CurrentWorkspaceResponse }
 
 export type { WorkspaceDeployment }
-/**
- * `pick_required` is in the ingest spec (v0.638.0) but not yet in the
- * generated types; drop this once they include it.
- */
 export type WorkspaceDeploymentList = GeneratedWorkspaceDeploymentList & {
   pick_required?: boolean
 }

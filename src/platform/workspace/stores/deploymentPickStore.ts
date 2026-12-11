@@ -268,7 +268,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       needsPick:
         needsPickAfterSwitch.value ||
         pickNotPermitted.value ||
-        pickRequired.value,
+        (pickRequired.value && !sawPickGone.value),
       sawPickGone: sawPickGone.value,
       hasPickedDeployment: pickedDeploymentId.value !== null
     })
