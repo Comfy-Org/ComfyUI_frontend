@@ -1,6 +1,7 @@
 import { createSharedComposable, useEventListener } from '@vueuse/core'
 import { computed, onUnmounted, ref } from 'vue'
 
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useApp } from '@/scripts/appInstance'
@@ -112,6 +113,10 @@ const _useWorkflowPacks = () => {
     }
   }
 
+  const isUnresolvedNode = (node: LGraphNode) =>
+    getWorkflowNodePackId(node) !== CORE_NODES_PACK_NAME &&
+    !(node.type in LiteGraph.registered_node_types)
+
   /**
    * Get the node packs for all nodes in the workflow (including subgraphs).
    * Nodes that have no local definition and no registry match are tracked
@@ -131,6 +136,8 @@ const _useWorkflowPacks = () => {
         const pack = await workflowNodeToPack(node)
         if (pack) {
           resolvedPacks.push(pack)
+        } else if (isUnresolvedNode(node)) {
+          unresolved.push(node.type)
         }
       })
     )
