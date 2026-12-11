@@ -219,11 +219,11 @@ export function installGuestViewOnly(): () => void {
 
   const onKeyDown = (event: KeyboardEvent) => {
     const element = elementOf(event.target)
-    if (isViewControl(element)) return
+    if (isViewControl(element) || FOCUS_KEYS.has(event.key)) return
     if (
       element?.closest(EDITABLE) ||
       historyShortcut(event) ||
-      (isControlOrGraphItem(element) && !FOCUS_KEYS.has(event.key))
+      isControlOrGraphItem(element)
     )
       block(event)
   }

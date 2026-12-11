@@ -328,6 +328,28 @@ describe('installGuestViewOnly', () => {
       expect(blockForSignUp).not.toHaveBeenCalled()
     })
 
+    it.for([
+      { case: 'text input', html: '<input readonly data-target>' },
+      { case: 'text area', html: '<textarea readonly data-target></textarea>' }
+    ])('lets Tab move focus out of a graph $case', ({ html }) => {
+      setUpScene()
+      const field = element(`<div data-node-id="1">${html}</div>`)
+
+      expect(
+        reaches(
+          field,
+          new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
+        )
+      ).toBe(true)
+      expect(
+        reaches(
+          field,
+          new KeyboardEvent('keydown', { key: 'a', bubbles: true })
+        )
+      ).toBe(false)
+      expect(blockForSignUp).toHaveBeenCalledOnce()
+    })
+
     it("lets the keyboard press the banner's buttons", () => {
       setUpScene()
       const button = element(
