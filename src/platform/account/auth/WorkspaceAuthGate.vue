@@ -216,15 +216,14 @@ async function initialize(): Promise<void> {
   initializationController = controller
 
   const authStore = useAuthStore()
-  const { isInitialized, isAuthenticated } = storeToRefs(authStore)
+  const { isInitialized, isAuthenticated, signedInWithSso } =
+    storeToRefs(authStore)
 
   try {
-    if (!isInitialized.value) {
-      await until(isInitialized).toBe(true, {
-        timeout: FIREBASE_INIT_TIMEOUT_MS,
-        throwOnTimeout: true
-      })
-    }
+    await until(() => isInitialized.value || signedInWithSso.value).toBe(true, {
+      timeout: FIREBASE_INIT_TIMEOUT_MS,
+      throwOnTimeout: true
+    })
     if (generation !== initializationGeneration) return
 
     if (!isAuthenticated.value) {

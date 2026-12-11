@@ -734,31 +734,49 @@ describe('WorkspaceAuthGate', () => {
   })
 
   describe('cloud builds - session-only user', () => {
-    beforeEach(() => {
-      Object.assign(useAuthStore(), { isInitialized: true })
-      Object.assign(useCloudWebSessionStore(), {
-        state: {
-          phase: 'signed_in',
-          session: fromPartial<WebSession>({ user: { id: 'user-a' } })
-        }
-      })
-      vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
-        undefined
-      )
-    })
+    it.for([
+      {
+        mode: 'after Firebase initializes',
+        isInitialized: true,
+        user: { id: 'user-a' }
+      },
+      {
+        mode: 'with restored SSO while Firebase is pending',
+        isInitialized: false,
+        user: { id: 'user-a', signInProvider: 'saml.workos' }
+      }
+    ])(
+      'initializes the workspace without a unified token $mode',
+      async ({ isInitialized, user }) => {
+        const { flags } = useFeatureFlags()
+        const previousSsoFlag = flags.ssoEnabled
+        onTestFinished(() => {
+          Object.assign(flags, { ssoEnabled: previousSsoFlag })
+        })
+        Object.assign(flags, { ssoEnabled: true })
+        Object.assign(useAuthStore(), { isInitialized })
+        Object.assign(useCloudWebSessionStore(), {
+          state: {
+            phase: 'signed_in',
+            session: fromPartial<WebSession>({ user })
+          }
+        })
+        vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
+          undefined
+        )
 
-    it('initializes the workspace without a unified token', async () => {
-      mountComponent()
-      await flushPromises()
+        mountComponent()
+        await flushPromises()
 
-      expect(mockRefreshRemoteConfig).toHaveBeenCalledWith({
-        useAuth: true,
-        signal: expect.any(AbortSignal)
-      })
-      expect(useWorkspaceAuthStore().mintAtLogin).not.toHaveBeenCalled()
-      expect(useTeamWorkspaceStore().initialize).toHaveBeenCalled()
-      expect(screen.getByTestId('slot-content')).toBeInTheDocument()
-    })
+        expect(mockRefreshRemoteConfig).toHaveBeenCalledWith({
+          useAuth: true,
+          signal: expect.any(AbortSignal)
+        })
+        expect(useWorkspaceAuthStore().mintAtLogin).not.toHaveBeenCalled()
+        expect(useTeamWorkspaceStore().initialize).toHaveBeenCalled()
+        expect(screen.getByTestId('slot-content')).toBeInTheDocument()
+      }
+    )
   })
 
   describe('cloud builds - Firebase user signed in on the web session', () => {
