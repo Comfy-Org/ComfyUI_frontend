@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -8,6 +8,7 @@ import { createI18n } from 'vue-i18n'
 import type { useFocusNode as realUseFocusNode } from '@/composables/canvas/useFocusNode'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import en from '@/locales/en/main.json'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 
@@ -28,39 +29,16 @@ vi.mock(import('@/composables/canvas/useFocusNode'), () => ({
   })
 }))
 
+await Promise.all([
+  import('@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumber.vue'),
+  import('@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue')
+])
+
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   escapeParameter: true,
-  messages: {
-    en: {
-      g: {
-        singleSelectDropdown: 'Select',
-        search: 'Search',
-        noResultsFound: 'No results'
-      },
-      rightSidePanel: {
-        fallbackNodeTitle: 'Node',
-        locateNode: 'Locate node',
-        locateNodeFor: 'Locate {item}',
-        valueControls: {
-          title: 'Value controls',
-          setAllFixed: 'Set all to fixed',
-          setTargetedFixed: 'Set targeted to fixed',
-          nodeWithId: '{title} #{id}',
-          modeFor: 'Control mode for {item}'
-        }
-      },
-      widgets: {
-        valueControl: {
-          fixed: 'Fixed',
-          increment: 'Increment',
-          decrement: 'Decrement',
-          randomize: 'Randomize'
-        }
-      }
-    }
-  }
+  messages: { en }
 })
 
 function addSeedNode(graph: LGraph, title: string, mode: string) {
@@ -69,6 +47,17 @@ function addSeedNode(graph: LGraph, title: string, mode: string) {
   const seed = node.addWidget('number', 'seed', 0, () => {})
   const control = addValueControlWidget(node, seed, mode)
   seed.linkedWidgets = [control]
+  return { node, seed, control }
+}
+
+function addSamplerNameNode(graph: LGraph, title: string, mode: string) {
+  const node = new LGraphNode(title)
+  graph.add(node)
+  const sampler = node.addWidget('combo', 'sampler_name', 'euler', () => {}, {
+    values: ['euler', 'dpm']
+  })
+  const control = addValueControlWidget(node, sampler, mode)
+  sampler.linkedWidgets = [control]
   return { node, control }
 }
 
@@ -98,22 +87,42 @@ function renderSection(graph: LGraph, query = '') {
   })
 }
 
+async function renderSectionWithChips(graph: LGraph, query = '') {
+  renderSection(graph, query)
+  await screen.findAllByTestId('value-control')
+}
+
+function rowNames() {
+  return screen
+    .queryAllByRole('listitem')
+    .map((row) => row.getAttribute('aria-label'))
+}
+
+function row(name: string) {
+  return within(screen.getByRole('listitem', { name }))
+}
+
+async function pickMode(
+  user: ReturnType<typeof userEvent.setup>,
+  mode: RegExp
+) {
+  await user.click(await screen.findByRole('radio', { name: mode }))
+}
+
 describe('SectionValueControls', () => {
-  it('lists every control in the graph by widget and node', () => {
+  it('lists every controlled widget in the graph by widget and node', async () => {
     const graph = new LGraph()
     addSeedNode(graph, 'KSampler', 'randomize')
     addSeedNode(graph, 'RandomNoise', 'fixed')
 
-    renderSection(graph)
+    await renderSectionWithChips(graph)
 
+    expect(rowNames()).toEqual(['seed (KSampler)', 'seed (RandomNoise)'])
     expect(
       screen
-        .getAllByRole('combobox')
-        .map((select) => select.getAttribute('aria-label'))
-    ).toEqual([
-      'Control mode for seed (KSampler)',
-      'Control mode for seed (RandomNoise)'
-    ])
+        .getAllByTestId('value-control')
+        .map((chip) => chip.getAttribute('aria-label'))
+    ).toEqual(['Randomize Value', 'Fixed Value'])
   })
 
   it('names a row by its node title as written', () => {
@@ -123,11 +132,7 @@ describe('SectionValueControls', () => {
     renderSection(graph)
 
     expect(screen.getByTitle('Up & down')).toHaveTextContent('Up & down')
-    expect(
-      screen.getByRole('combobox', {
-        name: 'Control mode for seed (Up & down)'
-      })
-    ).toBeVisible()
+    expect(rowNames()).toEqual(['seed (Up & down)'])
     expect(
       screen.getByRole('button', { name: 'Locate seed (Up & down)' })
     ).toBeVisible()
@@ -150,6 +155,9 @@ describe('SectionValueControls', () => {
       `Locate seed (KSampler #${second.node.id})`,
       'Locate seed (RandomNoise)'
     ])
+    expect(screen.getByTitle(`KSampler #${second.node.id}`)).toHaveTextContent(
+      `KSampler #${second.node.id}`
+    )
   })
 
   it.for(['KSampler', 'Advanced Sampler With A Very Long Shared Title'])(
@@ -161,11 +169,7 @@ describe('SectionValueControls', () => {
 
       renderSection(graph, `#${second.node.id}`)
 
-      expect(
-        screen
-          .queryAllByRole('combobox')
-          .map((select) => select.getAttribute('aria-label'))
-      ).toEqual([`Control mode for seed (${title} #${second.node.id})`])
+      expect(rowNames()).toEqual([`seed (${title} #${second.node.id})`])
     }
   )
 
@@ -175,18 +179,28 @@ describe('SectionValueControls', () => {
     expect(screen.queryByTestId('section-value-controls')).toBeNull()
   })
 
-  it('lists only the controls that match the search query', () => {
+  it('lists only the rows that match the search query', () => {
     const graph = new LGraph()
     addSeedNode(graph, 'KSampler', 'randomize')
     addSeedNode(graph, 'RandomNoise', 'randomize')
 
     renderSection(graph, 'noise')
 
-    expect(
-      screen
-        .getAllByRole('combobox')
-        .map((select) => select.getAttribute('aria-label'))
-    ).toEqual(['Control mode for seed (RandomNoise)'])
+    expect(rowNames()).toEqual(['seed (RandomNoise)'])
+  })
+
+  it('edits the value of a controlled widget', async () => {
+    const graph = new LGraph()
+    const sampler = addSeedNode(graph, 'KSampler', 'randomize')
+    const noise = addSeedNode(graph, 'RandomNoise', 'randomize')
+    const user = userEvent.setup()
+    await renderSectionWithChips(graph)
+
+    const seedInput = row('seed (KSampler)').getByRole('spinbutton')
+    await user.clear(seedInput)
+    await user.type(seedInput, '42{Enter}')
+
+    expect([sampler.seed.value, noise.seed.value]).toEqual([42, 0])
   })
 
   it('sets the chosen mode on one control', async () => {
@@ -194,12 +208,10 @@ describe('SectionValueControls', () => {
     const sampler = addSeedNode(graph, 'KSampler', 'randomize')
     const noise = addSeedNode(graph, 'RandomNoise', 'randomize')
     const user = userEvent.setup()
-    renderSection(graph)
+    await renderSectionWithChips(graph)
 
-    await user.click(
-      screen.getByRole('combobox', { name: 'Control mode for seed (KSampler)' })
-    )
-    await user.click(screen.getByRole('option', { name: 'Increment' }))
+    await user.click(row('seed (KSampler)').getByTestId('value-control'))
+    await pickMode(user, /Increment Value/)
 
     expect([sampler.control.value, noise.control.value]).toEqual([
       'increment',
@@ -207,37 +219,64 @@ describe('SectionValueControls', () => {
     ])
   })
 
-  it('sets every control to fixed', async () => {
+  it.for([
+    { name: /Fixed Value/, mode: 'fixed' },
+    { name: /Decrement Value/, mode: 'decrement' }
+  ])('sets every control to $mode', async ({ name, mode }) => {
     const graph = new LGraph()
     const sampler = addSeedNode(graph, 'KSampler', 'randomize')
     const noise = addSeedNode(graph, 'RandomNoise', 'increment')
     const user = userEvent.setup()
-    renderSection(graph)
+    await renderSectionWithChips(graph)
 
-    await user.click(screen.getByRole('button', { name: 'Set all to fixed' }))
+    await user.click(screen.getByRole('button', { name: 'Set all to…' }))
+    await pickMode(user, name)
 
-    expect([sampler.control.value, noise.control.value]).toEqual([
-      'fixed',
-      'fixed'
-    ])
-    expect(
-      screen.getByRole('button', { name: 'Set all to fixed' })
-    ).toBeDisabled()
+    expect([sampler.control.value, noise.control.value]).toEqual([mode, mode])
+    expect(screen.getByRole('radio', { checked: true })).toHaveAttribute(
+      'value',
+      mode
+    )
   })
 
-  it('sets only the controls the search targets to fixed', async () => {
+  it('selects no mode while the controls differ', async () => {
+    const graph = new LGraph()
+    addSeedNode(graph, 'KSampler', 'randomize')
+    addSeedNode(graph, 'RandomNoise', 'increment')
+    const user = userEvent.setup()
+    await renderSectionWithChips(graph)
+
+    await user.click(screen.getByRole('button', { name: 'Set all to…' }))
+    await screen.findByRole('radio', { name: /Fixed Value/ })
+
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull()
+  })
+
+  it('offers only the modes every listed control has', async () => {
+    const graph = new LGraph()
+    addSamplerNameNode(graph, 'KSampler', 'increment-wrap')
+    addSeedNode(graph, 'RandomNoise', 'increment')
+    const user = userEvent.setup()
+    await renderSectionWithChips(graph)
+
+    await user.click(screen.getByRole('button', { name: 'Set all to…' }))
+    await screen.findByRole('radio', { name: /Fixed Value/ })
+
+    expect(
+      screen.getAllByRole('radio').map((radio) => radio.getAttribute('value'))
+    ).toEqual(['fixed', 'increment', 'decrement', 'randomize'])
+  })
+
+  it('sets only the controls the search targets', async () => {
     const graph = new LGraph()
     const sampler = addSeedNode(graph, 'KSampler', 'randomize')
     const noise = addSeedNode(graph, 'RandomNoise', 'increment')
     const user = userEvent.setup()
-    renderSection(graph, 'noise')
+    await renderSectionWithChips(graph, 'noise')
 
-    expect(
-      screen.queryByRole('button', { name: 'Set all to fixed' })
-    ).toBeNull()
-    await user.click(
-      screen.getByRole('button', { name: 'Set targeted to fixed' })
-    )
+    expect(screen.queryByRole('button', { name: 'Set all to…' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Set targeted to…' }))
+    await pickMode(user, /Fixed Value/)
 
     expect([sampler.control.value, noise.control.value]).toEqual([
       'randomize',
@@ -252,12 +291,10 @@ describe('SectionValueControls', () => {
 
     renderSection(graph, 'seed')
 
-    expect(
-      screen.getByRole('button', { name: 'Set all to fixed' })
-    ).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Set all to…' })).toBeVisible()
   })
 
-  it('records the fixed modes for undo after setting every control', async () => {
+  it('records the chosen modes for undo after setting every control', async () => {
     const graph = new LGraph()
     const sampler = addSeedNode(graph, 'KSampler', 'randomize')
     const noise = addSeedNode(graph, 'RandomNoise', 'increment')
@@ -269,14 +306,15 @@ describe('SectionValueControls', () => {
       }
     })
     const user = userEvent.setup()
-    renderSection(graph)
+    await renderSectionWithChips(graph)
 
-    await user.click(screen.getByRole('button', { name: 'Set all to fixed' }))
+    await user.click(screen.getByRole('button', { name: 'Set all to…' }))
+    await pickMode(user, /Fixed Value/)
 
     expect(recordedModes).toEqual([['fixed', 'fixed']])
   })
 
-  it('locates the node that owns a control', async () => {
+  it('locates the node that owns a controlled widget', async () => {
     const graph = new LGraph()
     addSeedNode(graph, 'KSampler', 'randomize')
     const noise = addSeedNode(graph, 'RandomNoise', 'randomize')

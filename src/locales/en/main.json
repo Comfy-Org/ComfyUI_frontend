@@ -6038,10 +6038,9 @@
     "resetAllParameters": "Reset all parameters",
     "valueControls": {
       "title": "VALUE CONTROLS",
-      "setAllFixed": "Set all to fixed",
-      "setTargetedFixed": "Set targeted to fixed",
-      "nodeWithId": "{title} #{id}",
-      "modeFor": "Control mode for {item}"
+      "setAll": "Set all to…",
+      "setTargeted": "Set targeted to…",
+      "nodeWithId": "{title} #{id}"
     },
     "missingNodePacks": {
       "title": "Missing Node Packs",
