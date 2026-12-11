@@ -27,13 +27,31 @@ async function measureMembersInput(dialog: Locator) {
     const caretGapFromLastChip = lastChip
       ? inputRect.left + inputPaddingLeft - lastChip.right
       : null
+    const topDelta = lastChip ? Math.abs(inputRect.top - lastChip.top) : null
+    const bottomDelta = lastChip
+      ? Math.abs(inputRect.bottom - lastChip.bottom)
+      : null
     return {
       chipCount: chips.length,
       chipGap,
       inputPaddingLeft,
-      caretGapFromLastChip
+      caretGapFromLastChip,
+      topDelta,
+      bottomDelta
     }
   })
+}
+
+function expectInlineAfterLastChip(
+  metrics: Awaited<ReturnType<typeof measureMembersInput>>
+) {
+  expect(metrics.inputPaddingLeft).toBe(0)
+  expect(metrics.caretGapFromLastChip).toBeGreaterThanOrEqual(0)
+  expect(metrics.caretGapFromLastChip).toBeLessThanOrEqual(8)
+  expect(metrics.topDelta).not.toBeNull()
+  expect(metrics.bottomDelta).not.toBeNull()
+  expect(metrics.topDelta!).toBeLessThanOrEqual(6)
+  expect(metrics.bottomDelta!).toBeLessThanOrEqual(6)
 }
 
 test.describe('Cloud project members field', { tag: '@cloud' }, () => {
@@ -79,12 +97,10 @@ test.describe('Cloud project members field', { tag: '@cloud' }, () => {
     const twoChipMetrics = await measureMembersInput(dialog)
     expect(twoChipMetrics.chipCount).toBe(2)
 
-    expect(oneChipMetrics.inputPaddingLeft).toBe(0)
-    expect(oneChipMetrics.caretGapFromLastChip).toBeLessThanOrEqual(8)
+    expectInlineAfterLastChip(oneChipMetrics)
 
-    expect(twoChipMetrics.inputPaddingLeft).toBe(0)
+    expectInlineAfterLastChip(twoChipMetrics)
     expect(twoChipMetrics.chipGap).not.toBeNull()
-    expect(twoChipMetrics.caretGapFromLastChip).not.toBeNull()
     expect(
       Math.abs(twoChipMetrics.caretGapFromLastChip! - twoChipMetrics.chipGap!)
     ).toBeLessThanOrEqual(2)
@@ -93,8 +109,7 @@ test.describe('Cloud project members field', { tag: '@cloud' }, () => {
 
     const afterRemoveOneMetrics = await measureMembersInput(dialog)
     expect(afterRemoveOneMetrics.chipCount).toBe(1)
-    expect(afterRemoveOneMetrics.inputPaddingLeft).toBe(0)
-    expect(afterRemoveOneMetrics.caretGapFromLastChip).toBeLessThanOrEqual(8)
+    expectInlineAfterLastChip(afterRemoveOneMetrics)
 
     await dialog.getByRole('button', { name: 'Remove Liz' }).click()
 
