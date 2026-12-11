@@ -23,7 +23,7 @@ jobs:
       contents: read
       packages: read
     container:
-      image: ghcr.io/comfy-org/comfyui-ci-container:0.0.28
+      image: ghcr.io/comfy-org/comfyui-ci-container:0.0.29
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}

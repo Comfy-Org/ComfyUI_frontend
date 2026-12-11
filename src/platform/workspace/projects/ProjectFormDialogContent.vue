@@ -1,11 +1,13 @@
 <template>
   <AppDialogPanel
-    class="max-w-125"
-    body-class="flex flex-col gap-4 text-sm"
+    class="w-150 max-w-[92vw]"
+    body-class="flex min-h-0 flex-col gap-5 overflow-y-auto text-sm"
     @close="close"
   >
     <template #title>
-      {{ project ? $t('projects.edit.title') : $t('projects.create.title') }}
+      <span class="font-semibold">
+        {{ project ? $t('projects.edit.title') : $t('projects.create.title') }}
+      </span>
     </template>
 
     <ProjectFrozenNotice v-if="isFrozen" />
@@ -23,7 +25,7 @@
 
     <fieldset
       :disabled="saving"
-      class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+      class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0"
     >
       <div v-if="!project" class="flex flex-col gap-1">
         <span class="font-semibold">{{ $t('projects.form.workspace') }}</span>
@@ -142,6 +144,10 @@ import { PROJECT_FORM_DIALOG_KEY } from '@/platform/workspace/projects/projectDi
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import type { ProjectOutcome } from '@/platform/workspace/projects/projectsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  trackProjectActionRefused,
+  trackProjectCreated
+} from '@/platform/workspace/projects/projectsTelemetry'
 import {
   MAX_UNTITLED_ATTEMPTS,
   nextUntitledNumber
@@ -360,9 +366,26 @@ async function submit() {
   if (!canSubmit.value) return
   saving.value = true
   failure.value = null
+  const nameLeftDefault = name.value.trim() === ''
+  const memberCount = members.value.filter(
+    ({ user_id }) => user_id !== currentUserId.value
+  ).length
   const outcome = await saveProject()
   saving.value = false
+  if (!project) {
+    trackProjectCreated({
+      outcome: outcome.ok ? 'succeeded' : 'failed',
+      nameLeftDefault,
+      memberCount
+    })
+  }
   if (!outcome.ok) {
+    if (
+      outcome.failure.kind === 'permission_denied' ||
+      outcome.failure.kind === 'project_frozen'
+    ) {
+      trackProjectActionRefused(outcome.failure.kind, 'project_form')
+    }
     if (!disposed) applyFailure(outcome.failure)
     return
   }
