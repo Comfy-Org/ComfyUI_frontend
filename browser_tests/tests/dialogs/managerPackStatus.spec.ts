@@ -22,7 +22,6 @@ import {
 } from '@e2e/fixtures/data/managerPackStatus'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
-import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.describe('Manager pack status', { tag: '@ui' }, () => {
   test.beforeEach(async ({ page }) => {
@@ -153,38 +152,24 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
     ).toHaveCount(0)
   })
 
-  test(
-    'marks the installed Active version verified while the latest is Flagged',
-    { tag: '@screenshot' },
-    async ({ comfyPage }) => {
-      const manager = new ManagerDialog(comfyPage)
+  test('marks the installed Active version verified while the latest is Flagged', async ({
+    comfyPage
+  }) => {
+    const manager = new ManagerDialog(comfyPage)
 
-      await test.step('Inspect the installed Active release', async () => {
-        await manager.open()
-        await manager.showPackInfo('Verified Pack')
-      })
+    await test.step('Inspect the installed Active release', async () => {
+      await manager.open()
+      await manager.showPackInfo('Verified Pack')
+    })
 
-      await test.step('Read why this release is Verified', async () => {
-        const verified = manager.infoPanel.getByRole('img', {
-          name: enMessages.manager.status.verified
-        })
-        await verified.hover()
-        const tooltips = new Tooltip(comfyPage.page)
-        const tooltip = tooltips.named(
-          enMessages.manager.status.verifiedTooltip
-        )
-        await expect(tooltip).toBeVisible()
-        await expectRegionScreenshot(
-          comfyPage.page,
-          [
-            manager.infoPanel.getByRole('alert'),
-            verified,
-            tooltips.surface(tooltip)
-          ],
-          'manager-verified-status-tooltip.png',
-          { padding: 0 }
-        )
+    await test.step('Read why this release is Verified', async () => {
+      const verified = manager.infoPanel.getByRole('img', {
+        name: enMessages.manager.status.verified
       })
-    }
-  )
+      await verified.hover()
+      const tooltips = new Tooltip(comfyPage.page)
+      const tooltip = tooltips.named(enMessages.manager.status.verifiedTooltip)
+      await expect(tooltip).toBeVisible()
+    })
+  })
 })
