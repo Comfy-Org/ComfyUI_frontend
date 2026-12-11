@@ -2084,8 +2084,21 @@ describe('useWorkflowStore', () => {
         expect(store.nodeLocatorIdToNode(locatorId)).toBeNull()
       })
 
-      it.for([undefined, null, 123, '', 'a:b:c'])(
-        'returns null for a locator a pack did not get from the host: %s',
+      it.for([
+        { label: 'undefined', value: undefined },
+        { label: 'null', value: null },
+        { label: 'a number', value: 123 }
+      ])(
+        'returns null when a pack passes $label instead of a locator',
+        ({ value }) => {
+          expect(
+            store.nodeLocatorIdToNode(fromAny<NodeLocatorId, unknown>(value))
+          ).toBeNull()
+        }
+      )
+
+      it.for(['', 'a:b:c'])(
+        'returns null for the malformed locator string %o',
         (value) => {
           expect(
             store.nodeLocatorIdToNode(fromAny<NodeLocatorId, unknown>(value))
