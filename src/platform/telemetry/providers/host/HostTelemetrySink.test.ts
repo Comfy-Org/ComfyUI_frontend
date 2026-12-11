@@ -43,6 +43,39 @@ describe('HostTelemetrySink', () => {
     delete window.__comfyDesktop2
   })
 
+  it('uses the dedicated Desktop bridge without forwarding metadata to generic capture', () => {
+    const captureRunImageOutput = vi.fn()
+    const capture = vi.fn()
+    const Telemetry = { capture, captureRunImageOutput }
+    window.__comfyDesktop2 = { isRemote: () => false, Telemetry }
+    new HostTelemetrySink().trackRunImageOutput({
+      phase: 'resolved',
+      surface: 'vue_graph',
+      output_kind: 'persisted_image',
+      execution_mode: 'local',
+      started_at_unix_ms: 100,
+      duration_ms: 9,
+      outcome: 'visible'
+    })
+    expect(captureRunImageOutput).toHaveBeenCalledExactlyOnceWith(
+      'app:workflow_run_image_output_resolved',
+      { started_at_unix_ms: 100, duration_ms: 9, outcome: 'visible' }
+    )
+    expect(capture).not.toHaveBeenCalled()
+  })
+
+  it('drops Run vitals on Desktop builds without the dedicated bridge', () => {
+    new HostTelemetrySink().trackRunImageOutput({
+      phase: 'started',
+      surface: 'vue_graph',
+      output_kind: 'persisted_image',
+      execution_mode: 'local',
+      started_at_unix_ms: 100,
+      duration_ms: 1
+    })
+    expect(state.capture).not.toHaveBeenCalled()
+  })
+
   it('forwards run button telemetry to the host bridge', () => {
     new HostTelemetrySink().trackRunButton({
       subscribe_to_run: true,
