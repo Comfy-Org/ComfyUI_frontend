@@ -31,8 +31,9 @@ export function translateContextMenuItems(
 ) {
   if (!values) return
   for (const value of values) {
-    if (!value || typeof value === 'string' || translatedItems.has(value))
-      continue
+    // Combo widgets pass raw option values, which may be numbers or booleans.
+    if (typeof value !== 'object' || value === null) continue
+    if (translatedItems.has(value)) continue
     translatedItems.add(value)
 
     translateContextMenuItems(value.submenu?.options, options)

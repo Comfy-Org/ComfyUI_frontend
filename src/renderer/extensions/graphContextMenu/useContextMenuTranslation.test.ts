@@ -126,6 +126,31 @@ describe('translateContextMenuItems', () => {
 
     expect(values[0].content).toBe('Convert Seed to widget')
   })
+
+  // Sentry https://comfy-org.sentry.io/issues/7895054528/ — combo widgets pass
+  // their raw option values, which can be numbers or booleans.
+  it('keeps primitive combo options and translates the items after them', () => {
+    const clone = fromPartial<IContextMenuValue>({ content: 'Clone' })
+    const values = [1, 2.5, 0, true, 'euler', null, clone] as unknown as (
+      | IContextMenuValue
+      | string
+      | null
+    )[]
+
+    expect(() =>
+      translateContextMenuItems(values, fromPartial<IContextMenuOptions>({}))
+    ).not.toThrow()
+
+    expect(values).toEqual([
+      1,
+      2.5,
+      0,
+      true,
+      'euler',
+      null,
+      { content: 'Klonen' }
+    ])
+  })
 })
 
 describe('useContextMenuTranslation', () => {
