@@ -519,10 +519,16 @@ function nodeKeys(nodes: unknown): string[] {
     .sort()
 }
 
-export function isSharedGraph(shared: unknown, loadedNodes: unknown): boolean {
+export interface LoadedPage {
+  graphLoaded: boolean
+  nodes: unknown
+}
+
+export function isSharedGraph(shared: unknown, page: LoadedPage): boolean {
   const expected = nodeKeys(workflowNodes(shared))
-  const loaded = nodeKeys(loadedNodes)
+  const loaded = nodeKeys(page.nodes)
   return (
+    page.graphLoaded &&
     expected.length > 0 &&
     expected.length === loaded.length &&
     expected.every((key, index) => key === loaded[index])
@@ -547,8 +553,8 @@ async function confirmSharedGraph(
   const shared = (await Promise.all(reads)).find((read) => read !== undefined)
   if (shared === undefined)
     throw new Error(`${label}: the server never admitted the share`)
-  const loaded: unknown = await page.evaluate(
-    '(window.app?.graph?.nodes ?? []).map((node) => ({ id: node.id, type: node.type }))'
+  const loaded: LoadedPage = await page.evaluate(
+    '({ graphLoaded: window.__SHARE_SNAPSHOT__?.graphLoaded === true, nodes: (window.app?.graph?.nodes ?? []).map((node) => ({ id: node.id, type: node.type })) })'
   )
   if (!isSharedGraph(shared, loaded))
     throw new Error(

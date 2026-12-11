@@ -150,31 +150,60 @@ describe('isSharedGraph', () => {
     }
   }
 
+  const loaded = (nodes: unknown, graphLoaded = true) => ({
+    graphLoaded,
+    nodes
+  })
+
   it("accepts the share's own graph, in any order", () => {
     expect(
-      isSharedGraph(shared, [
-        { id: 9, type: 'SaveImage' },
-        { id: 3, type: 'KSampler' }
-      ])
+      isSharedGraph(
+        shared,
+        loaded([
+          { id: 9, type: 'SaveImage' },
+          { id: 3, type: 'KSampler' }
+        ])
+      )
     ).toBe(true)
   })
 
   it('refuses the default graph a failed share read leaves on the page', () => {
     expect(
-      isSharedGraph(shared, [
-        { id: 3, type: 'KSampler' },
-        { id: 4, type: 'CheckpointLoaderSimple' },
-        { id: 9, type: 'SaveImage' }
-      ])
+      isSharedGraph(
+        shared,
+        loaded([
+          { id: 3, type: 'KSampler' },
+          { id: 4, type: 'CheckpointLoaderSimple' },
+          { id: 9, type: 'SaveImage' }
+        ])
+      )
     ).toBe(false)
   })
 
   it('refuses a graph whose node ids match but whose nodes differ', () => {
     expect(
-      isSharedGraph(shared, [
-        { id: 3, type: 'KSampler' },
-        { id: 9, type: 'PreviewImage' }
-      ])
+      isSharedGraph(
+        shared,
+        loaded([
+          { id: 3, type: 'KSampler' },
+          { id: 9, type: 'PreviewImage' }
+        ])
+      )
+    ).toBe(false)
+  })
+
+  it("refuses the default graph left by a failed workflow read even when it has the share's node ids and types", () => {
+    expect(
+      isSharedGraph(
+        shared,
+        loaded(
+          [
+            { id: 3, type: 'KSampler' },
+            { id: 9, type: 'SaveImage' }
+          ],
+          false
+        )
+      )
     ).toBe(false)
   })
 
@@ -183,7 +212,7 @@ describe('isSharedGraph', () => {
     { case: 'a share read with no workflow', read: { share_id: 'x' } },
     { case: 'a share with no nodes', read: { workflow_json: { nodes: [] } } }
   ])('refuses $case', ({ read }) => {
-    expect(isSharedGraph(read, [])).toBe(false)
+    expect(isSharedGraph(read, loaded([]))).toBe(false)
   })
 })
 

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
+  markSharedGraphLoaded,
   removeShareSnapshot,
   showSharedGraph
 } from '@/platform/cloud/signedOutPreview/shareSnapshot'
@@ -44,6 +45,22 @@ function fakeApp(hasPendingCamera: () => boolean = () => false) {
 
 beforeEach(() => {
   delete window.__SHARE_SNAPSHOT__
+})
+
+describe('markSharedGraphLoaded', () => {
+  it("records that the share's own graph loaded", () => {
+    window.__SHARE_SNAPSHOT__ = { status: 'shown' }
+
+    markSharedGraphLoaded()
+
+    expect(window.__SHARE_SNAPSHOT__.graphLoaded).toBe(true)
+  })
+
+  it('leaves a page that never asked for a copy alone', () => {
+    markSharedGraphLoaded()
+
+    expect(window.__SHARE_SNAPSHOT__).toBeUndefined()
+  })
 })
 
 describe('removeShareSnapshot', () => {

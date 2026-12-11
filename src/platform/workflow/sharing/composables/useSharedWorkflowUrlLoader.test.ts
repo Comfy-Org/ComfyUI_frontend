@@ -21,6 +21,7 @@ import {
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import {
+  markSharedGraphLoaded,
   removeShareSnapshot,
   showSharedGraph
 } from '@/platform/cloud/signedOutPreview/shareSnapshot'
@@ -56,6 +57,7 @@ vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
 vi.mock(import('@/platform/workflow/sharing/services/workflowShareService'))
 
 vi.mock(import('@/platform/cloud/signedOutPreview/shareSnapshot'), () => ({
+  markSharedGraphLoaded: vi.fn(),
   removeShareSnapshot: vi.fn(),
   showSharedGraph: vi.fn(() => Promise.resolve())
 }))
@@ -802,6 +804,25 @@ describe('useSharedWorkflowUrlLoader', () => {
       expect(useToast().error).toHaveBeenCalledWith('Error', {
         description: 'Failed to load shared workflow'
       })
+      expect(markSharedGraphLoaded).not.toHaveBeenCalled()
     })
+
+    it.for([
+      { case: 'loads', loaded: undefined, marked: 1 },
+      { case: 'fails to load', loaded: false, marked: 0 }
+    ])(
+      'marks the share as loaded only when its graph $case',
+      async ({ loaded, marked }) => {
+        mockLoadGraphData.mockResolvedValue(loaded)
+        vi.mocked(
+          useWorkflowShareService().getSharedWorkflow
+        ).mockResolvedValue(makePayload())
+
+        const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+        await loadSharedWorkflowFromUrl()
+
+        expect(markSharedGraphLoaded).toHaveBeenCalledTimes(marked)
+      }
+    )
   })
 })

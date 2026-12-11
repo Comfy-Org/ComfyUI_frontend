@@ -78,6 +78,11 @@ async function waitForMediaSettled(graph: LGraph) {
   }
 }
 
+export function markSharedGraphLoaded() {
+  const served = window.__SHARE_SNAPSHOT__
+  if (served) served.graphLoaded = true
+}
+
 export function removeShareSnapshot(fadeMs = 0) {
   const served = window.__SHARE_SNAPSHOT__
   if (served) served.status = 'done'

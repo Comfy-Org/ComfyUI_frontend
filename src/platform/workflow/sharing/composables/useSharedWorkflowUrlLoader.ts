@@ -25,6 +25,7 @@ import {
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
+  markSharedGraphLoaded,
   removeShareSnapshot,
   showSharedGraph
 } from '@/platform/cloud/signedOutPreview/shareSnapshot'
@@ -256,6 +257,7 @@ export function useSharedWorkflowUrlLoader() {
             initiator: 'user'
           }
         )
+        if (loaded !== false) markSharedGraphLoaded()
         showingSharedGraph =
           loaded !== false &&
           showLoadedWorkflow(payload.workflowJson, returningGuest)
