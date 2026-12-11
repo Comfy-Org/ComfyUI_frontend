@@ -57,7 +57,9 @@ export function applyFirstWidgetValueToGraph(
       continue
     }
 
-    const widgetName = input.widget?.name
+    if (!input.widget) continue
+
+    const widgetName = input.widget.name
     if (!widgetName) {
       console.warn('Invalid widget or widget name', input.widget)
       continue
