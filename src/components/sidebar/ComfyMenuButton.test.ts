@@ -272,6 +272,25 @@ describe('ComfyMenuButton', () => {
       ])
     })
 
+    it('follows a live language change', async () => {
+      vi.stubGlobal('__comfyDesktop2', { showHome: vi.fn() })
+      const liveI18n = createI18n({
+        legacy: false,
+        locale: 'en',
+        messages: {
+          en: { menu: { backHome: 'Back home' } },
+          es: { menu: { backHome: 'Volver' } }
+        }
+      })
+      render(ComfyMenuButton, { global: { plugins: [liveI18n] } })
+      await userEvent.setup().click(screen.getByTestId('comfy-menu-button'))
+
+      liveI18n.global.locale.value = 'es'
+      await nextTick()
+
+      expect(screen.getAllByRole('menuitem')[0]).toHaveAccessibleName(/Volver/)
+    })
+
     it('is absent where there is no home to go back to', async () => {
       await openMenu()
 
