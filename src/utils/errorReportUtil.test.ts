@@ -191,8 +191,8 @@ describe('report source safety', () => {
     },
     {
       label: 'a dotted run',
-      input: 'a.'.repeat(50_000),
-      expected: 'a.'.repeat(50_000)
+      input: 'a.'.repeat(200_000),
+      expected: 'a.'.repeat(200_000)
     }
   ])('sanitizes $label within a subprocess deadline', ({ input, expected }) => {
     const result = spawnSync(
@@ -227,6 +227,14 @@ describe('report source safety', () => {
     [`(path=./a b/c: x) at /d/e:12`, `(path=${REDACTED}: x) at ${REDACTED}`]
   ])('redacts the local path in %s', ([text, expected]) => {
     expect(sanitizeDiagnosticText(text)).toBe(expected)
+  })
+
+  it('redacts a URL whose scheme is longer than 64 characters', () => {
+    const url = `${'a'.repeat(65)}://alice:pass@host/data?key=query`
+
+    expect(sanitizeDiagnosticText(`open ${url} failed`)).toBe(
+      `open ${REDACTED} failed`
+    )
   })
 
   it('keeps log fences intact and truncates at a character boundary', () => {
