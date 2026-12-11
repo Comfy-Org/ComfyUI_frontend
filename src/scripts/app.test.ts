@@ -28,7 +28,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { effectScope, markRaw, nextTick, ref } from 'vue'
+import { computed, effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -8159,6 +8159,123 @@ describe('ComfyApp', () => {
           createNodeExecutionId([2])
         )
       ).toEqual(['blob:fast'])
+    })
+
+    describe('app.runningNodeId', () => {
+      const shownGraphId = '11111111-1111-4111-8111-111111111111'
+      const otherGraphId = '22222222-2222-4222-8222-222222222222'
+
+      function showWorkflow() {
+        const workflow = markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/running.json',
+            modified: 0,
+            size: 0
+          })
+        )
+        workflow.changeTracker.activeState = {
+          ...createWorkflowGraphData(),
+          id: shownGraphId
+        }
+        useWorkflowStore().activeWorkflow = workflow
+        const executionStore = useExecutionStore()
+        executionStore.bindExecutionEvents()
+        onTestFinished(() => executionStore.unbindExecutionEvents())
+      }
+
+      function progressState(
+        jobId: string,
+        workflowId: string,
+        states: Record<string, 'running' | 'finished'>
+      ) {
+        api.dispatchCustomEvent('progress_state', {
+          prompt_id: jobId,
+          workflow_id: workflowId,
+          nodes: Object.fromEntries(
+            Object.entries(states).map(([nodeId, state]) => [
+              nodeId,
+              {
+                value: 0,
+                max: 1,
+                state,
+                node_id: nodeId,
+                prompt_id: jobId,
+                display_node_id: nodeId
+              }
+            ])
+          )
+        })
+      }
+
+      it('follows each frame when read from a computed', () => {
+        showWorkflow()
+        const running = computed(() => app.runningNodeId)
+        progressState('job-1', shownGraphId, { '1': 'running' })
+        expect(running.value).toBe('1')
+        vi.advanceTimersToNextFrame()
+        progressState('job-1', shownGraphId, {
+          '1': 'finished',
+          '2': 'running'
+        })
+        vi.advanceTimersToNextFrame()
+
+        expect(running.value).toBe('2')
+      })
+
+      it.for([
+        {
+          name: 'a job of another workflow',
+          dispatch() {
+            progressState('job-1', otherGraphId, { '5': 'running' })
+          },
+          expected: null
+        },
+        {
+          name: 'the later of two running nodes',
+          dispatch() {
+            progressState('job-1', shownGraphId, { '3': 'running' })
+            progressState('job-1', shownGraphId, {
+              '3': 'running',
+              '4': 'running'
+            })
+          },
+          expected: '4'
+        },
+        {
+          name: 'the active job, not a later one',
+          dispatch() {
+            progressState('job-1', shownGraphId, { '1': 'running' })
+            vi.advanceTimersToNextFrame()
+            progressState('job-2', shownGraphId, { '7': 'running' })
+          },
+          expected: '1'
+        },
+        {
+          name: 'no node once the job has finished',
+          dispatch() {
+            progressState('job-1', shownGraphId, { '1': 'running' })
+            api.dispatchCustomEvent('execution_success', {
+              prompt_id: 'job-1',
+              timestamp: 0
+            })
+          },
+          expected: null
+        },
+        {
+          name: 'a node inside a subgraph',
+          dispatch() {
+            progressState('job-1', shownGraphId, { '5:3': 'running' })
+          },
+          expected: '5:3'
+        }
+      ])('names what the next frame shows: $name', ({ dispatch, expected }) => {
+        showWorkflow()
+        dispatch()
+        const beforeFrame = app.runningNodeId
+        vi.advanceTimersToNextFrame()
+
+        expect([beforeFrame, app.runningNodeId]).toEqual([expected, expected])
+      })
     })
 
     it('keeps a model download that arrives as the socket starts', async () => {

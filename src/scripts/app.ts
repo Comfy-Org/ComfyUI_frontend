@@ -542,7 +542,7 @@ export class ComfyApp implements IComfyApp {
   }
 
   /**
-   * The primary running node, from the latest progress_state.
+   * The primary running node of the job shown on screen, not a frame behind.
    * @deprecated Names one node while several can run.
    */
   get runningNodeId(): SerializedNodeId | null {

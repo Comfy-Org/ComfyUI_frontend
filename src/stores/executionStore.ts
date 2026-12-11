@@ -502,7 +502,7 @@ export const useExecutionStore = defineStore('execution', () => {
     return findPrimaryRunningNode(nodes, startOrder)?.[0] ?? null
   }
 
-  // @deprecated For backward compatibility - stores the primary executing node ID
+  /** @deprecated Names one node while several can run; use executingNodeIds. */
   const executingNodeId = computed<string | null>(() =>
     primaryRunningNodeId(nodeProgressStates.value, activeJobId.value)
   )
@@ -930,6 +930,7 @@ export const useExecutionStore = defineStore('execution', () => {
 
   /** The executing node, counting a progress_state waiting for its frame. */
   function pendingExecutingNodeId(): string | null {
+    const applied = executingNodeId.value
     const jobId = activeJobId.value
     const pending = jobId ? pendingProgressStatesByJob.get(jobId) : undefined
     const activeWorkflow = workflowStore.activeWorkflow
@@ -938,7 +939,7 @@ export const useExecutionStore = defineStore('execution', () => {
       !activeWorkflow ||
       !isJobOwnedBy(pending.prompt_id, activeWorkflow, pending.workflow_id)
     )
-      return executingNodeId.value
+      return applied
     return primaryRunningNodeId(pending.nodes, pending.prompt_id)
   }
 
