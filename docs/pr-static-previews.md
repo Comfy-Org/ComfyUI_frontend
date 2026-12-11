@@ -114,18 +114,18 @@ flowchart LR
 
 ### Where each piece lives
 
-| Piece                                                                        | Repository       | Location                                                                                                                               |
-| ---------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Gate and dispatch                                                            | ComfyUI_frontend | `.github/workflows/pr-static-preview.yaml`, `.github/actions/preview-gate`                                                             |
-| Teardown dispatch on close                                                   | ComfyUI_frontend | `.github/workflows/cloud-dispatch-cleanup.yaml`, job `static-preview`                                                                  |
-| PR report section                                                            | ComfyUI_frontend | `.github/workflows/pr-static-preview-report.yaml`                                                                                      |
-| Dispatch guard, static build, upload, status                                 | cloud            | `.github/workflows/frontend-asset-predeploy.yml`, jobs `guard` and `static-preview-*`                                                  |
-| Teardown and reconcile                                                       | cloud            | `.github/workflows/preview-reconcile.yml`, job `static-previews`; `scripts/testenvs/static_preview_reconciler.py`                      |
-| nginx vhost and banner                                                       | cloud            | `infrastructure/argocd/apps/comfy-apps/charts/nginx-frontend/base/templates/_preview_vhost.tpl`, `previewVhost` in the test-v2 overlay |
-| Gateway listener and route                                                   | cloud            | `infrastructure/argocd/apps/comfy-apps/charts/cloud-ingress`, `previewGateway` in the test-v2 overlay                                  |
-| Upload service account and WIF provider                                      | comfy-infra      | `terraform/gcp/comfy-cloud-dev/cicd/frontend_preview_upload_wif.tf` (`frontend-preview-uploader`)                                      |
-| Bucket lifecycle rule (`versions/preview-`)                                  | comfy-infra      | `terraform/gcp/comfy-cloud-dev/gcs/main.tf`; runbook `docs/runbooks/frontend-asset-retention.md`                                       |
-| DNS, wildcard certificate, Cloudflare Access app, Firebase authorized domain | comfy-infra      | the preview domain's Terraform (FRONT-5215)                                                                                            |
+| Piece                                                                        | Repository       | Location                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gate and dispatch                                                            | ComfyUI_frontend | .github/workflows/pr-static-preview.yaml and .github/actions/preview-gate (#25382, #25383)                                                                                                                                                                           |
+| Teardown dispatch on close                                                   | ComfyUI_frontend | `.github/workflows/cloud-dispatch-cleanup.yaml`, job `static-preview`                                                                                                                                                                                                |
+| PR report section                                                            | ComfyUI_frontend | `.github/workflows/pr-static-preview-report.yaml`                                                                                                                                                                                                                    |
+| Dispatch guard, static build, upload, status                                 | cloud            | [`frontend-asset-predeploy.yml`](https://github.com/Comfy-Org/cloud/blob/main/.github/workflows/frontend-asset-predeploy.yml), jobs `guard` and `static-preview-*`                                                                                                   |
+| Teardown and reconcile                                                       | cloud            | [`preview-reconcile.yml`](https://github.com/Comfy-Org/cloud/blob/main/.github/workflows/preview-reconcile.yml), job `static-previews`; [`static_preview_reconciler.py`](https://github.com/Comfy-Org/cloud/blob/main/scripts/testenvs/static_preview_reconciler.py) |
+| nginx vhost and banner                                                       | cloud            | `infrastructure/argocd/apps/comfy-apps/charts/nginx-frontend/base/templates/_preview_vhost.tpl`, `previewVhost` in the test-v2 overlay                                                                                                                               |
+| Gateway listener and route                                                   | cloud            | `infrastructure/argocd/apps/comfy-apps/charts/cloud-ingress`, `previewGateway` in the test-v2 overlay                                                                                                                                                                |
+| Upload service account and WIF provider                                      | comfy-infra      | `terraform/gcp/comfy-cloud-dev/cicd/frontend_preview_upload_wif.tf` (`frontend-preview-uploader`)                                                                                                                                                                    |
+| Bucket lifecycle rule (`versions/preview-`)                                  | comfy-infra      | `terraform/gcp/comfy-cloud-dev/gcs/main.tf`; runbook [`frontend-asset-retention.md`](https://github.com/Comfy-Org/comfy-infra/blob/main/docs/runbooks/frontend-asset-retention.md)                                                                                   |
+| DNS, wildcard certificate, Cloudflare Access app, Firebase authorized domain | comfy-infra      | the preview domain's Terraform (FRONT-5215)                                                                                                                                                                                                                          |
 
 The upload service account can only write and delete under
 `versions/preview-` in the test bucket, and only from the cloud repository's
@@ -157,7 +157,7 @@ buckets.
   to see what it would delete), or wait for the lifecycle rule.
 
 The first enable and its full verification checklist are in the cloud runbook
-`docs/runbooks/frontend-static-pr-previews-enable.md`.
+[`frontend-static-pr-previews-enable.md`](https://github.com/Comfy-Org/cloud/blob/main/docs/runbooks/frontend-static-pr-previews-enable.md).
 
 ### Debugging a missing preview
 
