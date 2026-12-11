@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Plugin } from 'vite'
 
-const SNAPSHOT_PATH = /^\/snapshots\/([0-9a-f]{12})\/(desktop|phone)\.html$/
+const SNAPSHOT_PATH =
+  /^\/api\/signed_out\/shares\/([0-9a-f]{12})\/snapshot\/(desktop|phone)$/
 
 export function devShareSnapshots(dir: string): Plugin {
   return {
@@ -18,10 +19,7 @@ export function devShareSnapshots(dir: string): Plugin {
             res.setHeader('Cache-Control', 'no-cache')
             res.end(body)
           },
-          () => {
-            res.statusCode = 404
-            res.end()
-          }
+          () => next()
         )
       })
     }

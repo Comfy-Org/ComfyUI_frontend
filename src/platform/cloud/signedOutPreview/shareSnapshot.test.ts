@@ -193,7 +193,7 @@ describe('the saved copy loader in index.html', () => {
     copy: () => Promise<Response>
   ) {
     vi.mocked(fetch).mockImplementation((input) =>
-      String(input).startsWith('/api/') ? admission() : copy()
+      String(input).includes('/snapshot/') ? copy() : admission()
     )
   }
 
@@ -214,10 +214,10 @@ describe('the saved copy loader in index.html', () => {
       priority: 'high',
       signal: expect.any(AbortSignal)
     })
-    expect(fetch).toHaveBeenCalledWith(`/snapshots/${SHARE_ID}/desktop.html`, {
-      credentials: 'omit',
-      priority: 'high'
-    })
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/signed_out/shares/${SHARE_ID}/snapshot/desktop`,
+      { credentials: 'omit', priority: 'high' }
+    )
     expect(window.__SHARE_SNAPSHOT__).toMatchObject({
       status: 'shown',
       shareId: SHARE_ID,
@@ -232,6 +232,23 @@ describe('the saved copy loader in index.html', () => {
     expect(
       root?.querySelector('[data-share-snapshot]')?.hasAttribute('inert')
     ).toBe(true)
+  })
+
+  it('drops event handler attributes and javascript: links from the copy before showing it', async () => {
+    const unsafe = copyHtml.replace(
+      '<div class="snap-body">',
+      '<div class="snap-body"><img src="data:image/png;base64,AA" onerror="alert(1)"><a href=" javascript:alert(1)" onclick="alert(2)">x</a><a href="https://www.comfy.org/">ok</a>'
+    )
+    serve(listed, () => Promise.resolve(reply(200, unsafe)))
+
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+
+    const root = document.getElementById('share-snapshot')?.shadowRoot
+    expect(root?.querySelector('img')?.hasAttribute('onerror')).toBe(false)
+    const links = root?.querySelectorAll('a')
+    expect(links?.[0].getAttributeNames()).toEqual([])
+    expect(links?.[1].getAttribute('href')).toBe('https://www.comfy.org/')
   })
 
   it.for([

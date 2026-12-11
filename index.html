@@ -180,10 +180,10 @@
         }
         window.__SHARE_SNAPSHOT__ = served
         var size = window.innerWidth < 768 ? 'phone' : 'desktop'
-        var copy = fetch('/snapshots/' + shareId + '/' + size + '.html', {
-          credentials: 'omit',
-          priority: 'high'
-        }).then(function (response) {
+        var copy = fetch(
+          '/api/signed_out/shares/' + shareId + '/snapshot/' + size,
+          { credentials: 'omit', priority: 'high' }
+        ).then(function (response) {
           return response.ok ? response.text() : ''
         })
         Promise.all([admission, copy])
@@ -192,6 +192,23 @@
             if (!html || served.status !== 'loading') return
             var template = document.createElement('template')
             template.innerHTML = html
+            var copied = template.content.querySelectorAll('*')
+            for (var i = 0; i < copied.length; i++) {
+              var attributes = Array.prototype.slice.call(copied[i].attributes)
+              for (var j = 0; j < attributes.length; j++) {
+                var url = attributes[j].value
+                  .split('')
+                  .filter(function (c) {
+                    return c > ' '
+                  })
+                  .join('')
+                if (
+                  /^on/i.test(attributes[j].name) ||
+                  /^javascript:/i.test(url)
+                )
+                  copied[i].removeAttribute(attributes[j].name)
+              }
+            }
             var meta = template.content.querySelector('[data-share-snapshot]')
             if (!meta) return
             var info = JSON.parse(meta.getAttribute('data-share-snapshot'))
