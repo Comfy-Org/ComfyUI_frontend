@@ -21,14 +21,13 @@ import {
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import {
   getProjectWorkflowMeta,
   projectWorkflowDraftKey
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackWorkflowDeleted } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
@@ -96,6 +95,7 @@ import type { UUID } from '@/utils/uuid'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { ensureNonZeroUuid } from '@/utils/uuid'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 export type WorkflowImageRender =
   | { ok: true; image: Blob }
@@ -442,6 +442,7 @@ export const useWorkflowService = () => {
     filename: string,
     promptProperty: 'workflow' | 'output'
   ): Promise<void> => {
+    if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
       filename = workflow.filename
@@ -486,6 +487,7 @@ export const useWorkflowService = () => {
     filename: string,
     renderImage: () => Promise<WorkflowImageRender>
   ): Promise<void> {
+    if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
       filename = workflow.filename
@@ -1200,17 +1202,6 @@ export const useWorkflowService = () => {
     currentProjectId() !== undefined &&
     Boolean(getProjectWorkflowMeta(workflow.instanceId))
 
-  const hasDifferentProjectWorkflowCreator = (
-    workflow: ComfyWorkflow
-  ): boolean => {
-    const creatorId = getProjectWorkflowMeta(workflow.instanceId)?.createdBy
-    const currentUserId = useCurrentUser().resolvedUserInfo.value?.id
-    return pendingServerFact(
-      'BE-28869',
-      Boolean(creatorId && currentUserId && creatorId !== currentUserId)
-    )
-  }
-
   const confirmProjectWorkflowDelete = (
     workflowName: string,
     showRestoreNotice: boolean
@@ -1254,13 +1245,12 @@ export const useWorkflowService = () => {
   }
 
   const confirmWorkflowDelete = (
-    workflow: ComfyWorkflow
+    workflow: ComfyWorkflow,
+    projectDelete: boolean,
+    restorable: boolean
   ): Promise<boolean | null> =>
-    isProjectWorkflowDelete(workflow)
-      ? confirmProjectWorkflowDelete(
-          workflow.filename,
-          hasDifferentProjectWorkflowCreator(workflow)
-        )
+    projectDelete
+      ? confirmProjectWorkflowDelete(workflow.filename, restorable)
       : dialogService.confirm({
           title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
           type: 'delete',
@@ -1268,14 +1258,6 @@ export const useWorkflowService = () => {
           itemList: [workflow.path]
         })
 
-  /**
-   * Delete a workflow
-   * @param workflow The workflow to delete
-   * @param options.stillTarget Checked after each wait; `false` aborts
-   * @returns `true` if the workflow was deleted; `false` if the user
-   * cancelled, the target changed or the close was aborted by a failed
-   * replacement load
-   */
   const deleteWorkflow = async (
     workflow: ComfyWorkflow,
     silent = false,
@@ -1284,9 +1266,17 @@ export const useWorkflowService = () => {
     const stillTarget = options.stillTarget ?? (() => true)
     const bypassConfirm = !settingStore.get('Comfy.Workflow.ConfirmDelete')
     let confirmed: boolean | null = bypassConfirm || silent
+    const projectDelete = isProjectWorkflowDelete(workflow)
+    const restorable = projectDelete
+      ? getProjectWorkflowMeta(workflow.instanceId)?.delete_restorable === true
+      : false
 
     if (!confirmed) {
-      confirmed = await confirmWorkflowDelete(workflow)
+      confirmed = await confirmWorkflowDelete(
+        workflow,
+        projectDelete,
+        restorable
+      )
       if (!confirmed || !stillTarget()) return false
     }
 
@@ -1299,6 +1289,7 @@ export const useWorkflowService = () => {
     }
     if (!stillTarget()) return false
     const unbookmarked = await workflowStore.deleteWorkflow(workflow)
+    if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))
     } else if (!silent) {

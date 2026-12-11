@@ -65,6 +65,13 @@ const checkLabel = 'Check compatibility'
 const openLabel = 'Open on Comfy Cloud'
 const dialogName = 'Run your workflows on Comfy Cloud'
 
+function checkFailedEvents() {
+  return vi
+    .mocked(useTelemetry()!.trackRunOnCloudEvent)
+    .mock.calls.map(([event]) => event)
+    .filter(({ name }) => name === 'app:run_on_cloud_check_failed')
+}
+
 function renderCloudButton() {
   return render(
     {
@@ -922,12 +929,9 @@ describe('Cloud button compatibility checks', () => {
     await waitFor(() =>
       expect(useToast().toasts.map((toast) => toast.title)).toContain(message)
     )
-    expect(
-      useTelemetry()?.trackRunOnCloudEvent
-    ).toHaveBeenCalledExactlyOnceWith({
-      name: 'app:run_on_cloud_check_failed',
-      properties
-    })
+    expect(checkFailedEvents()).toEqual([
+      { name: 'app:run_on_cloud_check_failed', properties }
+    ])
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
       false
     )
@@ -946,12 +950,12 @@ describe('Cloud button compatibility checks', () => {
       expect(screen.queryByTestId('cloud-button')).not.toBeInTheDocument()
     )
     expect(useToast().toasts).toEqual([])
-    expect(
-      useTelemetry()?.trackRunOnCloudEvent
-    ).toHaveBeenCalledExactlyOnceWith({
-      name: 'app:run_on_cloud_check_failed',
-      properties: { reason: 'switched_off' }
-    })
+    expect(checkFailedEvents()).toEqual([
+      {
+        name: 'app:run_on_cloud_check_failed',
+        properties: { reason: 'switched_off' }
+      }
+    ])
   })
 
   it('shows the button again once the workspace changes after a switch-off', async () => {

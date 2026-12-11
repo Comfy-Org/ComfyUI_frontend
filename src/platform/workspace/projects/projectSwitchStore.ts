@@ -1,3 +1,4 @@
+import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
 import { defineStore } from 'pinia'
 import { nextTick, ref, watch } from 'vue'
 
@@ -14,7 +15,10 @@ import {
   reconcileRememberedDraftKeys,
   restoreTemporaryWorkflowsFromDrafts
 } from '@/platform/workflow/persistence/workflowRecovery'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import {
+  confirmUnsavedWorkBeforeSwitch,
+  unsavedWorkflows
+} from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import {
   applyRecoveryMarks,
@@ -25,9 +29,11 @@ import {
   setProjectSwitching
 } from '@/platform/workspace/projects/projectSwitchState'
 import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { trackProjectSwitched } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useApp } from '@/scripts/appInstance'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 type TabStrip = RememberedTabStrip
 
@@ -377,15 +383,28 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     }
   }
 
-  /** Makes a project active, keeping each project's open tabs; false if the user stayed. */
-  async function switchTo(projectId: string): Promise<boolean> {
-    if (!projectsStore.available || isSwitching.value) return false
+  async function switchToOutcome(
+    projectId: string
+  ): Promise<ProjectSwitchOutcome> {
+    if (!projectsStore.available || isSwitching.value) return 'stayed'
     const from = projectsStore.selectedProject
     const to = projectsStore.projects.find(({ id }) => id === projectId)
-    if (!from || !to || from.id === to.id) return false
+    if (!from || !to || from.id === to.id) return 'stayed'
+    const switchProps = {
+      to_default: to.is_default,
+      from_default: from.is_default,
+      had_unsaved: unsavedWorkflows().length > 0
+    }
     isSwitching.value = true
+    let outcomeRecorded = false
+    let fallbackOutcome: ProjectSwitchOutcome = 'failed'
+    const recordAbort = (cause: unknown): Promise<never> => {
+      if (isAbortError(cause)) fallbackOutcome = 'stayed'
+      return Promise.reject(cause)
+    }
     try {
       const discardedDrafts = new Map<string, string>()
+      let cancelOutcome: ProjectSwitchOutcome = 'stayed'
       const proceed = await confirmUnsavedWorkBeforeSwitch(projectLabel(to), {
         project: true,
         onDiscard: (workflows) => {
@@ -395,20 +414,39 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
               projectWorkflowDraftKey(workflow)
             )
           }
+        },
+        onSaveFailed: () => {
+          cancelOutcome = 'failed'
         }
-      })
-      if (!proceed) return false
-      return await swapProjectTabs(
+      }).catch(recordAbort)
+      if (!proceed) {
+        outcomeRecorded = true
+        trackProjectSwitched({ ...switchProps, outcome: cancelOutcome })
+        return cancelOutcome
+      }
+      const switched = await swapProjectTabs(
         from.id,
         to.id,
         [...workflowStore.openWorkflows],
         workflowStore.activeWorkflow,
         discardedDrafts
       )
+      const outcome: ProjectSwitchOutcome = switched ? 'switched' : 'failed'
+      outcomeRecorded = true
+      trackProjectSwitched({ ...switchProps, outcome })
+      return outcome
     } finally {
+      if (!outcomeRecorded) {
+        trackProjectSwitched({ ...switchProps, outcome: fallbackOutcome })
+      }
       isSwitching.value = false
     }
   }
 
-  return { isSwitching, switchTo }
+  /** Makes a project active, keeping each project's open tabs; false if the user stayed. */
+  async function switchTo(projectId: string): Promise<boolean> {
+    return (await switchToOutcome(projectId)) === 'switched'
+  }
+
+  return { isSwitching, switchTo, switchToOutcome }
 })

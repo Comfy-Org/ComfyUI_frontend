@@ -3,6 +3,7 @@ import { useDialogService } from '@/services/dialogService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
@@ -264,6 +265,33 @@ describe('useJobMenu', () => {
 
       expect(api.cancelJob).toHaveBeenCalledWith('job-1')
       expect(queueStoreMock.update).toHaveBeenCalled()
+    }
+  )
+
+  it.for([
+    {
+      cancelled: true,
+      resolved: [{ phase: 'resolved', outcome: 'cancelled' }]
+    },
+    { cancelled: false, resolved: [] }
+  ])(
+    'settles pending Run timing only when Cancel is confirmed ($cancelled)',
+    async ({ cancelled, resolved }) => {
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept('job-1')
+      onTestFinished(() => runImageOutput.observeFailure('job-1', 'cancelled'))
+      vi.mocked(api.cancelJob).mockResolvedValueOnce({ cancelled })
+      const { cancelJob } = mountJobMenu()
+      setCurrentItem(createJobItem({ state: 'pending' }))
+
+      await cancelJob()
+
+      expect(emit.mock.calls.map(([event]) => event)).toEqual([
+        expect.objectContaining({ phase: 'started' }),
+        ...resolved.map((event) => expect.objectContaining(event))
+      ])
     }
   )
 
@@ -1031,14 +1059,30 @@ describe('useJobMenu', () => {
         }
         const { jobMenuEntries } = mountJobMenu()
 
-        setCurrentItem(createJobItem({ state: 'running' }))
+        setCurrentItem(
+          createJobItem({
+            state: 'running',
+            taskRef:
+              projectId === 'proj-studio'
+                ? { job: { can_cancel: expected, can_delete: expected } }
+                : undefined
+          })
+        )
         await nextTick()
         const cancelEntry = jobMenuEntries.value.find(
           (entry) => entry.key === 'cancel-job'
         )
         expect(cancelEntry?.visible !== false).toBe(expected)
 
-        setCurrentItem(createJobItem({ state: 'failed' }))
+        setCurrentItem(
+          createJobItem({
+            state: 'failed',
+            taskRef:
+              projectId === 'proj-studio'
+                ? { job: { can_cancel: expected, can_delete: expected } }
+                : undefined
+          })
+        )
         await nextTick()
         const deleteEntry = jobMenuEntries.value.find(
           (entry) => entry.key === 'delete'
@@ -1069,7 +1113,14 @@ describe('useJobMenu', () => {
         store.select(frozenProject.id)
         const { jobMenuEntries } = mountJobMenu()
 
-        setCurrentItem(createJobItem({ state: 'running' }))
+        setCurrentItem(
+          createJobItem({
+            state: 'running',
+            taskRef: {
+              job: { can_cancel: canCancelRuns, can_delete: false }
+            }
+          })
+        )
         await nextTick()
         const cancelEntry = jobMenuEntries.value.find(
           (entry) => entry.key === 'cancel-job'
@@ -1077,7 +1128,14 @@ describe('useJobMenu', () => {
         expect(cancelEntry).toBeDefined()
         expect(cancelEntry?.visible !== false).toBe(expectedCancelVisible)
 
-        setCurrentItem(createJobItem({ state: 'failed' }))
+        setCurrentItem(
+          createJobItem({
+            state: 'failed',
+            taskRef: {
+              job: { can_cancel: canCancelRuns, can_delete: false }
+            }
+          })
+        )
         await nextTick()
         const deleteEntry = jobMenuEntries.value.find(
           (entry) => entry.key === 'delete'
@@ -1111,4 +1169,113 @@ describe('useJobMenu', () => {
       setSelectedProjectId(undefined)
     }
   })
+
+  it.for([
+    [
+      'editor on own running job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'running',
+      { can_cancel: true, can_delete: true },
+      'cancel-job',
+      true
+    ],
+    [
+      'editor on another member running job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'running',
+      { can_cancel: false, can_delete: false },
+      'cancel-job',
+      false
+    ],
+    [
+      'project admin on another member running job',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      'running',
+      { can_cancel: true, can_delete: false },
+      'cancel-job',
+      true
+    ],
+    [
+      'editor on own failed job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'failed',
+      { can_cancel: true, can_delete: true },
+      'delete',
+      true
+    ],
+    [
+      'editor on another member failed job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'failed',
+      { can_cancel: false, can_delete: false },
+      'delete',
+      false
+    ],
+    [
+      'editor on another member cancelled job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'cancelled',
+      { can_cancel: false, can_delete: false },
+      'delete',
+      false
+    ],
+    [
+      'viewer with explicit can_cancel true overrides read-only project',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      'running',
+      { can_cancel: true, can_delete: false },
+      'cancel-job',
+      true
+    ],
+    [
+      'projects off honors explicit can_cancel false',
+      null,
+      null,
+      'running',
+      { can_cancel: false, can_delete: false },
+      'cancel-job',
+      false
+    ],
+    [
+      'projects off defaults to true when can_cancel is absent',
+      null,
+      null,
+      'running',
+      {},
+      'cancel-job',
+      true
+    ]
+  ] as const)(
+    'gates per-job cancel and delete menu items for %s',
+    async ([, response, projectId, state, job, entryKey, expected]) => {
+      try {
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+        const { jobMenuEntries } = mountJobMenu()
+
+        setCurrentItem(
+          createJobItem({
+            state,
+            taskRef: { job }
+          })
+        )
+        await nextTick()
+        const entry = jobMenuEntries.value.find((e) => e.key === entryKey)
+        expect(entry?.visible !== false).toBe(expected)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
 })

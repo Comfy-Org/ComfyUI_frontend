@@ -26,7 +26,7 @@ import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
-const { can, canCancelQueue } = useProjectPermissions()
+const { can, canCancelQueue, canModifyAsset } = useProjectPermissions()
 const mediaActions = useMediaAssetActions()
 const { isBuilderMode, isArrangeMode } = useAppMode()
 const { outputs, allOutputs, isWorkflowActive, cancelActiveWorkflowJobs } =
@@ -47,7 +47,7 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
   const item = selectedItem.value
   if (!item) return []
 
-  const canDelete = can('project.assets', 'write_own')
+  const canDelete = canModifyAsset(item)
   return [
     ...(allOutputs(item).length > 1
       ? [
