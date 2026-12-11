@@ -109,6 +109,29 @@ describe('retainDocOpMinterForPage', () => {
     expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
+  it('drops a widget write from a background tab only, never from the visible graph', async () => {
+    const backgroundGraph = new LGraph()
+    const hidden = new TestSource()
+    backgroundGraph.add(hidden)
+    const unknownGraph = new LGraph()
+    const orphan = new TestSource()
+    unknownGraph.add(orphan)
+    const openRoots = new Set([backgroundGraph.id, graph.id])
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({ isOpenWorkflowGraph: (graphId) => openRoots.has(graphId) })
+    )
+
+    hidden.widgets![0].value = 21
+    orphan.widgets![0].value = 22
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(
+      vi.mocked(reportError).mock.calls.map(([, options]) => options.context)
+    ).toEqual([expect.objectContaining({ graphId: unknownGraph.id })])
+  })
+
   it('resolves the page-held session per call, so a rebind redirects the mint', async () => {
     retainDocOpMinterForPage(transport, panelInputs())
     const rebound: GraphOperation[] = []
