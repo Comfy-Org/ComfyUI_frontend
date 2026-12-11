@@ -187,6 +187,36 @@ describe('useInviteUrlLoader', () => {
       ])
     })
 
+    it('keeps the restored invite when an older acceptance settles after Back', async () => {
+      mockRouteQuery.value = { invite: 'original' }
+      let finishAccept!: () => void
+      const pendingAcceptance = new Promise<{
+        workspaceId: string
+        workspaceName: string
+      }>((resolve) => {
+        finishAccept = () =>
+          resolve({ workspaceId: 'ws-123', workspaceName: 'Test Workspace' })
+      })
+      vi.mocked(useTeamWorkspaceStore().acceptInvite).mockReturnValueOnce(
+        pendingAcceptance
+      )
+      const isCurrent = vi.fn(() => true)
+
+      const loading = useInviteUrlLoader().loadInviteFromUrl(isCurrent)
+      await vi.waitFor(() =>
+        expect(useTeamWorkspaceStore().acceptInvite).toHaveBeenCalledWith(
+          'original'
+        )
+      )
+      mockRouteQuery.value = { invite: 'restored' }
+      isCurrent.mockReturnValue(false)
+      finishAccept()
+      await loading
+
+      expect(mockRouteQuery.value).toEqual({ invite: 'restored' })
+      expect(useToast().toasts).toEqual([])
+    })
+
     it.for([
       {
         name: 'dismisses the toast once the switch succeeds',
@@ -225,7 +255,8 @@ describe('useInviteUrlLoader', () => {
       await action.onClick()
 
       expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-        'ws-123'
+        'ws-123',
+        undefined
       )
       expect(useToast().toasts).toEqual(toasts)
     })
