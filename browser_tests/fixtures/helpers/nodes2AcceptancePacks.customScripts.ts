@@ -8,9 +8,8 @@ import { TestIds } from '@e2e/fixtures/selectors'
 export async function exportWorkflowPng(comfyPage: ComfyPage) {
   const { page } = comfyPage
   const entry = (label: string) =>
-    page
-      .locator('.litecontextmenu .litemenu-entry')
-      .filter({ hasText: new RegExp(`^${label}$`) })
+    page.getByRole('menuitem', { name: label, exact: true }).last()
+  await comfyPage.settings.setSetting('Comfy.PromptFilename', false)
   await comfyPage.canvasOps.rightClick(750, 160)
   await entry('Workflow Image').click()
   await entry('Export').click()

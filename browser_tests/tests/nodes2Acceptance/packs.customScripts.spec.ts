@@ -61,7 +61,9 @@ for (const renderer of PACK_RENDERERS) {
         const png = await exportWorkflowPng(comfyPage)
 
         expect(
-          png.includes(Buffer.from('tEXtworkflow')),
+          ['tEXtworkflow', 'iTXtworkflow'].some((chunk) =>
+            png.includes(Buffer.from(chunk))
+          ),
           'workflow embedded in the PNG'
         ).toBe(true)
         expect(
