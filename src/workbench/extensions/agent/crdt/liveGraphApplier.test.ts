@@ -4212,6 +4212,85 @@ describe('LiveGraphApplier', () => {
     }
   )
 
+  it('keeps the relative layout of an unconnected live-turn template whose nodes do not overlap each other', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [sourceNode(1)],
+      links: []
+    })
+    applyCollected()
+    const planned: Record<number, [number, number]> = {
+      2: [50, 20],
+      3: [300, 20],
+      4: [50, 180]
+    }
+
+    doc.transact(() => {
+      for (const [id, pos] of Object.entries(planned))
+        nodesMap(doc).set(
+          id,
+          new Y.Map<unknown>(Object.entries(sinkNode(Number(id), pos)))
+        )
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const positionOf = (id: number) => [
+      ...(graph.getNodeById(toNodeId(id))?.pos ?? [])
+    ]
+    expect(positionOf(1)).toEqual([0, 0])
+    const [originX, originY] = positionOf(2)
+    expect([originX, originY]).not.toEqual(planned[2])
+    expect(
+      [3, 4].map((id) => {
+        const [x, y] = positionOf(id)
+        return [x - originX, y - originY]
+      })
+    ).toEqual([
+      [planned[3][0] - planned[2][0], planned[3][1] - planned[2][1]],
+      [planned[4][0] - planned[2][0], planned[4][1] - planned[2][1]]
+    ])
+  })
+
+  it('separates overlapping nodes of an unconnected live-turn batch on an empty tab', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [],
+      links: []
+    })
+    applyCollected()
+
+    doc.transact(() => {
+      nodesMap(doc).set(
+        '1',
+        new Y.Map<unknown>(Object.entries(sourceNode(1, { pos: [0, 0] })))
+      )
+      nodesMap(doc).set(
+        '2',
+        new Y.Map<unknown>(Object.entries(sinkNode(2, [0, 60])))
+      )
+      linksMap(doc).set('3', [3, 1, 0, 2, 0, 'IMAGE'])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const node = (id: number) => {
+      const found = graph.getNodeById(toNodeId(id))
+      if (!found) throw new Error(`node ${id} was not created`)
+      return found
+    }
+    expect([...node(1).pos]).toEqual([0, 0])
+    const [ax, ay] = node(1).pos
+    const [aw, ah] = node(1).size
+    const [bx, by] = node(2).pos
+    const [bw, bh] = node(2).size
+    expect(ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah).toBe(
+      false
+    )
+  })
+
   it('separates live-turn nodes outside a new group and leaves the framed ones as planned', () => {
     const { graph, doc, collector, applier, applyCollected } = setup({
       nodes: [sourceNode(1)],
