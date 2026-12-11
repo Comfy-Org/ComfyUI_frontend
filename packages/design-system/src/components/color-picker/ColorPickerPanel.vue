@@ -92,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed } from 'vue'
 
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
@@ -115,8 +115,7 @@ const {
   greenLabel,
   blueLabel,
   saturationBrightnessLabel,
-  formatLabel,
-  colorValue
+  formatLabel
 } = defineProps<{
   alpha?: boolean
   hexLabel: string
@@ -128,7 +127,6 @@ const {
   blueLabel: string
   saturationBrightnessLabel: string
   formatLabel: string
-  colorValue?: string
 }>()
 
 const hsva = defineModel<HSVA>('hsva', { required: true })
@@ -146,12 +144,5 @@ function updateSaturationValue(saturation: number, value: number) {
   hsva.value = { ...hsva.value, s: saturation, v: value }
 }
 
-const {
-  hex,
-  rgb,
-  alpha: alphaField
-} = useColorPicker(
-  hsva,
-  toRef(() => colorValue)
-)
+const { hex, rgb, alpha: alphaField } = useColorPicker(hsva)
 </script>

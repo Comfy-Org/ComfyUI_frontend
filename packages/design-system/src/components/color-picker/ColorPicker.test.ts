@@ -40,6 +40,19 @@ describe('ColorPicker', () => {
     expect(screen.getByRole('spinbutton', { name: 'Blue' })).toHaveValue(221)
   })
 
+  it.for(['ff0000', '#FF0000', '#f3ebdd7f'])(
+    'does not rewrite the externally supplied non-canonical color %s',
+    async (modelValue) => {
+      const { emitted, rerender } = render(ColorPicker, {
+        props: { modelValue: '#000000', ...labels }
+      })
+
+      await rerender({ modelValue })
+
+      expect(emitted('update:modelValue')).toBeUndefined()
+    }
+  )
+
   it('preserves a hashless externally supplied color', async () => {
     const user = userEvent.setup()
     render(ColorPicker, {
