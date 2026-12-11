@@ -24,9 +24,6 @@ function bookmarkReadFailed(
   reportError(cause, {
     errorType: 'failure_loading_workflow_bookmarks',
     surface: 'platform',
-    // A 401 means the session ended (expired, revoked or signed out
-    // elsewhere): the sign-in flow handles it, so keep it out of Sentry,
-    // like the workflow listing beside it. Datadog still counts it.
     ...(status === 401 ? { sentryMode: 'never' as const } : {})
   })
   return { ok: false }
