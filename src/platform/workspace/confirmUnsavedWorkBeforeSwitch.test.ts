@@ -231,6 +231,35 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     expect(useToast().isHeld).toBe(false)
   })
 
+  it('calls onSaveFailed once when saving fails and not when the user closes the dialog', async () => {
+    const onSaveFailed = vi.fn()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(
+      new Error('disk full')
+    )
+
+    expect(
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+    ).toBe(false)
+    expect(onSaveFailed).toHaveBeenCalledOnce()
+
+    onSaveFailed.mockClear()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(false)
+
+    expect(
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+    ).toBe(false)
+    expect(onSaveFailed).not.toHaveBeenCalled()
+
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(null)
+
+    expect(
+      await confirmUnsavedWorkBeforeSwitch('Comfy Cloud', { onSaveFailed })
+    ).toBe(false)
+    expect(onSaveFailed).not.toHaveBeenCalled()
+  })
+
   it('keeps notices hidden for node picking that started before the ask and outlives it', async () => {
     useToast().held = true
 

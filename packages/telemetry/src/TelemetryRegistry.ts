@@ -59,6 +59,7 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
@@ -508,6 +509,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
     this.dispatch((provider) => provider.trackCustomDeploymentEvent?.(event))
+  }
+
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
+    this.dispatch((provider) => provider.trackProjectsEvent?.(event))
   }
 
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
