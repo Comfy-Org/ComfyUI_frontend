@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { watch } from 'vue'
+import { onScopeDispose, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -34,9 +34,8 @@ import type { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 
 type WorkflowContext = ReturnType<typeof useAgentWorkflowContext>
 
-/** Renderer-owned port the composition root injects; this module stays renderer-free. */
+/** Renderer capabilities the composition root injects. */
 interface AgentDocumentSyncRendererPort {
-  /** Whether the canvas exists. Reactive reads are tracked. */
   hasCanvas(): boolean
   withRemoteActor: NonNullable<LiveGraphApplierDeps['withRemoteActor']>
   viewportBounds: NonNullable<LiveGraphApplierDeps['viewportBounds']>
@@ -59,13 +58,8 @@ interface AgentDocumentSyncOptions {
 }
 
 /**
- * Connects the Agent panel to the page-owned document sync: installs the panel
- * as the live consumer of the workflow document's follower session, retains
- * that session and the op producer for the page, delivers held restores, and
- * gates canvas confirmation on the follower status.
- *
- * Construction, reset and release stay with the session owner in
- * `crdt/useAgentCrdtFollower.ts` and `agentPageOpMinter.ts`. See
+ * Installs the Agent panel as the live consumer of the workflow document's
+ * follower session and gates canvas confirmation on its status. See
  * `docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md`.
  */
 export function useAgentDocumentSync({
@@ -89,10 +83,6 @@ export function useAgentDocumentSync({
   const graphActivity = useAgentGraphActivityStore()
   const tabActivity = useWorkflowTabActivityStore()
 
-  // The CRDT follower is the inbound content channel: subscribes to the
-  // session's bound workflow while its tab is active. Suspending the background
-  // subscription makes reopening pull state-vector catch-up only after the
-  // workflow's serialized activeState has hydrated the transient stores.
   const {
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
@@ -103,9 +93,6 @@ export function useAgentDocumentSync({
     userId: () => userId.value,
     identityReady: () => userId.value !== null,
     isTargetActive: isBoundWorkflowActive,
-    // `app.isGraphReady` is a plain getter; reading the canvas (set right
-    // after `app.setup()`) makes the follower's graph watch fire once the root
-    // graph exists.
     getGraph: () =>
       renderer.hasCanvas() && useApp().isGraphReady
         ? (useApp().rootGraphOrUndefined ?? null)
@@ -206,11 +193,19 @@ export function useAgentDocumentSync({
     canvasConfirmationState,
     () => crdtStatus.value.outcomes.appliedLive
   )
+  let gateInstalled = true
+  function releaseCanvasSyncGate(): void {
+    if (!gateInstalled) return
+    gateInstalled = false
+    conversationStore.setCanvasSyncGate(() => 'none')
+  }
+  onScopeDispose(releaseCanvasSyncGate)
 
   return {
     crdtStatus,
     crdtDebugSnapshot,
     retrySubscription,
-    canResumeHeldWorkflow
+    canResumeHeldWorkflow,
+    releaseCanvasSyncGate
   }
 }
