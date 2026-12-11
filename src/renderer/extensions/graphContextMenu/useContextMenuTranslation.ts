@@ -7,7 +7,6 @@ import type {
   IWidget
 } from '@/lib/litegraph/src/litegraph'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
-import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   getCanvasRepairItems,
@@ -108,7 +107,7 @@ function coreReplacementMenuItems(node: LGraphNode): IContextMenuValue[] {
 
 function nodeRepairSection(node: LGraphNode): (IContextMenuValue | null)[] {
   const canvas = useCanvasStore().canvas
-  if (!canvas || (!node.getMenuOptions && getNodeMenuSource(canvas))) return []
+  if (!canvas) return []
   return toLitegraphRepairSection(getNodeRepairItems(canvas, node))
 }
 

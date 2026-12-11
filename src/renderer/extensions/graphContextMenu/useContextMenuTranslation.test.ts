@@ -203,8 +203,7 @@ describe('useContextMenuTranslation', () => {
     {
       menu: 'the LiteGraph node menu',
       collect: (canvas: LGraphCanvas, node: LGraphNode) =>
-        canvas.getNodeMenuOptions(node),
-      showsRepair: true
+        canvas.getNodeMenuOptions(node)
     },
     {
       menu: 'a node menu collected for Nodes 2.0',
@@ -213,8 +212,7 @@ describe('useContextMenuTranslation', () => {
           canvas,
           () => [],
           () => canvas.getNodeMenuOptions(node)
-        ),
-      showsRepair: false
+        )
     },
     {
       menu: 'a node menu the node supplies itself in Nodes 2.0',
@@ -225,28 +223,21 @@ describe('useContextMenuTranslation', () => {
           () => [],
           () => canvas.getNodeMenuOptions(node)
         )
-      },
-      showsRepair: true
+      }
     }
-  ])(
-    'adds the Repair section to $menu: $showsRepair',
-    ({ collect, showsRepair }) => {
-      installMenuHooks()
-      vi.mocked(getNodeRepairItems).mockReturnValue([
-        { id: 'convert', label: 'Convert', action: vi.fn() }
-      ])
-      const graph = new LGraph()
-      const canvas = createTestCanvas(
-        graph,
-        createMockCanvasRenderingContext2D()
-      )
-      useCanvasStore().canvas = canvas
-      const node = new LGraphNode('Custom node')
-      graph.add(node)
+  ])('adds one Repair section to $menu', ({ collect }) => {
+    installMenuHooks()
+    vi.mocked(getNodeRepairItems).mockReturnValue([
+      { id: 'convert', label: 'Convert', action: vi.fn() }
+    ])
+    const graph = new LGraph()
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    useCanvasStore().canvas = canvas
+    const node = new LGraphNode('Custom node')
+    graph.add(node)
 
-      const contents = collect(canvas, node).map((item) => item?.content)
+    const contents = collect(canvas, node).map((item) => item?.content)
 
-      expect(contents.includes('Convert')).toBe(showsRepair)
-    }
-  )
+    expect(contents.filter((content) => content === 'Convert')).toHaveLength(1)
+  })
 })

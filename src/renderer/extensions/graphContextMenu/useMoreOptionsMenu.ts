@@ -12,8 +12,6 @@ import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
-import { getNodeRepairItems } from '@/platform/graphRepair/repairMenu'
-import type { RepairMenuItem } from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
@@ -57,14 +55,6 @@ interface NodeOptionsContext {
 }
 
 const invocationContext = ref<NodeOptionsContext>()
-
-function toRepairMenuOptions(items: readonly RepairMenuItem[]): MenuOption[] {
-  return items.map((item) => ({
-    id: `repair:${item.id}`,
-    label: item.label,
-    action: item.action
-  }))
-}
 
 /**
  * Toggle the node options popover
@@ -365,12 +355,6 @@ export function useMoreOptionsMenu() {
     const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
     if (hideSlotLinks) options.push(hideSlotLinks)
 
-    if (node && !groupContext && canvasStore.canvas) {
-      options.push(
-        ...toRepairMenuOptions(getNodeRepairItems(canvasStore.canvas, node))
-      )
-    }
-
     options.push(
       getDeleteOption(
         selectedNodes.value.some(
@@ -381,10 +365,7 @@ export function useMoreOptionsMenu() {
 
     return buildStructuredMenu(
       options,
-      {
-        extensions: t('contextMenu.Extensions'),
-        repair: t('contextMenu.Repair')
-      },
+      t('contextMenu.Extensions'),
       shouldRenderVueNodes.value
         ? NODE_MENU_SECTIONS
         : CLASSIC_NODE_MENU_SECTIONS

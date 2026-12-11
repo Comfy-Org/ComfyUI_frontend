@@ -45,7 +45,6 @@ type NodeMenuEntry =
 export type NodeMenuItemId =
   | Exclude<NodeMenuEntry, typeof WIDGET_ITEMS>
   | `widget:${string}`
-  | `repair:${string}`
 
 /** Named groups of node menu entries, in display order, ending with the Delete group. */
 export type NodeMenuLayout = Record<string, readonly NodeMenuEntry[]> & {
