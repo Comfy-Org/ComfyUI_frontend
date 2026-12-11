@@ -1,3 +1,4 @@
+import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
@@ -27,6 +28,7 @@ import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol
 import { useSettingsUrlLoader } from '@/platform/settings/composables/useSettingsUrlLoader'
 import { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { WORKSPACE_SHELL_VERSION_PARAM } from '@/platform/telemetry/workspaceRunEntry'
 import { useCreateWorkspaceUrlLoader } from '@/platform/account/composables/useCreateWorkspaceUrlLoader'
 import { useDeploymentUrlLoader } from '@/platform/workspace/composables/useDeploymentUrlLoader'
 import { useInviteUrlLoader } from '@/platform/account/composables/useInviteUrlLoader'
@@ -40,7 +42,9 @@ interface UrlActionStep {
   /** `true` means a reload is already in flight: the loop must stop, since
    * `location.reload()` doesn't halt the current script and a later step's
    * own URL cleanup could otherwise land on the still-live page. */
-  readonly run: () => Promise<boolean | void> | boolean | void
+  readonly run: (
+    isCurrent?: () => boolean
+  ) => Promise<boolean | void> | boolean | void
 }
 
 type UrlActionLoaders = {
@@ -93,6 +97,7 @@ const HANDLED_PARAMS = [
   'settings',
   'assets',
   LOCAL_HANDOFF_PARAM,
+  WORKSPACE_SHELL_VERSION_PARAM,
   ...STRIPE_RETURN_PARAMS,
   ...BILLING_WEB_RETURN_PARAMS
 ]
@@ -104,7 +109,7 @@ function deploymentLinkSteps(
   return [
     {
       failureMessage: 'Failed to open deployment from URL:',
-      run: () => loader.loadDeploymentFromUrl()
+      run: (isCurrent) => loader.loadDeploymentFromUrl(isCurrent)
     }
   ]
 }
@@ -168,6 +173,7 @@ function isSameProjectLink(
 function projectWorkflowSteps(
   loader: UrlActionLoaders['projectWorkflowUrlLoader'],
   router: ReturnType<typeof useRouter>,
+  hasRetryableDeploymentLink: () => boolean,
   onHandled: (link: ProjectLinkIdentity) => void
 ): UrlActionStep[] {
   if (!loader) return []
@@ -175,6 +181,7 @@ function projectWorkflowSteps(
     {
       failureMessage: 'Failed to open the linked project workflow from URL:',
       run: async () => {
+        if (hasRetryableDeploymentLink()) return
         for (let pass = 0; pass < MAX_PROJECT_LINK_PASSES; pass++) {
           const activeLink = readActiveProjectLink(router)
           if (!activeLink) {
@@ -196,6 +203,7 @@ function projectWorkflowSteps(
 function workflowLinkSteps(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   router: ReturnType<typeof useRouter>,
+  hasRetryableDeploymentLink: () => boolean,
   handledProjectLink: () => ProjectLinkIdentity | null
 ): UrlActionStep[] {
   if (!loader) return []
@@ -203,7 +211,9 @@ function workflowLinkSteps(
     {
       failureMessage: 'Failed to open the linked workflow from URL:',
       run: async () => {
-        if (readActiveProjectLink(router)) return
+        if (hasRetryableDeploymentLink() || readActiveProjectLink(router)) {
+          return
+        }
         const handled = handledProjectLink()
         if (
           handled?.workflowId !== undefined &&
@@ -244,33 +254,56 @@ function sweptWorkflowLinkParams(
   return []
 }
 
+const DEPLOYMENT_RETRY_PARAMS = new Set([
+  'workspace',
+  'deployment',
+  'workflows'
+])
+
+const LINKED_TEMPLATE_PARAMS = [
+  ...DEPLOYMENT_RETRY_PARAMS,
+  'template',
+  'source',
+  'mode'
+]
+
 function sweepStep(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   router: ReturnType<typeof useRouter>,
+  hasRetryableDeploymentLink: () => boolean,
+  isStartupRouteCurrent: () => boolean,
   handledProjectLink: () => ProjectLinkIdentity | null
 ): UrlActionStep {
   return {
     failureMessage: 'Failed to clear handled deep-link params from the URL:',
     run: async () => {
-      clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS)
+      if (!isStartupRouteCurrent()) return
+      const retryingDeployment = hasRetryableDeploymentLink()
+      if (!retryingDeployment)
+        clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS)
       forgetPaymentLinkWorkspace()
-      const query = { ...router.currentRoute.value.query }
+      const { query: currentQuery, hash } = router.currentRoute.value
+      const query = { ...currentQuery }
       const activeProjectLink = readActiveProjectLink(router)
       const handled = handledProjectLink()
       const keepUnhandledProjectLink =
         activeProjectLink !== null &&
         !isSameProjectLink(activeProjectLink, handled)
-      const handledParams = HANDLED_PARAMS.filter(
-        (param) =>
-          param in query && (!keepUnhandledProjectLink || param !== 'project')
-      )
-      const workflowParams = keepUnhandledProjectLink
-        ? []
-        : sweptWorkflowLinkParams(loader, query, handled?.workflowId)
-      const params = [...handledParams, ...workflowParams]
+      const keepProjectParam = retryingDeployment || keepUnhandledProjectLink
+      const params = [
+        ...HANDLED_PARAMS.filter(
+          (param) =>
+            param in query &&
+            !(retryingDeployment && DEPLOYMENT_RETRY_PARAMS.has(param)) &&
+            !(keepProjectParam && param === 'project')
+        ),
+        ...(keepProjectParam
+          ? []
+          : sweptWorkflowLinkParams(loader, query, handled?.workflowId))
+      ]
       if (params.length === 0) return
       for (const param of params) delete query[param]
-      await router.replace({ query })
+      await router.replace({ query, hash })
     }
   }
 }
@@ -280,6 +313,22 @@ const PAYMENT_LINK_NAMESPACES = [
   PRESERVED_QUERY_NAMESPACES.TOPUP,
   PRESERVED_QUERY_NAMESPACES.PRICING
 ]
+
+const STARTUP_ACTION_NAMESPACES = [
+  PRESERVED_QUERY_NAMESPACES.INVITE,
+  PRESERVED_QUERY_NAMESPACES.PRICING,
+  PRESERVED_QUERY_NAMESPACES.TOPUP
+]
+
+function readStartupActionQuery(query: LocationQuery): LocationQueryRaw {
+  return STARTUP_ACTION_NAMESPACES.reduce<LocationQueryRaw>(
+    (merged, namespace) => {
+      hydratePreservedQuery(namespace)
+      return mergePreservedQueryIntoQuery(namespace, merged) ?? merged
+    },
+    query
+  )
+}
 
 function rememberPaymentLinkStep(
   router: ReturnType<typeof useRouter>
@@ -306,19 +355,41 @@ function deferredToNewerLink(
   if (!loader) return steps
   return steps.map(({ failureMessage, run }) => ({
     failureMessage,
-    run: () => (loader.hasLinkInFlight() ? undefined : run())
+    run: (isCurrent) => (loader.hasLinkInFlight() ? undefined : run(isCurrent))
   }))
+}
+
+async function loadInviteForStartup(
+  loader: NonNullable<UrlActionLoaders['inviteUrlLoader']>,
+  router: ReturnType<typeof useRouter>,
+  isCurrent = () => true
+) {
+  let leftInviteEntry = false
+  const stopTracking = watch(
+    router.currentRoute,
+    () => {
+      if (!isCurrent()) leftInviteEntry = true
+    },
+    { flush: 'sync' }
+  )
+  try {
+    await loader.loadInviteFromUrl(() => !leftInviteEntry && isCurrent())
+  } finally {
+    stopTracking()
+  }
 }
 
 function buildUrlActionSteps(
   loaders: UrlActionLoaders,
   router: ReturnType<typeof useRouter>,
-  activeWorkspaceId: () => string | undefined
-): UrlActionStep[] {
+  activeWorkspaceId: () => string | undefined,
+  hasRetryableDeploymentLink: () => boolean,
+  isStartupRouteCurrent: () => boolean
+) {
   const paymentLinkGate = () => ({
     workspaceLinkRefused: isPaymentLinkWorkspaceRefused(activeWorkspaceId())
   })
-  const steps = [
+  const targetSteps = [
     rememberPaymentLinkStep(router),
     ...deploymentLinkSteps(loaders.deploymentUrlLoader)
   ]
@@ -328,32 +399,20 @@ function buildUrlActionSteps(
 
   if (loaders.workspaceUrlLoader) {
     const loader = loaders.workspaceUrlLoader
-    steps.push({
+    targetSteps.push({
       failureMessage: 'Failed to load workspace from URL:',
-      run: () => loader.loadWorkspaceFromUrl()
+      run: (isCurrent) =>
+        hasRetryableDeploymentLink()
+          ? undefined
+          : loader.loadWorkspaceFromUrl(isCurrent)
     })
   }
-  steps.push(
-    ...projectWorkflowSteps(
-      loaders.projectWorkflowUrlLoader,
-      router,
-      (link) => {
-        projectHandledLink = link
-      }
-    ),
-    ...workflowLinkSteps(
-      loaders.workflowLinkUrlLoader,
-      router,
-      handledProjectLink
-    )
-  )
-
   const laterSteps: UrlActionStep[] = []
   if (loaders.inviteUrlLoader) {
     const loader = loaders.inviteUrlLoader
     laterSteps.push({
       failureMessage: 'Failed to load invite from URL:',
-      run: () => loader.loadInviteFromUrl()
+      run: (isCurrent) => loadInviteForStartup(loader, router, isCurrent)
     })
   }
   if (loaders.createWorkspaceUrlLoader) {
@@ -399,13 +458,35 @@ function buildUrlActionSteps(
     })
   }
   laterSteps.push(
-    sweepStep(loaders.workflowLinkUrlLoader, router, handledProjectLink)
+    sweepStep(
+      loaders.workflowLinkUrlLoader,
+      router,
+      hasRetryableDeploymentLink,
+      isStartupRouteCurrent,
+      handledProjectLink
+    )
   )
 
-  return [
-    ...steps,
-    ...deferredToNewerLink(loaders.workflowLinkUrlLoader, laterSteps)
-  ]
+  return {
+    targetSteps,
+    remainingSteps: [
+      ...projectWorkflowSteps(
+        loaders.projectWorkflowUrlLoader,
+        router,
+        hasRetryableDeploymentLink,
+        (link) => {
+          projectHandledLink = link
+        }
+      ),
+      ...workflowLinkSteps(
+        loaders.workflowLinkUrlLoader,
+        router,
+        hasRetryableDeploymentLink,
+        handledProjectLink
+      ),
+      ...deferredToNewerLink(loaders.workflowLinkUrlLoader, laterSteps)
+    ]
+  }
 }
 
 /**
@@ -415,10 +496,14 @@ function buildUrlActionSteps(
  * Returns whether a reload is in flight, so the caller can skip work that
  * would otherwise run against the workspace the app is switching away from.
  */
-async function runUrlActionSteps(steps: UrlActionStep[]): Promise<boolean> {
+async function runUrlActionSteps(
+  steps: UrlActionStep[],
+  isCurrent?: () => boolean
+): Promise<boolean> {
   for (const step of steps) {
+    if (isCurrent?.() === false) return false
     try {
-      if (await step.run()) return true
+      if (await step.run(isCurrent)) return true
     } catch (error) {
       console.error(`[UrlActionLoaders] ${step.failureMessage}`, error)
     }
@@ -464,6 +549,11 @@ function useIfCloud<T>(create: () => T): T | null {
  */
 export function useUrlActionLoaders() {
   const router = useRouter()
+  const startupRoute = router.currentRoute.value
+  const launchHistoryPosition = window.history.state?.position
+  const startupActionQuery = isCloud
+    ? readStartupActionQuery(startupRoute.query)
+    : startupRoute.query
 
   const workflowLinkUrlLoader = useIfCloud(useWorkflowLinkUrlLoader)
   const deploymentUrlLoader = useIfCloud(useDeploymentUrlLoader)
@@ -479,7 +569,10 @@ export function useUrlActionLoaders() {
   const subscriptionDialog = useIfCloud(useSubscriptionDialog)
   const workspaceStore = useIfCloud(useTeamWorkspaceStore)
 
-  const steps = isCloud
+  const hasRetryableDeploymentLink = () =>
+    deploymentUrlLoader?.hasRetryableDeploymentLink() ?? false
+
+  const { targetSteps, remainingSteps } = isCloud
     ? buildUrlActionSteps(
         {
           workflowLinkUrlLoader,
@@ -495,19 +588,124 @@ export function useUrlActionLoaders() {
           localHandoffUrlLoader
         },
         router,
-        () => workspaceStore?.activeWorkspace?.id
+        () => workspaceStore?.activeWorkspace?.id,
+        hasRetryableDeploymentLink,
+        isLinkedTemplateRouteCurrent
       )
-    : []
+    : { targetSteps: [], remainingSteps: [] }
+  let earlyTargetRun: Promise<boolean> | undefined
+  let leftStartupEntry = false
 
-  async function runUrlActionLoaders() {
-    const reloading = await runUrlActionSteps(steps)
-    // A switch reload is already in flight: activeWorkspaceId and its auth
-    // context are already stale, so starting recovery here could adopt or
-    // poll the old workspace's pending checkout. The next boot, once the
-    // reload lands, gets a clean pass at it.
-    if (reloading) return
-    schedulePendingCheckoutRecovery(subscriptionDialog)
+  const hasNewerWorkflowLink = () =>
+    workflowLinkUrlLoader?.hasLinkInFlight() ?? false
+
+  function isOnStartupHistoryEntry() {
+    return window.history.state?.position === launchHistoryPosition
   }
 
-  return { runUrlActionLoaders }
+  function isLinkedTemplateRouteCurrent() {
+    const { path, query } = router.currentRoute.value
+    return (
+      isOnStartupHistoryEntry() &&
+      path === startupRoute.path &&
+      LINKED_TEMPLATE_PARAMS.every(
+        (param) =>
+          !(param in query) ||
+          JSON.stringify(query[param]) ===
+            JSON.stringify(startupRoute.query[param])
+      )
+    )
+  }
+
+  async function clearLinkedTemplateRetry() {
+    deploymentUrlLoader?.cancelDeploymentRetry()
+    const { query: currentQuery, hash } = router.currentRoute.value
+    if (
+      !isLinkedTemplateRouteCurrent() ||
+      hasNewerWorkflowLink() ||
+      ('workflowId' in currentQuery &&
+        JSON.stringify(currentQuery.workflowId) !==
+          JSON.stringify(startupRoute.query.workflowId))
+    )
+      return
+
+    for (const namespace of [
+      PRESERVED_QUERY_NAMESPACES.WORKSPACE,
+      PRESERVED_QUERY_NAMESPACES.DEPLOYMENT,
+      PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
+      PRESERVED_QUERY_NAMESPACES.TEMPLATE
+    ])
+      clearPreservedQuery(namespace)
+
+    const query = { ...currentQuery }
+    for (const param of LINKED_TEMPLATE_PARAMS) delete query[param]
+    try {
+      await router.replace({ query, hash })
+    } catch (error) {
+      console.warn('Failed to clear the abandoned template link:', error)
+    }
+  }
+
+  function isStartupTargetCurrent() {
+    return (
+      !hasNewerWorkflowLink() &&
+      startupRoute.query.workflowId ===
+        router.currentRoute.value.query.workflowId &&
+      isLinkedTemplateRouteCurrent()
+    )
+  }
+
+  function trackStartupEntry(onLeave: () => void) {
+    return watch(
+      router.currentRoute,
+      () => {
+        if (!isOnStartupHistoryEntry()) onLeave()
+      },
+      { flush: 'sync' }
+    )
+  }
+
+  function runEarlyUrlActionTargets(isCurrent = isStartupTargetCurrent) {
+    if (earlyTargetRun) return earlyTargetRun
+    const stopTracking = trackStartupEntry(() => {
+      leftStartupEntry = true
+    })
+    earlyTargetRun = runUrlActionSteps(
+      targetSteps,
+      () => !leftStartupEntry && isOnStartupHistoryEntry() && isCurrent()
+    ).finally(stopTracking)
+    return earlyTargetRun
+  }
+
+  async function runUrlActionLoaders({ skipStartupTargets = false } = {}) {
+    const ownsActions = () => {
+      const { query } = router.currentRoute.value
+      return (
+        isLinkedTemplateRouteCurrent() &&
+        (skipStartupTargets || !leftStartupEntry) &&
+        ['invite', 'pricing', 'stop', 'cycle', 'topup'].every(
+          (param) =>
+            !(param in query) ||
+            JSON.stringify(query[param]) ===
+              JSON.stringify(startupActionQuery[param])
+        )
+      )
+    }
+    if (!ownsActions()) return
+    if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
+    const reloading = !skipStartupTargets && (await runEarlyUrlActionTargets())
+    if (reloading || (await runUrlActionSteps(remainingSteps, ownsActions)))
+      return true
+    if (ownsActions()) schedulePendingCheckoutRecovery(subscriptionDialog)
+  }
+
+  return {
+    runUrlActionLoaders,
+    runEarlyUrlActionTargets,
+    hasNewerWorkflowLink,
+    hasRetryableDeploymentLink,
+    isLinkedTemplateRouteCurrent,
+    isOnStartupHistoryEntry,
+    clearLinkedTemplateRetry
+  }
 }
