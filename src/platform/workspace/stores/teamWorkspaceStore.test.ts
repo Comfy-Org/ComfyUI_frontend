@@ -680,6 +680,8 @@ describe('useTeamWorkspaceStore', () => {
       await expect(store.initialize()).rejects.toBeInstanceOf(
         OpenCloudSsoChoiceRequired
       )
+      expect(store.initState).toBe('error')
+      expect(store.error).toBeInstanceOf(OpenCloudSsoChoiceRequired)
       expect(store.activeWorkspaceId).toBeNull()
       expect(store.workspaces.map(({ id }) => id)).toEqual([
         mockPersonalWorkspace.id,

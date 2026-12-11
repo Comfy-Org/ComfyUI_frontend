@@ -115,6 +115,7 @@ import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspa
 import { isCloud } from '@/platform/distribution/types'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const SEARCH_THRESHOLD = 6
@@ -138,7 +139,8 @@ const {
   workspaces,
   isFetchingWorkspaces,
   isSwitching,
-  initState
+  initState,
+  error
 } = storeToRefs(workspaceStore)
 
 const choosing = ref(false)
@@ -174,7 +176,11 @@ const noMatchQuery = computed(() =>
   filteredWorkspaces.value.length === 0 ? searchQuery.value.trim() : ''
 )
 
-const hasLoadError = computed(() => initState.value === 'error')
+const hasLoadError = computed(
+  () =>
+    initState.value === 'error' &&
+    !(error.value instanceof OpenCloudSsoChoiceRequired)
+)
 
 function retryLoad() {
   workspaceStore.initialize().catch((error: unknown) =>

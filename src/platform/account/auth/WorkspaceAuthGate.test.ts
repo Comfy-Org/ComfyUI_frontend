@@ -120,7 +120,10 @@ describe('WorkspaceAuthGate', () => {
     Object.assign(useApiKeyAuthStore(), { isAuthenticated: false })
     const remoteConfigStore = useRemoteConfigStore()
     remoteConfigStore.acceptConfig(remoteConfigStore.config, true)
-    Object.assign(useTeamWorkspaceStore(), { initState: 'uninitialized' })
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'uninitialized',
+      error: null
+    })
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'workspace-123'
     })
@@ -215,9 +218,11 @@ describe('WorkspaceAuthGate', () => {
       activeWorkspaceId: null,
       workspaces: [{ id: 'sso-team', name: 'SSO team' }]
     })
-    vi.mocked(store.initialize).mockRejectedValueOnce(
-      new OpenCloudSsoChoiceRequired()
-    )
+    vi.mocked(store.initialize).mockImplementationOnce(async () => {
+      const error = new OpenCloudSsoChoiceRequired()
+      Object.assign(store, { initState: 'error', error })
+      throw error
+    })
     vi.mocked(store.switchWorkspace).mockResolvedValue(true)
     const router = createTestRouter()
     onTestFinished(forgetPaymentLinkWorkspace)
