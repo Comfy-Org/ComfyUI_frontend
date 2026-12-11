@@ -54,9 +54,12 @@ describe('UserCheckView', () => {
     )
   })
 
-  it.for([true, false])(
-    'returns to the requested workspace with the same safe mode (safe mode: %s)',
-    async (safeMode) => {
+  it.for([
+    { startPath: '/cloud/user-check?safe=1', safeMode: true },
+    { startPath: '/cloud/user-check', safeMode: false }
+  ])(
+    'returns to the requested workspace with the same safe mode (safe mode: $safeMode)',
+    async ({ startPath, safeMode }) => {
       const { href, origin } = window.location
       const historyState: unknown = window.history.state
       onTestFinished(() => {
@@ -64,11 +67,7 @@ describe('UserCheckView', () => {
         window.history.replaceState(historyState, '', href)
         captureSafeExtensionBoot()
       })
-      window.history.replaceState(
-        historyState,
-        '',
-        safeMode ? '/cloud/user-check?safe=1' : '/cloud/user-check'
-      )
+      window.history.replaceState(historyState, '', startPath)
       captureSafeExtensionBoot()
       const location = {
         href: new URL('/cloud/user-check', origin).href,

@@ -72,16 +72,21 @@ describe('cloud sign-in guard', () => {
     expect(router.currentRoute.value.name).toBe('cloud-user-check')
   })
 
-  it.for(['cloud-survey', 'cloud-user-check'])(
-    'keeps the Open Cloud destination when redirecting to %s',
-    async (routeName) => {
+  it.for([
+    { routeName: 'cloud-survey', readSurveyStatus: async () => false },
+    {
+      routeName: 'cloud-user-check',
+      readSurveyStatus: async () => {
+        throw new Error('Survey status unavailable')
+      }
+    }
+  ])(
+    'keeps the Open Cloud destination when redirecting to $routeName',
+    async ({ routeName, readSurveyStatus }) => {
       vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
       useAuthStore().isInitialized = true
       Object.assign(useFeatureFlags().flags, { onboardingSurveyEnabled: true })
-      const surveyStatus = vi.mocked(getSurveyCompletedStatus)
-      if (routeName === 'cloud-survey') surveyStatus.mockResolvedValue(false)
-      else
-        surveyStatus.mockRejectedValue(new Error('Survey status unavailable'))
+      vi.mocked(getSurveyCompletedStatus).mockImplementation(readSurveyStatus)
       const router = await createAppRouter()
       const destination = '/?workspace=workspace-a&workspace_open=1#graph'
 

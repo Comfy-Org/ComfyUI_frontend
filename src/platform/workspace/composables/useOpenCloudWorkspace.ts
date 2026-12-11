@@ -23,17 +23,24 @@ export function useOpenCloudWorkspace() {
   const { switchWorkspace } = useWorkspaceSwitch()
   const selectionFailed = ref(false)
 
-  async function clearWorkspaceOpen() {
+  async function clearWorkspaceOpen(
+    isCurrent: () => boolean
+  ): Promise<boolean> {
     const query = { ...route.query }
     delete query[OPEN_CLOUD_PARAM]
     delete query[OPEN_CLOUD_SWITCH_TARGET_PARAM]
     delete query[WORKSPACE_LINK_PARAM]
     await router.replace({ query, hash: route.hash })
+    if (!isCurrent()) return false
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
     workspaceStore.clearOpenCloudRecovery()
+    return true
   }
 
-  async function switchForLaunch(id: string): Promise<boolean> {
+  async function switchForLaunch(
+    id: string,
+    isCurrent: () => boolean
+  ): Promise<boolean> {
     await router.replace({
       hash: route.hash,
       query: {
@@ -48,11 +55,12 @@ export function useOpenCloudWorkspace() {
     ) {
       return false
     }
-    return switchWorkspace(id)
+    return switchWorkspace(id, isCurrent)
   }
 
   async function resolveWorkspaceOpen(
-    onLaunch: (query: LocationQuery) => void
+    onLaunch: (query: LocationQuery) => void,
+    isCurrent: () => boolean
   ): Promise<'ready' | 'switching' | 'choose_workspace'> {
     const launch = readOpenCloudLaunch(route.fullPath)
     if (!launch) return 'ready'
@@ -60,7 +68,7 @@ export function useOpenCloudWorkspace() {
     const target = launch.targetId
     if (!target) return 'choose_workspace'
     if (target === workspaceStore.activeWorkspaceId) {
-      await clearWorkspaceOpen()
+      await clearWorkspaceOpen(isCurrent)
       return 'ready'
     }
     if (
@@ -70,16 +78,22 @@ export function useOpenCloudWorkspace() {
       selectionFailed.value = true
       return 'choose_workspace'
     }
-    return (await switchForLaunch(target)) ? 'switching' : 'choose_workspace'
+    if (await switchForLaunch(target, isCurrent)) return 'switching'
+    if (isCurrent()) selectionFailed.value = true
+    return 'choose_workspace'
   }
 
-  async function chooseWorkspace(id: string): Promise<boolean> {
+  async function chooseWorkspace(
+    id: string,
+    isCurrent: () => boolean
+  ): Promise<boolean> {
+    if (!isCurrent()) return false
     selectionFailed.value = false
     if (id === workspaceStore.activeWorkspaceId) {
-      await clearWorkspaceOpen()
-      return true
+      return clearWorkspaceOpen(isCurrent)
     }
-    selectionFailed.value = !(await switchForLaunch(id))
+    const switched = await switchForLaunch(id, isCurrent)
+    if (isCurrent()) selectionFailed.value = !switched
     return false
   }
 

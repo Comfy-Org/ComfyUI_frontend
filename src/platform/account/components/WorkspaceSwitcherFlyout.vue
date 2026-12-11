@@ -95,12 +95,10 @@
       </template>
     </div>
 
-    <slot name="footer">
-      <WorkspaceSwitcherFlyoutFooter
-        :hidden="hideFooter"
-        @create="emit('create')"
-      />
-    </slot>
+    <WorkspaceSwitcherFlyoutFooter
+      :hidden="hideFooter"
+      @create="emit('create')"
+    />
   </div>
 </template>
 

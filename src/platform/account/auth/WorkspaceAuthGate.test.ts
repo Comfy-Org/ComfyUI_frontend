@@ -64,6 +64,14 @@ async function flushPromises() {
   await new Promise((r) => setTimeout(r, 0))
 }
 
+function createDeferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
+}
+
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mockReportError
@@ -220,9 +228,12 @@ describe('WorkspaceAuthGate', () => {
     expect(screen.queryByTestId('slot-content')).toBeNull()
   })
 
-  it.for([false, true])(
-    'keeps the billing workspace when a failed reload opens the picker (fresh tab: %s)',
-    async (freshTab) => {
+  it.for([
+    { tab: 'the same tab', prepareReload: () => {} },
+    { tab: 'a fresh tab', prepareReload: forgetPaymentLinkWorkspace }
+  ])(
+    'keeps the billing workspace when a failed reload opens the picker in $tab',
+    async ({ prepareReload }) => {
       onTestFinished(forgetPaymentLinkWorkspace)
       Object.assign(useAuthStore(), {
         isInitialized: true,
@@ -242,7 +253,7 @@ describe('WorkspaceAuthGate', () => {
       )
       const reloadPath = router.currentRoute.value.fullPath
       firstLoad.unmount()
-      if (freshTab) forgetPaymentLinkWorkspace()
+      prepareReload()
 
       const reloadedRouter = createTestRouter()
       installPreservedQueryTracker(reloadedRouter, PRESERVED_QUERY_DEFINITIONS)
@@ -307,6 +318,52 @@ describe('WorkspaceAuthGate', () => {
       'Failed to switch workspace. Please try again.'
     )
     expect(otherWorkspace).toBeEnabled()
+    expect(screen.queryByTestId('slot-content')).toBeNull()
+  })
+
+  it('cancels a pending picker selection when sign-out starts', async () => {
+    Object.assign(useAuthStore(), {
+      isInitialized: true,
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+    })
+    const workspaceStore = useTeamWorkspaceStore()
+    Object.assign(workspaceStore, {
+      workspaces: [{ id: 'fallback', name: 'Fallback workspace' }]
+    })
+    const logout = vi.mocked(useAuthActions().logout)
+    const signOut = createDeferred<boolean>()
+    logout.mockReturnValueOnce(signOut.promise)
+
+    const router = createTestRouter()
+    await router.push('/?workspace=original&workspace_open=switching')
+    mountComponent(router)
+    const fallback = await screen.findByRole('button', {
+      name: /Fallback workspace/
+    })
+    const navigation = createDeferred<void>()
+    const replace = router.replace
+    const selecting = vi
+      .spyOn(router, 'replace')
+      .mockImplementationOnce(async (to) => {
+        await navigation.promise
+        return replace(to)
+      })
+
+    await userEvent.click(fallback)
+    await vi.waitFor(() => expect(selecting).toHaveBeenCalledOnce())
+    await userEvent.click(screen.getByRole('button', { name: 'Log Out' }))
+    expect(logout).toHaveBeenCalledOnce()
+
+    navigation.resolve()
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query.workspace_open_target).toBe(
+        'fallback'
+      )
+    )
+    await flushPromises()
+    signOut.resolve(false)
+
+    expect(workspaceStore.switchWorkspace).not.toHaveBeenCalled()
     expect(screen.queryByTestId('slot-content')).toBeNull()
   })
 

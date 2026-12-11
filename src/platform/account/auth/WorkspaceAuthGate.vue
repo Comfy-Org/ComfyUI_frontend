@@ -23,7 +23,7 @@
       </p>
       <WorkspaceSwitcherFlyout
         hide-footer
-        :select-workspace="chooseWorkspace"
+        :select-workspace="selectWorkspace"
         @select="initializationState = 'ready'"
       />
       <p v-if="selectionFailed" class="m-0 text-destructive" role="alert">
@@ -176,6 +176,7 @@ const {
 const billingCapabilities = useBillingCapabilities()
 const remoteConfigStore = useRemoteConfigStore()
 syncWorkspaceTelemetryContext()
+let signingOut = false
 let initializationGeneration = 0
 let initializationController: AbortController | null = null
 let backgroundInitialization: Promise<void> | null = null
@@ -288,10 +289,21 @@ async function initialize(): Promise<void> {
   }
 }
 
+function selectWorkspace(id: string): Promise<boolean> {
+  const generation = initializationGeneration
+  return chooseWorkspace(
+    id,
+    () => !signingOut && generation === initializationGeneration
+  )
+}
+
 async function completeInitialization(generation: number) {
-  const workspaceOpen = await resolveWorkspaceOpen(rememberPaymentLinkWorkspace)
-  if (generation !== initializationGeneration || workspaceOpen === 'switching')
-    return
+  const isCurrent = () => !signingOut && generation === initializationGeneration
+  const workspaceOpen = await resolveWorkspaceOpen(
+    rememberPaymentLinkWorkspace,
+    isCurrent
+  )
+  if (!isCurrent() || workspaceOpen === 'switching') return
   initializationState.value = workspaceOpen
   if (workspaceOpen === 'choose_workspace') {
     document.getElementById('splash-loader')?.remove()
@@ -330,20 +342,26 @@ async function retryInitialization(): Promise<void> {
 }
 
 async function handleSignOut(): Promise<void> {
-  const retryPath = getWorkspaceRetryPath()
+  if (signingOut) return
+  signingOut = true
   cancelInitialization()
-  if (retryPath === undefined) {
-    await useAuthActions().logout()
-    return
-  }
-  const { href } = router.resolve({
-    name: 'cloud-login',
-    query: {
-      switchAccount: 'true',
-      previousFullPath: encodeURIComponent(retryPath)
+  try {
+    const retryPath = getWorkspaceRetryPath()
+    if (retryPath === undefined) {
+      await useAuthActions().logout()
+      return
     }
-  })
-  await useAuthActions().logout({ signInPath: withSafeExtensionBoot(href) })
+    const { href } = router.resolve({
+      name: 'cloud-login',
+      query: {
+        switchAccount: 'true',
+        previousFullPath: encodeURIComponent(retryPath)
+      }
+    })
+    await useAuthActions().logout({ signInPath: withSafeExtensionBoot(href) })
+  } finally {
+    signingOut = false
+  }
 }
 
 async function initializeWorkspaceMode(): Promise<void> {
