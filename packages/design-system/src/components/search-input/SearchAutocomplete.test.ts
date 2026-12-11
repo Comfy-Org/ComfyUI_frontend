@@ -261,7 +261,7 @@ describe('SearchAutocomplete', () => {
     expect(screen.queryByRole('option')).not.toBeInTheDocument()
   })
 
-  it('lets the caller name the active descendant instead of the highlighted option', () => {
+  it('owns and reports the caller-named element as the active descendant', () => {
     render(SearchAutocomplete, {
       props: {
         modelValue: '',
@@ -272,10 +272,9 @@ describe('SearchAutocomplete', () => {
       }
     })
 
-    expect(screen.getByRole('combobox')).toHaveAttribute(
-      'aria-activedescendant',
-      'chip-1'
-    )
+    const input = screen.getByRole('combobox')
+    expect(input).toHaveAttribute('aria-owns', 'chip-1')
+    expect(input).toHaveAttribute('aria-activedescendant', 'chip-1')
   })
 
   it('does not treat a matching query as a selected suggestion', async () => {

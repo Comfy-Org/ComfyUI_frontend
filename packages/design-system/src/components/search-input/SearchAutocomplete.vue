@@ -72,7 +72,10 @@
         :placeholder
         :aria-label="accessibleLabel"
         v-bind="
-          activeDescendantId && { 'aria-activedescendant': activeDescendantId }
+          activeDescendantId && {
+            'aria-activedescendant': activeDescendantId,
+            'aria-owns': activeDescendantId
+          }
         "
         :auto-focus="autofocus"
         @compositionstart="isComposing = true"
@@ -188,7 +191,7 @@ const {
   class?: HTMLAttributes['class']
   anchorClass?: HTMLAttributes['class']
   inputClass?: HTMLAttributes['class']
-  /** Element id that replaces the highlighted option as the input's active descendant. */
+  /** Id of an outside element (such as a chip) to own and report as the input's active descendant instead of the highlighted option. */
   activeDescendantId?: string
   contentStyle?: StyleValue
 }>()

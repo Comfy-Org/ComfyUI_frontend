@@ -411,25 +411,23 @@ describe('ProjectFormDialogContent create', () => {
     expect(memberSearch()).toHaveFocus()
   })
 
-  it('points the search field at the highlighted chip for assistive technology', async () => {
+  it('makes the search field own and point at the highlighted chip for assistive technology', async () => {
     const { user } = renderForm()
     await pickBenAndCara(user)
 
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
 
     expect(highlightedChipName()).toBe('Ben Ortiz')
-    expect(memberSearch()).toHaveAttribute(
-      'aria-activedescendant',
-      highlightedChip()?.id
-    )
+    const chipId = highlightedChip()?.id
+    expect(chipId).toBeTruthy()
+    expect(memberSearch()).toHaveAttribute('aria-owns', chipId)
+    expect(memberSearch()).toHaveAttribute('aria-activedescendant', chipId)
 
     await user.keyboard('{ArrowRight}{ArrowRight}')
 
     expect(highlightedChip()).toBeUndefined()
-    expect(memberSearch()).not.toHaveAttribute(
-      'aria-activedescendant',
-      expect.stringContaining('chip')
-    )
+    expect(memberSearch()).not.toHaveAttribute('aria-owns')
+    expect(memberSearch()).not.toHaveAttribute('aria-activedescendant', chipId)
   })
 
   it('removes the last chip when Backspace is pressed twice in an empty field', async () => {
