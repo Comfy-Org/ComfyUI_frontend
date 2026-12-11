@@ -19,7 +19,6 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
 
 const HOST_ID = 107
 
-/** A host promoting `seed` and `steps`; `seed` may be wired to a socket-only interior input. */
 function buildHost(seedHasWidget = true) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
@@ -51,19 +50,23 @@ function buildHost(seedHasWidget = true) {
   return { graph, host }
 }
 
-/** Projects a document whose host carries name-keyed values, as an A24-declared host does. */
-function projectHostValues(
-  graph: LGraph,
-  host: SubgraphNode,
-  values: [string, unknown][]
-) {
-  const { doc, collector } = followedDoc(
+function mintHostDoc(host: SubgraphNode) {
+  return followedDoc(
     {
       nodes: [{ id: HOST_ID, type: host.type, widgets_values: [1, 20] }],
-      links: []
+      links: [],
+      definitions: { subgraphs: [host.subgraph.asSerialisable()] }
     },
     { types: {} }
   )
+}
+
+function projectHostValues(
+  graph: LGraph,
+  minted: ReturnType<typeof mintHostDoc>,
+  values: [string, unknown][]
+) {
+  const { doc, collector } = minted
   collector.take()
   const docNode = nodesMap(doc).get(String(HOST_ID))
   if (!docNode) throw new Error('host was not seeded')
@@ -75,6 +78,12 @@ function projectHostValues(
   )
 }
 
+function removeSeedInput(host: SubgraphNode) {
+  const seed = host.subgraph.inputs.find((input) => input.name === 'seed')
+  if (!seed) throw new Error('fixture has no seed input')
+  host.subgraph.removeInput(seed)
+}
+
 function hostValue(host: SubgraphNode, name: string): unknown {
   return host.widgets.find((widget) => widget.name === name)?.value
 }
@@ -82,11 +91,10 @@ function hostValue(host: SubgraphNode, name: string): unknown {
 describe('LiveGraphApplier host value for a demoted subgraph input (PM-2827)', () => {
   it('drops the value silently when the live definition no longer has the input', () => {
     const { graph, host } = buildHost()
-    const seed = host.subgraph.inputs.find((input) => input.name === 'seed')
-    if (!seed) throw new Error('fixture has no seed input')
-    host.subgraph.removeInput(seed)
+    const minted = mintHostDoc(host)
+    removeSeedInput(host)
 
-    const outcome = projectHostValues(graph, host, [
+    const outcome = projectHostValues(graph, minted, [
       ['seed', 42],
       ['steps', 35]
     ])
@@ -99,7 +107,7 @@ describe('LiveGraphApplier host value for a demoted subgraph input (PM-2827)', (
   it('still reports an input the definition declares but the host does not promote', () => {
     const { graph, host } = buildHost(false)
 
-    const outcome = projectHostValues(graph, host, [
+    const outcome = projectHostValues(graph, mintHostDoc(host), [
       ['seed', 42],
       ['steps', 35]
     ])
@@ -113,4 +121,27 @@ describe('LiveGraphApplier host value for a demoted subgraph input (PM-2827)', (
     expect(outcome).toMatchObject({ failureCount: 1 })
     expect(hostValue(host, 'steps')).toBe(35)
   })
+
+  it.for(['sedd', 'seed_2'])(
+    'still reports %s, a name neither definition declares',
+    (name) => {
+      const { graph, host } = buildHost()
+      const minted = mintHostDoc(host)
+      removeSeedInput(host)
+
+      const outcome = projectHostValues(graph, minted, [
+        [name, 42],
+        ['steps', 35]
+      ])
+
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining(`promotes no widget '${name}'`)
+        }),
+        expect.objectContaining({ errorType: 'agent_graph_widget_missing' })
+      )
+      expect(outcome).toMatchObject({ failureCount: 1 })
+      expect(hostValue(host, 'steps')).toBe(35)
+    }
+  )
 })

@@ -69,6 +69,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
+  declaredInputNames,
   readSubgraphDefinitions,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
@@ -1236,6 +1237,7 @@ export class LiveGraphApplier {
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
   private readonly failureCounts: number[] = []
+  private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
     LGraphNode,
     { array: unknown[] | null; pairedKeys: readonly string[] }
@@ -1259,6 +1261,7 @@ export class LiveGraphApplier {
     const graph = this.deps.getGraph()
     if (!graph) return { createdNodeIds: [], failureCount: 0 }
     this.failureCounts.push(0)
+    this.frameDocs.push(doc)
     try {
       return this.write(graph, context, () => {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
@@ -1314,6 +1317,7 @@ export class LiveGraphApplier {
       })
     } finally {
       this.failureCounts.pop()
+      this.frameDocs.pop()
     }
   }
 
@@ -2388,7 +2392,7 @@ export class LiveGraphApplier {
     const input = promotedInputs(node).find(
       (candidate) => candidate.name === name
     )
-    if (!input && removedFromLiveDefinition(node, name)) return
+    if (!input && this.removedFromLiveDefinition(node, name)) return
     const widget = input ? node.getWidgetFromSlot(input) : undefined
     if (!widget) {
       this.reportOnce(
@@ -2411,6 +2415,16 @@ export class LiveGraphApplier {
         context: { nodeId: String(node.id), widget: name }
       })
     }
+  }
+
+  private removedFromLiveDefinition(node: LGraphNode, name: string): boolean {
+    const doc = this.frameDocs.at(-1)
+    return (
+      doc !== undefined &&
+      node.isSubgraphNode() &&
+      !node.subgraph.inputs.some((input) => input.name === name) &&
+      declaredInputNames(doc, node.type).includes(name)
+    )
   }
 
   private holdsLocalWrite(
@@ -2891,21 +2905,6 @@ function interiorSyncTargets(
     }
   }
   return targets
-}
-
-/**
- * Whether the live subgraph definition has no input `name` at all, so the
- * document's host value belongs to an input the canvas has since demoted or
- * removed. Definition edits are not minted and the live definition wins over
- * the document's copy (`registerDefinitions`), so the value has no slot to
- * land in. An input the definition still declares but the host does not
- * promote is a real loss and is still reported.
- */
-function removedFromLiveDefinition(node: LGraphNode, name: string): boolean {
-  return (
-    node.isSubgraphNode() &&
-    !node.subgraph.inputs.some((input) => input.name === name)
-  )
 }
 
 function promotedInputs(node: LGraphNode): INodeInputSlot[] {
