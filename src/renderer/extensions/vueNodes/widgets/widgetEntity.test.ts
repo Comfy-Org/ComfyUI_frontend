@@ -9,6 +9,8 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import {
+  beginWidgetValueEdit,
+  commitWidgetValue,
   setWidgetValue,
   widgetControl,
   widgetLinkedUpstream,
@@ -288,6 +290,56 @@ describe('widgetEntity', () => {
     expect(callback).toHaveBeenCalledOnce()
     expect(onWidgetChanged).not.toHaveBeenCalled()
     expect(graph._version).toBe(versionBefore)
+  })
+
+  it('reports a text edit to the node when it is committed, not on each input', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    const callback = vi.fn()
+    const prompt = node.addWidget('text', 'prompt', 'a', callback)
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+    const versionBefore = graph._version
+
+    beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    setWidgetValue(id, 'abc')
+
+    expect(widgetValue(id)).toBe('abc')
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    expect(graph._version).toBe(versionBefore)
+
+    commitWidgetValue(id, { keepEditing: true })
+    setWidgetValue(id, 'abcd')
+    commitWidgetValue(id)
+
+    expect(onWidgetChanged.mock.calls).toEqual([
+      ['prompt', 'abc', 'a', prompt],
+      ['prompt', 'abcd', 'abc', prompt]
+    ])
+    expect(graph._version).toBeGreaterThan(versionBefore)
+  })
+
+  it('reports nothing when a committed text edit ends where it started', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    node.addWidget('text', 'prompt', 'a', () => {})
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+
+    beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    setWidgetValue(id, 'a')
+    commitWidgetValue(id)
+
+    expect(onWidgetChanged).not.toHaveBeenCalled()
   })
 
   it('reports an object value only when its contents change', () => {

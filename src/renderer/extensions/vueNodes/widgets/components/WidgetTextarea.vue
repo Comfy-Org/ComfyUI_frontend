@@ -77,6 +77,8 @@
       @pointermove.capture.stop
       @pointerup.capture.stop
       @contextmenu.capture="handleContextMenu"
+      @focus="beginWidgetValueEdit(widgetId)"
+      @blur="commitWidgetValue(widgetId)"
       @update:model-value="(value) => (modelValue = String(value))"
     />
   </div>
@@ -97,6 +99,8 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
 import {
+  beginWidgetValueEdit,
+  commitWidgetValue,
   useWidgetBorderStyle,
   widgetLabel,
   widgetLinkedUpstream,
@@ -218,6 +222,7 @@ function openTextEditor() {
   const isPromptPanelArm = promptEditorExperiment.assignment === 'panel'
   if (canOpenPromptPanel.value && isPromptPanelArm && openPromptPanel()) return
   if (canOpenPromptPanel.value) promptEditorExperiment.expose('control')
+  beginWidgetValueEdit(widgetId)
   closeTextEditor = showTextEditor({
     readText: () => text.value,
     widgetLabel: displayName.value,
@@ -225,6 +230,7 @@ function openTextEditor() {
     readOnly: () => isReadOnly.value,
     isInExperiment: canOpenPromptPanel.value,
     onEdit: (text) => (modelValue.value = text),
+    onClose: () => commitWidgetValue(widgetId),
     textareaAttributes: () => ({
       ...omit(filteredProps.value, ['disabled']),
       placeholder

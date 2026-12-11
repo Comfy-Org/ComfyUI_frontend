@@ -14,7 +14,10 @@ import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { notifyWidgetValueChanged } from '@/lib/litegraph/src/widgets/BaseWidget'
+import {
+  notifyWidgetEditCommitted,
+  notifyWidgetValueChanged
+} from '@/lib/litegraph/src/widgets/BaseWidget'
 import { useApp } from '@/scripts/appInstance'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -330,7 +333,41 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
   return undefined
 }
 
-/** Reports a UI write; an unchanged value only re-fires the callback. */
+const editStartValues = new WeakMap<IBaseWidget, unknown>()
+
+/** Starts a text edit: until it is committed, writes only fire the callback. */
+export function beginWidgetEdit(widget: IBaseWidget): void {
+  if (!editStartValues.has(widget)) editStartValues.set(widget, widget.value)
+}
+
+/** Reports a text edit to the node once, if it changed the value. */
+export function commitWidgetEdit(
+  node: LGraphNode,
+  widget: IBaseWidget,
+  { keepEditing = false } = {}
+): void {
+  if (!editStartValues.has(widget)) return
+  const oldValue = editStartValues.get(widget)
+  if (keepEditing) editStartValues.set(widget, widget.value)
+  else editStartValues.delete(widget)
+  if (!isEqual(widget.value, oldValue))
+    notifyWidgetEditCommitted(widget, widget.value, oldValue, node)
+}
+
+export function beginWidgetValueEdit(id: WidgetId): void {
+  const live = widgetLive(id)
+  if (live) beginWidgetEdit(live.widget)
+}
+
+export function commitWidgetValue(
+  id: WidgetId,
+  options?: { keepEditing?: boolean }
+): void {
+  const live = widgetLive(id)
+  if (live) commitWidgetEdit(live.node, live.widget, options)
+}
+
+/** Reports a UI write; an unchanged or still-edited value only fires the callback. */
 export function reportWidgetWrite(
   node: LGraphNode,
   widget: IBaseWidget,
@@ -338,7 +375,7 @@ export function reportWidgetWrite(
   oldValue: unknown
 ): void {
   const canvas = useApp().canvas
-  if (isEqual(value, oldValue)) {
+  if (editStartValues.has(widget) || isEqual(value, oldValue)) {
     widget.callback?.(value, canvas, node)
     return
   }

@@ -143,12 +143,39 @@ export function notifyWidgetValueChanged(
   oldValue: unknown,
   { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point }
 ): void {
+  syncBoundProperty(widget, value, node)
+  widget.callback?.(widget.value, canvas, node, pos, e)
+  reportChangeToNode(widget, value, oldValue, node)
+}
+
+/** Reports a committed edit whose callback already ran on each input. */
+export function notifyWidgetEditCommitted(
+  widget: IBaseWidget,
+  value: IBaseWidget['value'],
+  oldValue: unknown,
+  node: LGraphNode
+): void {
+  syncBoundProperty(widget, value, node)
+  reportChangeToNode(widget, value, oldValue, node)
+}
+
+function syncBoundProperty(
+  widget: IBaseWidget,
+  value: IBaseWidget['value'],
+  node: LGraphNode
+) {
   const property = extensionValue(widget.options)?.property
   if (property && node.properties[property] !== undefined) {
     node.setProperty(property, value)
   }
-  widget.callback?.(widget.value, canvas, node, pos, e)
+}
 
+function reportChangeToNode(
+  widget: IBaseWidget,
+  value: IBaseWidget['value'],
+  oldValue: unknown,
+  node: LGraphNode
+) {
   node.onWidgetChanged?.(
     extensionValue(widget.name) ?? '',
     value,

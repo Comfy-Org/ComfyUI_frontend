@@ -3,11 +3,17 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { app } from '@/scripts/app'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetInputText from './WidgetInputText.vue'
 import { registerTestWidget } from './widgetTestUtils'
+
+vi.mock(import('@/scripts/app'))
 
 describe('WidgetInputText Value Binding', () => {
   const createInputTextWidget = (
@@ -128,6 +134,34 @@ describe('WidgetInputText Value Binding', () => {
 
       expect(onUpdateModelValue).toHaveBeenCalledWith('finish')
     })
+  })
+
+  it('reports typing to the node once, when the input loses focus', async () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    node.addWidget('text', 'prompt', 'a', () => {})
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+    renderComponent(id, 'a', {
+      'onUpdate:modelValue': (value: string) => setWidgetValue(id, value)
+    })
+
+    const input = screen.getByRole('textbox')
+    await fireEvent.focus(input)
+    await fireEvent.update(input, 'ab')
+    await fireEvent.update(input, 'abc')
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    await fireEvent.blur(input)
+
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'prompt',
+      'abc',
+      'a',
+      expect.anything()
+    )
   })
 
   describe('Component Rendering', () => {

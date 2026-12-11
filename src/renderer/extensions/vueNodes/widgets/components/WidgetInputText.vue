@@ -38,6 +38,9 @@
       :aria-label="widgetName(widgetId)"
       :aria-invalid="invalid || undefined"
       :readonly="isReadOnly"
+      @focus="beginWidgetValueEdit(widgetId)"
+      @blur="commitWidgetValue(widgetId)"
+      @keydown.enter="commitWidgetValue(widgetId, { keepEditing: true })"
     />
   </WidgetLayoutField>
 </template>
@@ -48,6 +51,8 @@ import { computed, useId } from 'vue'
 import Loader from '@/components/loader/Loader.vue'
 import Input from '@comfyorg/design-system/input/Input'
 import {
+  beginWidgetValueEdit,
+  commitWidgetValue,
   widgetName,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'

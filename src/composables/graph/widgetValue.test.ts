@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { useSetWidgetValue } from '@/composables/graph/widgetValue'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  beginWidgetEdit,
+  commitWidgetEdit
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'))
@@ -38,6 +42,29 @@ describe('useSetWidgetValue', () => {
     )
     expect(graph._version).toBeGreaterThan(versionBefore)
     expect(node.properties.bound).toBe(30)
+  })
+
+  it('reports prompt editor typing to the node once, when the edit is committed', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Prompt')
+    const prompt = node.addWidget('text', 'prompt', 'a', () => {})
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const setWidgetValue = useSetWidgetValue()
+
+    beginWidgetEdit(prompt)
+    setWidgetValue(node, prompt, 'ab')
+    setWidgetValue(node, prompt, 'abc')
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    commitWidgetEdit(node, prompt)
+
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'prompt',
+      'abc',
+      'a',
+      prompt
+    )
   })
 
   it('leaves a bound property the node never set unset', () => {
