@@ -8033,6 +8033,134 @@ describe('ComfyApp', () => {
   })
 
   describe('socket handlers', () => {
+    it('names the running node in a socket event that follows its progress_state in the same frame', () => {
+      const graphId = '11111111-1111-4111-8111-111111111111'
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/running.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      workflow.changeTracker.activeState = {
+        ...createWorkflowGraphData(),
+        id: graphId
+      }
+      useWorkflowStore().activeWorkflow = workflow
+      const executionStore = useExecutionStore()
+      executionStore.bindExecutionEvents()
+      onTestFinished(() => executionStore.unbindExecutionEvents())
+      function startRunning(nodeId: string) {
+        api.dispatchCustomEvent('progress_state', {
+          prompt_id: 'job-1',
+          workflow_id: graphId,
+          nodes: {
+            [nodeId]: {
+              value: 0,
+              max: 1,
+              state: 'running',
+              node_id: nodeId,
+              prompt_id: 'job-1',
+              display_node_id: nodeId
+            }
+          }
+        })
+      }
+      const runningWhenPackEventArrived: (string | number | null)[] = []
+      const socket: EventTarget = api
+      function onPackEvent() {
+        runningWhenPackEventArrived.push(app.runningNodeId)
+      }
+      socket.addEventListener('pack_preview', onPackEvent)
+      onTestFinished(() =>
+        socket.removeEventListener('pack_preview', onPackEvent)
+      )
+
+      startRunning('1')
+      socket.dispatchEvent(new CustomEvent('pack_preview'))
+      startRunning('2')
+      socket.dispatchEvent(new CustomEvent('pack_preview'))
+
+      expect(runningWhenPackEventArrived).toEqual(['1', '2'])
+    })
+
+    it('keeps the preview of a node that started and finished in the frame a pack read app.runningNodeId', () => {
+      const graphId = '11111111-1111-4111-8111-111111111111'
+      const graph = new LGraph()
+      graph.add(new LGraphNode('first'))
+      graph.add(new LGraphNode('fast'))
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/running.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      workflow.changeTracker.activeState = {
+        ...createWorkflowGraphData(),
+        id: graphId
+      }
+      useWorkflowStore().activeWorkflow = workflow
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fast')
+      vi.spyOn(api, 'init').mockResolvedValue()
+      Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
+      const executionStore = useExecutionStore()
+      executionStore.bindExecutionEvents()
+      onTestFinished(() => executionStore.unbindExecutionEvents())
+      const runningWhenPreviewArrived: (string | number | null)[] = []
+      const socket: EventTarget = api
+      function onPackPreview() {
+        runningWhenPreviewArrived.push(app.runningNodeId)
+      }
+      socket.addEventListener('b_preview', onPackPreview)
+      onTestFinished(() =>
+        socket.removeEventListener('b_preview', onPackPreview)
+      )
+      function fastNode(state: 'running' | 'finished') {
+        return {
+          '2': {
+            value: 0,
+            max: 1,
+            state,
+            node_id: '2',
+            prompt_id: 'job-1',
+            display_node_id: '2'
+          }
+        }
+      }
+
+      api.dispatchCustomEvent('progress_state', {
+        prompt_id: 'job-1',
+        workflow_id: graphId,
+        nodes: fastNode('running')
+      })
+      api.dispatchCustomEvent('b_preview_with_metadata', {
+        blob: new Blob(['preview']),
+        nodeId: '2',
+        displayNodeId: '2',
+        parentNodeId: '2',
+        realNodeId: '2',
+        jobId: 'job-1',
+        workflowId: graphId
+      })
+      socket.dispatchEvent(new CustomEvent('b_preview'))
+      api.dispatchCustomEvent('progress_state', {
+        prompt_id: 'job-1',
+        workflow_id: graphId,
+        nodes: fastNode('finished')
+      })
+      vi.advanceTimersToNextFrame()
+      vi.runOnlyPendingTimers()
+
+      expect(runningWhenPreviewArrived).toEqual(['2'])
+      expect(
+        useNodeOutputStore().getNodePreviewImagesByExecutionId(
+          createNodeExecutionId([2])
+        )
+      ).toEqual(['blob:fast'])
+    })
+
     it('keeps a model download that arrives as the socket starts', async () => {
       vi.spyOn(api, 'init').mockImplementation(async () => {
         api.dispatchCustomEvent('model_download', {
