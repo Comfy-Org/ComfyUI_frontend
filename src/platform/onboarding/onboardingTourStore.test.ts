@@ -14,6 +14,10 @@ import type {
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 
@@ -22,7 +26,12 @@ import {
   registerCoachmark,
   unregisterCoachmark
 } from './coachmarkRegistry'
-import { TOUR_SEEN_SETTING, tourDefinition } from './onboardingTours'
+import {
+  FIRST_RUN_COACH_IDS,
+  TOUR_SEEN_SETTING,
+  registerTour,
+  tourDefinition
+} from './onboardingTours'
 import type { CoachId, CoachStep } from './onboardingTours'
 import { useOnboardingTourStore } from './onboardingTourStore'
 
@@ -1008,6 +1017,460 @@ describe('onboardingTourStore', () => {
       expect(
         trackOnboardingTour.mock.calls.filter(([stage]) => stage === 'skipped')
       ).toHaveLength(0)
+    })
+  })
+
+  describe('project queue permissions', () => {
+    it('skips the appMode run step for a viewer so the tour completes without an error toast and is marked seen', async () => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+
+        registerAppModeTargets(['inputs-list', 'outputs', 'assets-panel'])
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+
+        const visited: string[] = []
+        while (store.step) {
+          visited.push(store.step.name)
+          store.next()
+          await nextTick()
+        }
+
+        expect(visited).toEqual(['landing', 'inputs', 'outputs', 'assets'])
+        expect(useToast().toasts).toHaveLength(0)
+        expect(store.lastEnding).toEqual({
+          tour: 'appMode',
+          outcome: 'completed'
+        })
+        expect(seenTours()).toContain('appMode')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('does not start the firstRun tour for a viewer, emits not_started, and leaves it unseen', async () => {
+      const previousFirstRun = tourDefinition('firstRun')
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+
+        mountTarget(FIRST_RUN_COACH_IDS.prompt)
+        mountTarget(FIRST_RUN_COACH_IDS.sink)
+        registerTour('firstRun', [
+          {
+            kind: 'spotlight',
+            name: 'prompt.t2i',
+            coachId: FIRST_RUN_COACH_IDS.prompt,
+            placement: 'auto',
+            deferTarget: true
+          },
+          {
+            kind: 'spotlight',
+            name: 'run',
+            coachId: FIRST_RUN_COACH_IDS.runButton,
+            placement: 'bottom',
+            deferTarget: true,
+            selfAdvancing: true
+          },
+          {
+            kind: 'spotlight',
+            name: 'result.image',
+            coachId: FIRST_RUN_COACH_IDS.sink,
+            placement: 'auto',
+            deferTarget: true
+          }
+        ])
+
+        const store = mountStore()
+        expect(await store.startTour('firstRun')).toBe(false)
+        await nextTick()
+
+        expect(store.step).toBeNull()
+        expect(store.lastEnding).toBeNull()
+        expect(useToast().toasts).toHaveLength(0)
+        expect(seenTours()).not.toContain('firstRun')
+        expect(
+          trackOnboardingTour.mock.calls.filter(
+            ([stage, meta]) =>
+              stage === 'not_started' && meta.tour === 'firstRun'
+          )
+        ).toHaveLength(1)
+        expect(
+          trackOnboardingTour.mock.calls.filter(
+            ([stage, meta]) => stage === 'completed' && meta.tour === 'firstRun'
+          )
+        ).toHaveLength(0)
+      } finally {
+        if (previousFirstRun) registerTour('firstRun', previousFirstRun)
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('advances past a deferred Run step in waiting when queue permission flips to denied without abandoning or toasting', async () => {
+      try {
+        registerAppModeTargets(['inputs-list', 'outputs', 'assets-panel'])
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('inputs')
+
+        store.next()
+        await nextTick()
+        expect(store.waitingForTarget).toBe(true)
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+        await nextTick()
+
+        expect(store.waitingForTarget).toBe(false)
+        expect(store.step?.name).toBe('outputs')
+        expect(store.countedStepsTotal).toBe(3)
+        expect(useToast().toasts).toHaveLength(0)
+
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('assets')
+        store.next()
+        await nextTick()
+        expect(store.lastEnding).toEqual({
+          tour: 'appMode',
+          outcome: 'completed'
+        })
+        expect(seenTours()).toContain('appMode')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('prunes inapplicable Run steps mid-tour so counters update and Back skips backwards', async () => {
+      try {
+        registerAppModeTargets()
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('outputs')
+        expect(store.countedStepsTotal).toBe(4)
+        expect(store.countedStepIdx).toBe(2)
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+
+        expect(store.step?.name).toBe('outputs')
+        expect(store.countedStepsTotal).toBe(3)
+        expect(store.countedStepIdx).toBe(1)
+        expect(store.canGoBack).toBe(true)
+        expect(store.isLast).toBe(false)
+
+        store.back()
+        await nextTick()
+        expect(store.step?.name).toBe('inputs')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('resolves the remapped index when queue permission is lost while waiting on outputs', async () => {
+      try {
+        registerAppModeTargets([
+          'inputs-list',
+          'app-run-button',
+          'assets-panel'
+        ])
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('run')
+
+        store.next()
+        await nextTick()
+        expect(store.waitingForTarget).toBe(true)
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+
+        mountTarget('outputs')
+        await nextTick()
+        await nextTick()
+
+        expect(store.waitingForTarget).toBe(false)
+        expect(store.step?.name).toBe('outputs')
+        expect(store.countedStepsTotal).toBe(3)
+        expect(store.countedStepIdx).toBe(1)
+
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('assets')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('remaps fromIdx and lands on assets without throwing when queue permission is lost while waiting on assets', async () => {
+      try {
+        registerAppModeTargets(['inputs-list', 'app-run-button', 'outputs'])
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('outputs')
+
+        store.next()
+        await nextTick()
+        expect(store.waitingForTarget).toBe(true)
+        expect(store.step?.name).toBe('outputs')
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+
+        expect(store.waitingForTarget).toBe(true)
+        expect(store.step?.name).toBe('outputs')
+
+        mountTarget('assets-panel')
+        await nextTick()
+        await nextTick()
+
+        expect(store.waitingForTarget).toBe(false)
+        expect(store.step?.name).toBe('assets')
+        expect(store.isLast).toBe(true)
+
+        store.next()
+        await nextTick()
+        expect(store.lastEnding).toEqual({
+          tour: 'appMode',
+          outcome: 'completed'
+        })
+        expect(seenTours()).toContain('appMode')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('keeps firstRun running when queue permission is lost after already passing the Run step', async () => {
+      const previousFirstRun = tourDefinition('firstRun')
+      try {
+        mountTarget(FIRST_RUN_COACH_IDS.prompt)
+        mountTarget(FIRST_RUN_COACH_IDS.runButton)
+        mountTarget(FIRST_RUN_COACH_IDS.sink)
+        registerTour('firstRun', [
+          {
+            kind: 'spotlight',
+            name: 'prompt.t2i',
+            coachId: FIRST_RUN_COACH_IDS.prompt,
+            placement: 'auto',
+            deferTarget: true
+          },
+          {
+            kind: 'spotlight',
+            name: 'run',
+            coachId: FIRST_RUN_COACH_IDS.runButton,
+            placement: 'bottom',
+            deferTarget: true,
+            selfAdvancing: true
+          },
+          {
+            kind: 'spotlight',
+            name: 'result.generating',
+            coachId: FIRST_RUN_COACH_IDS.sink,
+            placement: 'auto',
+            deferTarget: true
+          }
+        ])
+
+        const store = mountStore()
+        expect(await store.startTour('firstRun')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('result.generating')
+        expect(store.countedStepsTotal).toBe(3)
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+
+        expect(store.step?.name).toBe('result.generating')
+        expect(store.countedStepsTotal).toBe(2)
+        expect(store.countedStepIdx).toBe(1)
+        expect(store.lastEnding).toBeNull()
+      } finally {
+        if (previousFirstRun) registerTour('firstRun', previousFirstRun)
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('falls back forward instead of staying stuck in waiting when moving backwards hits a removed first step', async () => {
+      const previousAppMode = tourDefinition('appMode')
+      try {
+        const runEl = mountTarget('app-run-button')
+        mountTarget('outputs')
+        registerTour('appMode', [
+          {
+            kind: 'spotlight',
+            name: 'run',
+            coachId: 'app-run-button',
+            placement: 'auto',
+            deferTarget: true
+          },
+          {
+            kind: 'spotlight',
+            name: 'outputs',
+            coachId: 'outputs',
+            placement: 'auto',
+            deferTarget: true
+          }
+        ])
+
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('outputs')
+
+        unregisterCoachmark('app-run-button', runEl)
+        store.back()
+        await nextTick()
+        expect(store.waitingForTarget).toBe(true)
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+        await nextTick()
+
+        expect(store.waitingForTarget).toBe(false)
+        expect(store.step?.name).toBe('outputs')
+      } finally {
+        if (previousAppMode) registerTour('appMode', previousAppMode)
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('remaps a removed fromIdx to the preceding step on a backward move', async () => {
+      try {
+        const inputsEl = mountTarget('inputs-list')
+        mountTarget('app-run-button')
+        mountTarget('outputs')
+        mountTarget('assets-panel')
+
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('run')
+
+        unregisterCoachmark('inputs-list', inputsEl)
+        store.back()
+        await nextTick()
+        expect(store.waitingForTarget).toBe(true)
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+
+        expect(store.waitingForTarget).toBe(true)
+        expect(store.step?.name).toBe('inputs')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('keeps the run step for a member who can queue', async () => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.editor
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+
+        registerAppModeTargets()
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+
+        const visited: string[] = []
+        while (store.step) {
+          visited.push(store.step.name)
+          store.next()
+          await nextTick()
+        }
+
+        expect(visited).toEqual([
+          'landing',
+          'inputs',
+          'run',
+          'outputs',
+          'assets'
+        ])
+        expect(useToast().toasts).toHaveLength(0)
+        expect(seenTours()).toContain('appMode')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
     })
   })
 })

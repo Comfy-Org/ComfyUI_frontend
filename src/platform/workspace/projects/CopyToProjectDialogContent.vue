@@ -66,6 +66,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import CopyToProjectCarriedOver from '@/platform/workspace/projects/CopyToProjectCarriedOver.vue'
 import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackWorkflowCopied } from '@/platform/workspace/projects/projectsTelemetry'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
 import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
@@ -158,7 +159,17 @@ async function copy() {
   copying.value = true
   try {
     const copied = await forkIntoTarget(target.id)
-    if (!copied) return
+    if (!copied) {
+      trackWorkflowCopied({
+        outcome: 'failed',
+        destinationIsDefault: target.is_default
+      })
+      return
+    }
+    trackWorkflowCopied({
+      outcome: 'succeeded',
+      destinationIsDefault: target.is_default
+    })
     if (projectsStore.selectedProject?.id === target.id) {
       void workflowStore.syncWorkflows()
     }
@@ -191,6 +202,10 @@ async function copy() {
     )
     if (!disposed) close()
   } catch (cause) {
+    trackWorkflowCopied({
+      outcome: 'failed',
+      destinationIsDefault: target.is_default
+    })
     handleCopyError(cause)
   } finally {
     copying.value = false

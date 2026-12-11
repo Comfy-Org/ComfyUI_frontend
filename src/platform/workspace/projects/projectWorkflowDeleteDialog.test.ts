@@ -1,4 +1,5 @@
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +19,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
@@ -149,6 +151,10 @@ describe('project workflow delete confirmation dialog', () => {
     )
     expect(await confirmPromise).toBe(true)
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-hero')
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:workflow_deleted',
+      properties: { restorable: true }
+    })
   })
 
   it('omits the 30-day restore line when delete_restorable is false', async () => {
@@ -187,6 +193,10 @@ describe('project workflow delete confirmation dialog', () => {
     )
     expect(await confirmPromise).toBe(true)
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-own')
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:workflow_deleted',
+      properties: { restorable: false }
+    })
   })
 
   it('omits the 30-day restore line when delete_restorable is absent', async () => {
@@ -333,5 +343,6 @@ describe('project workflow delete confirmation dialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await deletePromise).toBe(false)
     expect(api.deleteUserData).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
   })
 })

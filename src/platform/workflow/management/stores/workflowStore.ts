@@ -997,6 +997,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const isSyncReady = ref(false)
   const isSyncLoading = ref(false)
+  const isSyncFailed = ref(false)
   let syncGeneration = 0
 
   async function syncWorkflows(dir: string = '') {
@@ -1010,9 +1011,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
         : syncUserDataWorkflows(dir, generation, projectsAvailable))
       if (!projectsAvailable || generation === syncGeneration) {
         isSyncReady.value = true
+        isSyncFailed.value = false
       }
     } catch (error) {
       if (!projectsAvailable || generation === syncGeneration) {
+        isSyncFailed.value = true
         handleSyncWorkflowsError(error, projectsAvailable)
       }
     } finally {
@@ -1383,6 +1386,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     getWorkflowByPath,
     syncWorkflows,
     isSyncLoading,
+    isSyncFailed,
     loadWorkflows,
 
     tabsRestored: computed(() => tabsRestored.value),
