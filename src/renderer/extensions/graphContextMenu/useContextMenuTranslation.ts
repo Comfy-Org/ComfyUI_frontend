@@ -1,17 +1,20 @@
-import { resolveNodeDefText, st, t, te } from '@/i18n'
+import { resolveNodeDefText, st, te } from '@/i18n'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
-  IWidget
+  IWidget,
+  LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
-import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import {
+  getCanvasRepairItems,
+  getNodeRepairItems,
+  toLitegraphRepairSection
+} from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { useApp } from '@/scripts/appInstance'
 
 import { withAddNodeSearch } from './addNodeMenu'
@@ -67,48 +70,23 @@ function translateMenuLabel(content: string, options: IContextMenuOptions) {
   return label
 }
 
-function getCoreReplacementMenuOption(canvas: LGraphCanvas, node: LGraphNode) {
-  if (canvas.state.readOnly || node.graph !== canvas.graph) return null
-  const selected = canvas.selectedItems.has(node)
-    ? [...canvas.selectedItems].filter((item) => item instanceof LGraphNode)
-    : [node]
-  const store = useNodeReplacementStore()
-  if (!selected.some((item) => store.getInstalledNodeReplacement(item)))
-    return null
-  return {
-    id: 'replaceWithCoreEquivalent' as const,
-    label: t(
-      selected.length > 1
-        ? 'nodeReplacement.replaceSelectedWithCoreEquivalents'
-        : 'nodeReplacement.replaceWithCoreEquivalent'
-    ),
-    action: () => {
-      useNodeReplacement().replaceInstalledNodes(selected)
-    }
-  }
-}
-
-function coreReplacementMenuItems(node: LGraphNode): IContextMenuValue[] {
+function nodeRepairSection(node: LGraphNode): (IContextMenuValue | null)[] {
   const canvas = useCanvasStore().canvas
-  const replacement = canvas && getCoreReplacementMenuOption(canvas, node)
-  if (!replacement) return []
-  return [
-    {
-      content: replacement.label,
-      callback: markNodeMenuCallback(replacement.action, replacement.id)
-    }
-  ]
+  if (!canvas) return []
+  return toLitegraphRepairSection(getNodeRepairItems(canvas, node))
 }
 
 /** Installs the graph menu hooks: translation, extension menu items, and showing litegraph menus in the Vue menu. */
 export const useContextMenuTranslation = () => {
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
-  graphMenuHooks.canvasMenuItems = (canvas) =>
-    useApp().collectCanvasMenuItems(canvas)
+  graphMenuHooks.canvasMenuItems = (canvas) => [
+    ...useApp().collectCanvasMenuItems(canvas),
+    ...toLitegraphRepairSection(getCanvasRepairItems(canvas))
+  ]
   graphMenuHooks.nodeMenuItems = (node) => [
-    ...coreReplacementMenuItems(node),
-    ...useApp().collectNodeMenuItems(node)
+    ...useApp().collectNodeMenuItems(node),
+    ...nodeRepairSection(node)
   ]
   graphMenuHooks.prepareMenu = (values, options) => {
     if (options.title)
