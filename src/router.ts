@@ -148,6 +148,7 @@ export async function createAppRouter(): Promise<Router> {
 
 const PUBLIC_ROUTE_SIGN_IN_TIMEOUT_MS = 3_000
 const WORKSPACE_SSO_SIGN_IN_TIMEOUT_MS = 15_000
+const DESKTOP_ACCOUNT_LOOKUP_TIMEOUT_MS = 3_000
 const AUTHORITATIVE_CONFIG_STATES = new Set(['anonymous', 'authenticated'])
 const RECOVERING_SESSION_PHASES = new Set([
   'reading',
@@ -425,9 +426,10 @@ function installCloudAuthGuards(router: Router): void {
             }
       const desktop = window.__comfyDesktop2?.Auth
       if (desktop?.getCloudLaunchAccount && signIn !== 'signed_out') {
-        const desktopAccount = await desktop
-          .getCloudLaunchAccount()
-          .catch(() => null)
+        const desktopAccount = await Promise.race([
+          desktop.getCloudLaunchAccount().catch(() => null),
+          delay(DESKTOP_ACCOUNT_LOOKUP_TIMEOUT_MS).then(() => null)
+        ])
         if (
           signIn !== 'signed_in' ||
           desktopAccount === null ||

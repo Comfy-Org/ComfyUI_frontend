@@ -96,6 +96,29 @@ describe('cloud sign-in guard', () => {
     })
   })
 
+  it('opens account choice with the workspace destination when the Desktop lookup stalls', async () => {
+    vi.useFakeTimers()
+    try {
+      const router = await launchRouterForDesktopAccount('desktop-user')
+      const account = new Promise<string | null>(() => {})
+      vi.stubGlobal('__comfyDesktop2', {
+        Auth: { getCloudLaunchAccount: () => account }
+      })
+
+      const navigation = router.push(desktopLaunch)
+      await vi.advanceTimersByTimeAsync(3_000)
+
+      expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
+      expect(router.currentRoute.value.query).toEqual({
+        desktopLaunch: '1',
+        previousFullPath: userCheckDestination
+      })
+      await navigation
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it.for(['/', '/cloud/login'])(
     'lands %s on sign-in when the sign-in check throws',
     async (path) => {
