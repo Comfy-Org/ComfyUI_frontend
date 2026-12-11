@@ -159,6 +159,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const pickedDeploymentId = computed(() =>
     'pickedDeploymentId' in state.value ? state.value.pickedDeploymentId : null
   )
+  const pickRequired = computed(
+    () => 'pickRequired' in state.value && state.value.pickRequired
+  )
   const pickedDeployment = computed(
     () =>
       deployments.value.find(
@@ -255,12 +258,17 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     }
     if (!projectsStore.available || !isVisible.value) return null
     if (!isNonDefaultProject.value) {
-      return needsPickAfterSwitch.value ? 'needsPick' : null
+      return needsPickAfterSwitch.value || pickRequired.value
+        ? 'needsPick'
+        : null
     }
     return resolveNoPickReason({
       sharedCloudAllowed: sharedCloudAllowed.value,
       hasDeployments: deployments.value.length > 0,
-      needsPick: needsPickAfterSwitch.value || pickNotPermitted.value,
+      needsPick:
+        needsPickAfterSwitch.value ||
+        pickNotPermitted.value ||
+        pickRequired.value,
       sawPickGone: sawPickGone.value,
       hasPickedDeployment: pickedDeploymentId.value !== null
     })
@@ -606,7 +614,12 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     else if (pickedDeployment.value !== null) {
       sawPickGone.value = false
       if (afterRefusal) pickNotPermitted.value = false
-    } else if (!sawPickGone.value && sharedCloudAllowed.value && afterRefusal) {
+    } else if (
+      !sawPickGone.value &&
+      !pickRequired.value &&
+      sharedCloudAllowed.value &&
+      afterRefusal
+    ) {
       pickNotPermitted.value = false
     }
     if (bootDeployment.value === undefined) {

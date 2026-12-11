@@ -494,6 +494,70 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     )
   })
 
+  describe('honors pick_required from the scoped listing', () => {
+    const foreignPick = {
+      builds_visible: true,
+      items: [DEP_B],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser',
+      pick_required: true
+    } satisfies WorkspaceDeploymentList
+
+    it('blocks Run in the default project when the browser pick belongs to another project', async () => {
+      await setupProjects([defaultProject, projectA])
+      useProjectsStore().select(defaultProject.id)
+      await nextTick()
+      vi.mocked(workspaceApi.listDeployments).mockResolvedValue(foreignPick)
+
+      await useDeploymentPickStore().load()
+
+      expect(useDeploymentPickStore().noPickReason).toBe('needsPick')
+      expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
+    })
+
+    it('blocks Run in a shared-Cloud non-default project when the server requires a pick', async () => {
+      await setupProjects([defaultProject, projectB])
+      useProjectsStore().select(projectB.id)
+      await nextTick()
+      vi.mocked(workspaceApi.listDeployments).mockResolvedValue(foreignPick)
+
+      await useDeploymentPickStore().load()
+
+      expect(useDeploymentPickStore().noPickReason).toBe('needsPick')
+      expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
+    })
+
+    it('keeps Run blocked after a refusal when the refreshed listing still requires a pick', async () => {
+      await setupProjects([defaultProject, projectB])
+      useProjectsStore().select(projectB.id)
+      await nextTick()
+      vi.mocked(workspaceApi.listDeployments).mockResolvedValue(foreignPick)
+      await useDeploymentPickStore().load()
+
+      useDeploymentPickStore().notePickNotPermitted()
+      await useDeploymentPickStore().load()
+
+      expect(useDeploymentPickStore().noPickReason).toBe('needsPick')
+    })
+
+    it('keeps the default-project Comfy Cloud fallback for a deleted pick', async () => {
+      await setupProjects([defaultProject, projectB])
+      useProjectsStore().select(defaultProject.id)
+      await nextTick()
+      vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+        builds_visible: true,
+        items: [DEP_B],
+        gone_picked_deployment_id: 'dep-gone',
+        pick_required: false
+      } satisfies WorkspaceDeploymentList)
+
+      await useDeploymentPickStore().load()
+
+      expect(useDeploymentPickStore().goneDeployment).toBe('pick')
+      expect(useDeploymentPickStore().noPickReason).toBeNull()
+    })
+  })
+
   it('does not toast Comfy Cloud fallback or auto-clear gone pick at boot in a non-default project', async () => {
     await setupProjects([defaultProject, projectB])
     useProjectsStore().select(projectB.id)
