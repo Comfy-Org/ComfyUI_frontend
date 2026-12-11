@@ -652,7 +652,7 @@ const {
   canvasMissedDocumentFrames,
   boundRootGraphId,
   visibleWorkflowIdFor,
-  isOpenWorkflowGraph,
+  openWorkflowsHoldingNode,
   turnTab,
   turnTabFor: turnTabForOrigin
 } = useAgentWorkflowContext({
@@ -947,7 +947,7 @@ const {
   canvasFor: canvasForWorkflow,
   boundRootGraphId,
   visibleWorkflowIdFor,
-  isOpenWorkflowGraph
+  openWorkflowsHoldingNode
 })
 const agentWriteOverwriteWatch = attachAgentWriteOverwriteWatch({
   isEnabled: () => agentPanelStore.enabled,
