@@ -139,7 +139,7 @@ export {
 } from './utils/widget'
 export { distributeSpace, type SpaceRequest } from './utils/spaceDistribution'
 
-export { BaseWidget, notifyWidgetValueChanged } from './widgets/BaseWidget'
+export { BaseWidget } from './widgets/BaseWidget'
 
 export { LegacyWidget } from './widgets/LegacyWidget'
 

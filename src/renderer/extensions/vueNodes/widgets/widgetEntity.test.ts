@@ -185,6 +185,8 @@ describe('widgetEntity', () => {
     const seed = node.widgets?.[0]
     assert.exists(seed)
     seed.linkedWidgets = [control]
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
     const id = widgetId(graph.id, node.id, 'steps')
 
     expect(widgetControl(id)?.value).toBe('fixed')
@@ -193,6 +195,12 @@ describe('widgetEntity', () => {
 
     expect(control.value).toBe('increment')
     expect(widgetControl(id)?.value).toBe('increment')
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'control_after_generate',
+      'increment',
+      'fixed',
+      control
+    )
   })
 
   it('finds the control widget when the node joins the graph after its widgets are linked', () => {
@@ -236,7 +244,7 @@ describe('widgetEntity', () => {
       42,
       app.canvas,
       node,
-      app.canvas.graph_mouse,
+      undefined,
       undefined
     )
   })

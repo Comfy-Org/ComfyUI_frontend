@@ -1159,7 +1159,7 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
       42,
       app.canvas,
       expect.any(LGraphNode),
-      app.canvas.graph_mouse,
+      undefined,
       undefined
     )
   })
@@ -1184,7 +1184,7 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
       42,
       app.canvas,
       expect.any(LGraphNode),
-      app.canvas.graph_mouse,
+      undefined,
       undefined
     )
   })

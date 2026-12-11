@@ -160,7 +160,7 @@ describe('BoundingBoxesDialogContent', () => {
       [box('a dog')],
       expect.anything(),
       node,
-      expect.anything(),
+      undefined,
       undefined
     )
     expect(node.widgets?.find((w) => w.name === 'bboxes')?.value).toEqual([

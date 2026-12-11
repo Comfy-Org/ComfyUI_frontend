@@ -141,13 +141,13 @@ export function notifyWidgetValueChanged(
   widget: IBaseWidget,
   value: IBaseWidget['value'],
   oldValue: unknown,
-  { e, node, canvas }: WidgetValueOptions
+  { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point }
 ): void {
   const property = extensionValue(widget.options)?.property
   if (property && node.properties[property] !== undefined) {
     node.setProperty(property, value)
   }
-  widget.callback?.(widget.value, canvas, node, canvas?.graph_mouse, e)
+  widget.callback?.(widget.value, canvas, node, pos, e)
 
   node.onWidgetChanged?.(
     extensionValue(widget.name) ?? '',
@@ -869,6 +869,11 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     if (v === oldValue || (isNumber && Number.isNaN(v))) return
 
     this.value = v
-    notifyWidgetValueChanged(this, v, oldValue, { e, node, canvas })
+    notifyWidgetValueChanged(this, v, oldValue, {
+      e,
+      node,
+      canvas,
+      pos: canvas?.graph_mouse
+    })
   }
 }

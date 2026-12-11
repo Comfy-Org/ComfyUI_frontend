@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import { computed, hasInjectionContext, inject, toRaw, toValue } from 'vue'
@@ -13,7 +14,7 @@ import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { notifyWidgetValueChanged } from '@/lib/litegraph/src/litegraph'
+import { notifyWidgetValueChanged } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { useApp } from '@/scripts/appInstance'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -243,7 +244,7 @@ export function widgetControl(id: WidgetId): SafeControlWidget | undefined {
     modes: Array.isArray(values)
       ? values.filter(isValueControlMode)
       : [...CONTROL_OPTIONS],
-    update: (value) => store.setValue(controlId, normalizeControlOption(value))
+    update: (value) => setWidgetValue(controlId, normalizeControlOption(value))
   }
 }
 
@@ -329,7 +330,22 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
   return undefined
 }
 
-/** Writes a value from the UI: store, live widget change as the canvas reports it, and stale errors. */
+/** Reports a UI write to a live widget; an unchanged value only re-fires its callback. */
+export function reportWidgetWrite(
+  node: LGraphNode,
+  widget: IBaseWidget,
+  value: WidgetValue,
+  oldValue: unknown
+): void {
+  const canvas = useApp().canvas
+  if (isEqual(value, oldValue)) {
+    widget.callback?.(value, canvas, node)
+    return
+  }
+  notifyWidgetValueChanged(widget, value, oldValue, { node, canvas })
+}
+
+/** Writes a value from the UI: store, live widget, and stale errors. */
 export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
   const store = widgetStore()
   if (!store.getWidget(id)) return
@@ -338,12 +354,9 @@ export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
   store.setValue(id, value)
   if (live) {
     const { node, widget } = live
-    const canvas = useApp().canvas
     const normalized = normalizeWidgetValue(value)
     widget.value = normalized
-    if (normalized === oldValue) widget.callback?.(normalized, canvas, node)
-    else
-      notifyWidgetValueChanged(widget, normalized, oldValue, { node, canvas })
+    reportWidgetWrite(node, widget, normalized, oldValue)
     node.widgets?.forEach((w) => w.triggerDraw?.())
   }
 
