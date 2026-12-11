@@ -185,7 +185,7 @@ describe('WorkspaceAuthGate', () => {
     await router.push('/?workspace=other&workspace_open=1')
     const firstLoad = mountComponent(router)
     await vi.waitFor(() =>
-      expect(switchWorkspace).toHaveBeenCalledWith('other')
+      expect(switchWorkspace.mock.calls[0]?.[0]).toBe('other')
     )
     const reloadPath = router.currentRoute.value.fullPath
     firstLoad.unmount()

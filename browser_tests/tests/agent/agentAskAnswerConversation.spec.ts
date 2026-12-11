@@ -84,7 +84,12 @@ test.describe(
               'https://github.com/Comfy-Org/ComfyUI_frontend/pull/16949'
           }
         },
-        async ({ page, startAskTurn, hostErrorReports, hostTelemetry }) => {
+        async ({
+          page,
+          startAskTurn,
+          hostErrorReports,
+          hostTelemetryWithoutBuildStamp
+        }) => {
           const {
             panel,
             send,
@@ -149,7 +154,12 @@ test.describe(
               )
               .toContain(report)
             await expect
-              .poll(() => capturedProperties(hostTelemetry, 'app:agent_error'))
+              .poll(() =>
+                capturedProperties(
+                  hostTelemetryWithoutBuildStamp,
+                  'app:agent_error'
+                )
+              )
               .toContainEqual(
                 expect.objectContaining({ error_class: 'ask_answer_failed' })
               )

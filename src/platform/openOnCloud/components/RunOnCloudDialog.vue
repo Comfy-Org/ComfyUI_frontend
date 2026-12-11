@@ -4,7 +4,7 @@
     :models="state.models"
     :signed-in="isLoggedIn"
     :recovering="!!uploadModels"
-    @dismiss="emit('dismiss')"
+    @dismiss="dismiss"
     @sign-in="emit('signInToUpload')"
   />
   <DeploySetupCard
@@ -12,8 +12,8 @@
     :title="$t('openOnCloud.deploySetupDialog.missingTitle')"
     :missing="missingRows"
     :body="$t('openOnCloud.deploySetupDialog.missingBody')"
-    @done="emit('done')"
-    @dismiss="emit('dismiss')"
+    @done="finish"
+    @dismiss="dismiss"
   />
   <RunOnCloudCard
     v-else-if="state.kind === 'ready' || !uploadBatch"
@@ -25,8 +25,8 @@
     :needs-consent="state.kind !== 'ready'"
     :checking="state.kind === 'checking' && (!requestCheck || checkRequested)"
     @check="startCheck"
-    @done="emit('done')"
-    @dismiss="emit('dismiss')"
+    @done="finish"
+    @dismiss="dismiss"
   />
 </template>
 
@@ -148,12 +148,55 @@ function dialogShownEvent(
   }
 }
 
+let lastShown: Exclude<RunOnCloudModalState['kind'], 'checking'> | undefined
+
 watch(
   state,
   (shown) => {
     if (shown.kind === 'checking') return
+    lastShown = shown.kind
     useTelemetry()?.trackRunOnCloudEvent(dialogShownEvent(shown))
   },
   { immediate: true }
 )
+
+type ClosedProperties = Extract<
+  RunOnCloudTelemetryEvent,
+  { name: 'app:run_on_cloud_dialog_closed' }
+>['properties']
+
+const SHOWN_STATE = {
+  ready: 'ready',
+  deploySetup: 'deploy_setup',
+  missingModels: 'missing_models'
+} as const satisfies Record<
+  Exclude<RunOnCloudModalState['kind'], 'checking'>,
+  ClosedProperties['state']
+>
+
+function closedState(): ClosedProperties['state'] {
+  if (lastShown) return SHOWN_STATE[lastShown]
+  return requestCheck && !uploadBatch && !checkRequested.value
+    ? 'consent'
+    : 'checking'
+}
+
+let outcome: ClosedProperties['outcome'] = 'closed'
+
+function finish() {
+  outcome = 'done'
+  emit('done')
+}
+
+function dismiss() {
+  outcome = 'dismissed'
+  emit('dismiss')
+}
+
+onBeforeUnmount(() => {
+  useTelemetry()?.trackRunOnCloudEvent({
+    name: 'app:run_on_cloud_dialog_closed',
+    properties: { source: 'cloud_button', state: closedState(), outcome }
+  })
+})
 </script>

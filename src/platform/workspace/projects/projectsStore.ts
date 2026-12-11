@@ -66,6 +66,7 @@ export const useProjectsStore = defineStore('projects', () => {
   )
 
   function select(projectId: string): void {
+    if (!available.value) return
     const project = projects.value.find(({ id }) => id === projectId)
     if (!project) return
     setSelectedProjectId(project.is_default ? undefined : project.id)

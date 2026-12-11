@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
@@ -42,6 +42,7 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { narrowServerFact } from '@/platform/serverFacts/serverFact'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { trackOwnerNoticeViewed } from '@/platform/workspace/projects/projectsTelemetry'
 
 const authStore = useAuthStore()
 const apiKeyAuthStore = useApiKeyAuthStore()
@@ -67,6 +68,14 @@ const visible = computed(() =>
     capabilities.canViewProjectsOwnerNotice.value,
     !dismissed.value
   )
+)
+
+watch(
+  visible,
+  (shown, wasShown) => {
+    if (shown && !wasShown) trackOwnerNoticeViewed()
+  },
+  { immediate: true }
 )
 
 function dismiss(): void {

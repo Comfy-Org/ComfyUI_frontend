@@ -62,6 +62,7 @@ import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  docRoutesInteriorThroughHost,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds
 } from './agentSubgraphDefinitions'
@@ -655,6 +656,18 @@ export function useAgentCrdtFollower(
     isPreMintBinding: () => follower.value?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       follower.value?.docHasSubgraphDefinition(definitionId) ?? false,
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds?: readonly (NodeId | string)[]
+    ) =>
+      follower.value?.docRoutesInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) ?? false,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
     subscriptionSent: () => follower.value?.subscriptionSent() ?? false,
@@ -1761,6 +1774,20 @@ function startAgentCrdtFollower(
     isPreMintBinding: () => bridge.isPreMintBaseline,
     docHasSubgraphDefinition: (definitionId: string) =>
       readSubgraphDefinitionIds(bridge.follower.doc).includes(definitionId),
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds: readonly (NodeId | string)[] = []
+    ) =>
+      bridge.isSubscribeBaselineIntegrated &&
+      docRoutesInteriorThroughHost(
+        bridge.follower.doc,
+        String(hostId),
+        definitionId,
+        String(interiorNodeId),
+        interiorLinkIds.map(String)
+      ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
     subscriptionSent: () =>

@@ -56,7 +56,8 @@ const mockData = vi.hoisted(() => ({
 const baseLgraphNodeMock = {
   hideOutputImages: false,
   isSubgraphNode: () => false,
-  computeSize: (): [number, number] => [140, 26]
+  computeSize: (): [number, number] => [140, 26],
+  title_buttons: []
 }
 const mockNodeEventHandlers = vi.hoisted(
   (): ReturnType<typeof useNodeEventHandlers> => ({
@@ -909,12 +910,19 @@ describe('LGraphNode', () => {
         nodeData: { ...mockNodeData, mode }
       })
 
-      expect(getNodeRoot(container).style.opacity).toBe(expectedOpacity)
-      expect(getNodeRoot(container).getAttribute('data-mode')).toBe(
-        expectedModeAttribute
-      )
+      const root = getNodeRoot(container)
+      expect(root.style.opacity).toBe(expectedOpacity)
+      expect(root.getAttribute('data-mode')).toBe(expectedModeAttribute)
+      expect(root).toHaveAttribute('data-translucent', 'true')
     }
   )
+
+  it('treats default node opacity as opaque despite the compositing cap', () => {
+    const { container } = renderLGraphNode({ nodeData: mockNodeData })
+    const root = getNodeRoot(container)
+    expect(root.style.opacity).toBe('0.999')
+    expect(root).not.toHaveAttribute('data-translucent')
+  })
 
   it('drops the height var while collapsed and restores the size on expand', async () => {
     const { container, rerender } = renderLGraphNode({
@@ -967,7 +975,7 @@ describe('LGraphNode', () => {
   })
 
   it('ignores widgets advanced only on another surface', () => {
-    mockData.mockLgraphNode = { isSubgraphNode: () => false }
+    mockData.mockLgraphNode = { ...baseLgraphNodeMock }
     const rootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => mockData.mockLgraphNode,

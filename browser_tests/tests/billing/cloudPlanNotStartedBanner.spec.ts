@@ -14,10 +14,10 @@ import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMo
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
-const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const SIGNUP_OP_ID = 'op-signup'
-const FINISH_PAYMENT_URL = new URL('/finish-signup-payment', APP_URL).href
 const BILLING_WEB_ORIGIN = 'https://billing-web.example'
+const FINISH_PAYMENT_URL = new URL('/finish-signup-payment', BILLING_WEB_ORIGIN)
+  .href
 
 const UNFINISHED_SIGNUP_STATUS: BillingStatusResponse = {
   ...PERSONAL_BILLING_STATUS,

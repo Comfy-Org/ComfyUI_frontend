@@ -1,11 +1,14 @@
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import enMessages from '@/locales/en/main.json'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -18,7 +21,9 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
   spy: true
@@ -32,14 +37,18 @@ const i18n = createI18n({
   fallbackWarn: false
 })
 
-function row(id: string, name: string): WorkflowResponse {
+function row(
+  id: string,
+  name: string,
+  createdBy = 'u-alice'
+): WorkflowResponse {
   return {
     id,
     name,
     latest_version: 1,
     project_id: 'proj-studio',
     created_at: '2026-01-01T00:00:00Z',
-    created_by: 'u-alice',
+    created_by: createdBy,
     updated_at: '2026-01-01T00:00:00Z'
   }
 }
@@ -62,6 +71,9 @@ function mountDialogHost() {
 beforeEach(() => {
   clearProjectWorkflowMeta()
   setSelectedProjectId(undefined)
+  Object.assign(useCurrentUser(), {
+    resolvedUserInfo: computed(() => ({ id: 'u-alice' }))
+  })
   useWorkflowStore().provideChangeTracker(ChangeTracker)
   useSettingStore().settingValues['Comfy.Workflow.ConfirmDelete'] = true
   vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
@@ -81,12 +93,12 @@ afterEach(() => {
 })
 
 describe('project workflow delete confirmation dialog', () => {
-  it('shows the 30-day restore confirm dialog with workflow name in a non-default project', async () => {
+  it("shows the 30-day restore confirm dialog with workflow name when deleting someone else's workflow in a non-default project", async () => {
     const user = userEvent.setup()
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-hero', 'hero-banner')
+      row('wf-hero', 'hero-banner', 'u-bob')
     ])
 
     const workflowStore = useWorkflowStore()
@@ -142,6 +154,88 @@ describe('project workflow delete confirmation dialog', () => {
     )
     expect(await confirmPromise).toBe(true)
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-hero')
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:workflow_deleted',
+      properties: { restorable: true }
+    })
+  })
+
+  it('omits the 30-day restore line when deleting your own workflow in a non-default project', async () => {
+    const user = userEvent.setup()
+    mountDialogHost()
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-own', 'own-banner', 'u-alice')
+    ])
+
+    const workflowStore = useWorkflowStore()
+    await workflowStore.syncWorkflows()
+    const workflow = workflowStore.persistedWorkflows[0]
+
+    const confirmPromise = useWorkflowService().deleteWorkflow(workflow)
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete workflow?'
+    })
+
+    expect(
+      within(dialog).getByText('Are you sure you want to delete this workflow?')
+    ).toBeInTheDocument()
+    expect(within(dialog).getByRole('listitem')).toHaveTextContent('own-banner')
+    expect(
+      within(dialog).queryByText(/restore it within 30 days/i)
+    ).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Cancel' })
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Delete workflow' })
+    ).toBeInTheDocument()
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete workflow' })
+    )
+    expect(await confirmPromise).toBe(true)
+    expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-own')
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:workflow_deleted',
+      properties: { restorable: false }
+    })
+  })
+
+  it('omits the 30-day restore line when the workflow creator is unknown', async () => {
+    const user = userEvent.setup()
+    mountDialogHost()
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-unknown', 'mystery-banner', '')
+    ])
+
+    const workflowStore = useWorkflowStore()
+    await workflowStore.syncWorkflows()
+    const workflow = workflowStore.persistedWorkflows[0]
+
+    const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete workflow?'
+    })
+
+    expect(
+      within(dialog).getByText('Are you sure you want to delete this workflow?')
+    ).toBeInTheDocument()
+    expect(within(dialog).getByRole('listitem')).toHaveTextContent(
+      'mystery-banner'
+    )
+    expect(
+      within(dialog).queryByText(/restore it within 30 days/i)
+    ).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Delete workflow' })
+    ).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await cancelPromise).toBe(false)
+    expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
   })
 
   it('keeps the existing delete confirm dialog in the default project', async () => {
@@ -215,5 +309,6 @@ describe('project workflow delete confirmation dialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await deletePromise).toBe(false)
     expect(api.deleteUserData).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
   })
 })
