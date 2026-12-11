@@ -21,9 +21,7 @@ import {
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import {
   getProjectWorkflowMeta,
   projectWorkflowDraftKey
@@ -97,6 +95,7 @@ import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { ensureNonZeroUuid } from '@/utils/uuid'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 export type WorkflowImageRender =
   | { ok: true; image: Blob }
@@ -442,6 +441,7 @@ export const useWorkflowService = () => {
     filename: string,
     promptProperty: 'workflow' | 'output'
   ): Promise<void> => {
+    if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
       filename = workflow.filename
@@ -486,6 +486,7 @@ export const useWorkflowService = () => {
     filename: string,
     renderImage: () => Promise<WorkflowImageRender>
   ): Promise<void> {
+    if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
     if (workflow?.path) {
       filename = workflow.filename
@@ -1193,17 +1194,6 @@ export const useWorkflowService = () => {
     currentProjectId() !== undefined &&
     Boolean(getProjectWorkflowMeta(workflow.instanceId))
 
-  const hasDifferentProjectWorkflowCreator = (
-    workflow: ComfyWorkflow
-  ): boolean => {
-    const creatorId = getProjectWorkflowMeta(workflow.instanceId)?.createdBy
-    const currentUserId = useCurrentUser().resolvedUserInfo.value?.id
-    return pendingServerFact(
-      'BE-28869',
-      Boolean(creatorId && currentUserId && creatorId !== currentUserId)
-    )
-  }
-
   const confirmProjectWorkflowDelete = (
     workflowName: string,
     showRestoreNotice: boolean
@@ -1270,7 +1260,7 @@ export const useWorkflowService = () => {
     let confirmed: boolean | null = bypassConfirm || silent
     const projectDelete = isProjectWorkflowDelete(workflow)
     const restorable = projectDelete
-      ? hasDifferentProjectWorkflowCreator(workflow)
+      ? getProjectWorkflowMeta(workflow.instanceId)?.delete_restorable === true
       : false
 
     if (!confirmed) {

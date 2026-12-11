@@ -27,6 +27,8 @@ import {
   scanNodeModelCandidates,
   verifyAssetSupportedCandidates
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
+import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
+import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import {
@@ -239,6 +241,10 @@ function scanSingleNodeModelsAndTypes(
     (nodeType) => useModelToNodeStore().getCategoryForNodeType(nodeType),
     cloudReleaseModelOptions()
   )
+  commitRewrittenValues(
+    findWorkflowOwningRootGraph(rootGraphId),
+    modelCandidates
+  )
   const confirmedModels = modelCandidates.filter((c) => c.isMissing === true)
   if (confirmedModels.length) {
     useMissingModelStore().addMissingModels(rootGraphId, confirmedModels)
@@ -378,14 +384,13 @@ async function verifyAndAddPendingModels(
   try {
     await verifyAssetSupportedCandidates(pending, signal)
     if (signal.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
-    const verified = pending.filter(
-      (candidate) =>
-        hasSameNodeOwner(
-          rootGraphAtScan,
-          candidate,
-          ownersAtScan.get(candidate)
-        ) && isModelCandidateStillMissingAndActive(rootGraphAtScan, candidate)
+    const owned = pending.filter((candidate) =>
+      hasSameNodeOwner(rootGraphAtScan, candidate, ownersAtScan.get(candidate))
     )
+    const verified = owned.filter((candidate) =>
+      isModelCandidateStillMissingAndActive(rootGraphAtScan, candidate)
+    )
+    commitRewrittenValues(findWorkflowOwningRootGraph(rootGraphIdAtScan), owned)
     if (verified.length)
       useMissingModelStore().addMissingModels(rootGraphIdAtScan, verified)
   } catch (error: unknown) {

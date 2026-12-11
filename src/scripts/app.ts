@@ -53,6 +53,7 @@ import type {
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { isCloud } from '@/platform/distribution/types'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import {
   graphsAwaitingNodeTypes,
@@ -1866,6 +1867,7 @@ export class ComfyApp implements IComfyApp {
             missingModelStore: useMissingModelStore(),
             missingNodeTypes: activeMissingNodeTypes,
             silent: silentAssetErrors,
+            replacementMode: options.restoreHistory ? 'Never' : undefined,
             onVerified: (candidates) => {
               models = candidates
               reconcile()
@@ -1960,6 +1962,7 @@ export class ComfyApp implements IComfyApp {
     batchCount: number = 1,
     optionsOrQueueNodeIds: QueuePromptOptions | NodeExecutionId[] = {}
   ): Promise<boolean> {
+    if (blockForSignUp()) return false
     return this.queueSubmission.queuePrompt(
       number,
       batchCount,
