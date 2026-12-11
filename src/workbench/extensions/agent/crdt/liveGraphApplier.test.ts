@@ -52,6 +52,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { followedDoc } from './__fixtures__/followedDoc'
+import { MAX_SEPARATED_BATCH } from './batchPlacement'
 import { attachDocOpMinter } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import {
@@ -486,6 +487,10 @@ function sinkNode(id: number, pos: [number, number] = [400, 0]) {
     size: [200, 100],
     inputs: [{ name: 'image', type: 'IMAGE', link: null }]
   }
+}
+
+function framedSinkNode(_: unknown, index: number) {
+  return sinkNode(index + 1, [40, 40])
 }
 
 function storeRecord(target: Y.Doc, record: Record<string, unknown>) {
@@ -4338,6 +4343,49 @@ describe('LiveGraphApplier', () => {
     expect(ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah).toBe(
       false
     )
+  })
+
+  it('keeps the planned layout of a live batch above the total-node separation cap', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [],
+      links: []
+    })
+    applyCollected()
+    const framed = Array.from(
+      { length: MAX_SEPARATED_BATCH - 1 },
+      framedSinkNode
+    )
+    const unframed = [
+      sinkNode(MAX_SEPARATED_BATCH, [1200, 40]),
+      sinkNode(MAX_SEPARATED_BATCH + 1, [1200, 80])
+    ]
+
+    doc.transact(() => {
+      framed
+        .concat(unframed)
+        .forEach((node) =>
+          nodesMap(doc).set(
+            String(node.id),
+            new Y.Map<unknown>(Object.entries(node))
+          )
+        )
+      doc
+        .getMap('meta')
+        .set('groups', [{ id: 1, title: 'New', bounding: [0, -50, 600, 600] }])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    expect(
+      unframed.map(({ id }) => [
+        ...(graph.getNodeById(toNodeId(id))?.pos ?? [])
+      ])
+    ).toEqual([
+      [1200, 40],
+      [1200, 80]
+    ])
   })
 
   it('scopes every write to the remote actor', () => {

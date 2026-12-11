@@ -16,6 +16,14 @@ const rect = (
   height = 100
 ): PlacementRect => ({ x, y, width, height })
 
+function collidingRect(): PlacementRect {
+  return rect(0, 0)
+}
+
+function spacedRect(_: unknown, index: number): PlacementRect {
+  return rect(index * 1000, 0)
+}
+
 describe('placementOffset', () => {
   it.for([
     {
@@ -233,17 +241,19 @@ describe('separateBatch', () => {
       y: r.y + offsets[i].dy
     }))
     const all = [...existing, ...placed]
-    for (let i = 0; i < all.length; i++)
-      for (let j = i + 1; j < all.length; j++) {
-        const a = all[i]
-        const b = all[j]
-        expect(
-          a.x < b.x + b.width &&
-            b.x < a.x + a.width &&
-            a.y < b.y + b.height &&
-            b.y < a.y + a.height
-        ).toBe(false)
-      }
+    expect(
+      all.flatMap((a, index) =>
+        all
+          .slice(index + 1)
+          .map(
+            (b) =>
+              a.x < b.x + b.width &&
+              b.x < a.x + a.width &&
+              a.y < b.y + b.height &&
+              b.y < a.y + a.height
+          )
+      )
+    ).toEqual([false, false, false])
   })
 
   it('moves a displaced node clear of the planned slots of later nodes', () => {
@@ -252,12 +262,22 @@ describe('separateBatch', () => {
     expect(offsets[2]).toEqual({ dx: 0, dy: 0 })
   })
 
+  it('separates overlapping nodes at the size cap', () => {
+    const incoming = [
+      rect(0, 0),
+      ...Array.from({ length: MAX_SEPARATED_BATCH - 1 }, spacedRect)
+    ]
+
+    expect(separateBatch([], incoming)[1]).not.toEqual({ dx: 0, dy: 0 })
+  })
+
   it('leaves a batch above the size cap as planned', () => {
-    const incoming = Array.from({ length: MAX_SEPARATED_BATCH + 1 }, () =>
-      rect(0, 0)
+    const incoming = Array.from(
+      { length: MAX_SEPARATED_BATCH + 1 },
+      collidingRect
     )
-    expect(
-      separateBatch([], incoming).every(({ dx, dy }) => dx === 0 && dy === 0)
-    ).toBe(true)
+    expect(separateBatch([], incoming)).toEqual(
+      Array(MAX_SEPARATED_BATCH + 1).fill({ dx: 0, dy: 0 })
+    )
   })
 })

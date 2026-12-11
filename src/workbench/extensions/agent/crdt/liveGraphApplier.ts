@@ -78,7 +78,11 @@ import type {
   ReadOnlyRect,
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { placementOffset, separateBatch } from './batchPlacement'
+import {
+  MAX_SEPARATED_BATCH,
+  placementOffset,
+  separateBatch
+} from './batchPlacement'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -2617,12 +2621,12 @@ export class LiveGraphApplier {
       }
     }
     if (moveCollisions)
-      separateUnframedNodes(
+      separateUnframedNodes({
         createdNodes,
         placedGroups,
-        [...existing, ...placedGroups.map(groupRect)],
-        measureNow
-      )
+        obstacles: [...existing, ...placedGroups.map(groupRect)],
+        measure: measureNow
+      })
   }
 }
 
@@ -2671,12 +2675,20 @@ function pendingBounds(
   return out
 }
 
-function separateUnframedNodes(
-  createdNodes: readonly LGraphNode[],
-  placedGroups: readonly LGraphGroup[],
-  obstacles: readonly PlacementRect[],
+type SeparateUnframedNodesOptions = {
+  createdNodes: readonly LGraphNode[]
+  placedGroups: readonly LGraphGroup[]
+  obstacles: readonly PlacementRect[]
   measure: (node: LGraphNode) => ReadOnlyRect
-): void {
+}
+
+function separateUnframedNodes({
+  createdNodes,
+  placedGroups,
+  obstacles,
+  measure
+}: SeparateUnframedNodesOptions): void {
+  if (createdNodes.length > MAX_SEPARATED_BATCH) return
   const framed = createdNodes.filter((node) =>
     placedGroups.some((group) => framesAny(group, [measure(node)]))
   )

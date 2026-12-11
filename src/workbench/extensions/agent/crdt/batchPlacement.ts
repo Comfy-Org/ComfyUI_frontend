@@ -53,6 +53,10 @@ function collides(
 
 export const MAX_SEPARATED_BATCH = 256
 
+function zeroOffset(): PlacementOffset {
+  return { dx: 0, dy: 0 }
+}
+
 /**
  * Per-node translations that move each node overlapping existing content or an
  * earlier batch node to the nearest clear spot; batches above
@@ -62,8 +66,7 @@ export function separateBatch(
   existing: readonly PlacementRect[],
   incoming: readonly PlacementRect[]
 ): PlacementOffset[] {
-  if (incoming.length > MAX_SEPARATED_BATCH)
-    return incoming.map(() => ({ dx: 0, dy: 0 }))
+  if (incoming.length > MAX_SEPARATED_BATCH) return incoming.map(zeroOffset)
   const placed = [...existing]
   return incoming.map((rect, index) => {
     const { x, y } = collides(placed, [rect])
