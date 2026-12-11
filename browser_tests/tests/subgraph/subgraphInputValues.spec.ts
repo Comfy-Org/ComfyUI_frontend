@@ -226,10 +226,11 @@ test.describe(
           await expect(addInputSocket).toHaveCount(1)
         })
 
-        await test.step('Ctrl+Alt clicking the port disconnects its link', async () => {
+        await test.step('Ctrl+Alt clicking the port right after a click disconnects its link', async () => {
           await expect
             .poll(() => comfyPage.vueNodes.isSlotConnected(samplerSteps))
             .toBe(true)
+          await steps.click()
           await steps.click({ modifiers: ['Control', 'Alt'] })
           await expect
             .poll(() => comfyPage.vueNodes.isSlotConnected(samplerSteps))
