@@ -77,8 +77,23 @@ const counted = (section: string, row: Row) =>
   !row.requirement.notGating &&
   !(row.nodes2 === 'notTested' && row.requirement.notTested)
 
+function categoryOf(section: string, group: string) {
+  if (section === PACKS_SECTION) return PACKS
+  if (section === INPUTS_SECTION) return INPUT_CATEGORIES[group] ?? VALUES
+  return PERFORMANCE
+}
+
+function skipOf(row: Row, outcome: Outcome) {
+  const reason = outcome === 'SKIP' ? row.requirement.punted : undefined
+  if (!reason) return { skippedAs: undefined, detail: row.result }
+  return {
+    skippedAs: skipLabelOf(reason),
+    detail: `Skipped: ${reason} ${row.result}`
+  }
+}
+
 function rowItem(section: string, row: Row): Item[] {
-  const { priority, punted, ticket, nodeTypes, causes } = row.requirement
+  const { priority, ticket, nodeTypes, causes } = row.requirement
   if (!counted(section, row)) return []
   const outcome = outcomeOf(row)
   const required = isRequired(priority)
@@ -86,22 +101,14 @@ function rowItem(section: string, row: Row): Item[] {
   if (outcome === 'PASS' && !required && !customNode) return []
   return [
     {
-      category: customNode
-        ? PACKS
-        : section === INPUTS_SECTION
-          ? (INPUT_CATEGORIES[row.group] ?? VALUES)
-          : PERFORMANCE,
+      category: categoryOf(section, row.group),
       group: section === INPUTS_SECTION ? '' : row.group,
       text: row.description,
       priority: priority ?? 'TBD',
       outcome,
-      skippedAs: punted && outcome === 'SKIP' ? skipLabelOf(punted) : undefined,
+      ...skipOf(row, outcome),
       blocks:
         outcome !== 'PASS' && outcome !== 'SKIP' && (required || customNode),
-      detail:
-        punted && outcome === 'SKIP'
-          ? `Skipped: ${punted} ${row.result}`
-          : row.result,
       ticket,
       nodeTypes: nodeTypes ?? [],
       causes: causes ?? []
@@ -114,34 +121,45 @@ const nodeKey = (pack: string, type: string) => `${packKey(pack)}\u0000${type}`
 const usersNote = (users: number | undefined) =>
   users ? `Layout survey · ${users} Comfy Cloud users` : 'Layout survey'
 
+function knownBrokenState(
+  entries: BaselineEntry[],
+  triaged: TriagedNode | undefined
+) {
+  const open = entries.filter((entry) => !entry.punted)
+  if (!triaged)
+    return { open, stillBroken: [], unmeasured: open, anyBroken: true }
+  const kinds = new Set(triaged.findings.map(({ finding }) => finding.kind))
+  const unmeasuredKinds = new Set(triaged.unmeasured.map(({ kind }) => kind))
+  return {
+    open,
+    stillBroken: open.filter((entry) => kinds.has(entry.kind)),
+    unmeasured: open.filter((entry) => unmeasuredKinds.has(entry.kind)),
+    anyBroken: entries.some((entry) => kinds.has(entry.kind))
+  }
+}
+
+function knownBrokenOutcome(
+  entries: BaselineEntry[],
+  {
+    open,
+    stillBroken,
+    unmeasured,
+    anyBroken
+  }: ReturnType<typeof knownBrokenState>
+): Outcome {
+  if (stillBroken.length) return 'FAIL'
+  if (unmeasured.length) return 'NO RESULT'
+  return open.length < entries.length && anyBroken ? 'SKIP' : 'PASS'
+}
+
 function knownBrokenItem(
   entries: BaselineEntry[],
   triaged: TriagedNode | undefined
 ): Item {
   const [{ pack, type }] = entries
-  const open = entries.filter((entry) => !entry.punted)
-  const kinds = new Set(
-    (triaged?.findings ?? []).map(({ finding }) => finding.kind)
-  )
-  const unmeasuredKinds = new Set(
-    (triaged?.unmeasured ?? []).map((entry) => entry.kind)
-  )
-  const stillBroken = triaged
-    ? open.filter((entry) => kinds.has(entry.kind))
-    : []
-  const unmeasured = triaged
-    ? open.filter((entry) => unmeasuredKinds.has(entry.kind))
-    : open
-  const anyBroken = triaged
-    ? entries.some((entry) => kinds.has(entry.kind))
-    : true
-  const outcome: Outcome = stillBroken.length
-    ? 'FAIL'
-    : unmeasured.length
-      ? 'NO RESULT'
-      : open.length < entries.length && anyBroken
-        ? 'SKIP'
-        : 'PASS'
+  const state = knownBrokenState(entries, triaged)
+  const { stillBroken } = state
+  const outcome = knownBrokenOutcome(entries, state)
   const summaries = [...new Set(entries.map((entry) => entry.summary))]
   const reasons = [
     ...new Set(entries.flatMap((entry) => (entry.punted ? [entry.punted] : [])))
