@@ -17,6 +17,7 @@ import {
 } from '@/platform/remote/ingest/ingestApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
+import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
 
 const PAGE_LIMIT = 100
 
@@ -63,7 +64,12 @@ function handleWorkflowError(err: unknown, operation: string): Promise<never> {
   try {
     handleAxiosError(err, operation)
   } catch (handled) {
-    return Promise.reject(formatProjectWorkflowError(handled))
+    const formatted = formatProjectWorkflowError(handled)
+    trackProjectActionRefusedFromError(
+      formatted,
+      operation === 'forkProjectWorkflow' ? 'workflow_copy' : 'workflows'
+    )
+    return Promise.reject(formatted)
   }
 }
 

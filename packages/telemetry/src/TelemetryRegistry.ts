@@ -59,10 +59,12 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
   ExecutionOutcomeMetadata,
+  RunImageOutputMetadata,
   ExecutionSuccessMetadata,
   FirstRunScreenDismissedMetadata,
   HelpCenterClosedMetadata,
@@ -469,6 +471,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackWorkflowExecution?.())
   }
 
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    this.dispatch((provider) => provider.trackRunImageOutput?.(metadata))
+  }
+
   trackExecutionOutcome(metadata: ExecutionOutcomeMetadata): void {
     this.dispatch((provider) => provider.trackExecutionOutcome?.(metadata))
   }
@@ -503,6 +509,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
     this.dispatch((provider) => provider.trackCustomDeploymentEvent?.(event))
+  }
+
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
+    this.dispatch((provider) => provider.trackProjectsEvent?.(event))
   }
 
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {

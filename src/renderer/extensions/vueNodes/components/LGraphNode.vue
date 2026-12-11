@@ -12,6 +12,7 @@
     :data-ghost="nodeData.flags?.ghost || undefined"
     :data-node-type="nodeData.type"
     :data-mode="stateAttributes.mode"
+    :data-translucent="nodeOpacity < 1 || undefined"
     :data-executing="stateAttributes.executing"
     :data-error="stateAttributes.error"
     :class="

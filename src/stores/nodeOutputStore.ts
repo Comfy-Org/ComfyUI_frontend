@@ -10,6 +10,7 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   NodeExecutionOutput,
@@ -195,7 +196,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           node.comfyClass === 'LoadImageOutput' ? item.filename : filepath,
         type: rootFolder
       }
-      return {
+      const projected = {
         ...result,
         url: result.url ?? resultItemUrl(result) + rand,
         previewUrl: resultItemPreviewUrl(result, {
@@ -203,6 +204,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           rand
         })
       }
+      runImageOutput.projectImage(outputs.images, item, projected)
+      return projected
     })
   }
 
@@ -295,6 +298,25 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     }
   }
 
+  function cloneOutput(output: NodeExecutionOutput): NodeExecutionOutput {
+    const copied = clone(output)
+    runImageOutput.mirrorImageOrigins(output.images, copied.images)
+    return copied
+  }
+
+  function cloneOutputs(
+    outputs: Partial<Record<string, NodeExecutionOutput>>
+  ): Partial<Record<string, NodeExecutionOutput>> {
+    return mapValues(outputs, (output) => output && cloneOutput(output))
+  }
+
+  function cloneLayers({ shared, instances }: NodeOutputLayers) {
+    return {
+      shared: cloneOutputs(shared),
+      instances: mapValues(instances, (group) => group && cloneOutputs(group))
+    }
+  }
+
   /** Sets outputs that belong to the node rather than one execution, for every instance. */
   function setOutputsByLocatorId(
     nodeLocatorId: NodeLocatorId,
@@ -309,7 +331,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       options
     )
     writeFromNode(outputLayers.value, nodeLocatorId, merged)
-    useApp().nodeOutputs[nodeLocatorId] = clone(merged)
+    useApp().nodeOutputs[nodeLocatorId] = cloneOutput(merged)
   }
 
   function setNodeOutputs(
@@ -402,7 +424,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       write.options,
       () => executionIdsOfLocator(rootGraph, resolved.locatorId)
     )
-    useApp().nodeOutputs[resolved.locatorId] = clone(shared)
+    useApp().nodeOutputs[resolved.locatorId] = cloneOutput(shared)
   }
 
   function reportUnresolvedExecutionId(
@@ -626,7 +648,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   /** Both output layers, detached from the store. */
   function snapshotOutputs(): NodeOutputLayers {
-    return clone(toRaw(outputLayers.value))
+    return cloneLayers(toRaw(outputLayers.value))
   }
 
   function replaceOutputsFromLegacy(
@@ -656,10 +678,10 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   }
 
   /** Restores a {@link snapshotOutputs} record, keeping each instance's outputs apart. */
-  function restoreOutputs({ shared, instances }: NodeOutputLayers) {
-    outputLayers.value = { shared: clone(shared), instances: clone(instances) }
+  function restoreOutputs(layers: NodeOutputLayers) {
+    outputLayers.value = cloneLayers(layers)
     pruneDetachedInstances()
-    useApp().nodeOutputs = clone(shared)
+    useApp().nodeOutputs = cloneOutputs(layers.shared)
   }
 
   /** Replaces every output with a job's outputs keyed by execution ID. */

@@ -16,6 +16,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type {
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   OnboardingTourStage,
   RunButtonProperties,
   RunOnCloudTelemetryEvent
@@ -1026,6 +1027,32 @@ describe('PostHogTelemetryProvider', () => {
           workspace_id: 'ws-1',
           deployment_id: null
         }
+      )
+    })
+
+    it('captures projects telemetry events with and without properties', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const withProps: ProjectsTelemetryEvent = {
+        name: 'projects:switcher_opened',
+        properties: { project_count_bucket: '2-5' }
+      }
+      const withoutProps: ProjectsTelemetryEvent = {
+        name: 'projects:owner_notice_viewed'
+      }
+
+      provider.trackProjectsEvent(withProps)
+      provider.trackProjectsEvent(withoutProps)
+
+      expect(hoisted.mockCapture).toHaveBeenNthCalledWith(
+        1,
+        'projects:switcher_opened',
+        { project_count_bucket: '2-5' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenNthCalledWith(
+        2,
+        'projects:owner_notice_viewed',
+        {}
       )
     })
 
