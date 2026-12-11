@@ -10,7 +10,7 @@ import { getActivePinia } from 'pinia'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, ref, toValue } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { setImmediate } from 'node:timers/promises'
 
@@ -672,6 +672,26 @@ describe('CurrentUserPopoverWorkspace', () => {
       usePaymentRecoveryDialog().updatePayment
     ).toHaveBeenCalledExactlyOnceWith('workspace_popover')
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+  })
+
+  it('reports payment recovery only while the credits section is on screen', async () => {
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    const { rerender } = renderComponent('team', true)
+    const [surface, shown, open = true] = vi.mocked(
+      usePaymentRecoveryDialog().reportShownWhile
+    ).mock.calls[0]
+    const reportedVisible = () => toValue(shown) && toValue(open)
+
+    expect(surface).toBe('workspace_popover')
+    expect(reportedVisible()).toBe(false)
+
+    await rerender({ accountActionsOnly: false })
+
+    expect(
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toBeInTheDocument()
+    expect(reportedVisible()).toBe(true)
   })
 
   it('keeps Resubscribe hidden on Local for a cancelled plan', () => {

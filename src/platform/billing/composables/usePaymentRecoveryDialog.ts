@@ -159,7 +159,7 @@ export function usePaymentRecoveryDialog() {
 
   /** `onPortalOpened` runs each time the billing portal opens from this dialog. */
   function showPaymentRecoveryDialog(onPortalOpened?: () => void) {
-    reportShown('paused_dialog')
+    if (!dialogStore.isDialogOpen(DIALOG_KEY)) reportShown('paused_dialog')
     return dialogService.showLayoutDialog({
       key: DIALOG_KEY,
       component: SubscriptionPausedDialog,

@@ -305,7 +305,9 @@ const {
   hasResolvedCapabilities,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile('credits_tile', paymentRecoveryAvailable)
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,

@@ -242,6 +242,17 @@ describe('usePaymentRecoveryDialog', () => {
     }
   )
 
+  it('does not report the recovery dialog again while it is already open', () => {
+    vi.mocked(useDialogStore().isDialogOpen).mockImplementation(
+      (key) => key === 'subscription-paused'
+    )
+
+    usePaymentRecoveryDialog().showPaymentRecoveryDialog()
+
+    expect(useDialogService().showLayoutDialog).toHaveBeenCalledOnce()
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+  })
+
   it('reports Update payment in the dialog as a paused_dialog click', async () => {
     usePaymentRecoveryDialog().showPaymentRecoveryDialog()
     const [args] = vi.mocked(useDialogService().showLayoutDialog).mock.calls[0]

@@ -49,5 +49,7 @@ const { canManageBilling } = defineProps<{
 
 const { isPaused } = usePausedBanner()
 const paused = computed(() => pausedBannerCopy(canManageBilling))
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile('billing_tab_banner', isPaused)
 </script>

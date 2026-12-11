@@ -665,6 +665,12 @@ describe('CreditsTile', () => {
       usePaymentRecoveryDialog().updatePayment
     ).toHaveBeenCalledExactlyOnceWith('credits_tile')
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+    expect(
+      usePaymentRecoveryDialog().reportShownWhile
+    ).toHaveBeenCalledExactlyOnceWith(
+      'credits_tile',
+      useBillingCapabilities().paymentRecoveryAvailable
+    )
   })
 
   it('gives an inactive sales-managed plan the disabled shape with account-manager copy', () => {

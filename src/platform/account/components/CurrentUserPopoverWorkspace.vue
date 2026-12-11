@@ -328,7 +328,11 @@ const {
 } = useBillingCapabilities()
 const { updatePayment, reportShownWhile, isUpdatingPayment } =
   usePaymentRecoveryDialog()
-reportShownWhile('workspace_popover', paymentRecoveryAvailable)
+reportShownWhile(
+  'workspace_popover',
+  paymentRecoveryAvailable,
+  () => !accountActionsOnly
+)
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,
