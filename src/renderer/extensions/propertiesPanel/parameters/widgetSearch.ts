@@ -35,8 +35,7 @@ const WIDGET_SEARCH_OPTIONS: IFuseOptions<WidgetSearchText> = {
   ignoreLocation: true
 }
 
-/** Returns the entries whose search text fuzzily matches the query, in input order. */
-export function searchByWidgetText<T>(
+function searchByWidgetText<T>(
   list: T[],
   query: string,
   textOf: (item: T) => WidgetSearchText
