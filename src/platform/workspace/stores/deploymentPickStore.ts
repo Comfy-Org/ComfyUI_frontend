@@ -257,15 +257,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (!isNonDefaultProject.value) {
       return needsPickAfterSwitch.value ? 'needsPick' : null
     }
-    const pickRequiredAfterGone = pendingServerFact(
-      'BE-28881',
-      sawPickGone.value
-    )
     return resolveNoPickReason({
       sharedCloudAllowed: sharedCloudAllowed.value,
       hasDeployments: deployments.value.length > 0,
       needsPick: needsPickAfterSwitch.value || pickNotPermitted.value,
-      sawPickGone: pickRequiredAfterGone,
+      sawPickGone: sawPickGone.value,
       hasPickedDeployment: pickedDeploymentId.value !== null
     })
   })
