@@ -349,6 +349,51 @@ describe('useProjectWorkflowUrlLoader', () => {
     ])
   })
 
+  it('opens the workflow when a newer sync already loaded it', async () => {
+    mockSwitchToSelectsProject()
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockImplementation(
+      async () => {
+        registerStudioWorkflow()
+        return false
+      }
+    )
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const handled =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(handled).toBe('handled')
+    expect(openWorkflowMock).toHaveBeenCalledOnce()
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('waits for a newer in-flight sync before deciding the workflow is missing', async () => {
+    mockSwitchToSelectsProject()
+    const workflowStore = useWorkflowStore()
+    vi.spyOn(workflowStore, 'syncWorkflowsResult').mockImplementation(
+      async () => {
+        workflowStore.isSyncLoading = true
+        setTimeout(() => {
+          registerStudioWorkflow()
+          workflowStore.isSyncLoading = false
+        }, 0)
+        return false
+      }
+    )
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const handled =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(handled).toBe('handled')
+    expect(openWorkflowMock).toHaveBeenCalledOnce()
+    expect(useToast().toasts).toEqual([])
+  })
+
   it('switches to the project and clears params when workflowId is omitted', async () => {
     const switchSpy = mockSwitchToSelectsProject()
     await router.replace({ query: { project: 'proj-studio' } })
