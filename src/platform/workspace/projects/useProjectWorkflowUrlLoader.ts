@@ -99,12 +99,10 @@ export function useProjectWorkflowUrlLoader() {
   }
 
   function clearLinkParams(link: ProjectLink) {
-    return link.hasWorkflowId
-      ? stripParams(
-          ['project', 'workflowId'],
-          [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
-        )
-      : stripParams(['project'], [PROJECT_NAMESPACE])
+    return stripParams(
+      link.hasWorkflowId ? ['project', 'workflowId'] : ['project'],
+      [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
+    )
   }
 
   function readLinkParams(): ProjectLink | null {
@@ -206,37 +204,41 @@ export function useProjectWorkflowUrlLoader() {
     link: ProjectLink,
     isDestinationSelected: () => boolean,
     isStillCurrent: () => boolean
-  ): Promise<void> {
+  ): Promise<'handled' | 'superseded'> {
     if (!link.hasWorkflowId) {
       await clearLinkParams(link)
-      return
+      return 'handled'
     }
     if (!link.workflowId) {
       await clearLinkParams(link)
       toast.error(t('toastMessages.linkedWorkflowNotOpened'))
-      return
+      return 'handled'
     }
     const isCurrent = () => isDestinationSelected() && isStillCurrent()
     await openProjectWorkflow(projectId, link.workflowId, isCurrent)
-    if (isStillCurrent()) await clearLinkParams(link)
+    if (!isStillCurrent()) return 'superseded'
+    await clearLinkParams(link)
+    return 'handled'
   }
 
-  async function loadProjectWorkflowFromUrl(): Promise<boolean> {
-    if (!isCloud) return false
+  async function loadProjectWorkflowFromUrl(): Promise<
+    'handled' | 'not_handled' | 'superseded'
+  > {
+    if (!isCloud) return 'not_handled'
     const link = readLinkParams()
-    if (!link) return false
+    if (!link) return 'not_handled'
     const isStillCurrent = () => isSameLink(link, readLinkParams())
 
     const availability = await ensureProjectsAvailable()
-    if (!isStillCurrent()) return true
+    if (!isStillCurrent()) return 'superseded'
     if (availability === 'not_available') {
       await stripParams(['project'], [PROJECT_NAMESPACE])
-      return false
+      return 'not_handled'
     }
     if (availability === 'failed') {
       await clearLinkParams(link)
       toast.error(t('projects.errors.unknown'))
-      return true
+      return 'handled'
     }
 
     const destination = link.projectId
@@ -245,7 +247,7 @@ export function useProjectWorkflowUrlLoader() {
     if (!destination) {
       await clearLinkParams(link)
       toast.error(t('projects.errors.notFound'))
-      return true
+      return 'handled'
     }
 
     const expectedProjectId = destination.is_default
@@ -258,25 +260,24 @@ export function useProjectWorkflowUrlLoader() {
       destination.id,
       isDestinationSelected
     )
-    if (!isStillCurrent()) return true
+    if (!isStillCurrent()) return 'superseded'
     if (switchOutcome !== 'switched') {
       await clearLinkParams(link)
       if (switchOutcome === 'failed') toast.error(t('projects.errors.unknown'))
-      return true
+      return 'handled'
     }
 
     if (destination.is_default) {
       await stripParams(['project'], [PROJECT_NAMESPACE])
-      return false
+      return 'not_handled'
     }
 
-    await openInNonDefaultProject(
+    return openInNonDefaultProject(
       destination.id,
       link,
       isDestinationSelected,
       isStillCurrent
     )
-    return true
   }
 
   return { loadProjectWorkflowFromUrl }

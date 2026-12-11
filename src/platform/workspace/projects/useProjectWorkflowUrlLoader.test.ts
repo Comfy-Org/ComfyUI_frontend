@@ -34,12 +34,9 @@ import { useProjectWorkflowUrlLoader } from '@/platform/workspace/projects/usePr
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 
-const mockIsCloud = vi.hoisted(() => ({ value: true }))
-vi.mock(import('@/platform/distribution/types'), () => ({
-  get isCloud() {
-    return mockIsCloud.value
-  }
-}))
+vi.mock(import('@/platform/distribution/types'), () =>
+  fromPartial({ isCloud: true })
+)
 
 const openWorkflowMock = vi.fn()
 vi.mock(import('@/platform/workspace/api/projectsApi'))
@@ -83,7 +80,6 @@ function mockSwitchToSelectsProject() {
 }
 
 beforeEach(async () => {
-  mockIsCloud.value = true
   openWorkflowMock.mockResolvedValue(true)
   vi.mocked(projectsApi.list).mockResolvedValue(
     structuredClone(listProjectsByRole.owner)
@@ -118,7 +114,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(switchSpy).toHaveBeenCalledWith('proj-studio')
     expect(currentProjectId()).toBe('proj-studio')
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
@@ -149,7 +145,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(switchSpy).not.toHaveBeenCalled()
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
@@ -173,7 +169,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(syncSpy).toHaveBeenCalledOnce()
     expect(openWorkflowMock).toHaveBeenCalledOnce()
   })
@@ -184,7 +180,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(false)
+    expect(handled).toBe('not_handled')
     expect(projectsApi.list).not.toHaveBeenCalled()
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query).toEqual({
@@ -203,7 +199,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(false)
+    expect(handled).toBe('not_handled')
     expect(switchSpy).toHaveBeenCalledWith('proj-default')
     expect(currentProjectId()).toBeUndefined()
     expect(openWorkflowMock).not.toHaveBeenCalled()
@@ -220,7 +216,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
@@ -242,7 +238,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([])
     expect(router.currentRoute.value.query).toEqual({})
@@ -259,7 +255,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(false)
+    expect(handled).toBe('not_handled')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([])
     expect(router.currentRoute.value.query).toEqual({
@@ -289,7 +285,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(fetchApiSpy).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
@@ -320,7 +316,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
@@ -337,7 +333,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(switchSpy).toHaveBeenCalledWith('proj-studio')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([])
@@ -361,7 +357,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
       isCurrent: expect.any(Function)
@@ -396,7 +392,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     await useProjectsStore().load()
     finishFirst(structuredClone(listProjectsByRole.owner))
 
-    await expect(pending).resolves.toBe(true)
+    await expect(pending).resolves.toBe('handled')
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
       isCurrent: expect.any(Function)
@@ -425,7 +421,7 @@ describe('useProjectWorkflowUrlLoader', () => {
       new WorkspaceApiError('service unavailable', 503, 'service_unavailable')
     )
 
-    await expect(pending).resolves.toBe(true)
+    await expect(pending).resolves.toBe('handled')
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
       isCurrent: expect.any(Function)
@@ -453,7 +449,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     await useProjectsStore().load()
     finishFirst(structuredClone(listProjectsByRole.owner))
 
-    await expect(pending).resolves.toBe(false)
+    await expect(pending).resolves.toBe('not_handled')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([])
     expect(router.currentRoute.value.query).toEqual({
@@ -472,7 +468,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
@@ -519,7 +515,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     )
     finishSwitch()
 
-    await expect(pending).resolves.toBe(true)
+    await expect(pending).resolves.toBe('superseded')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query).toEqual({
       project: 'proj-studio',
@@ -564,7 +560,7 @@ describe('useProjectWorkflowUrlLoader', () => {
       const handled =
         await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-      expect(handled).toBe(true)
+      expect(handled).toBe('handled')
       expect(openWorkflowMock).not.toHaveBeenCalled()
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
@@ -589,10 +585,16 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(true)
+    expect(handled).toBe('handled')
     expect(switchSpy).toHaveBeenCalledWith('proj-studio')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query).toEqual({})
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBeUndefined()
   })
 
   it('does not switch projects when a leftover PROJECT stash exists alongside a fresh workflowId link', async () => {
@@ -607,7 +609,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     const handled =
       await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
 
-    expect(handled).toBe(false)
+    expect(handled).toBe('not_handled')
     expect(switchSpy).not.toHaveBeenCalled()
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query).toEqual({

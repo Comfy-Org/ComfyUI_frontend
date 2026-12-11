@@ -181,10 +181,9 @@ function projectWorkflowSteps(
             if (pass === 0) await loader.loadProjectWorkflowFromUrl()
             return
           }
-          const handled = await loader.loadProjectWorkflowFromUrl()
-          if (!handled) return
-          const nextLink = readActiveProjectLink(router)
-          if (!nextLink || isSameProjectLink(activeLink, nextLink)) {
+          const outcome = await loader.loadProjectWorkflowFromUrl()
+          if (outcome === 'not_handled') return
+          if (outcome === 'handled') {
             onHandled(activeLink)
             return
           }
