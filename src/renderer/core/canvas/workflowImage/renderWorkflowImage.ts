@@ -182,7 +182,7 @@ async function refetchSnapshot(
 export async function snapshotNodeMedia(
   positioned: PositionedElement,
   scale: number
-): Promise<{ ok: true; media: MediaSnapshot[] } | Failure> {
+): Promise<{ ok: true; media: MediaSnapshot[]; omitted: number } | Failure> {
   const { element, x, y, width, height } = positioned
   const media = [
     ...element.querySelectorAll<DrawableMedia>('img, video, canvas')
@@ -221,8 +221,13 @@ export async function snapshotNodeMedia(
         isReadable(ctx) ? snapshot : refetchSnapshot(item, snapshot)
       )
     }
-    const readable = await Promise.all(snapshots)
-    return { ok: true, media: readable.filter((snapshot) => !!snapshot) }
+    const settled = await Promise.all(snapshots)
+    const readable = settled.filter((snapshot) => !!snapshot)
+    return {
+      ok: true,
+      media: readable,
+      omitted: settled.length - readable.length
+    }
   } catch (cause) {
     return { ok: false, cause }
   }
@@ -371,6 +376,7 @@ export async function renderWorkflowImage(
     ctx.drawImage(rasterized.image, ...rasterized.bounds)
     for (const result of await Promise.all(capture.media)) {
       if (!result.ok) return result
+      guard.omit(result.omitted)
       drawMedia(ctx, result.media)
     }
   }

@@ -527,8 +527,16 @@ export const useWorkflowService = () => {
       return
     }
     downloadBlob(file, await insertPngTextChunk(render.image, 'workflow', json))
-    if (render.omittedMedia)
+    if (render.omittedMedia) {
+      reportError(new Error('Workflow image left out cross-origin media'), {
+        surface: 'graph',
+        errorType: 'workflow_image_omitted_media',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { omitted_media: render.omittedMedia }
+      })
       toast.warning(t('toastMessages.workflowImageMissingMedia'))
+    }
   }
   /**
    * Save a workflow as a new file

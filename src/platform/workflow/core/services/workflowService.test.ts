@@ -320,6 +320,13 @@ describe('useWorkflowService', () => {
       expect(useToast().warning).toHaveBeenCalledWith(
         t('toastMessages.workflowImageMissingMedia')
       )
+      expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'workflow_image_omitted_media',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { omitted_media: 1 }
+      })
       expect(useToast().error).not.toHaveBeenCalled()
     })
 
