@@ -1276,6 +1276,26 @@ describe('useAttachment', () => {
     expect(JSON.stringify(options.tags)).not.toContain('/data/inputs')
   })
 
+  it('tags the detail from an ingest upload error body with an empty code', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for holiday-shot.png: unexpected EOF'
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('holiday-shot.png', 2048, 'image/png')])
+
+    const tags = vi.mocked(reportError).mock.calls[0][1].tags
+    expect(tags).toMatchObject({
+      upload_failure_cause: 'http_400',
+      upload_error_detail: 'image decode failed for <file>: unexpected EOF'
+    })
+    expect(tags).not.toHaveProperty('upload_error_code')
+  })
+
   it.for([
     {
       label: 'a network failure',

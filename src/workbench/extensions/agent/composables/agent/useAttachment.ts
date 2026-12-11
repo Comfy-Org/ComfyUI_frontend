@@ -113,12 +113,16 @@ function uploadErrorCode(cause: unknown): string | undefined {
     : undefined
 }
 
+// Agent routes answer `{ error }` or `{ error: { message } }`; the ingest upload
+// routes (`/upload/image`) answer `{ code, message }` with an empty code on 400.
 function backendErrorText(body: Record<string, unknown>): string | undefined {
   const { error } = body
   if (typeof error === 'string') return error
-  if (typeof error !== 'object' || error === null) return undefined
-  const { message } = error as { message?: unknown }
-  return typeof message === 'string' ? message : undefined
+  if (typeof error === 'object' && error !== null) {
+    const { message } = error as { message?: unknown }
+    if (typeof message === 'string') return message
+  }
+  return typeof body.message === 'string' ? body.message : undefined
 }
 
 function isIdentifyingWord(word: string): boolean {
