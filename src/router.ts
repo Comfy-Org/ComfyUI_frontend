@@ -55,6 +55,7 @@ import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQuer
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
+import { withSafeExtensionBootPath } from '@/platform/customNodes/safeExtensionBoot'
 import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 
 /**
@@ -313,7 +314,7 @@ function installCloudAuthGuards(router: Router): void {
       window.location.assign(
         ssoStartUrl({
           email: reentry.email,
-          returnTo: to.fullPath,
+          returnTo: withSafeExtensionBootPath(to.fullPath),
           origin: window.location.origin
         })
       )

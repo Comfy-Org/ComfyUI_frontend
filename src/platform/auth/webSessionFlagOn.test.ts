@@ -57,6 +57,7 @@ import {
   rememberSignedInSession
 } from '@/platform/auth/session/ssoReentryStorage'
 import { submitSurvey } from '@/platform/cloud/onboarding/auth'
+import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
@@ -3999,6 +4000,40 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
       returnTo: '/user-select'
     })
     expect(landings).toEqual([])
+  })
+
+  it('preserves safe mode and the Open Cloud destination on automatic SSO re-entry', async ({
+    router
+  }) => {
+    const originalUrl = window.location.href
+    const destination = '/?workspace=workspace-a&workspace_open=1#graph'
+    window.history.replaceState(
+      null,
+      '',
+      '/?workspace=workspace-a&workspace_open=1&safe=1#graph'
+    )
+    captureSafeExtensionBoot()
+    onTestFinished(() => {
+      window.history.replaceState(null, '', '/')
+      captureSafeExtensionBoot()
+      window.history.replaceState(null, '', originalUrl)
+    })
+    rememberSignedInSession({
+      id: 'user-a',
+      email: 'ada@acme.com',
+      emailVerified: true,
+      signInProvider: 'saml.workos'
+    })
+
+    await loadPage(router, 'none')
+    await visit(router, destination)
+
+    expect(assign).toHaveBeenCalledOnce()
+    expect(startedAt(0)).toEqual({
+      path: '/api/auth/sso/start',
+      email: 'ada@acme.com',
+      returnTo: '/?workspace=workspace-a&workspace_open=1&safe=1#graph'
+    })
   })
 
   it('does not redirect when the re-entry attempt cannot be recorded', async ({
