@@ -5472,6 +5472,27 @@ export type CccStaffPermissions = {
   version: number
 }
 
+/**
+ * One Drafts screen row. kind page holds a pending page and every pending file it uses; kind orphans holds pending files that no pending page uses.
+ */
+export type CccStagingGroup = {
+  files: Array<CccStagingRow>
+  kind: 'page' | 'orphans'
+  /**
+   * orphans only: the first page in the files' uses that is not deleted. Absent when no such page exists. It is not a pending page.
+   */
+  owner?: {
+    title?: string
+    uid?: string
+  }
+  page?: CccStagingRow
+  /**
+   * page only: the files of this group that another pending page also uses, anywhere in the complete pending set, whatever the filters, who or page. Discarding the page discards the page and its files minus these. Empty when none; absent on orphans groups.
+   */
+  shared_file_uids?: Array<string>
+  [key: string]: unknown
+}
+
 export type CccStagingMediaUse = {
   /**
    * True when the pinned version is not the newest file version.
@@ -5551,11 +5572,47 @@ export type CccStagingResource = {
  * Staging read. Page and selection rows are sparse; detail and the legacy read return full content.
  */
 export type CccStagingReview = {
+  /**
+   * groups and groups_selection only: the All and Mine tab numbers. They count pending page rows (every type except media) of the complete pending set, whatever the filters and who. They are not the number of groups shown; that is page.total.
+   */
+  counts?: {
+    /**
+     * Pending page rows the caller saved.
+     */
+    mine: number
+    /**
+     * Pending page rows.
+     */
+    pages: number
+  }
+  /**
+   * groups and groups_selection only: the Drafts screen rows in display order. Rows have the page representation's sparse shape; groups_selection rows carry no preview.
+   */
+  groups?: Array<CccStagingGroup>
   items?: Array<CccStagingRow>
-  representation?: 'page' | 'selection' | 'detail'
+  /**
+   * groups and groups_selection only: the complete unfiltered pending set, for discard-changes with filter {}. count is every pending row, pages and files; selection_digest equals what the unfiltered selection read returns in the same state. They do not describe the filtered groups.
+   */
+  pending?: {
+    count: number
+    selection_digest: string
+  }
+  representation?:
+    | 'page'
+    | 'selection'
+    | 'detail'
+    | 'groups'
+    | 'groups_selection'
+  /**
+   * Digest of the matching rows. Absent on groups and groups_selection; use pending.selection_digest for discard-changes.
+   */
   selection_digest?: string
   state?: CccCatalogState
   unresolved_count?: number
+  /**
+   * groups and groups_selection only: the who the groups were kept by.
+   */
+  who?: 'everyone' | 'mine'
   [key: string]: unknown
 }
 
@@ -25915,7 +25972,17 @@ export type GetCccStagingData = {
   body?: never
   path?: never
   query?: {
-    representation?: 'page' | 'selection' | 'detail' | 'publication'
+    representation?:
+      | 'page'
+      | 'selection'
+      | 'detail'
+      | 'publication'
+      | 'groups'
+      | 'groups_selection'
+    /**
+     * groups, groups_selection and detail with a groups cursor only. mine keeps the groups the caller saved; it does not change counts.
+     */
+    who?: 'everyone' | 'mine'
     limit?: number
     cursor?: string
     sort?: 'name' | 'latest'

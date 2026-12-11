@@ -438,6 +438,7 @@ export type {
   CccStaffApp,
   CccStaffAppsPage,
   CccStaffPermissions,
+  CccStagingGroup,
   CccStagingMediaUse,
   CccStagingPresentation,
   CccStagingResource,

@@ -2764,14 +2764,46 @@ export const zCccStagingRow = z.object({
 })
 
 /**
+ * One Drafts screen row. kind page holds a pending page and every pending file it uses; kind orphans holds pending files that no pending page uses.
+ */
+export const zCccStagingGroup = z.object({
+  files: z.array(zCccStagingRow).max(1000),
+  kind: z.enum(['page', 'orphans']),
+  owner: z
+    .object({
+      title: z.string().optional(),
+      uid: z.uuid().optional()
+    })
+    .optional(),
+  page: zCccStagingRow.optional(),
+  shared_file_uids: z.array(z.uuid()).optional()
+})
+
+/**
  * Staging read. Page and selection rows are sparse; detail and the legacy read return full content.
  */
 export const zCccStagingReview = z.object({
+  counts: z
+    .object({
+      mine: z.int(),
+      pages: z.int()
+    })
+    .optional(),
+  groups: z.array(zCccStagingGroup).max(5000).optional(),
   items: z.array(zCccStagingRow).max(5000).optional(),
-  representation: z.enum(['page', 'selection', 'detail']).optional(),
+  pending: z
+    .object({
+      count: z.int(),
+      selection_digest: z.string()
+    })
+    .optional(),
+  representation: z
+    .enum(['page', 'selection', 'detail', 'groups', 'groups_selection'])
+    .optional(),
   selection_digest: z.string().optional(),
   state: zCccCatalogState.optional(),
-  unresolved_count: z.int().optional()
+  unresolved_count: z.int().optional(),
+  who: z.enum(['everyone', 'mine']).optional()
 })
 
 /**
@@ -10326,8 +10358,16 @@ export const zPublishCccDraftResponse = zCccjson
 
 export const zGetCccStagingQuery = z.object({
   representation: z
-    .enum(['page', 'selection', 'detail', 'publication'])
+    .enum([
+      'page',
+      'selection',
+      'detail',
+      'publication',
+      'groups',
+      'groups_selection'
+    ])
     .optional(),
+  who: z.enum(['everyone', 'mine']).optional(),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().max(2048).optional(),
   sort: z.enum(['name', 'latest']).optional().default('name'),
