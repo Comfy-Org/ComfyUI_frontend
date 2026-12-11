@@ -34,7 +34,6 @@ import type {
   IComboWidget
 } from '@comfyorg/graph-model/widgets'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { applyModelWidgetValue } from '@/platform/workflowErrors/missingModel/applyModelWidgetValue'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   collectAllNodes,
@@ -391,6 +390,12 @@ function scanAssetWidget(
   return candidate
 }
 
+function rewriteModelValue(target: ModelWidgetScanTarget, value: string) {
+  target.valueWidget.value = value
+  target.valueNode.graph?.incrementVersion()
+  target.valueNode.graph?.setDirtyCanvas(true, true)
+}
+
 function scanComboWidget(
   target: ModelWidgetScanTarget & { definitionWidget: IComboWidget },
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
@@ -432,18 +437,14 @@ function scanComboWidget(
     switch (resolution.status) {
       case 'listed':
         if (resolution.option === value) return { isMissing: false }
-        target.valueWidget.value = resolution.option
+        rewriteModelValue(target, resolution.option)
         return {
           isMissing: false,
           name: resolution.option,
           rewrittenFrom: value
         }
       case 'replaced':
-        applyModelWidgetValue(
-          target.valueNode,
-          target.valueWidget,
-          resolution.option
-        )
+        rewriteModelValue(target, resolution.option)
         return {
           isMissing: false,
           name: resolution.option,

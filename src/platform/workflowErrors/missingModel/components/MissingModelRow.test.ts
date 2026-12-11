@@ -490,15 +490,9 @@ describe('MissingModelRow', () => {
       expect(firstWidget.value).toBe('server-name.safetensors')
       expect(secondWidget.value).toBe('server-name.safetensors')
     })
-    expect(firstWidget.callback).toHaveBeenCalledWith(
-      'server-name.safetensors',
-      undefined,
-      expect.objectContaining({ widgets: [firstWidget] })
-    )
+    expect(firstWidget.callback).toHaveBeenCalledWith('server-name.safetensors')
     expect(secondWidget.callback).toHaveBeenCalledWith(
-      'server-name.safetensors',
-      undefined,
-      expect.objectContaining({ widgets: [secondWidget] })
+      'server-name.safetensors'
     )
     expect(firstSetDirtyCanvas).toHaveBeenCalledWith(true, true)
     expect(secondSetDirtyCanvas).toHaveBeenCalledWith(true, true)
