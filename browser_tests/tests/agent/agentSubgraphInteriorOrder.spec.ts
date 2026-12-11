@@ -1,11 +1,3 @@
-/**
- * An Agent edit to a subgraph interior lands on the matching visible node even
- * when the canvas holds the interiors in a different order than the Agent
- * document does.
- *
- * Linear: https://linear.app/comfyorg/issue/PM-2809
- * Sentry: https://comfy-org.sentry.io/issues/7893133566/
- */
 import { expect, mergeTests } from '@playwright/test'
 
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -28,6 +20,7 @@ import {
   agentSubgraphReorderedInteriorFrames
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 
@@ -67,23 +60,16 @@ test.describe(
         await loadSeedIntoActiveTab(page, subgraphWorkflow)
       })
 
-      const outboundFrames: string[] = []
-
       const socket = await test.step('send an Agent turn', async () => {
         const agentPanel = new AgentPanel(page)
         await agentPanel.open()
         const opened = await getAgentSocket()
-        opened.onMessage((message) => outboundFrames.push(String(message)))
-        await agentPanel.sendMessage('Raise the sampler steps')
-        await expect
-          .poll(() => outboundFrames, { timeout: 15_000 })
-          .toContainEqual(
-            expect.stringMatching(
-              new RegExp(
-                `doc_subscribe.*${AGENT_SUBGRAPH_WORKFLOW_ID}|${AGENT_SUBGRAPH_WORKFLOW_ID}.*doc_subscribe`
-              )
-            )
-          )
+        await subscribeAgentWorkflow({
+          agentPanel,
+          socket: opened,
+          workflowId: AGENT_SUBGRAPH_WORKFLOW_ID,
+          prompt: 'Raise the sampler steps'
+        })
         return opened
       })
 

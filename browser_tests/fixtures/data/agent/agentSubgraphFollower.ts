@@ -301,11 +301,6 @@ export function agentSubgraphInteriorFrames(): {
   return { initial, stepsEdit, textEdit }
 }
 
-/**
- * PM-2809: the Agent document lists the definition's interiors in the reverse
- * of the order the canvas holds them, so a positional pairing lands an edit on
- * the wrong interior node.
- */
 export function agentSubgraphReorderedInteriorFrames(): {
   initial: HostFrame[]
   stepsEdit: HostFrame
