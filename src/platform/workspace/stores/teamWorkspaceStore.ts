@@ -624,29 +624,23 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const generation = identityGeneration.value
     const workspaceAuthStore = useWorkspaceAuthStore()
 
-    mutableWorkspaceTransitionGeneration.value++
+    const transition = ++mutableWorkspaceTransitionGeneration.value
     isSwitching.value = true
 
     try {
-      // Verify workspace exists in our list (user has access)
-      const workspace = workspaces.value.find((w) => w.id === workspaceId)
+      let workspace = workspaces.value.find((w) => w.id === workspaceId)
       if (!workspace) {
-        // Workspace not in list - try refetching in case it was added
         await refreshWorkspaces()
-        if (isStaleIdentity(generation)) return
-        const refreshedWorkspace = workspaces.value.find(
-          (w) => w.id === workspaceId
-        )
-        if (!refreshedWorkspace) {
-          throw new Error('Workspace not found or access denied')
-        }
+        workspace = workspaces.value.find((w) => w.id === workspaceId)
       }
 
       if (isStaleIdentity(generation)) return
       if (isCurrent?.() === false) {
-        isSwitching.value = false
+        if (transition === mutableWorkspaceTransitionGeneration.value)
+          isSwitching.value = false
         return false
       }
+      if (!workspace) throw new Error('Workspace not found or access denied')
 
       if (!isCloud) {
         const switched = isDesktopHostSignedIn()
@@ -675,9 +669,9 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       window.location.reload()
       // Code after this won't run (page reloads)
     } catch (e) {
-      if (!isStaleIdentity(generation)) {
+      if (transition === mutableWorkspaceTransitionGeneration.value)
         isSwitching.value = false
-      }
+      if (isCurrent?.() === false) return false
       throw e
     }
   }

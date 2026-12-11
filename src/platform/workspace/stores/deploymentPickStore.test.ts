@@ -1205,6 +1205,39 @@ describe('useDeploymentPickStore', () => {
       expect(reload).not.toHaveBeenCalled()
     })
 
+    it('releases a superseded deployment switch when reconciliation stalls', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const selected = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockReturnValueOnce(refreshed.promise)
+      mockWorkspaceApi.pickDeployment.mockReturnValueOnce(selected.promise)
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+      const settled = vi.fn()
+
+      const linked = store.pickFromLink('dep-1', { isCurrent: () => isCurrent })
+      void linked.then(settled)
+      await vi.advanceTimersByTimeAsync(0)
+      isCurrent = false
+      selected.resolve()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS - 1)
+      expect(store.isSwitching).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(store.isSwitching).toBe(false)
+      expect(settled).toHaveBeenCalledExactlyOnceWith({ kind: 'superseded' })
+
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(store.pickedDeploymentId).toBe('dep-1')
+      expect(store.changeSinceBoot).toBe('deployment')
+      expect(reload).not.toHaveBeenCalled()
+    })
+
     it('reloads when a late listing finds the linked deployment already picked', async () => {
       const listed = deferred<WorkspaceDeploymentList>()
       mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)

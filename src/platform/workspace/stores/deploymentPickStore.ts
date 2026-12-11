@@ -575,7 +575,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (workspaceStore.workspaceId !== workspaceId) return { kind: 'unchanged' }
     if (isCurrent?.() === false) {
       lastApplied = latestRequest
-      await load()
+      let timeout: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([
+        load(),
+        new Promise<void>((resolve) => {
+          timeout = setTimeout(resolve, DEPLOYMENT_LISTING_BACKSTOP_MS)
+        })
+      ]).finally(() => clearTimeout(timeout))
       if (workspaceStore.workspaceId === workspaceId)
         dispatch({ type: 'switchFailed' })
       return { kind: 'superseded' }
