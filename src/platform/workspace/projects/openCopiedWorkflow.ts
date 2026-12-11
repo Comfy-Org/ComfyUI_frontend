@@ -28,25 +28,30 @@ function findCopiedWorkflow(
   )
 }
 
+type DestinationSelection =
+  | { outcome: 'ready'; synced?: boolean }
+  | { outcome: 'stayed' | 'failed' }
+
 async function ensureDestinationSelected(
   projectId: string,
   isDestinationSelected: () => boolean
-): Promise<'ready' | 'stayed' | 'failed'> {
+): Promise<DestinationSelection> {
   if (!isDestinationSelected()) {
     try {
       const switchOutcome =
         await useProjectSwitchStore().switchToOutcome(projectId)
-      if (switchOutcome === 'failed') return 'failed'
-      if (switchOutcome === 'stayed') return 'stayed'
-      return isDestinationSelected() ? 'ready' : 'stayed'
+      if (switchOutcome !== 'switched') return { outcome: switchOutcome }
+      return { outcome: isDestinationSelected() ? 'ready' : 'stayed' }
     } catch (cause) {
-      if (isAbortError(cause)) return 'stayed'
+      if (isAbortError(cause)) return { outcome: 'stayed' }
       toastOpenError(cause)
-      return 'failed'
+      return { outcome: 'failed' }
     }
   }
-  await useWorkflowStore().syncWorkflows()
-  return isDestinationSelected() ? 'ready' : 'stayed'
+  const synced = await useWorkflowStore().syncWorkflows()
+  return isDestinationSelected()
+    ? { outcome: 'ready', synced }
+    : { outcome: 'stayed' }
 }
 
 function toastOpenError(cause: unknown): void {
@@ -60,7 +65,8 @@ function toastOpenError(cause: unknown): void {
 async function locateCopiedWorkflow(
   copied: WorkflowResponse,
   isDefaultProject: boolean,
-  isDestinationSelected: () => boolean
+  isDestinationSelected: () => boolean,
+  alreadySynced?: boolean
 ): Promise<
   | {
       kind: 'found'
@@ -70,6 +76,11 @@ async function locateCopiedWorkflow(
 > {
   const cached = findCopiedWorkflow(copied, isDefaultProject)
   if (cached) return { kind: 'found', workflow: cached }
+
+  if (alreadySynced !== undefined) {
+    useToast().error(t('g.unknownError'))
+    return { kind: 'missing', outcome: alreadySynced ? 'not_found' : 'failed' }
+  }
 
   const synced = await useWorkflowStore().syncWorkflows()
   if (!isDestinationSelected()) return { kind: 'missing', outcome: 'stayed' }
@@ -102,19 +113,20 @@ export async function openCopiedWorkflow(
     projectsStore.available && currentProjectId() === expectedProjectId
 
   try {
-    const selectOutcome = await ensureDestinationSelected(
+    const selection = await ensureDestinationSelected(
       projectId,
       isDestinationSelected
     )
-    if (selectOutcome !== 'ready') {
-      trackCopyOpened(selectOutcome)
+    if (selection.outcome !== 'ready') {
+      trackCopyOpened(selection.outcome)
       return false
     }
 
     const located = await locateCopiedWorkflow(
       copied,
       destination.is_default,
-      isDestinationSelected
+      isDestinationSelected,
+      selection.synced
     )
     if (located.kind === 'missing') {
       trackCopyOpened(located.outcome)

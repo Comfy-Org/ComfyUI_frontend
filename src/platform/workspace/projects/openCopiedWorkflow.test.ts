@@ -390,6 +390,26 @@ describe('openCopiedWorkflow', () => {
     })
   })
 
+  it('syncs only once and tracks failed when the already-selected destination list returns 403', async () => {
+    await loadProjects()
+    useProjectsStore().select('proj-studio')
+    const syncSpy = vi.spyOn(useWorkflowStore(), 'syncWorkflows')
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValue(
+      new WorkspaceApiError('Forbidden', 403, 'permission_denied')
+    )
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(false)
+    expect(syncSpy).toHaveBeenCalledOnce()
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:copy_opened',
+      properties: { outcome: 'failed' }
+    })
+  })
+
   it('opens the copy when it appears after openCopiedWorkflow syncs the destination list', async () => {
     await loadProjects()
     mockSwitchToSelectsProject()
