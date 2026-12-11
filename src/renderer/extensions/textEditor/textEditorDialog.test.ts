@@ -22,6 +22,8 @@ import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
 import type { WidgetAugmentation } from '@/platform/extensions/widgetAugmentation'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyExtension } from '@/types/comfy'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -861,10 +863,19 @@ describe('showTextEditor', () => {
     expect(editor).toHaveValue('blue sky')
   })
 
-  it('applies a text action through live editing and locks it when read-only', async () => {
+  it('applies a text action for its widget through live editing and locks it when read-only', async () => {
     const user = userEvent.setup()
     const source = ref('blue_eyes, soft_focus')
     const readOnly = ref(false)
+    const transform = vi.fn((value: string) => value.replaceAll('_', ' '))
+    const widget = {
+      nodeType: 'TestNode',
+      widgetName: 'prompt',
+      nodeLocator: createNodeLocatorId(
+        'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        toNodeId(5)
+      )
+    }
     useExtensionStore().registerExtension({
       name: 'test.action',
       widgetAugmentations: [
@@ -873,7 +884,7 @@ describe('showTextEditor', () => {
           kind: 'text-action',
           target: { nodeType: 'TestNode', widgetName: 'prompt' },
           label: 'Normalize tags',
-          transform: (value) => value.replaceAll('_', ' ')
+          transform
         }
       ]
     })
@@ -882,12 +893,15 @@ describe('showTextEditor', () => {
       readText: () => source.value,
       readOnly: () => readOnly.value,
       onEdit: (value) => (source.value = value),
-      augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' }
+      augmentationTarget: widget
     })
     const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
     stubNativeInsertText(editor)
     await user.click(screen.getByRole('button', { name: 'Normalize tags' }))
 
+    expect(transform).toHaveBeenCalledExactlyOnceWith('blue_eyes, soft_focus', {
+      widget
+    })
     expect(source.value).toBe('blue eyes, soft focus')
     expect(editor).toHaveValue('blue eyes, soft focus')
     expect(editor).toHaveFocus()

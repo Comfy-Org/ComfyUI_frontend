@@ -24,7 +24,7 @@ import type { TextareaHTMLAttributes } from 'vue'
 import { nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
-import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugmentation'
+import type { AugmentedWidget } from '@/platform/extensions/widgetAugmentation'
 import TextareaAugmentations from '@/renderer/extensions/textEditor/components/TextareaAugmentations.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -41,7 +41,7 @@ const {
   label: string
   readOnly: () => boolean
   onEdit: (text: string) => void
-  augmentationTarget?: WidgetAugmentationTarget
+  augmentationTarget?: AugmentedWidget
   attributes?: () => TextareaHTMLAttributes
 }>()
 

@@ -3,15 +3,15 @@ import { computed, shallowRef } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type {
-  WidgetAugmentation,
-  WidgetAugmentationTarget
+  AugmentedWidget,
+  WidgetAugmentation
 } from '@/platform/extensions/widgetAugmentation'
 
 const reportedSelectors = new WeakSet<WidgetAugmentation>()
 
 function matches(
   augmentation: WidgetAugmentation,
-  widget: WidgetAugmentationTarget
+  widget: AugmentedWidget
 ): boolean {
   const { target } = augmentation
   if (typeof target !== 'function')
@@ -41,16 +41,21 @@ interface Contribution {
 }
 
 export function useWidgetAugmentations(
-  target: () => WidgetAugmentationTarget | undefined
+  target: () => AugmentedWidget | undefined
 ) {
   const extensions = useExtensionStore()
   const failed = shallowRef(new Set<WidgetAugmentation>())
   const nodeType = computed(() => target()?.nodeType)
   const widgetName = computed(() => target()?.widgetName)
-  const widget = computed(() =>
+  const nodeLocator = computed(() => target()?.nodeLocator)
+  const widget = computed<AugmentedWidget | undefined>(() =>
     nodeType.value === undefined || widgetName.value === undefined
       ? undefined
-      : { nodeType: nodeType.value, widgetName: widgetName.value }
+      : {
+          nodeType: nodeType.value,
+          widgetName: widgetName.value,
+          nodeLocator: nodeLocator.value
+        }
   )
   const registrations = computed(() => {
     const current = widget.value

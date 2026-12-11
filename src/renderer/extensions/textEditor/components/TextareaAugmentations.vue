@@ -42,7 +42,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWidgetAugmentations } from '@/platform/extensions/useWidgetAugmentations'
-import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugmentation'
+import type { AugmentedWidget } from '@/platform/extensions/widgetAugmentation'
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
 import { textCompletions } from '@/renderer/extensions/textEditor/textCompletion'
 import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
@@ -58,7 +58,7 @@ const {
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
-  target?: WidgetAugmentationTarget
+  target?: AugmentedWidget
   value: string
   teleported?: boolean
 }>()
@@ -96,9 +96,14 @@ const actions = computed(() =>
 
 function apply(action: (typeof actions.value)[number]) {
   const previous = edit.snapshot()
-  if (!previous) return
+  const widgetTarget = widget.value
+  if (!previous || !widgetTarget) return
   const text = evaluate(action, () =>
-    requireText(action.augmentation.transform(previous.value))
+    requireText(
+      action.augmentation.transform(previous.value, {
+        widget: { ...widgetTarget }
+      })
+    )
   )
   if (text === undefined || text === previous.value) return
   const result = edit.replace(

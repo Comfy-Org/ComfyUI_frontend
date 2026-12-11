@@ -1,7 +1,7 @@
 import type {
+  AugmentedWidget,
   TextSuggestion,
-  WidgetAugmentation,
-  WidgetAugmentationTarget
+  WidgetAugmentation
 } from '@/platform/extensions/widgetAugmentation'
 
 type TextCompletion = Extract<WidgetAugmentation, { kind: 'text-completion' }>
@@ -40,7 +40,7 @@ export function textCompletions(
     text,
     caret,
     widget
-  }: { text: string; caret: number; widget: WidgetAugmentationTarget }
+  }: { text: string; caret: number; widget: AugmentedWidget }
 ): TextareaCompletion[] {
   const { delimiters = ',;\n', minQueryLength = 2 } = completion
   const query = completionQuery(text.slice(0, caret), delimiters)

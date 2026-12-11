@@ -42,6 +42,7 @@ import {
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { generateUUID, getPathDetails } from '@/utils/formatUtil'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { syncEntities } from '@/utils/syncUtil'
 import { isAbortError, isSubgraph } from '@/utils/typeGuardUtil'
 import {
@@ -765,6 +766,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     parseNodeLocatorId(locatorId)?.localNodeId ?? null
 
   /**
+   * Find the node a NodeLocatorId names, in the root graph or any subgraph
+   * @param locatorId The NodeLocatorId
+   * @returns The node, or null if no node has that locator
+   */
+  const nodeLocatorIdToNode = (locatorId: NodeLocatorId): LGraphNode | null =>
+    getNodeByLocatorId(useApp().rootGraph, locatorId)
+
+  /**
    * Convert a NodeLocatorId to an execution ID for a specific context
    * @param locatorId The NodeLocatorId
    * @param targetSubgraph The subgraph context (defaults to active subgraph)
@@ -877,6 +886,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     nodeIdToNodeLocatorId,
     nodeToNodeLocatorId,
     nodeLocatorIdToNodeId,
+    nodeLocatorIdToNode,
     nodeLocatorIdToNodeExecutionId
   }
 }) satisfies () => WorkflowStore

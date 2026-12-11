@@ -2056,6 +2056,34 @@ describe('useWorkflowStore', () => {
         ).toBe('insert:op:root:node:3:7')
       })
     })
+
+    describe('nodeLocatorIdToNode', () => {
+      it('finds the node a locator names in the root graph or a subgraph', () => {
+        const rootGraph = comfyApp.rootGraph
+        const host = rootGraph.getNodeById(toNodeId(123))
+        const { subgraph } = comfyApp.canvas
+        if (!host || !subgraph) throw new Error('fixture graph is incomplete')
+        rootGraph.subgraphs.set(subgraph.id, subgraph)
+        const inner = new LGraphNode('Inner')
+        subgraph.add(inner)
+
+        expect(store.nodeLocatorIdToNode(store.nodeToNodeLocatorId(host))).toBe(
+          host
+        )
+        expect(
+          store.nodeLocatorIdToNode(store.nodeToNodeLocatorId(inner))
+        ).toBe(inner)
+      })
+
+      it('returns null once the node is gone', () => {
+        const host = comfyApp.rootGraph.getNodeById(toNodeId(123))
+        if (!host) throw new Error('fixture graph is incomplete')
+        const locatorId = store.nodeToNodeLocatorId(host)
+        comfyApp.rootGraph.remove(host)
+
+        expect(store.nodeLocatorIdToNode(locatorId)).toBeNull()
+      })
+    })
   })
 
   describe('Tab Activation History', () => {

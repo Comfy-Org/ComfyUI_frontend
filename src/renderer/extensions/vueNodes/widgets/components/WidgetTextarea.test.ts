@@ -439,6 +439,41 @@ describe('WidgetTextarea autocomplete', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(textarea).toHaveAttribute('readonly')
   })
+
+  it('tells a text action which node its widget is on', async () => {
+    const user = userEvent.setup()
+    const transform = vi.fn((value: string) => value)
+    useExtensionStore().registerExtension({
+      name: 'test.VueWidgetAction',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: { nodeType: 'TestNode', widgetName: 'test_textarea' },
+          label: 'Speak text',
+          transform
+        }
+      ]
+    })
+    render(WidgetTextarea, {
+      props: {
+        widgetId: createTextareaWidget('a fox'),
+        modelValue: 'a fox',
+        nodeType: 'TestNode'
+      },
+      global: { plugins: [i18n] }
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Speak text' }))
+
+    expect(transform).toHaveBeenCalledExactlyOnceWith('a fox', {
+      widget: {
+        nodeType: 'TestNode',
+        widgetName: 'test_textarea',
+        nodeLocator: '1'
+      }
+    })
+  })
 })
 
 describe('WidgetTextarea expand to editor', () => {

@@ -2,7 +2,7 @@ import { useEventListener } from '@vueuse/core'
 import type { TextareaHTMLAttributes } from 'vue'
 
 import { t } from '@/i18n'
-import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugmentation'
+import type { AugmentedWidget } from '@/platform/extensions/widgetAugmentation'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   PromptEditorClosedMetadata,
@@ -26,7 +26,7 @@ interface TextEditorOptions {
   readText: () => string
   widgetLabel: string
   nodeTitle?: string
-  augmentationTarget?: WidgetAugmentationTarget
+  augmentationTarget?: AugmentedWidget
   readOnly: () => boolean
   trigger?: PromptEditorOpenedMetadata['trigger']
   maximized?: boolean

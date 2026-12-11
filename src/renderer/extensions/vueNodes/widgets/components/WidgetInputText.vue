@@ -79,6 +79,7 @@ import PathCompletionDialog from '@/renderer/extensions/PathCompletionDialog.vue
 import {
   widgetLabel,
   widgetName,
+  widgetNodeLocatorId,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -121,7 +122,13 @@ const isReadOnly = computed(() =>
 )
 
 const { widget: pathTarget, contributions } = useWidgetAugmentations(() => {
-  return nodeType ? { nodeType, widgetName: widgetName(widgetId) } : undefined
+  return nodeType
+    ? {
+        nodeType,
+        widgetName: widgetName(widgetId),
+        nodeLocator: widgetNodeLocatorId(widgetId)
+      }
+    : undefined
 })
 const pathProvider = computed(() => {
   const providers = contributions.value.flatMap(({ augmentation }) =>
