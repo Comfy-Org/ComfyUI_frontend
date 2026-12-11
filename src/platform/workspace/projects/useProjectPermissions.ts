@@ -123,12 +123,47 @@ export function useProjectPermissions() {
     )
   }
 
+  function canCancelJob(job?: { can_cancel?: boolean } | null): boolean {
+    if (typeof job?.can_cancel === 'boolean') return job.can_cancel
+    if (!projectsStore.available) return true
+    if (projectsStore.selectedProject?.is_default) return canCancelQueue()
+    return false
+  }
+
+  function canDeleteJob(job?: { can_delete?: boolean } | null): boolean {
+    if (typeof job?.can_delete === 'boolean') return job.can_delete
+    if (!projectsStore.available) return true
+    if (projectsStore.selectedProject?.is_default) {
+      return can('project.queue', 'write_own')
+    }
+    return false
+  }
+
+  function canModifyAsset(asset?: { can_modify?: boolean } | null): boolean {
+    if (typeof asset?.can_modify === 'boolean') return asset.can_modify
+    if (!projectsStore.available) return true
+    return pendingServerFact('BE-28887', can('project.assets', 'write_own'))
+  }
+
+  function canEditAssetMetadata(
+    asset?: { is_immutable?: boolean; can_modify?: boolean } | null
+  ): boolean {
+    if (asset?.is_immutable === true) return false
+    if (typeof asset?.can_modify === 'boolean') return asset.can_modify
+    if (asset?.is_immutable !== false) return false
+    return canModifyAsset(asset)
+  }
+
   return {
     permissions,
     can,
     canIn,
     canWriteWorkflow,
     canDuplicateWorkflow,
-    canCancelQueue
+    canCancelQueue,
+    canCancelJob,
+    canDeleteJob,
+    canModifyAsset,
+    canEditAssetMetadata
   }
 }

@@ -107,6 +107,7 @@ import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { trackManageProjectClicked } from '@/platform/workspace/projects/projectsTelemetry'
 import {
   platformLink,
   platformLinkWindowFeatures
@@ -150,6 +151,7 @@ const noMatchQuery = computed(() =>
 )
 
 function openManageProject(projectId: string) {
+  trackManageProjectClicked()
   window.open(
     platformLink(`/profile/projects/${encodeURIComponent(projectId)}`),
     '_blank',

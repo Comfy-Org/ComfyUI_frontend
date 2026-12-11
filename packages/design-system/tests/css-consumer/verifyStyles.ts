@@ -8,7 +8,13 @@ import { build } from 'vite'
 const require = createRequire(
   import.meta.resolve('@comfyorg/design-system/css/style.css')
 )
-for (const peer of ['vue', 'reka-ui', '@vueuse/core', '@vueuse/integrations']) {
+for (const peer of [
+  'vue',
+  'reka-ui',
+  '@vueuse/core',
+  '@vueuse/integrations',
+  '@tanstack/vue-virtual'
+]) {
   assert.throws(() => require.resolve(peer), { code: 'MODULE_NOT_FOUND' })
 }
 

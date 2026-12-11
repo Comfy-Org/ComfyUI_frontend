@@ -456,6 +456,29 @@ export type WorkflowExecutionFailureReason =
   | 'execution_failed'
   | 'execution_interrupted'
 
+export type RunImageOutputOutcome =
+  | 'visible'
+  | 'freshness_unknown'
+  | 'cache_only'
+  | 'submission_failed'
+  | 'execution_failed'
+  | 'cancelled'
+  | 'queue_status_unknown'
+  | 'timed_out'
+
+export type RunImageOutputMetadata = {
+  workspace_target?: 'workspace_web'
+  product_version?: string
+  surface: 'vue_graph'
+  output_kind: 'persisted_image'
+  execution_mode: 'cloud' | 'local'
+  started_at_unix_ms: number
+  duration_ms: number
+} & (
+  | { phase: 'started' }
+  | { phase: 'resolved'; outcome: RunImageOutputOutcome }
+)
+
 interface ExecutionOutcomeBaseMetadata extends WorkflowExecutionIntent {
   startTime: number
   submissionAcceptedAt?: number
@@ -974,6 +997,100 @@ export type CustomDeploymentTelemetryEvent =
         readonly release_id: string
         readonly build_id: string
         readonly version: number
+      }
+    }
+
+export type ProjectCountBucket = '0' | '1' | '2-5' | '6-20' | '21+'
+
+export type ProjectSwitchOutcome = 'switched' | 'stayed' | 'failed'
+
+export type ProjectUnsavedDialogChoice =
+  | 'save_and_switch'
+  | 'switch_without_saving'
+  | 'stay'
+
+export type ProjectMutationOutcome = 'succeeded' | 'failed'
+
+export type ProjectCopyOpenOutcome =
+  | 'opened'
+  | 'stayed'
+  | 'not_found'
+  | 'failed'
+
+export type ProjectActionRefusedCode =
+  | 'permission_denied'
+  | 'project_frozen'
+  | 'deployment_not_permitted'
+
+export type ProjectActionRefusedSurface =
+  | 'project_form'
+  | 'workflows'
+  | 'workflow_copy'
+  | 'deployments'
+
+export type ProjectsTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_SWITCHER_OPENED
+      readonly properties: {
+        readonly project_count_bucket: ProjectCountBucket
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_SWITCHED
+      readonly properties: {
+        readonly to_default: boolean
+        readonly from_default: boolean
+        readonly had_unsaved: boolean
+        readonly outcome: ProjectSwitchOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_UNSAVED_DIALOG_RESOLVED
+      readonly properties: {
+        readonly choice: ProjectUnsavedDialogChoice
+        readonly unsaved_count_bucket: ProjectCountBucket
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_CREATED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly name_left_default: boolean
+        readonly member_count_bucket: ProjectCountBucket
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_MANAGE_PROJECT_CLICKED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_WORKFLOW_COPIED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly destination_is_default: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_COPY_OPENED
+      readonly properties: {
+        readonly outcome: ProjectCopyOpenOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_WORKFLOW_DELETED
+      readonly properties: {
+        readonly restorable: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_OWNER_NOTICE_VIEWED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_ACTION_REFUSED
+      readonly properties: {
+        readonly code: ProjectActionRefusedCode
+        readonly surface: ProjectActionRefusedSurface
       }
     }
 
@@ -2087,6 +2204,31 @@ export interface ResubscribeClickMetadata {
   payment_intent_source?: PaymentIntentSource
 }
 
+/** Where a paused or past-due subscription offers the owner a way to pay. */
+export type PaymentRecoverySurface =
+  | 'paused_dialog'
+  | 'status_banner'
+  | 'billing_tab_banner'
+  | 'credit_banner'
+  | 'pricing_notice'
+  | 'credits_flyout'
+  | 'workspace_popover'
+  | 'credits_tile'
+
+export interface PaymentRecoveryShownMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  /** The served `can_manage_billing` fact when the surface was shown. */
+  can_manage_billing: boolean
+  renewal_invoice_available: boolean | null
+}
+
+export interface PaymentRecoveryClickedMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  action: 'update_payment'
+}
+
 export interface BeginCheckoutMetadata
   extends Record<string, unknown>, CheckoutAttributionMetadata {
   user_id: string
@@ -2217,6 +2359,8 @@ export interface TelemetryProvider {
     metadata?: SubscriptionCancellationMetadata
   ): void
   trackResubscribeClicked?(metadata: ResubscribeClickMetadata): void
+  trackPaymentRecoveryShown?(metadata: PaymentRecoveryShownMetadata): void
+  trackPaymentRecoveryClicked?(metadata: PaymentRecoveryClickedMetadata): void
   trackAddApiCreditButtonClicked?(metadata?: AddCreditsClickMetadata): void
   trackApiCreditTopupButtonPurchaseClicked?(amount: number): void
   trackApiCreditTopupSucceeded?(): void
@@ -2310,6 +2454,7 @@ export interface TelemetryProvider {
   // Workflow execution events
   trackWorkflowExecution?(): void
   trackExecutionOutcome?(metadata: ExecutionOutcomeMetadata): void
+  trackRunImageOutput?(metadata: RunImageOutputMetadata): void
   trackExecutionError?(metadata: ExecutionErrorMetadata): void
   trackExecutionSuccess?(metadata: ExecutionSuccessMetadata): void
   trackSharedWorkflowRun?(metadata: SharedWorkflowRunMetadata): void
@@ -2325,6 +2470,8 @@ export interface TelemetryProvider {
   trackLocalMcpEvent?(event: LocalMcpTelemetryEvent): void
 
   trackCustomDeploymentEvent?(event: CustomDeploymentTelemetryEvent): void
+
+  trackProjectsEvent?(event: ProjectsTelemetryEvent): void
 
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
@@ -2461,6 +2608,8 @@ export const TelemetryEvents = {
   SSO_SIGN_IN_COMPLETED: SSO_TELEMETRY_EVENT.signInCompleted,
   SSO_WORKSPACE_LANDED: SSO_TELEMETRY_EVENT.workspaceLanded,
   IMAGE_LOAD_FAILED: 'app:image_load_failed',
+  WORKFLOW_RUN_IMAGE_OUTPUT_STARTED: 'app:workflow_run_image_output_started',
+  WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED: 'app:workflow_run_image_output_resolved',
   AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
@@ -2488,6 +2637,9 @@ export const TelemetryEvents = {
 
   AGENT_PAYWALL_SHOWN: 'app:agent_paywall_shown',
   AGENT_PAYWALL_CTA_CLICKED: 'app:agent_paywall_cta_clicked',
+
+  PAYMENT_RECOVERY_SHOWN: 'billing:payment_recovery_shown',
+  PAYMENT_RECOVERY_CLICKED: 'billing:payment_recovery_clicked',
 
   // Canonical Billing Lifecycle
   ...BILLING_TELEMETRY_EVENTS,
@@ -2663,6 +2815,17 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
   CUSTOM_DEPLOYMENT_BUILD_FAILED: 'platform:editor_build_failed',
 
+  PROJECTS_SWITCHER_OPENED: 'projects:switcher_opened',
+  PROJECTS_PROJECT_SWITCHED: 'projects:project_switched',
+  PROJECTS_UNSAVED_DIALOG_RESOLVED: 'projects:unsaved_dialog_resolved',
+  PROJECTS_PROJECT_CREATED: 'projects:project_created',
+  PROJECTS_MANAGE_PROJECT_CLICKED: 'projects:manage_project_clicked',
+  PROJECTS_WORKFLOW_COPIED: 'projects:workflow_copied',
+  PROJECTS_COPY_OPENED: 'projects:copy_opened',
+  PROJECTS_WORKFLOW_DELETED: 'projects:workflow_deleted',
+  PROJECTS_OWNER_NOTICE_VIEWED: 'projects:owner_notice_viewed',
+  PROJECTS_ACTION_REFUSED: 'projects:action_refused',
+
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const
 
@@ -2751,6 +2914,7 @@ export type TelemetryEventProperties =
   | RunOnCloudTelemetryEvent['properties']
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
+  | Exclude<ProjectsTelemetryEvent['properties'], undefined>
   | WidgetFavoriteToggledMetadata
   | PromptEditorExposureMetadata
   | PromptEditorOpenedMetadata
@@ -2774,6 +2938,8 @@ export type TelemetryEventProperties =
   | SubscriptionSuccessMetadata
   | WorkspaceInviteFailedMetadata
   | BillingTelemetryEvent
+  | PaymentRecoveryShownMetadata
+  | PaymentRecoveryClickedMetadata
   | CheckoutJourneyTelemetryEventPayload
   | AgentPaywallShownMetadata
   | AgentPaywallCtaMetadata

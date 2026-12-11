@@ -192,6 +192,10 @@ export const TestIds = {
     imageGrid: 'image-grid',
     progressFill: 'node-progress-fill'
   },
+  selectionResize: {
+    handle: 'selection-resize-handle',
+    mark: 'selection-resize-handle-mark'
+  },
   selectionToolbox: {
     root: 'selection-toolbox',
     colorPickerCurrentColor: 'color-picker-current-color',

@@ -164,6 +164,14 @@
     "resizeFromTopRight": "Resize from top-right corner",
     "resizeFromBottomLeft": "Resize from bottom-left corner",
     "resizeFromTopLeft": "Resize from top-left corner",
+    "resizeSelectionFromTop": "Resize selection from top",
+    "resizeSelectionFromRight": "Resize selection from right",
+    "resizeSelectionFromBottom": "Resize selection from bottom",
+    "resizeSelectionFromLeft": "Resize selection from left",
+    "resizeSelectionFromTopLeft": "Resize selection from top-left corner",
+    "resizeSelectionFromTopRight": "Resize selection from top-right corner",
+    "resizeSelectionFromBottomRight": "Resize selection from bottom-right corner",
+    "resizeSelectionFromBottomLeft": "Resize selection from bottom-left corner",
     "resizePreviewHeight": "Resize preview height",
     "resizeNumberedPreviewHeight": "Resize preview {index} height",
     "resizeWidgetHeight": "Resize {name} height",
@@ -767,6 +775,7 @@
     "Copy (Clipspace)": "Copy (Clipspace)",
     "Paste (Clipspace)": "Paste (Clipspace)",
     "Add Node": "Add Node",
+    "Advanced Node Search": "Advanced Node Search",
     "Hide Link": "Hide Link",
     "Hide Links": "Hide Links",
     "Show Link": "Show Link",
@@ -3750,6 +3759,12 @@
       "body": "Finish paying to start your plan.",
       "contactSupport": "Contact support",
       "finishPayment": "Finish payment",
+      "completeVerification": "Complete verification",
+      "cancelPayment": "Cancel payment",
+      "cancelingPayment": "Canceling payment…",
+      "waitingForCancellation": "Wait for this payment to finish canceling before trying again.",
+      "paymentDeclined": "Choose a different method to start your plan.",
+      "tryAnotherPaymentMethod": "Try another payment method",
       "unavailable": "We couldn't open the payment page. Try again, or contact support."
     },
     "everythingInPlus": "Everything in {plan}, plus:",
@@ -5915,6 +5930,8 @@
     "replaceWarning": "This will permanently modify the workflow. Save a copy first if unsure.",
     "willBeReplacedBy": "This node will be replaced by:",
     "replaceNode": "Replace Node",
+    "replaceWithCoreEquivalent": "Replace with Core Equivalent",
+    "replaceSelectedWithCoreEquivalents": "Replace Eligible Selection with Core Nodes",
     "replaceAll": "Replace All",
     "unknownNode": "Unknown",
     "replaceAllWarning": "Replaces all available nodes in this group.",
@@ -7789,5 +7806,14 @@
       "findAndDownload": "Ask agent to find and download it",
       "findSimilar": "Ask agent to find a similar model"
     }
+  },
+  "signedOutPreview": {
+    "dialogTitle": "Sign up to continue",
+    "heading": "Run this workflow on Comfy Cloud",
+    "body": "Make a free account to run this workflow, upload your own files, download results and share. You come back to this same workflow after you sign up.",
+    "keepExploring": "Keep exploring",
+    "signUp": "Sign up",
+    "bannerText": "You're exploring Comfy Cloud without an account",
+    "bannerAction": "Sign in to run"
   }
 }

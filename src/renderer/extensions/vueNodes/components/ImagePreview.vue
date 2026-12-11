@@ -306,6 +306,8 @@ import {
   imageGridColumns
 } from './imagePreviewLayout'
 
+import { useVisibleRunImage } from './useVisibleRunImage'
+
 const PRELOAD_MIN_SCALE = 1
 
 interface ImagePreviewProps {
@@ -322,6 +324,7 @@ const { t } = useI18n()
 const maskEditor = useMaskEditor()
 const nodeOutputStore = useNodeOutputStore()
 const imagePreviewStore = useImagePreviewStore()
+const observeRunImage = useVisibleRunImage()
 const {
   getDisplayImage,
   peekDisplayImage,
@@ -562,6 +565,15 @@ onBeforeUnmount(() => {
 function handleImageLoad(event: Event) {
   if (!event.target || !(event.target instanceof HTMLImageElement)) return
   const img = event.target
+  const index = currentIndex.value
+  const image = items[index]
+  if (img.getAttribute('src') === mainImageSrc.value) {
+    void observeRunImage(img, image, () =>
+      viewMode.value === 'gallery' && currentIndex.value === index
+        ? items[index]
+        : undefined
+    )
+  }
   if (img.getAttribute('src') === currentImageUrl.value)
     loadedOriginal.value = currentImageKey.value
   stopDelayedLoader()
@@ -582,8 +594,16 @@ function handleImageLoad(event: Event) {
 }
 
 function updateAspectRatio(event: Event, index: number) {
-  if (!(event.target instanceof HTMLImageElement) || index !== 0) return
-  const { naturalWidth, naturalHeight } = event.target
+  const img = event.target
+  if (!(img instanceof HTMLImageElement)) return
+  const image = items[index]
+  if (img.getAttribute('src') === gridUrls.value[index]) {
+    void observeRunImage(img, image, () =>
+      viewMode.value === 'grid' ? items[index] : undefined
+    )
+  }
+  if (index !== 0) return
+  const { naturalWidth, naturalHeight } = img
   if (naturalWidth && naturalHeight) {
     imageAspectRatio.value = naturalWidth / naturalHeight
   }
