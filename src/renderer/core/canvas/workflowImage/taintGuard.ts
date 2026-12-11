@@ -58,9 +58,9 @@ export function guardAgainstTaint(ctx: CanvasRenderingContext2D): TaintGuard {
     isSafe(source, (probe) => probe.drawImage(source, 0, 0, 1, 1))
 
   const drawImage = ctx.drawImage
-  ctx.drawImage = ((...args: [CanvasImageSource, ...number[]]) => {
+  ctx.drawImage = (...args: [CanvasImageSource, ...number[]]) => {
     if (sourceIsSafe(args[0])) Reflect.apply(drawImage, ctx, args)
-  })
+  }
 
   const createPattern = ctx.createPattern.bind(ctx)
   ctx.createPattern = (source, repetition) =>
