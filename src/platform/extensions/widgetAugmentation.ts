@@ -1,11 +1,22 @@
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+
 export interface WidgetAugmentationTarget {
   nodeType: string
   widgetName: string
 }
 
+/**
+ * The widget an augmentation is asked about. `nodeLocator`, when the host
+ * knows it, finds the widget's node through
+ * `extensionManager.workflow.nodeLocatorIdToNode`.
+ */
+export interface AugmentedWidget extends WidgetAugmentationTarget {
+  nodeLocator?: NodeLocatorId
+}
+
 type WidgetAugmentationSelector =
   | WidgetAugmentationTarget
-  | ((widget: WidgetAugmentationTarget) => boolean)
+  | ((widget: AugmentedWidget) => boolean)
 
 export type TextSuggestion = {
   label: string
@@ -31,7 +42,7 @@ export type PathCompletion = {
     options: {
       signal: AbortSignal
       showAllFiles: boolean
-      widget: WidgetAugmentationTarget
+      widget: AugmentedWidget
     }
   ) => Promise<PathSuggestions>
   parent: (value: string) => string
@@ -61,7 +72,7 @@ export type WidgetAugmentation = {
        */
       suggest: (
         query: string,
-        options: { widget: WidgetAugmentationTarget; textAfter: string }
+        options: { widget: AugmentedWidget; textAfter: string }
       ) => readonly (string | TextSuggestion)[]
     }
   | {
@@ -71,7 +82,7 @@ export type WidgetAugmentation = {
   | {
       kind: 'text-action'
       label: string
-      transform: (value: string) => string
+      transform: (value: string, options: { widget: AugmentedWidget }) => string
     }
   | PathCompletion
 )

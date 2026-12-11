@@ -36,23 +36,28 @@ The live hint counts prompt tags. Enter `blue_eyes ; soft_focus`, then click
 The example declares `widgetAugmentations` through `app.registerExtension`.
 Each contribution has an extension-scoped `id`, a `target`, and a `kind`. A
 `target` is either an exact `{ nodeType, widgetName }` or a predicate that
-receives that pair and returns `true` for each widget it augments.
+receives the widget and returns `true` for each widget it augments. The widget
+is `{ nodeType, widgetName, nodeLocator }`: `nodeLocator`, when core knows it,
+finds the widget's node through `extensionManager.workflow.nodeLocatorIdToNode`,
+in the root graph or a subgraph. Every callback below that receives `widget`
+receives this same object.
 The kinds are:
 
 - `text-completion` supplies synchronous suggestions through
   `suggest(query, { widget, textAfter })`. A suggestion is a string, or a
   `{ label, insert }` pair that shows `label` and inserts `insert` in place of
-  the query; empty labels and inserts are skipped. `widget` is the
-  `{ nodeType, widgetName }` being edited and `textAfter` is the text after the
-  caret. The query is the text before the caret after the last of the optional
+  the query; empty labels and inserts are skipped. `widget` is the widget being
+  edited and `textAfter` is the text after the caret. The query is the text before the caret after the last of the optional
   `delimiters` characters (default `,;` and newline), without leading
   whitespace. Core asks for suggestions once the query reaches
   `minQueryLength` code points (default 2). Suggestions open on input; a
   provider with `openOnClick: true` is also asked when the textarea is
   clicked, and only such a provider may set `minQueryLength` to 0.
 - `hint` returns plain text from the current widget value through `text(value)`.
-- `text-action` supplies a button `label` and a synchronous `transform(value)`
-  returning the replacement text.
+- `text-action` supplies a button `label` and a synchronous
+  `transform(value, { widget })` returning the replacement text. An action
+  whose result arrives later, such as speech recognition, can keep
+  `widget.nodeLocator` and write the widget's value when it lands.
 - `path-completion` supplies asynchronous `suggest(value, { signal,
   showAllFiles, widget })` results and `parent(value)` navigation. Results distinguish
   directory and file entries from an unavailable listing.

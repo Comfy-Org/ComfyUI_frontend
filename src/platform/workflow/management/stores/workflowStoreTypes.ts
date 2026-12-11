@@ -77,6 +77,7 @@ export interface WorkflowStore {
   nodeIdToNodeLocatorId: (nodeId: NodeId, subgraph?: Subgraph) => NodeLocatorId
   nodeToNodeLocatorId: (node: LGraphNode) => NodeLocatorId
   nodeLocatorIdToNodeId: (locatorId: NodeLocatorId) => NodeId | null
+  nodeLocatorIdToNode: (locatorId: NodeLocatorId) => LGraphNode | null
   nodeLocatorIdToNodeExecutionId: (
     locatorId: NodeLocatorId,
     targetSubgraph?: Subgraph

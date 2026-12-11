@@ -104,11 +104,13 @@ integration are release gates.
 ## Targeting
 
 A `target` is either an exact `{ nodeType, widgetName }` or a predicate that
-receives the same pair for each hosted widget. Exact targets suit authors who
+receives the hosted widget: the same pair plus, when core knows it, the
+`nodeLocator` of the widget's node. Exact targets suit authors who
 augment their own nodes. A predicate lets one registration cover a family of
 widgets, such as every VHS path input, without listing each node. Path and
-text-completion providers also receive the widget they serve, so one provider
-can apply each widget's file filter or word list. Core already decides which
+text-completion providers and text actions also receive the widget they serve,
+so one provider can apply each widget's file filter or word list, and an action
+can find its node later. Core already decides which
 kinds a host renders: prompt help on multiline textareas and path completion on
 single-line fields, so a predicate only picks widgets within that host.
 
