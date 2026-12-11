@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   loadDeployment: vi.fn(async (): Promise<boolean> => false),
   loadWorkspace: vi.fn(async (): Promise<boolean | undefined> => undefined),
+  loadProjectWorkflow: vi.fn(async (): Promise<boolean> => false),
   loadInvite: vi.fn(async () => undefined),
   loadCreateWorkspace: vi.fn(async () => undefined),
   loadPricingTable: vi.fn(async () => undefined),
@@ -49,6 +50,7 @@ const mocks = vi.hoisted(() => ({
   loadLocalHandoff: vi.fn(async () => undefined),
   useDeployment: vi.fn(),
   useWorkspace: vi.fn(),
+  useProjectWorkflow: vi.fn(),
   useInvite: vi.fn(),
   useCreateWorkspace: vi.fn(),
   usePricingTable: vi.fn(),
@@ -62,6 +64,9 @@ mocks.useDeployment.mockImplementation(() => ({
 }))
 mocks.useWorkspace.mockImplementation(() => ({
   loadWorkspaceFromUrl: mocks.loadWorkspace
+}))
+mocks.useProjectWorkflow.mockImplementation(() => ({
+  loadProjectWorkflowFromUrl: mocks.loadProjectWorkflow
 }))
 mocks.useInvite.mockImplementation(() => ({
   loadInviteFromUrl: mocks.loadInvite
@@ -105,6 +110,12 @@ vi.mock(
   import('@/platform/workspace/composables/useWorkspaceUrlLoader'),
   () => ({
     useWorkspaceUrlLoader: mocks.useWorkspace
+  })
+)
+vi.mock(
+  import('@/platform/workspace/projects/useProjectWorkflowUrlLoader'),
+  () => ({
+    useProjectWorkflowUrlLoader: mocks.useProjectWorkflow
   })
 )
 vi.mock(import('@/platform/account/composables/useInviteUrlLoader'), () => ({
@@ -170,6 +181,9 @@ describe('useUrlActionLoaders', () => {
     }))
     mocks.useWorkspace.mockImplementation(() => ({
       loadWorkspaceFromUrl: mocks.loadWorkspace
+    }))
+    mocks.useProjectWorkflow.mockImplementation(() => ({
+      loadProjectWorkflowFromUrl: mocks.loadProjectWorkflow
     }))
     mocks.useInvite.mockImplementation(() => ({
       loadInviteFromUrl: mocks.loadInvite
@@ -262,6 +276,7 @@ describe('useUrlActionLoaders', () => {
 
     expect(mocks.useDeployment).not.toHaveBeenCalled()
     expect(mocks.useWorkspace).not.toHaveBeenCalled()
+    expect(mocks.useProjectWorkflow).not.toHaveBeenCalled()
     expect(mocks.useInvite).not.toHaveBeenCalled()
     expect(mocks.useCreateWorkspace).not.toHaveBeenCalled()
     expect(mocks.usePricingTable).not.toHaveBeenCalled()
@@ -272,7 +287,9 @@ describe('useUrlActionLoaders', () => {
     expect(useSubscriptionDialog).not.toHaveBeenCalled()
     expect(mocks.loadDeployment).not.toHaveBeenCalled()
     expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+    expect(mocks.loadProjectWorkflow).not.toHaveBeenCalled()
     expect(mocks.loadInvite).not.toHaveBeenCalled()
+    expect(mocks.loadProjectWorkflow).not.toHaveBeenCalled()
     expect(mocks.loadCreateWorkspace).not.toHaveBeenCalled()
     expect(mocks.loadPricingTable).not.toHaveBeenCalled()
     expect(mocks.loadTopUp).not.toHaveBeenCalled()
@@ -290,6 +307,7 @@ describe('useUrlActionLoaders', () => {
 
     expect(mocks.loadDeployment).toHaveBeenCalledOnce()
     expect(mocks.loadWorkspace).toHaveBeenCalledOnce()
+    expect(mocks.loadProjectWorkflow).toHaveBeenCalledOnce()
     expect(mocks.loadInvite).toHaveBeenCalledOnce()
     expect(mocks.loadCreateWorkspace).toHaveBeenCalledOnce()
     expect(mocks.loadPricingTable).toHaveBeenCalledOnce()
@@ -430,6 +448,9 @@ describe('useUrlActionLoaders', () => {
     ).toHaveBeenCalledExactlyOnceWith(true)
     expect(
       workflowLinkUrlLoader.openWorkflowLinkFromUrl.mock.invocationCallOrder[0]
+    ).toBeGreaterThan(mocks.loadProjectWorkflow.mock.invocationCallOrder[0])
+    expect(
+      mocks.loadProjectWorkflow.mock.invocationCallOrder[0]
     ).toBeGreaterThan(mocks.loadWorkspace.mock.invocationCallOrder[0])
     expect(router.currentRoute.value.query).toEqual({ keep: 'yes' })
     expect(
@@ -620,6 +641,7 @@ describe('useUrlActionLoaders', () => {
     await runUrlActionLoaders()
 
     expect(mocks.loadInvite).not.toHaveBeenCalled()
+    expect(mocks.loadProjectWorkflow).not.toHaveBeenCalled()
     expect(mocks.loadCreateWorkspace).not.toHaveBeenCalled()
     expect(mocks.loadPricingTable).not.toHaveBeenCalled()
     expect(mocks.loadTopUp).not.toHaveBeenCalled()
@@ -825,5 +847,28 @@ describe('useUrlActionLoaders', () => {
 
       expectPaymentLoadersCalledWith(false)
     })
+  })
+
+  it('skips the default workflow-id loader and sweeps project and workflowId when the project loader handled the link', async () => {
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: 'wf-1', keep: 'yes' }
+    })
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+      { workflowId: 'wf-1' },
+      ['workflowId']
+    )
+    mocks.loadProjectWorkflow.mockResolvedValueOnce(true)
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(workflowLinkUrlLoader.openWorkflowLinkFromUrl).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({ keep: 'yes' })
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBeUndefined()
   })
 })

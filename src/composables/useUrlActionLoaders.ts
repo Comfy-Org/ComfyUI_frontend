@@ -31,6 +31,7 @@ import { useCreateWorkspaceUrlLoader } from '@/platform/account/composables/useC
 import { useDeploymentUrlLoader } from '@/platform/workspace/composables/useDeploymentUrlLoader'
 import { useInviteUrlLoader } from '@/platform/account/composables/useInviteUrlLoader'
 import { useWorkspaceUrlLoader } from '@/platform/workspace/composables/useWorkspaceUrlLoader'
+import { useProjectWorkflowUrlLoader } from '@/platform/workspace/projects/useProjectWorkflowUrlLoader'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 interface UrlActionStep {
@@ -46,6 +47,9 @@ type UrlActionLoaders = {
   workflowLinkUrlLoader: ReturnType<typeof useWorkflowLinkUrlLoader> | null
   deploymentUrlLoader: ReturnType<typeof useDeploymentUrlLoader> | null
   workspaceUrlLoader: ReturnType<typeof useWorkspaceUrlLoader> | null
+  projectWorkflowUrlLoader: ReturnType<
+    typeof useProjectWorkflowUrlLoader
+  > | null
   inviteUrlLoader: ReturnType<typeof useInviteUrlLoader> | null
   createWorkspaceUrlLoader: ReturnType<
     typeof useCreateWorkspaceUrlLoader
@@ -77,6 +81,7 @@ type UrlActionLoaders = {
  */
 const HANDLED_PARAMS = [
   'workspace',
+  'project',
   'deployment',
   'workflows',
   'invite',
@@ -105,13 +110,15 @@ function deploymentLinkSteps(
 }
 
 function workflowLinkSteps(
-  loader: UrlActionLoaders['workflowLinkUrlLoader']
+  loader: UrlActionLoaders['workflowLinkUrlLoader'],
+  isHandledByProject: () => boolean
 ): UrlActionStep[] {
   if (!loader) return []
   return [
     {
       failureMessage: 'Failed to open the linked workflow from URL:',
       run: async () => {
+        if (isHandledByProject()) return
         await loader.openWorkflowLinkFromUrl(true)
       }
     }
@@ -120,8 +127,13 @@ function workflowLinkSteps(
 
 function sweptWorkflowLinkParams(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
-  query: LocationQuery
+  query: LocationQuery,
+  isHandledByProject: () => boolean
 ): string[] {
+  if (isHandledByProject()) {
+    clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID)
+    return 'workflowId' in query ? ['workflowId'] : []
+  }
   if (!loader) return []
   const stashed = getPreservedQueryParam(
     PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
@@ -136,7 +148,8 @@ function sweptWorkflowLinkParams(
 
 function sweepStep(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
-  router: ReturnType<typeof useRouter>
+  router: ReturnType<typeof useRouter>,
+  isHandledByProject: () => boolean
 ): UrlActionStep {
   return {
     failureMessage: 'Failed to clear handled deep-link params from the URL:',
@@ -146,7 +159,7 @@ function sweepStep(
       const query = { ...router.currentRoute.value.query }
       const params = [
         ...HANDLED_PARAMS.filter((param) => param in query),
-        ...sweptWorkflowLinkParams(loader, query)
+        ...sweptWorkflowLinkParams(loader, query, isHandledByProject)
       ]
       if (params.length === 0) return
       for (const param of params) delete query[param]
@@ -203,6 +216,9 @@ function buildUrlActionSteps(
     ...deploymentLinkSteps(loaders.deploymentUrlLoader)
   ]
 
+  let projectHandledWorkflowLink = false
+  const isHandledByProject = () => projectHandledWorkflowLink
+
   if (loaders.workspaceUrlLoader) {
     const loader = loaders.workspaceUrlLoader
     steps.push({
@@ -210,7 +226,18 @@ function buildUrlActionSteps(
       run: () => loader.loadWorkspaceFromUrl()
     })
   }
-  steps.push(...workflowLinkSteps(loaders.workflowLinkUrlLoader))
+  if (loaders.projectWorkflowUrlLoader) {
+    const loader = loaders.projectWorkflowUrlLoader
+    steps.push({
+      failureMessage: 'Failed to open the linked project workflow from URL:',
+      run: async () => {
+        projectHandledWorkflowLink = await loader.loadProjectWorkflowFromUrl()
+      }
+    })
+  }
+  steps.push(
+    ...workflowLinkSteps(loaders.workflowLinkUrlLoader, isHandledByProject)
+  )
 
   const laterSteps: UrlActionStep[] = []
   if (loaders.inviteUrlLoader) {
@@ -262,7 +289,9 @@ function buildUrlActionSteps(
       run: () => loader.loadLocalHandoffFromUrl()
     })
   }
-  laterSteps.push(sweepStep(loaders.workflowLinkUrlLoader, router))
+  laterSteps.push(
+    sweepStep(loaders.workflowLinkUrlLoader, router, isHandledByProject)
+  )
 
   return [
     ...steps,
@@ -330,6 +359,7 @@ export function useUrlActionLoaders() {
   const workflowLinkUrlLoader = useIfCloud(useWorkflowLinkUrlLoader)
   const deploymentUrlLoader = useIfCloud(useDeploymentUrlLoader)
   const workspaceUrlLoader = useIfCloud(useWorkspaceUrlLoader)
+  const projectWorkflowUrlLoader = useIfCloud(useProjectWorkflowUrlLoader)
   const inviteUrlLoader = useIfCloud(useInviteUrlLoader)
   const createWorkspaceUrlLoader = useIfCloud(useCreateWorkspaceUrlLoader)
   const pricingTableUrlLoader = useIfCloud(usePricingTableUrlLoader)
@@ -346,6 +376,7 @@ export function useUrlActionLoaders() {
           workflowLinkUrlLoader,
           deploymentUrlLoader,
           workspaceUrlLoader,
+          projectWorkflowUrlLoader,
           inviteUrlLoader,
           createWorkspaceUrlLoader,
           pricingTableUrlLoader,
