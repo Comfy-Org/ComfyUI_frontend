@@ -88,6 +88,7 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
@@ -112,6 +113,8 @@ import type {
   SearchQueryMetadata,
   PageViewMetadata,
   PageVisibilityMetadata,
+  PaymentRecoveryClickedMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
   RunOnCloudTelemetryEvent,
@@ -645,6 +648,14 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.RESUBSCRIBE_BUTTON_CLICKED, metadata)
   }
 
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.trackEvent(TelemetryEvents.PAYMENT_RECOVERY_SHOWN, metadata)
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.trackEvent(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
+  }
+
   trackApiCreditTopupButtonPurchaseClicked(amount: number): void {
     this.trackEvent(TelemetryEvents.API_CREDIT_TOPUP_BUTTON_PURCHASE_CLICKED, {
       credit_amount: amount
@@ -909,6 +920,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
+    this.trackEvent(event.name, event.properties)
+  }
+
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
     this.trackEvent(event.name, event.properties)
   }
 

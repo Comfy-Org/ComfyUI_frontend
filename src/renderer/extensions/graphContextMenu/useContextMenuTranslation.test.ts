@@ -17,6 +17,8 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
+import { getNodeRepairItems } from '@/platform/graphRepair/repairMenu'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas
@@ -31,8 +33,11 @@ vi.mock(import('@/i18n'), () => ({
   resolveNodeDefText: vi.fn(),
   st: (key: string, fallback: string) =>
     key === 'contextMenu.Clone' ? 'Klonen' : fallback,
+  t: (key: string) => key,
   te: (key: string) => key === 'contextMenu.Clone'
 }))
+
+vi.mock(import('@/platform/graphRepair/repairMenu'), { spy: true })
 
 vi.mock(import('@/scripts/appInstance'), () => ({
   useApp: () =>
@@ -192,5 +197,47 @@ describe('useContextMenuTranslation', () => {
 
     expect(canvasItems.at(-1)).toBe('Canvas API item')
     expect(nodeItems.at(-1)).toBe('Node API item')
+  })
+
+  it.for([
+    {
+      menu: 'the LiteGraph node menu',
+      collect: (canvas: LGraphCanvas, node: LGraphNode) =>
+        canvas.getNodeMenuOptions(node)
+    },
+    {
+      menu: 'a node menu collected for Nodes 2.0',
+      collect: (canvas: LGraphCanvas, node: LGraphNode) =>
+        withNodeMenuSource(
+          canvas,
+          () => [],
+          () => canvas.getNodeMenuOptions(node)
+        )
+    },
+    {
+      menu: 'a node menu the node supplies itself in Nodes 2.0',
+      collect: (canvas: LGraphCanvas, node: LGraphNode) => {
+        node.getMenuOptions = () => []
+        return withNodeMenuSource(
+          canvas,
+          () => [],
+          () => canvas.getNodeMenuOptions(node)
+        )
+      }
+    }
+  ])('adds one Repair section to $menu', ({ collect }) => {
+    installMenuHooks()
+    vi.mocked(getNodeRepairItems).mockReturnValue([
+      { id: 'convert', label: 'Convert', action: vi.fn() }
+    ])
+    const graph = new LGraph()
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    useCanvasStore().canvas = canvas
+    const node = new LGraphNode('Custom node')
+    graph.add(node)
+
+    const contents = collect(canvas, node).map((item) => item?.content)
+
+    expect(contents.filter((content) => content === 'Convert')).toHaveLength(1)
   })
 })

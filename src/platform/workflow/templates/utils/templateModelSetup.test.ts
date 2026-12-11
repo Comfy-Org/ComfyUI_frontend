@@ -113,6 +113,32 @@ describe('deriveTemplateModelSetup', () => {
     expect(result.rows[5]).toMatchObject({ fileSize: null })
   })
 
+  it('keeps a replaced model as satisfied by the file that will be used', () => {
+    const replaced = model('flux1-dev.safetensors', 'diffusion_models')
+
+    const { rows, declarationTotal } = deriveTemplateModelSetup(
+      [requirement(replaced, ['UNETLoader'])],
+      [
+        {
+          model: replaced,
+          status: 'replaced',
+          replacement: 'FLUX/flux1-dev.safetensors'
+        }
+      ],
+      { status: 'completed', entries: [resolvedMetadata(replaced, 40)] },
+      { isDownloadable: () => true }
+    )
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        status: 'replaced',
+        replacement: 'FLUX/flux1-dev.safetensors'
+      })
+    ])
+    expect(isModelRowComplete(rows[0], () => ({ status: 'idle' }))).toBe(true)
+    expect(declarationTotal).toEqual({ bytes: 40, isComplete: true })
+  })
+
   it.for<{
     label: string
     metadata: TemplateModelMetadataBatchResult
