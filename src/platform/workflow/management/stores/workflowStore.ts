@@ -109,9 +109,22 @@ export const useWorkflowStore = defineStore('workflow', () => {
       : meta?.projectId === projectId
   }
 
+  const deleteRestorableRevisionByInstanceId = new Map<string, number>()
+
+  const getDeleteRestorableRevision = (instanceId: string): number =>
+    deleteRestorableRevisionByInstanceId.get(instanceId) ?? 0
+
+  const bumpDeleteRestorableRevision = (instanceId: string): void => {
+    deleteRestorableRevisionByInstanceId.set(
+      instanceId,
+      getDeleteRestorableRevision(instanceId) + 1
+    )
+  }
+
   const detachMissingWorkflow = (workflow: ComfyWorkflow) => {
     if (isActive(workflow)) return
     deleteProjectWorkflowMeta(workflow.instanceId)
+    deleteRestorableRevisionByInstanceId.delete(workflow.instanceId)
     detachWorkflow(workflow)
   }
 
@@ -190,6 +203,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     async loadRemote(workflow) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (!meta) return null
+      const restoreRevisionBeforeLoad = getDeleteRestorableRevision(
+        workflow.instanceId
+      )
       const [details, versionContent] = await detachOnNotFound(
         Promise.all([
           projectWorkflowsApi.get(meta.id),
@@ -199,9 +215,15 @@ export const useWorkflowStore = defineStore('workflow', () => {
       )
       const current = getProjectWorkflowMeta(workflow.instanceId)
       if (current) {
+        const canApplyDeleteRestorable =
+          getDeleteRestorableRevision(workflow.instanceId) ===
+          restoreRevisionBeforeLoad
+        if (canApplyDeleteRestorable) {
+          bumpDeleteRestorableRevision(workflow.instanceId)
+        }
         setProjectWorkflowMeta(workflow.instanceId, {
           ...current,
-          ...(current === meta
+          ...(canApplyDeleteRestorable
             ? { delete_restorable: details.delete_restorable }
             : {}),
           latestVersion: Math.max(
@@ -250,6 +272,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
             ? 'app'
             : 'workflow'
       })
+      bumpDeleteRestorableRevision(workflow.instanceId)
       setProjectWorkflowMeta(workflow.instanceId, {
         id: created.id,
         projectId: created.project_id ?? projectId,
@@ -272,6 +295,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         () => detachMissingWorkflow(workflow)
       )
       const current = getProjectWorkflowMeta(workflow.instanceId) ?? meta
+      bumpDeleteRestorableRevision(workflow.instanceId)
       setProjectWorkflowMeta(workflow.instanceId, {
         ...current,
         delete_restorable: updated.delete_restorable,
@@ -693,6 +717,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       modified: parseWorkflowTimestamp(forked.updated_at),
       size: 0
     })
+    bumpDeleteRestorableRevision(duplicate.instanceId)
     setProjectWorkflowMeta(duplicate.instanceId, {
       id: forked.id,
       projectId: forked.project_id ?? meta.projectId,
@@ -744,6 +769,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   ): boolean => {
     const previousMeta = getProjectWorkflowMeta(existing.instanceId)
     const versionChanged = previousMeta?.latestVersion !== row.latest_version
+    bumpDeleteRestorableRevision(existing.instanceId)
     setProjectWorkflowMeta(existing.instanceId, {
       id: row.id,
       projectId: row.project_id ?? projectId,
@@ -844,6 +870,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       modified: parseWorkflowTimestamp(row.updated_at),
       size: 0
     })
+    bumpDeleteRestorableRevision(workflow.instanceId)
     setProjectWorkflowMeta(workflow.instanceId, {
       id: row.id,
       projectId: row.project_id ?? projectId,

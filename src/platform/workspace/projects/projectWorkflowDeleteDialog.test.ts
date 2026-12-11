@@ -422,6 +422,92 @@ describe('project workflow delete confirmation dialog', () => {
     expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
   })
 
+  it('applies delete_restorable from GET when a pending save finishes during the load', async () => {
+    const user = userEvent.setup()
+    mountDialogHost()
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-hero', 'hero-banner', true)
+    ])
+    const contentResponse: WorkflowVersionContentResponse = {
+      id: 'ver-1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: {
+        id: '11111111-1111-4111-8111-111111111111',
+        revision: 0,
+        last_node_id: 0,
+        last_link_id: 0,
+        nodes: [],
+        links: [],
+        groups: [],
+        config: {},
+        extra: {},
+        version: 0.4
+      }
+    }
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-hero', 'hero-banner', true)
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
+      contentResponse
+    )
+    let resolveSave!: (value: WorkflowVersionResponse) => void
+    vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
+      new Promise<WorkflowVersionResponse>((resolve) => {
+        resolveSave = resolve
+      })
+    )
+    let resolveReloadGet!: (value: WorkflowResponse) => void
+    vi.mocked(projectWorkflowsApi.get).mockReturnValueOnce(
+      new Promise<WorkflowResponse>((resolve) => {
+        resolveReloadGet = resolve
+      })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
+      contentResponse
+    )
+
+    const workflowStore = useWorkflowStore()
+    await workflowStore.syncWorkflows()
+    const workflow = workflowStore.persistedWorkflows[0]
+    await workflow.load()
+
+    const savePromise = workflow.save()
+    await workflowStore.closeWorkflow(workflow)
+    const reloadPromise = workflow.load()
+
+    resolveSave({
+      id: 'ver-2',
+      version: 2,
+      latest_version: 2,
+      created_at: '2026-01-02T00:00:00Z',
+      created_by: 'u-alice'
+    })
+    await savePromise
+
+    resolveReloadGet(row('wf-hero', 'hero-banner', false))
+    await reloadPromise
+
+    const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete workflow?'
+    })
+
+    expect(
+      within(dialog).queryByText(/restore it within 30 days/i)
+    ).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Delete workflow' })
+    ).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await cancelPromise).toBe(false)
+    expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
+  })
+
   it('keeps the existing delete confirm dialog in the default project', async () => {
     const user = userEvent.setup()
     mountDialogHost()
