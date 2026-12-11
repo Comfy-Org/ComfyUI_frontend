@@ -221,6 +221,23 @@ describe('cloud sign-in guard', () => {
     }
   )
 
+  it('keeps a newer recovery page open when the previous route times out', async () => {
+    vi.useFakeTimers()
+    try {
+      useAuthStore().isInitialized = false
+      const router = await createAppRouter()
+      const previous = router.push('/cloud/user-check')
+      await vi.advanceTimersByTimeAsync(1)
+      await router.push('/cloud/account-deleted')
+      await vi.advanceTimersByTimeAsync(16_000)
+      await previous
+
+      expect(router.currentRoute.value.name).toBe('cloud-account-deleted')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it.for(['cloud-login', 'cloud-signup', 'cloud-forgot-password'])(
     'keeps %s reachable from timeout recovery while auth initializes',
     async (name) => {

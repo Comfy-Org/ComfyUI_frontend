@@ -388,6 +388,7 @@ function installCloudAuthGuards(router: Router): void {
           throwOnTimeout: to.name !== 'cloud-oauth-consent'
         })
       } catch (error) {
+        if (navigation !== latestNavigation) return
         console.error('Auth initialization failed:', error)
         const destination = WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
           ? getSafePreviousFullPath(to.query)
@@ -401,12 +402,14 @@ function installCloudAuthGuards(router: Router): void {
         }
       }
     }
+    if (navigation !== latestNavigation) return
 
     const ssoError = readSsoError(to.query.sso_error)
     let signIn = await signInOrCurrentUser(() => {
       if (workspaceSsoReturn) return workspaceSsoSignIn()
       return isPublicRoute(to) ? publicRouteSignIn() : cloudSignIn()
     })
+    if (navigation !== latestNavigation) return
     if (to.query.desktop_open_cloud === '1') {
       const query = omit(to.query, ['desktop_open_cloud'])
       const path =
