@@ -142,6 +142,13 @@ export function useAgentWorkflowContext({
     return id === undefined ? null : toRootGraphId(id)
   }
 
+  function isOpenWorkflowGraph(graphId: string): boolean {
+    return workflowStore.openWorkflows.some(
+      ({ graph }) =>
+        graph !== null && (graph.id === graphId || graph.subgraphs.has(graphId))
+    )
+  }
+
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
     return bindingStore.workflowIdForGraph(rootGraph) ?? null
   }
@@ -199,6 +206,7 @@ export function useAgentWorkflowContext({
     canvasMissedDocumentFrames,
     boundRootGraphId,
     visibleWorkflowIdFor,
+    isOpenWorkflowGraph,
     turnTab,
     turnTabFor
   }

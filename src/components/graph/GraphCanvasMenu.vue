@@ -23,6 +23,7 @@
           variant="textonly"
           :aria-label="fitViewLabel"
           class="size-8 p-0"
+          data-testid="fit-view-button"
           @click="() => commandStore.execute('Comfy.Canvas.FitView')"
         >
           <i class="icon-[lucide--focus]" aria-hidden="true" />

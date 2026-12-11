@@ -95,9 +95,11 @@ function crdtStatus(overrides: Partial<AgentCrdtStatus> = {}): AgentCrdtStatus {
 function setup({
   bound = 'wf-1',
   active = true,
-  status = crdtStatus()
+  status = crdtStatus(),
+  isOpenWorkflowGraph = () => false
 }: {
   bound?: string | null
+  isOpenWorkflowGraph?: (graphId: string) => boolean
   active?: boolean
   status?: AgentCrdtStatus
 } = {}) {
@@ -141,7 +143,8 @@ function setup({
           > => null,
           canvasFor: () => null,
           boundRootGraphId: () => null,
-          visibleWorkflowIdFor: () => null
+          visibleWorkflowIdFor: () => null,
+          isOpenWorkflowGraph
         })
         return () => null
       }
@@ -222,6 +225,13 @@ describe(useAgentDocumentSync, () => {
       lineageSeq: 2
     })
     expect(lineage.stored.size).toBe(0)
+  })
+
+  it('passes the open-workflow-tab check to the op producer so background-tab writes are skipped', () => {
+    const isOpenWorkflowGraph = vi.fn((graphId: string) => graphId === 'g-bg')
+    setup({ isOpenWorkflowGraph })
+
+    expect(minter.inputs?.isOpenWorkflowGraph).toBe(isOpenWorkflowGraph)
   })
 
   it('delivers held restores when the follower connects and when the bound workflow changes', async () => {

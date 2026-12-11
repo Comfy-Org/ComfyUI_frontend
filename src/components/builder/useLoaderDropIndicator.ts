@@ -1,5 +1,6 @@
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -61,6 +62,8 @@ function buildMediaUrl(
   previewRevision?: (filename: string) => number
 ) {
   if (!filename) return undefined
+  const guestUrl = guestShareFileUrl(filename)
+  if (guestUrl) return guestUrl
 
   const params = new URLSearchParams({ filename, subfolder, type })
   appendCloudResParam(params, filename)

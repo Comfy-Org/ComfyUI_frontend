@@ -53,6 +53,7 @@ const STUDIO_WORKFLOW: WorkflowResponse = {
   project_id: 'proj-studio',
   created_at: '2026-01-01T00:00:00Z',
   created_by: 'u-alice',
+  delete_restorable: true,
   updated_at: '2026-01-02T00:00:00Z'
 }
 

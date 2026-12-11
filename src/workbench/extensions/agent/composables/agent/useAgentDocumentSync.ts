@@ -55,6 +55,7 @@ interface AgentDocumentSyncOptions {
   canvasFor: WorkflowContext['canvasFor']
   boundRootGraphId: WorkflowContext['boundRootGraphId']
   visibleWorkflowIdFor: WorkflowContext['visibleWorkflowIdFor']
+  isOpenWorkflowGraph: WorkflowContext['isOpenWorkflowGraph']
 }
 
 /**
@@ -77,7 +78,8 @@ export function useAgentDocumentSync({
   boundOrOpenWorkflowFor,
   canvasFor,
   boundRootGraphId,
-  visibleWorkflowIdFor
+  visibleWorkflowIdFor,
+  isOpenWorkflowGraph
 }: AgentDocumentSyncOptions) {
   const { t } = useI18n()
   const toast = useToast()
@@ -169,6 +171,7 @@ export function useAgentDocumentSync({
     isEnabled: () => agentPanelStore.enabled,
     isTargetActive: () => isBoundWorkflowActive.value && userId.value !== null,
     visibleWorkflowIdFor,
+    isOpenWorkflowGraph,
     isBoundWorkflow: (workflow) => {
       const bound = boundWorkflowId.value
       return (

@@ -379,6 +379,7 @@ describe('attachDocOpMinter', () => {
   let unboundLocalIntents: number
   let boundWorkflow: ComfyWorkflow
   let unboundVisibleIntentRootGraphIds: string[]
+  let backgroundWorkflowRootIds: Set<string>
 
   function registeredDynamicComboScenario() {
     const scenario = dynamicComboScenario(graph)
@@ -409,6 +410,7 @@ describe('attachDocOpMinter', () => {
       path: 'workflows/bound.json'
     })
     unboundVisibleIntentRootGraphIds = []
+    backgroundWorkflowRootIds = new Set()
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
       isDocBound: () => bound,
@@ -419,6 +421,8 @@ describe('attachDocOpMinter', () => {
       enqueue: (operations) => minted.push(...operations),
       getGraph: () => (graphAvailable ? graph : null),
       boundRootGraphId: () => (unbound ? null : rootGraphId),
+      isBackgroundWorkflowRoot: (graphId) =>
+        backgroundWorkflowRootIds.has(graphId),
       docInputNames: (nodeId) => docInputNames(nodeId),
       docWidgetValue: (nodeId, widgetName) =>
         docWidgetValue(nodeId, widgetName),
@@ -3989,6 +3993,19 @@ describe('attachDocOpMinter', () => {
         })
       })
     ])
+  })
+
+  it('skips a widget write in a background workflow tab without reporting it', async () => {
+    const backgroundGraph = new LGraph()
+    const { source } = seedGraph(backgroundGraph)
+    backgroundWorkflowRootIds.add(backgroundGraph.id)
+
+    source.widgets![0].value = 21
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportError).not.toHaveBeenCalled()
+    expect(unboundVisibleIntentRootGraphIds).toEqual([])
   })
 
   it('reports distinct bound and visible roots for a late widget write', async () => {

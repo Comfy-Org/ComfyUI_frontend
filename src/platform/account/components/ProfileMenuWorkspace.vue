@@ -259,6 +259,7 @@ import {
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
@@ -314,8 +315,16 @@ const {
   isApiKeyLogin
 } = useCurrentUser()
 const { balance, isLoading, fetchBalance } = useBillingContext()
-const { canViewWorkspaceUsage, hasResolvedCapabilities } =
-  useBillingCapabilities()
+const {
+  canViewWorkspaceUsage,
+  hasResolvedCapabilities,
+  paymentRecoveryAvailable
+} = useBillingCapabilities()
+usePaymentRecoveryDialog().reportShownWhile(
+  'credits_flyout',
+  paymentRecoveryAvailable,
+  () => !accountActionsOnly && creditsOpen.value
+)
 const balanceMissingReason = computed(() =>
   canViewWorkspaceUsage.value
     ? t('profileMenu.balanceUnavailable')
