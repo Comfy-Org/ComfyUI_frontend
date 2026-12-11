@@ -16,6 +16,7 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { reportError } from '@comfyorg/telemetry/reportError'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import {
@@ -25,8 +26,14 @@ import {
   resetSubgraphFixtureState
 } from './__fixtures__/subgraphHelpers'
 
+const mockReportError = vi.hoisted(() => vi.fn<typeof reportError>())
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError
+}))
+
 beforeEach(() => {
   resetSubgraphFixtureState()
+  mockReportError.mockClear()
 })
 
 describe('ExecutableNodeDTO Creation', () => {
@@ -359,6 +366,25 @@ describe('Input link whose origin node does not exist', () => {
       expect.stringContaining('Input link has no origin node'),
       expect.objectContaining({ linkId: toLinkId(7), originId: toNodeId(22) })
     )
+  })
+
+  it('reports a handled warning once per graph', () => {
+    const dto = targetWithLinkFrom(toNodeId(22))
+    dto.resolveInput(0)
+    dto.resolveInput(0)
+
+    expect(mockReportError).toHaveBeenCalledTimes(1)
+    expect(mockReportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'error_resolving_input_link_origin',
+        level: 'warning',
+        context: expect.objectContaining({ linkId: toLinkId(7) })
+      })
+    )
+
+    targetWithLinkFrom(toNodeId(23)).resolveInput(0)
+    expect(mockReportError).toHaveBeenCalledTimes(2)
   })
 
   it('skips a link whose origin id was minted from an object', () => {
