@@ -36,8 +36,9 @@ state by `RootGraphId` and resolve owner-local membership with
 
 3. Asynchronous results resolve their owner from the job. A job whose
    workflow is loaded files under that workflow's live graph. A known
-   workflow without a live graph files under its serialized ID only when no
-   live graph holds that ID. Any other job is unattributable: its errors stay
+   workflow that is still open but has no live graph files under its
+   serialized ID only when no live graph holds that ID. A closed workflow's
+   job, or any other job, is unattributable: its errors stay
    buffered or are dropped, never filed against the graph on screen.
 
 4. Reads that walk topology go through one read-only projection per live root
@@ -52,14 +53,16 @@ state by `RootGraphId` and resolve owner-local membership with
    once. That release drops the graph's diagnostics, aborts its
    verifications, and stops its projection and flag sync. Cleaning an
    unowned root for reuse drops its diagnostics but keeps its effects,
-   because the same graph object stays on screen. Switching views disposes
-   nothing.
+   because the same graph object stays on screen. Cleaning any root aborts
+   its verifications first, because clearing assigns it a new ID. Switching
+   views disposes nothing.
 
 6. The error overlay records which root graph it was opened for. Views show
    it only for the root they render and dismiss it when the viewed root
-   changes. Whether to pop the execution-error dialog is the one store
-   decision that compares against the viewed root, because that dialog is
-   modal.
+   changes. Results for a background graph are recorded but never open the
+   overlay or the execution-error dialog, so they cannot take the one
+   overlay slot from the graph on screen. Opening is the only store decision
+   that compares against the viewed root.
 
 ## Consequences
 
