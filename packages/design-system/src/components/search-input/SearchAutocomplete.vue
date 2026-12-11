@@ -285,8 +285,8 @@ watch(
     isOpen.value =
       items.length > 0 &&
       !stayClosed &&
-      (!!modelValue.value ||
-        (openOnFocus && (!multiple.value || isInputFocused())))
+      (!multiple.value || isInputFocused()) &&
+      (!!modelValue.value || openOnFocus)
     if (!isOpen.value) return
     const pickedIndex =
       lastPicked === undefined || modelValue.value

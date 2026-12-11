@@ -103,7 +103,7 @@ beforeEach(async () => {
 })
 
 function memberSearch() {
-  return screen.getByRole('combobox', {
+  return screen.getByRole<HTMLInputElement>('combobox', {
     name: 'projects.members.searchLabel'
   })
 }
@@ -440,6 +440,20 @@ describe('ProjectFormDialogContent create', () => {
     await user.keyboard('{Backspace}')
 
     expect(chipNames()).toEqual(['Ben Ortiz', 'Cara Singh'])
+    expect(highlightedChipName()).toBeUndefined()
+  })
+
+  it('leaves chips alone when the caret is at the start of typed text', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+    await user.keyboard('da')
+    memberSearch().setSelectionRange(0, 0)
+
+    await user.keyboard('{Backspace}')
+    expect(chipNames()).toEqual(['Ben Ortiz', 'Cara Singh'])
+    expect(highlightedChipName()).toBeUndefined()
+
+    await user.keyboard('{ArrowLeft}')
     expect(highlightedChipName()).toBeUndefined()
   })
 
@@ -815,6 +829,9 @@ describe('ProjectFormDialogContent create refusals', () => {
 
     refuseSave(refuse(409, 'name_taken'))
 
+    await user.click(
+      screen.getByRole('combobox', { name: 'projects.members.searchLabel' })
+    )
     await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
     await user.click(
       screen.getByRole('button', { name: 'projects.members.invite' })

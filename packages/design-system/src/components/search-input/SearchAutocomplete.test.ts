@@ -244,6 +244,23 @@ describe('SearchAutocomplete', () => {
     }
   )
 
+  it('in multiple mode, keeps the list closed for a typed query while focus is elsewhere', async () => {
+    const { rerender } = render(SearchAutocomplete, {
+      props: {
+        modelValue: 'fo',
+        suggestions: [],
+        selectedKeys: [],
+        openOnFocus: true,
+        accessibleLabel: 'Search',
+        clearLabel: 'Clear'
+      }
+    })
+
+    await rerender({ suggestions: ['foo', 'bar'] })
+
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  })
+
   it('does not treat a matching query as a selected suggestion', async () => {
     const user = userEvent.setup()
     render(SearchAutocomplete, {

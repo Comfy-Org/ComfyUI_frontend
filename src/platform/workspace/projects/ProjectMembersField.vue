@@ -219,7 +219,11 @@ function isCaretAtStart(target: EventTarget | null) {
 }
 
 function onSearchKeydown(event: KeyboardEvent) {
-  if (event.isComposing || !isCaretAtStart(event.target)) {
+  if (
+    event.isComposing ||
+    query.value !== '' ||
+    !isCaretAtStart(event.target)
+  ) {
     highlightedId.value = undefined
     return
   }
