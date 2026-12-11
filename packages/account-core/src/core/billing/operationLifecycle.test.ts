@@ -895,6 +895,106 @@ describe('createBillingOperationLifecycle', () => {
       })
     })
 
+    it('honors the current workspace lock before reading a named retry', async () => {
+      const { lifecycle, calls } = harness({
+        embedded: true,
+        status: statusSnapshot({
+          pending_billing_op_id: 'op-current',
+          pending_billing_op_type: 'subscription',
+          payment_intent_client_secret: 'pi_current'
+        }),
+        answers: [httpOk(opStatus({ id: 'op-current' }))]
+      })
+
+      const recovered = await lifecycle.recover({
+        operation: { id: 'op-declined', kind: 'subscription' },
+        preferWorkspacePending: true
+      })
+
+      expect(
+        calls.some((call) => call.route === operationRoute('op-declined'))
+      ).toBe(false)
+      expect(recovered).toMatchObject({
+        status: 'ok',
+        value: { id: 'op-current', phase: 'pending' }
+      })
+    })
+
+    it('keeps the lock reported by billing status when the named operation read returns 404', async () => {
+      const { lifecycle } = harness({
+        embedded: true,
+        status: statusSnapshot({
+          pending_billing_op_id: 'op-lock',
+          pending_billing_op_type: 'subscription'
+        }),
+        answers: [httpStatus(404), httpOk(opStatus({ id: 'op-lock' }))]
+      })
+
+      const recovered = await lifecycle.recover({
+        operation: { id: 'op-lock', kind: 'subscription' },
+        preferWorkspacePending: true
+      })
+
+      expect(recovered).toMatchObject({
+        status: 'ok',
+        value: { id: 'op-lock', phase: 'pending' }
+      })
+    })
+
+    it('updates a tracked payment from a newer pending exact read', async () => {
+      const { lifecycle } = harness({
+        embedded: true,
+        status: statusSnapshot({
+          pending_billing_op_id: 'op-cancel',
+          pending_billing_op_type: 'subscription'
+        }),
+        answers: [
+          httpOk(opStatus({ id: 'op-cancel', cancelable: true })),
+          httpOk(opStatus({ id: 'op-cancel', cancelable: false }))
+        ]
+      })
+      await lifecycle.recover()
+      await flush()
+
+      const exact = await lifecycle.recover({
+        operation: { id: 'op-cancel', kind: 'subscription' },
+        includeSettled: true
+      })
+
+      expect(exact).toMatchObject({
+        status: 'ok',
+        value: { id: 'op-cancel', phase: 'pending', cancelable: false }
+      })
+    })
+
+    it('settles a tracked pending payment when its exact read fails terminally', async () => {
+      const { lifecycle } = harness({
+        embedded: true,
+        status: statusSnapshot({
+          pending_billing_op_id: 'op-cancel',
+          pending_billing_op_type: 'subscription'
+        }),
+        answers: [
+          httpOk(opStatus({ id: 'op-cancel' })),
+          httpOk(opStatus({ id: 'op-cancel', status: 'failed' }))
+        ]
+      })
+      const first = await lifecycle.recover()
+      expect(first).toMatchObject({ status: 'ok', value: { phase: 'pending' } })
+      await flush()
+
+      const exact = await lifecycle.recover({
+        operation: { id: 'op-cancel', kind: 'subscription' },
+        includeSettled: true,
+        preferWorkspacePending: true
+      })
+
+      expect(exact).toMatchObject({
+        status: 'ok',
+        value: { id: 'op-cancel', phase: 'failed' }
+      })
+    })
+
     it('adopts nothing for a named operation whose read returns after a payment command started', async () => {
       const namedRead = deferred<BillingResult<BillingHttpResponse>>()
       const { lifecycle } = harness({

@@ -467,6 +467,8 @@ export type RunImageOutputOutcome =
   | 'timed_out'
 
 export type RunImageOutputMetadata = {
+  workspace_target?: 'workspace_web'
+  product_version?: string
   surface: 'vue_graph'
   output_kind: 'persisted_image'
   execution_mode: 'cloud' | 'local'
@@ -830,7 +832,10 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN
       readonly properties: {
         readonly source: 'cloud_button' | 'errors_panel'
+        /** One id per cloud button dialog. The same id is on its `check_started`, its close and its first Deploy on Platform click; `check_failed` does not carry it. */
+        readonly correlation_id?: string
       } & (
+        | { readonly state: 'consent' }
         | {
             readonly state: 'ready'
             readonly asks_to_sign_in: boolean
@@ -883,6 +888,18 @@ export type RunOnCloudTelemetryEvent =
           | 'missing_models'
         /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
         readonly outcome: 'done' | 'dismissed' | 'closed'
+        readonly correlation_id: string
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_STARTED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** `button` when the user pressed Check compatibility; `remembered` when the check started on its own because they chose "Don't ask again" before. */
+        readonly trigger: 'button' | 'remembered'
+        /** Whether "Don't ask again" was ticked on this click. Always false for `remembered`. */
+        readonly dont_ask_again: boolean
+        readonly correlation_id: string
       }
     }
   | {
@@ -2202,6 +2219,31 @@ export interface ResubscribeClickMetadata {
   payment_intent_source?: PaymentIntentSource
 }
 
+/** Where a paused or past-due subscription offers the owner a way to pay. */
+export type PaymentRecoverySurface =
+  | 'paused_dialog'
+  | 'status_banner'
+  | 'billing_tab_banner'
+  | 'credit_banner'
+  | 'pricing_notice'
+  | 'credits_flyout'
+  | 'workspace_popover'
+  | 'credits_tile'
+
+export interface PaymentRecoveryShownMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  /** The served `can_manage_billing` fact when the surface was shown. */
+  can_manage_billing: boolean
+  renewal_invoice_available: boolean | null
+}
+
+export interface PaymentRecoveryClickedMetadata {
+  surface: PaymentRecoverySurface
+  workspace_id: string | null
+  action: 'update_payment'
+}
+
 export interface BeginCheckoutMetadata
   extends Record<string, unknown>, CheckoutAttributionMetadata {
   user_id: string
@@ -2332,6 +2374,8 @@ export interface TelemetryProvider {
     metadata?: SubscriptionCancellationMetadata
   ): void
   trackResubscribeClicked?(metadata: ResubscribeClickMetadata): void
+  trackPaymentRecoveryShown?(metadata: PaymentRecoveryShownMetadata): void
+  trackPaymentRecoveryClicked?(metadata: PaymentRecoveryClickedMetadata): void
   trackAddApiCreditButtonClicked?(metadata?: AddCreditsClickMetadata): void
   trackApiCreditTopupButtonPurchaseClicked?(amount: number): void
   trackApiCreditTopupSucceeded?(): void
@@ -2609,6 +2653,9 @@ export const TelemetryEvents = {
   AGENT_PAYWALL_SHOWN: 'app:agent_paywall_shown',
   AGENT_PAYWALL_CTA_CLICKED: 'app:agent_paywall_cta_clicked',
 
+  PAYMENT_RECOVERY_SHOWN: 'billing:payment_recovery_shown',
+  PAYMENT_RECOVERY_CLICKED: 'billing:payment_recovery_clicked',
+
   // Canonical Billing Lifecycle
   ...BILLING_TELEMETRY_EVENTS,
 
@@ -2768,6 +2815,7 @@ export const TelemetryEvents = {
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
   RUN_ON_CLOUD_DIALOG_CLOSED: 'app:run_on_cloud_dialog_closed',
+  RUN_ON_CLOUD_CHECK_STARTED: 'app:run_on_cloud_check_started',
   RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED: 'app:run_on_cloud_platform_tab_blocked',
 
   LOCAL_MCP_EXPOSED: 'app:local_mcp_exposed',
@@ -2906,6 +2954,8 @@ export type TelemetryEventProperties =
   | SubscriptionSuccessMetadata
   | WorkspaceInviteFailedMetadata
   | BillingTelemetryEvent
+  | PaymentRecoveryShownMetadata
+  | PaymentRecoveryClickedMetadata
   | CheckoutJourneyTelemetryEventPayload
   | AgentPaywallShownMetadata
   | AgentPaywallCtaMetadata

@@ -142,24 +142,24 @@ describe('systemCompatibility', () => {
       })
     })
 
-    it('should default to CPU for unknown device types', () => {
-      const supported: RegistryAccelerator[] = ['CUDA']
-      const result = checkAcceleratorCompatibility(supported, 'unknown')
-      expect(result).toEqual({
-        type: 'accelerator',
-        current_value: 'CPU',
-        required_value: 'CUDA'
-      })
-    })
+    it.for(['xpu', 'unknown', undefined, ''])(
+      'reports an unrecognized device type %s as Unknown, never as CPU',
+      (device) => {
+        expect(checkAcceleratorCompatibility(['CPU'], device)).toEqual({
+          type: 'accelerator',
+          current_value: 'Unknown',
+          required_value: 'CPU'
+        })
+        expect(checkAcceleratorCompatibility(['CUDA'], device)).toEqual({
+          type: 'accelerator',
+          current_value: 'Unknown',
+          required_value: 'CUDA'
+        })
+      }
+    )
 
-    it('should default to CPU when device type is undefined', () => {
-      const supported: RegistryAccelerator[] = ['CUDA']
-      const result = checkAcceleratorCompatibility(supported, undefined)
-      expect(result).toEqual({
-        type: 'accelerator',
-        current_value: 'CPU',
-        required_value: 'CUDA'
-      })
+    it('accepts an explicit cpu device for a CPU requirement', () => {
+      expect(checkAcceleratorCompatibility(['CPU'], 'CPU')).toBeNull()
     })
 
     it('should handle case-insensitive device types', () => {
