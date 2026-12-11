@@ -9,7 +9,7 @@ export interface WidgetAugmentationTarget {
  * The widget an augmentation is asked about.
  * `nodeLocator` names its node in the workflow open now.
  */
-export interface AugmentedWidget extends WidgetAugmentationTarget {
+export interface AugmentedWidget extends Readonly<WidgetAugmentationTarget> {
   readonly nodeLocator?: NodeLocatorId
 }
 

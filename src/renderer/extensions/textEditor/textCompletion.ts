@@ -48,7 +48,7 @@ export function textCompletions(
   const query = completionQuery(text.slice(0, caret), delimiters)
   if (Array.from(query).length < minQueryLength) return { ok: true, value: [] }
   const result: unknown = completion.suggest(query, {
-    widget: { ...widget },
+    widget,
     textAfter: text.slice(caret)
   })
   if (!Array.isArray(result))

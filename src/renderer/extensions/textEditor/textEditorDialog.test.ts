@@ -683,7 +683,7 @@ describe('showTextEditor', () => {
       {
         id: 'rename',
         suggest: (_query, { widget }) => {
-          widget.widgetName = 'other'
+          Object.assign(widget, { widgetName: 'other' })
           return []
         }
       },
@@ -807,7 +807,7 @@ describe('showTextEditor', () => {
     }
   )
 
-  it('asks only providers that open on click when the textarea is clicked', async () => {
+  it('offers the entries of an empty box on a click and inserts the accepted one', async () => {
     const user = userEvent.setup()
     const editor = await openCompletionEditor(
       {
@@ -856,48 +856,33 @@ describe('showTextEditor', () => {
     expect(screen.queryAllByRole('option')).toHaveLength(2)
   })
 
-  it('asks only providers that open on click while a click-opened list follows the caret', async () => {
+  it('re-reads an open list with the providers that opened it', async () => {
     const user = userEvent.setup()
-    const source = ref('blue')
-    useExtensionStore().registerExtension({
-      name: 'test.click-completion',
-      widgetAugmentations: [
-        {
-          id: 'plot',
-          kind: 'text-completion',
-          target: { nodeType: 'TestNode', widgetName: 'prompt' },
-          openOnClick: true,
-          minQueryLength: 0,
-          suggest: () => ['<1:v_label>']
-        },
-        {
-          id: 'tags',
-          kind: 'text-completion',
-          target: { nodeType: 'TestNode', widgetName: 'prompt' },
-          minQueryLength: 1,
-          suggest: () => ['blue eyes']
-        }
-      ]
-    })
-    renderDialogHost()
-    openEditor({
-      readText: () => source.value,
-      onEdit: (value) => (source.value = value),
-      augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' }
-    })
-    const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
+    const editor = await openCompletionEditor(
+      {
+        id: 'plot',
+        openOnClick: true,
+        minQueryLength: 0,
+        suggest: () => ['<1:v_label>']
+      },
+      { id: 'tags', minQueryLength: 1, suggest: () => ['blue eyes'] }
+    )
     const click = { target: editor, offset: 4, keys: '[MouseLeft]' }
-    const options = () =>
-      screen.queryAllByRole('option').map((item) => item.textContent.trim())
 
+    await user.type(editor, 'blue')
     await user.pointer(click)
-    expect(options()).toEqual(['<1:v_label>'])
-
-    await user.pointer(click)
-    expect(options()).toEqual(['<1:v_label>'])
-
     await user.keyboard('{End}')
-    expect(options()).toEqual(['<1:v_label>'])
+    expect(
+      screen.queryAllByRole('option').map((item) => item.textContent.trim())
+    ).toEqual(['<1:v_label>', 'blue eyes'])
+
+    await user.keyboard('{Escape}')
+    await user.pointer(click)
+    await user.pointer(click)
+    await user.keyboard('{End}')
+    expect(
+      screen.queryAllByRole('option').map((item) => item.textContent.trim())
+    ).toEqual(['<1:v_label>'])
   })
 
   it('updates a widget hint from live text and removes it when its extension is disabled', async () => {
