@@ -193,18 +193,20 @@ const menuSeparator: MenuItem = { separator: true }
 
 const goBackHome = backHomeAction()
 
-const backHomeItems: MenuItem[] = goBackHome
-  ? [
-      {
-        key: 'back-home',
-        label: t('menu.backHome'),
-        icon: 'icon-[lucide--house]',
-        badge: t('g.new'),
-        command: goBackHome
-      },
-      menuSeparator
-    ]
-  : []
+const backHomeItems = computed<MenuItem[]>(() =>
+  goBackHome
+    ? [
+        {
+          key: 'back-home',
+          label: t('menu.backHome'),
+          icon: 'icon-[lucide--house]',
+          badge: t('g.new'),
+          command: goBackHome
+        },
+        menuSeparator
+      ]
+    : []
+)
 
 const translatedItems = computed<AppMenuItem[]>(() => {
   const items = menuItemStore.menuItems.map(translateMenuItem)
@@ -229,7 +231,7 @@ const translatedItems = computed<AppMenuItem[]>(() => {
     ...(helpItem ? [menuSeparator, helpItem] : [])
   )
 
-  return [...backHomeItems, ...items]
+  return [...backHomeItems.value, ...items]
 })
 
 const onNodes2ToggleChange = async (value: boolean) => {
