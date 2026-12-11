@@ -4,9 +4,7 @@ import {
   formatNumericWidgetValue,
   precisionFor,
   precisionOption,
-  snapSteppedValue,
-  snapToRound,
-  stepForPrecision
+  snapSteppedValue
 } from '@/lib/litegraph/src/utils/numericWidget'
 
 describe('precisionFor', () => {
@@ -34,27 +32,6 @@ describe('precisionOption', () => {
     [undefined, undefined]
   ])('reads %s as %s', ([value, expected]) => {
     expect(precisionOption(value)).toBe(expected)
-  })
-})
-
-describe('stepForPrecision', () => {
-  test.for<[number, number]>([
-    [0, 1],
-    [2, 0.01],
-    [5, 0.00001]
-  ])('%s places step by %s', ([places, expected]) => {
-    expect(stepForPrecision(places)).toBe(expected)
-  })
-})
-
-describe('snapToRound', () => {
-  test.for<[number, number, number]>([
-    [0.26, 0.25, 0.25],
-    [0.75, 0.25, 0.75],
-    [0.1 + 0.2, 0.1, 0.3],
-    [7.257, 0.01, 7.26]
-  ])('snaps %s to the %s grid as %s', ([value, round, expected]) => {
-    expect(snapToRound(value, round)).toBe(expected)
   })
 })
 

@@ -4,14 +4,66 @@ import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { clipRectToBounds } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   computeUnionBounds,
+  decimalPlaces,
+  decimalUnit,
   denormalize,
   gcd,
   lcm,
   normalize,
+  roundToMultiple,
+  significantFractionDigits,
   wrapIndex
 } from '@/utils/mathUtil'
 
 describe('mathUtil', () => {
+  describe('decimalPlaces', () => {
+    it.for<[number, number]>([
+      [7, 0],
+      [0.25, 2],
+      [0.00001, 5],
+      [1e-21, 21],
+      [0.1 + 0.2, 17]
+    ])('counts %s as %s places', ([value, expected]) => {
+      expect(decimalPlaces(value)).toBe(expected)
+    })
+  })
+
+  describe('decimalUnit', () => {
+    it.for<[number, number]>([
+      [0, 1],
+      [2, 0.01],
+      [5, 0.00001]
+    ])('is one unit in the last of %s places: %s', ([places, expected]) => {
+      expect(decimalUnit(places)).toBe(expected)
+    })
+  })
+
+  describe('roundToMultiple', () => {
+    it.for<[number, number, number]>([
+      [0.26, 0.25, 0.25],
+      [0.75, 0.25, 0.75],
+      [0.1 + 0.2, 0.1, 0.3],
+      [7.257, 0.01, 7.26]
+    ])('rounds %s to a multiple of %s as %s', ([value, multiple, expected]) => {
+      expect(roundToMultiple(value, multiple)).toBe(expected)
+    })
+  })
+
+  describe('significantFractionDigits', () => {
+    it.for<[number, number]>([
+      [7.123456, 14],
+      [1234.5, 11],
+      [0.0000001, 21],
+      [1e20, 0],
+      [0, 14]
+    ])(
+      'shows %s to 15 significant digits with %s places',
+      ([value, expected]) => {
+        expect(significantFractionDigits(value, 15)).toBe(expected)
+      }
+    )
+  })
+
   describe('wrapIndex', () => {
     it('leaves an in-range index alone', () => {
       expect(wrapIndex(0, 3)).toBe(0)

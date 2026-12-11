@@ -5,10 +5,8 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
-import {
-  precisionOption,
-  stepForPrecision
-} from '@/lib/litegraph/src/utils/numericWidget'
+import { precisionOption } from '@/lib/litegraph/src/utils/numericWidget'
+import { decimalUnit } from '@/utils/mathUtil'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/utils/widget'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { useApp } from '@/scripts/appInstance'
@@ -202,8 +200,7 @@ function onCustomFloatCreated(this: LGraphNode) {
 
   const declaredPrecision = precisionOption(valueWidget.options.precision) ?? 1
   const declaredStep =
-    positiveNumber(valueWidget.options.step2) ??
-    stepForPrecision(declaredPrecision)
+    positiveNumber(valueWidget.options.step2) ?? decimalUnit(declaredPrecision)
   const declaredRound = valueWidget.options.round
   const declaresRounding = positiveNumber(declaredRound) !== undefined
   const nodePrecision = () => precisionOption(this.properties.precision)
@@ -253,7 +250,7 @@ function onCustomFloatCreated(this: LGraphNode) {
       const configured = positiveNumber(this.properties.step)
       if (configured !== undefined) return configured
       const places = nodePrecision()
-      return places === undefined ? declaredStep : stepForPrecision(places)
+      return places === undefined ? declaredStep : decimalUnit(places)
     },
     set: (v) => (this.properties.step = v)
   })
@@ -263,7 +260,7 @@ function onCustomFloatCreated(this: LGraphNode) {
       if (configured !== undefined) return configured
       const places = nodePrecision()
       return places !== undefined && declaresRounding
-        ? stepForPrecision(places)
+        ? decimalUnit(places)
         : declaredRound
     },
     set: (v) => {

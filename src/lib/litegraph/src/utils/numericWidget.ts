@@ -1,3 +1,9 @@
+import {
+  decimalPlaces,
+  roundToMultiple,
+  significantFractionDigits
+} from '@/utils/mathUtil'
+
 /**
  * Coerces a numeric widget value for legacy canvas rendering.
  *
@@ -19,12 +25,6 @@ function positive(value: unknown): number | undefined {
     : undefined
 }
 
-function decimalPlaces(value: number): number {
-  let digits = 0
-  while (digits < 100 && Number(value.toFixed(digits)) !== value) digits++
-  return digits
-}
-
 /** Decimal places a FLOAT spec implies: those of `round`, else of `step`, else of the 0.5 default step. */
 export function precisionFor({
   round,
@@ -42,20 +42,6 @@ export function precisionOption(value: unknown): number | undefined {
   return Math.min(Math.max(Math.trunc(value), 0), 100)
 }
 
-/** The smallest step `places` decimals can show, such as 0.01 for 2. */
-export function stepForPrecision(places: number): number {
-  return Number((10 ** -places).toFixed(places))
-}
-
-/** Snaps `value` to the nearest multiple of `round`, without float error in the last decimal. */
-export function snapToRound(
-  value: number,
-  round: number,
-  precision = decimalPlaces(round)
-): number {
-  return Number((Math.round(value / round) * round).toFixed(precision))
-}
-
 const SIGNIFICANT_DIGITS = 15
 
 /** Snaps a value reached by stepping `step` to `round`, else to the decimals of `precision` and `step`. */
@@ -67,7 +53,7 @@ export function snapSteppedValue(
   const declared = precisionOption(precision)
   const grid = positive(round)
   if (grid !== undefined)
-    return snapToRound(
+    return roundToMultiple(
       value,
       grid,
       Math.max(declared ?? 0, decimalPlaces(grid))
@@ -79,14 +65,6 @@ export function snapSteppedValue(
       : decimalPlaces(Number(stepSize.toPrecision(SIGNIFICANT_DIGITS)))
   if (declared === undefined && stepPlaces === 0) return value
   return Number(value.toFixed(Math.max(declared ?? 0, stepPlaces)))
-}
-
-function fractionDigitsOf(value: number): number {
-  const magnitude =
-    Number.isFinite(value) && value !== 0
-      ? Math.floor(Math.log10(Math.abs(value)))
-      : 0
-  return Math.min(Math.max(SIGNIFICANT_DIGITS - 1 - magnitude, 0), 100)
 }
 
 const numberFormats = new Map<string, Intl.NumberFormat>()
@@ -101,7 +79,10 @@ export function numericFormatOptions(
     maximumFractionDigits:
       precision === undefined || value === undefined
         ? precision
-        : Math.max(precision, fractionDigitsOf(value)),
+        : Math.max(
+            precision,
+            significantFractionDigits(value, SIGNIFICANT_DIGITS)
+          ),
     signDisplay: 'negative'
   }
 }
