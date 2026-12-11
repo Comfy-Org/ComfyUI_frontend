@@ -29,6 +29,7 @@ import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
 import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import { trackSsoSignInCompleted } from '@/platform/auth/sso/ssoTelemetry'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
+import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError'
 import { useTelemetry } from '@comfyorg/telemetry'
 import {
   NoWorkspaceAccessError,
@@ -448,6 +449,37 @@ describe('useTeamWorkspaceStore', () => {
         mockTeamWorkspace.id
       )
       expect(store.activeWorkspaceId).toBe(mockTeamWorkspace.id)
+    })
+
+    it('opens an available workspace when a listed switch target is refused on reload', async () => {
+      mockLocalStorage.getItem.mockReturnValue(mockTeamWorkspace.id)
+      sessionStorage.setItem(
+        WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+        mockTeamWorkspace.id
+      )
+      Object.assign(useWorkspaceAuthStore(), {
+        bootTabWorkspaceId: mockTeamWorkspace.id
+      })
+      mockWorkspaceApi.list.mockResolvedValue({
+        workspaces: [mockPersonalWorkspace, mockTeamWorkspace],
+        default_workspace_id: mockTeamWorkspace.id
+      })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      switchWorkspace.mockRejectedValueOnce(
+        new WorkspaceAuthError('Workspace is unavailable', 'ACCESS_DENIED')
+      )
+
+      const store = useTeamWorkspaceStore()
+      const initialized = store.initialize()
+      await vi.runAllTimersAsync()
+      await initialized
+
+      expect(switchWorkspace.mock.calls).toEqual([
+        [mockTeamWorkspace.id],
+        [mockPersonalWorkspace.id]
+      ])
+      expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
+      expect(store.initState).toBe('ready')
     })
 
     it.for([

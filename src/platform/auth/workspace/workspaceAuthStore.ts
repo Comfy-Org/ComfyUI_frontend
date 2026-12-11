@@ -38,7 +38,10 @@ import {
 } from '@/platform/workspace/workspaceConstants'
 import { createLegacyWorkspaceTokenRail } from '@/platform/auth/workspace/legacyWorkspaceTokenRail'
 import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/legacyWorkspaceTokenRail'
-import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError'
+import {
+  isWorkspaceSelectionDenied,
+  WorkspaceAuthError
+} from '@/platform/auth/workspace/workspaceAuthError'
 import { useTeamWorkspaceStoreAccess } from '@/platform/workspace/stores/teamWorkspaceStoreAccess'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { ensureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
@@ -350,7 +353,12 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     )
     if (!current.success || current.data.id !== workspaceId) {
       throw new WorkspaceAuthError(
-        `Workspace switch refused with ${response.status}`
+        `Workspace switch refused with ${response.status}`,
+        response.status === 403
+          ? 'ACCESS_DENIED'
+          : response.status === 404
+            ? 'WORKSPACE_NOT_FOUND'
+            : undefined
       )
     }
     const { id, name, type, role = 'member' } = current.data
@@ -414,14 +422,6 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   // other target than this store's would re-mint on every request.
   function getUnifiedMintWorkspaceId(): string | undefined {
     return unifiedTarget ? unifiedWorkspaceIdFor(unifiedTarget) : undefined
-  }
-
-  function unifiedSelectionInvalid(code: SessionErrorCode): boolean {
-    return (
-      code === 'ACCESS_DENIED' ||
-      code === 'SSO_REQUIRED' ||
-      code === 'WORKSPACE_NOT_FOUND'
-    )
   }
 
   // Guard the toast on a one-shot flag reset by the next successful mint, so
@@ -502,7 +502,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     // this failure's one report. Same reason as `logToConsole: false` there.
     surfaceUnifiedPermanentFailure(code)
     endWorkspaceSession(
-      unifiedSelectionInvalid(code)
+      isWorkspaceSelectionDenied(code)
         ? (currentWorkspace.value?.id ?? undefined)
         : undefined,
       code
@@ -738,7 +738,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     if (result?.status === 'error' && isPermanentSessionError(result.code)) {
       surfaceUnifiedPermanentFailure(result.code, 'unified_remint_refused')
       endWorkspaceSession(
-        unifiedSelectionInvalid(result.code)
+        isWorkspaceSelectionDenied(result.code)
           ? (currentWorkspace.value?.id ?? undefined)
           : undefined,
         result.code

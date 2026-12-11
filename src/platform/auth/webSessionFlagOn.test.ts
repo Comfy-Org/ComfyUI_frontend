@@ -1215,9 +1215,12 @@ describe('cloud API requests on the shared web session', () => {
     await bootOnSession()
     const workspaceAuth = useWorkspaceAuthStore()
 
-    await expect(workspaceAuth.switchWorkspace('ws-gone')).rejects.toThrow(
-      '403'
-    )
+    await expect(
+      workspaceAuth.switchWorkspace('ws-gone')
+    ).rejects.toMatchObject({
+      message: 'Workspace switch refused with 403',
+      code: 'ACCESS_DENIED'
+    })
     expect(workspaceAuth.currentWorkspace).toBeNull()
   })
 

@@ -26,6 +26,10 @@ import {
   prepareWorkflowWorkspaceTransition
 } from '@/platform/workflow/persistence/base/storageIO'
 import { provideTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStoreAccess'
+import {
+  isWorkspaceSelectionDenied,
+  WorkspaceAuthError
+} from '@/platform/auth/workspace/workspaceAuthError'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 
 import type {
@@ -83,6 +87,9 @@ interface WorkspaceState extends WorkspaceWithRole {
 }
 
 type InitState = 'uninitialized' | 'loading' | 'ready' | 'error'
+type BootWorkspaceSelection =
+  | { ok: true; workspaceId: string }
+  | { ok: false; error: unknown }
 
 function mapApiMemberToWorkspaceMember(member: Member): WorkspaceMember {
   return {
@@ -377,6 +384,39 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     updateWorkspace(activeWorkspaceId.value, updates)
   }
 
+  async function selectBootWorkspace(
+    preferredIds: readonly (string | null | undefined)[],
+    switchTargetId: string | null,
+    refusedIds: Set<string>,
+    generation: number
+  ): Promise<BootWorkspaceSelection> {
+    const listedIds = new Set(workspaces.value.map((workspace) => workspace.id))
+    const candidates = new Set([...preferredIds, ...listedIds])
+    const workspaceAuthStore = useWorkspaceAuthStore()
+    for (const id of candidates) {
+      if (isStaleIdentity(generation)) break
+      if (!id || !listedIds.has(id) || refusedIds.has(id)) continue
+      try {
+        await workspaceAuthStore.switchWorkspace(id)
+        return { ok: true, workspaceId: id }
+      } catch (error) {
+        const recoveringSwitch = id === switchTargetId || refusedIds.size > 0
+        if (
+          !recoveringSwitch ||
+          !(error instanceof WorkspaceAuthError) ||
+          !isWorkspaceSelectionDenied(error.code)
+        ) {
+          return { ok: false, error }
+        }
+        refusedIds.add(id)
+      }
+    }
+    return {
+      ok: false,
+      error: new NoWorkspaceAccessError('No workspaces available')
+    }
+  }
+
   /**
    * Initialize the workspace store.
    * Fetches workspaces and resolves the active workspace from session/localStorage.
@@ -394,6 +434,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const isApiKeySession = useCurrentUserAccess().isApiKeyLogin.value
     const switchTargetId = takeSwitchTargetId()
     const tabWorkspaceId = workspaceAuthStore.bootTabWorkspaceId
+    const refusedSwitchIds = new Set<string>()
 
     let sessionRevokedRetries = 0
     for (let attempt = 0; attempt <= MAX_INIT_RETRIES; attempt++) {
@@ -479,28 +520,21 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         if (isStaleIdentity(generation)) return
         applyWorkspaceList(response)
 
-        if (workspaces.value.length === 0) {
-          throw new NoWorkspaceAccessError('No workspaces available')
-        }
-
-        const listed = (id: string | null | undefined): id is string =>
-          !!id && workspaces.value.some((w) => w.id === id)
-        let targetWorkspaceId: string | null =
+        const selection = await selectBootWorkspace(
           [
             switchTargetId,
             tabWorkspaceId,
             response.default_workspace_id,
             getLastWorkspaceId()
-          ].find(listed) ?? null
-
-        if (!targetWorkspaceId) {
-          const personal = workspaces.value.find((w) => w.type === 'personal')
-          targetWorkspaceId = personal?.id ?? workspaces.value[0].id
-        }
-
-        await workspaceAuthStore.switchWorkspace(targetWorkspaceId)
+          ],
+          switchTargetId,
+          refusedSwitchIds,
+          generation
+        )
 
         if (isStaleIdentity(generation)) return
+        if (!selection.ok) throw selection.error
+        const targetWorkspaceId = selection.workspaceId
 
         mutableActiveWorkspaceId.value = targetWorkspaceId
         setLastWorkspaceId(targetWorkspaceId)
