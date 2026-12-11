@@ -440,6 +440,33 @@ describe('WidgetTextarea autocomplete', () => {
     expect(textarea).toHaveAttribute('readonly')
   })
 
+  it('tells a target predicate and a completion provider which node its widget is on', async () => {
+    const user = userEvent.setup()
+    const widget = {
+      nodeType: 'TestNode',
+      widgetName: 'test_textarea',
+      nodeLocator: '1'
+    }
+    const target = vi.fn(() => true)
+    const suggest = vi.fn(() => ['blue eyes'])
+    useExtensionStore().registerExtension({
+      name: 'test.VueWidgetLocator',
+      widgetAugmentations: [
+        { id: 'tags', kind: 'text-completion', target, suggest }
+      ]
+    })
+    render(WidgetTextarea, {
+      props: { widgetId: createTextareaWidget(''), nodeType: 'TestNode' },
+      global: { plugins: [i18n] }
+    })
+
+    await user.type(screen.getByRole('textbox'), 'blue')
+
+    expect(await screen.findByRole('listbox')).toBeVisible()
+    expect(target).toHaveBeenCalledWith(widget)
+    expect(suggest).toHaveBeenLastCalledWith('blue', { widget, textAfter: '' })
+  })
+
   it('tells a text action which node its widget is on', async () => {
     const user = userEvent.setup()
     const transform = vi.fn((value: string) => value)
@@ -583,6 +610,32 @@ describe('WidgetTextarea expand to editor', () => {
     const dialog = await screen.findByRole('dialog')
     return { dialog, editor: within(dialog).getByRole('textbox') }
   }
+
+  it('tells a text action in the editor which node its widget is on', async () => {
+    const transform = vi.fn((value: string) => value)
+    useExtensionStore().registerExtension({
+      name: 'test.EditorAction',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: () => true,
+          label: 'Speak text',
+          transform
+        }
+      ]
+    })
+    renderWithDialogHost()
+    const { dialog } = await openEditor()
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Speak text' })
+    )
+
+    expect(transform).toHaveBeenCalledExactlyOnceWith('a portrait', {
+      widget: { nodeType: '', widgetName: 'text', nodeLocator: '1' }
+    })
+  })
 
   it.for<{
     state: string
