@@ -4977,6 +4977,47 @@ describe('useWorkflowService', () => {
       expect(existingWorkflow.shareId).toBe('share-2')
     })
 
+    it('records search attribution on search opens, preserves it on tab switches, and clears it on subsequent non-search loads', async () => {
+      await useWorkflowService().afterLoadNewGraph(
+        'repeat',
+        makeWorkflowData(),
+        app.rootGraph,
+        undefined,
+        false,
+        {
+          searchId: 'search-1',
+          searchSessionId: 'session-1',
+          templateName: 'flux-dev'
+        }
+      )
+
+      expect(existingWorkflow.searchId).toBe('search-1')
+      expect(existingWorkflow.searchSessionId).toBe('session-1')
+      expect(existingWorkflow.templateName).toBe('flux-dev')
+
+      // Switching back to the existing ComfyWorkflow tab preserves its searchId
+      await useWorkflowService().afterLoadNewGraph(
+        existingWorkflow,
+        makeWorkflowData(),
+        app.rootGraph
+      )
+
+      expect(existingWorkflow.searchId).toBe('search-1')
+      expect(existingWorkflow.searchSessionId).toBe('session-1')
+      expect(existingWorkflow.templateName).toBe('flux-dev')
+
+      // Subsequent non-search workflow load clears searchId cleanly
+      await useWorkflowService().afterLoadNewGraph(
+        'repeat',
+        makeWorkflowData(),
+        app.rootGraph
+      )
+
+      expect(existingWorkflow.searchId).toBeUndefined()
+      expect(existingWorkflow.searchSessionId).toBeUndefined()
+      expect(existingWorkflow.templateName).toBeUndefined()
+    })
+
     it('reuses a migrated workflow only for its original legacy id', async () => {
       const existingUuid = '9cea40bb-b0cf-4b40-a758-8935cfe8d52f'
       existingWorkflow.changeTracker.activeState.id = existingUuid

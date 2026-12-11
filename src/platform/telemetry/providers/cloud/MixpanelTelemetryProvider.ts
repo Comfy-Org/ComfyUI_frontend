@@ -348,14 +348,14 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
   trackWorkflowImported(metadata: WorkflowImportMetadata): void {
     this.trackEvent(
       TelemetryEvents.WORKFLOW_IMPORTED,
-      omit(metadata, ['share_id'])
+      omit(metadata, ['share_id', 'search_id', 'search_session_id'])
     )
   }
 
   trackWorkflowOpened(metadata: WorkflowImportMetadata): void {
     this.trackEvent(
       TelemetryEvents.WORKFLOW_OPENED,
-      omit(metadata, ['share_id'])
+      omit(metadata, ['share_id', 'search_id', 'search_session_id'])
     )
   }
 

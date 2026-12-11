@@ -466,8 +466,8 @@ const onGraphReady = () => {
       tabCountChannel.postMessage({ type: 'heartbeat', tabId: currentTabId })
     }
 
-    // Shell layout snapshot, once per session (cloud only)
-    if (isCloud && telemetry) {
+    // Shell layout snapshot, once per session (Cloud and Desktop host telemetry)
+    if (telemetry) {
       telemetry.trackShellLayout(
         getShellLayoutSnapshot({
           view_mode: mode.value,

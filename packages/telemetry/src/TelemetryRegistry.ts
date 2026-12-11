@@ -76,6 +76,8 @@ import type {
   InAppSurveyEvent,
   InAppSurveyStage,
   LinkDedupDropMetadata,
+  MissingModelsActionMetadata,
+  MissingModelsShownMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
   NodeAddedMetadata,
@@ -827,5 +829,13 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackFetchStatusRetry(metadata: FetchStatusRetryMetadata): void {
     this.dispatch((provider) => provider.trackFetchStatusRetry?.(metadata))
+  }
+
+  trackMissingModelsShown(metadata: MissingModelsShownMetadata): void {
+    this.dispatch((provider) => provider.trackMissingModelsShown?.(metadata))
+  }
+
+  trackMissingModelsAction(metadata: MissingModelsActionMetadata): void {
+    this.dispatch((provider) => provider.trackMissingModelsAction?.(metadata))
   }
 }

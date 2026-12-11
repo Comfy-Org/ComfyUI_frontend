@@ -575,7 +575,11 @@ describe('useExecutionStore - workflowStatus', () => {
       nodeType: 'KSampler',
       error: 'CUDA out of memory. Tried to allocate 2.00 GiB',
       exceptionType: 'torch.OutOfMemoryError',
-      catalogId: 'out_of_memory'
+      catalogId: 'out_of_memory',
+      workflow_name: 'a.json',
+      is_template: false,
+      is_app: false,
+      is_app_mode: false
     })
   })
 
@@ -2859,7 +2863,11 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
 
       expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledWith({
-        jobId: 'job-1'
+        jobId: 'job-1',
+        workflow_name: 'test',
+        is_template: false,
+        is_app: false,
+        is_app_mode: false
       })
       expect(useTelemetry()?.trackSharedWorkflowRun).toHaveBeenCalledWith({
         job_id: 'job-1',
@@ -2938,6 +2946,86 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         share_id: 'share-1',
         view_mode: 'app',
         is_app_mode: true
+      })
+    })
+
+    it('preserves snapshotted search_id and workflow context across canvas tab switches into execution_success', () => {
+      const searchWorkflow = fromPartial<LoadedComfyWorkflow>({
+        activeState: { id: 'workflow-search', extra: { linearMode: true } },
+        initialState: { id: 'workflow-search', extra: { linearMode: true } },
+        path: 'workflows/flux_inpaint.app.json',
+        filename: 'flux_inpaint',
+        fullFilename: 'flux_inpaint.app.json',
+        initialMode: 'app',
+        searchId: 'search-id-tab-1',
+        searchSessionId: 'search-session-1'
+      })
+      const otherTabWorkflow = fromPartial<LoadedComfyWorkflow>({
+        activeState: { id: 'workflow-other' },
+        initialState: { id: 'workflow-other' },
+        path: 'workflows/custom_blank.json',
+        filename: 'custom_blank',
+        fullFilename: 'custom_blank.json',
+        initialMode: 'graph'
+      })
+      useWorkflowStore().activeWorkflow = searchWorkflow
+
+      store.storeJob({
+        nodes: ['a'],
+        id: 'job-search-1',
+        promptOutput: {
+          a: createPromptNode('Node A', 'NodeA')
+        },
+        workflow: searchWorkflow,
+        mode: 'app',
+        executionSnapshot: {
+          workflow_name: 'flux_inpaint.app',
+          is_template: true,
+          is_app: true,
+          is_app_mode: true,
+          search_id: 'search-id-tab-1',
+          search_session_id: 'search-session-1'
+        }
+      })
+
+      // User switches tabs AND clears searchId on original tab while job is queued/running
+      useWorkflowStore().activeWorkflow = otherTabWorkflow
+      searchWorkflow.searchId = undefined
+      searchWorkflow.searchSessionId = undefined
+      vi.spyOn(useAppMode().mode, 'value', 'get').mockReturnValue('graph')
+      vi.spyOn(useAppMode().isAppMode, 'value', 'get').mockReturnValue(false)
+
+      fire('execution_start', { prompt_id: 'job-search-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-search-1', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledWith({
+        jobId: 'job-search-1',
+        workflow_name: 'flux_inpaint.app',
+        is_template: true,
+        is_app: true,
+        is_app_mode: true,
+        search_id: 'search-id-tab-1',
+        search_session_id: 'search-session-1'
+      })
+
+      // A subsequent job queued on the non-search tab does not inherit search_id
+      store.storeJob({
+        nodes: ['b'],
+        id: 'job-other-2',
+        promptOutput: {
+          b: createPromptNode('Node B', 'NodeB')
+        },
+        workflow: otherTabWorkflow,
+        mode: 'graph'
+      })
+      fire('execution_success', { prompt_id: 'job-other-2', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenLastCalledWith({
+        jobId: 'job-other-2',
+        workflow_name: 'custom_blank',
+        is_template: false,
+        is_app: false,
+        is_app_mode: false
       })
     })
   })

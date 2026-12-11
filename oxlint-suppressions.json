@@ -880,11 +880,6 @@
       "count": 1
     }
   },
-  "src/platform/telemetry/providers/host/HostTelemetrySink.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
   "src/platform/telemetry/utils/surveyNormalization.ts": {
     "regexp/no-empty-alternative": {
       "count": 2

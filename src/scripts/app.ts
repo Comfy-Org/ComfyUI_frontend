@@ -65,6 +65,7 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
+import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
 import type {
   DroppedFileKind,
   NodeAddSource,
@@ -1452,6 +1453,9 @@ export class ComfyApp implements IComfyApp {
       checkForRerouteMigration = false,
       openSource,
       shareId,
+      searchId,
+      searchSessionId,
+      templateName,
       fileDrop,
       deferWarnings = false,
       opening,
@@ -1685,7 +1689,7 @@ export class ComfyApp implements IComfyApp {
           restore_view &&
           useSettingStore().get('Comfy.EnableWorkflowViewRestore')
         ) {
-          if (openSource === 'template') {
+          if (openSource === 'template' || openSource === 'launcher_search') {
             useLitegraphService().fitView()
           } else if (savedCameraState) {
             this.canvas.ds.offset = savedCameraState.offset
@@ -1792,29 +1796,66 @@ export class ComfyApp implements IComfyApp {
         const effectiveShareId =
           shareId ??
           (workflow instanceof ComfyWorkflow ? workflow.shareId : undefined)
+        const normalizedSearch = normalizeSearchAttribution({
+          searchId,
+          searchSessionId
+        })
+        const effectiveSearchId =
+          normalizedSearch.searchId ??
+          (workflow instanceof ComfyWorkflow ? workflow.searchId : undefined)
+        const effectiveSearchSessionId = effectiveSearchId
+          ? (normalizedSearch.searchSessionId ??
+            (workflow instanceof ComfyWorkflow
+              ? workflow.searchSessionId
+              : undefined))
+          : undefined
         const telemetryPayload = {
           missing_node_count: missingNodeTypes.length,
           missing_node_types: missingNodeTypes.map((node) =>
             typeof node === 'string' ? node : node.type
           ),
           missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
-          open_source: openSource ?? 'unknown',
+          open_source:
+            openSource ??
+            (normalizedSearch.searchId ? 'launcher_search' : 'unknown'),
           ...(effectiveShareId ? { share_id: effectiveShareId } : {}),
+          ...(effectiveSearchId ? { search_id: effectiveSearchId } : {}),
+          ...(effectiveSearchSessionId
+            ? { search_session_id: effectiveSearchSessionId }
+            : {}),
           ...(fileDrop
             ? { file_kind: fileDrop.fileKind, alt_held: fileDrop.altHeld }
             : {})
         }
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
+        const searchAttribution =
+          normalizedSearch.searchId !== undefined || templateName !== undefined
+            ? {
+                ...normalizedSearch,
+                ...(templateName !== undefined && { templateName })
+              }
+            : undefined
         try {
           options.beforeActivate?.()
-          await useWorkflowService().afterLoadNewGraph(
-            workflow,
-            configuredGraphData,
-            graph,
-            effectiveShareId,
-            options.newWorkflow
-          )
+          if (searchAttribution) {
+            await useWorkflowService().afterLoadNewGraph(
+              workflow,
+              configuredGraphData,
+              graph,
+              effectiveShareId,
+              options.newWorkflow,
+              searchAttribution
+            )
+          } else {
+            await useWorkflowService().afterLoadNewGraph(
+              workflow,
+              configuredGraphData,
+              graph,
+              effectiveShareId,
+              options.newWorkflow
+            )
+          }
         } catch (error) {
           if (this.rootGraph === graph) throw error
           await useExtensionService().invokeExtensionsAsync(

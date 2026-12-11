@@ -40,6 +40,7 @@ import {
   reportWorkflowStateAnomaly,
   UnreadableWorkflowError
 } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   ClipboardItems,
@@ -1367,14 +1368,20 @@ export const useWorkflowService = () => {
     workflowData: ComfyWorkflowJSON,
     graph: LGraph,
     shareId?: string,
-    newWorkflow = false
+    newWorkflow = false,
+    searchAttribution?: {
+      searchId?: string
+      searchSessionId?: string
+      templateName?: string
+    }
   ) => {
     await activateLoadedWorkflow(
       value,
       workflowData,
       graph,
       shareId,
-      newWorkflow
+      newWorkflow,
+      searchAttribution
     )
     useNodeOutputStore().restorePreviewsForWorkflow(
       useWorkspaceStore().workflow.activeWorkflow?.path
@@ -1386,7 +1393,12 @@ export const useWorkflowService = () => {
     workflowData: ComfyWorkflowJSON,
     graph: LGraph,
     shareId?: string,
-    newWorkflow = false
+    newWorkflow = false,
+    searchAttribution?: {
+      searchId?: string
+      searchSessionId?: string
+      templateName?: string
+    }
   ) => {
     const workflowStore = useWorkspaceStore().workflow
     const { isAppMode } = useAppMode()
@@ -1423,6 +1435,15 @@ export const useWorkflowService = () => {
       if (!wasAppMode && workflow.initialMode === 'app') {
         useTelemetry()?.trackEnterLinear({ source: 'workflow' })
       }
+    }
+
+    function applyFreshSearchAttribution(workflow: ComfyWorkflow) {
+      const normalized = normalizeSearchAttribution(searchAttribution)
+      workflow.searchId = normalized.searchId
+      workflow.searchSessionId = normalized.searchId
+        ? normalized.searchSessionId
+        : undefined
+      workflow.templateName = searchAttribution?.templateName
     }
 
     if (value === null || typeof value === 'string') {
@@ -1468,6 +1489,7 @@ export const useWorkflowService = () => {
           if (shareId) {
             loadedWorkflow.shareId = shareId
           }
+          applyFreshSearchAttribution(loadedWorkflow)
           loadedWorkflow.legacyId ??= getLegacyWorkflowId(workflowData.id)
           resetAndRestoreTracker(
             loadedWorkflow,
@@ -1486,6 +1508,7 @@ export const useWorkflowService = () => {
       if (shareId) {
         tempWorkflow.shareId = shareId
       }
+      applyFreshSearchAttribution(tempWorkflow)
       trackIfEnteringApp(tempWorkflow)
       await bindToCanvas(tempWorkflow)
       return
@@ -1495,6 +1518,9 @@ export const useWorkflowService = () => {
     if (!loadedWorkflow) return
     if (shareId) {
       loadedWorkflow.shareId = shareId
+    }
+    if (searchAttribution !== undefined) {
+      applyFreshSearchAttribution(loadedWorkflow)
     }
     if (loadedWorkflow.initialMode === undefined) {
       loadedWorkflow.initialMode = freshLoadMode

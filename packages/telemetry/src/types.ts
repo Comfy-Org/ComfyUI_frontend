@@ -385,6 +385,9 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
   trigger_source?: ExecutionTriggerSource
   view_mode: AppMode
   is_app_mode: boolean
+  is_app?: boolean
+  search_id?: string
+  search_session_id?: string
   dock_state: ActionbarDockState
   /** Whether the agent panel was open when the run was submitted. */
   agent_panel_open: boolean
@@ -396,6 +399,10 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
 export interface ExecutionContext {
   is_template: boolean
   workflow_name?: string
+  is_app?: boolean
+  is_app_mode?: boolean
+  search_id?: string
+  search_session_id?: string
   // Template metadata (only present when is_template = true)
   template_source?: string
   template_category?: string
@@ -417,6 +424,19 @@ export interface ExecutionContext {
 }
 
 /**
+ * Snapshot of workflow & search attribution captured onto a queued job so
+ * canvas tab switches or subsequent loads do not misattribute completion events.
+ */
+export interface QueuedExecutionSnapshot {
+  workflow_name?: string
+  is_template: boolean
+  is_app: boolean
+  is_app_mode: boolean
+  search_id?: string
+  search_session_id?: string
+}
+
+/**
  * Execution error metadata
  */
 export interface ExecutionErrorMetadata {
@@ -428,6 +448,12 @@ export interface ExecutionErrorMetadata {
   exceptionType?: string
   /** Error catalog id the runtime matcher resolves; 'execution_failed' when no rule matches. */
   catalogId?: string
+  workflow_name?: string
+  is_template?: boolean
+  is_app?: boolean
+  is_app_mode?: boolean
+  search_id?: string
+  search_session_id?: string
 }
 
 export interface WorkflowExecutionContext {
@@ -504,6 +530,12 @@ export type ExecutionOutcomeMetadata = ExecutionOutcomeBaseMetadata &
  */
 export interface ExecutionSuccessMetadata {
   jobId: string
+  workflow_name?: string
+  is_template?: boolean
+  is_app?: boolean
+  is_app_mode?: boolean
+  search_id?: string
+  search_session_id?: string
 }
 
 export interface SharedWorkflowRunMetadata {
@@ -528,6 +560,9 @@ export interface TemplateMetadata {
   template_license?: string
   template_catalog_source?: string
   template_catalog_version?: string
+  open_source?: WorkflowOpenSource
+  search_id?: string
+  search_session_id?: string
 }
 
 /**
@@ -564,9 +599,12 @@ export interface WorkflowImportMetadata {
     | 'file_button'
     | 'file_drop'
     | 'template'
+    | 'launcher_search'
     | 'shared_url'
     | 'unknown'
   share_id?: string
+  search_id?: string
+  search_session_id?: string
   /**
    * Kind of file that carried the workflow. Set only for `file_drop` opens.
    */
@@ -842,6 +880,10 @@ export type RunOnCloudTelemetryEvent =
         | {
             readonly state: 'missing_models'
             readonly missing_model_count: number
+            readonly workflow_name?: string
+            readonly is_template?: boolean
+            readonly search_id?: string
+            readonly search_session_id?: string
           }
       )
     }
@@ -2566,6 +2608,46 @@ export interface TelemetryProvider {
   // Network error events
   trackFetchTimeout?(metadata: FetchTimeoutMetadata): void
   trackFetchStatusRetry?(metadata: FetchStatusRetryMetadata): void
+
+  // Missing-model impression and action events
+  trackMissingModelsShown?(metadata: MissingModelsShownMetadata): void
+  trackMissingModelsAction?(metadata: MissingModelsActionMetadata): void
+}
+
+export type MissingModelsSurface = 'error_panel' | 'open_on_cloud'
+
+export type MissingModelsAction =
+  | 'download_all'
+  | 'download_single'
+  | 'retry_download'
+  | 'import_cloud'
+  | 'use_replacement'
+  | 'open_gated_repo'
+  | 'ask_agent'
+  | 'copy_link'
+  | 'upload_cloud'
+
+export interface MissingModelsShownMetadata {
+  surface: MissingModelsSurface
+  missing_model_count: number
+  downloadable_count: number
+  gated_count: number
+  is_template: boolean
+  workflow_name?: string
+  search_id?: string
+  search_session_id?: string
+}
+
+export interface MissingModelsActionMetadata {
+  surface: MissingModelsSurface
+  action: MissingModelsAction
+  missing_model_count?: number
+  model_directory?: string | null
+  is_gated?: boolean
+  is_template: boolean
+  workflow_name?: string
+  search_id?: string
+  search_session_id?: string
 }
 
 /**
@@ -2826,7 +2908,10 @@ export const TelemetryEvents = {
   PROJECTS_OWNER_NOTICE_VIEWED: 'projects:owner_notice_viewed',
   PROJECTS_ACTION_REFUSED: 'projects:action_refused',
 
-  WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
+  WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
+
+  MISSING_MODELS_SHOWN: 'app:missing_models_shown',
+  MISSING_MODELS_ACTION_TAKEN: 'app:missing_models_action_taken'
 } as const
 
 export type TelemetryEventName =
@@ -2947,3 +3032,5 @@ export type TelemetryEventProperties =
   | FetchTimeoutMetadata
   | FetchStatusRetryMetadata
   | WorkspaceScopeMismatchMetadata
+  | MissingModelsShownMetadata
+  | MissingModelsActionMetadata

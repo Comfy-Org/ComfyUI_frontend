@@ -53,6 +53,7 @@ import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localMod
 import type { MissingModel } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
 import { cloudGapRows } from '@/platform/openOnCloud/cloudGapRows'
+import { getMissingModelsRunOnCloudAttribution } from '@/platform/telemetry/utils/missingModelTelemetry'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 const { uploadBatch, requestCheck } = defineProps<{
@@ -142,7 +143,8 @@ function dialogShownEvent(
         properties: {
           state: 'missing_models',
           source,
-          missing_model_count: shown.models.length
+          missing_model_count: shown.models.length,
+          ...getMissingModelsRunOnCloudAttribution()
         }
       }
   }

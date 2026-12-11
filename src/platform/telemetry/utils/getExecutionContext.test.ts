@@ -34,7 +34,10 @@ vi.mock(import('@/utils/graphTraversalUtil'), () => ({
 
 vi.mock(import('@/scripts/app'))
 
-import { getExecutionContext } from './getExecutionContext'
+import {
+  getExecutionContext,
+  getQueuedExecutionSnapshot
+} from './getExecutionContext'
 
 beforeEach(() => {
   vi.mocked(useNodeDefStore().fromLGraphNode).mockImplementation(
@@ -219,6 +222,127 @@ describe('getExecutionContext', () => {
       const context = getExecutionContext()
 
       expect(context.is_template).toBe(false)
+      expect(context.is_app).toBe(false)
+      expect(context.is_app_mode).toBe(false)
+    })
+
+    it('attaches is_app, is_app_mode, search_id, and search_session_id for search-opened templates', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set([
+        'utility_upscaler.app'
+      ])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: true })
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'utility_upscaler',
+        fullFilename: 'utility_upscaler.app.json',
+        initialMode: 'app',
+        activeMode: 'app',
+        searchId: 'search-uuid-123',
+        searchSessionId: 'session-uuid-456'
+      })
+
+      const context = getExecutionContext()
+
+      expect(context).toMatchObject({
+        is_template: true,
+        workflow_name: 'utility_upscaler.app',
+        is_app: true,
+        is_app_mode: true,
+        search_id: 'search-uuid-123',
+        search_session_id: 'session-uuid-456'
+      })
+    })
+
+    it('tracks is_app=true with is_app_mode=false when user toggles an app template to graph mode', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set([
+        'utility_upscaler.app'
+      ])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: true })
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'utility_upscaler',
+        fullFilename: 'utility_upscaler.app.json',
+        initialMode: 'app',
+        activeMode: 'graph',
+        searchId: 'search-uuid-123'
+      })
+
+      const context = getExecutionContext()
+
+      expect(context.is_app).toBe(true)
+      expect(context.is_app_mode).toBe(false)
+      expect(context.search_id).toBe('search-uuid-123')
+    })
+
+    it('resolves canonical templateName for unpersisted localized tabs and drops search_id on non-search workflows', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set(['flux-dev'])
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'FLUX 1 Dev',
+        fullFilename: 'FLUX 1 Dev.json',
+        isPersisted: false,
+        templateName: 'flux-dev',
+        searchId: 'search-999'
+      })
+
+      expect(getExecutionContext()).toMatchObject({
+        is_template: true,
+        workflow_name: 'flux-dev',
+        search_id: 'search-999'
+      })
+
+      // Subsequent non-search workflow load clears active search attribution
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'unrelated-custom',
+        fullFilename: 'unrelated-custom.json'
+      })
+
+      const cleared = getExecutionContext()
+      expect(cleared.is_template).toBe(false)
+      expect(cleared.workflow_name).toBe('unrelated-custom')
+      expect(cleared).not.toHaveProperty('search_id')
+      expect(cleared).not.toHaveProperty('search_session_id')
+    })
+
+    it('captures an immutable queued execution snapshot that survives activeWorkflow tab switches', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set(['flux-dev'])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: false })
+      )
+      const searchTab = fromPartial<
+        NonNullable<ReturnType<typeof useWorkflowStore>['activeWorkflow']>
+      >({
+        filename: 'flux-dev',
+        fullFilename: 'flux-dev.json',
+        initialMode: 'graph',
+        searchId: 'search-tab-a',
+        searchSessionId: 'session-tab-a'
+      })
+      useWorkflowStore().activeWorkflow = searchTab
+
+      const snapshot = getQueuedExecutionSnapshot(searchTab, 'graph')
+
+      // User switches to a non-search canvas tab while the job is queued/running
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'other-tab',
+        fullFilename: 'other-tab.json'
+      })
+
+      expect(snapshot).toEqual({
+        workflow_name: 'flux-dev',
+        is_template: true,
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-tab-a',
+        search_session_id: 'session-tab-a'
+      })
+      expect(getQueuedExecutionSnapshot()).toEqual({
+        workflow_name: 'other-tab',
+        is_template: false,
+        is_app: false,
+        is_app_mode: false
+      })
     })
   })
 })

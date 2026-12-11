@@ -495,6 +495,9 @@ export class ComfyWorkflow extends UserFile {
    */
   activeMode: AppMode | null = null
   shareId?: string
+  searchId?: string
+  searchSessionId?: string
+  templateName?: string
   legacyId?: string
   readonly saveNamePrompt: SaveNamePrompt = {
     title: 'workflowService.saveWorkflow',
@@ -645,12 +648,14 @@ export class ComfyWorkflow extends UserFile {
     this.content = JSON.stringify(
       requireActiveStateForSave(this, 'ComfyWorkflow.saveAs')
     )
+    this.templateName = undefined
     const result = await super.saveAs(path)
     workflowRuntime().removeDraft(path)
     return result
   }
 
   override async rename(newPath: string): Promise<UserFile> {
+    this.templateName = undefined
     if (this.isTemporary) {
       return super.rename(newPath)
     }

@@ -87,7 +87,7 @@
           variant="secondary"
           size="sm"
           class="shrink-0 focus-visible:ring-inset"
-          @click="showUploadDialog"
+          @click="handleImportCloud"
         >
           {{ t('g.import') }}
         </Button>
@@ -321,13 +321,7 @@
                 { escapeParameter: false }
               )
             "
-            @click="
-              replaceModelOnNodes(
-                model.name,
-                model.referencingNodes,
-                replacement
-              )
-            "
+            @click="handleUseReplacement(replacement)"
           >
             {{ t('rightSidePanel.missingModels.use') }}
           </Button>
@@ -418,6 +412,7 @@ import {
   toBrowsableUrl
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { formatSize } from '@/utils/formatUtil'
+import { trackMissingModelsUserAction } from '@/platform/telemetry/utils/missingModelTelemetry'
 
 const {
   model,
@@ -602,6 +597,12 @@ const askAgentLabel = computed(() =>
 )
 
 function handleAskAgent() {
+  trackMissingModelsUserAction({
+    surface: 'error_panel',
+    action: 'ask_agent',
+    modelDirectory: directory,
+    isGated: showGatedRepoAction.value
+  })
   void askAgentAboutIssues(buildMissingModelErrorContext(model, directory))
 }
 
@@ -662,9 +663,36 @@ onMounted(() => {
   }
 })
 
+function handleImportCloud() {
+  trackMissingModelsUserAction({
+    surface: 'error_panel',
+    action: 'import_cloud',
+    modelDirectory: directory
+  })
+  showUploadDialog()
+}
+
+function handleUseReplacement(replacement: string) {
+  trackMissingModelsUserAction({
+    surface: 'error_panel',
+    action: 'use_replacement',
+    modelDirectory: directory
+  })
+  replaceModelOnNodes(model.name, model.referencingNodes, replacement)
+}
+
 function handleDownload() {
   const rep = model.representative
   if (rep.url && rep.directory) {
+    trackMissingModelsUserAction({
+      surface: 'error_panel',
+      action:
+        hostDownloadState.value.status === 'failed'
+          ? 'retry_download'
+          : 'download_single',
+      modelDirectory: rep.directory,
+      isGated: showGatedRepoAction.value
+    })
     downloadMissingModel({
       name: rep.name,
       url: rep.url,
@@ -676,6 +704,12 @@ function handleDownload() {
 }
 
 function handleOpenGatedRepo() {
+  trackMissingModelsUserAction({
+    surface: 'error_panel',
+    action: 'open_gated_repo',
+    modelDirectory: directory,
+    isGated: true
+  })
   if (!usesNativeModelAccess) return
 
   const repoUrl = gatedRepoUrl.value
@@ -688,6 +722,12 @@ function handleLocatePrimary() {
 }
 
 function copyModelLink() {
+  trackMissingModelsUserAction({
+    surface: 'error_panel',
+    action: 'copy_link',
+    modelDirectory: directory,
+    isGated: showGatedRepoAction.value
+  })
   const url = model.representative.url
   copyToClipboard(url ? toBrowsableUrl(url) : model.name)
 }

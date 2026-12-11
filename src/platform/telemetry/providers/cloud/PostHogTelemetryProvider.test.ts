@@ -1270,6 +1270,106 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('forwards search_id, is_app, and is_app_mode on execution_start, execution_success, and missing-model events', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      const originalContext = { ...hoisted.executionContext }
+      Object.assign(hoisted.executionContext, {
+        is_app: true,
+        is_app_mode: true,
+        search_id: 'search-cloud-1',
+        search_session_id: 'session-cloud-1'
+      })
+      try {
+        provider.trackWorkflowExecution()
+        provider.trackExecutionSuccess({
+          jobId: 'job-search-1',
+          workflow_name: 'image_qwen_image_edit_2509',
+          is_template: true,
+          is_app: true,
+          is_app_mode: true,
+          search_id: 'search-cloud-1',
+          search_session_id: 'session-cloud-1'
+        })
+        provider.trackMissingModelsShown({
+          surface: 'error_panel',
+          missing_model_count: 2,
+          downloadable_count: 2,
+          gated_count: 1,
+          is_template: true,
+          workflow_name: 'image_qwen_image_edit_2509',
+          search_id: 'search-cloud-1',
+          search_session_id: 'session-cloud-1'
+        })
+        provider.trackMissingModelsAction({
+          surface: 'error_panel',
+          action: 'download_all',
+          missing_model_count: 2,
+          is_template: true,
+          workflow_name: 'image_qwen_image_edit_2509',
+          search_id: 'search-cloud-1',
+          search_session_id: 'session-cloud-1'
+        })
+      } finally {
+        for (const key of Object.keys(hoisted.executionContext)) {
+          delete (hoisted.executionContext as Record<string, unknown>)[key]
+        }
+        Object.assign(hoisted.executionContext, originalContext)
+      }
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.EXECUTION_START,
+        expect.objectContaining({
+          workflow_name: 'image_qwen_image_edit_2509',
+          is_template: true,
+          is_app: true,
+          is_app_mode: true,
+          search_id: 'search-cloud-1',
+          search_session_id: 'session-cloud-1',
+          event_source: 'web-sdk'
+        })
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.EXECUTION_SUCCESS,
+        {
+          jobId: 'job-search-1',
+          workflow_name: 'image_qwen_image_edit_2509',
+          is_template: true,
+          is_app: true,
+          is_app_mode: true,
+          search_id: 'search-cloud-1',
+          search_session_id: 'session-cloud-1',
+          event_source: 'web-sdk'
+        }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.MISSING_MODELS_SHOWN,
+        {
+          surface: 'error_panel',
+          missing_model_count: 2,
+          downloadable_count: 2,
+          gated_count: 1,
+          is_template: true,
+          workflow_name: 'image_qwen_image_edit_2509',
+          search_id: 'search-cloud-1',
+          search_session_id: 'session-cloud-1'
+        }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.MISSING_MODELS_ACTION_TAKEN,
+        {
+          surface: 'error_panel',
+          action: 'download_all',
+          missing_model_count: 2,
+          is_template: true,
+          workflow_name: 'image_qwen_image_edit_2509',
+          search_id: 'search-cloud-1',
+          search_session_id: 'session-cloud-1'
+        }
+      )
+    })
+
     it.for([
       ['flow_opened', TelemetryEvents.SUBSCRIPTION_CANCEL_FLOW_OPENED, {}],
       ['confirmed', TelemetryEvents.SUBSCRIPTION_CANCEL_CONFIRMED, {}],
@@ -2241,6 +2341,72 @@ describe('PostHogTelemetryProvider', () => {
       })
 
       expect(hoisted.mockCapture).not.toHaveBeenCalled()
+    })
+
+    it('captures workflow_imported and template_workflow_opened by default and workflow_opened when allowlisted', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackTemplate({
+        workflow_name: 'flux-dev',
+        template_source: 'default',
+        open_source: 'launcher_search',
+        search_id: 'search-allow-1',
+        search_session_id: 'session-allow-1'
+      })
+      provider.trackWorkflowImported({
+        missing_node_count: 0,
+        missing_node_types: [],
+        open_source: 'launcher_search',
+        search_id: 'search-allow-1',
+        search_session_id: 'session-allow-1'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.TEMPLATE_WORKFLOW_OPENED,
+        {
+          workflow_name: 'flux-dev',
+          template_source: 'default',
+          open_source: 'launcher_search',
+          search_id: 'search-allow-1',
+          search_session_id: 'session-allow-1'
+        }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.WORKFLOW_IMPORTED,
+        {
+          missing_node_count: 0,
+          missing_node_types: [],
+          open_source: 'launcher_search',
+          search_id: 'search-allow-1',
+          search_session_id: 'session-allow-1'
+        }
+      )
+
+      useRemoteConfigStore().acceptConfig(
+        { telemetry_disabled_events: [] },
+        false
+      )
+      await nextTick()
+
+      provider.trackWorkflowOpened({
+        missing_node_count: 0,
+        missing_node_types: [],
+        open_source: 'launcher_search',
+        search_id: 'search-allow-1',
+        search_session_id: 'session-allow-1'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.WORKFLOW_OPENED,
+        {
+          missing_node_count: 0,
+          missing_node_types: [],
+          open_source: 'launcher_search',
+          search_id: 'search-allow-1',
+          search_session_id: 'session-allow-1'
+        }
+      )
     })
 
     it('captures events not in the disabled list', async () => {
