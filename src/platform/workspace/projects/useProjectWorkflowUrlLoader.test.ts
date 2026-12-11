@@ -160,9 +160,10 @@ describe('useProjectWorkflowUrlLoader', () => {
     await useProjectsStore().load()
     useProjectsStore().select('proj-studio')
     const syncSpy = vi
-      .spyOn(useWorkflowStore(), 'syncWorkflows')
+      .spyOn(useWorkflowStore(), 'syncWorkflowsResult')
       .mockImplementation(async () => {
         registerStudioWorkflow()
+        return true
       })
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
@@ -310,7 +311,7 @@ describe('useProjectWorkflowUrlLoader', () => {
 
   it('shows the linked-workflow-not-opened toast when the workflow is not in the project list', async () => {
     mockSwitchToSelectsProject()
-    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockResolvedValue(true)
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
     })
@@ -324,6 +325,26 @@ describe('useProjectWorkflowUrlLoader', () => {
       expect.objectContaining({
         kind: 'error',
         title: t('toastMessages.linkedWorkflowNotOpened')
+      })
+    ])
+  })
+
+  it('shows the retryable load-failed toast, not not-opened, when the project list fails to load', async () => {
+    mockSwitchToSelectsProject()
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockResolvedValue(false)
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const handled =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(handled).toBe('handled')
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'error',
+        title: t('toastMessages.linkedWorkflowLoadFailed')
       })
     ])
   })
@@ -468,7 +489,7 @@ describe('useProjectWorkflowUrlLoader', () => {
   it('does not open a workflow with the same id retained from another project', async () => {
     registerStudioWorkflow(STUDIO_WORKFLOW_ID, 'proj-other')
     mockSwitchToSelectsProject()
-    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockResolvedValue(true)
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
     })

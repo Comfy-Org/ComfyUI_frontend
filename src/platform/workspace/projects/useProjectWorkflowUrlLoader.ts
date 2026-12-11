@@ -187,8 +187,12 @@ export function useProjectWorkflowUrlLoader() {
   ): Promise<void> {
     let workflow = findProjectWorkflow(projectId, workflowId)
     if (!workflow) {
-      await workflowStore.syncWorkflows()
+      const synced = await workflowStore.syncWorkflowsResult()
       if (!isCurrent()) return
+      if (!synced) {
+        toast.error(t('toastMessages.linkedWorkflowLoadFailed'))
+        return
+      }
       workflow = findProjectWorkflow(projectId, workflowId)
     }
     if (!workflow) {
