@@ -220,9 +220,9 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Value behavior',
-    text: 'Numbers display with toFixed at their precision',
+    text: 'Numbers display rounded half up at their precision, as main formats them since #24669',
     decision: INTENDED,
-    tests: [t('a number shows its value formatted by toFixed at its precision')]
+    tests: [t('a number shows its value rounded half up at its precision')]
   },
   {
     group: 'Value behavior',
@@ -231,10 +231,10 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Value behavior',
-    text: 'A wrong decimal separator is rejected',
+    text: 'A comma typed in English is a group separator, as main parses it since #24601',
     priority: 'MUST',
     ticket: 'FRONT-4449',
-    tests: [t('typing a comma decimal in English leaves the number unchanged')]
+    tests: [t('typing a comma in English reads it as a group separator')]
   },
   {
     group: 'Value behavior',

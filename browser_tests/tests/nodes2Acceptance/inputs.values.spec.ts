@@ -46,7 +46,7 @@ for (const renderer of RENDERERS) {
         await expect.poll(() => widgetValue(comfyPage, 'cfg')).toBe(100)
       })
 
-      test('typing a comma decimal in English leaves the number unchanged', async ({
+      test('typing a comma in English reads it as a group separator', async ({
         comfyPage
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
@@ -54,12 +54,11 @@ for (const renderer of RENDERERS) {
 
         await typeIntoNumber(comfyPage, 'cfg', '2,5')
         await comfyPage.page.keyboard.press('Enter')
-        await comfyPage.nextFrame()
 
-        expect(await widgetValue(comfyPage, 'cfg')).toBe(8)
+        await expect.poll(() => widgetValue(comfyPage, 'cfg')).toBe(25)
       })
 
-      test('a number shows its value formatted by toFixed at its precision', async ({
+      test('a number shows its value rounded half up at its precision', async ({
         comfyPage
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
@@ -88,7 +87,7 @@ for (const renderer of RENDERERS) {
                 : undefined
             })
 
-        expect(shown).toBe('1.00')
+        expect(shown).toBe('1.01')
       })
 
       test('a knob widget is drawn', async ({ comfyPage }) => {
