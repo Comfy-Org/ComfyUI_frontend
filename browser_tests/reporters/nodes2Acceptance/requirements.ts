@@ -477,7 +477,6 @@ const PACKS: Requirement[] = [
     group: 'rgthree-comfy',
     text: 'Reroute: label',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     nodeTypes: ['Reroute (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4441',
@@ -487,7 +486,6 @@ const PACKS: Requirement[] = [
     group: 'rgthree-comfy',
     text: 'Mute / Bypass Relay: status text',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     nodeTypes: ['Mute / Bypass Relay (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4441',
@@ -542,7 +540,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-custom-scripts',
     text: 'Math Expression result readout',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     tests: [
       t(
         'Math Expression shows its result (run output delivered by an `executed` message)'
@@ -590,7 +587,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-impact-pack',
     text: 'Progress badge',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     tests: [
       t(
@@ -602,7 +598,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-impact-pack',
     text: 'Red X on SEGM output',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     ticket: 'FRONT-4441',
     notTested:
@@ -622,7 +617,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-mixlab-nodes',
     text: 'Mixlab badge',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     tests: [t('Node badge with the node id is drawn above the node')]
   },
@@ -630,14 +624,12 @@ const PACKS: Requirement[] = [
     group: 'comfyui_custom_nodes_alekpet',
     text: 'IDE node UPDATE toggle',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     tests: [t('IDE node UPDATE toggle switches off when clicked')]
   },
   {
     group: 'comfyui_custom_nodes_alekpet',
     text: 'IDE type labels',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     tests: [t('IDE node labels its slots with their types')]
   },
@@ -645,7 +637,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui_custom_nodes_alekpet',
     text: 'Speech / recognition overlay',
     causes: ['NC-01', 'NC-08'],
-    punted: "WON'T FIX: NC-01 and NC-08 (Ben, 11 Dec)",
     tests: [
       t(
         'Speech and recognition buttons on the CLIP Text Encode prompt speak it and write what is heard (enabled by its setting)'
@@ -663,7 +654,6 @@ const PACKS: Requirement[] = [
     group: 'crt-nodes',
     text: 'YuE2 Music Generator: run output',
     causes: ['NC-01', 'NC-08'],
-    punted: "WON'T FIX: NC-01 and NC-08 (Ben, 11 Dec)",
     tests: [
       t(
         'YuE Music Generator loads its run output (delivered by an `executed` message)'
@@ -687,7 +677,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-mxtoolkit',
     text: 'Seed and Stop title buttons',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     nodeTypes: ['mxSeed', 'mxStop'],
     priority: 'SHOULD',
     ticket: 'FRONT-4441',
@@ -721,7 +710,6 @@ const PACKS: Requirement[] = [
     group: 'comfy-mtb',
     text: 'Note+ edit icon is drawn',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     tests: [t('Note+ draws its edit icon in the title bar')]
   },
   {
@@ -738,7 +726,6 @@ const PACKS: Requirement[] = [
     group: 'comfy-mtb',
     text: 'Help "?" popup',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     tests: [t('Help "?" in the title opens the node documentation popup')]
   },
@@ -757,7 +744,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui_fill-nodes',
     text: 'Bullet Hell and Tetris games',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     tests: [
       t('Bullet Hell draws its game field with the ship and enemies'),
@@ -768,7 +754,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui_fill-nodes',
     text: 'Save Images folder view',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     tests: [
       t('Save Images shows its folder tree and removes the folder picked in it')
     ]
@@ -777,7 +762,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui_fill-nodes',
     text: 'Image Adjuster preview',
     causes: ['NC-01', 'NC-08'],
-    punted: "WON'T FIX: NC-01 and NC-08 (Ben, 11 Dec)",
     tests: [
       t('Image Adjuster hides its original inputs'),
       t('Image Adjuster shows its adjusted output as the node preview'),
@@ -787,14 +771,15 @@ const PACKS: Requirement[] = [
       withCompatPack(
         'preview listeners live only while an adjuster is in the graph'
       ),
-      t('the Hue slider sets the hidden hue input and Reset clears every input')
+      withCompatPack(
+        'the Hue slider sets the hidden hue input and Reset clears every input'
+      )
     ]
   },
   {
     group: 'bjornulf_custom_nodes',
     text: 'Images Compare slider',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     tests: [
       t(
         'Images Compare (run output delivered by an `executed` message) splits the two images where it is clicked'
@@ -818,7 +803,6 @@ const PACKS: Requirement[] = [
     group: 'deno-custom-nodes',
     text: 'Resolution helper crop drag',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     tests: [t('Resize Box crop position moves when the crop box is dragged')]
   },
   {
@@ -855,7 +839,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-easy-use',
     text: 'Image Chooser (Always Pause): pick an image and confirm',
     causes: ['NC-01', 'NC-08'],
-    punted: "WON'T FIX: NC-01 and NC-08 (Ben, 11 Dec)",
     nodeTypes: ['easy imageChooser'],
     priority: 'MUST',
     ticket: 'FRONT-4444',
@@ -869,7 +852,7 @@ const PACKS: Requirement[] = [
       withCompatPack(
         'chooser listeners live only while a chooser is in the graph'
       ),
-      t('the saved mode follows the mode widget')
+      withCompatPack('the saved mode follows the mode widget')
     ]
   },
   {
@@ -980,7 +963,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-inspire-pack',
     text: 'Progress badge above node',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     notTested: NOT_INSTALLED
   },
@@ -988,7 +970,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-wd14-tagger',
     text: 'Status badge',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     notTested: NOT_INSTALLED
   },
@@ -996,7 +977,6 @@ const PACKS: Requirement[] = [
     group: 'comfyui-tooling-nodes',
     text: 'Decorative node icon',
     causes: ['NC-01'],
-    punted: "WON'T FIX: NC-01 (Ben, 11 Dec)",
     priority: 'NICE',
     notTested: NOT_INSTALLED
   },

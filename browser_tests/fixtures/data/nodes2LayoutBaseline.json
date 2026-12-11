@@ -636,7 +636,6 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The pause button in the title bar is not drawn.",
-      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -712,7 +711,6 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The game field is not drawn.",
-      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
@@ -722,7 +720,6 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "Clicks on the game field do nothing.",
-      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
@@ -732,7 +729,6 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The playfield is not drawn.",
-      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
@@ -751,7 +747,6 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The edit icon in the title bar is not drawn.",
-      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -761,7 +756,6 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The size preview (box with dimensions and megapixels) is not drawn.",
-      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -847,7 +841,6 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The red cross Impact Pack draws on the SEGM_DETECTOR output when the selected model has no segmentation (a bbox model) is not drawn, so users are not warned that the output is unusable. Nodes 2.0 does not call the node's onDrawForeground.",
-      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -1209,7 +1202,6 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The folder tree under the buttons is not drawn, so the user cannot see or pick the target subfolder, and Remove Selected Folder works blind.",
-      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },

@@ -141,8 +141,7 @@ describe('buildSection', () => {
   it('judges a row without its compatibility-pack stand-in checks when they did not run', () => {
     const tests = [
       'Image Adjuster hides its original inputs',
-      'Image Adjuster shows its adjusted output as the node preview',
-      'the Hue slider sets the hidden hue input and Reset clears every input'
+      'Image Adjuster shows its adjusted output as the node preview'
     ].flatMap((title) => pair({ title, file: 'packs.fillNodes.spec.ts' }, {}))
 
     const row = rowNamed(

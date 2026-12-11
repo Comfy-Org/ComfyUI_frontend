@@ -257,9 +257,9 @@ describe('renderAcceptance', () => {
       [
         section(PACKS, [
           row('fail', {
-            text: 'drag release',
+            text: 'drawn badge',
             priority: 'NICE',
-            causes: ['NC-02']
+            causes: ['NC-01']
           }),
           row('pass', {
             text: 'key shortcut',
@@ -275,33 +275,10 @@ describe('renderAcceptance', () => {
     )
 
     expect(html).toMatch(
-      /<tr id="NC-02" class="failing">[\s\S]*?FAIL[\s\S]*?drag release/
+      /<tr id="NC-01" class="failing">[\s\S]*?FAIL[\s\S]*?drawn badge/
     )
     expect(html).toMatch(/<tr id="NC-03" class="">[\s\S]*?PASS/)
-    expect(html).toContain('Cause: <a href="#NC-02">NC-02</a>')
-  })
-
-  it("marks a feature the team won't fix as a skip, naming the custom node tests it leaves unmet", () => {
-    const html = renderAcceptance(
-      [
-        section(PACKS, [
-          row('fail', {
-            text: 'drawn badge',
-            priority: 'NICE',
-            causes: ['NC-01']
-          })
-        ])
-      ],
-      [],
-      [],
-      ['main abc'],
-      'now'
-    )
-
-    expect(html).toMatch(
-      /<tr id="NC-01" class="">[\s\S]*?SKIP[\s\S]*?WON'T FIX[\s\S]*?drawn badge/
-    )
-    expect(html).toContain('0 of 18 breaking custom nodes')
+    expect(html).toContain('Cause: <a href="#NC-01">NC-01</a>')
   })
 
   it("counts KIJAI WILL FIX skips apart from WON'T FIX ones, and fails any other unmet row", () => {
