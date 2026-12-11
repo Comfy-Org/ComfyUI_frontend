@@ -109,6 +109,9 @@ function automaticReplacement(
   const [alternative] = sameModel
   return mode === 'Alternative quantization' &&
     sameModel.length === 1 &&
+    (!alternative.path.folder ||
+      !missing.folder ||
+      alternative.path.folder === missing.folder) &&
     alternative.path.variantKey === missing.variantKey &&
     alternative.path.quantization !== missing.quantization
     ? alternative.option
