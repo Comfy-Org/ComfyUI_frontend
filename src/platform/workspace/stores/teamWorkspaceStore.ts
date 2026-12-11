@@ -291,6 +291,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   )
   const identityGeneration = ref(0)
   let initializationPromise: Promise<void> | null = null
+  let openCloudRecovery: { targetId: string; refusedIds: Set<string> } | null =
+    null
   let hostChangedWhileLoading = false
   let pendingWorkspaceSwitch: Promise<false | void> | null = null
 
@@ -448,16 +450,21 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
     const workspaceAuthStore = useWorkspaceAuthStore()
     const isApiKeySession = useCurrentUserAccess().isApiKeyLogin.value
-    const switchTargetId = takeSwitchTargetId()
-    const recoverableSwitchTargetId =
-      isCloud && switchTargetId && isOpenCloudSwitch(switchTargetId)
-        ? switchTargetId
-        : null
+    const storedSwitchTargetId = takeSwitchTargetId()
+    const launchTargetId = storedSwitchTargetId ?? openCloudRecovery?.targetId
+    if (isCloud && launchTargetId && isOpenCloudSwitch(launchTargetId)) {
+      if (openCloudRecovery?.targetId !== launchTargetId) {
+        openCloudRecovery = { targetId: launchTargetId, refusedIds: new Set() }
+      }
+    } else {
+      openCloudRecovery = null
+    }
     const tabWorkspaceId = workspaceAuthStore.bootTabWorkspaceId
-    const refusedSwitchIds = new Set<string>()
+    const refusedSwitchIds = openCloudRecovery?.refusedIds ?? new Set<string>()
 
     let sessionRevokedRetries = 0
     for (let attempt = 0; attempt <= MAX_INIT_RETRIES; attempt++) {
+      let failure: unknown
       try {
         if (isDesktopHostSignedIn()) {
           const response = await workspaceApi.list(
@@ -542,61 +549,62 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
         const selection = await selectBootWorkspace(
           [
-            switchTargetId,
+            storedSwitchTargetId ?? openCloudRecovery?.targetId,
             tabWorkspaceId,
             response.default_workspace_id,
             getLastWorkspaceId()
           ],
-          recoverableSwitchTargetId,
+          openCloudRecovery?.targetId ?? null,
           refusedSwitchIds,
           generation
         )
 
         if (isStaleIdentity(generation)) return
-        if (!selection.ok) throw selection.error
-        const targetWorkspaceId = selection.workspaceId
+        if (selection.ok) {
+          const targetWorkspaceId = selection.workspaceId
+          mutableActiveWorkspaceId.value = targetWorkspaceId
+          setLastWorkspaceId(targetWorkspaceId)
+          reportSsoLanding(response, targetWorkspaceId)
 
-        mutableActiveWorkspaceId.value = targetWorkspaceId
-        setLastWorkspaceId(targetWorkspaceId)
-        reportSsoLanding(response, targetWorkspaceId)
-
-        initState.value = 'ready'
-        isFetchingWorkspaces.value = false
-        return
-      } catch (e) {
-        if (isStaleIdentity(generation)) return
-        const isNoWorkspacesError =
-          e instanceof NoWorkspaceAccessError &&
-          (e.status === undefined || flags.ssoEnabled)
-        const isPermanentCredentialError =
-          isApiKeySession &&
-          e instanceof WorkspaceApiError &&
-          e.status !== undefined &&
-          e.status >= 400 &&
-          e.status < 500 &&
-          e.status !== 408 &&
-          e.status !== 429
-
-        const delay = initRetryDelay(e, attempt, sessionRevokedRetries)
-        if (
-          isNoWorkspacesError ||
-          isPermanentCredentialError ||
-          delay === null
-        ) {
-          error.value = e instanceof Error ? e : new Error('Unknown error')
-          initState.value = 'error'
+          initState.value = 'ready'
           isFetchingWorkspaces.value = false
-          throw e
+          return
         }
-
-        if (e instanceof SessionRevokedError) sessionRevokedRetries++
-        const errorMessage = e instanceof Error ? e.message : String(e)
-        console.warn(
-          `[teamWorkspaceStore] Init failed (attempt ${attempt + 1}/${MAX_INIT_RETRIES + 1}), retrying in ${delay}ms: ${errorMessage}`
-        )
-        await new Promise((resolve) => setTimeout(resolve, delay))
-        if (isStaleIdentity(generation)) return
+        failure = selection.error
+      } catch (caught) {
+        failure = caught
       }
+
+      if (isStaleIdentity(generation)) return
+      const isNoWorkspacesError =
+        failure instanceof NoWorkspaceAccessError &&
+        (failure.status === undefined || flags.ssoEnabled)
+      const isPermanentCredentialError =
+        isApiKeySession &&
+        failure instanceof WorkspaceApiError &&
+        failure.status !== undefined &&
+        failure.status >= 400 &&
+        failure.status < 500 &&
+        failure.status !== 408 &&
+        failure.status !== 429
+
+      const delay = initRetryDelay(failure, attempt, sessionRevokedRetries)
+      if (isNoWorkspacesError || isPermanentCredentialError || delay === null) {
+        error.value =
+          failure instanceof Error ? failure : new Error('Unknown error')
+        initState.value = 'error'
+        isFetchingWorkspaces.value = false
+        throw failure
+      }
+
+      if (failure instanceof SessionRevokedError) sessionRevokedRetries++
+      const errorMessage =
+        failure instanceof Error ? failure.message : String(failure)
+      console.warn(
+        `[teamWorkspaceStore] Init failed (attempt ${attempt + 1}/${MAX_INIT_RETRIES + 1}), retrying in ${delay}ms: ${errorMessage}`
+      )
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      if (isStaleIdentity(generation)) return
     }
 
     if (isStaleIdentity(generation)) return
@@ -615,6 +623,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       () => {
         if (initializationPromise !== promise) return
         initializationPromise = null
+        openCloudRecovery = null
         hostChangedWhileLoading = false
       },
       () => {
@@ -1285,6 +1294,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     mutableWorkspaceTransitionGeneration.value++
     pendingWorkspaceSwitch = null
     initializationPromise = null
+    openCloudRecovery = null
     hostChangedWhileLoading = false
     initState.value = 'uninitialized'
     workspaces.value = []

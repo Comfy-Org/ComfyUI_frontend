@@ -1035,7 +1035,7 @@
   },
   "src/platform/workspace/stores/teamWorkspaceStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 16
+      "count": 15
     }
   },
   "src/renderer/core/canvas/canvasStore.ts": {

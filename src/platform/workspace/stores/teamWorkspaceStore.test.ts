@@ -505,6 +505,56 @@ describe('useTeamWorkspaceStore', () => {
       }
     )
 
+    it('resumes Open Cloud recovery when the user retries initialization', async () => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = `http://localhost/?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      sessionStorage.setItem(
+        WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+        mockTeamWorkspace.id
+      )
+      mockWorkspaceApi.list.mockResolvedValue({
+        workspaces: [mockPersonalWorkspace, mockTeamWorkspace],
+        default_workspace_id: mockTeamWorkspace.id
+      })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      const networkError = new Error('Network error')
+      switchWorkspace.mockImplementation(async (id) => {
+        if (id === mockTeamWorkspace.id) {
+          throw new WorkspaceAuthError(
+            'Workspace is unavailable',
+            'ACCESS_DENIED'
+          )
+        }
+        throw networkError
+      })
+
+      const store = useTeamWorkspaceStore()
+      const firstAttempt = store.initialize().catch((error) => error)
+      await vi.runAllTimersAsync()
+      expect(await firstAttempt).toBe(networkError)
+      expect(store.initState).toBe('error')
+
+      switchWorkspace.mockClear()
+      switchWorkspace.mockImplementation(async (id) => {
+        if (id === mockTeamWorkspace.id) {
+          throw new WorkspaceAuthError(
+            'Workspace is unavailable',
+            'ACCESS_DENIED'
+          )
+        }
+      })
+      const retry = store.initialize()
+      await vi.runAllTimersAsync()
+      await retry
+
+      expect(switchWorkspace.mock.calls).toEqual([[mockPersonalWorkspace.id]])
+      expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
+      expect(store.initState).toBe('ready')
+    })
+
     it.for([
       {
         name: 'lands in the default workspace the server names',
