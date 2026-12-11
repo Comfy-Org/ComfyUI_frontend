@@ -3,6 +3,7 @@ import {
   WORKSPACE_LINK_PARAM
 } from '@comfyorg/account-core/workspaceLink'
 import { ref } from 'vue'
+import type { LocationQuery } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
@@ -26,12 +27,13 @@ export function useOpenCloudWorkspace() {
     const query = { ...route.query }
     delete query[OPEN_CLOUD_PARAM]
     delete query[WORKSPACE_LINK_PARAM]
-    await router.replace({ query })
+    await router.replace({ query, hash: route.hash })
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
   }
 
   async function switchForLaunch(id: string): Promise<boolean> {
     await router.replace({
+      hash: route.hash,
       query: {
         ...route.query,
         [OPEN_CLOUD_PARAM]: SWITCH_STARTED,
@@ -47,11 +49,12 @@ export function useOpenCloudWorkspace() {
     return switchWorkspace(id)
   }
 
-  async function resolveWorkspaceOpen(): Promise<
-    'ready' | 'switching' | 'choose_workspace'
-  > {
+  async function resolveWorkspaceOpen(
+    onLaunch: (query: LocationQuery) => void
+  ): Promise<'ready' | 'switching' | 'choose_workspace'> {
     const launch = route.query[OPEN_CLOUD_PARAM]
     if (launch !== '1' && launch !== SWITCH_STARTED) return 'ready'
+    if (launch === '1') onLaunch(route.query)
     const link = readWorkspaceLink(route.fullPath)
     if (link.status !== 'ok') return 'choose_workspace'
     if (link.workspaceId === workspaceStore.activeWorkspaceId) {
