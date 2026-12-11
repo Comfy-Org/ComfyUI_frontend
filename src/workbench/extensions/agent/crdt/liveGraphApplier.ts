@@ -78,7 +78,11 @@ import type {
   ReadOnlyRect,
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { placementOffset } from './batchPlacement'
+import {
+  MAX_SEPARATED_BATCH,
+  placementOffset,
+  separateBatch
+} from './batchPlacement'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -2595,13 +2599,14 @@ export class LiveGraphApplier {
       createdNodes.length > 0 &&
       placedGroups.length === 0 &&
       hasLinkToExistingNode(graph, createdSet)
+    const existing = [
+      ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
+      ...graph.groups
+        .filter((group) => !placedGroups.includes(group))
+        .map(groupRect)
+    ]
     const offset = placementOffset({
-      existing: [
-        ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
-        ...graph.groups
-          .filter((group) => !placedGroups.includes(group))
-          .map(groupRect)
-      ],
+      existing,
       viewport: this.deps.viewportBounds?.() ?? null,
       incoming: [
         ...createdBounds.map(toPlacementRect),
@@ -2610,10 +2615,18 @@ export class LiveGraphApplier {
       moveCollisions,
       connectedBatch
     })
-    if (!offset) return
-    for (const item of incoming) {
-      item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+    if (offset) {
+      for (const item of incoming) {
+        item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+      }
     }
+    if (moveCollisions)
+      separateUnframedNodes({
+        createdNodes,
+        placedGroups,
+        obstacles: [...existing, ...placedGroups.map(groupRect)],
+        measure: measureNow
+      })
   }
 }
 
@@ -2660,6 +2673,34 @@ function pendingBounds(
   }
   node._collapsed_width = collapsedWidth
   return out
+}
+
+type SeparateUnframedNodesOptions = {
+  createdNodes: readonly LGraphNode[]
+  placedGroups: readonly LGraphGroup[]
+  obstacles: readonly PlacementRect[]
+  measure: (node: LGraphNode) => ReadOnlyRect
+}
+
+function separateUnframedNodes({
+  createdNodes,
+  placedGroups,
+  obstacles,
+  measure
+}: SeparateUnframedNodesOptions): void {
+  if (createdNodes.length > MAX_SEPARATED_BATCH) return
+  const framed = createdNodes.filter((node) =>
+    placedGroups.some((group) => framesAny(group, [measure(node)]))
+  )
+  const unframed = createdNodes.filter((node) => !framed.includes(node))
+  const separations = separateBatch(
+    [...obstacles, ...framed.map((node) => toPlacementRect(measure(node)))],
+    unframed.map((node) => toPlacementRect(measure(node)))
+  )
+  unframed.forEach((node, index) => {
+    const { dx, dy } = separations[index]
+    if (dx !== 0 || dy !== 0) node.pos = [node.pos[0] + dx, node.pos[1] + dy]
+  })
 }
 
 function framesAny(
