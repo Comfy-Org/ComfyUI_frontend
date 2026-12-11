@@ -30,7 +30,11 @@ import type {
   AgentTargetUnavailableMetadata,
   AgentOnboardingStepMetadata,
   AgentPanelClosedMetadata,
+  AgentCompareInspectedMetadata,
+  AgentCompareMetadata,
   AgentPanelOpenedMetadata,
+  NewTabActionMetadata,
+  NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
   AgentPaywallCtaMetadata,
@@ -56,6 +60,7 @@ import type {
   EnterLinearMetadata,
   ExecutionErrorMetadata,
   ExecutionSuccessMetadata,
+  FirstRunScreenDismissedMetadata,
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
@@ -72,7 +77,9 @@ import type {
   PageViewMetadata,
   PageVisibilityMetadata,
   RunButtonProperties,
+  RunImageOutputMetadata,
   LocalMcpTelemetryEvent,
+  ProjectsTelemetryEvent,
   RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
   SettingChangedMetadata,
@@ -107,6 +114,7 @@ import {
   hostProactiveGreetingProperties,
   reportHostProactiveGreetingFailure
 } from '@/platform/telemetry/hostProactiveGreeting'
+import { getDesktopRunImageOutputBridge } from '@/platform/telemetry/desktopRunImageOutput'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -126,11 +134,9 @@ function isHostTelemetryPrimitive(
 
 function toHostTelemetryProperties(
   properties?: object
-): HostTelemetryProperties {
-  if (!properties) return undefined
-
+): NonNullable<HostTelemetryProperties> {
   const out: NonNullable<HostTelemetryProperties> = {}
-  for (const [key, value] of Object.entries(properties)) {
+  for (const [key, value] of Object.entries(properties ?? {})) {
     if (isHostTelemetryPrimitive(value)) {
       out[key] = value
     } else if (Array.isArray(value) && value.every(isHostTelemetryPrimitive)) {
@@ -138,6 +144,8 @@ function toHostTelemetryProperties(
     }
   }
 
+  out.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  out.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return out
 }
 
@@ -275,6 +283,21 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.API_CREDIT_TOPUP_SUCCEEDED)
   }
 
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    const bridge = getDesktopRunImageOutputBridge()
+    const { started_at_unix_ms, duration_ms } = metadata
+    bridge?.captureRunImageOutput?.(
+      metadata.phase === 'started'
+        ? TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_STARTED
+        : TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED,
+      {
+        started_at_unix_ms,
+        duration_ms,
+        ...(metadata.phase === 'resolved' && { outcome: metadata.outcome })
+      }
+    )
+  }
+
   trackRunButton(properties: RunButtonProperties): void {
     this.capture(TelemetryEvents.RUN_BUTTON_CLICKED, properties)
   }
@@ -409,12 +432,36 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(event.name, event.properties)
   }
 
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
+    this.capture(event.name, event.properties)
+  }
+
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.capture(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
 
+  trackAgentCompareShown(metadata: AgentCompareMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_SHOWN, metadata)
+  }
+
+  trackAgentCompareDragged(metadata: AgentCompareMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_DRAGGED, metadata)
+  }
+
+  trackAgentCompareInspected(metadata: AgentCompareInspectedMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_INSPECTED, metadata)
+  }
+
   trackAgentPanelOpened(metadata: AgentPanelOpenedMetadata): void {
     this.capture(TelemetryEvents.AGENT_PANEL_OPENED, metadata)
+  }
+
+  trackNewTabScreenShown(metadata: NewTabScreenShownMetadata): void {
+    this.capture(TelemetryEvents.NEW_TAB_SCREEN_SHOWN, metadata)
+  }
+
+  trackNewTabAction(metadata: NewTabActionMetadata): void {
+    this.capture(TelemetryEvents.NEW_TAB_ACTION, metadata)
   }
 
   trackAgentPanelClosed(metadata: AgentPanelClosedMetadata): void {
@@ -610,6 +657,12 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: AgentOnboardingNotShownMetadata
   ): void {
     this.capture(TelemetryEvents.AGENT_ONBOARDING_NOT_SHOWN, metadata)
+  }
+
+  trackFirstRunScreenDismissed(
+    metadata: FirstRunScreenDismissedMetadata
+  ): void {
+    this.capture(TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED, metadata)
   }
 
   trackAgentSendGated(metadata: AgentSendGatedMetadata): void {

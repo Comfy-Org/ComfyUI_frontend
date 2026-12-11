@@ -21,12 +21,20 @@ export function isSafeExtensionBootActive(): boolean {
   return safeBootCaptured
 }
 
+/** Carries the current safe extension boot mode to the next page load. */
+export function withSafeExtensionBoot(destination: string): string {
+  if (!isSafeExtensionBootActive()) return destination
+  const url = new URL(destination, globalThis.location.href)
+  url.searchParams.set(SAFE_BOOT_PARAM, '1')
+  return url.href
+}
+
 /** Reloads the current page with the same custom extension boot mode. */
 export function reloadPreservingSafeExtensionBoot(): void {
-  if (isSafeExtensionBootActive()) {
-    const url = new URL(globalThis.location.href)
-    url.searchParams.set(SAFE_BOOT_PARAM, '1')
-    globalThis.history.replaceState(globalThis.history.state, '', url)
+  const currentUrl = globalThis.location.href
+  const reloadUrl = withSafeExtensionBoot(currentUrl)
+  if (reloadUrl !== currentUrl) {
+    globalThis.history.replaceState(globalThis.history.state, '', reloadUrl)
   }
   globalThis.location.reload()
 }

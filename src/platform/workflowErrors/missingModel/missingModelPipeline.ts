@@ -80,6 +80,14 @@ function cacheModelCandidates(
   })
 }
 
+function captureRewrittenValues(
+  wf: Pick<ComfyWorkflow, 'changeTracker'> | null | undefined,
+  candidates: readonly MissingModelCandidate[]
+) {
+  if (candidates.some((c) => c.rewrittenFrom !== undefined))
+    wf?.changeTracker?.captureCanvasState()
+}
+
 function clearMissingModels(
   wf: Pick<ComfyWorkflow, 'pendingWarnings'> | null | undefined,
   silent: boolean
@@ -169,6 +177,7 @@ async function scanAndVerify(
   const missingModels: ModelFile[] = downloadableCandidates.map(toModelFile)
 
   const activeWf = useWorkspaceStore().workflow.activeWorkflow
+  captureRewrittenValues(activeWf, enrichedAll)
   updatePendingWarnings(activeWf, {
     ...(missingNodeTypes ? { missingNodeTypes } : {}),
     missingModelCandidates: confirmedCandidates
@@ -192,6 +201,7 @@ async function scanAndVerify(
     const confirmed = enrichedCandidates.filter(
       (c) => isMissingCandidateActive(graph, c) && isStillSelected(c)
     )
+    captureRewrittenValues(activeWf, enrichedAll)
     useExecutionErrorStore().surfaceMissingModels(confirmed, { silent })
     cacheModelCandidates(activeWf, confirmed)
     onVerified?.(
@@ -247,6 +257,7 @@ async function scanAndVerify(
   const surfaced = verification
     .then(async () => {
       if (controller.signal.aborted) return
+      captureRewrittenValues(activeWf, enrichedAll)
       const hasActiveMissing = enrichedCandidates.some((c) =>
         isMissingCandidateActive(graph, c)
       )

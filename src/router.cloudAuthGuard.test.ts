@@ -4,9 +4,11 @@ import type { User } from 'firebase/auth'
 import { computed } from 'vue'
 import type { Router } from 'vue-router'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { resolveWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
+import { getSurveyCompletedStatus } from '@/platform/cloud/onboarding/auth'
 import { createAppRouter } from '@/router'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -23,6 +25,10 @@ vi.mock(import('@/platform/auth/session/cloudIdentityBoot'), () => ({
 }))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/cloud/onboarding/auth'), () => ({
+  getSurveyCompletedStatus: vi.fn()
+}))
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -206,4 +212,26 @@ describe('cloud sign-in guard', () => {
 
     expect(router.currentRoute.value.name).toBe('cloud-user-check')
   })
+
+  it.for(['cloud-survey', 'cloud-user-check'])(
+    'keeps the Open Cloud destination when redirecting to %s',
+    async (routeName) => {
+      vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
+      useAuthStore().isInitialized = true
+      Object.assign(useFeatureFlags().flags, { onboardingSurveyEnabled: true })
+      const surveyStatus = vi.mocked(getSurveyCompletedStatus)
+      if (routeName === 'cloud-survey') surveyStatus.mockResolvedValue(false)
+      else
+        surveyStatus.mockRejectedValue(new Error('Survey status unavailable'))
+      const router = await createAppRouter()
+      const destination = '/?workspace=workspace-a&workspace_open=1#graph'
+
+      await router.push(destination)
+
+      expect(router.currentRoute.value.name).toBe(routeName)
+      expect(router.currentRoute.value.query.previousFullPath).toBe(
+        encodeURIComponent(destination)
+      )
+    }
+  )
 })

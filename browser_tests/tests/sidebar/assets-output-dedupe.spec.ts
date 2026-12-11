@@ -42,6 +42,7 @@ const CLOUD_ASSETS: Asset[] = [
   job_id: STACK_JOB_ID,
   mime_type: 'image/png',
   tags: ['output'],
+  can_modify: true,
   preview_url: `/api/view?filename=${filename}&type=output`,
   created_at: new Date(5000 + i).toISOString(),
   updated_at: new Date(5000 + i).toISOString()

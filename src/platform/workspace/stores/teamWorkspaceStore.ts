@@ -270,7 +270,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   const identityGeneration = ref(0)
   let initializationPromise: Promise<void> | null = null
   let hostChangedWhileLoading = false
-  let pendingWorkspaceSwitch: Promise<void> | null = null
+  let pendingWorkspaceSwitch: Promise<false | void> | null = null
 
   function isStaleIdentity(generation: number): boolean {
     return generation !== identityGeneration.value
@@ -614,27 +614,30 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return true
   }
 
-  async function executeWorkspaceSwitch(workspaceId: string): Promise<void> {
+  async function executeWorkspaceSwitch(
+    workspaceId: string,
+    isCurrent?: () => boolean
+  ): Promise<false | void> {
     const generation = identityGeneration.value
     const workspaceAuthStore = useWorkspaceAuthStore()
 
-    mutableWorkspaceTransitionGeneration.value++
+    const transition = ++mutableWorkspaceTransitionGeneration.value
     isSwitching.value = true
 
     try {
-      const workspace = workspaces.value.find((w) => w.id === workspaceId)
+      let workspace = workspaces.value.find((w) => w.id === workspaceId)
       if (!workspace) {
         await refreshWorkspaces()
-        if (isStaleIdentity(generation)) return
-        const refreshedWorkspace = workspaces.value.find(
-          (w) => w.id === workspaceId
-        )
-        if (!refreshedWorkspace) {
-          throw new Error('Workspace not found or access denied')
-        }
+        workspace = workspaces.value.find((w) => w.id === workspaceId)
       }
 
       if (isStaleIdentity(generation)) return
+      if (isCurrent?.() === false) {
+        if (transition === mutableWorkspaceTransitionGeneration.value)
+          isSwitching.value = false
+        return false
+      }
+      if (!workspace) throw new Error('Workspace not found or access denied')
 
       if (!isCloud) {
         const switched = isDesktopHostSignedIn()
@@ -661,14 +664,18 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
       reloadPreservingSafeExtensionBoot()
     } catch (e) {
-      if (!isStaleIdentity(generation)) {
+      if (transition === mutableWorkspaceTransitionGeneration.value)
         isSwitching.value = false
-      }
+      if (isCurrent?.() === false) return false
       throw e
     }
   }
 
-  async function switchWorkspace(workspaceId: string): Promise<boolean> {
+  async function switchWorkspace(
+    workspaceId: string,
+    isCurrent?: () => boolean
+  ): Promise<boolean> {
+    if (isCurrent?.() === false) return false
     if (!isCloud && isSwitching.value) {
       console.error('Workspace switch already in progress')
       return false
@@ -676,20 +683,19 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     if (workspaceId === activeWorkspaceId.value) return true
 
     const generation = identityGeneration.value
-    const workspaceSwitch = executeWorkspaceSwitch(workspaceId)
+    const workspaceSwitch = executeWorkspaceSwitch(workspaceId, isCurrent)
     pendingWorkspaceSwitch = workspaceSwitch
     try {
-      await workspaceSwitch
+      return (await workspaceSwitch) !== false && !isStaleIdentity(generation)
     } finally {
       if (pendingWorkspaceSwitch === workspaceSwitch) {
         pendingWorkspaceSwitch = null
       }
     }
-    return !isStaleIdentity(generation)
   }
 
   function waitForWorkspaceSwitch(): Promise<void> {
-    return pendingWorkspaceSwitch ?? Promise.resolve()
+    return pendingWorkspaceSwitch?.then(() => undefined) ?? Promise.resolve()
   }
 
   /**

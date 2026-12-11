@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+
 import type { DraftIndexV2, DraftPayloadV2 } from './draftTypes'
+import { getWorkflowPersistenceScope } from './storageKeys'
 import {
   clearActivePath,
   clearAllWorkspaceStorage,
   clearAllWorkflowStorage,
   clearUnscopedDraftStorage,
+  clearV1DraftStorage,
   clearWorkflowRestoreState,
   deleteOrphanPayloads,
   deletePayload,
@@ -140,6 +144,20 @@ describe('storageIO', () => {
   })
 
   describe('deleteOrphanPayloads', () => {
+    it('keeps the drafts of another project when the default project cleans up', () => {
+      setSelectedProjectId('proj-studio')
+      const studioScope = getWorkflowPersistenceScope()
+      writePayload(studioScope, 'studio-draft', {
+        data: '{}',
+        updatedAt: 1
+      })
+      setSelectedProjectId(undefined)
+
+      deleteOrphanPayloads(getWorkflowPersistenceScope(), new Set())
+
+      expect(readPayload(studioScope, 'studio-draft')).not.toBeNull()
+    })
+
     it('deletes payloads not in index', () => {
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-1:keep', '{"data":""}')
       localStorage.setItem(
@@ -473,6 +491,32 @@ describe('storageIO', () => {
           'Comfy.Workflow.Draft.v2:user-a:personal:abc',
           'Comfy.Workflow.Draft.v2:user-b:ws-2:def',
           'Comfy.Workflow.DraftIndex.v2:user-a:personal',
+          'unrelated'
+        ])
+      )
+    })
+  })
+
+  describe('clearV1DraftStorage', () => {
+    it('removes only V1 draft keys and keeps unscoped V2 drafts', () => {
+      localStorage.setItem('Comfy.Workflow.Drafts', '{}')
+      localStorage.setItem('Comfy.Workflow.DraftOrder', '[]')
+      localStorage.setItem('Comfy.Workflow.Drafts:personal', '{}')
+      localStorage.setItem('Comfy.Workflow.DraftOrder:personal', '[]')
+      localStorage.setItem('Comfy.Workflow.DraftIndex.v2:personal', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v2:personal:abc', '{}')
+      localStorage.setItem('unrelated', 'keep')
+
+      clearV1DraftStorage()
+
+      const remaining = [...Array(localStorage.length)].map((_, index) =>
+        localStorage.key(index)
+      )
+      expect(remaining).toHaveLength(3)
+      expect(remaining).toEqual(
+        expect.arrayContaining([
+          'Comfy.Workflow.DraftIndex.v2:personal',
+          'Comfy.Workflow.Draft.v2:personal:abc',
           'unrelated'
         ])
       )

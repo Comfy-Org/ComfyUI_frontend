@@ -27,7 +27,7 @@ test.describe(
 
     test('shows a retryable error instead of a blank panel and reports the stall stage', async ({
       agentPanel,
-      hostTelemetry
+      hostTelemetryWithoutBuildStamp
     }) => {
       await agentPanel.openDock()
 
@@ -39,7 +39,7 @@ test.describe(
       await expect(agentPanel.loadRetryButton).toBeVisible()
       await expect
         .poll(() =>
-          hostTelemetry.filter(
+          hostTelemetryWithoutBuildStamp.filter(
             ({ event }) => event === 'app:agent_panel_render_stalled'
           )
         )

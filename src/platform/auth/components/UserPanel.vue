@@ -60,18 +60,7 @@
             </Button>
             <SignOutEverywhereButton />
           </div>
-          <i18n-t
-            v-if="!isApiKeyLogin"
-            keypath="auth.deleteAccount.contactSupport"
-            tag="p"
-            class="text-sm text-muted-foreground"
-          >
-            <template #email>
-              <a href="mailto:support@comfy.org" class="underline"
-                >support@comfy.org</a
-              >
-            </template>
-          </i18n-t>
+          <DeleteAccountEntry v-if="!isApiKeyLogin" :email="userEmail" />
         </div>
       </div>
 
@@ -91,21 +80,17 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-
 import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import Button from '@comfyorg/design-system/button/Button'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import SignOutEverywhereButton from '@/platform/auth/session/components/SignOutEverywhereButton.vue'
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { useDialogService } from '@/services/dialogService'
+import { useFreshSignIn } from '@/platform/auth/composables/useFreshSignIn'
+import DeleteAccountEntry from '@/platform/account/deletion/DeleteAccountEntry.vue'
 
-const { t } = useI18n()
-const router = useRouter()
-const dialogService = useDialogService()
 const { showUpdatePasswordDialog } = useAuthDialogs()
+const { askForFreshSignIn } = useFreshSignIn()
 const {
   loading,
   isLoggedIn,
@@ -125,18 +110,6 @@ async function onUpdatePassword() {
     await showUpdatePasswordDialog()
     return
   }
-  const confirmed = await dialogService.confirm({
-    title: t('auth.reauthRequired.title'),
-    message: t('auth.reauthRequired.message')
-  })
-  if (!confirmed) return
-  const { href } = router.resolve({
-    name: 'cloud-login',
-    query: {
-      switchAccount: 'true',
-      previousFullPath: encodeURIComponent(router.currentRoute.value.fullPath)
-    }
-  })
-  window.location.assign(href)
+  await askForFreshSignIn()
 }
 </script>

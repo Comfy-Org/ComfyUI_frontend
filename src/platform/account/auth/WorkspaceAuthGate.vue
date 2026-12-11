@@ -145,6 +145,7 @@ import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { rememberPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { syncWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
@@ -282,7 +283,7 @@ async function initialize(): Promise<void> {
 }
 
 async function completeInitialization(generation: number) {
-  const workspaceOpen = await resolveWorkspaceOpen()
+  const workspaceOpen = await resolveWorkspaceOpen(rememberPaymentLinkWorkspace)
   if (generation !== initializationGeneration || workspaceOpen === 'switching')
     return
   initializationState.value = workspaceOpen

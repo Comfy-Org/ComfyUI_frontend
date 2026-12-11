@@ -71,7 +71,7 @@
   },
   "packages/api-client/src/jobs/fetchJobs.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/settings-core/src/settingStore.ts": {
@@ -313,7 +313,7 @@
   },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
     "comfy/no-new-error-throw": {
-      "count": 82
+      "count": 66
     },
     "comfy/no-positional-boolean-params": {
       "count": 13
@@ -1382,11 +1382,6 @@
   "src/workbench/extensions/agent/AgentPanelRoot.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 4
-    }
-  },
-  "src/workbench/extensions/agent/AgentPanelRoot.vue": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/workbench/extensions/agent/components/agent/ConversationView.test.ts": {
