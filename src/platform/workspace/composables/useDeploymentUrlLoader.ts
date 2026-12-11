@@ -215,13 +215,14 @@ export function useDeploymentUrlLoader() {
       },
       { flush: 'sync' }
     )
-    const clearLink = async () => {
-      if (!ownsPick()) return
+    const clearLink = async (signal?: AbortSignal) => {
+      const mayClear = () => !signal?.aborted && ownsPick()
+      if (!mayClear()) return
       clearingLink = true
       await stripParams(
         linkQuery(route.query),
         ['workspace', 'deployment'],
-        ownsPick
+        mayClear
       )
     }
     const outcome = await pickStore

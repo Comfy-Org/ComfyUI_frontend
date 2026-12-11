@@ -116,7 +116,7 @@ describe('useDeploymentUrlLoader', () => {
     vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(true)
     vi.mocked(useDeploymentPickStore().pickFromLink).mockImplementation(
       async (_deploymentId, options) => {
-        await options?.beforeReload?.()
+        await options?.beforeReload?.(new AbortController().signal)
         return { kind: 'picked' }
       }
     )
@@ -156,7 +156,7 @@ describe('useDeploymentUrlLoader', () => {
     })
     vi.mocked(useDeploymentPickStore().pickFromLink).mockImplementationOnce(
       async (_deploymentId, options) => {
-        await options?.beforeReload?.()
+        await options?.beforeReload?.(new AbortController().signal)
         return options?.isCurrent?.() === false
           ? { kind: 'superseded' }
           : { kind: 'picked' }
@@ -252,6 +252,34 @@ describe('useDeploymentUrlLoader', () => {
     )
   })
 
+  it('preserves query stashes when URL cleanup finishes after the pick times out', async () => {
+    mockRouteQuery.value = { workspace: 'ws-1', deployment: 'dep-1' }
+    let finishReplace = () => {}
+    mockRouterReplace.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          finishReplace = () => resolve(undefined)
+        })
+    )
+    vi.mocked(useDeploymentPickStore().pickFromLink).mockImplementationOnce(
+      async (_deploymentId, options) => {
+        const controller = new AbortController()
+        const cleanup = options?.beforeReload?.(controller.signal)
+        controller.abort()
+        finishReplace()
+        await cleanup
+        return { kind: 'timedOut' }
+      }
+    )
+
+    await expect(
+      useDeploymentUrlLoader().loadDeploymentFromUrl()
+    ).resolves.toBe(false)
+
+    expect(mockRouterReplace).toHaveBeenCalledOnce()
+    expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
+  })
+
   it('does not reload from the timeout toast after launch ownership changes', async () => {
     mockRouteQuery.value = { workspace: 'ws-1', deployment: 'standard' }
     vi.mocked(useDeploymentPickStore().pickFromLink).mockResolvedValue({
@@ -280,7 +308,7 @@ describe('useDeploymentUrlLoader', () => {
       async (_deploymentId, options) => {
         await response
         if (options?.isCurrent?.() === false) return { kind: 'superseded' }
-        await options?.beforeReload?.()
+        await options?.beforeReload?.(new AbortController().signal)
         reload()
         return { kind: 'picked' }
       }

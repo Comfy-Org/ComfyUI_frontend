@@ -1168,6 +1168,46 @@ describe('useDeploymentPickStore', () => {
       expect(reload).toHaveBeenCalledOnce()
     })
 
+    it.for([
+      { retainsOwnership: true, outcome: 'timedOut' },
+      { retainsOwnership: false, outcome: 'superseded' }
+    ])(
+      'releases an acknowledged deployment pick when URL cleanup stalls ($outcome)',
+      async ({ retainsOwnership, outcome }) => {
+        vi.useFakeTimers({ shouldAdvanceTime: false })
+        const cleanup = deferred<void>()
+        mockWorkspaceApi.listDeployments
+          .mockResolvedValueOnce(listing)
+          .mockResolvedValueOnce({ ...listing, picked_deployment_id: 'dep-1' })
+        mockWorkspaceApi.pickDeployment.mockResolvedValue(undefined)
+        const store = useDeploymentPickStore()
+        let isCurrent = true
+        const beforeReload = vi.fn(() => cleanup.promise)
+        const settled = vi.fn()
+
+        const linked = store.pickFromLink('dep-1', {
+          isCurrent: () => isCurrent,
+          beforeReload
+        })
+        void linked.then(settled)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(beforeReload).toHaveBeenCalledOnce()
+        isCurrent = retainsOwnership
+
+        await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+
+        expect(store.isSwitching).toBe(false)
+        expect(settled).toHaveBeenCalledExactlyOnceWith({ kind: outcome })
+        expect(store.pickedDeploymentId).toBe('dep-1')
+        expect(store.changeSinceBoot).toBe('deployment')
+
+        cleanup.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(reload).not.toHaveBeenCalled()
+      }
+    )
+
     it('refreshes the saved pick without reloading a newer workflow link', async () => {
       const selection = deferred<void>()
       const requested = deferred<void>()

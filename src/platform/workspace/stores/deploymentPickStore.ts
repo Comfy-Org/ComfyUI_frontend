@@ -48,7 +48,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 type LinkPickOptions = {
   isCurrent?: () => boolean
-  beforeReload?: () => Promise<void>
+  beforeReload?: (signal: AbortSignal) => Promise<void>
 }
 
 type LinkPickOutcome =
@@ -572,20 +572,27 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     deploymentId: string | null,
     { isCurrent, beforeReload }: LinkPickOptions
   ): Promise<LinkPickOutcome> {
-    if (isCurrent?.() !== false) await beforeReload?.()
+    const cleanupIncomplete =
+      beforeReload &&
+      isCurrent?.() !== false &&
+      !(await waitForLinkCleanup(beforeReload))
     if (workspaceStore.workspaceId !== workspaceId) return { kind: 'unchanged' }
-    if (isCurrent?.() === false) {
+    const superseded = isCurrent?.() === false
+    if (cleanupIncomplete || superseded) {
       lastApplied = latestRequest
-      let timeout: ReturnType<typeof setTimeout> | undefined
-      await Promise.race([
-        load(),
-        new Promise<void>((resolve) => {
-          timeout = setTimeout(resolve, DEPLOYMENT_LISTING_BACKSTOP_MS)
-        })
-      ]).finally(() => clearTimeout(timeout))
+      const refresh = load()
+      if (!cleanupIncomplete) {
+        let timeout: ReturnType<typeof setTimeout> | undefined
+        await Promise.race([
+          refresh,
+          new Promise<void>((resolve) => {
+            timeout = setTimeout(resolve, DEPLOYMENT_LISTING_BACKSTOP_MS)
+          })
+        ]).finally(() => clearTimeout(timeout))
+      }
       if (workspaceStore.workspaceId === workspaceId)
         dispatch({ type: 'switchFailed' })
-      return { kind: 'superseded' }
+      return { kind: superseded ? 'superseded' : 'timedOut' }
     }
     reloadOnto(workspaceId, deploymentId)
     return { kind: 'picked' }
@@ -768,6 +775,25 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     switcherMounts
   }
 })
+
+async function waitForLinkCleanup(
+  cleanup: NonNullable<LinkPickOptions['beforeReload']>
+): Promise<boolean> {
+  const controller = new AbortController()
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    cleanup(controller.signal).then(
+      () => true,
+      () => false
+    ),
+    new Promise<false>((resolve) => {
+      timeout = setTimeout(() => {
+        resolve(false)
+        controller.abort()
+      }, DEPLOYMENT_LISTING_BACKSTOP_MS)
+    })
+  ]).finally(() => clearTimeout(timeout))
+}
 
 async function listingEvent(
   workspaceId: string,
