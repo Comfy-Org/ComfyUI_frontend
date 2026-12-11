@@ -168,7 +168,8 @@ describe('WorkspaceAuthGate', () => {
       currentUser: { uid: 'user-123', email: 'workspace@example.com' }
     })
     Object.assign(useTeamWorkspaceStore(), {
-      workspaces: [{ id: 'workspace-123', name: 'My workspace' }]
+      workspaces: [{ id: 'workspace-123', name: 'My workspace' }],
+      canCreateWorkspace: true
     })
     vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(false)
     const router = createTestRouter()
@@ -183,6 +184,7 @@ describe('WorkspaceAuthGate', () => {
       'workspace@example.com'
     )
     expect(screen.queryByTestId('slot-content')).toBeNull()
+    expect(screen.queryByTestId('workspace-switcher-create')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /My workspace/ }))
     expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
     expect(router.currentRoute.value.query).toEqual({})
@@ -192,6 +194,30 @@ describe('WorkspaceAuthGate', () => {
         router.currentRoute.value.query
       )
     ).toBeUndefined()
+  })
+
+  it('shows the picker without a reload when boot already tried and refused the requested workspace', async () => {
+    Object.assign(useAuthStore(), {
+      isInitialized: true,
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+    })
+    const workspaceStore = useTeamWorkspaceStore()
+    Object.assign(workspaceStore, {
+      workspaces: [
+        { id: 'workspace-123', name: 'My workspace' },
+        { id: 'refused', name: 'Refused workspace' }
+      ]
+    })
+    vi.mocked(workspaceStore.wasOpenCloudWorkspaceRefused).mockReturnValue(true)
+    const router = createTestRouter()
+    await router.push('/?workspace=refused&workspace_open=1')
+    mountComponent(router)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to switch workspace. Please try again.'
+    )
+    expect(workspaceStore.switchWorkspace).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('slot-content')).toBeNull()
   })
 
   it.for([false, true])(

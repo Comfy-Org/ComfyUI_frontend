@@ -541,6 +541,72 @@ describe('useTeamWorkspaceStore', () => {
       expect(store.initState).toBe('ready')
     })
 
+    it.for([
+      {
+        name: 'fresh link with a missing target',
+        query: 'workspace=missing&workspace_open=1',
+        expectedCalls: [mockPersonalWorkspace.id, mockMemberWorkspace.id]
+      },
+      {
+        name: 'fresh link with a missing cached workspace',
+        query: 'workspace=missing&workspace_open=1',
+        staleSession: true,
+        expectedCalls: [mockPersonalWorkspace.id, mockMemberWorkspace.id]
+      },
+      {
+        name: 'fresh link with an accessible target',
+        query: `workspace=${mockMemberWorkspace.id}&workspace_open=1`,
+        expectedCalls: [mockMemberWorkspace.id]
+      },
+      {
+        name: 'copied picker link',
+        query: `workspace=missing&workspace_open=switching&workspace_open_target=${mockMemberWorkspace.id}`,
+        expectedCalls: [mockMemberWorkspace.id]
+      }
+    ])(
+      'recovers without a stored switch target for $name',
+      async ({ query, expectedCalls, staleSession }) => {
+        if (staleSession) {
+          vi.mocked(
+            useWorkspaceAuthStore().initializeFromSession
+          ).mockReturnValue(true)
+          Object.assign(useWorkspaceAuthStore(), {
+            currentWorkspace: mockTeamWorkspace
+          })
+        }
+        const originalUrl = mockLocation.href
+        mockLocation.href = `http://localhost/?${query}`
+        onTestFinished(() => {
+          mockLocation.href = originalUrl
+        })
+        mockWorkspaceApi.list.mockResolvedValue({
+          workspaces: [mockPersonalWorkspace, mockMemberWorkspace],
+          default_workspace_id: mockPersonalWorkspace.id
+        })
+        const switchWorkspace = vi.mocked(
+          useWorkspaceAuthStore().switchWorkspace
+        )
+        switchWorkspace.mockImplementation(async (id) => {
+          if (id === mockPersonalWorkspace.id) {
+            throw new WorkspaceAuthError(
+              'Workspace is unavailable',
+              'ACCESS_DENIED'
+            )
+          }
+        })
+
+        const store = useTeamWorkspaceStore()
+        const initialized = store.initialize().catch((error) => error)
+        await vi.runAllTimersAsync()
+        expect(await initialized).toBeUndefined()
+
+        expect(switchWorkspace.mock.calls).toEqual(
+          expectedCalls.map((id) => [id])
+        )
+        expect(store.activeWorkspaceId).toBe(mockMemberWorkspace.id)
+      }
+    )
+
     it('resumes Open Cloud recovery when the user retries initialization', async () => {
       const originalUrl = mockLocation.href
       mockLocation.href = `http://localhost/?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`
@@ -1032,11 +1098,12 @@ describe('useTeamWorkspaceStore', () => {
         mockLocation.href = 'http://localhost/'
         captureSafeExtensionBoot()
       })
-      mockLocation.href =
-        'http://localhost/?workspace_open=switching&workspace=ws-team-456&safe#graph'
+      mockLocation.href = 'http://localhost/?safe#graph'
       captureSafeExtensionBoot()
       const store = useTeamWorkspaceStore()
       await store.initialize()
+      mockLocation.href =
+        'http://localhost/?workspace_open=switching&workspace=ws-team-456#graph'
       mockReload.mockImplementationOnce(captureSafeExtensionBoot)
 
       await store.switchWorkspace(mockTeamWorkspace.id)

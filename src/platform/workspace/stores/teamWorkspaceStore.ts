@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { WORKSPACE_LINK_PARAM } from '@comfyorg/account-core/workspaceLink'
 
 import { useCurrentUserAccess } from '@/platform/auth/currentUserAccess'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -18,12 +17,8 @@ import {
   safeLocalStorage,
   safeSessionStorage
 } from '@/base/storage/safeStorage'
-import {
-  OPEN_CLOUD_PARAM,
-  OPEN_CLOUD_SWITCH_STARTED,
-  OPEN_CLOUD_SWITCH_TARGET_PARAM,
-  WORKSPACE_STORAGE_KEYS
-} from '@/platform/workspace/workspaceConstants'
+import { readOpenCloudLaunch } from '@/platform/workspace/openCloudLaunch'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -199,15 +194,6 @@ function takeSwitchTargetId(): string | null {
   return id
 }
 
-function isOpenCloudSwitch(targetId: string): boolean {
-  const query = new URL(globalThis.location.href).searchParams
-  return (
-    query.get(OPEN_CLOUD_PARAM) === OPEN_CLOUD_SWITCH_STARTED &&
-    (query.get(OPEN_CLOUD_SWITCH_TARGET_PARAM) ??
-      query.get(WORKSPACE_LINK_PARAM)) === targetId
-  )
-}
-
 function clearLastWorkspaceId(): void {
   if (!safeLocalStorage.remove(WORKSPACE_STORAGE_KEYS.LAST_WORKSPACE_ID).ok) {
     console.warn('Failed to clear last workspace ID from localStorage')
@@ -291,8 +277,10 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   )
   const identityGeneration = ref(0)
   let initializationPromise: Promise<void> | null = null
-  let openCloudRecovery: { targetId: string; refusedIds: Set<string> } | null =
-    null
+  let openCloudRecovery: {
+    targetId: string | null
+    refusedIds: Set<string>
+  } | null = null
   let hostChangedWhileLoading = false
   let pendingWorkspaceSwitch: Promise<false | void> | null = null
 
@@ -449,10 +437,18 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const workspaceAuthStore = useWorkspaceAuthStore()
     const isApiKeySession = useCurrentUserAccess().isApiKeyLogin.value
     const storedSwitchTargetId = takeSwitchTargetId()
-    const launchTargetId = storedSwitchTargetId ?? openCloudRecovery?.targetId
-    if (isCloud && launchTargetId && isOpenCloudSwitch(launchTargetId)) {
-      if (openCloudRecovery?.targetId !== launchTargetId) {
-        openCloudRecovery = { targetId: launchTargetId, refusedIds: new Set() }
+    const launch = isCloud
+      ? readOpenCloudLaunch(globalThis.location.href)
+      : null
+    if (
+      launch &&
+      (!storedSwitchTargetId || launch.targetId === storedSwitchTargetId)
+    ) {
+      if (
+        !openCloudRecovery ||
+        openCloudRecovery.targetId !== launch.targetId
+      ) {
+        openCloudRecovery = { targetId: launch.targetId, refusedIds: new Set() }
       }
     } else {
       openCloudRecovery = null
@@ -495,63 +491,43 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         await ensureSessionCookie()
         if (isStaleIdentity(generation)) return
 
-        const hasValidSession = workspaceAuthStore.initializeFromSession()
-
-        if (hasValidSession && workspaceAuthStore.currentWorkspace) {
-          const response = await workspaceApi.list(
-            INIT_READ_WITHOUT_STATUS_RETRY
-          )
-          if (isStaleIdentity(generation)) return
-          applyWorkspaceList(response)
-
-          if (workspaces.value.length === 0) {
-            throw new NoWorkspaceAccessError('No workspaces available')
-          }
-
-          const sessionWorkspaceId = workspaceAuthStore.currentWorkspace.id
-          const sessionWorkspaceExists = workspaces.value.some(
-            (w) => w.id === sessionWorkspaceId
-          )
-
-          if (sessionWorkspaceExists) {
-            mutableActiveWorkspaceId.value = sessionWorkspaceId
-            reportSsoLanding(response, sessionWorkspaceId)
-            initState.value = 'ready'
-            isFetchingWorkspaces.value = false
-            return
-          }
-
-          if (isCloud) clearWorkflowRestoreState()
-          workspaceAuthStore.clearWorkspaceContext()
-
-          const personal = workspaces.value.find((w) => w.type === 'personal')
-          const fallbackWorkspaceId = personal?.id ?? workspaces.value[0].id
-
-          await workspaceAuthStore.switchWorkspace(fallbackWorkspaceId)
-
-          if (isStaleIdentity(generation)) return
-
-          mutableActiveWorkspaceId.value = fallbackWorkspaceId
-          setLastWorkspaceId(fallbackWorkspaceId)
-          reportSsoLanding(response, fallbackWorkspaceId)
-          initState.value = 'ready'
-          isFetchingWorkspaces.value = false
-          return
-        }
-
+        const sessionWorkspace = workspaceAuthStore.initializeFromSession()
+          ? workspaceAuthStore.currentWorkspace
+          : null
         const response: ListedWorkspaces = await workspaceApi.list(
           INIT_READ_WITHOUT_STATUS_RETRY
         )
         if (isStaleIdentity(generation)) return
         applyWorkspaceList(response)
 
+        if (sessionWorkspace) {
+          if (!workspaces.value.length) {
+            throw new NoWorkspaceAccessError('No workspaces available')
+          }
+          if (workspaces.value.some((w) => w.id === sessionWorkspace.id)) {
+            mutableActiveWorkspaceId.value = sessionWorkspace.id
+            reportSsoLanding(response, sessionWorkspace.id)
+            initState.value = 'ready'
+            isFetchingWorkspaces.value = false
+            return
+          }
+          if (isCloud) clearWorkflowRestoreState()
+          workspaceAuthStore.clearWorkspaceContext()
+        }
+
+        const preferredIds = sessionWorkspace
+          ? [
+              openCloudRecovery?.targetId,
+              workspaces.value.find((w) => w.type === 'personal')?.id
+            ]
+          : [
+              storedSwitchTargetId ?? openCloudRecovery?.targetId,
+              tabWorkspaceId,
+              response.default_workspace_id,
+              getLastWorkspaceId()
+            ]
         const selection = await selectBootWorkspace(
-          [
-            storedSwitchTargetId ?? openCloudRecovery?.targetId,
-            tabWorkspaceId,
-            response.default_workspace_id,
-            getLastWorkspaceId()
-          ],
+          preferredIds,
           openCloudRecovery !== null,
           refusedSwitchIds,
           generation
@@ -609,6 +585,14 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     isFetchingWorkspaces.value = false
   }
 
+  function wasOpenCloudWorkspaceRefused(id: string): boolean {
+    return openCloudRecovery?.refusedIds.has(id) ?? false
+  }
+
+  function clearOpenCloudRecovery(): void {
+    openCloudRecovery = null
+  }
+
   function initialize(): Promise<void> {
     if (initializationPromise) return initializationPromise
     if (initState.value !== 'uninitialized' && initState.value !== 'error') {
@@ -621,7 +605,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       () => {
         if (initializationPromise !== promise) return
         initializationPromise = null
-        openCloudRecovery = null
         hostChangedWhileLoading = false
       },
       () => {
@@ -1343,6 +1326,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
     // Initialization & Cleanup
     initialize,
+    wasOpenCloudWorkspaceRefused,
+    clearOpenCloudRecovery,
     destroy,
     resetForIdentityChange,
     refreshWorkspaces,

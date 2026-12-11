@@ -96,7 +96,10 @@
     </div>
 
     <slot name="footer">
-      <WorkspaceSwitcherFlyoutFooter @create="emit('create')" />
+      <WorkspaceSwitcherFlyoutFooter
+        :hidden="hideFooter"
+        @create="emit('create')"
+      />
     </slot>
   </div>
 </template>
@@ -118,7 +121,8 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 const SEARCH_THRESHOLD = 6
 
-const { selectWorkspace } = defineProps<{
+const { hideFooter, selectWorkspace } = defineProps<{
+  hideFooter?: boolean
   selectWorkspace?: (id: string) => Promise<boolean>
 }>()
 

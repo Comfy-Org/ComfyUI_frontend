@@ -22,11 +22,10 @@
         {{ userEmail }}
       </p>
       <WorkspaceSwitcherFlyout
+        hide-footer
         :select-workspace="chooseWorkspace"
         @select="initializationState = 'ready'"
-      >
-        <template #footer />
-      </WorkspaceSwitcherFlyout>
+      />
       <p v-if="selectionFailed" class="m-0 text-destructive" role="alert">
         {{ $t('workspace.switchFailed') }}
       </p>
