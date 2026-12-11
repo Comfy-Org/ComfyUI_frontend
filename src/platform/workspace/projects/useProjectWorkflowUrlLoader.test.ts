@@ -7,6 +7,7 @@ import {
   useRoute,
   useRouter
 } from 'vue-router'
+import type { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
@@ -40,7 +41,8 @@ vi.mock(import('@/platform/distribution/types'), () =>
   fromPartial({ isCloud: true })
 )
 
-const openWorkflowMock = vi.fn()
+const openWorkflowMock =
+  vi.fn<ReturnType<typeof useWorkflowService>['openWorkflow']>()
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workflow/core/services/workflowService'), () =>
@@ -82,7 +84,7 @@ function mockSwitchToSelectsProject() {
 }
 
 beforeEach(async () => {
-  openWorkflowMock.mockResolvedValue('synced')
+  openWorkflowMock.mockResolvedValue(true)
   vi.mocked(projectsApi.list).mockResolvedValue(
     structuredClone(listProjectsByRole.owner)
   )
