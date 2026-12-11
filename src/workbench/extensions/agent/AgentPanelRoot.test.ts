@@ -20180,12 +20180,53 @@ describe('AgentPanelRoot workflow binding', () => {
       )
     })
 
-    function clearCanvas(source: 'local' | 'agent-remote'): void {
+    function clearCanvas(
+      source: 'local' | 'agent-remote' | 'load',
+      { restoringHistory = false }: { restoringHistory?: boolean } = {}
+    ): void {
+      const active = workflowStore.activeWorkflow!
+      const tracker = active.changeTracker
+      Object.assign(active, {
+        changeTracker: { ...tracker, _restoringState: restoringHistory }
+      })
       withGraphIntentSource(source, () =>
         emitGraphIntent({ type: 'clear', graphId: 'root', nodeIds: [] })
       )
+      Object.assign(active, { changeTracker: tracker })
       ws.emit('graphChanged', { nodes: [] })
     }
+
+    it.for([
+      { source: 'local', restoringHistory: false, emptiedBy: 'local' },
+      { source: 'agent-remote', restoringHistory: false, emptiedBy: 'agent' },
+      { source: 'load', restoringHistory: true, emptiedBy: 'undo_redo' },
+      { source: 'load', restoringHistory: false, emptiedBy: 'load' }
+    ] as const)(
+      'reports what emptied the tab ($emptiedBy)',
+      async ({ source, restoringHistory, emptiedBy }) => {
+        await bindAndSettle()
+        clearCanvas(source, { restoringHistory })
+
+        await sendFromComposer('second message')
+        expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            canvas_cleared_since_last_send: emptiedBy === 'local',
+            canvas_emptied_by: emptiedBy
+          })
+        )
+      }
+    )
+
+    it('omits what emptied the tab once nodes were added back', async () => {
+      await bindAndSettle()
+      clearCanvas('load', { restoringHistory: true })
+      ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(
+        vi.mocked(useTelemetry()!.trackAgentMessageSent).mock.lastCall?.[0]
+      ).not.toHaveProperty('canvas_emptied_by')
+    })
 
     it('does not report a clear that nodes were added back after', async () => {
       await bindAndSettle()
