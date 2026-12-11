@@ -53,13 +53,14 @@ function createSteppedWidget(
       node,
       canvas
     })
+  const pointerDown = () => widget.onPointerDown()
   const drag = (deltaX: number) =>
     widget.onDrag({
       e: createMockCanvasPointerEvent(100, 0, { deltaX }),
       node,
       canvas
     })
-  return { widget, click, drag, prompts }
+  return { widget, click, drag, pointerDown, prompts }
 }
 
 function persistedNode(value: TWidgetValue): ISerialisedNode {
@@ -149,6 +150,20 @@ describe('NumberWidget', () => {
       drag(0.4)
 
       expect(widget.value).toBe(0.6)
+    })
+
+    it('starts each drag gesture without leftover sub-step movement', () => {
+      const { widget, drag, pointerDown } = createSteppedWidget(5, {
+        step2: 0.1,
+        precision: 1
+      })
+
+      pointerDown()
+      drag(0.8)
+      pointerDown()
+      drag(-1)
+
+      expect(widget.value).toBe(4.9)
     })
   })
 })

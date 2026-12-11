@@ -105,6 +105,16 @@ describe('WidgetInputNumberSlider', () => {
       expect(emitted('update:modelValue')).toEqual([[expected]])
     })
 
+    it('steps from the typed draft before it is committed', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent(5.123456, options)
+
+      await user.tripleClick(screen.getByRole('spinbutton'))
+      await user.keyboard('8{ArrowUp}')
+
+      expect(emitted('update:modelValue')).toEqual([[8.1]])
+    })
+
     it('keeps every digit of a typed value', async () => {
       const user = userEvent.setup()
       const { emitted } = renderComponent(5.123456, options)

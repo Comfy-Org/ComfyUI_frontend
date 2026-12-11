@@ -15,6 +15,11 @@ export class NumberWidget
 {
   private pendingDragSteps = 0
 
+  override onPointerDown(): boolean {
+    this.pendingDragSteps = 0
+    return false
+  }
+
   override get _displayValue() {
     if (this.computedDisabled) return ''
     return formatNumericWidgetValue(this.value, this.options.precision, {
