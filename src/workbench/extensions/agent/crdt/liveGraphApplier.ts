@@ -1185,6 +1185,7 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, InteriorLinks>()
+  private readonly pendingInteriorRemovals = new Map<string, LGraphNode>()
   private readonly failureCounts: number[] = []
   private readonly rebuiltHostArrays = new WeakMap<
     LGraphNode,
@@ -1842,14 +1843,17 @@ export class LiveGraphApplier {
       const kept = docTypes.get(definitionId)
       for (const nodeId of nodeIds) {
         if (kept?.has(nodeId)) continue
+        const target = { definitionId, nodeId }
         const live = this.interiorDeleteTarget(subgraph, definitionId, nodeId)
-        if (!subgraph || !live) {
-          this.releaseInteriorTarget({ definitionId, nodeId })
+        const pending = this.pendingInteriorRemovals.get(interiorKey(target))
+        if (!subgraph || !live || (pending && pending !== live)) {
+          this.releaseInteriorTarget(target)
           continue
         }
+        this.pendingInteriorRemovals.set(interiorKey(target), live)
         this.try(context, () => {
           subgraph.remove(live)
-          this.releaseInteriorTarget({ definitionId, nodeId })
+          this.releaseInteriorTarget(target)
         })
       }
     }
@@ -1874,6 +1878,7 @@ export class LiveGraphApplier {
     nodeId
   }: InteriorTargetInput): void {
     this.interiorIds.get(definitionId)?.delete(nodeId)
+    this.pendingInteriorRemovals.delete(interiorKey({ definitionId, nodeId }))
   }
 
   private applyInteriors(
@@ -3109,6 +3114,10 @@ function nodeType(node: LGraphNode) {
 function pairInterior({ pairing, interior, live }: PairInteriorInput): void {
   pairing.mapping.set(interior.id, { liveId: live.id, type: interior.type })
   pairing.claimed.add(live.id)
+}
+
+function interiorKey({ definitionId, nodeId }: InteriorTargetInput): string {
+  return `${definitionId}:${nodeId}`
 }
 
 function sameType(docType: string | undefined, live: LGraphNode): boolean {

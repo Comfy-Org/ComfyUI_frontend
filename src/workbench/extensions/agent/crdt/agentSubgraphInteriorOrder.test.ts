@@ -619,6 +619,112 @@ describe('PM-2809 subgraph interior identity', () => {
     })
   })
 
+  describe('retries a deletion whose removal threw without touching a replacement', () => {
+    type FailurePoint = (subgraph: LGraph, target: LGraphNode) => void
+
+    function failOnce(install: (fail: () => void) => void) {
+      let armed = true
+      install(() => {
+        if (!armed) return
+        armed = false
+        throw new Error('removal failed')
+      })
+    }
+
+    const beforeDetach: FailurePoint = (subgraph) => {
+      const remove = subgraph.remove.bind(subgraph)
+      failOnce((fail) => {
+        subgraph.remove = (node, options) => {
+          fail()
+          remove(node, options)
+        }
+      })
+    }
+
+    const inRemovalCallback: FailurePoint = (_subgraph, target) =>
+      failOnce((fail) => {
+        target.onRemoved = fail
+      })
+
+    const inGraphRemovedHook: FailurePoint = (subgraph) =>
+      failOnce((fail) => {
+        subgraph.onNodeRemoved = fail
+      })
+
+    const inAfterChange: FailurePoint = (subgraph) => {
+      const afterChange = subgraph.afterChange.bind(subgraph)
+      failOnce((fail) => {
+        subgraph.afterChange = (info) => {
+          afterChange(info)
+          fail()
+        }
+      })
+    }
+
+    it.for([
+      { name: 'before detach', failAt: beforeDetach, paired: true },
+      {
+        name: 'in the removal callback',
+        failAt: inRemovalCallback,
+        paired: true
+      },
+      {
+        name: 'in the graph removal hook',
+        failAt: inGraphRemovedHook,
+        paired: true
+      },
+      {
+        name: 'after the change is recorded',
+        failAt: inAfterChange,
+        paired: true
+      },
+      {
+        name: 'in the removal callback for an interior that kept its id',
+        failAt: inRemovalCallback,
+        paired: false
+      }
+    ] satisfies { name: string; failAt: FailurePoint; paired: boolean }[])(
+      'when it throws $name',
+      ({ failAt, paired }) => {
+        const liveId = paired ? 101 : 11
+        const { subgraph, apply, projection } = followerSession(
+          [{ id: 11, type: SAMPLER }],
+          [{ id: liveId, type: SAMPLER }]
+        )
+        if (paired) apply(setSteps(11, 5))
+        const target = subgraph.getNodeById(toNodeId(liveId))
+        assert.exists(target)
+        failAt(subgraph, target)
+
+        apply(deleteInterior(11))
+        expect(projection.hasPendingFailure('workflow')).toBe(true)
+        if (subgraph.getNodeById(toNodeId(liveId)) === target)
+          removeLiveInterior(subgraph, liveId)
+        addLiveInterior(subgraph, { id: liveId, type: SAMPLER })
+        projection.retryFailed('workflow')
+
+        expect(steps(subgraph, liveId)).toBe(20)
+        expect(projection.hasPendingFailure('workflow')).toBe(false)
+      }
+    )
+
+    it('keeps a node that refuses removal without leaving a failure', () => {
+      const { subgraph, apply, projection } = followerSession(
+        [{ id: 11, type: SAMPLER }],
+        [{ id: 101, type: SAMPLER }]
+      )
+      apply(setSteps(11, 5))
+      const target = subgraph.getNodeById(toNodeId(101))
+      assert.exists(target)
+      target.ignore_remove = true
+
+      apply(deleteInterior(11))
+
+      expect(subgraph.getNodeById(toNodeId(101))).toBe(target)
+      expect(projection.hasPendingFailure('workflow')).toBe(false)
+    })
+  })
+
   describe('unique-type fallback', () => {
     it.for([
       {
