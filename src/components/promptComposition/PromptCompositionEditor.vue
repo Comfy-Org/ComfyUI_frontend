@@ -21,6 +21,7 @@ import PromptSampleOutput from './PromptSampleOutput.vue'
 import PromptTokenHighlights from './PromptTokenHighlights.vue'
 import type { PromptCompositionDocument } from './promptComposition'
 import { localVariableIds, previewPromptSamples } from './promptComposition'
+import type { PromptTokenKind } from './promptReferenceFormats'
 import {
   promptHistoryAction,
   promptTextareaClass,
@@ -29,9 +30,10 @@ import {
 import {
   promptReferenceFormats,
   promptTokens,
-  isInsideDialogue,
+  openDialogueTags,
   referenceFormat,
-  referenceSuggestions
+  referenceSuggestions,
+  sectionSuggestions
 } from './promptReferenceFormats'
 
 const draft = defineModel<PromptCompositionDocument>({
@@ -73,6 +75,13 @@ const formatOptions = computed(() => [
   { name: t('promptComposition.noFormat'), value: 'none' },
   ...promptReferenceFormats.map(({ id, label }) => ({ name: label, value: id }))
 ])
+function withKindDetail<T extends { kind: PromptTokenKind }>({
+  kind,
+  ...suggestion
+}: T) {
+  return { ...suggestion, detail: t(`promptComposition.tokenKind.${kind}`) }
+}
+
 const completions = computed(() => {
   const variables = draft.value.variables
   const formatId = format.value?.id
@@ -83,11 +92,15 @@ const completions = computed(() => {
           trigger: { open: '<', close: '>' },
           suggest: (query: string, context: TextCompletionContext) =>
             referenceSuggestions(formatId, query, {
-              inDialogue: isInsideDialogue(context.value, context.caret)
-            }).map(({ kind, ...suggestion }) => ({
-              ...suggestion,
-              detail: t(`promptComposition.tokenKind.${kind}`)
-            }))
+              openTags: openDialogueTags(context.value, context.caret)
+            }).map(withKindDetail)
+        },
+        {
+          key: 'section-headings',
+          suggest: (_query: string, context: TextCompletionContext) =>
+            sectionSuggestions(formatId, context.value, context.caret).map(
+              withKindDetail
+            )
         }
       ]
     : []

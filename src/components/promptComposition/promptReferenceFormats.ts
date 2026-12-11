@@ -285,46 +285,74 @@ export function promptTokens(
   return kept.sort((a, b) => a.from - b.from)
 }
 
-/** Whether the caret sits inside an open MiniMax `<d>` dialogue. */
-export function isInsideDialogue(text: string, caret: number) {
-  const tags = [...text.slice(0, caret).matchAll(/<\/?d>/g)]
-  return tags.at(-1)?.[0] === '<d>'
+/** Paired tags left open before the caret inside a MiniMax `<d>` dialogue, innermost last; undefined outside a dialogue. */
+export function openDialogueTags(text: string, caret: number) {
+  const before = text.slice(0, caret)
+  const start = before.lastIndexOf('<d>')
+  if (start < 0 || before.includes('</d>', start)) return undefined
+  const open: string[] = []
+  for (const [, slash, name] of before
+    .slice(start)
+    .matchAll(/<(\/?)([a-z]+)>/g)) {
+    if (!pairedDialogueTags.has(name)) continue
+    const opened = open.lastIndexOf(name)
+    if (!slash) open.push(name)
+    else if (opened >= 0) open.splice(opened, 1)
+  }
+  return open
 }
 
 function letters(text: string) {
   return text.toLowerCase().replace(/[^a-z]/g, '')
 }
 
-function dialogueTagSuggestions(word: string) {
-  const paired = [...pairedDialogueTags].map((name) => ({
-    kind: 'control' as const,
-    label: `<${name}>…</${name}>`,
-    insert: `<${name}></${name}>`,
-    caret: name.length + 2
-  }))
+function closingTagSuggestions(openTags: readonly string[]) {
+  return [...openTags]
+    .reverse()
+    .concat('d')
+    .map((name) => ({
+      kind: 'control' as const,
+      label: `</${name}>`,
+      insert: `</${name}>`
+    }))
+}
+
+function dialogueTagSuggestions(query: string, openTags: readonly string[]) {
+  const word = letters(query)
+  const closing = closingTagSuggestions(openTags)
+  if (query.startsWith('/'))
+    return closing.filter(({ insert }) => letters(insert).startsWith(word))
+  const paired = [...pairedDialogueTags]
+    .filter((name) => !openTags.includes(name))
+    .map((name) => ({
+      kind: 'control' as const,
+      label: `<${name}>…</${name}>`,
+      insert: `<${name}></${name}>`,
+      caret: name.length + 2
+    }))
   const single = [...dialogueTags, 'scenetrans', 'cutoff'].map((name) => ({
     kind: 'control' as const,
     label: `<${name}>`,
     insert: `<${name}>`
   }))
-  return [...paired, ...single].filter(({ insert }) =>
+  return [...(word ? [] : closing), ...paired, ...single].filter(({ insert }) =>
     letters(insert).startsWith(word)
   )
 }
 
-/** Completions typed after `<`: dialogue tags inside a MiniMax dialogue, otherwise model references such as `<Picture 2>` for `pic2`. */
+/** Completions typed after `<` that are allowed at the caret: closing and delivery tags inside a MiniMax dialogue (given its open paired tags), otherwise model references such as `<Picture 2>` for `pic2`. */
 export function referenceSuggestions(
   formatId: string,
   query: string,
-  { inDialogue = false }: { inDialogue?: boolean } = {}
+  { openTags }: { openTags?: readonly string[] } = {}
 ): { kind: PromptTokenKind; label: string; insert: string; caret?: number }[] {
   const format = referenceFormat(formatId)
+  if (format?.dialogue && openTags && /^\/?[a-z ]*$/i.test(query))
+    return dialogueTagSuggestions(query, openTags)
   const parts = /^([a-z_ |@]*?)\s*(\d*)$/i.exec(query)
-  if (!format || !parts) return []
+  if (!format || !parts || (format.dialogue && openTags)) return []
   const word = letters(parts[1])
   const wanted = parts[2] === '' ? undefined : Number(parts[2])
-  if (format.dialogue && inDialogue)
-    return wanted === undefined ? dialogueTagSuggestions(word) : []
   const references = format.references.flatMap((reference) => {
     if (!letters(reference.prefix).startsWith(word)) return []
     const count = Math.min(reference.max ?? 9, 9)
@@ -350,4 +378,23 @@ export function referenceSuggestions(
           }))
       : []
   return [...references, ...controls]
+}
+
+/** Section headings such as `summary: ` for a bare word typed at the start of a line outside a dialogue. */
+export function sectionSuggestions(
+  formatId: string,
+  text: string,
+  caret: number
+) {
+  const sections = referenceFormat(formatId)?.sections ?? []
+  const line = text.slice(text.lastIndexOf('\n', caret - 1) + 1, caret)
+  const word = /^[ \t]*([a-z_]+)$/i.exec(line)?.[1].toLowerCase()
+  if (!word || openDialogueTags(text, caret)) return []
+  return sections
+    .filter((section) => section.startsWith(word))
+    .map((section) => ({
+      kind: 'section' as const,
+      label: `${section}:`,
+      insert: `${section}: `
+    }))
 }

@@ -322,5 +322,33 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper>'
       )
     })
+
+    await test.step('Close the dialogue with the tag allowed at the caret', async () => {
+      await prompt.press('End')
+      await prompt.pressSequentially(' <')
+      await expect(
+        comfyPage.page.getByRole('option').first()
+      ).toHaveAccessibleName('</d> Dialogue tag')
+      await prompt.press('Enter')
+      await expect(prompt).toHaveValue(
+        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper> </d>'
+      )
+    })
+
+    await test.step('Complete a section heading at the start of a line', async () => {
+      await prompt.press('Enter')
+      await prompt.pressSequentially('sum')
+      await expect(
+        comfyPage.page.getByRole('option', {
+          name: 'summary: Prompt section',
+          exact: true
+        })
+      ).toBeVisible()
+      await prompt.press('Enter')
+      await prompt.pressSequentially('A vase')
+      await expect(prompt).toHaveValue(
+        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper> </d>\nsummary: A vase'
+      )
+    })
   })
 })

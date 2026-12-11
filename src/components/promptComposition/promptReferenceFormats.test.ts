@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  isInsideDialogue,
+  openDialogueTags,
   promptTokens,
-  referenceSuggestions
+  referenceSuggestions,
+  sectionSuggestions
 } from './promptReferenceFormats'
 
 function summarize(text: string, format: string | undefined) {
@@ -150,35 +151,110 @@ describe('model reference formats', () => {
     {
       name: 'filters delivery tags by letters across spaces',
       query: 'cl',
+      openTags: [],
       expected: [{ insert: '<clears throat>' }]
     },
     {
       name: 'inserts paired tags with the caret between them',
       query: 'wh',
+      openTags: [],
       expected: [{ insert: '<whisper></whisper>', caret: 9 }]
     },
     {
       name: 'offers no media references inside a dialogue',
       query: 'pic1',
+      openTags: [],
       expected: []
+    },
+    {
+      name: 'does not reopen a tag that is already open',
+      query: 'wh',
+      openTags: ['whisper'],
+      expected: []
+    },
+    {
+      name: 'leads with closing tags, innermost first',
+      query: '',
+      openTags: ['i', 'whisper'],
+      expected: [
+        { insert: '</whisper>' },
+        { insert: '</i>' },
+        { insert: '</d>' },
+        { insert: '<humming></humming>', caret: 9 }
+      ]
+    },
+    {
+      name: 'offers only closing tags after a slash',
+      query: '/',
+      openTags: ['humming'],
+      expected: [{ insert: '</humming>' }, { insert: '</d>' }]
+    },
+    {
+      name: 'filters closing tags by letters',
+      query: '/d',
+      openTags: ['whisper'],
+      expected: [{ insert: '</d>' }]
     }
-  ])('inside a MiniMax dialogue, "$query" $name', ({ query, expected }) => {
+  ])(
+    'inside a MiniMax dialogue, "$query" $name',
+    ({ query, openTags, expected }) => {
+      expect(
+        referenceSuggestions('minimax-h3', query, { openTags })
+          .slice(0, expected.length || undefined)
+          .map(({ insert, caret }) => ({ insert, caret }))
+      ).toEqual(expected)
+    }
+  )
+
+  it('offers no closing tags outside a dialogue', () => {
+    expect(referenceSuggestions('minimax-h3', '/d')).toEqual([])
+  })
+
+  it('completes references in a format without dialogues even after <d>', () => {
     expect(
-      referenceSuggestions('minimax-h3', query, { inDialogue: true }).map(
-        ({ insert, caret }) => ({ insert, caret })
+      referenceSuggestions('qwen-image-2.1', 'image2', { openTags: [] }).map(
+        ({ insert }) => insert
       )
-    ).toEqual(expected)
+    ).toEqual(['<image2>'])
   })
 
   it.for([
-    { text: '<d>[English] hi <', caret: 17, expected: true },
-    { text: '<d>[English] hi</d> <', caret: 21, expected: false },
-    { text: '<d>[English] <</d>', caret: 14, expected: true },
-    { text: 'before <<d>hi</d>', caret: 8, expected: false }
+    { text: '<d>[English] hi <', caret: 17, expected: [] },
+    { text: '<d>[English] hi</d> <', caret: 21, expected: undefined },
+    { text: '<d>[English] <</d>', caret: 14, expected: [] },
+    { text: 'before <<d>hi</d>', caret: 8, expected: undefined },
+    {
+      text: '<d>[English] <i><whisper>a</whisper> <whisper>b <',
+      caret: 49,
+      expected: ['i', 'whisper']
+    },
+    { text: '<d>[English] <pause> <i>a</i> <', caret: 31, expected: [] }
   ])(
-    'treats caret $caret in "$text" as inside a dialogue: $expected',
+    'finds open dialogue tags $expected at caret $caret in "$text"',
     ({ text, caret, expected }) => {
-      expect(isInsideDialogue(text, caret)).toBe(expected)
+      expect(openDialogueTags(text, caret)).toEqual(expected)
     }
   )
+
+  it.for([
+    { text: 'sum', caret: 3, expected: ['summary: '] },
+    { text: 'A cat\n  de', caret: 10, expected: ['detailed_description: '] },
+    { text: 'A cat, sum', caret: 10, expected: [] },
+    { text: 'a summ', caret: 6, expected: [] },
+    { text: '<d>[English]\nsum', caret: 16, expected: [] },
+    { text: 'sum\nlater', caret: 3, expected: ['summary: '] }
+  ])(
+    'completes headings for "$text" at caret $caret',
+    ({ text, caret, expected }) => {
+      expect(
+        sectionSuggestions('minimax-h3', text, caret).map(
+          ({ insert }) => insert
+        )
+      ).toEqual(expected)
+    }
+  )
+
+  it('completes no headings in a format without sections', () => {
+    expect(sectionSuggestions('qwen-image-2.1', 'sum', 3)).toEqual([])
+  })
 })
