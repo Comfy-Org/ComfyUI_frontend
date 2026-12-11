@@ -538,6 +538,62 @@ describe('PM-2809 subgraph interior identity', () => {
       expect(steps(subgraph, 101)).toBe(5)
     })
 
+    it('keeps a same-type node that took the id of a completed deletion', () => {
+      const { subgraph, apply, projection } = followerSession(
+        [
+          { id: 11, type: SAMPLER },
+          { id: 13, type: 'CLIPLoader' }
+        ],
+        [
+          { id: 101, type: SAMPLER },
+          { id: 103, type: 'CLIPLoader' }
+        ]
+      )
+      apply(setSteps(11, 5))
+      changeLive(subgraph, {
+        removed: [103],
+        added: [
+          { id: 11, type: SAMPLER },
+          { id: 103, type: 'VAELoader' }
+        ]
+      })
+
+      apply(deleteInterior(11), setClip(13, 'other.safetensors'))
+      expect(subgraph.getNodeById(toNodeId(101))).toBeNull()
+      expect(projection.hasPendingFailure('workflow')).toBe(true)
+      projection.retryFailed('workflow')
+
+      expect(steps(subgraph, 11)).toBe(20)
+    })
+
+    it('keeps a node that took the id of a lost interior while a sibling rebuilds the mapping', () => {
+      const { subgraph, apply, projection } = followerSession(
+        [
+          { id: 11, type: SAMPLER },
+          { id: 12, type: 'VAELoader' },
+          { id: 13, type: 'CLIPLoader' }
+        ],
+        [
+          { id: 101, type: SAMPLER },
+          { id: 102, type: 'VAELoader' },
+          { id: 103, type: 'MiniMaxH3SigmaShift' }
+        ]
+      )
+      apply(setSteps(11, 5))
+      changeLive(subgraph, {
+        removed: [102],
+        added: [{ id: 12, type: SAMPLER }]
+      })
+
+      apply(deleteInterior(12), setClip(13, 'other.safetensors'))
+      expect(steps(subgraph, 12)).toBe(20)
+      expect(projection.hasPendingFailure('workflow')).toBe(true)
+      projection.retryFailed('workflow')
+
+      expect(steps(subgraph, 12)).toBe(20)
+      expect(steps(subgraph, 101)).toBe(5)
+    })
+
     it('removes a reminted interior whose first removal threw', () => {
       const { subgraph, apply, projection } = followerSession(
         [{ id: 11, type: SAMPLER }],

@@ -1860,20 +1860,20 @@ export class LiveGraphApplier {
     definitionId: string,
     nodeId: string
   ): LGraphNode | null {
-    const type = this.interiorIds.get(definitionId)?.get(nodeId)?.type
+    const mapping = this.interiorIds.get(definitionId)
+    const link = mapping?.get(nodeId)
+    if (mapping && !link) return null
     const liveId = this.liveInteriorId(definitionId, nodeId)
     if (!subgraph || liveId === undefined) return null
     const live = subgraph.getNodeById(liveId)
-    return live && sameType(type, live) ? live : null
+    return live && sameType(link?.type, live) ? live : null
   }
 
   private releaseInteriorTarget({
     definitionId,
     nodeId
   }: InteriorTargetInput): void {
-    const mapping = this.interiorIds.get(definitionId)
-    const link = mapping?.get(nodeId)
-    if (link) mapping?.set(nodeId, { type: link.type })
+    this.interiorIds.get(definitionId)?.delete(nodeId)
   }
 
   private applyInteriors(
