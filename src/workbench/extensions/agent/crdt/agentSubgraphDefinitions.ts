@@ -393,13 +393,7 @@ export function docRoutesInteriorThroughHost(
   )
 }
 
-/**
- * Whether the applier accepts an `add_node` of the new interior node
- * `interiorNodeId` routed through root host `hostId` into the sole-instance
- * definition `definitionId`. Refuses an id the document already uses at the
- * root or in any definition, so the add cannot land on, or shadow, an
- * existing node.
- */
+/** Whether the applier accepts a new interior node's `add_node` routed through `hostId`. */
 export function docAddsInteriorThroughHost(
   doc: Y.Doc,
   hostId: string,

@@ -300,7 +300,7 @@ function hasDynamicComboInput(node: LGraphNode): boolean {
   )
 }
 
-function nodeKey(graphId: string, nodeId: NodeId): string {
+function nodeKey(graphId: string, nodeId: NodeId | string): string {
   return `${graphId}:${String(nodeId)}`
 }
 
@@ -605,6 +605,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     operations: GraphOperation[]
   } | null = null
   const pendingAdds = new Map<string, LGraphNode>()
+  const sentInteriorAdds = new Map<string, [string]>()
   const pendingGrownSlots = new Map<string, PendingGrownSlot>()
   const pendingWidgetValues = new Map<string, PendingWidgetValue>()
   const reported = new Set<string>()
@@ -895,6 +896,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           )
           if (!operation) return []
           if (entry.node.isSubgraphNode()) hosts.push(entry.node)
+          if (isInteriorRoute(entry.route))
+            sentInteriorAdds.set(nodeKey(entry.graph.id, entry.node.id), [
+              entry.route[0]
+            ])
           return [operation]
         }
       }
@@ -965,7 +970,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return false
   }
 
-  /** The definition's only live instance, when it sits at the root. */
   function soleRootHost(graph: LGraph): LGraphNode | null {
     const definitionId = graph.id
     const rootGraph = graph.rootGraph
@@ -997,12 +1001,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return accepts ? [String(host.id)] : null
   }
 
-  /**
-   * Route for a new node: `[]` at the root, `[hostId]` inside a definition
-   * whose sole root host the document accepts the add through. A subgraph
-   * node created inside a definition is refused: its own definition would
-   * nest, which the wire does not mint yet.
-   */
   function addNodeRoute(graph: LGraph, node: LGraphNode): string[] | null {
     if (!isBoundRootGraph(graph, 'node_create', node.id)) return null
     if (graph.isRootGraph) return []
@@ -1023,10 +1021,23 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): string[] | null {
     if (!isBoundRootGraph(graph, 'node_delete', nodeId)) return null
     if (graph.isRootGraph) return []
+    const sent = takeSentInteriorAdd(graph, nodeId)
+    if (sent) return sent
     const route = soleInteriorRoute(graph, nodeId, removedLinks)
     if (route) return route
     reportUnrepresentableInterior(graph, 'node_delete', nodeId)
     return null
+  }
+
+  function takeSentInteriorAdd(
+    graph: LGraph,
+    nodeId: NodeId | string
+  ): [string] | null {
+    const key = nodeKey(graph.id, nodeId)
+    const route = sentInteriorAdds.get(key)
+    if (!route) return null
+    sentInteriorAdds.delete(key)
+    return String(soleRootHost(graph)?.id) === route[0] ? route : null
   }
 
   function deleteNodeOperation(
@@ -1847,6 +1858,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       pending = []
       heldRestores = null
       pendingAdds.clear()
+      sentInteriorAdds.clear()
       pendingGrownSlots.clear()
       pendingWidgetValues.clear()
       heldPromotedWrites.clear()

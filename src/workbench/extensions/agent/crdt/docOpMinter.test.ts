@@ -4336,6 +4336,48 @@ describe('attachDocOpMinter', () => {
       ).toEqual(['agent_crdt_unrepresentable_subgraph_node_create'])
     })
 
+    it('deletes an interior add removed after it was sent but before the doc echoed it', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+
+      subgraph.add(source)
+      await afterFlush()
+      subgraph.remove(source)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'add_node', node_id: source.id }),
+        expect.objectContaining({
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: source.id
+        })
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('surfaces the delete of a sent interior add once its host changed', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+
+      subgraph.add(source)
+      await afterFlush()
+      withGraphIntentSource('load', () =>
+        graph.add(createTestSubgraphNode(subgraph))
+      )
+      subgraph.remove(source)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'add_node', node_id: source.id })
+      ])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+    })
+
     it('cancels an interior add removed before it is sent', async () => {
       const { subgraph } = seedRoutableDefinition()
       docAddsInterior = () => true
