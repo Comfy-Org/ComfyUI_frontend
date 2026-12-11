@@ -1,12 +1,17 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import * as workflowService from '@/platform/workflow/core/services/workflowService'
+import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
-import type { AgentCrdtFollowerOptions } from '@/workbench/extensions/agent/crdt/useAgentCrdtFollower'
+import {
+  retainAgentFollowerSessionsForPage,
+  useAgentCrdtFollower
+} from '@/workbench/extensions/agent/crdt/useAgentCrdtFollower'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
@@ -14,54 +19,17 @@ import { useAgentDocumentSync } from './useAgentDocumentSync'
 
 type Options = Parameters<typeof useAgentDocumentSync>[0]
 
-const follower = vi.hoisted(() => ({
-  options: undefined as AgentCrdtFollowerOptions | undefined,
-  workflowId: undefined as { value: string | null } | undefined,
-  status: undefined as { value: AgentCrdtStatus } | undefined,
-  retained: [] as unknown[]
-}))
-const minter = vi.hoisted(() => ({
-  inputs: undefined as Record<string, unknown> | undefined,
-  deliverHeldRestores: vi.fn()
-}))
-const lineage = {
-  stored: new Map<string, { workflowId: string; lineageSeq: number }>()
-}
-
 vi.mock(
   import('@/workbench/extensions/agent/crdt/useAgentCrdtFollower'),
-  async () => {
-    const { ref: vueRef } = await import('vue')
-    return {
-      retainAgentFollowerSessionsForPage: (transport: unknown) => {
-        follower.retained.push(transport)
-      },
-      useAgentCrdtFollower: ((
-        workflowId: { value: string | null },
-        options: AgentCrdtFollowerOptions
-      ) => {
-        follower.options = options
-        follower.workflowId = workflowId
-        follower.status = vueRef(follower.status!.value)
-        return {
-          status: follower.status,
-          debugSnapshot: () => ({}),
-          retrySubscription: vi.fn(),
-          canResumeHeldWorkflow: () => false
-        }
-      }) as never
-    }
-  }
+  () => ({
+    retainAgentFollowerSessionsForPage:
+      vi.fn<typeof retainAgentFollowerSessionsForPage>(),
+    useAgentCrdtFollower: vi.fn<typeof useAgentCrdtFollower>()
+  })
 )
 
 vi.mock(import('@/workbench/extensions/agent/agentPageOpMinter'), () => ({
-  retainDocOpMinterForPage: ((
-    _transport: unknown,
-    inputs: Record<string, unknown>
-  ) => {
-    minter.inputs = inputs
-    return { deliverHeldRestores: minter.deliverHeldRestores }
-  }) as never
+  retainDocOpMinterForPage: vi.fn<typeof retainDocOpMinterForPage>()
 }))
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'), {
@@ -103,7 +71,25 @@ function setup({
   active?: boolean
   status?: AgentCrdtStatus
 } = {}) {
-  follower.status = { value: status }
+  const followerStatus = ref(status)
+  vi.mocked(useAgentCrdtFollower).mockReturnValue(
+    fromPartial({
+      status: followerStatus,
+      retrySubscription: vi.fn(),
+      canResumeHeldWorkflow: () => false
+    })
+  )
+  const deliverHeldRestores = vi.fn()
+  vi.mocked(retainDocOpMinterForPage).mockReturnValue({ deliverHeldRestores })
+  const lineage = new Map<string, { workflowId: string; lineageSeq: number }>()
+  vi.mocked(workflowService.readWorkflowDraftLineage).mockImplementation(
+    (path) => lineage.get(path) ?? null
+  )
+  vi.mocked(workflowService.writeWorkflowDraftLineage).mockImplementation(
+    (path, value) => {
+      lineage.set(path, value)
+    }
+  )
   const transport = {} as AgentDocFrameTransport
   const boundWorkflowId = ref<string | null>(bound)
   const boundActive = ref(active)
@@ -111,14 +97,6 @@ function setup({
   const bindingStore = useAgentWorkflowTabBindingStore()
   vi.spyOn(bindingStore, 'tabPathFor').mockImplementation((workflowId) =>
     workflowId === 'wf-1' ? 'workflows/one.json' : undefined
-  )
-  vi.mocked(workflowService.readWorkflowDraftLineage).mockImplementation(
-    (path) => lineage.stored.get(path) ?? null
-  )
-  vi.mocked(workflowService.writeWorkflowDraftLineage).mockImplementation(
-    (path, value) => {
-      lineage.stored.set(path, value)
-    }
   )
   const conversationStore = useAgentConversationStore()
   const setCanvasSyncGate = vi.spyOn(conversationStore, 'setCanvasSyncGate')
@@ -152,7 +130,11 @@ function setup({
     { global: { plugins: [i18n] } }
   )
   assert.exists(sync)
-  const gate = setCanvasSyncGate.mock.calls.at(-1)
+  const followerCall = vi.mocked(useAgentCrdtFollower).mock.lastCall
+  const minterCall = vi.mocked(retainDocOpMinterForPage).mock.lastCall
+  const gate = setCanvasSyncGate.mock.lastCall
+  assert.exists(followerCall)
+  assert.exists(minterCall)
   assert.exists(gate)
   return {
     sync,
@@ -160,6 +142,13 @@ function setup({
     boundWorkflowId,
     boundActive,
     userId,
+    followerStatus,
+    followerWorkflowId: followerCall[0],
+    followerOptions: followerCall[1],
+    minterInputs: minterCall[1],
+    deliverHeldRestores,
+    lineage,
+    setCanvasSyncGate,
     gate: gate[0],
     outcomeCount: gate[1]!,
     unmount
@@ -167,87 +156,75 @@ function setup({
 }
 
 describe(useAgentDocumentSync, () => {
-  beforeEach(() => {
-    follower.options = undefined
-    follower.retained = []
-    minter.inputs = undefined
-    minter.deliverHeldRestores.mockClear()
-    lineage.stored.clear()
-  })
-
   it('installs the panel as the follower consumer for the bound workflow and retains the page session', () => {
-    const { transport, boundWorkflowId } = setup()
+    const { transport, boundWorkflowId, followerWorkflowId, followerOptions } =
+      setup()
 
-    expect(follower.workflowId).toBe(boundWorkflowId)
-    expect(follower.options?.transport).toBe(transport)
-    expect(follower.retained).toEqual([transport])
-    expect(minter.inputs).toBeDefined()
+    expect(followerWorkflowId).toBe(boundWorkflowId)
+    expect(followerOptions.transport).toBe(transport)
+    expect(retainAgentFollowerSessionsForPage).toHaveBeenCalledExactlyOnceWith(
+      transport
+    )
+    expect(retainDocOpMinterForPage).toHaveBeenCalledOnce()
   })
 
   it('reads identity readiness from the resolved user', () => {
-    const { userId } = setup()
+    const { userId, followerOptions, minterInputs } = setup()
 
-    expect(follower.options?.identityReady?.()).toBe(true)
-    expect(follower.options?.userId?.()).toBe('user-1')
+    expect(followerOptions.identityReady?.()).toBe(true)
+    expect(followerOptions.userId?.()).toBe('user-1')
     userId.value = null
-    expect(follower.options?.identityReady?.()).toBe(false)
-    const isTargetActive = minter.inputs?.isTargetActive
-    assert.isFunction(isTargetActive)
-    expect((isTargetActive as () => boolean)()).toBe(false)
+    expect(followerOptions.identityReady?.()).toBe(false)
+    expect(minterInputs.isTargetActive()).toBe(false)
   })
 
   it('stores a confirmed lineage on the bound tab and reads it back only for the same workflow', () => {
-    setup()
+    const { followerOptions, lineage } = setup()
 
-    follower.options?.events?.onLineageConfirmed?.({
+    followerOptions.events?.onLineageConfirmed?.({
       workflowId: 'wf-1',
       lineageSeq: 7
     })
-    expect(lineage.stored.get('workflows/one.json')).toEqual({
+    expect(lineage.get('workflows/one.json')).toEqual({
       workflowId: 'wf-1',
       lineageSeq: 7
     })
-    expect(follower.options?.knownLineageFor?.('wf-1')).toBe(7)
+    expect(followerOptions.knownLineageFor?.('wf-1')).toBe(7)
 
-    lineage.stored.set('workflows/one.json', {
-      workflowId: 'wf-other',
-      lineageSeq: 3
-    })
-    expect(follower.options?.knownLineageFor?.('wf-1')).toBeNull()
-    expect(follower.options?.knownLineageFor?.('wf-unbound')).toBeNull()
+    lineage.set('workflows/one.json', { workflowId: 'wf-other', lineageSeq: 3 })
+    expect(followerOptions.knownLineageFor?.('wf-1')).toBeNull()
+    expect(followerOptions.knownLineageFor?.('wf-unbound')).toBeNull()
   })
 
   it('ignores a lineage confirmation for a workflow with no bound tab', () => {
-    setup()
+    const { followerOptions, lineage } = setup()
 
-    follower.options?.events?.onLineageConfirmed?.({
+    followerOptions.events?.onLineageConfirmed?.({
       workflowId: 'wf-unbound',
       lineageSeq: 2
     })
-    expect(lineage.stored.size).toBe(0)
+    expect(lineage.size).toBe(0)
   })
 
   it('passes the open-tab node lookup to the op producer so background-tab writes are attributed', () => {
     const openWorkflowsHoldingNode = vi.fn<Options['openWorkflowsHoldingNode']>(
       () => []
     )
-    setup({ openWorkflowsHoldingNode })
+    const { minterInputs } = setup({ openWorkflowsHoldingNode })
 
-    expect(minter.inputs?.openWorkflowsHoldingNode).toBe(
-      openWorkflowsHoldingNode
-    )
+    expect(minterInputs.openWorkflowsHoldingNode).toBe(openWorkflowsHoldingNode)
   })
 
   it('delivers held restores when the follower connects and when the bound workflow changes', async () => {
-    const { boundWorkflowId } = setup()
+    const { boundWorkflowId, followerStatus, deliverHeldRestores } = setup()
 
-    follower.status!.value = crdtStatus({ connected: true })
+    followerStatus.value = crdtStatus({ connected: true })
     await nextTick()
-    expect(minter.deliverHeldRestores).toHaveBeenCalledTimes(1)
+    expect(deliverHeldRestores).toHaveBeenCalledOnce()
 
     boundWorkflowId.value = 'wf-2'
     await nextTick()
-    expect(minter.deliverHeldRestores).toHaveBeenCalledTimes(2)
+    expect(deliverHeldRestores).toHaveBeenCalledTimes(2)
   })
 
   describe('canvas confirmation gate', () => {
@@ -283,6 +260,30 @@ describe(useAgentDocumentSync, () => {
         })
       })
       expect(outcomeCount()).toBe(4)
+    })
+
+    it('releases the gate when the consumer unmounts', () => {
+      const { unmount, setCanvasSyncGate } = setup({
+        status: crdtStatus({ connected: true })
+      })
+
+      unmount()
+
+      const released = setCanvasSyncGate.mock.lastCall
+      assert.exists(released)
+      expect(released[0]()).toBe('none')
+      expect(released[0]('wf-1')).toBe('none')
+    })
+
+    it('releases the gate once when the consumer releases it before unmounting', () => {
+      const { sync, unmount, setCanvasSyncGate } = setup()
+      setCanvasSyncGate.mockClear()
+
+      sync.releaseCanvasSyncGate()
+      unmount()
+
+      expect(setCanvasSyncGate).toHaveBeenCalledOnce()
+      expect(setCanvasSyncGate.mock.lastCall?.[0]()).toBe('none')
     })
   })
 })

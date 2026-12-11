@@ -925,7 +925,8 @@ const {
   crdtStatus,
   crdtDebugSnapshot,
   retrySubscription,
-  canResumeHeldWorkflow
+  canResumeHeldWorkflow,
+  releaseCanvasSyncGate
 } = useAgentDocumentSync({
   transport: docTransport,
   renderer: {
@@ -1133,7 +1134,7 @@ onBeforeUnmount(() => {
       tabActivity.setCreating(false)
     },
     resetCanvasSyncGate: () => {
-      conversationStore.setCanvasSyncGate(() => 'none')
+      releaseCanvasSyncGate()
     }
   })
 })
