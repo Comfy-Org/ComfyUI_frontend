@@ -574,7 +574,6 @@ const canDeleteOpenAsset = computed(() => {
 })
 
 function removeFromOpenFolder(deleted: AssetItem[]) {
-  // Without the assets API, deleting one output removes its whole job
   if (!flags.assetsEnabled) {
     const removedOpenJob = deleted.some(
       (asset) =>
