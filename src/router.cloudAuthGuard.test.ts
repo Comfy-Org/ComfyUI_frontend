@@ -119,6 +119,27 @@ describe('cloud sign-in guard', () => {
     }
   })
 
+  it('leaves the new route and account state alone when a superseded Desktop lookup finishes', async () => {
+    const router = await launchRouterForDesktopAccount('desktop-user')
+    let finishLookup: (account: string) => void = () => {}
+    const account = new Promise<string>((resolve) => {
+      finishLookup = resolve
+    })
+    const getCloudLaunchAccount = vi.fn(() => account)
+    vi.stubGlobal('__comfyDesktop2', { Auth: { getCloudLaunchAccount } })
+
+    const launch = router.push(desktopLaunch)
+    await vi.waitFor(() => expect(getCloudLaunchAccount).toHaveBeenCalledOnce())
+
+    await router.push('/cloud/account-deleted')
+    finishLookup('desktop-user')
+    await launch
+
+    expect(router.currentRoute.value.name).toBe('cloud-account-deleted')
+    await router.push('/cloud/user-check')
+    expect(router.currentRoute.value.name).toBe('cloud-user-check')
+  })
+
   it.for(['/', '/cloud/login'])(
     'lands %s on sign-in when the sign-in check throws',
     async (path) => {

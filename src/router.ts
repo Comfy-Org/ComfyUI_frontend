@@ -337,7 +337,9 @@ function installCloudAuthGuards(router: Router): void {
     }
   }
 
+  let latestNavigation = 0
   router.beforeEach(async (to, from) => {
+    const navigation = ++latestNavigation
     if (to.name === 'cloud-auth-timeout') return
 
     rerouteWhenSignedOutElsewhere()
@@ -435,6 +437,7 @@ function installCloudAuthGuards(router: Router): void {
           desktop.getCloudLaunchAccount().catch(() => null),
           delay(DESKTOP_ACCOUNT_LOOKUP_TIMEOUT_MS).then(() => null)
         ])
+        if (navigation !== latestNavigation) return
         if (
           signIn !== 'signed_in' ||
           desktopAccount === null ||
