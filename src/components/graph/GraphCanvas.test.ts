@@ -1009,6 +1009,7 @@ describe('deployment model options at startup', () => {
               pickSource: pickedDeploymentId ? 'browser' : null,
               defaultDeploymentId: null,
               gonePickedDeploymentId: null,
+              pickRequired: false,
               goneDefaultDeploymentId: null,
               buildsVisible: true
             }

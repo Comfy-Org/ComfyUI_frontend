@@ -9,6 +9,10 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  hasPendingDeploymentSwitchProject,
+  takeDeploymentSwitchProject
+} from '@/platform/workspace/deploymentSwitchProject'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
 import {
   currentProjectId,
@@ -38,7 +42,9 @@ export const useProjectsStore = defineStore('projects', () => {
   const projectsInUse = ref(false)
   const quota = shallowRef<ProjectQuota | null>(null)
   const available = ref(false)
+  const revision = shallowRef(0)
   let latestRequest = 0
+  let inFlightLoad: Promise<ProjectsLoadResult> | null = null
   let latestLoad: {
     request: number
     workspaceId: string | null
@@ -46,6 +52,8 @@ export const useProjectsStore = defineStore('projects', () => {
   } | null = null
   let unavailableFor: string | null = null
   let recoveringProjectId: string | null = null
+  let restoringProjectId: string | null = null
+  let bootRestorePending = true
 
   function reset() {
     projects.value = []
@@ -53,6 +61,7 @@ export const useProjectsStore = defineStore('projects', () => {
     quota.value = null
     available.value = false
     recoveringProjectId = null
+    restoringProjectId = null
     setSelectedProjectId(undefined)
   }
 
@@ -60,6 +69,7 @@ export const useProjectsStore = defineStore('projects', () => {
     () => workspaceStore.activeWorkspaceId,
     () => {
       latestRequest++
+      inFlightLoad = null
       latestLoad = null
       unavailableFor = null
       reset()
@@ -77,7 +87,16 @@ export const useProjectsStore = defineStore('projects', () => {
     if (!available.value) return
     const project = projects.value.find(({ id }) => id === projectId)
     if (!project) return
+    restoringProjectId = null
     setSelectedProjectId(project.is_default ? undefined : project.id)
+  }
+
+  function consumeRestoredProject(projectId: string | undefined): boolean {
+    if (restoringProjectId === null || restoringProjectId !== projectId) {
+      return false
+    }
+    restoringProjectId = null
+    return true
   }
 
   const createEntry = computed<CreateEntry>(() => {
@@ -93,6 +112,66 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   })
 
+  function restoreProjectAfterReload(
+    workspaceId: string | null,
+    loadedProjects: readonly Project[]
+  ): boolean {
+    const saved = takeDeploymentSwitchProject()
+    if (!saved || !workspaceId || saved.workspaceId !== workspaceId) {
+      return false
+    }
+    const target = loadedProjects.find(
+      ({ id, is_default }) => id === saved.projectId && !is_default
+    )
+    if (!target) return false
+    restoringProjectId = target.id
+    setSelectedProjectId(target.id)
+    return true
+  }
+
+  function applyLoadedProjects(
+    workspaceId: string | null,
+    response: Awaited<ReturnType<typeof projectsApi.list>>
+  ): void {
+    projects.value = response.projects
+    projectsInUse.value = response.projects_in_use
+    quota.value = response.quota
+    available.value = true
+    revision.value++
+    const canRestoreAtBoot = bootRestorePending
+    bootRestorePending = false
+    if (
+      canRestoreAtBoot &&
+      restoreProjectAfterReload(workspaceId, response.projects)
+    ) {
+      return
+    }
+    if (!response.projects.some(({ id }) => id === currentProjectId())) {
+      setSelectedProjectId(undefined)
+    }
+  }
+
+  function handleLoadFailure(
+    cause: unknown,
+    workspaceId: string | null,
+    reportFailure: boolean
+  ): ProjectsLoadResult {
+    if (projectFailureFrom(cause).kind === 'not_available') {
+      bootRestorePending = false
+      takeDeploymentSwitchProject()
+      reset()
+      unavailableFor = workspaceId
+      return 'not_available'
+    }
+    if (reportFailure) {
+      reportError(cause, {
+        errorType: 'failure_loading_projects',
+        surface: 'workspace'
+      })
+    }
+    return 'failed'
+  }
+
   function adoptOrSupersede(
     workspaceId: string | null
   ): Promise<ProjectsLoadResult> | 'superseded' {
@@ -102,7 +181,10 @@ export const useProjectsStore = defineStore('projects', () => {
       : 'superseded'
   }
 
-  function load(): Promise<ProjectsLoadResult> {
+  function load(
+    options: { reportFailure?: boolean } = {}
+  ): Promise<ProjectsLoadResult> {
+    const { reportFailure = true } = options
     const workspaceId = workspaceStore.activeWorkspaceId
     if (workspaceId && workspaceId === unavailableFor) {
       return Promise.resolve('not_available')
@@ -114,32 +196,29 @@ export const useProjectsStore = defineStore('projects', () => {
         if (request !== latestRequest) {
           return await adoptOrSupersede(workspaceId)
         }
-        projects.value = response.projects
-        projectsInUse.value = response.projects_in_use
-        quota.value = response.quota
-        available.value = true
-        if (!response.projects.some(({ id }) => id === currentProjectId())) {
-          setSelectedProjectId(undefined)
-        }
+        applyLoadedProjects(workspaceId, response)
         return 'loaded'
       } catch (cause) {
         if (request !== latestRequest) {
           return await adoptOrSupersede(workspaceId)
         }
-        if (projectFailureFrom(cause).kind === 'not_available') {
-          reset()
-          unavailableFor = workspaceId
-          return 'not_available'
-        }
-        reportError(cause, {
-          errorType: 'failure_loading_projects',
-          surface: 'workspace'
-        })
-        return 'failed'
+        return handleLoadFailure(cause, workspaceId, reportFailure)
+      } finally {
+        if (request === latestRequest) inFlightLoad = null
       }
     })()
+    inFlightLoad = promise
     latestLoad = { request, workspaceId, promise }
     return promise
+  }
+
+  function ensureLoaded(
+    options: { reportFailure?: boolean } = {}
+  ): Promise<ProjectsLoadResult> {
+    if (available.value && !hasPendingDeploymentSwitchProject()) {
+      return Promise.resolve('loaded')
+    }
+    return inFlightLoad ?? load(options)
   }
 
   async function settle(
@@ -204,9 +283,12 @@ export const useProjectsStore = defineStore('projects', () => {
     projectsInUse,
     quota,
     available,
+    revision,
     createEntry,
     selectedProject,
     load,
+    ensureLoaded,
+    consumeRestoredProject,
     select,
     create,
     update

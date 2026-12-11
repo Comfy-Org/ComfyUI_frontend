@@ -64,11 +64,13 @@ import {
   servedRunRefusal,
   withRefusalReason
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
 import {
   handledReleaseChange,
   loadedReleaseId
 } from '@/platform/workspace/loadedRelease'
+import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -583,6 +585,7 @@ export class QueueSubmission {
           }
           if (submission && !api.clientId) break
           const runSentAt = Date.now()
+          const runProjectId = currentProjectId()
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
@@ -683,7 +686,8 @@ export class QueueSubmission {
             }
             if (
               handledReleaseChange(error) ||
-              handledNotRunningDeployment(error, runSentAt)
+              handledNotRunningDeployment(error, runSentAt) ||
+              handledDeploymentNotPermitted(error, runProjectId)
             ) {
               queueResultOverride = false
               break
