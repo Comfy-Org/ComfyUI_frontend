@@ -49,10 +49,11 @@ The kinds are:
   the query; empty labels and inserts are skipped. `widget` is the widget being
   edited and `textAfter` is the text after the caret. The query is the text
   before the caret after the last of the optional `delimiters` characters
-  (default `,;` and newline), without leading whitespace. Core asks for suggestions once the query reaches
-  `minQueryLength` code points (default 2). Suggestions open on input; a
-  provider with `openOnClick: true` is also asked when the textarea is
-  clicked, and only such a provider may set `minQueryLength` to 0.
+  (default `,;` and newline), without leading whitespace. Core asks for
+  suggestions once the query reaches `minQueryLength` code points (default
+  2). Suggestions open on input; a provider with `openOnClick: true` is also
+  asked when the textarea is clicked, and only such a provider may set
+  `minQueryLength` to 0.
 - `hint` returns plain text from the current widget value through `text(value)`.
 - `text-action` supplies a button `label` and a synchronous
   `transform(value, { widget })` returning the replacement text. An action
