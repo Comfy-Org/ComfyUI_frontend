@@ -30,6 +30,11 @@ interface ProjectLink {
   readonly workflowId: string | undefined
 }
 
+interface InitialStashes {
+  readonly hadProjectStash: boolean
+  readonly workflowId: string | undefined
+}
+
 function readParam(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
@@ -88,10 +93,12 @@ function ownsWorkflowIdStash(
 
 function hasMatchingStashes(
   link: ProjectLink,
-  initialWorkflowIdStash: string | undefined
+  initialStashes: InitialStashes
 ): boolean {
   const stashedProject = readStashedProjectLink()
-  if (stashedProject !== null && !isSameLink(link, stashedProject)) {
+  if (stashedProject === null) {
+    if (initialStashes.hadProjectStash) return false
+  } else if (!isSameLink(link, stashedProject)) {
     return false
   }
   const stashedWorkflowId = getPreservedQueryParam(
@@ -99,12 +106,12 @@ function hasMatchingStashes(
     'workflowId'
   )
   if (stashedWorkflowId === undefined) return true
-  return ownsWorkflowIdStash(link, initialWorkflowIdStash, stashedWorkflowId)
+  return ownsWorkflowIdStash(link, initialStashes.workflowId, stashedWorkflowId)
 }
 
 function clearOwnedStashes(
   link: ProjectLink,
-  initialWorkflowIdStash: string | undefined,
+  initialStashes: InitialStashes,
   clearWorkflowId: boolean
 ) {
   const stashedProject = readStashedProjectLink()
@@ -118,7 +125,7 @@ function clearOwnedStashes(
   )
   if (
     stashedWorkflowId !== undefined &&
-    ownsWorkflowIdStash(link, initialWorkflowIdStash, stashedWorkflowId)
+    ownsWorkflowIdStash(link, initialStashes.workflowId, stashedWorkflowId)
   ) {
     clearPreservedQuery(WORKFLOW_ID_NAMESPACE)
   }
@@ -134,10 +141,10 @@ export function useProjectWorkflowUrlLoader() {
 
   async function clearOwnedLink(
     link: ProjectLink,
-    initialWorkflowIdStash: string | undefined,
+    initialStashes: InitialStashes,
     clearWorkflowId: boolean
   ) {
-    if (!hasMatchingStashes(link, initialWorkflowIdStash)) return
+    if (!hasMatchingStashes(link, initialStashes)) return
     const query = { ...router.currentRoute.value.query }
     const routeMatches =
       'project' in query &&
@@ -154,7 +161,7 @@ export function useProjectWorkflowUrlLoader() {
         })
       }
     }
-    clearOwnedStashes(link, initialWorkflowIdStash, clearWorkflowId)
+    clearOwnedStashes(link, initialStashes, clearWorkflowId)
   }
 
   function readLinkParams(): ProjectLink | null {
@@ -241,23 +248,23 @@ export function useProjectWorkflowUrlLoader() {
   async function openInNonDefaultProject(
     projectId: string,
     link: ProjectLink,
-    initialWorkflowIdStash: string | undefined,
+    initialStashes: InitialStashes,
     isDestinationSelected: () => boolean,
     isStillCurrent: () => boolean
   ): Promise<'handled' | 'superseded'> {
     if (!link.hasWorkflowId) {
-      await clearOwnedLink(link, initialWorkflowIdStash, true)
+      await clearOwnedLink(link, initialStashes, true)
       return 'handled'
     }
     if (!link.workflowId) {
-      await clearOwnedLink(link, initialWorkflowIdStash, true)
+      await clearOwnedLink(link, initialStashes, true)
       toast.error(t('toastMessages.linkedWorkflowNotOpened'))
       return 'handled'
     }
     const isCurrent = () => isDestinationSelected() && isStillCurrent()
     await openProjectWorkflow(projectId, link.workflowId, isCurrent)
     if (!isStillCurrent()) return 'superseded'
-    await clearOwnedLink(link, initialWorkflowIdStash, true)
+    await clearOwnedLink(link, initialStashes, true)
     return 'handled'
   }
 
@@ -267,22 +274,22 @@ export function useProjectWorkflowUrlLoader() {
     if (!isCloud) return 'not_handled'
     const link = readLinkParams()
     if (!link) return 'not_handled'
-    const initialWorkflowIdStash = getPreservedQueryParam(
-      WORKFLOW_ID_NAMESPACE,
-      'workflowId'
-    )
+    const initialStashes: InitialStashes = {
+      hadProjectStash: readStashedProjectLink() !== null,
+      workflowId: getPreservedQueryParam(WORKFLOW_ID_NAMESPACE, 'workflowId')
+    }
     const isStillCurrent = () =>
       isSameLink(link, readLinkParams()) &&
-      hasMatchingStashes(link, initialWorkflowIdStash)
+      hasMatchingStashes(link, initialStashes)
 
     const availability = await ensureProjectsAvailable()
     if (!isStillCurrent() || availability === 'superseded') return 'superseded'
     if (availability === 'not_available') {
-      await clearOwnedLink(link, initialWorkflowIdStash, false)
+      await clearOwnedLink(link, initialStashes, false)
       return 'not_handled'
     }
     if (availability === 'failed') {
-      await clearOwnedLink(link, initialWorkflowIdStash, true)
+      await clearOwnedLink(link, initialStashes, true)
       toast.error(t('projects.errors.unknown'))
       return 'handled'
     }
@@ -291,7 +298,7 @@ export function useProjectWorkflowUrlLoader() {
       ? projectsStore.projects.find(({ id }) => id === link.projectId)
       : undefined
     if (!destination) {
-      await clearOwnedLink(link, initialWorkflowIdStash, true)
+      await clearOwnedLink(link, initialStashes, true)
       toast.error(t('projects.errors.notFound'))
       return 'handled'
     }
@@ -308,20 +315,20 @@ export function useProjectWorkflowUrlLoader() {
     )
     if (!isStillCurrent()) return 'superseded'
     if (switchOutcome !== 'switched') {
-      await clearOwnedLink(link, initialWorkflowIdStash, true)
+      await clearOwnedLink(link, initialStashes, true)
       if (switchOutcome === 'failed') toast.error(t('projects.errors.unknown'))
       return 'handled'
     }
 
     if (destination.is_default) {
-      await clearOwnedLink(link, initialWorkflowIdStash, false)
+      await clearOwnedLink(link, initialStashes, false)
       return 'not_handled'
     }
 
     return openInNonDefaultProject(
       destination.id,
       link,
-      initialWorkflowIdStash,
+      initialStashes,
       isDestinationSelected,
       isStillCurrent
     )

@@ -10,12 +10,14 @@ import {
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import {
   capturePreservedQuery,
   clearPreservedQuery,
   getPreservedQueryParam
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
@@ -732,5 +734,68 @@ describe('useProjectWorkflowUrlLoader', () => {
         'workflowId'
       )
     ).toBe(SECOND_WORKFLOW_ID)
+  })
+
+  it('yields to a pending bare workflowId navigation with the same id when the tracker clears the PROJECT stash', async () => {
+    const trackedRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }]
+    })
+    installPreservedQueryTracker(trackedRouter, PRESERVED_QUERY_DEFINITIONS)
+    vi.mocked(useRouter).mockReturnValue(trackedRouter)
+
+    let finishDiscovery: (response: ListProjectsResponse) => void = () => {}
+    vi.mocked(projectsApi.list).mockReturnValueOnce(
+      new Promise<ListProjectsResponse>((resolve) => {
+        finishDiscovery = resolve
+      })
+    )
+    registerStudioWorkflow(STUDIO_WORKFLOW_ID)
+    mockSwitchToSelectsProject()
+
+    await trackedRouter.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+    const replaceSpy = vi.spyOn(trackedRouter, 'replace')
+
+    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    let releaseGuard: () => void = () => {}
+    const removeGuard = trackedRouter.beforeEach(() => {
+      removeGuard()
+      return new Promise<void>((resolve) => {
+        releaseGuard = resolve
+      })
+    })
+    const bareNavigation = trackedRouter.push({
+      query: { workflowId: STUDIO_WORKFLOW_ID }
+    })
+    await vi.waitFor(() => {
+      expect(
+        getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project')
+      ).toBeUndefined()
+    })
+
+    finishDiscovery(structuredClone(listProjectsByRole.owner))
+
+    await expect(pending).resolves.toBe('superseded')
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(replaceSpy).not.toHaveBeenCalled()
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBe(STUDIO_WORKFLOW_ID)
+
+    releaseGuard()
+    await bareNavigation
+
+    expect(trackedRouter.currentRoute.value.query).toEqual({
+      workflowId: STUDIO_WORKFLOW_ID
+    })
+    await expect(
+      useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+    ).resolves.toBe('not_handled')
   })
 })
