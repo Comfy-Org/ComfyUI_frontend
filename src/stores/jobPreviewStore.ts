@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
-import { computed, readonly, ref, watch } from 'vue'
+import { computed, onScopeDispose, readonly, ref, watch } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { currentQueueScope } from '@/platform/queue/services/queueScope'
 import type { JobId } from '@comfyorg/api-client/executionTypes'
 import {
   releaseSharedObjectUrl,
@@ -17,6 +18,11 @@ interface NodePromptPreview {
 export const useJobPreviewStore = defineStore('jobPreview', () => {
   const settingStore = useSettingStore()
   const nodePreviewsByPromptId = ref<Record<JobId, NodePromptPreview>>({})
+  const scopeByPromptId = new Map<JobId, string>()
+
+  function previewScope(promptId: JobId) {
+    return scopeByPromptId.get(promptId)
+  }
 
   const previewMethod = computed(() =>
     settingStore.get('Comfy.Execution.PreviewMethod')
@@ -37,6 +43,7 @@ export const useJobPreviewStore = defineStore('jobPreview', () => {
     nodeId?: string
   ) {
     if (!promptId || !isPreviewEnabled.value) return
+    scopeByPromptId.set(promptId, currentQueueScope())
     const current = nodePreviewsByPromptId.value[promptId]
     if (promptId in nodePreviewsByPromptId.value) {
       if (current.url === url) return
@@ -52,6 +59,7 @@ export const useJobPreviewStore = defineStore('jobPreview', () => {
   function clearPreview(promptId: JobId | undefined) {
     if (!promptId) return
     if (!(promptId in nodePreviewsByPromptId.value)) return
+    scopeByPromptId.delete(promptId)
     const current = nodePreviewsByPromptId.value[promptId]
     releaseSharedObjectUrl(current.url)
     const next = { ...nodePreviewsByPromptId.value }
@@ -64,17 +72,20 @@ export const useJobPreviewStore = defineStore('jobPreview', () => {
       releaseSharedObjectUrl(url)
     }
     nodePreviewsByPromptId.value = {}
+    scopeByPromptId.clear()
   }
 
   watch(isPreviewEnabled, (enabled) => {
     if (!enabled) clearAllPreviews()
   })
+  onScopeDispose(clearAllPreviews)
 
   return {
     nodePreviewsByPromptId: readonly(nodePreviewsByPromptId),
     previewsByPromptId,
     isPreviewEnabled,
     setPreviewUrl,
+    previewScope,
     clearPreview,
     clearAllPreviews
   }

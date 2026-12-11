@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { isEqual, sortBy } from 'es-toolkit'
-import { computed, ref, shallowRef, toValue } from 'vue'
+import { computed, ref, shallowRef, toValue, watch } from 'vue'
 import {
   awaitWithAbort,
   createTimeoutSignal
@@ -18,11 +18,36 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isAbortError } from '@/utils/typeGuardUtil'
+import { currentQueueScope } from '@/platform/queue/services/queueScope'
+
+function reconcileTaskItems(
+  current: TaskItemImpl[],
+  jobs: readonly JobListItem[]
+): TaskItemImpl[] {
+  const currentById = new Map(current.map((task) => [task.jobId, task]))
+  const next = jobs.map((job) => {
+    const task = currentById.get(job.id)
+    return task && isEqual(task.job, job) ? task : new TaskItemImpl(job)
+  })
+  return next.length === current.length &&
+    next.every((task, index) => task === current[index])
+    ? current
+    : next
+}
+
 export const useQueueStore = defineStore('queue', () => {
   const runningTasks = shallowRef<TaskItemImpl[]>([])
   const pendingTasks = shallowRef<TaskItemImpl[]>([])
   const heldTasks = shallowRef<TaskItemImpl[]>([])
   const historyTasks = shallowRef<TaskItemImpl[]>([])
+  const queueSnapshot = shallowRef<{
+    activeIds: ReadonlySet<string>
+    followedIds: ReadonlySet<string>
+    complete: boolean
+    scopeGeneration: number
+    /** Budget-held jobs from the read started with this snapshot, if it succeeds. */
+    heldIds: Promise<ReadonlySet<string> | undefined>
+  }>()
   const hasFetchedHistorySnapshot = ref(false)
   const maxHistoryItems = ref(64)
   const isLoading = ref(false)
@@ -65,6 +90,22 @@ export const useQueueStore = defineStore('queue', () => {
   let heldSnapshot: TaskItemImpl[] = []
   const heldRefresh = { inFlight: false, dirty: false }
   const hasSkippedHeldRefresh = () => heldRefresh.dirty
+  let scopeGeneration = 0
+  watch(
+    currentQueueScope,
+    () => {
+      scopeGeneration++
+      queueSnapshot.value = undefined
+      runningTasks.value = []
+      pendingTasks.value = []
+      historyTasks.value = []
+      heldSnapshot = []
+      heldTasks.value = []
+      hasFetchedHistorySnapshot.value = false
+      if (updateState.inFlight) updateState.dirty = true
+    },
+    { flush: 'sync' }
+  )
   function applyHeldSnapshot() {
     const listedElsewhere = new Set(
       [...runningTasks.value, ...pendingTasks.value, ...historyTasks.value].map(
@@ -80,41 +121,83 @@ export const useQueueStore = defineStore('queue', () => {
       console.error(label, error)
     }
   }
-  async function refreshHeldTasks() {
+  type HeldRead = Promise<ReadonlySet<string> | undefined>
+  // Callers coalesced into an in-flight read receive the follow-up read,
+  // which starts after their request and so reflects it.
+  let followUpHeldRead:
+    | { promise: HeldRead; resolve: (read: HeldRead) => void }
+    | undefined
+  function awaitFollowUpHeldRead(): HeldRead {
+    if (!followUpHeldRead) {
+      let resolve!: (read: HeldRead) => void
+      const promise: HeldRead = new Promise((done) => {
+        resolve = done
+      })
+      followUpHeldRead = { promise, resolve }
+    }
+    return followUpHeldRead.promise
+  }
+  async function refreshHeldTasks(): HeldRead {
     if (heldRefresh.inFlight) {
       heldRefresh.dirty = true
-      return
+      return awaitFollowUpHeldRead()
     }
     heldRefresh.inFlight = true
     heldRefresh.dirty = false
+    const generation = scopeGeneration
     try {
       const held = await api.getHeldJobs()
+      if (generation !== scopeGeneration) return undefined
       heldSnapshot = held.map((job) => new TaskItemImpl(job))
       applyHeldSnapshot()
+      return new Set(held.map((job) => job.id))
     } catch (error) {
-      logFetchFailure('Failed to fetch held jobs:', error)
+      if (generation === scopeGeneration) {
+        logFetchFailure('Failed to fetch held jobs:', error)
+      }
+      return undefined
     } finally {
       heldRefresh.inFlight = false
-      if (hasSkippedHeldRefresh()) void refreshHeldTasks()
+      if (hasSkippedHeldRefresh()) {
+        const followUp = followUpHeldRead
+        followUpHeldRead = undefined
+        const read = refreshHeldTasks()
+        followUp?.resolve(read)
+      }
     }
   }
   async function fetchQueueAndHistory() {
     updateState.inFlight = true
     updateState.dirty = false
     isLoading.value = true
+    const executionStore = useExecutionStore()
+    const generation = scopeGeneration
+    const scope = currentQueueScope()
+    const followedIds = executionStore.followedJobIdsForScope(scope)
     try {
       const includeHeld = flags.workspaceBudgetsHardCapsEnabled
-      if (includeHeld) void refreshHeldTasks()
+      const heldIds = includeHeld
+        ? refreshHeldTasks()
+        : Promise.resolve(undefined)
       const [queueResult, historyResult] = await Promise.allSettled([
-        api.getQueue({ throwOnError: true }),
+        api.getQueue({ throwOnError: true, includeCompleteness: true }),
         api.getHistory(maxHistoryItems.value, { throwOnError: true })
       ])
+
+      if (generation !== scopeGeneration) return
+
       if (queueResult.status === 'fulfilled') {
         const queue = queueResult.value
-        runningTasks.value = queue.Running.map((job) => new TaskItemImpl(job))
-        pendingTasks.value = queue.Pending.map((job) => new TaskItemImpl(job))
+        runningTasks.value = reconcileTaskItems(
+          runningTasks.value,
+          queue.Running
+        )
+        pendingTasks.value = reconcileTaskItems(
+          pendingTasks.value,
+          queue.Pending
+        )
+
         const appearedTasks = [...pendingTasks.value, ...runningTasks.value]
-        const executionStore = useExecutionStore()
         appearedTasks.forEach((task) => {
           const jobIdString = task.jobId
           const workflowId = task.workflowId
@@ -127,53 +210,35 @@ export const useQueueStore = defineStore('queue', () => {
           ...queue.Pending.map((j) => j.id)
         ])
         executionStore.recordJobIdsAtLoad(activeJobIds)
-        executionStore.reconcileInitializingJobs(
-          new Set(sortBy(queue.Pending, ['create_time']).map((j) => j.id))
-        )
-        useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
+        if (queue.complete === true) {
+          executionStore.pruneInactiveJobWorkflowIds(activeJobIds, scope)
+        }
+        if (queue.complete !== false) {
+          executionStore.reconcileInitializingJobs(
+            new Set(sortBy(queue.Pending, ['create_time']).map((j) => j.id))
+          )
+          useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
+        }
+        queueSnapshot.value = {
+          activeIds: activeJobIds,
+          followedIds,
+          complete: queue.complete === true,
+          scopeGeneration: generation,
+          heldIds
+        }
       } else {
         logFetchFailure('Failed to fetch queue:', queueResult.reason)
       }
+
       if (historyResult.status === 'fulfilled') {
-        const history = historyResult.value
-        const currentHistory = toValue(historyTasks)
-        const sortedHistory = [...history]
+        const sortedHistory = [...historyResult.value]
           .sort((a, b) => b.create_time - a.create_time)
           .slice(0, toValue(maxHistoryItems))
-        const existingByJobId = new Map(
-          currentHistory.map((impl) => [impl.jobId, impl])
+
+        historyTasks.value = reconcileTaskItems(
+          historyTasks.value,
+          sortedHistory
         )
-        const hasHistoryJobChanged = (
-          existing: TaskItemImpl,
-          job: JobListItem
-        ): boolean => {
-          if (existing.outputsCount !== (job.outputs_count ?? undefined)) {
-            return true
-          }
-          if (
-            existing.previewableOutputsCount !==
-            (job.previewable_outputs_count ?? undefined)
-          ) {
-            return true
-          }
-          if (existing.job.can_cancel !== job.can_cancel) return true
-          if (existing.job.can_delete !== job.can_delete) return true
-          return !isEqual(existing.job.deployment, job.deployment)
-        }
-        const nextHistoryTasks = sortedHistory.map((job) => {
-          const existing = existingByJobId.get(job.id)
-          if (!existing) return new TaskItemImpl(job)
-          if (hasHistoryJobChanged(existing, job)) return new TaskItemImpl(job)
-          return existing
-        })
-        const isHistoryUnchanged =
-          nextHistoryTasks.length === currentHistory.length &&
-          nextHistoryTasks.every(
-            (task, index) => task === currentHistory[index]
-          )
-        if (!isHistoryUnchanged) {
-          historyTasks.value = nextHistoryTasks
-        }
         hasFetchedHistorySnapshot.value = true
       } else {
         logFetchFailure('Failed to fetch history:', historyResult.reason)
@@ -252,6 +317,7 @@ export const useQueueStore = defineStore('queue', () => {
     pendingTasks,
     heldTasks,
     historyTasks,
+    queueSnapshot,
     hasFetchedHistorySnapshot,
     maxHistoryItems,
     isLoading,
