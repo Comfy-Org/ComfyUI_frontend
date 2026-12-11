@@ -134,7 +134,7 @@
             )
           "
           :style="{ '--widget-select-open-width': `${openWidth}px` }"
-          @keydown.capture="handlePopupKeydown"
+          @keydown.capture="replayComboboxNavigation"
           @keydown.escape.stop="handleOpenChange(false)"
           @focus-outside="handleFocusOutside"
         >
@@ -461,15 +461,6 @@ async function handleOptionSelect(event: Event, option: ComboItem) {
   if (option.kind === 'value') return
   event.preventDefault()
   await browseDirectory(option.directory)
-}
-
-function handlePopupKeydown(event: KeyboardEvent) {
-  const movesSearchCaret =
-    (event.key === 'Home' || event.key === 'End') &&
-    event.target instanceof HTMLInputElement &&
-    searchQuery.value !== ''
-  if (movesSearchCaret) event.stopPropagation()
-  else replayComboboxNavigation(event)
 }
 
 function browseToParentDirectory(event: KeyboardEvent) {
