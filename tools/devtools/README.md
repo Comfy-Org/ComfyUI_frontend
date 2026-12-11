@@ -47,9 +47,9 @@ The kinds are:
   `suggest(query, { widget, textAfter })`. A suggestion is a string, or a
   `{ label, insert }` pair that shows `label` and inserts `insert` in place of
   the query; empty labels and inserts are skipped. `widget` is the widget being
-  edited and `textAfter` is the text after the caret. The query is the text before the caret after the last of the optional
-  `delimiters` characters (default `,;` and newline), without leading
-  whitespace. Core asks for suggestions once the query reaches
+  edited and `textAfter` is the text after the caret. The query is the text
+  before the caret after the last of the optional `delimiters` characters
+  (default `,;` and newline), without leading whitespace. Core asks for suggestions once the query reaches
   `minQueryLength` code points (default 2). Suggestions open on input; a
   provider with `openOnClick: true` is also asked when the textarea is
   clicked, and only such a provider may set `minQueryLength` to 0.

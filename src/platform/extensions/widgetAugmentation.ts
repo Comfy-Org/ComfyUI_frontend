@@ -59,8 +59,8 @@ export type WidgetAugmentation = {
        */
       delimiters?: string
       /**
-       * Positive integer: the code points a query needs before `suggest` is
-       * asked; defaults to 2. May be 0 only with `openOnClick`.
+       * Non-negative integer: the code points a query needs before `suggest`
+       * is asked; defaults to 2. May be 0 only with `openOnClick`.
        */
       minQueryLength?: number
       /** Also asks `suggest` when the textarea is clicked; defaults to false. */

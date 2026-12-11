@@ -46,7 +46,7 @@ not selection or browser undo history. Refusing an edit leaves the value intact.
 [autocomplete integration](https://github.com/pythongosssss/ComfyUI-Custom-Scripts/blob/609f3afaa74b2f88ef9ce8d939626065e3247469/web/js/autocompleter.js)
 replaces the string-widget factory and attaches an autocomplete engine to each
 eligible textarea. Already-loaded words could supply completion providers whose
-predicate targets select eligible prompt widgets. Labelled suggestions carry its
+predicate targets select eligible prompt widgets. Labeled suggestions carry its
 aliases and escaped insertions, and providers keep its delimiters and
 one-character queries. This migrates cached lookup and insertion text, not its
 global widget discovery or rich dropdown.
@@ -112,9 +112,10 @@ augment their own nodes. A predicate lets one registration cover a family of
 widgets, such as every VHS path input, without listing each node. Path and
 text-completion providers and text actions also receive the widget they serve,
 so one provider can apply each widget's file filter or word list, and an action
-can find its node later while that workflow is still the active one. Core already decides which
-kinds a host renders: prompt help on multiline textareas and path completion on
-single-line fields, so a predicate only picks widgets within that host.
+can find its node later while that workflow is still the active one. Core
+already decides which kinds a host renders: prompt help on multiline textareas
+and path completion on single-line fields, so a predicate only picks widgets
+within that host.
 
 Core evaluates predicates when a host mounts or the registered extensions
 change. When a predicate throws, core treats it as matching no widget and
