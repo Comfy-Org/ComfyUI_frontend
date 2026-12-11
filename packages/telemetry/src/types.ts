@@ -832,7 +832,7 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN
       readonly properties: {
         readonly source: 'cloud_button' | 'errors_panel'
-        /** One id per cloud button dialog. The same id is on its check, its close and its first Deploy on Platform click. */
+        /** One id per cloud button dialog. The same id is on its `check_started`, its close and its first Deploy on Platform click; `check_failed` does not carry it. */
         readonly correlation_id?: string
       } & (
         | { readonly state: 'consent' }

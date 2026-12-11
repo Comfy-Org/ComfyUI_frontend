@@ -94,7 +94,7 @@ function startCheck(trigger: 'button' | 'remembered', dontAskAgain = false) {
 onMounted(() => {
   if (!startsWithoutAsking) return
   startCheck('remembered')
-  if (!checkRequested.value) trackConsentShown()
+  if (state.value.kind === 'checking') trackConsentShown()
 })
 
 const { state: check } = storeToRefs(useCloudWorkflowCheckStore())

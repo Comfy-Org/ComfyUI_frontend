@@ -1,6 +1,7 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { RunOnCloudTelemetryEvent } from '@comfyorg/telemetry/types'
 import { render, screen } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick } from 'vue'
@@ -413,6 +414,28 @@ describe('Run on Cloud dialog', () => {
           }
         }
       ])
+    })
+
+    it('reports no question when a remembered check is refused for an upload', () => {
+      vi.mocked(skipsCloudCheckQuestion).mockReturnValue(true)
+      const models = [{ name: 'model.safetensors', folder: 'loras' }]
+      useLocalModelUploadStore().upload = fromAny({
+        phase: 'uploading',
+        models
+      })
+      render(RunOnCloudDialog, {
+        props: { requestCheck: () => false },
+        global: {
+          plugins: [testI18n],
+          stubs: { RunOnCloudCard: ConsentCard, MissingModelsCard: true }
+        }
+      })
+
+      expect(
+        events().map(({ properties }) =>
+          'state' in properties ? properties.state : undefined
+        )
+      ).toEqual(['missing_models'])
     })
 
     it('reports the question, the check and the close with one id', async () => {
