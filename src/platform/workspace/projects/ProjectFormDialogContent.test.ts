@@ -362,6 +362,18 @@ describe('ProjectFormDialogContent create', () => {
     expect(chipRemoveButtons()).toHaveLength(0)
   })
 
+  it('names the chip remove button in a tooltip', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
+
+    await user.hover(chipRemoveButtons()[0])
+
+    expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+      'projects.members.remove'
+    )
+  })
+
   it('invites every checked member as Editor at once', async () => {
     const { user } = renderForm()
     await user.click(memberSearch())
