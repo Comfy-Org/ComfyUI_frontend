@@ -98,7 +98,7 @@ export function usePaymentRecoveryDialog() {
   }
 
   /**
-   * Reports `surface` once per appearance once capabilities resolve; a capability reload is not a new appearance.
+   * Reports `surface` once per appearance and workspace once capabilities resolve; a capability reload is not a new appearance.
    * Pass `open` when the surface can close while capabilities reload, so that closing it starts a new appearance.
    */
   function reportShownWhile(
@@ -106,22 +106,27 @@ export function usePaymentRecoveryDialog() {
     shown: MaybeRefOrGetter<boolean>,
     open: MaybeRefOrGetter<boolean> = true
   ) {
-    let appearanceReported = false
+    let reportedWorkspaceId: string | null | undefined
     watch(
       () =>
-        [toValue(shown), toValue(open), hasResolvedCapabilities.value] as const,
-      ([visible, present, resolved]) => {
+        [
+          toValue(shown),
+          toValue(open),
+          hasResolvedCapabilities.value,
+          workspaceIdentity.activeWorkspaceId
+        ] as const,
+      ([visible, present, resolved, workspaceId]) => {
         if (!present) {
-          appearanceReported = false
+          reportedWorkspaceId = undefined
           return
         }
         if (!resolved) return
         if (!visible) {
-          appearanceReported = false
+          reportedWorkspaceId = undefined
           return
         }
-        if (appearanceReported) return
-        appearanceReported = true
+        if (reportedWorkspaceId === workspaceId) return
+        reportedWorkspaceId = workspaceId
         reportShown(surface)
       },
       { immediate: true }

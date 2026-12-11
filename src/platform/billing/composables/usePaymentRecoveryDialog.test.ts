@@ -375,6 +375,23 @@ describe('usePaymentRecoveryDialog', () => {
     expect(reported).toHaveBeenCalledTimes(2)
   })
 
+  it('counts a surface that stays shown across a workspace switch once per workspace', async () => {
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('billing_tab_banner', true)
+    )
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+    await nextTick()
+    scope.stop()
+
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+    expect(reported).toHaveBeenCalledTimes(2)
+    expect(reported).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspace_id: 'ws-other' })
+    )
+  })
+
   it('reports an exposure at once while status is pending, with the invoice unknown', async () => {
     const status = ref<SubscriptionInfo | null>(null)
     useBillingContext().subscription = computed(() => status.value)
