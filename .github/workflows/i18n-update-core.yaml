@@ -12,6 +12,9 @@ concurrency:
   group: i18n-update-core-${{ github.head_ref || github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   update-locales:
     # Branch detection: Only run for manual dispatch or version-bump-* branches from main repo

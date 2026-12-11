@@ -18,6 +18,8 @@ on:
 concurrency:
   group: enforce-latest-release
 
+permissions: {}
+
 jobs:
   enforce-latest:
     runs-on: ubuntu-latest

@@ -8,6 +8,9 @@ on:
         required: true
         type: number
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest

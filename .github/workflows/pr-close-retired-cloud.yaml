@@ -5,15 +5,16 @@ on:
     types: [opened, reopened, edited]
     branches: ['cloud/**']
 
-permissions:
-  pull-requests: write
-
 concurrency:
   group: close-retired-cloud-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   close:
+    permissions:
+      pull-requests: write
     if: github.repository == 'Comfy-Org/ComfyUI_frontend'
     runs-on: ubuntu-latest
     steps:

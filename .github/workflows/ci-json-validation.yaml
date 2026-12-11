@@ -9,6 +9,9 @@ on:
     paths:
       - '**/*.json'
 
+permissions:
+  contents: read
+
 jobs:
   json-lint:
     runs-on: ubuntu-latest

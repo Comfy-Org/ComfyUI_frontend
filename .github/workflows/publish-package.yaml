@@ -49,6 +49,8 @@ concurrency:
   cancel-in-progress: false
   queue: max
 
+permissions: {}
+
 jobs:
   publish_package:
     name: Publish @comfyorg/${{ inputs.package }}

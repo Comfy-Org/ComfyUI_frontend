@@ -34,6 +34,8 @@ concurrency:
   cancel-in-progress: false
   queue: max
 
+permissions: {}
+
 jobs:
   publish_design_system:
     name: Publish @comfyorg/design-system

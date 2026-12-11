@@ -9,6 +9,9 @@ on:
         type: string
         default: 'manual'
 
+permissions:
+  contents: read
+
 jobs:
   update-locales:
     runs-on: ubuntu-latest

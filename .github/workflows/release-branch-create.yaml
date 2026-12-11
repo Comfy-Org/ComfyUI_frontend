@@ -7,6 +7,8 @@ on:
     paths:
       - 'package.json'
 
+permissions: {}
+
 jobs:
   create-release-branch:
     runs-on: ubuntu-latest

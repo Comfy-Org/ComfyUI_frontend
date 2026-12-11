@@ -17,6 +17,9 @@ on:
         type: string
         default: 'Comfy-Org'
 
+permissions:
+  contents: read
+
 jobs:
   update-locales:
     runs-on: ubuntu-latest

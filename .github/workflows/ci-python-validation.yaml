@@ -10,6 +10,9 @@ on:
     paths:
       - 'tools/devtools/**'
 
+permissions:
+  contents: read
+
 jobs:
   syntax:
     runs-on: ubuntu-latest

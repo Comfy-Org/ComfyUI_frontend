@@ -9,18 +9,19 @@ on:
     branches-ignore:
       - main
 
-permissions:
-  contents: read
-  pull-requests: write
-  issues: write
-  actions: read
-
 concurrency:
   group: pr-report-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   comment:
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: read
     runs-on: ubuntu-latest
     if: >
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&

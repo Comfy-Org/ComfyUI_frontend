@@ -8,10 +8,6 @@ files:
   - pattern: .github/actions/**/*.yaml
   - pattern: .github/actions/**/*.yml
 
-# Every action, actions/* included, is pinned by full commit SHA.
-# The one entry below covers the single tag ref left in
-# ci-tests-storybook-forks.yaml, which FRONT-5208 rewrites; delete it once
-# that file is pinned.
 ignore_actions:
   - name: actions/checkout
     ref: '^v7$'

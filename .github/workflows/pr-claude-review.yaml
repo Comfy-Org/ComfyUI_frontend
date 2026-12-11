@@ -1,13 +1,6 @@
 # Description: AI-powered code review triggered by adding the 'claude-review' label to a PR
 name: 'PR: Claude Review'
 
-permissions:
-  contents: read
-  pull-requests: write
-  issues: write
-  id-token: write
-  statuses: write
-
 on:
   pull_request:
     types: [labeled]
@@ -16,8 +9,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   claude-review:
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+      statuses: write
     runs-on: ubuntu-latest
     if: github.event.label.name == 'claude-review'
     timeout-minutes: 30

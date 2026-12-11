@@ -10,6 +10,8 @@ on:
         required: true
         default: 'main'
 
+permissions: {}
+
 jobs:
   update-manager-types:
     runs-on: ubuntu-latest

@@ -4,6 +4,8 @@ name: 'Api: Update Electron API Types'
 on:
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   update-electron-types:
     runs-on: ubuntu-latest

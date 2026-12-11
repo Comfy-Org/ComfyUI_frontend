@@ -26,10 +26,6 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  issues: write
-
 env:
   STALENESS_BOUND_DAYS: 14
   PACKAGE_NAME: '@comfyorg/comfy-multi-player'
@@ -37,8 +33,13 @@ env:
   ISSUE_LABEL: dependencies
   ISSUE_TITLE: 'comfy-multi-player pin is past the 14-day staleness bound'
 
+permissions: {}
+
 jobs:
   pin-currency:
+    permissions:
+      contents: read
+      issues: write
     if: github.repository == 'Comfy-Org/ComfyUI_frontend'
     runs-on: ubuntu-latest
     timeout-minutes: 10

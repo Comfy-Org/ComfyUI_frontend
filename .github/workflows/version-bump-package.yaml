@@ -20,6 +20,8 @@ on:
         default: ''
         type: string
 
+permissions: {}
+
 jobs:
   bump-version-package:
     runs-on: ubuntu-latest

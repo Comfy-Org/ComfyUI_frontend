@@ -5,16 +5,17 @@ on:
     types: [opened, reopened, edited]
     branches: ['core/**']
 
-permissions:
-  contents: read
-  pull-requests: write
-
 concurrency:
   group: close-retired-core-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   close:
+    permissions:
+      contents: read
+      pull-requests: write
     if: github.repository == 'Comfy-Org/ComfyUI_frontend'
     runs-on: ubuntu-latest
     timeout-minutes: 10

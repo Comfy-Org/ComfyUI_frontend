@@ -45,6 +45,8 @@ on:
         description: Comma-separated E2E jobs that left no snapshot updates to commit
         value: ${{ jobs.harvest.outputs.missing }}
 
+permissions: {}
+
 jobs:
   setup:
     runs-on: ubuntu-latest

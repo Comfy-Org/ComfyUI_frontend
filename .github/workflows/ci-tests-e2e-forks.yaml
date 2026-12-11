@@ -10,6 +10,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   deploy-and-comment-forked-pr:
     runs-on: ubuntu-latest

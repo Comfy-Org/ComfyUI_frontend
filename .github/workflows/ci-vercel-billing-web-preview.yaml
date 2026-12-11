@@ -19,14 +19,13 @@ on:
   workflow_dispatch:
 
 env:
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_BILLING_WEB_ORG_ID }}
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_PROJECT_ID }}
-  VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
   VERCEL_SCOPE: comfyui
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions: {}
 
 jobs:
   preflight:
@@ -37,8 +36,12 @@ jobs:
     steps:
       - name: Check whether Vercel credentials are configured
         id: check
+        env:
+          HAS_ORG_ID: ${{ secrets.VERCEL_BILLING_WEB_ORG_ID != '' }}
+          HAS_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_PROJECT_ID != '' }}
+          HAS_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN != '' }}
         run: |
-          if [[ -n "$VERCEL_ORG_ID" && -n "$VERCEL_PROJECT_ID" && -n "$VERCEL_TOKEN" ]]; then
+          if [[ "$HAS_ORG_ID" == 'true' && "$HAS_PROJECT_ID" == 'true' && "$HAS_TOKEN" == 'true' ]]; then
             echo 'configured=true' >> "$GITHUB_OUTPUT"
           else
             echo 'configured=false' >> "$GITHUB_OUTPUT"
@@ -57,6 +60,8 @@ jobs:
       contents: read
       pull-requests: write
     env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_BILLING_WEB_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_PROJECT_ID }}
       ALIAS_HOST: comfy-billing-web-preview-pr-${{ github.event.pull_request.number }}.vercel.app
     steps:
       - name: Checkout repository
@@ -74,14 +79,19 @@ jobs:
         run: npm install --global vercel@69.0.0
 
       - name: Pull Vercel environment information
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
         run: vercel pull --yes --environment=preview
 
       - name: Build project artifacts
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
         run: NODE_ENV=production VERCEL_ENV=preview vercel build
 
       - name: Deploy project artifacts to Vercel
         id: deploy
         env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
           GIT_COMMIT_REF: ${{ github.event.pull_request.head.ref }}
           GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
           GIT_PR_ID: ${{ github.event.pull_request.number }}
@@ -98,6 +108,7 @@ jobs:
         id: alias-set
         continue-on-error: true
         env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
           DEPLOY_URL: ${{ steps.deploy.outputs.url }}
         run: |
           vercel alias set "$DEPLOY_URL" "$ALIAS_HOST" --scope="$VERCEL_SCOPE"

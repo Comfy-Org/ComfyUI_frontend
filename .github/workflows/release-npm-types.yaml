@@ -22,6 +22,8 @@ concurrency:
   cancel-in-progress: false
   queue: max
 
+permissions: {}
+
 jobs:
   publish_types_manual:
     name: Publish @comfyorg/comfyui-frontend-types

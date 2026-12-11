@@ -53,6 +53,8 @@ on:
       PR_GH_TOKEN:
         required: true
 
+permissions: {}
+
 jobs:
   commit:
     if: inputs.ready

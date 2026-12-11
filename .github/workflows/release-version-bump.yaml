@@ -32,6 +32,8 @@ concurrency:
   group: release-version-bump-${{ github.event.inputs.branch || 'main' }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   bump-version:
     if: github.repository == 'Comfy-Org/ComfyUI_frontend'

@@ -7,8 +7,12 @@ on:
     paths:
       - 'packages/design-system/package.json'
 
+permissions: {}
+
 jobs:
   resolve:
+    permissions:
+      contents: read
     name: Resolve Version and Dist Tag
     runs-on: ubuntu-latest
     if: >

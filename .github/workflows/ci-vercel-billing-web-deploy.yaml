@@ -30,9 +30,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 env:
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_BILLING_WEB_ORG_ID }}
-  VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
   VERCEL_SCOPE: comfyui
+
+permissions: {}
 
 jobs:
   preflight:
@@ -45,16 +45,18 @@ jobs:
       - name: Check whether Vercel credentials are configured
         id: check
         env:
-          VERCEL_BILLING_WEB_TEST_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_TEST_PROJECT_ID }}
-          VERCEL_BILLING_WEB_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_PROJECT_ID }}
+          HAS_ORG_ID: ${{ secrets.VERCEL_BILLING_WEB_ORG_ID != '' }}
+          HAS_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN != '' }}
+          HAS_TEST_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_TEST_PROJECT_ID != '' }}
+          HAS_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_PROJECT_ID != '' }}
         run: |
-          if [[ -n "$VERCEL_ORG_ID" && -n "$VERCEL_TOKEN" && -n "$VERCEL_BILLING_WEB_TEST_PROJECT_ID" ]]; then
+          if [[ "$HAS_ORG_ID" == 'true' && "$HAS_TOKEN" == 'true' && "$HAS_TEST_PROJECT_ID" == 'true' ]]; then
             echo 'test-configured=true' >> "$GITHUB_OUTPUT"
           else
             echo 'test-configured=false' >> "$GITHUB_OUTPUT"
             echo "::notice title=Billing Web test deploy skipped::Set VERCEL_BILLING_WEB_ORG_ID, VERCEL_BILLING_WEB_TEST_PROJECT_ID and VERCEL_BILLING_WEB_TOKEN to enable deploys. See apps/billing-web/README.md."
           fi
-          if [[ -n "$VERCEL_ORG_ID" && -n "$VERCEL_TOKEN" && -n "$VERCEL_BILLING_WEB_PROJECT_ID" ]]; then
+          if [[ "$HAS_ORG_ID" == 'true' && "$HAS_TOKEN" == 'true' && "$HAS_PROJECT_ID" == 'true' ]]; then
             echo 'main-configured=true' >> "$GITHUB_OUTPUT"
           else
             echo 'main-configured=false' >> "$GITHUB_OUTPUT"
@@ -70,6 +72,7 @@ jobs:
     permissions:
       contents: read
     env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_BILLING_WEB_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_TEST_PROJECT_ID }}
     steps:
       - name: Checkout repository
@@ -87,13 +90,19 @@ jobs:
         run: npm install --global vercel@69.0.0
 
       - name: Pull Vercel environment information
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
         run: vercel pull --yes --environment=production
 
       - name: Build project artifacts
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
         run: NODE_ENV=production VERCEL_ENV=production vercel build --prod
 
       - name: Deploy project artifacts to Vercel
         id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
         run: |
           URL=$(vercel deploy --prebuilt --prod --archive=tgz)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
@@ -117,6 +126,7 @@ jobs:
     permissions:
       contents: read
     env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_BILLING_WEB_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BILLING_WEB_PROJECT_ID }}
     steps:
       - name: Checkout repository
@@ -134,9 +144,13 @@ jobs:
         run: npm install --global vercel@69.0.0
 
       - name: Pull Vercel environment information
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
         run: vercel pull --yes --environment=${{ inputs.environment }}
 
       - name: Build project artifacts
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
         run: |
           if [[ "${{ inputs.environment }}" == "production" ]]; then
             NODE_ENV=production VERCEL_ENV=production vercel build --prod
@@ -146,6 +160,8 @@ jobs:
 
       - name: Deploy project artifacts to Vercel
         id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BILLING_WEB_TOKEN }}
         run: |
           if [[ "${{ inputs.environment }}" == "production" ]]; then
             URL=$(vercel deploy --prebuilt --prod --archive=tgz)

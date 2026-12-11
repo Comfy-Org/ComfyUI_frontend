@@ -10,10 +10,6 @@ on:
       PR_GH_TOKEN:
         required: false
 
-permissions:
-  contents: write
-  pull-requests: write
-
 env:
   LINT_CACHE_PATHS: |
     .eslintcache
@@ -22,8 +18,14 @@ env:
     node_modules/.cache/tsbuildinfo
     packages/*/node_modules/.cache/tsbuildinfo
 
+permissions:
+  contents: read
+
 jobs:
   lint:
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR
