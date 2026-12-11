@@ -14,10 +14,9 @@
           :class="
             cn(
               'flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-2xs/none font-semibold tabular-nums',
-              severity === 'error' && 'bg-destructive/90 text-white',
-              (severity === 'missing' || severity === 'warning') &&
-                'bg-warning text-warning-foreground',
-              severity === 'notice' && 'bg-secondary text-foreground'
+              tone === 'destructive' && 'bg-destructive/90 text-white',
+              tone === 'warning' && 'bg-warning text-warning-foreground',
+              tone === 'secondary' && 'bg-secondary text-foreground'
             )
           "
         >
@@ -59,12 +58,13 @@
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
 import type { ErrorGroupSeverity } from '@/platform/workflowErrors/panel/types'
+import { getErrorSeverityTone } from '@/utils/errorSeverityTone'
 
 const {
   title,
@@ -77,6 +77,8 @@ const {
   severity: ErrorGroupSeverity | 'notice'
   class?: string
 }>()
+
+const tone = computed(() => getErrorSeverityTone(severity))
 
 const collapse = defineModel<boolean>('collapse', { default: false })
 
