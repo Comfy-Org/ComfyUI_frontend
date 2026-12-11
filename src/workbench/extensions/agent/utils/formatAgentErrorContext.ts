@@ -1,3 +1,4 @@
+import { sanitizeDiagnosticText } from '@/platform/telemetry/redact'
 import type {
   AgentErrorCategory,
   AgentErrorContext,
@@ -84,7 +85,7 @@ function formatProblem(
   const heading = `${index + 1}. [${CATEGORY_LABELS[problem.category]}]${
     reference ? ` ${reference}` : ''
   }`
-  const message = singleLine(problem.message)
+  const message = singleLine(sanitizeDiagnosticText(problem.message))
   const ref = formatProblemRef(problem)
   if (reportAttached && problem.category === 'execution_failure') {
     return `${heading}: ${message}${ref ? ` ${ref.trimStart()}` : ''}`
@@ -92,10 +93,9 @@ function formatProblem(
   const lines = [heading, `   ${message}`]
   if (ref) lines.push(ref)
   if (problem.details?.trim()) {
-    const details = dataText(truncateDetails(problem.details)).replaceAll(
-      '\n',
-      '\n   '
-    )
+    const details = dataText(
+      truncateDetails(sanitizeDiagnosticText(problem.details))
+    ).replaceAll('\n', '\n   ')
     lines.push(`   Details: ${details}`)
   }
   return lines.join('\n')

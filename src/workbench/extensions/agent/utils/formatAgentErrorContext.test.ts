@@ -34,6 +34,51 @@ function manyProblems(n: number) {
   }))
 }
 
+describe('formatAgentErrorContext redaction', () => {
+  it.for([{ reportAttached: false }, { reportAttached: true }])(
+    'redacts secrets, URLs and local paths from messages and details (%o)',
+    (options) => {
+      const ctx = context({
+        problems: [
+          {
+            category: 'validation',
+            message: 'Request failed: api_key=sk-live-123456',
+            details:
+              'File "/home/robin/ComfyUI/nodes.py"\nGET https://host.test/v1?sig=abc123'
+          }
+        ]
+      })
+
+      const block = formatAgentErrorContext(ctx, '', options)
+
+      expect(block).toContain('Request failed: api_key=')
+      expect(block).not.toContain('sk-live-123456')
+      expect(block).not.toContain('/home/robin')
+      expect(block).not.toContain('abc123')
+    }
+  )
+
+  it('redacts a secret that straddles the details cap', () => {
+    const ctx = context({
+      problems: [
+        {
+          category: 'validation',
+          message: 'Request failed',
+          details: `${'x '.repeat(740)}Bearer abcdefghijklmnopqrstuvwxyz`
+        }
+      ]
+    })
+
+    expect(formatAgentErrorContext(ctx)).not.toContain('abcdefgh')
+  })
+
+  it('leaves the text the user typed unchanged', () => {
+    const typed = 'why does /home/robin/model.bin fail?'
+
+    expect(formatAgentErrorContext(context(), typed)).toContain(typed)
+  })
+})
+
 describe('formatAgentErrorContext with the report attached as a file', () => {
   it('lists more than 40 short problems', () => {
     const ctx = context({ count: 45, problems: manyProblems(45) })
