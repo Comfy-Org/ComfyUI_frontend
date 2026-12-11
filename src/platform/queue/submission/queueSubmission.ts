@@ -79,6 +79,7 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
+import { dropUnpickedBranches } from '@/utils/executionUtil'
 import {
   collectAllNodes,
   forEachNode,
@@ -514,6 +515,7 @@ export class QueueSubmission {
             stoppedOnWorkflowChange = true
             break
           }
+          dropUnpickedBranches(p.output)
           let workflowContext: WorkflowExecutionContext | undefined
           if (executionContext) {
             workflowContext = toWorkflowExecutionContext(executionContext, {

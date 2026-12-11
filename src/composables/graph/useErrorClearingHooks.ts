@@ -25,7 +25,8 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import {
   scanNodeModelCandidates,
-  verifyAssetSupportedCandidates
+  verifyAssetSupportedCandidates,
+  withoutUnpickedBranches
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
@@ -40,6 +41,8 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -53,6 +56,8 @@ import {
   isExecutionPathActive,
   isMissingCandidateActive
 } from '@/utils/graphTraversalUtil'
+import { findBranchPrunedNodes } from '@/utils/executionUtil'
+import type { BranchPrunedNodes } from '@/utils/executionUtil'
 import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 
 const hookedNodes = new WeakSet<LGraphNode>()
@@ -135,6 +140,21 @@ function installNodeHooks(node: LGraphNode): void {
   )
 }
 
+function branchPrunedKey(rootGraph: LGraph): string {
+  return [...findBranchPrunedNodes(rootGraph).executionIds].sort().join()
+}
+
+function rescanMissingModels(): void {
+  useApp()
+    .refreshMissingModels({ silent: true, reloadDefs: false })
+    .catch((error: unknown) => {
+      reportError(error, {
+        surface: 'assets',
+        errorType: 'missing_model_rescan_failed'
+      })
+    })
+}
+
 function restoreNodeHooks(node: LGraphNode): void {
   const originals = originalCallbacks.get(node)
   if (!originals) return
@@ -178,22 +198,27 @@ function isNodeInactive(mode: number): boolean {
   return mode === LGraphEventMode.NEVER || mode === LGraphEventMode.BYPASS
 }
 
+type PrunedFor = (rootGraph: LGraph) => BranchPrunedNodes
+
 function scanNodeErrorTargets(
   node: LGraphNode,
-  scanNode: (node: LGraphNode) => void
+  scanNode: (node: LGraphNode, prunedFor: PrunedFor) => void
 ): void {
   if (!useApp().rootGraphOrUndefined) return
+  let pruned: BranchPrunedNodes | undefined
+  const prunedFor: PrunedFor = (rootGraph) =>
+    (pruned ??= findBranchPrunedNodes(rootGraph))
 
   if (node.isSubgraphNode()) {
-    scanNode(node)
+    scanNode(node, prunedFor)
     for (const innerNode of collectAllNodes(node.subgraph)) {
       if (isNodeInactive(innerNode.mode)) continue
-      scanNode(innerNode)
+      scanNode(innerNode, prunedFor)
     }
     return
   }
 
-  scanNode(node)
+  scanNode(node, prunedFor)
 }
 
 function getActiveExecutionId(node: LGraphNode): string | null {
@@ -210,27 +235,32 @@ function scanAndAddNodeErrors(node: LGraphNode): void {
   scanNodeErrorTargets(node, scanSingleNodeErrors)
 }
 
-function scanSingleNodeErrors(node: LGraphNode): void {
-  scanSingleNodeModelsAndTypes(node)
+function scanSingleNodeErrors(node: LGraphNode, prunedFor?: PrunedFor): void {
+  scanSingleNodeModelsAndTypes(node, undefined, undefined, prunedFor)
   scanSingleNodeMedia(node)
 }
 
 function scanSingleNodeModelsAndTypes(
   node: LGraphNode,
   pendingVerifications?: Promise<void>[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  prunedFor: PrunedFor = findBranchPrunedNodes
 ): void {
   const rootGraph = useApp().rootGraphOrUndefined
   if (!rootGraph) return
   const execId = getActiveExecutionId(node)
   if (!execId) return
 
-  const modelCandidates = scanNodeModelCandidates(
+  const modelCandidates = withoutUnpickedBranches(
     rootGraph,
-    node,
-    assetService.shouldUseWidgetAssetPicker,
-    (nodeType) => useModelToNodeStore().getCategoryForNodeType(nodeType),
-    cloudReleaseModelOptions()
+    scanNodeModelCandidates(
+      rootGraph,
+      node,
+      assetService.shouldUseWidgetAssetPicker,
+      (nodeType) => useModelToNodeStore().getCategoryForNodeType(nodeType),
+      cloudReleaseModelOptions()
+    ),
+    prunedFor
   )
   const confirmedModels = modelCandidates.filter((c) => c.isMissing === true)
   if (confirmedModels.length) {
@@ -351,13 +381,16 @@ async function verifyAndAddPendingModels(
       useApp().rootGraphOrUndefined !== rootGraphAtScan
     )
       return
-    const verified = pending.filter(
-      (candidate) =>
-        hasSameNodeOwner(
-          rootGraphAtScan,
-          candidate,
-          ownersAtScan.get(candidate)
-        ) && isModelCandidateStillMissingAndActive(candidate)
+    const verified = withoutUnpickedBranches(
+      rootGraphAtScan,
+      pending.filter(
+        (candidate) =>
+          hasSameNodeOwner(
+            rootGraphAtScan,
+            candidate,
+            ownersAtScan.get(candidate)
+          ) && isModelCandidateStillMissingAndActive(candidate)
+      )
     )
     if (verified.length) useMissingModelStore().addMissingModels(verified)
   } catch (error: unknown) {
@@ -403,7 +436,7 @@ async function verifyAndAddPendingMedia(
 function scanAddedNode(
   rootGraph: LGraph,
   node: LGraphNode,
-  scanNode: (node: LGraphNode) => void
+  scanNode: (node: LGraphNode, prunedFor: PrunedFor) => void
 ): void {
   if (useApp().rootGraphOrUndefined !== rootGraph || isGraphLoading(rootGraph))
     return
@@ -422,8 +455,13 @@ async function runAddedNodeScan(
     await Promise.resolve()
     if (signalAborted(signal) || useApp().rootGraphOrUndefined !== rootGraph)
       return
-    scanAddedNode(rootGraph, node, (target) =>
-      scanSingleNodeModelsAndTypes(target, pendingVerifications, signal)
+    scanAddedNode(rootGraph, node, (target, prunedFor) =>
+      scanSingleNodeModelsAndTypes(
+        target,
+        pendingVerifications,
+        signal,
+        prunedFor
+      )
     )
 
     await Promise.resolve()
@@ -593,7 +631,7 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
   const promotionErrors = createPromotionErrorReconciler({
     dropOutOfScope: dropOutOfScopeMissingMedia,
     rescanHost: (subgraphNode) =>
-      scanNodeErrorTargets(subgraphNode, scanSingleNodeMedia),
+      scanNodeErrorTargets(subgraphNode, (node) => scanSingleNodeMedia(node)),
     removeHostWidgetCandidate: (subgraphNode, widgetName) => {
       const rootGraph = useApp().rootGraphOrUndefined
       if (!rootGraph) return
@@ -633,8 +671,23 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
     promotionErrors.detachNode(node)
   }
 
+  const rootGraph = useApp().rootGraphOrUndefined
+  let prunedKey = rootGraph ? branchPrunedKey(rootGraph) : ''
+  const onConfigured = () => {
+    if (rootGraph) prunedKey = branchPrunedKey(rootGraph)
+  }
+  const rescanIfPruningChanged = () => {
+    if (!rootGraph) return
+    const key = branchPrunedKey(rootGraph)
+    if (key === prunedKey) return
+    prunedKey = key
+    rescanMissingModels()
+  }
+
   graph.events.addEventListener('node:added', onNodeAdded)
   graph.events.addEventListener('node:before-removed', onNodeRemoved)
+  api.addEventListener('graphChanged', rescanIfPruningChanged)
+  rootGraph?.events.addEventListener('configured', onConfigured)
 
   const originalOnTrigger = graph.onTrigger
   graph.onTrigger = (event: LGraphTriggerEvent) => {
@@ -649,6 +702,7 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
         event.oldValue as number,
         event.newValue as number
       )
+      rescanIfPruningChanged()
     }
     originalOnTrigger?.(event)
   }
@@ -664,6 +718,8 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
     }
     graph.events.removeEventListener('node:added', onNodeAdded)
     graph.events.removeEventListener('node:before-removed', onNodeRemoved)
+    api.removeEventListener('graphChanged', rescanIfPruningChanged)
+    rootGraph?.events.removeEventListener('configured', onConfigured)
     graph.onTrigger = originalOnTrigger || undefined
     promotionErrors.dispose()
   }
