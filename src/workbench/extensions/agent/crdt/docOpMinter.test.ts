@@ -423,7 +423,7 @@ describe('attachDocOpMinter', () => {
       enqueue: (operations) => minted.push(...operations),
       getGraph: () => (graphAvailable ? graph : null),
       boundRootGraphId: () => (unbound ? null : rootGraphId),
-      isBackgroundWorkflowRoot: (graphId) =>
+      isBackgroundWorkflowWrite: (graphId) =>
         backgroundWorkflowRootIds.has(graphId),
       boundGraph: () => liveBoundGraph,
       docInputNames: (nodeId) => docInputNames(nodeId),
