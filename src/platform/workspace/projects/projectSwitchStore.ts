@@ -33,6 +33,7 @@ import { trackProjectSwitched } from '@/platform/workspace/projects/projectsTele
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useApp } from '@/scripts/appInstance'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 type TabStrip = RememberedTabStrip
 
@@ -389,13 +390,18 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     const from = projectsStore.selectedProject
     const to = projectsStore.projects.find(({ id }) => id === projectId)
     if (!from || !to || from.id === to.id) return 'stayed'
-    isSwitching.value = true
     const switchProps = {
       to_default: to.is_default,
       from_default: from.is_default,
       had_unsaved: unsavedWorkflows().length > 0
     }
+    isSwitching.value = true
     let outcomeRecorded = false
+    let fallbackOutcome: ProjectSwitchOutcome = 'failed'
+    const recordAbort = (cause: unknown): Promise<never> => {
+      if (isAbortError(cause)) fallbackOutcome = 'stayed'
+      return Promise.reject(cause)
+    }
     try {
       const discardedDrafts = new Map<string, string>()
       let cancelOutcome: ProjectSwitchOutcome = 'stayed'
@@ -412,7 +418,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         onSaveFailed: () => {
           cancelOutcome = 'failed'
         }
-      })
+      }).catch(recordAbort)
       if (!proceed) {
         outcomeRecorded = true
         trackProjectSwitched({ ...switchProps, outcome: cancelOutcome })
@@ -424,14 +430,14 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         [...workflowStore.openWorkflows],
         workflowStore.activeWorkflow,
         discardedDrafts
-      )
+      ).catch(recordAbort)
       const outcome: ProjectSwitchOutcome = switched ? 'switched' : 'failed'
       outcomeRecorded = true
       trackProjectSwitched({ ...switchProps, outcome })
       return outcome
     } finally {
       if (!outcomeRecorded) {
-        trackProjectSwitched({ ...switchProps, outcome: 'failed' })
+        trackProjectSwitched({ ...switchProps, outcome: fallbackOutcome })
       }
       isSwitching.value = false
     }

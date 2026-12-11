@@ -311,4 +311,19 @@ describe('project workflow delete confirmation dialog', () => {
     expect(api.deleteUserData).not.toHaveBeenCalled()
     expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
   })
+
+  it('does not track projects:workflow_deleted for silent deletes', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-overwrite', 'overwrite-banner', 'u-bob')
+    ])
+
+    const workflowStore = useWorkflowStore()
+    await workflowStore.syncWorkflows()
+    const workflow = workflowStore.persistedWorkflows[0]
+
+    expect(await useWorkflowService().deleteWorkflow(workflow, true)).toBe(true)
+    expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-overwrite')
+    expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
+  })
 })

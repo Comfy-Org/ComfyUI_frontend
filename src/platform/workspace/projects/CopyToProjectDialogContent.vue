@@ -157,6 +157,7 @@ async function copy() {
   const target = destination.value
   if (!target || copying.value) return
   copying.value = true
+  let forked = false
   try {
     const copied = await forkIntoTarget(target.id)
     if (!copied) {
@@ -166,6 +167,7 @@ async function copy() {
       })
       return
     }
+    forked = true
     trackWorkflowCopied({
       outcome: 'succeeded',
       destinationIsDefault: target.is_default
@@ -202,10 +204,12 @@ async function copy() {
     )
     if (!disposed) close()
   } catch (cause) {
-    trackWorkflowCopied({
-      outcome: 'failed',
-      destinationIsDefault: target.is_default
-    })
+    if (!forked) {
+      trackWorkflowCopied({
+        outcome: 'failed',
+        destinationIsDefault: target.is_default
+      })
+    }
     handleCopyError(cause)
   } finally {
     copying.value = false

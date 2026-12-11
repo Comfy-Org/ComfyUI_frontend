@@ -483,6 +483,27 @@ describe('project workflows panel integration', () => {
     expect(store.isSyncFailed).toBe(false)
   })
 
+  it('resets isSyncFailed at sync start and does not set it on AbortError', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const store = useWorkflowStore()
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500)
+    )
+    await store.syncWorkflows()
+    expect(store.isSyncFailed).toBe(true)
+
+    const aborted = deferred<WorkflowResponse[]>()
+    vi.mocked(projectWorkflowsApi.list).mockReturnValueOnce(aborted.promise)
+    const nextSync = store.syncWorkflows()
+    expect(store.isSyncFailed).toBe(false)
+
+    aborted.reject(
+      new DOMException('The selected project changed', 'AbortError')
+    )
+    await nextSync
+    expect(store.isSyncFailed).toBe(false)
+  })
+
   it('applies both overlapping userdata syncs and reports an error from the first when Projects is off', async () => {
     const store = useWorkflowStore()
     expect(useProjectsStore().available).toBe(false)

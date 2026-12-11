@@ -1,6 +1,7 @@
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
@@ -18,6 +19,7 @@ import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkfl
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
 import { useDialogStore } from '@/stores/dialogStore'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
@@ -247,6 +249,51 @@ describe('CopyToProjectDialogContent', () => {
       await user.click(copyButton())
 
       await waitFor(() => expect(syncSpy).toHaveBeenCalledOnce())
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
+
+  it('does not track workflow_copied as failed when a post-copy step throws', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(
+      structuredClone(listProjectsByRole.owner)
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockImplementationOnce(() => {
+      throw new Error('sync failed')
+    })
+    vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
+      ...mirror,
+      id: 'wf-studio-copy',
+      project_id: 'proj-studio'
+    })
+    try {
+      const user = userEvent.setup()
+      render(CopyToProjectDialogContent, {
+        props: {
+          workflowName: 'foo',
+          mirrorName: 'foo',
+          sourceWorkflow: { id: 'wf-studio-foo', latestVersion: 4 }
+        },
+        global: { plugins: [i18n] }
+      })
+
+      await user.click(copyButton())
+
+      await waitFor(() =>
+        expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledOnce()
+      )
+      expect(
+        useTelemetry()!.trackProjectsEvent
+      ).toHaveBeenCalledExactlyOnceWith({
+        name: 'projects:workflow_copied',
+        properties: {
+          outcome: 'succeeded',
+          destination_is_default: false
+        }
+      })
     } finally {
       setSelectedProjectId(undefined)
     }

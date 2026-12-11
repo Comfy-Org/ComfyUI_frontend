@@ -1005,6 +1005,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const generation = ++syncGeneration
     const projectId = activeProjectId()
     isSyncLoading.value = true
+    isSyncFailed.value = false
     try {
       await (projectId !== undefined
         ? syncProjectWorkflows(projectId, generation)
@@ -1015,7 +1016,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
       }
     } catch (error) {
       if (!projectsAvailable || generation === syncGeneration) {
-        isSyncFailed.value = true
+        if (!(error instanceof UnauthorizedError) && !isAbortError(error)) {
+          isSyncFailed.value = true
+        }
         handleSyncWorkflowsError(error, projectsAvailable)
       }
     } finally {

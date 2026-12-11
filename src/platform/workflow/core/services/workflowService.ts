@@ -1299,7 +1299,7 @@ export const useWorkflowService = () => {
     }
     if (!stillTarget()) return false
     const unbookmarked = await workflowStore.deleteWorkflow(workflow)
-    if (projectDelete) trackWorkflowDeleted(restorable)
+    if (projectDelete && !silent) trackWorkflowDeleted(restorable)
     if (!unbookmarked) {
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))
     } else if (!silent) {

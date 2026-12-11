@@ -1038,4 +1038,26 @@ describe('useProjectSwitchStore', () => {
       }
     ])
   })
+
+  it('tracks projects:project_switched as stayed when the switch throws an AbortError', async () => {
+    vi.mocked(useWorkflowService().loadBlankWorkflow).mockRejectedValueOnce(
+      new DOMException('Switch aborted', 'AbortError')
+    )
+    const projectSwitch = await loadedSwitch()
+
+    await expect(projectSwitch.switchTo('proj-studio')).rejects.toThrow(
+      'Switch aborted'
+    )
+
+    expect(projectSwitch.isSwitching).toBe(false)
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:project_switched',
+      properties: {
+        to_default: false,
+        from_default: true,
+        had_unsaved: false,
+        outcome: 'stayed'
+      }
+    })
+  })
 })
