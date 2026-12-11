@@ -153,6 +153,30 @@ describe('buildSection', () => {
     expect(row).toMatchObject({ litegraph: 'pass', nodes2: 'pass' })
   })
 
+  it('judges a row on its compatibility-pack stand-in checks when they ran', () => {
+    const standIn =
+      'each adjuster shows the image it made, not the last one that ran'
+    const tests = [
+      'Image Adjuster hides its original inputs',
+      'Image Adjuster shows its adjusted output as the node preview',
+      standIn,
+      'preview listeners live only while an adjuster is in the graph',
+      'the Hue slider sets the hidden hue input and Reset clears every input'
+    ].flatMap((title) =>
+      pair(
+        { title, file: 'packs.fillNodes.spec.ts' },
+        title === standIn ? { status: 'failed', error: 'shows the last' } : {}
+      )
+    )
+
+    const row = rowNamed(
+      rows(tests, 'nodes2-acceptance-packs'),
+      'Image Adjuster preview'
+    )
+
+    expect(row).toMatchObject({ nodes2: 'fail' })
+  })
+
   it('is a test failure when repeated runs disagree', () => {
     const row = rowNamed(
       rows([
