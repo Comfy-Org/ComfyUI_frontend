@@ -150,7 +150,7 @@ const scenarios: Scenario[] = [
     { mode: '', allowed: 'false' as const },
     { mode: 'something-else', allowed: 'false' as const }
   ].map(({ mode, allowed }): Scenario => ({
-    name: `a bot in the allowlist with gate mode '${mode}'`,
+    name: `gate mode '${mode}' with a bot in the allowlist`,
     env: {
       SENDER_LOGIN: 'trusted[bot]',
       SENDER_TYPE: 'Bot',
