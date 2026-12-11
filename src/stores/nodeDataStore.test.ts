@@ -173,6 +173,30 @@ describe('useNodeDataStore', () => {
     expect(console.warn).not.toHaveBeenCalled()
   })
 
+  it('registers and finds slots that indexed accessors yield as adapters', () => {
+    const store = useNodeDataStore()
+    const graph = new LGraph()
+    const node = new LGraphNode('Node')
+    const first = node.addInput('first', 'INT')
+    const second = node.addInput('second', 'INT')
+    const [firstRecord, secondRecord] = node._state.inputs
+    Object.defineProperty(node.inputs, '0', {
+      configurable: true,
+      get: () => first
+    })
+    Object.defineProperty(node.inputs, '1', {
+      configurable: true,
+      get: () => second
+    })
+
+    expect(graph.add(node)).toBe(node)
+
+    expect(toRaw(store.getSlotRecord(firstRecord.id))).toBe(toRaw(firstRecord))
+    expect(toRaw(store.getSlotRecord(secondRecord.id))).toBe(
+      toRaw(secondRecord)
+    )
+  })
+
   it('re-runs consumers when membership changes', () => {
     const store = useNodeDataStore()
     const ids = computed(() =>

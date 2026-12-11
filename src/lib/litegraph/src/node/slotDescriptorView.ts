@@ -59,13 +59,30 @@ function createSlotView(
     return slot._state
   }
 
+  function indexedAttributes(
+    property: string | symbol,
+    attributes: PropertyDescriptor
+  ): PropertyDescriptor {
+    if ('value' in attributes)
+      return { ...attributes, value: descriptor(property, attributes.value) }
+    const { get } = attributes
+    if (!isArrayIndex(property) || !get) return attributes
+    return {
+      ...attributes,
+      get(this: unknown) {
+        const value: unknown = Reflect.apply(get, this, [])
+        return value instanceof Slot ? value._state : value
+      }
+    }
+  }
+
   return new Proxy(descriptors, {
     get(target, property, receiver) {
       if (!Object.hasOwn(target, property) && property in Array.prototype)
         return Reflect.get(Array.prototype, property, receiver)
-      return isArrayIndex(property)
-        ? adapter(target[Number(property)])
-        : Reflect.get(target, property, receiver)
+      if (!isArrayIndex(property))
+        return Reflect.get(target, property, receiver)
+      return adapter(Reflect.get(target, property, receiver))
     },
     set(target, property, value: unknown) {
       return Reflect.set(target, property, descriptor(property, value))
@@ -80,9 +97,7 @@ function createSlotView(
       return Reflect.defineProperty(
         target,
         property,
-        'value' in attributes
-          ? { ...attributes, value: descriptor(property, attributes.value) }
-          : attributes
+        indexedAttributes(property, attributes)
       )
     },
     preventExtensions() {
