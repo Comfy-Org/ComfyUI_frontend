@@ -633,7 +633,7 @@ const PACKS: Requirement[] = [
     causes: ['NC-01', 'NC-08'],
     tests: [
       t(
-        'Speech and recognition buttons overlay the CLIP Text Encode prompt (enabled by its setting)'
+        'Speech and recognition buttons on the CLIP Text Encode prompt speak it and write what is heard (enabled by its setting)'
       )
     ]
   },
