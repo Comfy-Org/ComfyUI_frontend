@@ -1,3 +1,4 @@
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import type {
   ListInvitesResponse,
   ListMembersResponse
@@ -658,6 +659,35 @@ describe('useTeamWorkspaceStore', () => {
       expect(switchWorkspace.mock.calls).toEqual([
         [mockTeamWorkspace.id, { suppressSsoPrompt: true }],
         [mockPersonalWorkspace.id, { suppressSsoPrompt: true }]
+      ])
+    })
+
+    it('requests an explicit workspace choice when every fallback requires SSO', async ({
+      onTestFinished
+    }) => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = 'http://localhost/?workspace=missing&workspace_open=1'
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      switchWorkspace.mockRejectedValue(
+        new WorkspaceAuthError('Use SSO', 'SSO_REQUIRED')
+      )
+
+      const store = useTeamWorkspaceStore()
+      await expect(store.initialize()).rejects.toBeInstanceOf(
+        OpenCloudSsoChoiceRequired
+      )
+      expect(store.activeWorkspaceId).toBeNull()
+      expect(store.workspaces.map(({ id }) => id)).toEqual([
+        mockPersonalWorkspace.id,
+        mockTeamWorkspace.id
+      ])
+      expect(switchWorkspace.mock.calls).toEqual([
+        [mockPersonalWorkspace.id, { suppressSsoPrompt: true }],
+        [mockTeamWorkspace.id, { suppressSsoPrompt: true }]
       ])
     })
 

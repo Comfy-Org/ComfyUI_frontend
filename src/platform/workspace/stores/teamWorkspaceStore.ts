@@ -17,7 +17,10 @@ import {
   safeLocalStorage,
   safeSessionStorage
 } from '@/base/storage/safeStorage'
-import { readOpenCloudLaunch } from '@/platform/workspace/openCloudLaunch'
+import {
+  OpenCloudSsoChoiceRequired,
+  readOpenCloudLaunch
+} from '@/platform/workspace/openCloudLaunch'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
@@ -90,7 +93,7 @@ interface WorkspaceState extends WorkspaceWithRole {
 type InitState = 'uninitialized' | 'loading' | 'ready' | 'error'
 interface OpenCloudRecovery {
   targetId: string | null
-  refusedIds: Set<string>
+  refusals: Map<string, WorkspaceAuthError>
 }
 
 type BootWorkspaceSelection =
@@ -402,7 +405,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   function canSkipRefusedWorkspace(
     error: unknown,
     isFallback: boolean
-  ): boolean {
+  ): error is WorkspaceAuthError {
     return (
       error instanceof WorkspaceAuthError &&
       isWorkspaceSelectionDenied(error.code) &&
@@ -420,7 +423,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const workspaceAuthStore = useWorkspaceAuthStore()
     for (const id of candidates) {
       if (isStaleIdentity(generation)) break
-      if (!id || !listedIds.has(id) || recovery?.refusedIds.has(id)) continue
+      if (!id || !listedIds.has(id) || recovery?.refusals.has(id)) continue
       const isFallback = recovery !== null && id !== recovery.targetId
       try {
         if (isFallback) {
@@ -435,12 +438,17 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         if (!recovery || !canSkipRefusedWorkspace(error, isFallback)) {
           return { ok: false, error }
         }
-        recovery.refusedIds.add(id)
+        recovery.refusals.set(id, error)
       }
     }
+    const canChooseSsoWorkspace = workspaces.value.some(({ id }) =>
+      requiresWorkspaceSso(recovery?.refusals.get(id))
+    )
     return {
       ok: false,
-      error: new NoWorkspaceAccessError('No workspaces available')
+      error: canChooseSsoWorkspace
+        ? new OpenCloudSsoChoiceRequired()
+        : new NoWorkspaceAccessError('No workspaces available')
     }
   }
 
@@ -471,7 +479,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         !openCloudRecovery ||
         openCloudRecovery.targetId !== launch.targetId
       ) {
-        openCloudRecovery = { targetId: launch.targetId, refusedIds: new Set() }
+        openCloudRecovery = { targetId: launch.targetId, refusals: new Map() }
       }
     } else {
       openCloudRecovery = null
@@ -612,7 +620,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   }
 
   function wasOpenCloudWorkspaceRefused(id: string): boolean {
-    return openCloudRecovery?.refusedIds.has(id) ?? false
+    return openCloudRecovery?.refusals.has(id) ?? false
   }
 
   function clearOpenCloudRecovery(): void {

@@ -142,6 +142,7 @@ import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -269,23 +270,32 @@ async function initialize(): Promise<void> {
       await completeInitialization(generation)
     }
   } catch (error) {
-    if (generation !== initializationGeneration) return
-    reportError(error, {
-      surface: 'auth',
-      errorType: 'workspace_auth_gate_initialization_failure',
-      ...initializationFailureReport(error)
-    })
-    initializationRetryable.value = isRetryableInitializationError(error)
-    initializationState.value =
-      useFeatureFlags().flags.ssoEnabled &&
-      error instanceof NoWorkspaceAccessError
-        ? 'no_workspace'
-        : 'error'
-    document.getElementById('splash-loader')?.remove()
-    await nextTick()
-    if (generation !== initializationGeneration) return
-    errorPanel.value?.focus()
+    await handleInitializationFailure(error, generation)
   }
+}
+
+async function handleInitializationFailure(error: unknown, generation: number) {
+  if (generation !== initializationGeneration) return
+  if (error instanceof OpenCloudSsoChoiceRequired) {
+    rememberPaymentLinkWorkspace(router.currentRoute.value.query)
+    await showWorkspacePicker(generation)
+    return
+  }
+  reportError(error, {
+    surface: 'auth',
+    errorType: 'workspace_auth_gate_initialization_failure',
+    ...initializationFailureReport(error)
+  })
+  initializationRetryable.value = isRetryableInitializationError(error)
+  initializationState.value =
+    useFeatureFlags().flags.ssoEnabled &&
+    error instanceof NoWorkspaceAccessError
+      ? 'no_workspace'
+      : 'error'
+  document.getElementById('splash-loader')?.remove()
+  await nextTick()
+  if (generation !== initializationGeneration) return
+  errorPanel.value?.focus()
 }
 
 function selectWorkspace(id: string): Promise<boolean> {
@@ -303,12 +313,18 @@ async function completeInitialization(generation: number) {
     isCurrent
   )
   if (!isCurrent() || workspaceOpen === 'switching') return
-  initializationState.value = workspaceOpen
   if (workspaceOpen === 'choose_workspace') {
-    document.getElementById('splash-loader')?.remove()
-    await nextTick()
-    workspacePicker.value?.focus()
+    await showWorkspacePicker(generation)
+    return
   }
+  initializationState.value = 'ready'
+}
+
+async function showWorkspacePicker(generation: number) {
+  initializationState.value = 'choose_workspace'
+  document.getElementById('splash-loader')?.remove()
+  await nextTick()
+  if (generation === initializationGeneration) workspacePicker.value?.focus()
 }
 
 function initializationFailureReport(

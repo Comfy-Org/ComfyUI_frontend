@@ -9,6 +9,15 @@ import {
   OPEN_CLOUD_SWITCH_TARGET_PARAM
 } from './workspaceConstants'
 
+import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+
+export class OpenCloudSsoChoiceRequired extends NoWorkspaceAccessError {
+  constructor() {
+    super('Choose a workspace to sign in with SSO')
+    this.name = 'OpenCloudSsoChoiceRequired'
+  }
+}
+
 export function readOpenCloudLaunch(path: string) {
   const { searchParams } = new URL(path, globalThis.location.href)
   const [phase, ...repeated] = searchParams.getAll(OPEN_CLOUD_PARAM)

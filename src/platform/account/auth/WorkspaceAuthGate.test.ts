@@ -11,6 +11,7 @@ import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { render, screen } from '@testing-library/vue'
@@ -202,6 +203,37 @@ describe('WorkspaceAuthGate', () => {
         router.currentRoute.value.query
       )
     ).toBeUndefined()
+  })
+
+  it('keeps the picker available when boot needs an explicit SSO workspace', async () => {
+    Object.assign(useAuthStore(), {
+      isInitialized: true,
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+    })
+    const store = useTeamWorkspaceStore()
+    Object.assign(store, {
+      activeWorkspaceId: null,
+      workspaces: [{ id: 'sso-team', name: 'SSO team' }]
+    })
+    vi.mocked(store.initialize).mockRejectedValueOnce(
+      new OpenCloudSsoChoiceRequired()
+    )
+    vi.mocked(store.switchWorkspace).mockResolvedValue(true)
+    const router = createTestRouter()
+    onTestFinished(forgetPaymentLinkWorkspace)
+    await router.push('/?workspace=missing&workspace_open=1&pricing=1')
+    mountComponent(router)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Choose a workspace' })
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: /SSO team/ }))
+    expect(store.switchWorkspace).toHaveBeenCalledOnce()
+    expect(router.currentRoute.value.query.workspace_open_target).toBe(
+      'sso-team'
+    )
+    expect(screen.queryByTestId('slot-content')).toBeNull()
+    expect(isPaymentLinkWorkspaceRefused('sso-team')).toBe(true)
   })
 
   it('shows the picker without a reload when boot already tried and refused the requested workspace', async () => {
