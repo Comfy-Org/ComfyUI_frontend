@@ -1,5 +1,6 @@
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import type { UploadModelSuccess } from '@/platform/assets/types/modelImport'
+import { applyModelWidgetValue } from '@/platform/workflowErrors/missingModel/applyModelWidgetValue'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
@@ -91,12 +92,7 @@ export function useMissingModelInteractions() {
       const node = getNodeByExecutionId(graph, String(ref.nodeId))
       if (node) {
         const widget = node.widgets?.find((w) => w.name === ref.widgetName)
-        if (widget) {
-          const oldValue = widget.value
-          widget.value = value
-          widget.callback?.(value)
-          node.onWidgetChanged?.(widget.name, value, oldValue, widget)
-        }
+        if (widget) applyModelWidgetValue(node, widget, value)
         node.graph?.setDirtyCanvas(true, true)
       }
     }

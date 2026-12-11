@@ -398,6 +398,48 @@ describe('scanNodeModelCandidates', () => {
     }
   )
 
+  it.for([
+    {
+      case: 'notifies the widget and node of an automatic replacement',
+      saved: 'flux/flux1-dev.safetensors',
+      listed: 'flux1-dev.safetensors',
+      notified: true
+    },
+    {
+      case: 'leaves the widget and node unnotified for a separator-only fix',
+      saved: 'flux/flux1-dev.safetensors',
+      listed: 'flux\\flux1-dev.safetensors',
+      notified: false
+    }
+  ])('$case', ({ saved, listed, notified }) => {
+    const graph = makeGraph([])
+    const callback = vi.fn()
+    const widget = Object.assign(
+      makeComboWidget('ckpt_name', saved, [listed]),
+      { callback }
+    )
+    const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+
+    scanNodeModelCandidates(
+      graph,
+      node,
+      noAssetSupport,
+      undefined,
+      undefined,
+      'Exact name'
+    )
+
+    expect(widget.value).toBe(listed)
+    expect(callback.mock.calls).toEqual(
+      notified ? [[listed, undefined, node]] : []
+    )
+    expect(onWidgetChanged.mock.calls).toEqual(
+      notified ? [['ckpt_name', listed, saved, widget]] : []
+    )
+  })
+
   it('suggests instead of replacing when the caller asks for no replacement', () => {
     useSettingStore().settingValues[
       'Comfy.ErrorSystem.AutoReplaceMissingModels'

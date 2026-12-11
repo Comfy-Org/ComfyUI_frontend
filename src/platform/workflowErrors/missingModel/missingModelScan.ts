@@ -34,6 +34,7 @@ import type {
   IComboWidget
 } from '@comfyorg/graph-model/widgets'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { applyModelWidgetValue } from '@/platform/workflowErrors/missingModel/applyModelWidgetValue'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   collectAllNodes,
@@ -142,6 +143,7 @@ interface ModelWidgetScanTarget {
   definitionWidgetName: string
   sourceExecutionId?: NodeExecutionId
   promotedSources?: PromotedWidgetExecutionSource[]
+  valueNode: LGraphNode
   valueWidget: IBaseWidget
   definitionWidget: IBaseWidget
   embeddedModels?: ModelFile[]
@@ -282,6 +284,7 @@ function getModelWidgetScanTarget(
       nodeType: node.type,
       candidateWidgetName: widget.name,
       definitionWidgetName: widget.name,
+      valueNode: node,
       valueWidget: widget,
       definitionWidget: widget,
       embeddedModels: getEmbeddedModels(node)
@@ -313,6 +316,7 @@ function getModelWidgetScanTarget(
     definitionWidgetName: source.sourceWidgetName,
     sourceExecutionId,
     promotedSources,
+    valueNode: node,
     valueWidget: widget,
     definitionWidget: source.sourceWidget,
     embeddedModels: getEmbeddedModels(source.sourceNode)
@@ -435,7 +439,11 @@ function scanComboWidget(
           rewrittenFrom: value
         }
       case 'replaced':
-        target.valueWidget.value = resolution.option
+        applyModelWidgetValue(
+          target.valueNode,
+          target.valueWidget,
+          resolution.option
+        )
         return {
           isMissing: false,
           name: resolution.option,
