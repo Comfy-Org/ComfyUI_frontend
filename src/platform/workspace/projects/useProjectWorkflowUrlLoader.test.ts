@@ -82,7 +82,7 @@ function mockSwitchToSelectsProject() {
 }
 
 beforeEach(async () => {
-  openWorkflowMock.mockResolvedValue(true)
+  openWorkflowMock.mockResolvedValue('synced')
   vi.mocked(projectsApi.list).mockResolvedValue(
     structuredClone(listProjectsByRole.owner)
   )
@@ -160,10 +160,10 @@ describe('useProjectWorkflowUrlLoader', () => {
     await useProjectsStore().load()
     useProjectsStore().select('proj-studio')
     const syncSpy = vi
-      .spyOn(useWorkflowStore(), 'syncWorkflowsResult')
+      .spyOn(useWorkflowStore(), 'syncWorkflowsOutcome')
       .mockImplementation(async () => {
         registerStudioWorkflow()
-        return true
+        return 'synced'
       })
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
@@ -311,7 +311,9 @@ describe('useProjectWorkflowUrlLoader', () => {
 
   it('shows the linked-workflow-not-opened toast when the workflow is not in the project list', async () => {
     mockSwitchToSelectsProject()
-    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockResolvedValue(true)
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsOutcome').mockResolvedValue(
+      'synced'
+    )
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
     })
@@ -331,7 +333,9 @@ describe('useProjectWorkflowUrlLoader', () => {
 
   it('shows the retryable load-failed toast, not not-opened, when the project list fails to load', async () => {
     mockSwitchToSelectsProject()
-    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockResolvedValue(false)
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsOutcome').mockResolvedValue(
+      'failed'
+    )
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
     })
@@ -349,12 +353,29 @@ describe('useProjectWorkflowUrlLoader', () => {
     ])
   })
 
+  it('adds no second toast when the store already reported the list failure', async () => {
+    mockSwitchToSelectsProject()
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsOutcome').mockResolvedValue(
+      'reported'
+    )
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const handled =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(handled).toBe('handled')
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
+  })
+
   it('opens the workflow when a newer sync already loaded it', async () => {
     mockSwitchToSelectsProject()
-    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockImplementation(
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsOutcome').mockImplementation(
       async () => {
         registerStudioWorkflow()
-        return false
+        return 'superseded'
       }
     )
     await router.replace({
@@ -372,14 +393,14 @@ describe('useProjectWorkflowUrlLoader', () => {
   it('waits for a newer in-flight sync before deciding the workflow is missing', async () => {
     mockSwitchToSelectsProject()
     const workflowStore = useWorkflowStore()
-    vi.spyOn(workflowStore, 'syncWorkflowsResult').mockImplementation(
+    vi.spyOn(workflowStore, 'syncWorkflowsOutcome').mockImplementation(
       async () => {
         workflowStore.isSyncLoading = true
         setTimeout(() => {
           registerStudioWorkflow()
           workflowStore.isSyncLoading = false
         }, 0)
-        return false
+        return 'superseded'
       }
     )
     await router.replace({
@@ -534,7 +555,9 @@ describe('useProjectWorkflowUrlLoader', () => {
   it('does not open a workflow with the same id retained from another project', async () => {
     registerStudioWorkflow(STUDIO_WORKFLOW_ID, 'proj-other')
     mockSwitchToSelectsProject()
-    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockResolvedValue(true)
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsOutcome').mockResolvedValue(
+      'synced'
+    )
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
     })

@@ -1,6 +1,7 @@
 import { until } from '@vueuse/core'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
+import type { SyncWorkflowsOutcome } from '@/platform/workflow/management/stores/workflowStoreTypes'
 import { useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -181,13 +182,23 @@ export function useProjectWorkflowUrlLoader() {
     })
   }
 
-  /** Syncs the project's list; `synced` is false only when the sync failed. */
-  async function syncProjectList(): Promise<boolean> {
-    const synced = await workflowStore.syncWorkflowsResult()
-    if (synced || !workflowStore.isSyncLoading) return synced
-    // A newer sync superseded this one; its list is the one to read.
-    await until(() => workflowStore.isSyncLoading).toBe(false)
-    return true
+  async function syncProjectList(): Promise<SyncWorkflowsOutcome> {
+    const outcome = await workflowStore.syncWorkflowsOutcome()
+    if (outcome === 'superseded' && workflowStore.isSyncLoading) {
+      await until(() => workflowStore.isSyncLoading).toBe(false)
+    }
+    return outcome
+  }
+
+  function toastWorkflowNotFound(outcome: SyncWorkflowsOutcome): void {
+    if (outcome === 'reported') return
+    toast.error(
+      t(
+        outcome === 'failed'
+          ? 'toastMessages.linkedWorkflowLoadFailed'
+          : 'toastMessages.linkedWorkflowNotOpened'
+      )
+    )
   }
 
   async function openProjectWorkflow(
@@ -197,17 +208,11 @@ export function useProjectWorkflowUrlLoader() {
   ): Promise<void> {
     let workflow = findProjectWorkflow(projectId, workflowId)
     if (!workflow) {
-      const synced = await syncProjectList()
+      const outcome = await syncProjectList()
       if (!isCurrent()) return
       workflow = findProjectWorkflow(projectId, workflowId)
       if (!workflow) {
-        toast.error(
-          t(
-            synced
-              ? 'toastMessages.linkedWorkflowNotOpened'
-              : 'toastMessages.linkedWorkflowLoadFailed'
-          )
-        )
+        toastWorkflowNotFound(outcome)
         return
       }
     }
