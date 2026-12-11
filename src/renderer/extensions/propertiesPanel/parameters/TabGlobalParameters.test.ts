@@ -35,8 +35,7 @@ const i18n = createI18n({
         searchPlaceholder: 'Search',
         search: 'Search',
         clear: 'Clear',
-        singleSelectDropdown: 'Select',
-        noResultsFound: 'No results'
+        more: 'More'
       },
       rightSidePanel: {
         favorites: 'Favorites',
@@ -49,10 +48,9 @@ const i18n = createI18n({
         locateNodeFor: 'Locate {item}',
         valueControls: {
           title: 'Value controls',
-          setAllFixed: 'Set all to fixed',
-          setTargetedFixed: 'Set targeted to fixed',
-          nodeWithId: '{title} #{id}',
-          modeFor: 'Control mode for {item}'
+          setAll: 'Set all to…',
+          setTargeted: 'Set targeted to…',
+          nodeWithId: '{title} #{id}'
         }
       },
       widgets: {
@@ -143,9 +141,11 @@ function shownFavorites() {
 }
 
 function shownValueControls() {
-  return screen
-    .queryAllByRole('combobox')
-    .map((select) => select.getAttribute('aria-label'))
+  const section = screen.queryByTestId('section-value-controls')
+  if (!section) return []
+  return within(section)
+    .queryAllByRole('listitem')
+    .map((row) => row.getAttribute('aria-label'))
 }
 
 function hasNoMatchMessage() {
@@ -163,10 +163,7 @@ describe('TabGlobalParameters', () => {
     {
       query: '',
       favorites: ['steps'],
-      valueControls: [
-        'Control mode for seed (KSampler)',
-        'Control mode for noise_seed (RandomNoise)'
-      ],
+      valueControls: ['seed (KSampler)', 'noise_seed (RandomNoise)'],
       noMatchMessage: false
     },
     {
@@ -178,13 +175,13 @@ describe('TabGlobalParameters', () => {
     {
       query: 'noise',
       favorites: null,
-      valueControls: ['Control mode for noise_seed (RandomNoise)'],
+      valueControls: ['noise_seed (RandomNoise)'],
       noMatchMessage: false
     },
     {
       query: 'noise_seed RandomNoise',
       favorites: null,
-      valueControls: ['Control mode for noise_seed (RandomNoise)'],
+      valueControls: ['noise_seed (RandomNoise)'],
       noMatchMessage: false
     },
     {
@@ -234,7 +231,7 @@ describe('TabGlobalParameters', () => {
       noMatchMessage: hasNoMatchMessage()
     }).toEqual({
       favorites: null,
-      valueControls: ['Control mode for seed (KSampler)'],
+      valueControls: ['seed (KSampler)'],
       noMatchMessage: false
     })
   })
@@ -271,7 +268,7 @@ describe('TabGlobalParameters', () => {
       valueControls: shownValueControls()
     }).toEqual({
       favorites: ['steps'],
-      valueControls: ['Control mode for seed (KSampler)']
+      valueControls: ['seed (KSampler)']
     })
   })
 })

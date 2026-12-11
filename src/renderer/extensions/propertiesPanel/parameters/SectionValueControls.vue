@@ -1,54 +1,72 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { intersection } from 'es-toolkit'
+import { computed, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import Button from '@comfyorg/design-system/button/Button'
-import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
-import { useFocusNode } from '@/composables/canvas/useFocusNode'
+import { useSetWidgetValue } from '@/composables/graph/widgetValue'
+import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { WidgetInputBaseClass } from '@/renderer/extensions/vueNodes/widgets/components/layout'
+import ValueControlPicker from '@/renderer/extensions/vueNodes/widgets/components/ValueControlPicker.vue'
 import {
   widgetControl,
-  widgetLive
+  widgetLabel,
+  widgetName
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { cn } from '@comfyorg/tailwind-utils'
+import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
+import type { WidgetValue } from '@/utils/widgetUtil'
 
 import type { ValueControlRow } from './useValueControlRows'
+import WidgetItem from './WidgetItem.vue'
 
 const { rows, isFiltered = false } = defineProps<{
   rows: ValueControlRow[]
   isFiltered?: boolean
 }>()
 
+provide(HideLayoutFieldKey, true)
+provide(WidgetHeightKey, 'h-7')
+
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
-const { focusNodeInstance } = useFocusNode()
+const setWidgetValue = useSetWidgetValue()
 
-const isAllFixed = computed(() => rows.every(({ mode }) => mode === 'fixed'))
-
-const fixLabel = computed(() =>
-  isFiltered
-    ? t('rightSidePanel.valueControls.setTargetedFixed')
-    : t('rightSidePanel.valueControls.setAllFixed')
+const controls = computed(() =>
+  rows.flatMap(({ targetId }) => widgetControl(targetId) ?? [])
 )
 
-function setMode(targetId: WidgetId, mode: string | number | undefined) {
-  widgetControl(targetId)?.update(mode)
-  canvasStore.canvas?.setDirty(true)
+const modesEveryControlOffers = computed(() => {
+  const [modes = [], ...otherModes] = controls.value.map(({ modes }) => modes)
+  return otherModes.reduce(intersection, modes)
+})
+
+const modeOfEveryControl = computed<ValueControlMode | undefined>({
+  get: () => {
+    const [mode, ...otherModes] = controls.value.map(({ value }) => value)
+    return otherModes.every((other) => other === mode) ? mode : undefined
+  },
+  set: (mode) => {
+    if (!mode) return
+    for (const control of controls.value) control.update(mode)
+    canvasStore.canvas?.setDirty(true)
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  }
+})
+
+const setModeLabel = computed(() =>
+  isFiltered
+    ? t('rightSidePanel.valueControls.setTargeted')
+    : t('rightSidePanel.valueControls.setAll')
+)
+
+function setValue({ node, widget }: ValueControlRow, value: WidgetValue) {
+  if (value !== undefined) setWidgetValue(node, widget, value)
 }
 
-function fixAll() {
-  for (const { targetId } of rows) widgetControl(targetId)?.update('fixed')
-  canvasStore.canvas?.setDirty(true)
-  useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-}
-
-async function locate(targetId: WidgetId) {
-  const live = widgetLive(targetId)
-  if (live) await focusNodeInstance(live.node)
+function rowName({ targetId, nodeTitle }: ValueControlRow) {
+  return `${widgetLabel(targetId) || widgetName(targetId)} (${nodeTitle})`
 }
 </script>
 
@@ -59,61 +77,25 @@ async function locate(targetId: WidgetId) {
     data-testid="section-value-controls"
   >
     <div class="flex flex-col gap-2 px-4 pt-1 pb-3">
-      <Button
-        variant="secondary"
-        size="md"
-        class="self-end"
-        :disabled="isAllFixed"
-        @click="fixAll"
+      <ValueControlPicker
+        v-model="modeOfEveryControl"
+        :modes="modesEveryControlOffers"
       >
-        <i aria-hidden="true" class="icon-[lucide--pencil-off]" />
-        {{ fixLabel }}
-      </Button>
+        <Button variant="secondary" size="md" class="self-end">
+          {{ setModeLabel }}
+          <i aria-hidden="true" class="icon-[lucide--chevron-down]" />
+        </Button>
+      </ValueControlPicker>
       <ul class="m-0 flex list-none flex-col gap-2 p-0">
-        <li
-          v-for="row in rows"
-          :key="row.targetId"
-          class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1.5"
-        >
-          <div class="flex min-w-0 items-baseline gap-2">
-            <span class="truncate text-sm">{{ row.label }}</span>
-            <span
-              class="min-w-10 flex-1 truncate text-right text-xs text-muted-foreground"
-              :title="row.nodeTitle"
-            >
-              {{ row.nodeTitle }}
-            </span>
-          </div>
-          <Button
-            variant="muted-textonly"
-            size="icon"
-            class="shrink-0 hover:text-foreground"
-            :title="t('rightSidePanel.locateNode')"
-            :aria-label="
-              t(
-                'rightSidePanel.locateNodeFor',
-                { item: `${row.label} (${row.nodeTitle})` },
-                { escapeParameter: false }
-              )
-            "
-            @click="locate(row.targetId)"
-          >
-            <i aria-hidden="true" class="icon-[lucide--locate]" />
-          </Button>
-          <AppSingleSelect
-            :model-value="row.mode"
-            :options="row.modeOptions"
-            :label="
-              t(
-                'rightSidePanel.valueControls.modeFor',
-                { item: `${row.label} (${row.nodeTitle})` },
-                { escapeParameter: false }
-              )
-            "
-            :class="cn(WidgetInputBaseClass, 'col-span-full w-full text-xs')"
-            size="md"
-            data-capture-wheel="true"
-            @update:model-value="setMode(row.targetId, $event)"
+        <li v-for="row in rows" :key="row.targetId" :aria-label="rowName(row)">
+          <WidgetItem
+            :widget="row.widget"
+            :node="row.node"
+            :node-name-override="row.nodeTitle"
+            show-node-name
+            show-locate-button
+            hidden-widget-actions
+            @update:widget-value="setValue(row, $event)"
           />
         </li>
       </ul>
