@@ -35,7 +35,6 @@ export function guardAgainstTaint(ctx: CanvasRenderingContext2D): TaintGuard {
   ) {
     const known = verdicts.get(source)
     if (known !== undefined) return known
-    // A canvas can be tainted after a clean probe, so only cache refusals for it.
     const mutable = source instanceof HTMLCanvasElement
     let safe = false
     const probe = document.createElement('canvas')
