@@ -371,6 +371,11 @@ describe('attachDocOpMinter', () => {
     interiorNodeId: unknown,
     interiorLinkIds?: readonly unknown[]
   ) => boolean
+  let docAddsInterior: (
+    hostId: unknown,
+    definitionId: string,
+    interiorNodeId: unknown
+  ) => boolean
   let graphAvailable: boolean
   let unbound: boolean
   let refusals: Array<[string, string]>
@@ -400,6 +405,7 @@ describe('attachDocOpMinter', () => {
     preMint = false
     docDefinitionIds = new Set()
     docRoutesInterior = () => false
+    docAddsInterior = () => false
     graphAvailable = true
     unbound = false
     refusals = []
@@ -442,6 +448,8 @@ describe('attachDocOpMinter', () => {
           interiorNodeId,
           interiorLinkIds
         ),
+      docAddsInteriorThroughHost: (hostId, definitionId, interiorNodeId) =>
+        docAddsInterior(hostId, definitionId, interiorNodeId),
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName])
     })
@@ -4236,6 +4244,109 @@ describe('attachDocOpMinter', () => {
       expect(
         vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
       ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+    })
+  })
+
+  describe('subgraph-interior node creation', () => {
+    function seedRoutableDefinition() {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      withGraphIntentSource('load', () => graph.add(host))
+      return { subgraph, host }
+    }
+
+    it('mints an add_node routed through the sole host the document accepts', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      const asked: unknown[][] = []
+      docAddsInterior = (hostId, definitionId, interiorNodeId) => {
+        asked.push([hostId, definitionId, interiorNodeId])
+        return true
+      }
+      const source = new TestSource()
+
+      subgraph.add(source)
+      await afterFlush()
+
+      expect(asked).toEqual([[host.id, subgraph.id, source.id]])
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'add_node',
+          path: [String(host.id)],
+          node_id: source.id,
+          class_type: 'TestSource'
+        })
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('keeps a root add_node free of a path', async () => {
+      docAddsInterior = () => true
+      const source = new TestSource()
+
+      graph.add(source)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'add_node', node_id: source.id })
+      ])
+      expect(minted[0]).not.toHaveProperty('path')
+    })
+
+    it('surfaces the add when the document would reject the route', async () => {
+      const { subgraph } = seedRoutableDefinition()
+
+      subgraph.add(new TestSource())
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_create'])
+    })
+
+    it('surfaces the add into a definition with two live instances', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      withGraphIntentSource('load', () =>
+        graph.add(createTestSubgraphNode(subgraph))
+      )
+      docAddsInterior = () => true
+
+      subgraph.add(new TestSource())
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_create'])
+    })
+
+    it('surfaces a subgraph node created inside a definition', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const inner = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(inner.id, inner)
+      docAddsInterior = () => true
+
+      subgraph.add(createTestSubgraphNode(inner))
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_create'])
+    })
+
+    it('cancels an interior add removed before it is sent', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+
+      subgraph.add(source)
+      subgraph.remove(source)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportError).not.toHaveBeenCalled()
     })
   })
 

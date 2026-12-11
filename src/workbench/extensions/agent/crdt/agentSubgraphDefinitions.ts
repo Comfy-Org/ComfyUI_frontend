@@ -393,6 +393,34 @@ export function docRoutesInteriorThroughHost(
   )
 }
 
+/**
+ * Whether the applier accepts an `add_node` of the new interior node
+ * `interiorNodeId` routed through root host `hostId` into the sole-instance
+ * definition `definitionId`. Refuses an id the document already uses at the
+ * root or in any definition, so the add cannot land on, or shadow, an
+ * existing node.
+ */
+export function docAddsInteriorThroughHost(
+  doc: Y.Doc,
+  hostId: string,
+  definitionId: string,
+  interiorNodeId: string
+): boolean {
+  const nodes = nodesMap(doc)
+  if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return false
+  if (nodes.has(interiorNodeId)) return false
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  if (!interiorTypes.has(definitionId)) return false
+  for (const types of interiorTypes.values())
+    if (types.has(interiorNodeId)) return false
+  return (
+    definitionInstanceCount(nodes, interiorTypes, definitionId, definition) ===
+    1
+  )
+}
+
 function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {
   if (!(host instanceof Y.Map)) return false
   if (plain(host.get('type')) !== definitionId) return false

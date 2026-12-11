@@ -62,6 +62,7 @@ import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  docAddsInteriorThroughHost,
   docRoutesInteriorThroughHost,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds
@@ -667,6 +668,16 @@ export function useAgentCrdtFollower(
         definitionId,
         interiorNodeId,
         interiorLinkIds
+      ) ?? false,
+    docAddsInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string
+    ) =>
+      follower.value?.docAddsInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId
       ) ?? false,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
@@ -1787,6 +1798,18 @@ function startAgentCrdtFollower(
         definitionId,
         String(interiorNodeId),
         interiorLinkIds.map(String)
+      ),
+    docAddsInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string
+    ) =>
+      bridge.isSubscribeBaselineIntegrated &&
+      docAddsInteriorThroughHost(
+        bridge.follower.doc,
+        String(hostId),
+        definitionId,
+        String(interiorNodeId)
       ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),

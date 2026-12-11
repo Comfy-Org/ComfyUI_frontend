@@ -136,6 +136,12 @@ export interface DocOpMinterDeps {
     interiorNodeId: NodeId | string,
     interiorLinkIds?: readonly WireNodeId[]
   ): boolean
+  /** See `docAddsInteriorThroughHost`; absent mints no interior add. */
+  docAddsInteriorThroughHost?(
+    hostId: NodeId,
+    definitionId: string,
+    interiorNodeId: NodeId | string
+  ): boolean
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
 }
 
@@ -211,7 +217,7 @@ type PendingLinkOp =
     }
 
 type PendingOp =
-  | { kind: 'add_node'; graph: LGraph; node: LGraphNode }
+  | { kind: 'add_node'; graph: LGraph; node: LGraphNode; route: string[] }
   | { kind: 'op'; operation: GraphOperation }
   | PendingPromotedWrite
   | PendingLinkOp
@@ -759,7 +765,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function mintAddNodeOperation(
     graph: LGraph,
-    node: LGraphNode
+    node: LGraphNode,
+    route: string[]
   ): GraphOperation | null {
     if (node.graph !== graph) return null
     const snapshot = wireNodeSnapshot(node, (counts) =>
@@ -785,6 +792,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
     return {
       op: 'add_node',
+      ...(isInteriorRoute(route) ? { path: route } : {}),
       node_id: node.id,
       class_type: snapshot.type,
       pos: [node.pos[0], node.pos[1]],
@@ -880,7 +888,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         case 'disconnect':
           return addressLinkOperation(entry)
         case 'add_node': {
-          const operation = mintAddNodeOperation(entry.graph, entry.node)
+          const operation = mintAddNodeOperation(
+            entry.graph,
+            entry.node,
+            entry.route
+          )
           if (!operation) return []
           if (entry.node.isSubgraphNode()) hosts.push(entry.node)
           return [operation]
@@ -953,11 +965,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return false
   }
 
-  function soleInteriorRoute(
-    graph: LGraph,
-    interiorNodeId: NodeId | string,
-    interiorLinkIds: readonly WireNodeId[]
-  ): [string] | null {
+  /** The definition's only live instance, when it sits at the root. */
+  function soleRootHost(graph: LGraph): LGraphNode | null {
     const definitionId = graph.id
     const rootGraph = graph.rootGraph
     const hosts: LGraphNode[] = []
@@ -969,14 +978,42 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     count(rootGraph)
     for (const subgraph of rootGraph.subgraphs.values()) count(subgraph)
     const [host] = hosts
-    if (hosts.length !== 1 || host.graph !== rootGraph) return null
+    return hosts.length === 1 && host.graph === rootGraph ? host : null
+  }
+
+  function soleInteriorRoute(
+    graph: LGraph,
+    interiorNodeId: NodeId | string,
+    interiorLinkIds: readonly WireNodeId[]
+  ): [string] | null {
+    const host = soleRootHost(graph)
+    if (!host) return null
     const accepts = deps.docRoutesInteriorThroughHost?.(
       host.id,
-      definitionId,
+      graph.id,
       interiorNodeId,
       interiorLinkIds
     )
     return accepts ? [String(host.id)] : null
+  }
+
+  /**
+   * Route for a new node: `[]` at the root, `[hostId]` inside a definition
+   * whose sole root host the document accepts the add through. A subgraph
+   * node created inside a definition is refused: its own definition would
+   * nest, which the wire does not mint yet.
+   */
+  function addNodeRoute(graph: LGraph, node: LGraphNode): string[] | null {
+    if (!isBoundRootGraph(graph, 'node_create', node.id)) return null
+    if (graph.isRootGraph) return []
+    const host = node.isSubgraphNode() ? null : soleRootHost(graph)
+    if (
+      host &&
+      deps.docAddsInteriorThroughHost?.(host.id, graph.id, node.id) === true
+    )
+      return [String(host.id)]
+    reportUnrepresentableInterior(graph, 'node_create', node.id)
+    return null
   }
 
   function deleteNodeRoute(
@@ -1348,6 +1385,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function mintRemoveNode(event: IntentOf<'remove_node'>): void {
+    const key = nodeKey(event.graph.id, event.node.id)
+    if (
+      pendingAdds.get(key) === event.node &&
+      isBoundRootGraph(event.graph, 'node_delete', event.node.id)
+    ) {
+      forgetPendingNodeState(event.node.id)
+      pendingAdds.delete(key)
+      pending = withoutCancelledAdd(pending, event.node.id)
+      dropCancelledGrownSlots(event.node.id)
+      return
+    }
     const route = deleteNodeRoute(
       event.graph,
       event.node.id,
@@ -1355,13 +1403,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     )
     if (route === null) return
     forgetPendingNodeState(event.node.id)
-    const key = nodeKey(event.graph.id, event.node.id)
-    if (pendingAdds.get(key) === event.node) {
-      pendingAdds.delete(key)
-      pending = withoutCancelledAdd(pending, event.node.id)
-      dropCancelledGrownSlots(event.node.id)
-      return
-    }
     schedule({
       kind: 'op',
       operation: deleteNodeOperation(route, event.node.id, event.removedLinkIds)
@@ -1566,9 +1607,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function mintAddNode(event: IntentOf<'add_node'>): void {
-    if (!isMintableRootScope(event.graph, 'node_create', event.node.id)) return
+    const route = addNodeRoute(event.graph, event.node)
+    if (route === null) return
     pendingAdds.set(nodeKey(event.graph.id, event.node.id), event.node)
-    schedule({ kind: 'add_node', graph: event.graph, node: event.node })
+    schedule({ kind: 'add_node', graph: event.graph, node: event.node, route })
   }
 
   function onRestore(restore: GraphRestore): void {
