@@ -333,24 +333,28 @@ beforeEach(() => {
 
 describe('an Agent turn that sets Pad Image fill color (FRONT-5195)', () => {
   it.for([
-    ['selector first', [COLOR, FILL]],
-    ['child first', [FILL, COLOR]]
+    [
+      'selector first',
+      [
+        ['padding_style', COLOR],
+        ['padding_style.color', FILL]
+      ]
+    ],
+    [
+      'child first',
+      [
+        ['padding_style.color', FILL],
+        ['padding_style', COLOR]
+      ]
+    ]
   ] as const)(
     'grows the color option and lands the color (%s)',
-    ([, order]) => {
+    ([, writes]) => {
       const s = setup(MIRROR)
-      const ops =
-        order[0] === COLOR
-          ? [
-              setWidget(s.node.id, 'padding_style', COLOR),
-              setWidget(s.node.id, 'padding_style.color', FILL)
-            ]
-          : [
-              setWidget(s.node.id, 'padding_style.color', FILL),
-              setWidget(s.node.id, 'padding_style', COLOR)
-            ]
 
-      s.hostApplies(ops)
+      s.hostApplies(
+        writes.map(([widget, value]) => setWidget(s.node.id, widget, value))
+      )
 
       expect(widgetOf(s.node, 'padding_style').value).toBe(COLOR)
       expect(widgetNames(s.node)).toContain('padding_style.color')
