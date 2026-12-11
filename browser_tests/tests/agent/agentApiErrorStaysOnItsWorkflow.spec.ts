@@ -5,16 +5,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
-
-const test = agentTest.extend({
-  page: async ({ page }, use) => {
-    await page.route('**/api/agent/threads?*', (route) =>
-      route.fulfill({ status: 500, body: 'thread list unavailable' })
-    )
-    await use(page)
-  }
-})
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
   'Agent API failure scoped to its workflow tab',
@@ -37,7 +28,17 @@ test.describe(
       await test.step('the failure surfaces on workflow A', async () => {
         await comfyPage.nodeOps.clearGraph()
         await agentPanel.open()
+        await expect(overlay).toBeHidden()
+        await comfyPage.page.route('**/api/agent/threads?*', (route) =>
+          route.fulfill({ status: 500, body: 'thread list unavailable' })
+        )
+        const failedRefresh = comfyPage.page.waitForResponse(
+          (response) =>
+            response.url().includes('/api/agent/threads?') &&
+            response.status() === 500
+        )
         await agentPanel.historyButton.click()
+        await failedRefresh
         await expect(overlay).toBeVisible()
         await expect(overlay).toContainText(agentErrorTitle)
       })
