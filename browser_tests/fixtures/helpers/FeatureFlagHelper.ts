@@ -13,7 +13,6 @@ async function mergeFeatures(
   })
 }
 
-/** Override startup features and drain this route's requests before closing its context. */
 export async function mergeContextServerFeatures(
   context: BrowserContext,
   origin: string,

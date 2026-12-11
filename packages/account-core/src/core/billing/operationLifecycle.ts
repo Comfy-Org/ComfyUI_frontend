@@ -183,10 +183,8 @@ export interface BillingRecoverOptions {
    * `retainSettledPointer` keeps one.
    */
   readonly includeSettled?: boolean
-  /** Keep the workspace's current lock ahead of a named historical attempt. */
   readonly preferWorkspacePending?: boolean
   readonly signal?: AbortSignal
-  /** Recover this operation instead of whatever the status reports pending by default. */
   readonly operation?: {
     readonly id: string
     readonly kind: BillingOperationKind
@@ -1083,8 +1081,6 @@ export function createBillingOperationLifecycle(
       },
       includeSettled
     )
-    // Keep a newer observation if the lifecycle updated this operation while
-    // its exact pending status was being read.
     if (before?.phase === 'pending' && record.state === before) {
       dispatch(record, { type: 'status_polled', status: read.value.data })
     }

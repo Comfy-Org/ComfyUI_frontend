@@ -275,7 +275,6 @@ export type CheckoutPageEvent =
       readonly outcome: Exclude<InlineOutcome, { kind: 'reconciling' }>
     }
   | { readonly type: 'payRejectedAsPending'; readonly because?: Recheck }
-  /** A different workspace needs its own quote and payment status. */
   | { readonly type: 'payScopeChanged' }
   /** The server activated the plan on the spot, issuing no operation to follow. */
   | { readonly type: 'paySettled' }
@@ -564,7 +563,6 @@ function cancelOf(page: CheckoutPage): PaymentCancel | undefined {
 
 const isCanceling = (page: CheckoutPage) => cancelOf(page) === 'canceling'
 
-/** The exact operation whose cancel the customer requested. */
 export function cancelingOperationId(page: CheckoutPage): string | undefined {
   if (!isCanceling(page)) return undefined
   if (page.kind === 'waiting') return page.operation.id

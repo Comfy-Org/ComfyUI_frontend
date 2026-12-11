@@ -10,30 +10,24 @@
       @action="updatePayment"
     />
     <BillingBanner
-      v-if="planCheckout.banner.value"
-      :view="planCheckoutBannerView(planCheckout.banner.value, bannerCopy)"
+      v-if="otherPlanCheckout"
+      :view="planCheckoutBannerView(otherPlanCheckout, bannerCopy)"
       :copy="bannerCopy"
       @dismiss="planCheckout.dismiss"
     />
-    <BillingBanner
-      v-if="planNotStarted"
-      :view="
-        planNotStartedView(planNotStarted, capabilities.canOpenPlans.value)
-      "
-      :copy="bannerCopy"
-    >
+    <BillingBanner v-if="signupBanner" :view="signupBanner" :copy="bannerCopy">
       <template #action="{ action: shown, href, label, variant }">
         <SignupPaymentBannerAction
-          :visible="showPlanNotStartedAction"
-          :attributes="planNotStartedButton(shown, href)"
+          :visible="showSignupAction"
+          :attributes="signupActionButton(shown, href)"
           :variant
           :label
           :loading="signupPayment.isOpeningPayment.value"
-          @click="followPlanNotStartedAction(shown)"
+          @click="followSignupAction(shown)"
         />
       </template>
       <template #additional-actions>
-        <SignupPaymentBannerActions :recovery="signupPayment" />
+        <SignupPaymentBannerActions :recovery="signupBannerRecovery" />
       </template>
     </BillingBanner>
     <BillingBanner
@@ -277,7 +271,26 @@ const topupCheckout = useTopupCheckoutBanner(
   () => capabilities.canManageBilling.value
 )
 const signupPayment = useSubscriptionPaymentRecovery('status')
-const showPlanNotStartedAction = computed(
+const matchesSignup = computed(() => {
+  const checkout = planCheckout.banner.value
+  return (
+    checkout?.opId !== undefined &&
+    checkout.opId ===
+      signupPayment.subscriptionPaymentRecovery.value?.billing_op_id
+  )
+})
+const isSignupVerification = computed(
+  () =>
+    planCheckout.banner.value?.kind === 'verifyPayment' &&
+    (planCheckout.signupVerification.value || matchesSignup.value)
+)
+const otherPlanCheckout = computed(() =>
+  isSignupVerification.value ? null : planCheckout.banner.value
+)
+const signupBannerRecovery = computed(() =>
+  isSignupVerification.value && !matchesSignup.value ? undefined : signupPayment
+)
+const showSignupAction = computed(
   () =>
     !signupPayment.retryUrl.value &&
     !signupPayment.isCanceling.value &&
@@ -308,6 +321,32 @@ const {
   parkedView,
   planNotStartedView
 } = useBillingBannerCopy()
+const signupVerificationView = computed(() => {
+  const checkout = planCheckout.banner.value
+  if (!checkout || !isSignupVerification.value) return null
+  const view = planCheckoutBannerView(checkout, bannerCopy.value)
+  const page = signupBannerRecovery.value?.recoveryPaymentPage.value
+  switch (page?.kind) {
+    case 'hostedPage':
+      return { ...view, action: 'verifyPayment' as const, href: null }
+    case 'clientSecretOnly':
+      return {
+        ...view,
+        action: 'verifyPayment' as const,
+        href: page.checkoutUrl
+      }
+    default:
+      return { ...view, action: null, href: null }
+  }
+})
+const planNotStartedBannerView = computed(() => {
+  const banner = planNotStarted.value
+  if (!banner) return null
+  return planNotStartedView(banner, capabilities.canOpenPlans.value)
+})
+const signupBanner = computed(
+  () => signupVerificationView.value ?? planNotStartedBannerView.value
+)
 const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
 const {
   view: creditBanner,
@@ -436,17 +475,19 @@ function followPlanAction(shown: PlanRowAction) {
   if (shown !== 'contactSales') openPlans()
 }
 
-function planNotStartedButton(shown: BillingBannerAction, href: string | null) {
+function signupActionButton(shown: BillingBannerAction, href: string | null) {
   if (shown === 'viewPlans') return plansButton.value
   return href
     ? { as: 'a', href, target: '_blank', rel: 'noopener' }
     : { as: 'button' }
 }
 
-function followPlanNotStartedAction(shown: BillingBannerAction) {
-  if (shown === 'finishPayment') void signupPayment.finishPayment()
-  else if (shown === 'verifyPayment')
-    signupPayment.refreshOnVerificationReturn()
+function followSignupAction(shown: BillingBannerAction) {
+  if (shown === 'verifyPayment') {
+    if (signupPayment.recoveryPaymentPage.value.kind === 'hostedPage')
+      void signupPayment.finishPayment()
+    else signupPayment.refreshOnVerificationReturn()
+  } else if (shown === 'finishPayment') void signupPayment.finishPayment()
   else if (shown === 'viewPlans') openPlans()
 }
 
