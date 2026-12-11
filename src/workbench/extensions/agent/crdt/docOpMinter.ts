@@ -96,6 +96,14 @@ export interface DocOpMinterDeps {
   /** Whether `graphId` belongs to an open workflow tab that is not on the canvas. */
   isBackgroundWorkflowRoot?(graphId: string): boolean
   /**
+   * The bound workflow's own live root graph, whether or not its tab is on
+   * the canvas. A widget write the bound workflow makes while the canvas shows
+   * another tab names a node only this graph holds, so the interior path must
+   * be read here: minted against the canvas graph it would lose its `path`
+   * and land on whichever root node shares the interior node's id.
+   */
+  boundGraph?(): LGraph | null
+  /**
    * The bound document's input slot names for a node, in document order, or
    * null when the document holds no such node (its `add_node` is still in
    * flight, or no document is subscribed).
@@ -1023,6 +1031,28 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return null
   }
 
+  /**
+   * The root graph a widget write's owner lives in, and the scope its
+   * `graphId` names. The canvas graph answers first; the bound workflow's own
+   * live graph answers only when the canvas cannot reach that scope, so an
+   * interior write from the bound tab keeps its path while another tab is
+   * on the canvas.
+   */
+  function widgetIntentScope(
+    graph: LGraph,
+    event: IntentOf<'set_widget'>
+  ): { ownerRoot: LGraph; eventGraph: LGraph | Subgraph | null } {
+    const visible = reachableIntentGraph(graph, event.graphId)
+    if (visible) return { ownerRoot: graph, eventGraph: visible }
+    const bound = deps.boundGraph?.() ?? null
+    const reached =
+      bound !== null && bound.id === deps.boundRootGraphId()
+        ? reachableIntentGraph(bound, event.graphId)
+        : null
+    if (!bound || !reached) return { ownerRoot: graph, eventGraph: null }
+    return { ownerRoot: bound, eventGraph: reached }
+  }
+
   function routeSetWidget(
     event: IntentOf<'set_widget'>,
     retried: HeldPromotedWrite | null
@@ -1031,14 +1061,20 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (pendingAdds.has(nodeKey(event.graphId, event.nodeId))) return
     const graph = deps.getGraph()
     if (!graph) return
-    const eventGraph = reachableIntentGraph(graph, event.graphId)
+    const { ownerRoot, eventGraph } = widgetIntentScope(graph, event)
     const owner = eventGraph
       ? findNodeInHierarchy(eventGraph, event.nodeId)
       : null
     if (!isValueWidgetWrite(owner, event)) return
     const rootGraphId = rootGraphIdForWidgetWrite(owner, eventGraph, graph)
     if (rootGraphId === null) return
-    const routed = routedWidgetOperation(graph, rootGraphId, event, owner, deps)
+    const routed = routedWidgetOperation(
+      ownerRoot,
+      rootGraphId,
+      event,
+      owner,
+      deps
+    )
     if ('unresolvedGraphId' in routed) {
       if (owner === null && deps.isBackgroundWorkflowRoot?.(event.graphId))
         return

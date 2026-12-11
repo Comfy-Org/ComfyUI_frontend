@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import {
+  emitGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -107,6 +115,44 @@ describe('retainDocOpMinterForPage', () => {
     await afterFlush()
 
     expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
+  })
+
+  it('mints an interior widget write from the bound tab with its path while another tab is on the canvas', async () => {
+    const boundGraph = new LGraph()
+    rootGraphId = toRootGraphId(boundGraph.id)
+    const subgraph = createTestSubgraph({ rootGraph: boundGraph })
+    boundGraph.subgraphs.set(subgraph.id, subgraph)
+    const host = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      subgraph.add(interior)
+      boundGraph.add(host)
+    })
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({ boundGraph: () => boundGraph })
+    )
+
+    emitGraphIntent({
+      type: 'set_widget',
+      graphId: boundGraph.id,
+      nodeId: interior.id,
+      name: 'steps',
+      value: 21,
+      previous: 20
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([
+      {
+        op: 'set_widget',
+        node_id: interior.id,
+        widget: 'steps',
+        value: 21,
+        path: [String(host.id), String(interior.id)],
+        inner_widget: 'steps'
+      }
+    ])
   })
 
   it('drops a widget write from a background tab only, never from the visible graph', async () => {
