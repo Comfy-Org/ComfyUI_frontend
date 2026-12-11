@@ -553,4 +553,30 @@ describe('PM-2809 subgraph interior identity', () => {
         expect(steps(subgraph, id)).toBe(value)
     })
   })
+  describe('refuses same-type interiors when one id is taken by another type', () => {
+    it.for([
+      { name: 'edits 11, occupant first', occupantFirst: true, edited: 11 },
+      { name: 'edits 12, occupant first', occupantFirst: true, edited: 12 },
+      { name: 'edits 11, sampler first', occupantFirst: false, edited: 11 },
+      { name: 'edits 12, sampler first', occupantFirst: false, edited: 12 }
+    ])('$name', ({ occupantFirst, edited }) => {
+      const occupant = { id: 11, type: 'VAELoader' } satisfies InteriorSpec
+      const sampler = { id: 101, type: SAMPLER } satisfies InteriorSpec
+      const { subgraph, apply, projection } = followerSession(
+        [
+          { id: 11, type: SAMPLER },
+          { id: 12, type: SAMPLER }
+        ],
+        occupantFirst ? [occupant, sampler] : [sampler, occupant]
+      )
+
+      apply(setSteps(edited, 9))
+
+      expect(steps(subgraph, 101)).toBe(20)
+      expect(liveInterior(subgraph, 11)).toEqual({
+        vae_name: 'vae.safetensors'
+      })
+      expect(projection.hasPendingFailure('workflow')).toBe(true)
+    })
+  })
 })

@@ -3082,6 +3082,10 @@ function docInteriorType(interior: DocInterior) {
   return interior.type
 }
 
+function nodeType(node: LGraphNode) {
+  return node.type
+}
+
 function pairInterior({ pairing, interior, live }: PairInteriorInput): void {
   pairing.mapping.set(interior.id, { liveId: live.id, type: interior.type })
   pairing.claimed.add(live.id)
@@ -3111,11 +3115,24 @@ function pairById(pairing: InteriorPairing): DocInterior[] {
   for (const interior of pairing.docInteriors) {
     if (pairing.mapping.has(interior.id)) continue
     const live = liveById.get(interior.id)
-    if (!live) missing.push(interior)
-    else if (sameType(interior.type, live) && !pairing.claimed.has(live.id))
+    if (live && sameType(interior.type, live) && !pairing.claimed.has(live.id))
       pairInterior({ pairing, interior, live })
+    else missing.push(interior)
   }
   return missing
+}
+
+function outnumbersLiveNodes(
+  pairing: InteriorPairing,
+  unresolved: readonly DocInterior[]
+) {
+  const rivals = countBy(unresolved, docInteriorType)
+  const supply = countBy(
+    pairing.liveNodes.filter((node) => !pairing.claimed.has(node.id)),
+    nodeType
+  )
+  return (type: string | undefined) =>
+    type !== undefined && (rivals.get(type) ?? 0) > (supply.get(type) ?? 0)
 }
 
 function pairByPosition(
@@ -3124,9 +3141,14 @@ function pairByPosition(
 ): DocInterior[] {
   const { docInteriors, liveNodes } = pairing
   if (docInteriors.length !== liveNodes.length) return [...missing]
+  const ambiguous = outnumbersLiveNodes(pairing, missing)
   return missing.filter((interior) => {
     const live = liveNodes[interior.index]
-    if (!sameType(interior.type, live) || pairing.claimed.has(live.id))
+    if (
+      ambiguous(interior.type) ||
+      !sameType(interior.type, live) ||
+      pairing.claimed.has(live.id)
+    )
       return true
     pairInterior({ pairing, interior, live })
     return false
