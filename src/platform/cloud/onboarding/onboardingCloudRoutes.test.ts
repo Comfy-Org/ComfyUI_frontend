@@ -336,6 +336,21 @@ describe.for(guardedRoutes)('%s beforeEnter', (route) => {
     expect(await runGuard(route, {})).toEqual({ name: 'cloud-user-check' })
   })
 
+  it('keeps an existing account check and its workspace destination after session restoration', async () => {
+    useCurrentUser().isLoggedIn = computed(() => true)
+    const workspace = '/?workspace=team-a&workspace_open=1'
+    const query = new URLSearchParams({
+      previousFullPath: encodeURIComponent(workspace)
+    })
+    const destination = `/cloud/user-check?${query}`
+
+    expect(
+      await runGuard(route, {
+        previousFullPath: encodeURIComponent(destination)
+      })
+    ).toBe(destination)
+  })
+
   it('sends a signed-in visitor straight to consent mid-OAuth', async () => {
     useCurrentUser().isLoggedIn = computed(() => true)
     captureOAuthRequestId({ oauth_request_id: VALID_REQUEST_ID })

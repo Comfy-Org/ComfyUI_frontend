@@ -20,6 +20,11 @@ export async function oauthConsentRedirect(query: LocationQuery = {}) {
   const oauthRequestId = getOAuthRequestId()
   if (!oauthRequestId) {
     const destination = getSafePreviousFullPath(query)
+    if (
+      destination &&
+      new URL(destination, location.origin).pathname === '/cloud/user-check'
+    )
+      return destination
     return {
       name: 'cloud-user-check',
       ...(destination && {
