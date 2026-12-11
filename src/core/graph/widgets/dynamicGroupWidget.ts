@@ -4,6 +4,7 @@ import type { LGraph, Subgraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { VueOnlyWidget } from '@/lib/litegraph/src/widgets/VueOnlyWidget'
 import {
   captureInputLayout,
@@ -235,12 +236,7 @@ export function dynamicGroupWidget(
         continue
       const name = newPrefix + widget.name.slice(oldPrefix.length)
       widget.name = name
-      if (
-        widget.name === name &&
-        widget.serialize !== false &&
-        widget.type !== 'button' &&
-        widget.widgetId
-      )
+      if (widget.name === name && holdsWidgetValue(widget) && widget.widgetId)
         store.announceValue(widget.widgetId)
     }
   }
@@ -374,12 +370,7 @@ export function dynamicGroupWidget(
 
   function announceAddedValues(existing: Set<IBaseWidget>) {
     for (const widget of node.widgets ?? []) {
-      if (
-        !existing.has(widget) &&
-        widget.serialize !== false &&
-        widget.type !== 'button' &&
-        widget.widgetId
-      )
+      if (!existing.has(widget) && holdsWidgetValue(widget) && widget.widgetId)
         store.announceValue(widget.widgetId)
     }
   }
