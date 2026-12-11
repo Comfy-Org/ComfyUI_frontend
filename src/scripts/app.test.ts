@@ -724,6 +724,24 @@ describe('ComfyApp', () => {
       }
     )
 
+    it.for([
+      { restoreHistory: true, replacementMode: 'Never' },
+      { restoreHistory: false, replacementMode: undefined }
+    ] as const)(
+      'scans models with replacement mode $replacementMode when restoreHistory is $restoreHistory',
+      async ({ restoreHistory, replacementMode }) => {
+        prepareResourceReload()
+
+        await app.loadGraphData(createWorkflowGraphData(), false, true, null, {
+          restoreHistory
+        })
+
+        expect(
+          vi.mocked(runMissingModelPipeline).mock.lastCall?.[0].replacementMode
+        ).toBe(replacementMode)
+      }
+    )
+
     it('retires verified model errors while preserving errors from failed media verification', async () => {
       const store = prepareResourceReload()
       const media = createMissingMediaCandidate([toNodeId(2)], {

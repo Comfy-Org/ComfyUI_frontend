@@ -1,3 +1,4 @@
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
 import { st } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { assetService } from '@/platform/assets/services/assetService'
@@ -57,6 +58,7 @@ interface RunMissingModelPipelineOptions {
   missingNodeTypes?: MissingNodeType[]
   onVerified?: (candidates: MissingModelCandidate[]) => void
   silent?: boolean
+  replacementMode?: AutomaticModelReplacement
 }
 
 interface RefreshMissingModelPipelineOptions {
@@ -134,7 +136,8 @@ async function scanAndVerify(
     missingModelStore,
     missingNodeTypes,
     silent = false,
-    onVerified
+    onVerified,
+    replacementMode
   }: RunMissingModelPipelineOptions
 ): Promise<MissingModelPipelineResult> {
   const getDirectory = (nodeType: string) =>
@@ -145,7 +148,8 @@ async function scanAndVerify(
     graph,
     isAssetBrowserWidget,
     getDirectory,
-    cloudReleaseModelOptions()
+    cloudReleaseModelOptions(),
+    replacementMode
   )
 
   const enrichedAll = enrichWithEmbeddedMetadata(candidates, graphData)

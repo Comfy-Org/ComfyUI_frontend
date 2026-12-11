@@ -1,3 +1,4 @@
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
 import type {
   DeclaredModelFile,
   ModelFile
@@ -182,7 +183,8 @@ export function scanAllModelCandidates(
   rootGraph: LGraph,
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
   getDirectory?: (nodeType: string) => string | undefined,
-  releaseModelOptions?: ReleaseModelOptions
+  releaseModelOptions?: ReleaseModelOptions,
+  replacementMode?: AutomaticModelReplacement
 ): MissingModelCandidate[] {
   const allNodes = collectAllNodes(rootGraph)
   const candidates: MissingModelCandidate[] = []
@@ -196,7 +198,8 @@ export function scanAllModelCandidates(
         node,
         isAssetSupported,
         getDirectory,
-        releaseModelOptions
+        releaseModelOptions,
+        replacementMode
       )
     )
   }
@@ -210,7 +213,10 @@ export function scanNodeModelCandidates(
   node: LGraphNode,
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
   getDirectory?: (nodeType: string) => string | undefined,
-  releaseModelOptions?: ReleaseModelOptions
+  releaseModelOptions?: ReleaseModelOptions,
+  replacementMode: AutomaticModelReplacement = useSettingStore().get(
+    'Comfy.ErrorSystem.AutoReplaceMissingModels'
+  )
 ): MissingModelCandidate[] {
   const isSubgraphNode =
     typeof node.isSubgraphNode === 'function' && node.isSubgraphNode()
@@ -242,7 +248,8 @@ export function scanNodeModelCandidates(
         target,
         isAssetSupported,
         getDirectory,
-        releaseModelOptions
+        releaseModelOptions,
+        replacementMode
       )
     }
 
@@ -384,7 +391,8 @@ function scanComboWidget(
   target: ModelWidgetScanTarget & { definitionWidget: IComboWidget },
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
   getDirectory: ((nodeType: string) => string | undefined) | undefined,
-  releaseModelOptions: ReleaseModelOptions | undefined
+  releaseModelOptions: ReleaseModelOptions | undefined,
+  replacementMode: AutomaticModelReplacement
 ): MissingModelCandidate | null {
   const value = target.valueWidget.value
   if (typeof value !== 'string' || !value.trim()) return null
@@ -415,7 +423,7 @@ function scanComboWidget(
     const resolution = resolveModelOption(
       value,
       resolveComboValues(target.definitionWidget),
-      useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels')
+      replacementMode
     )
     switch (resolution.status) {
       case 'listed':

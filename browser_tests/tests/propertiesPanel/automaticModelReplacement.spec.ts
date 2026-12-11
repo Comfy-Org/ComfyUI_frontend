@@ -1,4 +1,5 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { windowsModelPathsTest as test } from '@e2e/fixtures/windowsModelPathsFixture'
 
@@ -61,6 +62,34 @@ test.describe(
         await expect
           .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
           .toBe(true)
+      })
+
+      await test.step('Undo back to the original model without replacing it again', async () => {
+        await comfyPage.keyboard.undo()
+        const widget = await (
+          await comfyPage.nodeOps.getNodeRefById(4)
+        ).getWidgetByName('ckpt_name')
+
+        await expect.poll(() => widget.getValue()).toBe('portrait.safetensors')
+        await expect(
+          comfyPage.toast.withText(
+            'portrait.safetensors → studio\\portrait.safetensors'
+          )
+        ).toHaveCount(1)
+      })
+
+      await test.step('Apply the replacement again from the Errors tab', async () => {
+        await openErrorsTab(comfyPage)
+        await comfyPage.page
+          .getByTestId(TestIds.dialogs.missingModelUseReplacement)
+          .click()
+        const widget = await (
+          await comfyPage.nodeOps.getNodeRefById(4)
+        ).getWidgetByName('ckpt_name')
+
+        await expect
+          .poll(() => widget.getValue())
+          .toBe('studio\\portrait.safetensors')
       })
     })
   }

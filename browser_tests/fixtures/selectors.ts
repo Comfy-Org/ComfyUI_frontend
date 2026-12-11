@@ -77,6 +77,7 @@ export const TestIds = {
     missingModelImport: 'missing-model-import',
     missingModelImportableRows: 'missing-model-importable-rows',
     missingModelLocate: 'missing-model-locate',
+    missingModelUseReplacement: 'missing-model-use-replacement',
     missingModelReferenceCount: 'missing-model-reference-count',
     missingModelUnsupportedSection:
       'missing-model-import-not-supported-section',

@@ -398,6 +398,32 @@ describe('scanNodeModelCandidates', () => {
     }
   )
 
+  it('suggests instead of replacing when the caller asks for no replacement', () => {
+    useSettingStore().settingValues[
+      'Comfy.ErrorSystem.AutoReplaceMissingModels'
+    ] = 'Exact name'
+    const graph = makeGraph([])
+    const widget = makeComboWidget('ckpt_name', 'flux/flux1-dev.safetensors', [
+      'flux1-dev.safetensors'
+    ])
+    const node = makeNode(1, 'CheckpointLoaderSimple', [widget])
+
+    const [candidate] = scanNodeModelCandidates(
+      graph,
+      node,
+      noAssetSupport,
+      undefined,
+      undefined,
+      'Never'
+    )
+
+    expect(widget.value).toBe('flux/flux1-dev.safetensors')
+    expect(candidate).toMatchObject({
+      isMissing: true,
+      replacements: ['flux1-dev.safetensors']
+    })
+  })
+
   it('marks a setting-driven replacement for announcement', () => {
     useSettingStore().settingValues[
       'Comfy.ErrorSystem.AutoReplaceMissingModels'
