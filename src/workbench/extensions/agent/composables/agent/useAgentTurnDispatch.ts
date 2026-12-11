@@ -8,7 +8,7 @@ import type {
   AgentStopMethod
 } from '@comfyorg/telemetry/types'
 import { useEventListener } from '@vueuse/core'
-import { onScopeDispose } from 'vue'
+import { onScopeDispose, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
@@ -150,15 +150,27 @@ export function useAgentTurnDispatch({
       const tabId = workflowStore.activeWorkflow?.instanceId
       if (tabId === undefined) return
       const removal = lastRemovalByTabIds.get(tabId)
+      lastRemovalByTabIds.delete(tabId)
       if ((rootNodeCount(event.detail) ?? 0) > 0) emptiedByTabIds.delete(tabId)
       else if (removal !== undefined) emptiedByTabIds.set(tabId, removal)
     }
   )
   onScopeDispose(
     onGraphIntent((event) => {
-      if (event.type !== 'remove_node' && event.type !== 'clear') return
+      if (
+        event.type === 'clear'
+          ? event.nodeIds.length === 0
+          : event.type !== 'remove_node'
+      )
+        return
       const active = workflowStore.activeWorkflow
-      if (!active) return
+      const root = useApp().rootGraphOrUndefined
+      if (!active || !root) return
+      const onScreenRoot =
+        event.type === 'clear'
+          ? event.graphId === root.id
+          : toRaw(event.graph) === toRaw(root)
+      if (!onScreenRoot) return
       lastRemovalByTabIds.set(
         active.instanceId,
         event.source === 'local'
@@ -196,6 +208,7 @@ export function useAgentTurnDispatch({
       ? emptiedByTabIds.get(target.instanceId)
       : undefined
     emptiedByTabIds.clear()
+    lastRemovalByTabIds.clear()
     const dispatchedMetadata = {
       ...metadata,
       workflow_id: workflowId,

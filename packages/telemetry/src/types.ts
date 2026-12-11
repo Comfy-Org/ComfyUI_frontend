@@ -1647,12 +1647,7 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   canvas_live_node_count: number | null
   /** A recorded edit left the targeted tab empty since the previous send (agent projections excluded). */
   canvas_cleared_since_last_send: boolean
-  /**
-   * What removed the last node from the targeted tab when it went empty since
-   * the previous send; omitted when it did not go empty. `undo_redo` is a
-   * history restore, `load` any other graph load into that tab, `agent` an
-   * Agent frame.
-   */
+  /** Source of the edit that emptied the targeted tab since the previous send; omitted when it did not empty. */
   canvas_emptied_by?: AgentCanvasEmptiedBy
 }
 /** Edit source that left an Agent-bound tab empty. */
