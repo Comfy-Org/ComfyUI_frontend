@@ -6,6 +6,7 @@
       tabindex="1"
       class="absolute inset-0 size-full touch-none bg-(image:--bg-img) bg-cover bg-center bg-no-repeat"
     />
+    <SelectionResizeHandles v-if="comfyAppReady" />
     <TransformPane
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
       ref="transformPaneRef"
@@ -262,6 +263,7 @@ import { isSubgraph } from '@/utils/typeGuardUtil'
 import SelectionRectangle from './SelectionRectangle.vue'
 import SmartGuidesOverlay from './SmartGuidesOverlay.vue'
 import DistributeGapHandles from './DistributeGapHandles.vue'
+import SelectionResizeHandles from './selectionResize/SelectionResizeHandles.vue'
 import { useSmartGuides } from '@/renderer/core/canvas/smartGuides/useSmartGuides'
 import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
