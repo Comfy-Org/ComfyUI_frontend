@@ -9,17 +9,9 @@ import type {
 
 import type { MenuOption } from './menuOption'
 
-function labelledGroup(label: string, items: MenuOption[]): MenuOption[] {
-  if (!items.length) return []
-  return [
-    { label, type: 'category', disabled: true } satisfies MenuOption,
-    ...items
-  ]
-}
-
 export function buildStructuredMenu(
   options: MenuOption[],
-  labels: { extensions: string; repair: string },
+  extensionsLabel: string,
   layout: NodeMenuLayout = NODE_MENU_SECTIONS
 ): MenuOption[] {
   const core = new Map<NodeMenuItemId, MenuOption>()
@@ -40,12 +32,18 @@ export function buildStructuredMenu(
       const option = core.get(entry)
       return option ? [option] : []
     })
-  const withIdPrefix = (prefix: string) =>
-    [...core.values()].filter((option) => option.id?.startsWith(prefix))
   const groups = [
     ...Object.values(sections).map(itemsFor),
-    labelledGroup(labels.repair, withIdPrefix('repair:')),
-    labelledGroup(labels.extensions, extensions),
+    extensions.length
+      ? [
+          {
+            label: extensionsLabel,
+            type: 'category',
+            disabled: true
+          } satisfies MenuOption,
+          ...extensions
+        ]
+      : [],
     itemsFor(deleteIds)
   ].filter((group) => group.length)
 

@@ -54,13 +54,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { trackProjectSwitcherOpened } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -77,6 +78,9 @@ const { showCreateProjectDialog } = useProjectDialogs()
 const { wrapWithErrorHandlingAsync } = useErrorHandling()
 
 const isOpen = ref(false)
+watch(isOpen, (open) => {
+  if (open) trackProjectSwitcherOpened(projectsStore.projects.length)
+})
 const menu = useTemplateRef('menu')
 const current = computed(() =>
   projectsStore.available ? projectsStore.selectedProject : undefined
