@@ -21,12 +21,24 @@ export function isSafeExtensionBootActive(): boolean {
   return safeBootCaptured
 }
 
-/** Carries the current safe extension boot mode to the next page load. */
-export function withSafeExtensionBoot(destination: string): string {
-  if (!isSafeExtensionBootActive()) return destination
+function safeExtensionBootUrl(destination: string): URL | undefined {
+  if (!isSafeExtensionBootActive()) return
   const url = new URL(destination, globalThis.location.href)
   url.searchParams.set(SAFE_BOOT_PARAM, '1')
-  return url.href
+  return url
+}
+
+/** Carries the current safe extension boot mode to the next page load. */
+export function withSafeExtensionBoot(destination: string): string {
+  return safeExtensionBootUrl(destination)?.href ?? destination
+}
+
+/** Carries safe mode on a same-origin return path. */
+export function withSafeExtensionBootPath(path: string): string {
+  if (!path.startsWith('/') || path.startsWith('//')) return path
+  const url = safeExtensionBootUrl(path)
+  if (!url || url.origin !== globalThis.location.origin) return path
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
 /** Reloads the current page with the same custom extension boot mode. */
