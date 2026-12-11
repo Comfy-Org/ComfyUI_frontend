@@ -28,9 +28,12 @@
         <div class="flex flex-col items-center gap-2">
           <h1 class="m-0 text-2xl/tight font-semibold text-foreground">
             {{
-              t('oauth.consent.title', {
-                client: challenge.client_display_name
-              })
+              t(
+                accountSignIn
+                  ? 'oauth.consent.accountSignInTitle'
+                  : 'oauth.consent.title',
+                { client: challenge.client_display_name }
+              )
             }}
           </h1>
           <p
@@ -71,7 +74,14 @@
               }}
             </p>
           </template>
-          <p class="m-0 text-sm text-muted-foreground">
+          <p v-if="accountSignIn" class="m-0 text-sm text-muted-foreground">
+            {{
+              t('oauth.consent.accountSignInNotice', {
+                client: challenge.client_display_name
+              })
+            }}
+          </p>
+          <p v-else class="m-0 text-sm text-muted-foreground">
             {{ t('oauth.consent.subtitle', { resource: resourceName }) }}
           </p>
         </div>
@@ -98,7 +108,7 @@
             {{ signedInAccount.email }}
           </span>
         </div>
-        <div class="flex shrink-0 flex-col items-end">
+        <div v-if="canSwitchAccount" class="flex shrink-0 flex-col items-end">
           <span class="text-xs text-muted-foreground">
             {{ t('oauth.consent.notYou') }}
           </span>
@@ -114,7 +124,7 @@
         </div>
       </section>
 
-      <section class="flex flex-col gap-2">
+      <section v-if="!accountSignIn" class="flex flex-col gap-2">
         <p class="m-0 text-sm font-medium">
           {{ t('oauth.consent.workspaceLabel') }}
         </p>
@@ -164,7 +174,7 @@
         </RadioGroupRoot>
       </section>
 
-      <section class="flex flex-col gap-3">
+      <section v-if="!accountSignIn" class="flex flex-col gap-3">
         <p class="m-0 text-sm font-medium">
           {{ t('oauth.consent.detailsHeader') }}
         </p>
@@ -220,14 +230,13 @@
           size="lg"
           class="w-full bg-ink-500 hover:bg-ink-400"
           :loading="submitting === 'allow'"
-          :disabled="
-            isSubmitting || switchingAccount || !selectedWorkspaceIsValid
-          "
+          :disabled="isSubmitting || switchingAccount || !canAllow"
           @click="submit('allow')"
         >
           {{ t('oauth.consent.allow') }}
         </Button>
         <Button
+          v-if="!accountSignIn"
           variant="secondary"
           size="lg"
           class="w-full bg-ink-600 hover:bg-ink-400"
@@ -279,10 +288,8 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   OAuthApiError,
   fetchOAuthConsentChallenge,
-  grantsEveryWorkspace,
   isFirstPartyClient,
   redirectHost,
-  signsInWithoutConsent,
   submitOAuthConsentDecision,
   verifiedClient,
   verifiedClientIcon
@@ -310,14 +317,7 @@ const { userEmail, userPhotoUrl } = useCurrentUser()
 function getDefaultWorkspaceId(
   source: OAuthConsentChallenge | undefined
 ): string | undefined {
-  if (!source) return undefined
-  if (grantsEveryWorkspace(source)) {
-    const personal = source.workspaces.find(
-      (workspace) => workspace.type === 'personal'
-    )
-    return (personal ?? source.workspaces[0])?.id
-  }
-  return source.workspaces.length === 1 ? source.workspaces[0].id : undefined
+  return source?.workspaces.length === 1 ? source.workspaces[0].id : undefined
 }
 
 const challenge = ref<OAuthConsentChallenge | null>(initialChallenge ?? null)
@@ -330,8 +330,15 @@ const isSubmitting = computed(() => submitting.value !== null)
 const switchingAccount = ref(false)
 const signInAgainPath = ref<string>()
 
+// Cloud's fact that this sign-in covers the whole account (Comfy Desktop): the
+// page asks for no workspace and posts the one Cloud names. The click stays;
+// it is the only sign that the user started the sign-in.
+const accountSignIn = computed(() => challenge.value?.account_sign_in)
+
+const canSwitchAccount = computed(() => flags.oauthConsentSwitchAccountEnabled)
+
 const signedInAccount = computed(() => {
-  if (!flags.oauthConsentSwitchAccountEnabled) return null
+  if (!accountSignIn.value && !canSwitchAccount.value) return null
   const sessionEmail = challenge.value?.user_email
   if (!sessionEmail) return null
   return {
@@ -374,6 +381,10 @@ const selectedWorkspaceIsValid = computed(() =>
   )
 )
 
+const canAllow = computed(
+  () => Boolean(accountSignIn.value) || selectedWorkspaceIsValid.value
+)
+
 function scopeLabel(scope: string): string {
   const key = `oauth.scopes.${scope}.label`
   return te(key) ? t(key) : scope
@@ -402,14 +413,8 @@ async function loadChallenge() {
   }
   try {
     const next = await fetchOAuthConsentChallenge(oauthRequestId)
-    const workspaceId = getDefaultWorkspaceId(next)
-    if (workspaceId && signsInWithoutConsent(next)) {
-      const failure = await decisionFailure(next, 'allow', workspaceId)
-      if (!failure) return
-      errorMessage.value = failure
-    }
     challenge.value = next
-    selectedWorkspaceId.value = workspaceId
+    selectedWorkspaceId.value = getDefaultWorkspaceId(next)
   } catch (error) {
     if (error instanceof OAuthApiError && error.code === 'login_required') {
       errorMessage.value = t('oauth.consent.loginRequired')
@@ -442,9 +447,11 @@ function forbiddenMessage(code: string | undefined): string {
 
 async function submit(decision: 'allow' | 'deny') {
   if (!challenge.value) return
-  if (decision === 'allow' && !selectedWorkspaceIsValid.value) return
+  if (decision === 'allow' && !canAllow.value) return
   const workspaceId =
-    selectedWorkspaceId.value ?? challenge.value.workspaces[0]?.id
+    accountSignIn.value?.workspace_id ??
+    selectedWorkspaceId.value ??
+    challenge.value.workspaces[0]?.id
   if (!workspaceId) {
     errorMessage.value = t('oauth.consent.genericError')
     return
@@ -452,28 +459,19 @@ async function submit(decision: 'allow' | 'deny') {
 
   errorMessage.value = ''
   submitting.value = decision
-  errorMessage.value =
-    (await decisionFailure(challenge.value, decision, workspaceId)) ?? ''
-  submitting.value = null
-}
-
-async function decisionFailure(
-  source: OAuthConsentChallenge,
-  decision: 'allow' | 'deny',
-  workspaceId: string
-): Promise<string | undefined> {
   try {
     await submitOAuthConsentDecision({
-      oauthRequestId: source.oauth_request_id,
-      csrfToken: source.csrf_token,
+      oauthRequestId: challenge.value.oauth_request_id,
+      csrfToken: challenge.value.csrf_token,
       decision,
       workspaceId,
-      expectedRedirectUri: source.redirect_uri
+      expectedRedirectUri: challenge.value.redirect_uri
     })
     clearOAuthRequestId()
-    return undefined
   } catch (error) {
-    return messageForError(error)
+    errorMessage.value = messageForError(error)
+  } finally {
+    submitting.value = null
   }
 }
 

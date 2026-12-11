@@ -50,6 +50,9 @@ const i18n = createI18n({
           noWorkspaces: 'No eligible workspaces are available.',
           title: '{client} wants access',
           subtitle: 'Sign in to {resource} to continue',
+          accountSignInTitle: 'Continue to {client}',
+          accountSignInNotice:
+            'Only continue if you started this sign-in from {client}.',
           workspaceLabel: 'Your Workspaces',
           detailsHeader: 'Details',
           permissionsHeader: 'Permissions',
@@ -391,22 +394,6 @@ describe('OAuthConsentView', () => {
     expect(screen.getByText('mcp:unknown:test')).toBeVisible()
   })
 
-  const renderWithEnglishCatalog = (
-    overrides: Partial<OAuthConsentChallenge>
-  ) =>
-    render(OAuthConsentView, {
-      global: {
-        plugins: [
-          createI18n({
-            legacy: false,
-            locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
-      },
-      props: { initialChallenge: { ...challenge, ...overrides } }
-    })
-
   it.for([
     {
       scope: 'comfy-router:models:invoke',
@@ -424,106 +411,28 @@ describe('OAuthConsentView', () => {
   ])(
     'renders $scope as "$label" from the English catalog',
     ({ scope, label }) => {
-      renderWithEnglishCatalog({
-        resource_display_name: 'Comfy Router',
-        scopes: [scope]
+      render(OAuthConsentView, {
+        global: {
+          plugins: [
+            createI18n({
+              legacy: false,
+              locale: 'en',
+              messages: { en: enMessages }
+            })
+          ]
+        },
+        props: {
+          initialChallenge: {
+            ...challenge,
+            resource_display_name: 'Comfy Router',
+            scopes: [scope]
+          }
+        }
       })
 
       expect(screen.getByText(label)).toBeVisible()
     }
   )
-
-  const DESKTOP_SCOPES = [
-    'comfy-cloud:user:read',
-    'comfy-cloud:workspace-token:mint'
-  ]
-
-  it.for([
-    {
-      case: 'the personal workspace',
-      workspaces: [challenge.workspaces[1], challenge.workspaces[0]],
-      expected: 'personal-workspace'
-    },
-    {
-      case: 'the first workspace when there is no personal one',
-      workspaces: [
-        challenge.workspaces[1],
-        { id: 'studio', name: 'Studio', type: 'team', role: 'owner' }
-      ],
-      expected: 'team-workspace'
-    }
-  ] as const)(
-    'approves a Desktop sign-in with $case and never shows the consent',
-    async ({ workspaces, expected }) => {
-      await loadConsentFromUrl({
-        scopes: DESKTOP_SCOPES,
-        workspaces: [...workspaces]
-      })
-
-      await waitFor(() => {
-        expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledExactlyOnceWith({
-          oauthRequestId: challenge.oauth_request_id,
-          csrfToken: 'csrf-token',
-          decision: 'allow',
-          workspaceId: expected,
-          expectedRedirectUri: 'http://127.0.0.1:50632/cb'
-        })
-      })
-      expect(screen.getByText('Loading authorization request…')).toBeVisible()
-      expect(
-        screen.queryByText('Comfy Desktop wants access')
-      ).not.toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Continue' })
-      ).not.toBeInTheDocument()
-    }
-  )
-
-  it.for([
-    {
-      case: 'a first-party sign-in without the workspace-token mint scope',
-      overrides: { scopes: ['comfy-cloud:user:read'] }
-    },
-    {
-      case: 'a dynamic client asking for the workspace-token mint scope',
-      overrides: { scopes: DESKTOP_SCOPES, client_provenance: 'dynamic' }
-    },
-    {
-      case: 'a Desktop sign-in with no eligible workspace',
-      overrides: { scopes: DESKTOP_SCOPES, workspaces: [] }
-    }
-  ] satisfies { case: string; overrides: Partial<OAuthConsentChallenge> }[])(
-    'still asks for consent on $case',
-    async ({ overrides }) => {
-      await loadConsentFromUrl(overrides)
-
-      expect(
-        await screen.findByText('Comfy Desktop wants access')
-      ).toBeVisible()
-      expect(mockSubmitOAuthConsentDecision).not.toHaveBeenCalled()
-    }
-  )
-
-  it('shows the consent with the error when a Desktop sign-in cannot be approved, so another workspace can be picked', async () => {
-    mockSubmitOAuthConsentDecision.mockRejectedValueOnce(
-      new OAuthApiError('workspace not accessible', 400)
-    )
-    const user = userEvent.setup()
-    await loadConsentFromUrl({ scopes: DESKTOP_SCOPES })
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This consent request has expired or has already been used.'
-    )
-    await user.click(screen.getByRole('radio', { name: /Team/ }))
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-
-    expect(mockSubmitOAuthConsentDecision).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        decision: 'allow',
-        workspaceId: 'team-workspace'
-      })
-    )
-  })
 
   it('falls back to the English credit-spending label for an untranslated locale', () => {
     render(OAuthConsentView, {
@@ -874,5 +783,95 @@ describe('OAuthConsentView signed-in account', () => {
         decision: 'allow'
       })
     )
+  })
+})
+
+describe('OAuthConsentView account sign-in', () => {
+  const desktopSignIn = {
+    scopes: ['comfy-cloud:user:read', 'comfy-cloud:workspace-token:mint'],
+    user_email: 'ada@example.com',
+    user_display_name: 'Ada Lovelace',
+    account_sign_in: { workspace_id: 'personal-workspace' }
+  } satisfies Partial<OAuthConsentChallenge>
+
+  beforeEach(() => {
+    mockSubmitOAuthConsentDecision.mockResolvedValue(undefined)
+    vi.mocked(useFeatureFlags().flags).oauthConsentSwitchAccountEnabled = false
+  })
+
+  it('shows the account and one Continue button, without workspaces, permissions or the redirect', () => {
+    renderConsent(desktopSignIn)
+
+    expect(
+      screen.getByRole('heading', { name: 'Continue to Comfy Desktop' })
+    ).toBeVisible()
+    expect(
+      screen.getByText(
+        'Only continue if you started this sign-in from Comfy Desktop.'
+      )
+    ).toBeVisible()
+    const account = screen.getByRole('region', { name: 'Signed in as' })
+    expect(account).toHaveTextContent('Ada Lovelace')
+    expect(account).toHaveTextContent('ada@example.com')
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent.trim())
+    ).toEqual(['Continue'])
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+    expect(screen.queryByText('Permissions')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('http://127.0.0.1:50632/cb')
+    ).not.toBeInTheDocument()
+  })
+
+  it('approves nothing until the click, then posts the workspace Cloud named', async () => {
+    const user = userEvent.setup()
+    await loadConsentFromUrl({
+      ...desktopSignIn,
+      account_sign_in: { workspace_id: 'team-workspace' }
+    })
+
+    await screen.findByRole('heading', { name: 'Continue to Comfy Desktop' })
+    expect(mockSubmitOAuthConsentDecision).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledExactlyOnceWith({
+      oauthRequestId: challenge.oauth_request_id,
+      csrfToken: 'csrf-token',
+      decision: 'allow',
+      workspaceId: 'team-workspace',
+      expectedRedirectUri: 'http://127.0.0.1:50632/cb'
+    })
+  })
+
+  it('keeps the page and shows why when the approval fails', async () => {
+    mockSubmitOAuthConsentDecision.mockRejectedValueOnce(
+      new OAuthApiError('expired', 400)
+    )
+    const user = userEvent.setup()
+    renderConsent(desktopSignIn)
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This consent request has expired or has already been used.'
+    )
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+  })
+
+  it('offers Switch account only behind its flag', () => {
+    vi.mocked(useFeatureFlags().flags).oauthConsentSwitchAccountEnabled = true
+    renderConsent(desktopSignIn)
+
+    expect(screen.getByRole('button', { name: 'Switch account' })).toBeVisible()
+  })
+
+  it('shows the full consent when Cloud sends no account sign-in, whatever the scopes', () => {
+    const { account_sign_in: _, ...withoutFact } = desktopSignIn
+    renderConsent(withoutFact)
+
+    expect(screen.getByText('Comfy Desktop wants access')).toBeVisible()
+    expect(screen.getByRole('radiogroup')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible()
   })
 })

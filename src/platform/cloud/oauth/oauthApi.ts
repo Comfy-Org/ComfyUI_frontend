@@ -43,28 +43,26 @@ export type OAuthConsentChallenge = Omit<
      * Not in the spec yet.
      */
     client_application_type?: 'native' | 'web'
+    /**
+     * The account the decision is made for: the session the challenge was read
+     * with. Comfy-Org/cloud#22015 adds these and account_sign_in to the spec;
+     * they are declared here until @comfyorg/ingest-types is regenerated.
+     */
     user_email?: string
     user_display_name?: string
+    /**
+     * Present when Cloud signs the client in to the whole account rather than
+     * one workspace (Comfy Desktop). The page then shows the account and one
+     * Continue button, and posts this workspace with the decision. Cloud
+     * decides it; the page never works it out from the client or the scopes.
+     */
+    account_sign_in?: { workspace_id: string }
   }
 
 export function isFirstPartyClient(
   challenge: Pick<OAuthConsentChallenge, 'client_provenance'>
 ): boolean {
   return challenge.client_provenance === 'first_party'
-}
-
-const WORKSPACE_TOKEN_MINT_SCOPE = 'comfy-cloud:workspace-token:mint'
-
-export function grantsEveryWorkspace(
-  challenge: Pick<OAuthConsentChallenge, 'scopes'>
-): boolean {
-  return challenge.scopes.includes(WORKSPACE_TOKEN_MINT_SCOPE)
-}
-
-export function signsInWithoutConsent(
-  challenge: Pick<OAuthConsentChallenge, 'client_provenance' | 'scopes'>
-): boolean {
-  return isFirstPartyClient(challenge) && grantsEveryWorkspace(challenge)
 }
 
 const verifiedClientIcons: Partial<
@@ -174,7 +172,8 @@ function assertChallenge(
     !Array.isArray(challenge.workspaces) ||
     !challenge.workspaces.every(isValidWorkspace) ||
     !isOptionalString(challenge.user_email) ||
-    !isOptionalString(challenge.user_display_name)
+    !isOptionalString(challenge.user_display_name) ||
+    !isOptionalAccountSignIn(challenge.account_sign_in)
   ) {
     throw new Error('OAuth consent challenge is invalid')
   }
@@ -182,6 +181,13 @@ function assertChallenge(
 
 function isOptionalString(value: unknown): boolean {
   return value === undefined || typeof value === 'string'
+}
+
+function isOptionalAccountSignIn(value: unknown): boolean {
+  if (value === undefined) return true
+  if (typeof value !== 'object' || value === null) return false
+  const { workspace_id } = value as { workspace_id?: unknown }
+  return typeof workspace_id === 'string' && workspace_id !== ''
 }
 
 function isValidWorkspace(value: unknown): value is OAuthWorkspace {

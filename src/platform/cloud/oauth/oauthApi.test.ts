@@ -133,6 +133,33 @@ describe('fetchOAuthConsentChallenge', () => {
     )
   })
 
+  it('returns an account sign-in as Cloud sent it', async () => {
+    const accountSignIn = { workspace_id: 'personal-workspace' }
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ ...validChallenge, account_sign_in: accountSignIn })
+    )
+
+    await expect(fetchOAuthConsentChallenge('abc')).resolves.toMatchObject({
+      account_sign_in: accountSignIn
+    })
+  })
+
+  it.for([
+    { case: 'a string', value: 'personal-workspace' },
+    { case: 'null', value: null },
+    { case: 'no workspace', value: {} },
+    { case: 'a non-string workspace', value: { workspace_id: 7 } },
+    { case: 'an empty workspace', value: { workspace_id: '' } }
+  ])('rejects an account_sign_in that is $case', async ({ value }) => {
+    vi.mocked(fetch).mockResolvedValue(
+      okResponse({ ...validChallenge, account_sign_in: value })
+    )
+
+    await expect(fetchOAuthConsentChallenge('abc')).rejects.toThrow(
+      'OAuth consent challenge is invalid'
+    )
+  })
+
   it('rejects when top-level fields are missing', async () => {
     vi.mocked(fetch).mockResolvedValue(
       okResponse({ ...validChallenge, csrf_token: undefined })

@@ -2927,6 +2927,8 @@
       "noWorkspaces": "No eligible workspaces are available for this request.",
       "title": "{client} wants access",
       "subtitle": "Sign in to {resource} to continue",
+      "accountSignInTitle": "Continue to {client}",
+      "accountSignInNotice": "Only continue if you started this sign-in from {client}.",
       "resourceFallback": "this app",
       "workspaceLabel": "Your Workspaces",
       "detailsHeader": "Details",
