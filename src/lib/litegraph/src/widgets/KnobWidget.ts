@@ -229,15 +229,18 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
         ? step_for.delta_y
         : step
 
-    const deltaValue = adjustment * step_with_shift_modifier
     const currentValue = coerceNumericWidgetValue(this.value)
+    const startValue = Number.isNaN(currentValue)
+      ? this.options.min
+      : currentValue
     const newValue = clamp(
-      snapSteppedValue(
-        (Number.isNaN(currentValue) ? this.options.min : currentValue) +
-          deltaValue,
-        step,
-        this.options
-      ),
+      adjustment
+        ? snapSteppedValue(
+            startValue + adjustment * step_with_shift_modifier,
+            step,
+            this.options
+          )
+        : startValue,
       this.options.min,
       this.options.max
     )

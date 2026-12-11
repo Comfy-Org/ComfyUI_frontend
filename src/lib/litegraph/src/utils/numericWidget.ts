@@ -22,7 +22,7 @@ function positive(value: unknown): number | undefined {
 /** The fewest decimal places that represent `value` exactly. */
 function decimalPlaces(value: number): number {
   let digits = 0
-  while (digits < 20 && Number(value.toFixed(digits)) !== value) digits++
+  while (digits < 100 && Number(value.toFixed(digits)) !== value) digits++
   return digits
 }
 

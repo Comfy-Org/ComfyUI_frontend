@@ -112,6 +112,7 @@ describe('snapSteppedValue', () => {
       { round: 0.05 },
       0.15
     ],
+    ['a step finer than 20 decimals', 1e-21, 1e-21, { precision: 20 }, 1e-21],
     ['nothing without step or precision', 0.123456, undefined, {}, 0.123456]
   ])('snaps %s', ([_label, value, step, options, expected]) => {
     expect(snapSteppedValue(value, step, options)).toBe(expected)
