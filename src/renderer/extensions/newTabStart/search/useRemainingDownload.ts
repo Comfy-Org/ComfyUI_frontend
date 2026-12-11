@@ -139,13 +139,14 @@ export function useRemainingDownload(
   { onScreen = ref(true) }: { onScreen?: Readonly<Ref<boolean>> } = {}
 ): Ref<number | undefined> {
   const modelStore = useModelStore()
+  const settingStore = useSettingStore()
   const bytes = ref<number>()
   let controller: AbortController | undefined
   watch(
     [
       () => template().name,
       () => modelStore.models,
-      () => useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels'),
+      () => settingStore.get('Comfy.ErrorSystem.AutoReplaceMissingModels'),
       onScreen
     ],
     async ([name, , , visible], [previousName]) => {
