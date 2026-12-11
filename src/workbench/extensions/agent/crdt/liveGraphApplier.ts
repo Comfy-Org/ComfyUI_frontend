@@ -1842,23 +1842,38 @@ export class LiveGraphApplier {
       const kept = docTypes.get(definitionId)
       for (const nodeId of nodeIds) {
         if (kept?.has(nodeId)) continue
-        const live = this.takeInteriorNode(subgraph, definitionId, nodeId)
-        if (live) this.try(context, () => subgraph?.remove(live))
+        const live = this.interiorDeleteTarget(subgraph, definitionId, nodeId)
+        if (!subgraph || !live) {
+          this.releaseInteriorTarget({ definitionId, nodeId })
+          continue
+        }
+        this.try(context, () => {
+          subgraph.remove(live)
+          this.releaseInteriorTarget({ definitionId, nodeId })
+        })
       }
     }
   }
 
-  private takeInteriorNode(
+  private interiorDeleteTarget(
     subgraph: LGraph | undefined,
     definitionId: string,
     nodeId: string
   ): LGraphNode | null {
     const type = this.interiorIds.get(definitionId)?.get(nodeId)?.type
     const liveId = this.liveInteriorId(definitionId, nodeId)
-    this.interiorIds.get(definitionId)?.delete(nodeId)
     if (!subgraph || liveId === undefined) return null
     const live = subgraph.getNodeById(liveId)
     return live && sameType(type, live) ? live : null
+  }
+
+  private releaseInteriorTarget({
+    definitionId,
+    nodeId
+  }: InteriorTargetInput): void {
+    const mapping = this.interiorIds.get(definitionId)
+    const link = mapping?.get(nodeId)
+    if (link) mapping?.set(nodeId, { type: link.type })
   }
 
   private applyInteriors(
@@ -3042,6 +3057,11 @@ type RefreshInteriorIdsInput = {
   subgraph: LGraph
   docIds: readonly string[]
   docTypes: ReadonlyMap<string, string | undefined> | undefined
+}
+
+type InteriorTargetInput = {
+  definitionId: string
+  nodeId: string
 }
 
 type ResolveInteriorIdsInput = {

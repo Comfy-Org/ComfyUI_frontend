@@ -143,6 +143,17 @@ function setSteps(nodeId: number, value: number): GraphOperation {
   }
 }
 
+function setClip(nodeId: number, value: string): GraphOperation {
+  return {
+    op: 'set_widget',
+    node_id: nodeId,
+    widget: 'clip_name',
+    value,
+    path: [String(HOST_ID), String(nodeId)],
+    inner_widget: 'clip_name'
+  }
+}
+
 function deleteInterior(nodeId: number): GraphOperation {
   return {
     op: 'delete_node',
@@ -165,19 +176,24 @@ function followerSession(
   const projection = new AgentCrdtProjection(() => graph)
   projection.bind('workflow', follower)
   let seq = 1
-  function apply(operation: GraphOperation) {
-    seq += 1
-    const vector = Y.encodeStateVector(hostDoc)
-    const op: Op = {
-      op_id: `op-${seq}`,
+  let opCount = 0
+  function toOp(operation: GraphOperation): Op {
+    opCount += 1
+    return {
+      op_id: `op-${opCount}`,
       actor: 'agent:test',
-      base_version: seq,
-      stamp: [seq, 'agent:test'],
+      base_version: opCount,
+      stamp: [opCount, 'agent:test'],
       ...operation
     }
-    expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
-    ])
+  }
+  function apply(...operations: GraphOperation[]) {
+    seq += 1
+    const vector = Y.encodeStateVector(hostDoc)
+    const ops = operations.map(toOp)
+    expect(applyOps(hostDoc, ops, CATALOG).outcomes).toEqual(
+      ops.map(({ op_id }) => ({ op_id, outcome: 'applied' }))
+    )
     const update = Y.encodeStateAsUpdate(hostDoc, vector)
     follower.applyRemoteUpdate(update)
     expect(
@@ -434,8 +450,22 @@ describe('PM-2809 subgraph interior identity', () => {
     })
   })
 
-  describe('does not delete an unrelated node for a lost interior', () => {
+  describe('does not delete an unrelated node for a lost or unresolved interior', () => {
     it.for([
+      {
+        name: 'that was never paired and whose id an unrelated node holds',
+        document: [
+          { id: 11, type: SAMPLER },
+          { id: 12, type: 'VAELoader' }
+        ],
+        live: [
+          { id: 101, type: SAMPLER },
+          { id: 12, type: SAMPLER }
+        ],
+        change: { removed: [], added: [] },
+        deleted: 12,
+        survivor: 12
+      },
       {
         name: 'that reuses the interior id with another type',
         document: [
@@ -480,6 +510,56 @@ describe('PM-2809 subgraph interior identity', () => {
       apply(deleteInterior(deleted))
 
       expect(steps(subgraph, survivor)).toBe(20)
+    })
+  })
+
+  describe('replays a failed deletion frame against the same interior identity', () => {
+    it('keeps an unrelated node that holds the id of a never-paired interior', () => {
+      const { subgraph, apply, projection } = followerSession(
+        [
+          { id: 11, type: SAMPLER },
+          { id: 12, type: 'VAELoader' },
+          { id: 13, type: 'CLIPLoader' }
+        ],
+        [
+          { id: 101, type: SAMPLER },
+          { id: 12, type: SAMPLER },
+          { id: 103, type: 'CLIPLoader' }
+        ]
+      )
+      apply(setSteps(11, 5))
+      removeLiveInterior(subgraph, 103)
+
+      apply(deleteInterior(12), setClip(13, 'other.safetensors'))
+      expect(projection.hasPendingFailure('workflow')).toBe(true)
+      projection.retryFailed('workflow')
+
+      expect(steps(subgraph, 12)).toBe(20)
+      expect(steps(subgraph, 101)).toBe(5)
+    })
+
+    it('removes a reminted interior whose first removal threw', () => {
+      const { subgraph, apply, projection } = followerSession(
+        [{ id: 11, type: SAMPLER }],
+        [{ id: 101, type: SAMPLER }]
+      )
+      apply(setSteps(11, 5))
+      const remove = subgraph.remove.bind(subgraph)
+      let failRemoval = true
+      subgraph.remove = (node) => {
+        if (failRemoval) {
+          failRemoval = false
+          throw new Error('removal failed')
+        }
+        remove(node)
+      }
+
+      apply(deleteInterior(11))
+      expect(subgraph.getNodeById(toNodeId(101))).not.toBeNull()
+      projection.retryFailed('workflow')
+
+      expect(subgraph.getNodeById(toNodeId(101))).toBeNull()
+      expect(projection.hasPendingFailure('workflow')).toBe(false)
     })
   })
 
