@@ -112,6 +112,25 @@ function chipRemoveButtons() {
   return screen.queryAllByRole('button', { name: 'projects.members.remove' })
 }
 
+function chipNames() {
+  return chipRemoveButtons().map((button) =>
+    button.parentElement?.textContent.trim()
+  )
+}
+
+function highlightedChipName() {
+  return chipRemoveButtons()
+    .map((button) => button.parentElement)
+    .find((chip) => chip?.getAttribute('aria-current') === 'true')
+    ?.textContent.trim()
+}
+
+async function pickBenAndCara(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(memberSearch())
+  await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
+  await user.click(screen.getByRole('option', { name: /Cara Singh/ }))
+}
+
 function addedMemberEmails() {
   return screen
     .getAllByRole('listitem')
@@ -372,6 +391,56 @@ describe('ProjectFormDialogContent create', () => {
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
       'projects.members.remove'
     )
+  })
+
+  it('moves a chip highlight with the arrow keys while focus stays in the field', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+
+    await user.keyboard('{ArrowLeft}')
+    expect(highlightedChipName()).toBe('Cara Singh')
+    await user.keyboard('{ArrowLeft}')
+    expect(highlightedChipName()).toBe('Ben Ortiz')
+    await user.keyboard('{ArrowLeft}')
+    expect(highlightedChipName()).toBe('Ben Ortiz')
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(highlightedChipName()).toBeUndefined()
+    expect(memberSearch()).toHaveFocus()
+  })
+
+  it('removes the last chip when Backspace is pressed twice in an empty field', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+
+    await user.keyboard('{Backspace}')
+    expect(chipNames()).toEqual(['Ben Ortiz', 'Cara Singh'])
+    expect(highlightedChipName()).toBe('Cara Singh')
+
+    await user.keyboard('{Backspace}')
+    expect(chipNames()).toEqual(['Ben Ortiz'])
+    expect(highlightedChipName()).toBe('Ben Ortiz')
+    expect(memberSearch()).toHaveFocus()
+  })
+
+  it('removes the highlighted chip with Delete', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{Delete}')
+
+    expect(chipNames()).toEqual(['Cara Singh'])
+    expect(highlightedChipName()).toBe('Cara Singh')
+  })
+
+  it('leaves chips alone when the field has text', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+    await user.keyboard('da')
+
+    await user.keyboard('{Backspace}')
+
+    expect(chipNames()).toEqual(['Ben Ortiz', 'Cara Singh'])
+    expect(highlightedChipName()).toBeUndefined()
   })
 
   it('invites every checked member as Editor at once', async () => {
