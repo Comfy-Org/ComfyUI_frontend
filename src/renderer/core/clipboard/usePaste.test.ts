@@ -174,7 +174,7 @@ describe('pasteImageNode', () => {
 
     await pasteImageNode(mockCanvas, dataTransfer.items)
 
-    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage', undefined)
     expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
   })
 
@@ -238,11 +238,37 @@ describe('pasteImageNodes', () => {
     const result = await pasteImageNodes(mockCanvas, [file1, file2])
 
     expect(createNode).toHaveBeenCalledTimes(2)
-    expect(createNode).toHaveBeenNthCalledWith(1, mockCanvas, 'LoadImage')
-    expect(createNode).toHaveBeenNthCalledWith(2, mockCanvas, 'LoadImage')
+    expect(createNode).toHaveBeenNthCalledWith(
+      1,
+      mockCanvas,
+      'LoadImage',
+      undefined
+    )
+    expect(createNode).toHaveBeenNthCalledWith(
+      2,
+      mockCanvas,
+      'LoadImage',
+      undefined
+    )
     expect(mockNode1.pasteFile).toHaveBeenCalledWith(file1)
     expect(mockNode2.pasteFile).toHaveBeenCalledWith(file2)
     expect(result).toEqual([mockNode1, mockNode2])
+  })
+
+  it('passes the node-add source through to createNode', async () => {
+    vi.mocked(createNode).mockResolvedValue(createMockNode())
+
+    await pasteImageNodes(
+      mockCanvas,
+      [createImageFile('dropped.png')],
+      'file_drop_alt'
+    )
+
+    expect(createNode).toHaveBeenCalledWith(
+      mockCanvas,
+      'LoadImage',
+      'file_drop_alt'
+    )
   })
 
   it('should handle empty file list', async () => {
@@ -263,7 +289,7 @@ describe('pasteAudioNode', () => {
 
     await pasteAudioNode(mockCanvas, dataTransfer.items)
 
-    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadAudio')
+    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadAudio', undefined)
     expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
   })
 
@@ -315,8 +341,18 @@ describe('pasteAudioNodes', () => {
     const result = await pasteAudioNodes(mockCanvas, [file1, file2])
 
     expect(createNode).toHaveBeenCalledTimes(2)
-    expect(createNode).toHaveBeenNthCalledWith(1, mockCanvas, 'LoadAudio')
-    expect(createNode).toHaveBeenNthCalledWith(2, mockCanvas, 'LoadAudio')
+    expect(createNode).toHaveBeenNthCalledWith(
+      1,
+      mockCanvas,
+      'LoadAudio',
+      undefined
+    )
+    expect(createNode).toHaveBeenNthCalledWith(
+      2,
+      mockCanvas,
+      'LoadAudio',
+      undefined
+    )
     expect(mockNode1.pasteFile).toHaveBeenCalledWith(file1)
     expect(mockNode2.pasteFile).toHaveBeenCalledWith(file2)
     expect(result).toEqual([mockNode1, mockNode2])
@@ -351,7 +387,7 @@ describe('pasteVideoNode', () => {
 
     await pasteVideoNode(mockCanvas, dataTransfer.items)
 
-    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadVideo')
+    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadVideo', undefined)
     expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
   })
 
@@ -403,8 +439,18 @@ describe('pasteVideoNodes', () => {
     const result = await pasteVideoNodes(mockCanvas, [file1, file2])
 
     expect(createNode).toHaveBeenCalledTimes(2)
-    expect(createNode).toHaveBeenNthCalledWith(1, mockCanvas, 'LoadVideo')
-    expect(createNode).toHaveBeenNthCalledWith(2, mockCanvas, 'LoadVideo')
+    expect(createNode).toHaveBeenNthCalledWith(
+      1,
+      mockCanvas,
+      'LoadVideo',
+      undefined
+    )
+    expect(createNode).toHaveBeenNthCalledWith(
+      2,
+      mockCanvas,
+      'LoadVideo',
+      undefined
+    )
     expect(mockNode1.pasteFile).toHaveBeenCalledWith(file1)
     expect(mockNode2.pasteFile).toHaveBeenCalledWith(file2)
     expect(result).toEqual([mockNode1, mockNode2])
@@ -448,7 +494,11 @@ describe('usePaste', () => {
     document.dispatchEvent(event)
 
     await vi.waitFor(() => {
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        undefined
+      )
       expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
     })
   })
@@ -487,7 +537,11 @@ describe('usePaste', () => {
     document.dispatchEvent(event)
 
     await vi.waitFor(() => {
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadAudio')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadAudio',
+        undefined
+      )
       expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
     })
   })
@@ -526,7 +580,11 @@ describe('usePaste', () => {
     document.dispatchEvent(event)
 
     await vi.waitFor(() => {
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadVideo')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadVideo',
+        undefined
+      )
       expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
     })
   })
@@ -1040,7 +1098,11 @@ describe('usePaste', () => {
       paste(createDataTransfer([createImageFile()]))
 
       await vi.waitFor(() => {
-        expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+        expect(createNode).toHaveBeenCalledWith(
+          mockCanvas,
+          'LoadImage',
+          undefined
+        )
       })
       expect(node.pasteFile).not.toHaveBeenCalled()
     })

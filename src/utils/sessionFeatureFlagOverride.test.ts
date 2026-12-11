@@ -47,6 +47,18 @@ describe('getSessionOverride', () => {
     expect(getSessionOverride('onboarding_tour_enabled')).toBe(true)
   })
 
+  it('turns on the flag that a requested flag requires', () => {
+    visit('/?ff=asset_folders')
+
+    expect(getSessionOverride('asset_management')).toBe(true)
+  })
+
+  it('turns off a flag whose required flag is requested off', () => {
+    visit('/?ff=asset_management:false&ff=asset_folders')
+
+    expect(getSessionOverride('asset_folders')).toBe(false)
+  })
+
   it('parses an explicit boolean rather than a truthy string', () => {
     visit('/?ff=onboarding_tour_enabled:false')
 
