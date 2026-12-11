@@ -131,11 +131,11 @@ export const useAuthActions = () => {
     async ({
       beforeSignOut,
       signInPath = '/cloud/login',
-      signInPathOnSignOutError
+      continueToSignInOnError = false
     }: {
       beforeSignOut?: () => Promise<boolean>
       signInPath?: string
-      signInPathOnSignOutError?: string
+      continueToSignInOnError?: boolean
     } = {}): Promise<boolean | undefined> => {
       if (isCloud) {
         const workflowStore = useWorkflowStore()
@@ -175,8 +175,8 @@ export const useAuthActions = () => {
         await authStore.logout()
       } catch (error) {
         reportError(error)
-        if (isCloud && signInPathOnSignOutError) {
-          navigateToCloudSignIn(signInPathOnSignOutError)
+        if (isCloud && continueToSignInOnError) {
+          navigateToCloudSignIn(signInPath)
         }
         return
       }

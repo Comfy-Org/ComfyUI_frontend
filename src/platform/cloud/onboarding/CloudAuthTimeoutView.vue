@@ -96,11 +96,11 @@ const handleRestart = async () => {
     ? { previousFullPath: encodeURIComponent(destination) }
     : {}
   await logout({
-    signInPath: router.resolve({ name: 'cloud-login', query }).href,
-    signInPathOnSignOutError: router.resolve({
+    signInPath: router.resolve({
       name: 'cloud-login',
       query: { ...query, switchAccount: 'true' }
-    }).href
+    }).href,
+    continueToSignInOnError: true
   })
 }
 </script>

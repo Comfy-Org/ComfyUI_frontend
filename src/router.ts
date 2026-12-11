@@ -336,6 +336,8 @@ function installCloudAuthGuards(router: Router): void {
     const authStore = useAuthStore()
 
     if (!authStore.isInitialized) {
+      if (to.name === 'cloud-login' && to.query.switchAccount === 'true') return
+
       try {
         const { isInitialized } = storeToRefs(authStore)
         await until(isInitialized).toBe(true, {

@@ -211,13 +211,13 @@ describe('useAuthActions.logout', () => {
     const error = new Error('network failed')
     vi.mocked(mockAuthStore.logout).mockRejectedValueOnce(error)
     const { logout } = useAuthActions()
-    const signInPathOnSignOutError = '/cloud/login?switchAccount=true'
+    const signInPath = '/cloud/login?switchAccount=true'
 
-    await logout({ signInPathOnSignOutError })
+    await logout({ signInPath, continueToSignInOnError: true })
 
     expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(error)
     expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
-    expect(navigation).toHaveBeenCalledExactlyOnceWith(signInPathOnSignOutError)
+    expect(navigation).toHaveBeenCalledExactlyOnceWith(signInPath)
   })
 
   it('cancels sign-out when the dialog is dismissed (null)', async () => {
@@ -232,7 +232,8 @@ describe('useAuthActions.logout', () => {
       .mockImplementation(() => {})
 
     await logout({
-      signInPathOnSignOutError: '/cloud/login?switchAccount=true'
+      signInPath: '/cloud/login?switchAccount=true',
+      continueToSignInOnError: true
     })
 
     expect(navigation).not.toHaveBeenCalled()
@@ -285,7 +286,8 @@ describe('useAuthActions.logout', () => {
       .mockImplementation(() => {})
 
     await logout({
-      signInPathOnSignOutError: '/cloud/login?switchAccount=true'
+      signInPath: '/cloud/login?switchAccount=true',
+      continueToSignInOnError: true
     })
 
     expect(navigation).not.toHaveBeenCalled()

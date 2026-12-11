@@ -18,7 +18,7 @@ vi.mock(import('@/platform/auth/composables/useAuthActions'), () => {
 })
 
 describe('CloudAuthTimeoutView', () => {
-  it('carries the original workspace into sign-in when restarting', async () => {
+  it('requires interactive sign-in with the original workspace when restarting', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -55,12 +55,9 @@ describe('CloudAuthTimeoutView', () => {
     expect(useAuthActions().logout).toHaveBeenCalledExactlyOnceWith({
       signInPath: router.resolve({
         name: 'cloud-login',
-        query: { previousFullPath }
-      }).href,
-      signInPathOnSignOutError: router.resolve({
-        name: 'cloud-login',
         query: { previousFullPath, switchAccount: 'true' }
-      }).href
+      }).href,
+      continueToSignInOnError: true
     })
   })
 })
