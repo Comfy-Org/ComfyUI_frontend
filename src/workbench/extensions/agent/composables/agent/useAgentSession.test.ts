@@ -12369,7 +12369,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          message: 'Message failed to send: Unreadable agent response body',
+          message: enMessages.agent.sendFailedUncertain,
           retryable: false
         }
       }
@@ -13585,7 +13585,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       label: 'unreadable ack',
       makeError: () =>
         new AgentResponseUnreadableError(new SyntaxError('truncated json')),
-      expectedMessage: `${enMessages.agent.sendFailed}: Unreadable agent response body`
+      expectedMessage: enMessages.agent.sendFailedUncertain
+    },
+    {
+      label: 'accepted ack body times out',
+      makeError: () =>
+        new AgentResponseUnreadableError(
+          new DOMException('Agent post message timeout', 'TimeoutError')
+        ),
+      expectedMessage: enMessages.agent.sendFailedUncertain
     }
   ])(
     'drops events for an unknown turn when ack is lost ($label) and deduplicates the failed row once history loads',

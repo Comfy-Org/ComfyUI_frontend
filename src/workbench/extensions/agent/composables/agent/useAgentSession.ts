@@ -2603,16 +2603,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         message: i18n.global.t('agent.sendFailedDisownedWorkflow')
       }
     }
-    const message = error instanceof Error ? error.message : String(error)
-    if (isUnreadableAckFailure(error)) {
-      return {
-        kind: 'request',
-        message: `${i18n.global.t('agent.sendFailed')}: ${message}`,
-        retryable: false,
-        uncertain: true
-      }
-    }
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
+    if (
+      isUnreadableAckFailure(error) ||
+      (error instanceof DOMException && error.name === 'TimeoutError')
+    ) {
       return {
         kind: 'request',
         message: i18n.global.t('agent.sendFailedUncertain'),
