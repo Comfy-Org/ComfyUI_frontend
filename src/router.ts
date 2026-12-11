@@ -354,7 +354,7 @@ function installCloudAuthGuards(router: Router): void {
         const { isInitialized } = storeToRefs(authStore)
         await until(isInitialized).toBe(true, {
           timeout: 16_000,
-          throwOnTimeout: true
+          throwOnTimeout: to.name !== 'cloud-oauth-consent'
         })
       } catch (error) {
         console.error('Auth initialization failed:', error)

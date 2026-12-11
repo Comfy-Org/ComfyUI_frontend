@@ -234,6 +234,27 @@ describe('cloud sign-in guard', () => {
     }
   )
 
+  it('keeps OAuth consent reachable when Firebase initialization times out', async () => {
+    vi.useFakeTimers()
+    try {
+      useAuthStore().isInitialized = false
+      vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
+      const router = await createAppRouter()
+      const requestId = '550e8400-e29b-41d4-a716-446655440000'
+      const navigation = router.push({
+        name: 'cloud-oauth-consent',
+        query: { oauth_request_id: requestId }
+      })
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-oauth-consent')
+      expect(router.currentRoute.value.query.oauth_request_id).toBe(requestId)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('lets a still signed-in user through when the sign-in check throws', async () => {
     failSignInCheck(true)
     const router = await createAppRouter()
