@@ -8,10 +8,12 @@ import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
+  readMountedNodeResize,
   readMountedNodeSize,
   retireMountedGraphSizes,
   retireMountedNodeSize
 } from '@/renderer/core/layout/store/mountedNodeSizes'
+import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
 
 import { useMountedNodeSize } from './useVueNodeResizeTracking'
 
@@ -47,13 +49,18 @@ class Observer implements ResizeObserver {
 
 const id = toNodeId('node')
 const dirty = vi.fn()
+const resizeContract: NodeResizeContract = {
+  minAt: () => ({ width: 1, height: 1 }),
+  requestedSize: (drawn) => drawn
+}
 const TrackedNode = defineComponent({
   props: { nodeId: { type: String, default: 'node' } },
   setup(props) {
     useMountedNodeSize(
       useTemplateRef<HTMLElement>('node'),
       () => props.nodeId,
-      () => 'Note'
+      () => 'Note',
+      () => resizeContract
     )
     return () => h('div', { ref: 'node', 'data-testid': props.nodeId })
   }
@@ -90,6 +97,17 @@ describe('mounted Vue node measurements', () => {
     expect(Observer.live.size).toBe(1)
     second.view.unmount()
     expect(Observer.live.size).toBe(0)
+  })
+
+  it('offers the resize contract of a mounted node in its own graph until it unmounts', async () => {
+    const { view } = await mountNode()
+
+    expect(readMountedNodeResize(graph, id)).toBe(resizeContract)
+    expect(readMountedNodeResize(new LGraph(), id)).toBeUndefined()
+
+    view.unmount()
+
+    expect(readMountedNodeResize(graph, id)).toBeUndefined()
   })
 
   it('redraws changed measurements and uses the correct collapse state', async () => {

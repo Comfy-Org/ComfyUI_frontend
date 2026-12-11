@@ -1,6 +1,7 @@
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { resolveTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { ResourceState, useModelStore } from '@/stores/modelStore'
 
 export function useTemplateModelAvailability() {
@@ -44,13 +45,17 @@ export function useTemplateModelAvailability() {
       })
     }
 
-    return resolveTemplateModelAvailability(models, {
-      isComplete,
-      models: modelStore.models.map((model) => ({
-        directory: model.directory,
-        name: model.normalized_file_name
-      }))
-    })
+    return resolveTemplateModelAvailability(
+      models,
+      {
+        isComplete,
+        models: modelStore.models.map((model) => ({
+          directory: model.directory,
+          name: model.file_name
+        }))
+      },
+      useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels')
+    )
   }
 
   return { resolveAvailability }
