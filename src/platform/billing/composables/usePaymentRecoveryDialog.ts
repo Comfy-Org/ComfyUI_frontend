@@ -120,7 +120,11 @@ export function usePaymentRecoveryDialog() {
           reportedWorkspaceId = undefined
           return
         }
-        if (!resolved) return
+        if (!resolved) {
+          if (reportedWorkspaceId !== workspaceId)
+            reportedWorkspaceId = undefined
+          return
+        }
         if (!visible) {
           reportedWorkspaceId = undefined
           return

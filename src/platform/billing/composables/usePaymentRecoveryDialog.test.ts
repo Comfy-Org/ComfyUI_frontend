@@ -392,6 +392,33 @@ describe('usePaymentRecoveryDialog', () => {
     )
   })
 
+  it('counts a return to the first workspace before the second resolves as a new appearance', async () => {
+    const resolved = ref(true)
+    useBillingCapabilities().hasResolvedCapabilities = computed(
+      () => resolved.value
+    )
+    const workspaceStore = useTeamWorkspaceStore()
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile('billing_tab_banner', true)
+    )
+
+    resolved.value = false
+    Object.assign(workspaceStore, { activeWorkspaceId: 'ws-other' })
+    await nextTick()
+    Object.assign(workspaceStore, { activeWorkspaceId: 'ws-paused' })
+    await nextTick()
+    resolved.value = true
+    await nextTick()
+    scope.stop()
+
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+    expect(reported).toHaveBeenCalledTimes(2)
+    expect(reported).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspace_id: 'ws-paused' })
+    )
+  })
+
   it('reports an exposure at once while status is pending, with the invoice unknown', async () => {
     const status = ref<SubscriptionInfo | null>(null)
     useBillingContext().subscription = computed(() => status.value)
