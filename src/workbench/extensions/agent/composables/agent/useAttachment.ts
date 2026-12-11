@@ -113,8 +113,6 @@ function uploadErrorCode(cause: unknown): string | undefined {
     : undefined
 }
 
-// Agent routes answer `{ error }` or `{ error: { message } }`; the ingest upload
-// routes (`/upload/image`) answer `{ code, message }` with an empty code on 400.
 function backendErrorText(body: Record<string, unknown>): string | undefined {
   const { error } = body
   if (typeof error === 'string') return error
@@ -136,7 +134,8 @@ function uploadErrorDetail(
   const body = backendErrorBody(cause)
   const text = body ? backendErrorText(body) : undefined
   if (!text?.trim()) return undefined
-  const words = (fileName ? text.replaceAll(fileName, '<file>') : text)
+  const bounded = text.slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH * 4)
+  const words = (fileName ? bounded.replaceAll(fileName, '<file>') : bounded)
     .split(/\s+/)
     .filter(Boolean)
     .map((word) =>

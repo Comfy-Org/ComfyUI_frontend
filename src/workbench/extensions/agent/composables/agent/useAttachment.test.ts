@@ -1296,6 +1296,23 @@ describe('useAttachment', () => {
     expect(tags).not.toHaveProperty('upload_error_code')
   })
 
+  it('bounds an overlong upload error message before redacting it', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `bad ${'!'.repeat(80_000)}x`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    const tags = vi.mocked(reportError).mock.calls[0][1].tags
+    expect(tags.upload_error_detail).toMatch(/^bad !+$/)
+    expect(String(tags.upload_error_detail).length).toBeLessThanOrEqual(120)
+  })
+
   it.for([
     {
       label: 'a network failure',
