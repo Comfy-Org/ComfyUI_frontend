@@ -113,6 +113,10 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import {
+  isLocalDesktopRunImageOutputEnabled,
+  startLocalDesktopRunImageOutputFlag
+} from '@/platform/telemetry/desktopRunImageOutput'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import * as distribution from '@/platform/distribution/types'
@@ -3431,12 +3435,9 @@ describe('ComfyApp', () => {
         events: []
       },
       {
-        platform: 'Desktop with the dedicated relay',
+        platform: 'Desktop without native enrollment',
         host: { Telemetry: { captureRunImageOutput: vi.fn() } },
-        events: [
-          { phase: 'started' },
-          { phase: 'resolved', outcome: 'submission_failed' }
-        ]
+        events: []
       }
     ])(
       'checks visible-image cohort eligibility before a Run refusal on $platform',
@@ -3463,8 +3464,88 @@ describe('ComfyApp', () => {
         expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
           events.map((event) => expect.objectContaining(event))
         )
+        if (host && 'captureRunImageOutput' in host.Telemetry) {
+          expect(host.Telemetry.captureRunImageOutput).not.toHaveBeenCalled()
+        }
       }
     )
+
+    it('uses native Run enrollment without enabling generic local telemetry', async () => {
+      const captureRunImageOutput = vi.fn()
+      vi.stubGlobal('__comfyDesktop2', {
+        Telemetry: {
+          captureRunImageOutput,
+          isLocalRunImageOutputEnabled: vi.fn().mockResolvedValue(true)
+        }
+      })
+      const stop = startLocalDesktopRunImageOutputFlag()
+      onTestFinished(() => stop?.())
+      await vi.waitFor(() =>
+        expect(isLocalDesktopRunImageOutputEnabled()).toBe(true)
+      )
+
+      const graph = new LGraph()
+      const node = new LGraphNode('SaveImage')
+      node.comfyClass = 'SaveImage'
+      graph.add(node)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
+      setTelemetryRegistry(null)
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(false)
+      expect(captureRunImageOutput.mock.calls).toEqual([
+        [
+          'app:workflow_run_image_output_started',
+          expect.objectContaining({ duration_ms: 1 })
+        ],
+        [
+          'app:workflow_run_image_output_resolved',
+          expect.objectContaining({ outcome: 'submission_failed' })
+        ]
+      ])
+    })
+
+    it('keeps an accepted Desktop Run queued when the native telemetry bridge throws', async () => {
+      const captureRunImageOutput = vi.fn(() => {
+        throw new Error('Native telemetry bridge unavailable')
+      })
+      vi.stubGlobal('__comfyDesktop2', {
+        Telemetry: {
+          captureRunImageOutput,
+          isLocalRunImageOutputEnabled: vi.fn().mockResolvedValue(true)
+        }
+      })
+      const stop = startLocalDesktopRunImageOutputFlag()
+      onTestFinished(() => stop?.())
+      await vi.waitFor(() =>
+        expect(isLocalDesktopRunImageOutputEnabled()).toBe(true)
+      )
+
+      const graph = new LGraph()
+      const node = new LGraphNode('SaveImage')
+      node.comfyClass = 'SaveImage'
+      graph.add(node)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: { [node.id]: { class_type: 'SaveImage', inputs: {} } }
+      })
+      const promptId = 'desktop-run-telemetry-bridge-failure'
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
+      onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(true)
+      expect(useExecutionStore().queuedJobs[promptId]).toBeDefined()
+      runImageOutput.recordCachedNodes(promptId, [node.id])
+      runImageOutput.observeExecutionCompleted(promptId)
+      expect(captureRunImageOutput).toHaveBeenCalledTimes(2)
+    })
 
     it.for([
       {
