@@ -1,14 +1,14 @@
 <template>
   <div
     v-if="homeUrl"
-    class="flex w-(--sidebar-default-connected-width) shrink-0 justify-center border-r border-transparent"
+    class="flex w-(--sidebar-default-connected-width) shrink-0 items-center self-stretch border-r border-border/50 px-0.5"
   >
     <Button
       as="a"
       :href="homeUrl"
       variant="textonly"
       size="unset"
-      class="no-drag h-8 rounded-lg px-2"
+      class="no-drag h-8 w-full rounded-lg px-2 hover:bg-input/50"
       :tooltip="$t('g.home')"
       tooltip-side="bottom"
       :aria-label="$t('g.home')"
