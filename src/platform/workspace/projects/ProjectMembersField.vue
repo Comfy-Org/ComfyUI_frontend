@@ -1,6 +1,10 @@
 <template>
   <div ref="root" class="flex flex-col gap-3">
-    <div class="flex items-start gap-2">
+    <div
+      class="flex items-start gap-2"
+      @keydown="onSearchKeydown"
+      @focusout="highlightedId = undefined"
+    >
       <SearchAutocomplete
         ref="search"
         v-model="query"
@@ -35,6 +39,12 @@
               :key="member.id"
               :data-pending-id="member.id"
               :label="member.name"
+              :aria-current="member.id === highlightedId"
+              :data-state="member.id === highlightedId ? 'active' : 'inactive'"
+              :class="
+                member.id === highlightedId &&
+                'outline-1 outline-offset-1 outline-ring'
+              "
               removable
               :remove-label="
                 $t('projects.members.remove', { name: member.name })
@@ -130,6 +140,7 @@ import SearchAutocomplete from '@comfyorg/design-system/search-input/SearchAutoc
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 
 import MemberIdentity from '@/platform/workspace/projects/MemberIdentity.vue'
+import { chipKeyOutcome } from '@/platform/workspace/projects/chipKeyboard'
 import {
   DEFAULT_PROJECT_ROLE,
   projectRoleOptions,
@@ -159,6 +170,7 @@ const dialog = computed(
   () => root.value?.closest('[role="dialog"]') ?? undefined
 )
 const pendingIds = ref<string[]>([])
+const highlightedId = ref<string>()
 
 const roleOptions = computed(() =>
   projectRoleOptions.map(({ key, value }) => ({
@@ -199,6 +211,31 @@ const matches = computed(() => {
 function setPending(ids: string[] | undefined) {
   if (disabled) return
   pendingIds.value = ids ?? []
+}
+
+function isCaretAtStart(target: EventTarget | null) {
+  return (
+    target instanceof HTMLInputElement &&
+    target.selectionStart === 0 &&
+    target.selectionEnd === 0
+  )
+}
+
+function onSearchKeydown(event: KeyboardEvent) {
+  if (event.isComposing || !isCaretAtStart(event.target)) {
+    highlightedId.value = undefined
+    return
+  }
+  const outcome = chipKeyOutcome(
+    pendingIds.value,
+    highlightedId.value,
+    event.key
+  )
+  highlightedId.value = outcome.highlighted
+  if (outcome.kind === 'ignored') return
+  event.preventDefault()
+  const { removed } = outcome
+  if (removed) setPending(pendingIds.value.filter((id) => id !== removed))
 }
 
 function focusPicker() {
