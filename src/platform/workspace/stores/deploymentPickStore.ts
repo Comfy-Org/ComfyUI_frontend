@@ -390,6 +390,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   }
 
   function reloadOnto(workspaceId: string, deploymentId: string | null) {
+    lastApplied = latestRequest
     setDeploymentHint(workspaceId, deploymentId)
     reloadForDeploymentSwitch(() => {
       dispatch({ type: 'switchFailed' })

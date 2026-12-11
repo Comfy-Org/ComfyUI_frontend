@@ -1238,6 +1238,35 @@ describe('useDeploymentPickStore', () => {
       expect(reload).not.toHaveBeenCalled()
     })
 
+    it('keeps the newer boot hint when a superseded pick refresh answers during reload', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const selected = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockReturnValueOnce(refreshed.promise)
+      mockWorkspaceApi.pickDeployment.mockReturnValueOnce(selected.promise)
+      mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+
+      const linked = store.pickFromLink('dep-1', { isCurrent: () => isCurrent })
+      await vi.advanceTimersByTimeAsync(0)
+      isCurrent = false
+      selected.resolve()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+      await expect(linked).resolves.toEqual({ kind: 'superseded' })
+
+      await store.pick(null)
+      expect(reload).toHaveBeenCalledOnce()
+      expect(readDeploymentHint('ws-1')).toBe('cloud')
+
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(readDeploymentHint('ws-1')).toBe('cloud')
+    })
+
     it('reloads when a late listing finds the linked deployment already picked', async () => {
       const listed = deferred<WorkspaceDeploymentList>()
       mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)
