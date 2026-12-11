@@ -95,4 +95,28 @@ describe('useServerLogs', () => {
 
     expect(logs.value).toEqual(['Log message 1 dont remove me', ''])
   })
+
+  it('should not leave listeners behind when stopped before subscribing resolves', async () => {
+    let resolveSubscription = () => {}
+    vi.spyOn(api, 'subscribeLogs').mockImplementation((enabled) =>
+      enabled
+        ? new Promise<void>((resolve) => {
+            resolveSubscription = resolve
+          })
+        : Promise.resolve()
+    )
+    const { logs, startListening, stopListening } = useServerLogs()
+
+    const starting = startListening()
+    await stopListening()
+    resolveSubscription()
+    await starting
+
+    api.dispatchCustomEvent('logs', {
+      entries: [{ t: '00:00:00', m: 'late message' }],
+      size: { cols: 80, row: 24 }
+    })
+
+    expect(logs.value).toEqual([])
+  })
 })
