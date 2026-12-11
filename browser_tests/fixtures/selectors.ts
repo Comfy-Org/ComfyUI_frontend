@@ -77,6 +77,7 @@ export const TestIds = {
     missingModelImport: 'missing-model-import',
     missingModelImportableRows: 'missing-model-importable-rows',
     missingModelLocate: 'missing-model-locate',
+    missingModelUseReplacement: 'missing-model-use-replacement',
     missingModelReferenceCount: 'missing-model-reference-count',
     missingModelUnsupportedSection:
       'missing-model-import-not-supported-section',
@@ -190,6 +191,10 @@ export const TestIds = {
     slotConnectionDot: 'slot-connection-dot',
     imageGrid: 'image-grid',
     progressFill: 'node-progress-fill'
+  },
+  selectionResize: {
+    handle: 'selection-resize-handle',
+    mark: 'selection-resize-handle-mark'
   },
   selectionToolbox: {
     root: 'selection-toolbox',

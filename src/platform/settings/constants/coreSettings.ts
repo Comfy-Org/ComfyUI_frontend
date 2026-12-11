@@ -1425,6 +1425,18 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.55.0'
   },
   {
+    id: 'Comfy.ErrorSystem.AutoReplaceMissingModels',
+    category: ['Comfy', 'Error System', 'AutoReplaceMissingModels'],
+    sortOrder: -2.5,
+    name: 'Replace missing models automatically',
+    tooltip:
+      'When a workflow references a model that is not found and exactly one available model matches, use it and list the change in a notification. "Exact name" matches the same file name moved into or out of a subfolder. "Alternative quantization" also matches the same model at a different quantization.',
+    type: 'combo',
+    options: ['Never', 'Exact name', 'Alternative quantization'],
+    defaultValue: 'Never',
+    versionAdded: '1.63.0'
+  },
+  {
     id: 'Comfy.Workflow.ShowMissingMediaWarning',
     category: ['Comfy', 'Error System', 'MissingMedia'],
     sortOrder: -3,
