@@ -51,7 +51,7 @@ export function useTemplateModelAvailability() {
         isComplete,
         models: modelStore.models.map((model) => ({
           directory: model.directory,
-          name: model.normalized_file_name
+          name: model.file_name
         }))
       },
       useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels')
