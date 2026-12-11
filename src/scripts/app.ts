@@ -87,6 +87,7 @@ import {
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { disposeRootGraph } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import type {
   ComfyApiWorkflow,
@@ -143,7 +144,6 @@ import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
@@ -533,10 +533,9 @@ export class ComfyApp implements IComfyApp {
    * @deprecated Use app.extensionManager.lastNodeErrors instead
    */
   get lastNodeErrors(): Record<string, NodeError> | null {
-    const rootGraph = this.rootGraphOrUndefined
-    return rootGraph
-      ? useExecutionErrorStore().nodeErrorsFor(toRootGraphId(rootGraph.id))
-      : null
+    const executionErrorStore = useExecutionErrorStore()
+    const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    return rootGraphId ? executionErrorStore.nodeErrorsFor(rootGraphId) : null
   }
 
   /**
@@ -544,9 +543,10 @@ export class ComfyApp implements IComfyApp {
    * @deprecated Use app.extensionManager.lastExecutionError instead
    */
   get lastExecutionError(): ExecutionErrorWsMessage | null {
-    const rootGraph = this.rootGraphOrUndefined
-    return rootGraph
-      ? useExecutionErrorStore().executionErrorFor(toRootGraphId(rootGraph.id))
+    const executionErrorStore = useExecutionErrorStore()
+    const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    return rootGraphId
+      ? executionErrorStore.executionErrorFor(rootGraphId)
       : null
   }
 
@@ -1018,10 +1018,7 @@ export class ComfyApp implements IComfyApp {
     registerDomWidgets(graph)
     this.canvas.setGraph(graph)
     this.scheduleCameraRestore(graph)
-    if (previous && !isOwnedByWorkflow(previous)) {
-      releaseRootGraph(toRootGraphId(previous.id))
-      previous.clear()
-    }
+    if (previous && !isOwnedByWorkflow(previous)) disposeRootGraph(previous)
   }
 
   /** Whether `graph` still waits for the camera restore of its last load to run on a visible canvas. */
@@ -1536,9 +1533,15 @@ export class ComfyApp implements IComfyApp {
           const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
           replaceCanvas()
         }
-        if (clean || graph === this.rootGraph)
-          presentRootGraph(this, graph, { clean, skipAssetScans })
-        if (clean) withGraphIntentSource('load', () => this.clean())
+        if (!skipAssetScans && (clean || graph === this.rootGraph)) {
+          const scannedRootGraphId = toRootGraphId(graph.id)
+          useMissingModelStore().clearMissingModels(scannedRootGraphId)
+          useMissingMediaStore().clearMissingMedia(scannedRootGraphId)
+        }
+        if (clean) {
+          presentRootGraph(this, graph)
+          withGraphIntentSource('load', () => this.clean())
+        }
 
         if (
           !graphData ||
@@ -1727,9 +1730,13 @@ export class ComfyApp implements IComfyApp {
           return { loaded: false }
         }
         try {
-          graph.configure(graphData as ISerialisedGraph, undefined, {
-            preserveMountedNodeSizes: options.restoreHistory
-          })
+          graph.configure(
+            (contentsBeforeReload
+              ? { ...graphData, id: contentsBeforeReload.id }
+              : graphData) as ISerialisedGraph,
+            undefined,
+            { preserveMountedNodeSizes: options.restoreHistory }
+          )
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion
 
@@ -2783,12 +2790,14 @@ export class ComfyApp implements IComfyApp {
     if (!this.canvas.subgraph) {
       useMissingModelStore().abortVerification(rootGraphId)
       useMissingMediaStore().abortVerification(rootGraphId)
-      if (!isOwnedByWorkflow(this.rootGraph)) {
+      const owned = isOwnedByWorkflow(this.rootGraph)
+      if (!owned) {
         useExecutionErrorStore().clearRunErrors(rootGraphId)
         useMissingModelStore().clearMissingModels(rootGraphId)
         useMissingMediaStore().clearMissingMedia(rootGraphId)
       }
       this.rootGraph.clear()
+      if (owned) this.rootGraph.id = rootGraphId
       ensureNonZeroUuid(this.rootGraph)
     }
   }

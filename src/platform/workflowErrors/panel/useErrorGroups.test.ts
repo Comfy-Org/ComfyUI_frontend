@@ -3,12 +3,12 @@ import { render, screen } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, markRaw, nextTick, ref } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
-import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createBoundaryLinkedSubgraph,
   createTestSubgraph,
@@ -18,7 +18,7 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
@@ -35,7 +35,6 @@ import {
   runtimeError,
   validationError
 } from '@/utils/__tests__/nodeErrorHelpers'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import {
   getExecutionIdByNode,
   getNodeByExecutionId
@@ -43,7 +42,7 @@ import {
 
 import { useErrorGroups } from './useErrorGroups'
 import { createUnnormalisableModelErrorFixture } from './__tests__/absorptionFixtures'
-import { useHasBlockingError } from './useHasBlockingError'
+import { useErrorClassification } from './useErrorClassification'
 
 vi.mock(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: () =>
@@ -248,9 +247,7 @@ function addSubgraphHost(hostId: number) {
 describe('useErrorGroups', () => {
   beforeEach(() => {
     app.rootGraph.id = ROOT
-    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-      graph: markRaw(app.rootGraph)
-    })
+    showGraphOnCanvas(app.rootGraph)
     selectedItems.value = []
     mockIsCloud.value = false
     return () => app.rootGraph.clear()
@@ -882,6 +879,32 @@ describe('useErrorGroups', () => {
       expect(promptGroup).toBeDefined()
     })
 
+    it('shows the errors of the graph on screen after the canvas switches graphs', async () => {
+      const { store, groups } = createErrorGroups()
+      store.recordPromptError(ROOT, {
+        type: 'prompt_no_outputs',
+        message: 'No outputs',
+        details: ''
+      })
+      useMissingNodesErrorStore().setMissingNodeTypes(ROOT, [
+        makeMissingNodeType('NodeA', { cnrId: 'pack-1' })
+      ])
+
+      showGraphOnCanvas(new LGraph())
+      await nextTick()
+      const onOtherGraph = groups.allErrorGroups.value.map((g) => g.type)
+      showGraphOnCanvas(app.rootGraph)
+      await nextTick()
+
+      expect({
+        onOtherGraph,
+        backOnErroredGraph: groups.allErrorGroups.value.map((g) => g.type)
+      }).toEqual({
+        onOtherGraph: [],
+        backOnErroredGraph: ['execution', 'missing_node']
+      })
+    })
+
     it("shows ingest's model_not_ready run refusal unchanged as the overlay title and text", async () => {
       mockIsCloud.value = true
       const message =
@@ -1368,7 +1391,7 @@ describe('useErrorGroups', () => {
       'keeps execution errors visible when $kind warnings are disabled',
       async ({ kind, settingId }) => {
         const { store, groups } = createErrorGroups()
-        const hasBlockingError = useHasBlockingError()
+        const errorClassification = useErrorClassification()
         const inputName = kind === 'models' ? 'ckpt_name' : 'image'
         if (kind === 'models') {
           store.surfaceMissingModels(ROOT, [makeModel('missing.safetensors')])
@@ -1381,12 +1404,12 @@ describe('useErrorGroups', () => {
           '1': nodeError([validationError('value_not_in_list', inputName)])
         })
         await nextTick()
-        expect(hasBlockingError.value).toBe(false)
+        expect(errorClassification.value.hasBlockingError).toBe(false)
 
         useSettingStore().settingValues[settingId] = false
         await nextTick()
 
-        expect(hasBlockingError.value).toBe(true)
+        expect(errorClassification.value.hasBlockingError).toBe(true)
         expect(groups.allErrorGroups.value).toEqual([
           expect.objectContaining({ type: 'execution', severity: 'error' })
         ])
@@ -1394,7 +1417,7 @@ describe('useErrorGroups', () => {
 
         useSettingStore().settingValues[settingId] = true
         await nextTick()
-        expect(hasBlockingError.value).toBe(false)
+        expect(errorClassification.value.hasBlockingError).toBe(false)
         expect(groups.allErrorGroups.value).toEqual([
           expect.objectContaining({ severity: 'missing', blockedLastRun: true })
         ])
@@ -1404,7 +1427,7 @@ describe('useErrorGroups', () => {
     it('keeps unresolved prompt errors when the missing-node warning is disabled', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      const hasBlockingError = useHasBlockingError()
+      const errorClassification = useErrorClassification()
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
@@ -1422,7 +1445,7 @@ describe('useErrorGroups', () => {
       await nextTick()
 
       expect(store.promptErrorFor(ROOT)).toEqual(promptError)
-      expect(hasBlockingError.value).toBe(true)
+      expect(errorClassification.value.hasBlockingError).toBe(true)
       expect(groups.allErrorGroups.value).toEqual([
         expect.objectContaining({ type: 'execution', severity: 'error' })
       ])
@@ -1430,7 +1453,7 @@ describe('useErrorGroups', () => {
       missingNodesStore.removeMissingNodesByType(ROOT, ['MissingNode'])
       await nextTick()
       expect(store.promptErrorFor(ROOT)).toBeNull()
-      expect(hasBlockingError.value).toBe(false)
+      expect(errorClassification.value.hasBlockingError).toBe(false)
     })
 
     it('absorbs a tracked missing-node prompt error into its pack group', async () => {
@@ -1567,7 +1590,7 @@ describe('useErrorGroups', () => {
     it('aligns blocking severity with prompt-error absorption', async () => {
       const { store } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      const hasBlockingError = useHasBlockingError()
+      const errorClassification = useErrorClassification()
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
@@ -1578,7 +1601,7 @@ describe('useErrorGroups', () => {
       })
       await nextTick()
 
-      expect(hasBlockingError.value).toBe(false)
+      expect(errorClassification.value.hasBlockingError).toBe(false)
 
       store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
@@ -1587,13 +1610,13 @@ describe('useErrorGroups', () => {
       })
       await nextTick()
 
-      expect(hasBlockingError.value).toBe(true)
+      expect(errorClassification.value.hasBlockingError).toBe(true)
     })
 
     it('does not surface a red prompt error after all missing node types are replaced', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      const hasBlockingError = useHasBlockingError()
+      const errorClassification = useErrorClassification()
       missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
@@ -1610,7 +1633,7 @@ describe('useErrorGroups', () => {
       expect(
         groups.allErrorGroups.value.some((group) => group.type === 'execution')
       ).toBe(false)
-      expect(hasBlockingError.value).toBe(false)
+      expect(errorClassification.value.hasBlockingError).toBe(false)
     })
 
     it('keeps an unrelated prompt error after missing nodes are resolved', async () => {

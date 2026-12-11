@@ -25,9 +25,9 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
-const ownedGraphs = new WeakMap<object, ShallowRef<Raw<LGraph> | null>>()
+const ownedGraphs = new WeakMap<ComfyWorkflow, ShallowRef<Raw<LGraph> | null>>()
 
-function ownedGraphOf(workflow: object): ShallowRef<Raw<LGraph> | null> {
+function ownedGraphOf(workflow: ComfyWorkflow): ShallowRef<Raw<LGraph> | null> {
   const raw = toRaw(workflow)
   const existing = ownedGraphs.get(raw)
   if (existing) return existing
@@ -37,8 +37,8 @@ function ownedGraphOf(workflow: object): ShallowRef<Raw<LGraph> | null> {
 }
 const pendingLoads = new WeakMap<ComfyWorkflow, Promise<LoadedComfyWorkflow>>()
 
-function clearReleasedGraph(graph: LGraph | null): void {
-  if (!graph) return
+/** Releases `graph`'s per-root state and clears it. */
+export function disposeRootGraph(graph: LGraph): void {
   releaseRootGraph(toRootGraphId(graph.id))
   try {
     withGraphIntentSourceForRootGraph('load', graph, () => graph.clear())
@@ -594,7 +594,7 @@ export class ComfyWorkflow extends UserFile {
     if (owned.value === graph) return
     const previous = owned.value
     owned.value = markRaw(graph)
-    clearReleasedGraph(previous)
+    if (previous) disposeRootGraph(previous)
   }
 
   /** Dispose the owned graph instance and its per-root store state. */
@@ -602,7 +602,7 @@ export class ComfyWorkflow extends UserFile {
     const owned = ownedGraphOf(this)
     const graph = owned.value
     owned.value = null
-    clearReleasedGraph(graph)
+    if (graph) disposeRootGraph(graph)
   }
 
   override unload(): void {

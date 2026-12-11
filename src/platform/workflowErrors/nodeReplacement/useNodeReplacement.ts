@@ -29,8 +29,9 @@ import type {
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
-import { useApp } from '@/scripts/appInstance'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
+import { useApp } from '@/scripts/appInstance'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
@@ -614,7 +615,8 @@ export function useNodeReplacement() {
     const failedTypes = new Set<string>()
     let replacementFailed: true | undefined
     let anyNodeReplaced = false
-    const graph = useApp().rootGraph
+    const graph = useExecutionErrorStore().viewedRootGraph
+    if (!graph) return replacedTypes
     const recordReplacementFailure = (type: string) => {
       replacementFailed = true
       failedTypes.add(type)
@@ -694,9 +696,10 @@ export function useNodeReplacement() {
    * replaced types from pending warnings and rendered state.
    */
   function replaceGroup(group: ReplacementGroup): void {
-    const rootGraph = useApp().rootGraph
+    const rootGraph = useExecutionErrorStore().viewedRootGraph
     const replaced = replaceNodesInPlace(group.nodeTypes)
-    removeReplacedServerTypes(rootGraph, group.nodeTypes, replaced)
+    if (rootGraph)
+      removeReplacedServerTypes(rootGraph, group.nodeTypes, replaced)
   }
 
   /**
@@ -705,9 +708,9 @@ export function useNodeReplacement() {
    */
   function replaceAllGroups(groups: ReplacementGroup[]): void {
     const allNodeTypes = groups.flatMap((g) => g.nodeTypes)
-    const rootGraph = useApp().rootGraph
+    const rootGraph = useExecutionErrorStore().viewedRootGraph
     const replaced = replaceNodesInPlace(allNodeTypes)
-    removeReplacedServerTypes(rootGraph, allNodeTypes, replaced)
+    if (rootGraph) removeReplacedServerTypes(rootGraph, allNodeTypes, replaced)
   }
 
   return {

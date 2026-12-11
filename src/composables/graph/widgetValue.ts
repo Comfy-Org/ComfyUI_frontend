@@ -83,30 +83,29 @@ export function useSetWidgetValue() {
     const executionId = getExecutionIdByNode(rootGraph, widgetNode)
     if (!executionId) return
 
-    const options = { min: widget.options.min, max: widget.options.max }
     const source = resolvePromotedWidgetSource(rootGraph, widgetNode, widget)
     if (source?.sourceExecutionId) {
-      executionErrorStore.clearWidgetRelatedErrors(
+      executionErrorStore.clearWidgetRelatedErrors({
         rootGraph,
-        source.sourceExecutionId,
-        source.sourceWidgetName,
-        source.sourceWidgetName,
-        value,
-        {
+        executionId: source.sourceExecutionId,
+        errorInputName: source.sourceWidgetName,
+        widgetName: source.sourceWidgetName,
+        newValue: value,
+        bounds: {
           min: source.sourceWidget.options.min,
           max: source.sourceWidget.options.max
         }
-      )
+      })
     }
 
-    executionErrorStore.clearWidgetRelatedErrors(
+    executionErrorStore.clearWidgetRelatedErrors({
       rootGraph,
       executionId,
-      widget.name,
-      widget.name,
-      value,
-      options
-    )
+      errorInputName: widget.name,
+      widgetName: widget.name,
+      newValue: value,
+      bounds: { min: widget.options.min, max: widget.options.max }
+    })
   }
 
   return function setWidgetValue(

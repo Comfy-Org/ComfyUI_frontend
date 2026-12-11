@@ -496,7 +496,7 @@ export class QueueSubmission {
           const queuedWorkflow = useWorkspaceStore().workflow
             .activeWorkflow as ComfyWorkflow
           const queuedRootGraphId = toRootGraphId(queueingGraph.id)
-          const queuedRootGraphStillOwned = () =>
+          const queueingGraphKeepsId = () =>
             queueingGraph.id === queuedRootGraphId
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
@@ -620,7 +620,7 @@ export class QueueSubmission {
                 ...(workflowContext && { workflowContext })
               })
             }
-            if (queuedRootGraphStillOwned())
+            if (queueingGraphKeepsId())
               executionErrorStore.recordSubmissionNodeErrors(
                 queuedRootGraphId,
                 res.node_errors,
@@ -648,12 +648,12 @@ export class QueueSubmission {
               })
             }
             if (
-              queuedRootGraphStillOwned() &&
+              queueingGraphKeepsId() &&
               executionErrorStore.nodeErrorsFor(queuedRootGraphId)
             ) {
-              if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-                executionErrorStore.showErrorOverlay(queuedRootGraphId)
-              }
+              executionErrorStore.showErrorOverlayIfErrorsTabShown(
+                queuedRootGraphId
+              )
               this.app.canvas.draw(true, true)
             }
           } catch (error: unknown) {
@@ -773,7 +773,8 @@ export class QueueSubmission {
               error instanceof PromptExecutionError &&
               promptError?.type === 'missing_node_type'
             ) {
-              rescanAndSurfaceMissingNodes(this.app.rootGraph)
+              if (queueingGraphKeepsId())
+                rescanAndSurfaceMissingNodes(queueingGraph)
             } else if (
               error instanceof PromptExecutionError &&
               error.status === 403 &&
@@ -809,7 +810,7 @@ export class QueueSubmission {
 
             if (
               error instanceof PromptExecutionError &&
-              queuedRootGraphStillOwned()
+              queueingGraphKeepsId()
             ) {
               const nodeErrors = error.response.node_errors
               executionErrorStore.recordNodeErrors(
@@ -834,9 +835,9 @@ export class QueueSubmission {
                 )
               }
 
-              if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-                executionErrorStore.showErrorOverlay(queuedRootGraphId)
-              }
+              executionErrorStore.showErrorOverlayIfErrorsTabShown(
+                queuedRootGraphId
+              )
               this.app.canvas.draw(true, true)
             }
             break

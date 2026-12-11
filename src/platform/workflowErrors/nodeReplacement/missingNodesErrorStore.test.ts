@@ -1,6 +1,11 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { beginGraphLoad } from '@/core/graph/graphLoadState'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
@@ -109,6 +114,21 @@ describe('missingNodesErrorStore', () => {
       ])
 
       expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(3)
+    })
+
+    it('deduplicates a mix of string and object entries by their own keys', () => {
+      const store = useMissingNodesErrorStore()
+      store.setMissingNodeTypes(ROOT, [
+        'GroupNode',
+        'GroupNode',
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
+        { type: 'NodeA', nodeId: '2', isReplaceable: false },
+        { type: 'NodeB', isReplaceable: false },
+        { type: 'NodeB', isReplaceable: false }
+      ])
+
+      expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(4)
     })
   })
 
@@ -308,86 +328,56 @@ describe('missingNodesErrorStore', () => {
     })
   })
 
-  describe('removeMissingNodesByPrefix', () => {
-    it('removes object entries whose nodeId starts with the prefix', () => {
+  it.for([
+    {
+      scenario: 'direct and nested children',
+      nodeIds: ['65:70:63', '65:70:80:5', '65:80:5'],
+      remaining: ['65:80:5']
+    },
+    {
+      scenario: 'a sibling sharing a numeric prefix and the container itself',
+      nodeIds: ['65:70:1', '65:705:1', '65:70'],
+      remaining: ['65:705:1', '65:70']
+    },
+    {
+      scenario: 'every entry inside the container',
+      nodeIds: ['65:70:63', '65:70:64'],
+      remaining: null
+    },
+    { scenario: 'no recorded error', nodeIds: [], remaining: null }
+  ])(
+    'removeMissingNodesInContainer removes $scenario',
+    ({ nodeIds, remaining }) => {
       const store = useMissingNodesErrorStore()
-      store.setMissingNodeTypes(ROOT, [
-        { type: 'A', nodeId: '65:70:63', isReplaceable: false },
-        { type: 'B', nodeId: '65:70:64', isReplaceable: false },
-        { type: 'C', nodeId: '65:80:5', isReplaceable: false }
-      ])
-
-      store.removeMissingNodesByPrefix(ROOT, '65:70:')
-
-      const remaining = store.missingNodesErrorFor(ROOT)?.nodeTypes ?? []
-      expect(remaining).toHaveLength(1)
-      const first = remaining[0]
-      expect(typeof first !== 'string' && first.nodeId).toBe('65:80:5')
-    })
-
-    it('removes deeply nested interior entries', () => {
-      const store = useMissingNodesErrorStore()
-      store.setMissingNodeTypes(ROOT, [
-        { type: 'A', nodeId: '65:70:63', isReplaceable: false },
-        { type: 'B', nodeId: '65:70:80:5', isReplaceable: false },
-        { type: 'C', nodeId: '65:71:63', isReplaceable: false }
-      ])
-
-      store.removeMissingNodesByPrefix(ROOT, '65:70:')
-
-      expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(1)
-    })
-
-    it('does not match siblings sharing a numeric prefix (trailing colon)', () => {
-      const store = useMissingNodesErrorStore()
-      store.setMissingNodeTypes(ROOT, [
-        { type: 'A', nodeId: '65:70:1', isReplaceable: false },
-        { type: 'B', nodeId: '65:705:1', isReplaceable: false },
-        { type: 'C', nodeId: '65:70', isReplaceable: false }
-      ])
-
-      store.removeMissingNodesByPrefix(ROOT, '65:70:')
-
-      const remaining = store.missingNodesErrorFor(ROOT)?.nodeTypes ?? []
-      expect(remaining).toHaveLength(2)
-      const remainingIds = remaining.map((n) =>
-        typeof n === 'string' ? n : String(n.nodeId)
+      store.setMissingNodeTypes(
+        ROOT,
+        nodeIds.map((nodeId) => ({
+          type: nodeId,
+          nodeId,
+          isReplaceable: false
+        }))
       )
-      expect(remainingIds).toContain('65:705:1')
-      expect(remainingIds).toContain('65:70')
-    })
 
-    it('preserves string entries (no nodeId)', () => {
-      const store = useMissingNodesErrorStore()
-      store.setMissingNodeTypes(ROOT, [
-        'StringNode',
-        { type: 'A', nodeId: '65:70:1', isReplaceable: false }
-      ] as MissingNodeType[])
+      store.removeMissingNodesInContainer(ROOT, '65:70')
 
-      store.removeMissingNodesByPrefix(ROOT, '65:70:')
+      expect(
+        store
+          .missingNodesErrorFor(ROOT)
+          ?.nodeTypes.map((n) => (typeof n === 'string' ? n : n.nodeId)) ?? null
+      ).toEqual(remaining)
+    }
+  )
 
-      expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(1)
-      expect(store.missingNodesErrorFor(ROOT)?.nodeTypes[0]).toBe('StringNode')
-    })
+  it('removeMissingNodesInContainer keeps string entries, which have no node id', () => {
+    const store = useMissingNodesErrorStore()
+    store.setMissingNodeTypes(ROOT, [
+      'StringNode',
+      { type: 'A', nodeId: '65:70:1', isReplaceable: false }
+    ])
 
-    it('clears missingNodesError when all matching entries are removed and none remain', () => {
-      const store = useMissingNodesErrorStore()
-      store.setMissingNodeTypes(ROOT, [
-        { type: 'A', nodeId: '65:70:63', isReplaceable: false },
-        { type: 'B', nodeId: '65:70:64', isReplaceable: false }
-      ])
+    store.removeMissingNodesInContainer(ROOT, '65:70')
 
-      store.removeMissingNodesByPrefix(ROOT, '65:70:')
-
-      expect(store.missingNodesErrorFor(ROOT)).toBeNull()
-      expect(store.hasMissingNodes(ROOT)).toBe(false)
-    })
-
-    it('does nothing when missingNodesError is null', () => {
-      const store = useMissingNodesErrorStore()
-      store.removeMissingNodesByPrefix(ROOT, '65:70:')
-      expect(store.missingNodesErrorFor(ROOT)).toBeNull()
-    })
+    expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toEqual(['StringNode'])
   })
 
   it('keeps each root graph missing nodes separate', () => {
@@ -406,5 +396,41 @@ describe('missingNodesErrorStore', () => {
       { type: 'NodeB', nodeId: '1', isReplaceable: false }
     ])
     expect(store.hasMissingNodes(OTHER_ROOT)).toBe(true)
+  })
+
+  it.for([
+    { loading: false, pending: [] },
+    {
+      loading: true,
+      pending: [{ type: 'NodeA', nodeId: '1', isReplaceable: false }]
+    }
+  ])(
+    'prunes the owning workflow pending warnings only when its graph is not loading: loading=$loading',
+    ({ loading, pending }) => {
+      const graph = fromPartial<LGraph>({ id: ROOT })
+      const workflow = fromPartial<ComfyWorkflow>({
+        graph,
+        pendingWarnings: {
+          missingNodeTypes: [
+            { type: 'NodeA', nodeId: '1', isReplaceable: false }
+          ]
+        }
+      })
+      Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
+      if (loading) beginGraphLoad(graph)
+
+      useMissingNodesErrorStore().removeMissingNodesByNodeId(ROOT, '1')
+
+      expect(workflow.pendingWarnings?.missingNodeTypes ?? []).toEqual(pending)
+    }
+  )
+
+  it('counts an appearance for each root graph that gains missing nodes', () => {
+    const store = useMissingNodesErrorStore()
+    store.setMissingNodeTypes(ROOT, ['NodeA'])
+    store.setMissingNodeTypes(OTHER_ROOT, ['NodeB'])
+    store.setMissingNodeTypes(ROOT, ['NodeA', 'NodeC'])
+
+    expect(store.appearances).toBe(2)
   })
 })

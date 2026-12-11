@@ -232,8 +232,6 @@ describe('useMissingModelInteractions', () => {
         makeCandidate({ name: 'old_model.safetensors', nodeId: '20' })
       ])
 
-      const removeSpy = vi.spyOn(store, 'removeMissingModelByNameOnNodes')
-
       const { confirmLibrarySelect } = setupMissingModelInteractions()
       confirmLibrarySelect(
         'key1',
@@ -247,11 +245,7 @@ describe('useMissingModelInteractions', () => {
 
       expect(widget1.value).toBe('new_model.safetensors')
       expect(widget2.value).toBe('new_model.safetensors')
-      expect(removeSpy).toHaveBeenCalledWith(
-        rootGraphId,
-        'old_model.safetensors',
-        new Set(['10', '20'])
-      )
+      expect(store.missingModelCandidatesFor(rootGraphId)).toBeNull()
       expect(store.selectedLibraryModel['key1']).toBeUndefined()
       expect(store.importTaskIds['key1']).toBeUndefined()
     })
@@ -259,12 +253,11 @@ describe('useMissingModelInteractions', () => {
     it('does nothing when no selection exists', () => {
       ;(app as { rootGraphOrUndefined: unknown }).rootGraphOrUndefined = {}
       const store = useMissingModelStore()
-      const removeSpy = vi.spyOn(store, 'removeMissingModelByNameOnNodes')
-
+      store.importTaskIds['key1'] = 'task-123'
       const { confirmLibrarySelect } = setupMissingModelInteractions()
       confirmLibrarySelect('key1', 'model.safetensors', [], null)
 
-      expect(removeSpy).not.toHaveBeenCalled()
+      expect(store.importTaskIds['key1']).toBe('task-123')
     })
 
     it('does nothing when graph is null', () => {
@@ -272,12 +265,10 @@ describe('useMissingModelInteractions', () => {
         undefined
       const store = useMissingModelStore()
       store.selectedLibraryModel['key1'] = 'new.safetensors'
-      const removeSpy = vi.spyOn(store, 'removeMissingModelByNameOnNodes')
-
       const { confirmLibrarySelect } = setupMissingModelInteractions()
       confirmLibrarySelect('key1', 'model.safetensors', [], null)
 
-      expect(removeSpy).not.toHaveBeenCalled()
+      expect(store.selectedLibraryModel['key1']).toBe('new.safetensors')
     })
 
     it('refreshes model cache when directory is provided', () => {

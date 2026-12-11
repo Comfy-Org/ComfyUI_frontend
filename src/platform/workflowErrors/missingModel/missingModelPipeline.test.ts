@@ -4,6 +4,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useMissingModelStore } from './missingModelStore'
 import '@/scripts/changeTracker'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { api } from '@/scripts/api'
 
@@ -192,9 +193,6 @@ describe('missingModelPipeline', () => {
     mockHandles.distribution.isCloud = false
     mockHandles.state.enrichedCandidates = []
     useWorkflowStore().activeWorkflow = null
-    vi.mocked(
-      useMissingModelStore().createVerificationAbortController
-    ).mockImplementation(() => new AbortController())
     vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
       undefined
     )
@@ -254,11 +252,7 @@ describe('missingModelPipeline', () => {
           candidate.isMissing = resolvedMissing
         }
       )
-      const controller = new AbortController()
       const missingModelStore = useMissingModelStore()
-      vi.mocked(
-        missingModelStore.createVerificationAbortController
-      ).mockReturnValue(controller)
       const onVerified = vi.fn()
 
       await runMissingModelPipeline({
@@ -268,7 +262,7 @@ describe('missingModelPipeline', () => {
         onVerified
       })
       expect(onVerified).not.toHaveBeenCalled()
-      if (outcome === 'aborted') controller.abort()
+      if (outcome === 'aborted') releaseRootGraph(ROOT)
       finishVerification()
       await vi.runAllTimersAsync()
 
@@ -722,18 +716,14 @@ describe('missingModelPipeline', () => {
         }
       ]
       vi.mocked(api.getFolderPaths).mockReturnValueOnce(new Promise(() => {}))
-      const controller = new AbortController()
       const missingModelStore = useMissingModelStore()
-      vi.mocked(
-        missingModelStore.createVerificationAbortController
-      ).mockReturnValue(controller)
 
       const { surfaced } = await runMissingModelPipeline({
         graph: createGraph(),
         graphData: createWorkflowGraphData(),
         missingModelStore
       })
-      controller.abort()
+      releaseRootGraph(ROOT)
 
       await expect(surfaced).resolves.toBeUndefined()
       expect(
@@ -1429,7 +1419,6 @@ describe('missingModelPipeline', () => {
     })
 
     it('does not store gated repo URLs when verification is aborted during metadata retrieval', async () => {
-      const controller = new AbortController()
       const downloadableCandidate = {
         nodeType: 'CheckpointLoaderSimple',
         widgetName: 'ckpt_name',
@@ -1440,9 +1429,6 @@ describe('missingModelPipeline', () => {
         isAssetSupported: true
       } satisfies MissingModelCandidate
       mockHandles.state.enrichedCandidates = [downloadableCandidate]
-      vi.mocked(
-        useMissingModelStore().createVerificationAbortController
-      ).mockReturnValueOnce(controller)
       let finishMetadata = () => {}
       mockHandles.fetchModelMetadata.mockReturnValue(
         new Promise((resolve) => {
@@ -1464,7 +1450,7 @@ describe('missingModelPipeline', () => {
       expect(mockHandles.fetchModelMetadata).toHaveBeenCalledWith(
         'https://huggingface.co/bfl/FLUX.1/resolve/main/gated.safetensors'
       )
-      controller.abort()
+      releaseRootGraph(ROOT)
       finishMetadata()
       await vi.dynamicImportSettled()
 
@@ -1562,7 +1548,6 @@ describe('missingModelPipeline', () => {
     })
 
     it('skips post-fetch surface when folder path refresh is aborted', async () => {
-      const controller = new AbortController()
       const confirmedCandidate = {
         nodeId: '1',
         nodeType: 'CheckpointLoaderSimple',
@@ -1579,9 +1564,6 @@ describe('missingModelPipeline', () => {
         }
       )
       mockHandles.state.enrichedCandidates = [confirmedCandidate]
-      vi.mocked(
-        useMissingModelStore().createVerificationAbortController
-      ).mockReturnValueOnce(controller)
       vi.mocked(api.getFolderPaths).mockReturnValueOnce(folderPathsPromise)
 
       await runMissingModelPipeline({
@@ -1590,7 +1572,7 @@ describe('missingModelPipeline', () => {
         missingModelStore: useMissingModelStore()
       })
 
-      controller.abort()
+      releaseRootGraph(ROOT)
       resolveFolderPaths({ checkpoints: ['/models/checkpoints'] })
       await folderPathsPromise
       // Settle both .then() and .finally() microtasks on getFolderPaths().
@@ -1604,7 +1586,6 @@ describe('missingModelPipeline', () => {
     })
 
     it('cancels the folder path request when the verification is aborted', async () => {
-      const controller = new AbortController()
       mockHandles.state.enrichedCandidates = [
         {
           nodeId: '1',
@@ -1616,9 +1597,6 @@ describe('missingModelPipeline', () => {
           isAssetSupported: false
         }
       ]
-      vi.mocked(
-        useMissingModelStore().createVerificationAbortController
-      ).mockReturnValueOnce(controller)
       const requestSignal = new Promise<AbortSignal | undefined>((resolve) => {
         vi.mocked(api.getFolderPaths).mockImplementationOnce(
           ({ signal } = {}) => {
@@ -1634,7 +1612,7 @@ describe('missingModelPipeline', () => {
         missingModelStore: useMissingModelStore()
       })
       const signal = await requestSignal
-      controller.abort()
+      releaseRootGraph(ROOT)
 
       expect(signal?.aborted).toBe(true)
     })

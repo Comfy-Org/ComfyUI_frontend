@@ -1,10 +1,8 @@
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { computed } from 'vue'
 
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 /**
@@ -13,20 +11,12 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
  */
 export function useWorkflowNeedsDeployment() {
   const pickStore = useDeploymentPickStore()
-  const missingNodesErrorStore = useMissingNodesErrorStore()
   const switcherOffered = useDeploymentSwitcherOffered()
-  const workflowStore = useWorkflowStore()
-  return computed(() => {
-    const rootGraphId = workflowStore.activeWorkflow?.graph?.id
-    return (
+  return computed(
+    () =>
       switcherOffered.value &&
       pickStore.isVisible &&
       pickStore.bootDeployment === null &&
-      rootGraphId !== undefined &&
-      nodesNeedingDeployment(
-        missingNodesErrorStore.missingNodesErrorFor(toRootGraphId(rootGraphId))
-          ?.nodeTypes ?? []
-      ).length > 0
-    )
-  })
+      nodesNeedingDeployment(viewedMissingNodeTypes()).length > 0
+  )
 }

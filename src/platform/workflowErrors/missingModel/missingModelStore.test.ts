@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { watch } from 'vue'
 
 import { st, t } from '@/i18n'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -19,7 +18,6 @@ import { useMissingModelStore } from './missingModelStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { app } from '@/scripts/app'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 
 const ROOT = toRootGraphId('11111111-1111-4111-8111-111111111111')
 const OTHER_ROOT = toRootGraphId('22222222-2222-4222-8222-222222222222')
@@ -259,25 +257,40 @@ describe('missingModelStore', () => {
   })
 
   describe('clearMissingModels', () => {
-    it('clears missingModelCandidates and interaction state', () => {
+    it('keeps interaction state another root graph still lists', () => {
       const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', { nodeId: toNodeId('1') })
+      store.setMissingModels(ROOT, [makeModelCandidate('shared.safetensors')])
+      store.setMissingModels(OTHER_ROOT, [
+        makeModelCandidate('shared.safetensors')
       ])
-      store.modelExpandState['test-key'] = true
-      store.selectedLibraryModel['test-key'] = 'some-model'
-      store.gatedRepoUrls[
-        'https://huggingface.co/org/model/resolve/main/a.safetensors'
-      ] = 'https://huggingface.co/org/model'
-      expect(store.missingModelCandidatesFor(ROOT)).not.toBeNull()
+      store.importTaskIds['shared.safetensors'] = 'task-a'
+      store.selectedLibraryModel['shared.safetensors'] = 'replacement'
+      store.setFileSize('https://example.com/shared.safetensors', 42)
 
-      store.clearMissingModels(ROOT)
+      store.clearMissingModels(OTHER_ROOT)
+      store.removeMissingModelsByNodeId(OTHER_ROOT, '1')
 
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-      expect(store.hasMissingModels(ROOT)).toBe(false)
-      expect(store.modelExpandState).toEqual({})
-      expect(store.selectedLibraryModel).toEqual({})
-      expect(store.gatedRepoUrls).toEqual({})
+      expect(store.missingModelCandidatesFor(OTHER_ROOT)).toBeNull()
+      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
+      expect(store.importTaskIds['shared.safetensors']).toBe('task-a')
+      expect(store.selectedLibraryModel['shared.safetensors']).toBe(
+        'replacement'
+      )
+      expect(store.fileSizes['https://example.com/shared.safetensors']).toBe(42)
+    })
+
+    it('drops interaction state once no root graph lists the model', () => {
+      const store = useMissingModelStore()
+      store.setMissingModels(ROOT, [makeModelCandidate('shared.safetensors')])
+      store.setMissingModels(OTHER_ROOT, [
+        makeModelCandidate('shared.safetensors')
+      ])
+      store.importTaskIds['shared.safetensors'] = 'task-a'
+
+      store.removeMissingModelsByNodeId(OTHER_ROOT, '1')
+      store.removeMissingModelsByNodeId(ROOT, '1')
+
+      expect(store.importTaskIds['shared.safetensors']).toBeUndefined()
     })
   })
 
@@ -309,323 +322,6 @@ describe('missingModelStore', () => {
     it('returns false when no models are missing', () => {
       const store = useMissingModelStore()
       expect(store.isWidgetMissingModel(ROOT, '1', 'ckpt_name')).toBe(false)
-    })
-  })
-
-  describe('removeMissingModelByWidget', () => {
-    it('removes the matching model entry by nodeId and widgetName', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', {
-          nodeId: toNodeId('5'),
-          widgetName: 'ckpt_name'
-        }),
-        makeModelCandidate('model_b.safetensors', {
-          nodeId: toNodeId('8'),
-          widgetName: 'lora_name'
-        })
-      ])
-
-      store.removeMissingModelByWidget(ROOT, '5', 'ckpt_name')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-      expect(store.missingModelCandidatesFor(ROOT)![0].name).toBe(
-        'model_b.safetensors'
-      )
-    })
-
-    it('sets candidates to null when last entry is removed', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', {
-          nodeId: toNodeId('5'),
-          widgetName: 'ckpt_name'
-        })
-      ])
-
-      store.removeMissingModelByWidget(ROOT, '5', 'ckpt_name')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-      expect(store.hasMissingModels(ROOT)).toBe(false)
-    })
-
-    it('does nothing when no candidates exist', () => {
-      const store = useMissingModelStore()
-      store.removeMissingModelByWidget(ROOT, '5', 'ckpt_name')
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-    })
-
-    it('does nothing when nodeId or widgetName does not match', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', {
-          nodeId: toNodeId('5'),
-          widgetName: 'ckpt_name'
-        })
-      ])
-
-      store.removeMissingModelByWidget(ROOT, '5', 'lora_name')
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-
-      store.removeMissingModelByWidget(ROOT, '99', 'ckpt_name')
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-    })
-
-    it('does not notify readers when nothing matches', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', {
-          nodeId: toNodeId('5'),
-          widgetName: 'ckpt_name'
-        })
-      ])
-      const onChange = vi.fn()
-      const stop = watch(
-        () => store.missingModelCandidatesFor(ROOT),
-        onChange,
-        {
-          flush: 'sync'
-        }
-      )
-
-      store.removeMissingModelByWidget(ROOT, '99', 'ckpt_name')
-      store.removeMissingModelsByNodeId(ROOT, '99')
-      store.removeMissingModelByNameOnNodes(
-        ROOT,
-        'model_a.safetensors',
-        new Set(['99'])
-      )
-      stop()
-
-      expect(onChange).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('addMissingModels', () => {
-    it('appends to existing candidates', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', { nodeId: toNodeId('1') })
-      ])
-
-      store.addMissingModels(ROOT, [
-        makeModelCandidate('model_b.safetensors', { nodeId: toNodeId('2') })
-      ])
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(2)
-      expect(store.missingModelCandidatesFor(ROOT)![0].name).toBe(
-        'model_a.safetensors'
-      )
-      expect(store.missingModelCandidatesFor(ROOT)![1].name).toBe(
-        'model_b.safetensors'
-      )
-    })
-
-    it('works when store is empty (candidates are null)', () => {
-      const store = useMissingModelStore()
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-
-      store.addMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', { nodeId: toNodeId('1') })
-      ])
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-      expect(store.hasMissingModels(ROOT)).toBe(true)
-    })
-
-    it('does nothing when given empty array', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', { nodeId: toNodeId('1') })
-      ])
-
-      store.addMissingModels(ROOT, [])
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-    })
-  })
-
-  describe('removeMissingModelsByNodeId', () => {
-    it('removes all candidates matching the nodeId', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', {
-          nodeId: toNodeId('1'),
-          widgetName: 'ckpt_name'
-        }),
-        makeModelCandidate('model_b.safetensors', {
-          nodeId: toNodeId('1'),
-          widgetName: 'vae_name'
-        }),
-        makeModelCandidate('model_c.safetensors', { nodeId: toNodeId('2') })
-      ])
-
-      store.removeMissingModelsByNodeId(ROOT, '1')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-      expect(store.missingModelCandidatesFor(ROOT)![0].name).toBe(
-        'model_c.safetensors'
-      )
-    })
-
-    it('keeps candidates with non-matching nodeId', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', { nodeId: toNodeId('1') }),
-        makeModelCandidate('model_b.safetensors', { nodeId: toNodeId('2') })
-      ])
-
-      store.removeMissingModelsByNodeId(ROOT, '99')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(2)
-    })
-
-    it('sets candidates to null when all are removed', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', { nodeId: toNodeId('1') }),
-        makeModelCandidate('model_b.safetensors', { nodeId: toNodeId('1') })
-      ])
-
-      store.removeMissingModelsByNodeId(ROOT, '1')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-      expect(store.hasMissingModels(ROOT)).toBe(false)
-    })
-
-    it('does nothing when candidates are null', () => {
-      const store = useMissingModelStore()
-      store.removeMissingModelsByNodeId(ROOT, '1')
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-    })
-  })
-
-  describe('removeMissingModelsByPrefix', () => {
-    it('removes all candidates whose nodeId starts with the prefix', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('a.safetensors', { nodeId: toNodeId('65:70:63') }),
-        makeModelCandidate('b.safetensors', { nodeId: toNodeId('65:70:64') }),
-        makeModelCandidate('c.safetensors', { nodeId: toNodeId('65:80:5') })
-      ])
-
-      store.removeMissingModelsByPrefix(ROOT, '65:70:')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-      expect(store.missingModelCandidatesFor(ROOT)![0].nodeId).toBe('65:80:5')
-    })
-
-    it('removes deeply nested interior nodes under the container', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('a.safetensors', { nodeId: toNodeId('65:70:63') }),
-        makeModelCandidate('b.safetensors', { nodeId: toNodeId('65:70:80:5') }),
-        makeModelCandidate('c.safetensors', { nodeId: toNodeId('65:71:63') })
-      ])
-
-      store.removeMissingModelsByPrefix(ROOT, '65:70:')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-      expect(store.missingModelCandidatesFor(ROOT)![0].nodeId).toBe('65:71:63')
-    })
-
-    it('does not match siblings that share a numeric prefix (trailing colon)', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('a.safetensors', { nodeId: toNodeId('65:70:1') }),
-        makeModelCandidate('b.safetensors', { nodeId: toNodeId('65:705:1') }),
-        makeModelCandidate('c.safetensors', { nodeId: toNodeId('65:70') })
-      ])
-
-      store.removeMissingModelsByPrefix(ROOT, '65:70:')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(2)
-      const remainingIds = store
-        .missingModelCandidatesFor(ROOT)!
-        .map((m) => String(m.nodeId))
-      expect(remainingIds).toContain('65:705:1')
-      expect(remainingIds).toContain('65:70')
-    })
-
-    it('sets candidates to null when all are removed', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('a.safetensors', { nodeId: toNodeId('65:70:63') }),
-        makeModelCandidate('b.safetensors', { nodeId: toNodeId('65:70:64') })
-      ])
-
-      store.removeMissingModelsByPrefix(ROOT, '65:70:')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-      expect(store.hasMissingModels(ROOT)).toBe(false)
-    })
-
-    it('does nothing when no candidates match', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('a.safetensors', { nodeId: toNodeId('65:71:1') })
-      ])
-
-      store.removeMissingModelsByPrefix(ROOT, '65:70:')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-    })
-
-    it('does nothing when candidates are null', () => {
-      const store = useMissingModelStore()
-      store.removeMissingModelsByPrefix(ROOT, '65:70:')
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-    })
-
-    it('preserves workflow-level candidates without a nodeId', () => {
-      const store = useMissingModelStore()
-      const workflowLevel: MissingModelCandidate = {
-        name: 'workflow-level.safetensors',
-        nodeType: 'CheckpointLoaderSimple',
-        widgetName: 'ckpt_name',
-        isAssetSupported: false,
-        isMissing: true
-      }
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('a.safetensors', { nodeId: toNodeId('65:70:63') }),
-        workflowLevel
-      ])
-
-      store.removeMissingModelsByPrefix(ROOT, '65:70:')
-
-      expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
-      expect(store.missingModelCandidatesFor(ROOT)![0].name).toBe(
-        'workflow-level.safetensors'
-      )
-    })
-
-    it('clears interaction state for removed names not used elsewhere', () => {
-      const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [
-        makeModelCandidate('shared.safetensors', {
-          nodeId: toNodeId('65:70:63')
-        }),
-        makeModelCandidate('shared.safetensors', {
-          nodeId: toNodeId('65:80:5')
-        }),
-        makeModelCandidate('only-interior.safetensors', {
-          nodeId: toNodeId('65:70:64')
-        })
-      ])
-      store.selectedLibraryModel['shared.safetensors'] = 'shared-replacement'
-      store.selectedLibraryModel['only-interior.safetensors'] =
-        'interior-replacement'
-
-      store.removeMissingModelsByPrefix(ROOT, '65:70:')
-
-      expect(
-        store.selectedLibraryModel['only-interior.safetensors'],
-        'a fully removed name loses its interaction state'
-      ).toBeUndefined()
-      expect(
-        store.selectedLibraryModel['shared.safetensors'],
-        'a name still referenced by 65:80:5 keeps its interaction state'
-      ).toBe('shared-replacement')
     })
   })
 
@@ -664,15 +360,14 @@ describe('missingModelStore', () => {
   })
 
   describe('root graph isolation', () => {
-    it('keeps candidates and verifications of each root graph separate', () => {
+    it('keeps candidates of other root graphs when one is cleared', () => {
       const store = useMissingModelStore()
       store.setMissingModels(ROOT, [makeModelCandidate('a.safetensors')])
       store.setMissingModels(OTHER_ROOT, [makeModelCandidate('b.safetensors')])
-      const otherVerification =
-        store.createVerificationAbortController(OTHER_ROOT)
+      const otherVerification = store.restartVerification(OTHER_ROOT)
 
-      store.createVerificationAbortController(ROOT)
-      store.removeMissingModelsByNodeId(ROOT, '1')
+      store.restartVerification(ROOT)
+      store.clearMissingModels(ROOT)
 
       expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
       expect(store.missingModelCandidatesFor(OTHER_ROOT)).toEqual([
@@ -682,19 +377,19 @@ describe('missingModelStore', () => {
       expect(otherVerification.signal.aborted).toBe(false)
     })
 
-    it('drops only the released root graph candidates and verification', () => {
+    it('reports scanning only for the root graph whose verification is running', () => {
       const store = useMissingModelStore()
-      store.setMissingModels(ROOT, [makeModelCandidate('a.safetensors')])
-      store.setMissingModels(OTHER_ROOT, [makeModelCandidate('b.safetensors')])
-      const released = store.createVerificationAbortController(ROOT)
-      const kept = store.createVerificationAbortController(OTHER_ROOT)
+      const first = store.restartVerification(ROOT)
+      const second = store.restartVerification(OTHER_ROOT)
 
-      releaseRootGraph(ROOT)
+      store.endVerification(OTHER_ROOT, second)
 
-      expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
-      expect(released.signal.aborted).toBe(true)
-      expect(store.missingModelCandidatesFor(OTHER_ROOT)).toHaveLength(1)
-      expect(kept.signal.aborted).toBe(false)
+      expect(store.isScanningMissingModels(ROOT)).toBe(true)
+      expect(store.isScanningMissingModels(OTHER_ROOT)).toBe(false)
+
+      store.endVerification(ROOT, first)
+
+      expect(store.isScanningMissingModels(ROOT)).toBe(false)
     })
   })
 })

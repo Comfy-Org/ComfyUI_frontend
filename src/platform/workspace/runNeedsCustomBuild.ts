@@ -2,7 +2,6 @@ import type {
   ExecutionTriggerSource,
   WorkflowQueueIntent
 } from '@comfyorg/telemetry/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -10,10 +9,9 @@ import {
   isInstantRunningMode,
   useQueueSettingsStore
 } from '@/platform/queue/stores/queueSettingsStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import {
   isWorkflowNeedsDeploymentDialogOpen,
   openWorkflowNeedsDeploymentDialog
@@ -32,12 +30,7 @@ let offerOpening = false
 export type SendsNode = (nodeId: string | undefined) => boolean
 
 function sendsANodeCloudLacks(sendsNode: SendsNode): boolean {
-  const rootGraphId = useWorkflowStore().activeWorkflow?.graph?.id
-  if (rootGraphId === undefined) return false
-  return nodesNeedingDeployment(
-    useMissingNodesErrorStore().missingNodesErrorFor(toRootGraphId(rootGraphId))
-      ?.nodeTypes ?? []
-  ).some((nodeType) =>
+  return nodesNeedingDeployment(viewedMissingNodeTypes()).some((nodeType) =>
     sendsNode(
       typeof nodeType === 'string' || nodeType.nodeId == null
         ? undefined

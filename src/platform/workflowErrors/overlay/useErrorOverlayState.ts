@@ -1,9 +1,7 @@
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorGroups } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type {
@@ -150,7 +148,6 @@ function shouldUseAggregateCopyForSingleGroup(
 export function useErrorOverlayState() {
   const { t } = useI18n()
   const executionErrorStore = useExecutionErrorStore()
-  const workflowStore = useWorkflowStore()
   const {
     allErrorGroups,
     missingPackGroups,
@@ -242,12 +239,10 @@ export function useErrorOverlayState() {
   })
 
   const isVisible = computed(() => {
-    const viewedRootGraph = workflowStore.activeWorkflow?.graph
+    const viewedRootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
     return (
-      !!viewedRootGraph &&
-      executionErrorStore.isErrorOverlayOpenFor(
-        toRootGraphId(viewedRootGraph.id)
-      ) &&
+      viewedRootGraphId !== undefined &&
+      executionErrorStore.isErrorOverlayOpenFor(viewedRootGraphId) &&
       isIssuesTabEnabled() &&
       totalErrorCount.value > 0 &&
       overlayMessage.value.trim().length > 0

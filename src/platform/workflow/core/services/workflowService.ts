@@ -91,7 +91,6 @@ import {
 } from '@/utils/formatUtil'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { ensureNonZeroUuid } from '@/utils/uuid'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
@@ -770,7 +769,7 @@ export const useWorkflowService = () => {
       try {
         beforeLoadNewGraph(true)()
         const app = useApp()
-        presentRootGraph(app, graph, { clean: true, skipAssetScans: true })
+        presentRootGraph(app, graph)
         const loaded = await workflowStore.openWorkflow(workflow)
         bindCanvasTracker(loaded.changeTracker)
         useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
@@ -1319,11 +1318,7 @@ export const useWorkflowService = () => {
           )
         }
         persistActiveWorkflowDraft(activeWorkflow)
-        if (activeWorkflow.graph)
-          stashPendingWarnings(
-            activeWorkflow,
-            toRootGraphId(activeWorkflow.graph.id)
-          )
+        stashPendingWarnings(activeWorkflow)
 
         useNodeOutputStore().stashPreviewsForWorkflow(activeWorkflow.path)
 
@@ -1626,14 +1621,9 @@ export const useWorkflowService = () => {
     )
   }
 
-  /**
-   * Shows the missing node, model and media warnings stored on a workflow (the
-   * active one by default) and keeps them for later tab switches.
-   */
-  function stashPendingWarnings(
-    workflow: ComfyWorkflow,
-    rootGraphId: RootGraphId
-  ) {
+  function stashPendingWarnings(workflow: ComfyWorkflow) {
+    if (!workflow.graph) return
+    const rootGraphId = toRootGraphId(workflow.graph.id)
     const nodeTypes =
       missingNodesErrorStore.missingNodesErrorFor(rootGraphId)?.nodeTypes
     updatePendingWarnings(workflow, {
@@ -1647,6 +1637,10 @@ export const useWorkflowService = () => {
     })
   }
 
+  /**
+   * Shows the missing node, model and media warnings stored on a workflow (the
+   * active one by default) and keeps them for later tab switches.
+   */
   function showPendingWarnings(
     workflow?: ComfyWorkflow | null,
     options?: {

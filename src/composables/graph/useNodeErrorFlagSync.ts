@@ -89,7 +89,6 @@ interface NodeErrorFlagSources {
   missingNodeExecutionIds: Set<string>
 }
 
-/** Reconciles `rootGraph`'s legacy node and slot error flags whenever its diagnostics change. */
 export function useNodeErrorFlagSync(
   rootGraph: LGraph,
   sources: () => NodeErrorFlagSources

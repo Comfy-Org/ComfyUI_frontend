@@ -21,9 +21,8 @@ import type { MissingModelCandidate } from '@/platform/workflowErrors/missingMod
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
+import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { NodeError, PromptError } from '@comfyorg/api-client/types'
@@ -34,14 +33,12 @@ import type {
 } from '@comfyorg/graph-model/graphScopeId'
 import {
   getAncestorExecutionIds,
-  parseNodeLocatorId,
   tryNormalizeNodeExecutionId
 } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   NodeExecutionId,
   NodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   executionIdToNodeLocatorId,
   getExecutionIdByNode,
@@ -89,17 +86,11 @@ interface RunErrorState {
 export interface GraphDiagnostics {
   readonly rootGraphId: RootGraphId
   readonly nodeErrors: Record<string, NodeError> | null
-  readonly executionError: ExecutionErrorWsMessage | null
-  readonly promptError: PromptError | null
   readonly surfacedNodeErrors: Record<string, NodeError> | null
   readonly errorClassification: ReturnType<typeof classifyPanelErrors>
   readonly blockingErrorNodeLocatorIds: ReadonlySet<NodeLocatorId>
   readonly allErrorExecutionIds: readonly string[]
   readonly executionErrorNodeLocatorId: NodeLocatorId | null
-  readonly executionErrorNodeId: NodeId | null
-  readonly hasExecutionError: boolean
-  readonly hasPromptError: boolean
-  readonly hasNodeError: boolean
   readonly hasMissingError: boolean
   readonly hasAnyError: boolean
   getNodeErrors(nodeLocatorId: NodeLocatorId): NodeError | undefined
@@ -112,15 +103,75 @@ export interface GraphDiagnostics {
   missingResourceNodeIdsIn(owningGraphId: OwningGraphId): Set<string>
 }
 
-interface GraphScopedEffect {
+interface GraphEffects {
   scope: EffectScope
-}
-
-interface ProjectionEntry extends GraphScopedEffect {
   diagnostics: GraphDiagnostics
 }
 
-/** Run errors and resource diagnostics, addressed by the root graph that owns them. */
+interface WidgetRelatedErrorsClear {
+  rootGraph: LGraph
+  executionId: NodeExecutionId
+  errorInputName: string
+  widgetName: string
+  newValue: unknown
+  bounds?: { min?: number; max?: number }
+}
+
+function withUnverifiedAsMissing<T extends { isMissing?: boolean }>(
+  candidates: T[] | null | undefined
+): T[] | null {
+  return (
+    candidates?.map((candidate) =>
+      candidate.isMissing === undefined
+        ? { ...candidate, isMissing: true }
+        : candidate
+    ) ?? null
+  )
+}
+
+function locatorIdsOf(
+  rootGraph: LGraph,
+  executionIds: Iterable<string>
+): Set<NodeLocatorId> {
+  const locators = new Set<NodeLocatorId>()
+  for (const executionId of executionIds) {
+    const locator = executionIdToNodeLocatorId(rootGraph, executionId)
+    if (locator) locators.add(locator)
+  }
+  return locators
+}
+
+function nodeIdsOwnedBy(
+  rootGraph: LGraph,
+  owningGraphId: OwningGraphId,
+  executionIds: Iterable<string>
+): Set<string> {
+  const ids = new Set<string>()
+  for (const executionId of executionIds) {
+    const node = getNodeByExecutionId(rootGraph, executionId)
+    if (node?.graph?.id === owningGraphId) ids.add(String(node.id))
+  }
+  return ids
+}
+
+function containsNode(
+  rootGraph: LGraph,
+  executionIds: ReadonlySet<string>,
+  node: LGraphNode
+): boolean {
+  if (!executionIds.size) return false
+  const executionId = getExecutionIdByNode(rootGraph, node)
+  return executionId !== null && executionIds.has(executionId)
+}
+
+function ancestorsOf(executionIds: Iterable<string>): Set<NodeExecutionId> {
+  const ids = new Set<NodeExecutionId>()
+  for (const executionId of executionIds) {
+    for (const id of getAncestorExecutionIds(executionId)) ids.add(id)
+  }
+  return ids
+}
+
 export const useExecutionErrorStore = defineStore('executionError', () => {
   const missingModelStore = useMissingModelStore()
   const missingNodesStore = useMissingNodesErrorStore()
@@ -128,8 +179,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   const runErrorsByRoot = ref(new Map<RootGraphId, RunErrorState>())
   const errorOverlayRootGraphId = ref<RootGraphId | null>(null)
-  const projections = new Map<LGraph, ProjectionEntry>()
-  const legacyFlagSyncs = new Map<LGraph, GraphScopedEffect>()
+  const graphEffects = new WeakMap<LGraph, GraphEffects>()
+  const flagSyncedGraphs = new Set<LGraph>()
 
   function runErrorsFor(rootGraphId: RootGraphId): RunErrorState | undefined {
     return runErrorsByRoot.value.get(rootGraphId)
@@ -173,36 +224,22 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  function liveRootGraph(rootGraphId: RootGraphId): LGraph | undefined {
-    const appRoot = useApp().rootGraphOrUndefined
-    if (appRoot?.id === rootGraphId) return appRoot
-    return findWorkflowOwningRootGraph(rootGraphId)?.graph ?? undefined
-  }
-
-  function disposeGraphEffects<T extends GraphScopedEffect>(
-    effects: Map<LGraph, T>,
-    rootGraphId: RootGraphId
-  ) {
-    for (const [graph, entry] of effects) {
-      if (graph.id !== rootGraphId) continue
-      entry.scope.stop()
-      effects.delete(graph)
-    }
+  function stopGraphEffects(graph: LGraph) {
+    graphEffects.get(graph)?.scope.stop()
+    graphEffects.delete(graph)
+    flagSyncedGraphs.delete(graph)
   }
 
   const stopReleaseListener = onRootGraphReleased((rootGraphId) => {
-    runErrorsByRoot.value.delete(rootGraphId)
-    if (errorOverlayRootGraphId.value === rootGraphId) dismissErrorOverlay()
-    disposeGraphEffects(projections, rootGraphId)
-    disposeGraphEffects(legacyFlagSyncs, rootGraphId)
+    clearRunErrors(rootGraphId)
+    for (const graph of flagSyncedGraphs) {
+      if (graph.id === rootGraphId) stopGraphEffects(graph)
+    }
   })
 
   onScopeDispose(() => {
     stopReleaseListener()
-    for (const effects of [projections, legacyFlagSyncs]) {
-      for (const { scope } of effects.values()) scope.stop()
-      effects.clear()
-    }
+    for (const graph of flagSyncedGraphs) stopGraphEffects(graph)
   })
 
   const pendingAddedNodeScans = new WeakMap<
@@ -302,11 +339,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return (pendingAddedNodeScans.get(rootGraph)?.get(executionId) ?? 0) > 0
   }
 
-  /**
-   * Retires the root graph's missing-node prompt error once its missing nodes
-   * are resolved. Also called after a graph load settles, because the watcher
-   * below skips transitions that happen while the graph is loading.
-   */
   function retireResolvedMissingNodePromptError(rootGraphId: RootGraphId) {
     if (missingNodesStore.missingNodesErrorFor(rootGraphId)?.nodeTypes.length)
       return
@@ -332,7 +364,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     (next, previous) => {
       for (const [rootGraphId, hasMissingNodes] of next) {
         if (hasMissingNodes || !previous.get(rootGraphId)) continue
-        if (isGraphLoading(liveRootGraph(rootGraphId))) continue
+        if (isGraphLoading(findLiveRootGraph(rootGraphId))) continue
         retireResolvedMissingNodePromptError(rootGraphId)
       }
     },
@@ -355,24 +387,12 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return null
   }
 
-  function withUnverifiedAsMissing<T extends { isMissing?: boolean }>(
-    candidates: T[] | null | undefined
-  ): T[] | null {
-    return (
-      candidates?.map((candidate) =>
-        candidate.isMissing === undefined
-          ? { ...candidate, isMissing: true }
-          : candidate
-      ) ?? null
-    )
-  }
-
   function reconcileAbsorbedErrors(
     rootGraphId: RootGraphId,
     { models, media }: MissingResourceCandidates,
     previous?: MissingResourceCandidates
   ) {
-    const rootGraph = liveRootGraph(rootGraphId)
+    const rootGraph = findLiveRootGraph(rootGraphId)
     if (isGraphLoading(rootGraph)) return
     const state = runErrorsFor(rootGraphId)
     if (!state?.nodeErrors) return
@@ -446,7 +466,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return Object.keys(updated).length ? updated : null
   }
 
-  /** Retires errors absorbed by resources that a verification of `rootGraphId` no longer reports. */
   function retireResolvedMissingResourceErrors(
     rootGraphId: RootGraphId,
     candidates: MissingResourceCandidates
@@ -501,7 +520,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       absorbedValidationErrors: new WeakMap()
     })
     if (!record) return
-    const rootGraph = liveRootGraph(rootGraphId)
+    const rootGraph = findLiveRootGraph(rootGraphId)
     if (rootGraph) captureValidationErrorSurfaces(rootGraph, record)
     reconcileAbsorbedErrors(rootGraphId, currentResourceCandidates(rootGraphId))
   }
@@ -529,24 +548,33 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
   }
 
+  const viewedRootGraph = computed(
+    () => useCanvasStore().currentGraph?.rootGraph ?? null
+  )
+  const viewedDiagnostics = computed(() =>
+    viewedRootGraph.value ? diagnosticsFor(viewedRootGraph.value) : null
+  )
+
   function isViewedRootGraph(rootGraphId: RootGraphId): boolean {
     return useCanvasStore().rootGraphId === rootGraphId
   }
 
-  /** Records job `jobId`'s node errors and opens the error overlay while that root graph is on screen. */
+  function showErrorOverlayIfErrorsTabShown(rootGraphId: RootGraphId) {
+    if (showsErrorsTab()) showErrorOverlay(rootGraphId)
+  }
+
+  function showErrorOverlayIfViewed(rootGraphId: RootGraphId) {
+    if (isViewedRootGraph(rootGraphId))
+      showErrorOverlayIfErrorsTabShown(rootGraphId)
+  }
+
   function surfaceNodeErrors(
     rootGraphId: RootGraphId,
     nodeErrors: Record<string, NodeError>,
     jobId: string
   ) {
     recordNodeErrors(rootGraphId, nodeErrors, jobId)
-    if (
-      nodeErrorsFor(rootGraphId) &&
-      showsErrorsTab() &&
-      isViewedRootGraph(rootGraphId)
-    ) {
-      showErrorOverlay(rootGraphId)
-    }
+    if (nodeErrorsFor(rootGraphId)) showErrorOverlayIfViewed(rootGraphId)
   }
 
   function recordExecutionError(
@@ -556,7 +584,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     updateRunErrors(rootGraphId, { executionError: detail })
   }
 
-  /** Opens the root graph's error overlay or error dialog while that graph is on screen. */
   function showExecutionError(
     rootGraphId: RootGraphId,
     detail: ExecutionErrorWsMessage
@@ -601,7 +628,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     )
   }
 
-  /** Clears the root graph's run errors; its missing-resource state describes the graph, not the run. */
   function clearRunErrors(rootGraphId: RootGraphId) {
     runErrorsByRoot.value.delete(rootGraphId)
     if (errorOverlayRootGraphId.value === rootGraphId) dismissErrorOverlay()
@@ -823,28 +849,21 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     clearTargets(rootGraphId, clearableTargets)
   }
 
-  /**
-   * Clears validation errors and missing model/media state for a widget in
-   * `rootGraph`.
-   *
-   * @param errorInputName Name matched against `error.extra_info.input_name`.
-   * @param widgetName Widget name used for missing model/media lookup.
-   */
-  function clearWidgetRelatedErrors(
-    rootGraph: LGraph,
-    executionId: NodeExecutionId,
-    errorInputName: string,
-    widgetName: string,
-    newValue: unknown,
-    options?: { min?: number; max?: number }
-  ): void {
+  function clearWidgetRelatedErrors({
+    rootGraph,
+    executionId,
+    errorInputName,
+    widgetName,
+    newValue,
+    bounds
+  }: WidgetRelatedErrorsClear): void {
     const rootGraphId = toRootGraphId(rootGraph.id)
     clearSlotErrorsWithRangeCheck(
       rootGraph,
       executionId,
       errorInputName,
       newValue,
-      options
+      bounds
     )
     missingModelStore.removeMissingModelByWidget(
       rootGraphId,
@@ -858,81 +877,24 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     )
   }
 
-  /** Sets the root graph's missing models and, unless silent, opens its error overlay while it is on screen. */
   function surfaceMissingModels(
     rootGraphId: RootGraphId,
     models: MissingModelCandidate[],
     options?: { silent?: boolean }
   ) {
     missingModelStore.setMissingModels(rootGraphId, models)
-    if (
-      !options?.silent &&
-      missingModelStore.hasMissingModels(rootGraphId) &&
-      showsErrorsTab() &&
-      isViewedRootGraph(rootGraphId)
-    ) {
-      showErrorOverlay(rootGraphId)
-    }
+    if (!options?.silent && missingModelStore.hasMissingModels(rootGraphId))
+      showErrorOverlayIfViewed(rootGraphId)
   }
 
-  /** Sets the root graph's missing media and, unless silent, opens its error overlay while it is on screen. */
   function surfaceMissingMedia(
     rootGraphId: RootGraphId,
     media: MissingMediaCandidate[],
     options?: { silent?: boolean }
   ) {
     missingMediaStore.setMissingMedia(rootGraphId, media)
-    if (
-      !options?.silent &&
-      missingMediaStore.hasMissingMedia(rootGraphId) &&
-      showsErrorsTab() &&
-      isViewedRootGraph(rootGraphId)
-    ) {
-      showErrorOverlay(rootGraphId)
-    }
-  }
-
-  function locatorIdsOf(
-    rootGraph: LGraph,
-    executionIds: Iterable<string>
-  ): Set<NodeLocatorId> {
-    const locators = new Set<NodeLocatorId>()
-    for (const executionId of executionIds) {
-      const locator = executionIdToNodeLocatorId(rootGraph, executionId)
-      if (locator) locators.add(locator)
-    }
-    return locators
-  }
-
-  function nodeIdsOwnedBy(
-    rootGraph: LGraph,
-    owningGraphId: OwningGraphId,
-    executionIds: Iterable<string>
-  ): Set<string> {
-    const ids = new Set<string>()
-    for (const executionId of executionIds) {
-      const node = getNodeByExecutionId(rootGraph, executionId)
-      if (node?.graph?.id === owningGraphId) ids.add(String(node.id))
-    }
-    return ids
-  }
-
-  function containsNode(
-    rootGraph: LGraph,
-    executionIds: ReadonlySet<string>,
-    node: LGraphNode
-  ): boolean {
-    if (!executionIds.size) return false
-    const executionId = getExecutionIdByNode(rootGraph, node)
-    return executionId !== null && executionIds.has(executionId)
-  }
-
-  function ancestorsOf(executionIds: Iterable<string>): Set<NodeExecutionId> {
-    const ids = new Set<NodeExecutionId>()
-    for (const executionId of executionIds) {
-      for (const id of getAncestorExecutionIds(executionId)) ids.add(id)
-    }
-    return ids
+    if (!options?.silent && missingMediaStore.hasMissingMedia(rootGraphId))
+      showErrorOverlayIfViewed(rootGraphId)
   }
 
   function createDiagnostics(rootGraph: LGraph): GraphDiagnostics {
@@ -1014,17 +976,12 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       )
     )
 
-    const missingResourceAncestorExecutionIds = computed(
-      () =>
-        new Set([
-          ...missingModelStore.missingModelAncestorExecutionIds(
-            rootGraphId.value
-          ),
-          ...missingMediaStore.missingMediaAncestorExecutionIds(
-            rootGraphId.value
-          ),
-          ...missingNodesStore.missingAncestorExecutionIds(rootGraphId.value)
-        ])
+    const missingResourceAncestorExecutionIds = computed(() =>
+      ancestorsOf([
+        ...missingModelStore.missingModelNodeIds(rootGraphId.value),
+        ...missingMediaStore.missingMediaNodeIds(rootGraphId.value),
+        ...missingNodesStore.missingNodeExecutionIds(rootGraphId.value)
+      ])
     )
 
     const hasMissingError = computed(
@@ -1045,12 +1002,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       get nodeErrors() {
         return nodeErrors.value
       },
-      get executionError() {
-        return executionError.value
-      },
-      get promptError() {
-        return promptError.value
-      },
       get surfacedNodeErrors() {
         return surfacedNodeErrors.value
       },
@@ -1065,21 +1016,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       },
       get executionErrorNodeLocatorId() {
         return executionErrorNodeLocatorId.value
-      },
-      get executionErrorNodeId() {
-        const locator = executionErrorNodeLocatorId.value
-        return locator
-          ? (parseNodeLocatorId(locator)?.localNodeId ?? null)
-          : null
-      },
-      get hasExecutionError() {
-        return !!executionError.value
-      },
-      get hasPromptError() {
-        return !!promptError.value
-      },
-      get hasNodeError() {
-        return nodeErrors.value !== null
       },
       get hasMissingError() {
         return hasMissingError.value
@@ -1130,38 +1066,46 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  /** The shared read-only diagnostics of `rootGraph`, disposed when that graph is released. */
-  function diagnosticsFor(rootGraph: LGraph): GraphDiagnostics {
-    const graph = toRaw(rootGraph)
-    const existing = projections.get(graph)
-    if (existing) return existing.diagnostics
+  function graphEffectsOf(graph: LGraph): GraphEffects {
+    const existing = graphEffects.get(graph)
+    if (existing) return existing
     const scope = effectScope(true)
-    const diagnostics = scope.run(() => createDiagnostics(graph))!
-    projections.set(graph, { scope, diagnostics })
-    return diagnostics
+    const entry = {
+      scope,
+      diagnostics: scope.run(() => createDiagnostics(graph))!
+    }
+    graphEffects.set(graph, entry)
+    return entry
+  }
+
+  /** The shared read-only diagnostics of `rootGraph`, held only as long as that graph is. */
+  function diagnosticsFor(rootGraph: LGraph): GraphDiagnostics {
+    return graphEffectsOf(toRaw(rootGraph)).diagnostics
   }
 
   /** Keeps `rootGraph`'s legacy `has_errors` flags in step with its diagnostics until it is released. */
   function syncLegacyErrorFlags(rootGraph: LGraph): void {
     const graph = toRaw(rootGraph)
-    if (legacyFlagSyncs.has(graph)) return
-    const diagnostics = diagnosticsFor(graph)
-    const scope = effectScope(true)
+    if (flagSyncedGraphs.has(graph)) return
+    const { scope, diagnostics } = graphEffectsOf(graph)
+    flagSyncedGraphs.add(graph)
     scope.run(() =>
       useNodeErrorFlagSync(graph, () => {
         const rootGraphId = diagnostics.rootGraphId
         return {
           nodeErrors: diagnostics.surfacedNodeErrors,
-          missingModelExecutionIds:
-            missingModelStore.missingModelAncestorExecutionIds(rootGraphId),
-          missingMediaExecutionIds:
-            missingMediaStore.missingMediaAncestorExecutionIds(rootGraphId),
-          missingNodeExecutionIds:
-            missingNodesStore.missingAncestorExecutionIds(rootGraphId)
+          missingModelExecutionIds: ancestorsOf(
+            missingModelStore.missingModelNodeIds(rootGraphId)
+          ),
+          missingMediaExecutionIds: ancestorsOf(
+            missingMediaStore.missingMediaNodeIds(rootGraphId)
+          ),
+          missingNodeExecutionIds: ancestorsOf(
+            missingNodesStore.missingNodeExecutionIds(rootGraphId)
+          )
         }
       })
     )
-    legacyFlagSyncs.set(graph, { scope })
   }
 
   return {
@@ -1169,6 +1113,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     executionErrorFor,
     promptErrorFor,
     diagnosticsFor,
+    viewedRootGraph,
+    viewedDiagnostics,
     syncLegacyErrorFlags,
 
     recordNodeErrors,
@@ -1184,10 +1130,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     retireResolvedMissingNodePromptError,
     retireResolvedMissingResourceErrors,
 
-    errorOverlayRootGraphId,
     isErrorOverlayOpenFor,
     showExecutionError,
     showErrorOverlay,
+    showErrorOverlayIfErrorsTabShown,
     dismissErrorOverlay,
 
     beginAddedNodeErrorScan,

@@ -4,14 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -22,7 +22,6 @@ import { useErrorsTabRequestStore } from './errorsTabRequestStore'
 import type { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
@@ -57,7 +56,6 @@ vi.mock(import('@/scripts/app'))
 vi.mock(import('@/utils/graphTraversalUtil'), () => ({
   collectAllNodes: vi.fn(() => []),
   getNodeByExecutionId: vi.fn(),
-  getActiveGraphNodeIds: vi.fn(() => new Set<string>()),
   getRootParentNode: vi.fn(() => null),
   forEachNode: vi.fn(),
   mapAllNodes: vi.fn(() => [])
@@ -97,9 +95,7 @@ describe('TabErrors.vue', () => {
   beforeEach(() => {
     const root = new LGraph()
     root.id = ROOT
-    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-      graph: markRaw(root)
-    })
+    showGraphOnCanvas(root)
     askAgentMock.canAskAgent.value = true
     selectedItems.value = []
     i18n = createI18n({

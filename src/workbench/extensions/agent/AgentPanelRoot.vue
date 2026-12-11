@@ -1189,9 +1189,8 @@ watch(
 const executionErrorStore = useExecutionErrorStore()
 
 function surfaceAgentError(type: 'agent_api_failed', details: string): void {
-  const rootGraph = canvasStore.currentGraph?.rootGraph
-  if (!rootGraph) return
-  const rootGraphId = toRootGraphId(rootGraph.id)
+  const rootGraphId = canvasStore.rootGraphId
+  if (!rootGraphId) return
   executionErrorStore.recordPromptError(rootGraphId, {
     type,
     message: t(`errorCatalog.promptErrors.${type}.desc`),

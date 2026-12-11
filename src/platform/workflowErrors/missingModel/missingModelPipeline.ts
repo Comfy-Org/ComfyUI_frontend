@@ -27,6 +27,7 @@ import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/work
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import type { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import {
   getNodeByExecutionId,
@@ -42,19 +43,16 @@ function endOnAbort(work: Promise<void>, signal: AbortSignal): Promise<void> {
   return Promise.race([work, aborted])
 }
 
-interface MissingModelPipelineStore {
-  missingModelCandidatesFor: (
-    rootGraphId: RootGraphId
-  ) => MissingModelCandidate[] | null
-  createVerificationAbortController: (
-    rootGraphId: RootGraphId
-  ) => AbortController
-  endScan: (controller: AbortController) => void
-  untilScanEnds: () => Promise<void>
-  setFolderPaths: (paths: Record<string, string[]>) => void
-  setFileSize: (url: string, size: number) => void
-  setGatedRepoUrl: (url: string, repoUrl: string) => void
-}
+type MissingModelPipelineStore = Pick<
+  ReturnType<typeof useMissingModelStore>,
+  | 'missingModelCandidatesFor'
+  | 'restartVerification'
+  | 'endVerification'
+  | 'untilScanEnds'
+  | 'setFolderPaths'
+  | 'setFileSize'
+  | 'setGatedRepoUrl'
+>
 
 interface RunMissingModelPipelineOptions {
   graph: LGraph
@@ -129,12 +127,14 @@ export async function runMissingModelPipeline(
   options: RunMissingModelPipelineOptions
 ): Promise<MissingModelPipelineResult> {
   const { missingModelStore, graph } = options
-  const controller = missingModelStore.createVerificationAbortController(
-    toRootGraphId(graph.id)
-  )
+  const rootGraphId = toRootGraphId(graph.id)
+  const controller = missingModelStore.restartVerification(rootGraphId)
   const run = scanAndVerify(controller, options)
-  const endScan = () => missingModelStore.endScan(controller)
-  void run.then(({ surfaced }) => surfaced).then(endScan, endScan)
+  const endVerification = () =>
+    missingModelStore.endVerification(rootGraphId, controller)
+  void run
+    .then(({ surfaced }) => surfaced)
+    .then(endVerification, endVerification)
   return run
 }
 
@@ -329,7 +329,7 @@ export async function refreshMissingModelPipeline({
   silent = true
 }: RefreshMissingModelPipelineOptions): Promise<MissingModelPipelineResult> {
   await reloadNodeDefs?.()
-  await missingModelStore.untilScanEnds()
+  await missingModelStore.untilScanEnds(toRootGraphId(resolveGraph().id))
   const scannedGraph = resolveGraph()
   const rootGraphId = toRootGraphId(scannedGraph.id)
   const graphData: MissingModelWorkflowData = scannedGraph.serialize()

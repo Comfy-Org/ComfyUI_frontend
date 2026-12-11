@@ -9,7 +9,6 @@ import { computed, markRaw, ref } from 'vue'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import {
@@ -17,7 +16,7 @@ import {
   openWorkflowNeedsDeploymentDialog
 } from '@/platform/workspace/openCustomDeploymentDialog'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -43,11 +42,9 @@ beforeEach(() => {
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
     computed(() => needsDeployment.value)
   )
-  const graph = new LGraph()
+  const graph = markRaw(new LGraph())
   graph.id = ROOT
-  useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-    graph: markRaw(graph)
-  })
+  showGraphOnCanvas(graph)
   useMissingNodesErrorStore().setMissingNodeTypes(ROOT, [
     {
       type: 'rgthree.Seed',

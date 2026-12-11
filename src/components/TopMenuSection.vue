@@ -197,7 +197,6 @@
 
 <script setup lang="ts">
 import { useMutationObserver } from '@vueuse/core'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -366,23 +365,18 @@ const isErrorsTabEnabled = computed(() =>
   settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
 )
 
-const hasErrorsToShow = computed(() => {
-  const root = canvasStore.currentGraph?.rootGraph
-  return (
+const hasErrorsToShow = computed(
+  () =>
     isErrorsTabEnabled.value &&
-    !!root &&
-    executionErrorStore.diagnosticsFor(root).hasAnyError
-  )
-})
+    !!executionErrorStore.viewedDiagnostics?.hasAnyError
+)
 
 const showErrorIndicatorOnPanelButton = computed(
   () =>
     hasErrorsToShow.value &&
     !isPropertiesPanelOpen.value &&
     !executionErrorStore.isErrorOverlayOpenFor(
-      canvasStore.rootGraphId === undefined
-        ? undefined
-        : toRootGraphId(canvasStore.rootGraphId)
+      executionErrorStore.viewedDiagnostics?.rootGraphId
     )
 )
 

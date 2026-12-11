@@ -1,3 +1,6 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   assert,
   beforeEach,
@@ -1286,11 +1289,18 @@ describe('useWorkflowStore', () => {
       const graph = new LGraph()
       const clear = vi.spyOn(graph, 'clear')
       workflow.adoptGraph(graph)
+      const releasedRootGraphId = toRootGraphId(graph.id)
+      useExecutionErrorStore().recordNodeErrors(releasedRootGraphId, {
+        '1': nodeError([validationError('required_input_missing', 'clip')])
+      })
 
       await store.closeWorkflow(workflow)
 
       expect(workflow.graph).toBeNull()
       expect(clear).toHaveBeenCalledOnce()
+      expect(
+        useExecutionErrorStore().nodeErrorsFor(releasedRootGraphId)
+      ).toBeNull()
     })
     it('forgets a closed temporary workflow even when releasing its graph throws', async () => {
       const workflow = store.createTemporary('test.json')

@@ -64,7 +64,6 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type { UnreadyDeploymentReason } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   isInstantMode,
@@ -77,11 +76,9 @@ import { cn } from '@comfyorg/tailwind-utils'
 const workspaceStore = useWorkspaceStore()
 const { mode: queueMode, batchCount } = storeToRefs(useQueueSettingsStore())
 const executionErrorStore = useExecutionErrorStore()
-const workflowStore = useWorkflowStore()
-const hasMissingError = computed(() => {
-  const root = workflowStore.activeWorkflow?.graph ?? undefined
-  return root ? executionErrorStore.diagnosticsFor(root).hasMissingError : false
-})
+const hasMissingError = computed(
+  () => !!executionErrorStore.viewedDiagnostics?.hasMissingError
+)
 
 const { t } = useI18n()
 const { unreadyReason } = useUnreadyDeploymentRun()

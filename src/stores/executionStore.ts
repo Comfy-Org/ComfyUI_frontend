@@ -36,6 +36,7 @@ import type {
 import type { zPromptOutputsSkippedData } from '@comfyorg/ingest-types/zod'
 import type { NodeError } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
+import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useExtensionServiceAccess } from '@/platform/extensions/services/extensionServiceAccess'
@@ -657,9 +658,7 @@ export const useExecutionStore = defineStore('execution', () => {
     workflowId: string | undefined
   ): boolean | undefined {
     if (!predatesLoad(jobId)) return
-    const activeGraphId = routableWorkflowId(
-      activeWorkflow.activeState?.id ?? activeWorkflow.initialState?.id
-    )
+    const activeGraphId = routableWorkflowId(serializedGraphId(activeWorkflow))
     const frameWorkflowId =
       routableWorkflowId(workflowId) ?? jobIdToStampedWorkflowId.get(jobId)
     if (!frameWorkflowId || !activeGraphId) return
@@ -1039,51 +1038,29 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
-  function liveRootGraphIds(): Set<string> {
-    const ids = new Set<string>()
-    const appRoot = useApp().rootGraphOrUndefined
-    if (appRoot) ids.add(appRoot.id)
-    for (const workflow of workflowStore.openWorkflows) {
-      if (workflow.graph) ids.add(workflow.graph.id)
-    }
-    return ids
-  }
-
   function serializedGraphId(workflow: ComfyWorkflow): WorkflowId | undefined {
     return workflow.activeState?.id ?? workflow.initialState?.id
   }
 
-  function openWorkflowCarryingGraph(
-    graphId: WorkflowId
-  ): ComfyWorkflow | undefined {
-    const matches = workflowStore.openWorkflows.filter(
-      (w) => serializedGraphId(w) === graphId
-    )
-    return matches.length === 1 ? matches[0] : undefined
-  }
-
-  function workflowOwningJob(jobId: string): ComfyWorkflow | undefined {
-    const workflow = jobIdToWorkflow.get(jobId)
-    if (workflow) return workflow
-    const path = jobIdToSessionWorkflowPath.value.get(jobId)
-    const byPath = path
-      ? (workflowStore.openWorkflows.find((w) => w.path === path) ??
-        workflowStore.getWorkflowByPath(path))
-      : null
-    if (byPath) return byPath
-    const graphId = jobIdToWorkflowId.value.get(jobId)
-    return graphId ? openWorkflowCarryingGraph(graphId) : undefined
-  }
-
-  function rootGraphIdForJob(jobId: string): RootGraphId | null {
-    const workflow = workflowOwningJob(jobId)
+  function rootGraphIdForJob(jobId: JobId): RootGraphId | null {
+    const carriers = carriersOfJobGraph(jobId)
+    const workflow =
+      namedWorkflowForJob(jobId) ??
+      (carriers.length === 1 ? carriers[0] : undefined)
     if (!workflow) return null
     if (workflow.graph) return toRootGraphId(workflow.graph.id)
-    if (!workflowStore.isOpen(workflow)) return null
     const graphId =
       serializedGraphId(workflow) ?? jobIdToWorkflowId.value.get(jobId)
-    if (!graphId || liveRootGraphIds().has(graphId)) return null
-    return toRootGraphId(graphId)
+    if (!graphId || openWorkflowsCarrying(graphId).some((w) => w !== workflow))
+      return null
+    const rootGraphId = toRootGraphId(graphId)
+    return findLiveRootGraph(rootGraphId) ? null : rootGraphId
+  }
+
+  function openWorkflowsCarrying(graphId: string): ComfyWorkflow[] {
+    return workflowStore.openWorkflows.filter(
+      (w) => serializedGraphId(w) === graphId
+    )
   }
 
   function handleExecutionError(e: CustomEvent<ExecutionErrorWsMessage>) {
@@ -1229,14 +1206,17 @@ export const useExecutionStore = defineStore('execution', () => {
     clearInitializationByJobId(detail.prompt_id)
     resetExecutionState(detail.prompt_id)
 
-    if (result.kind === 'nodeErrors') {
-      executionErrorStore.recordNodeErrors(
-        rootGraphId,
-        result.nodeErrors,
-        detail.prompt_id
-      )
-    } else {
-      executionErrorStore.recordPromptError(rootGraphId, result.promptError)
+    switch (result.kind) {
+      case 'nodeErrors':
+        executionErrorStore.recordNodeErrors(
+          rootGraphId,
+          result.nodeErrors,
+          detail.prompt_id
+        )
+        break
+      case 'promptError':
+        executionErrorStore.recordPromptError(rootGraphId, result.promptError)
+        break
     }
     return true
   }
@@ -1401,7 +1381,7 @@ export const useExecutionStore = defineStore('execution', () => {
     const queuedJob = queuedJobs.value[id]
     queuedJob.workflow = workflow
     jobIdToWorkflow.set(id, workflow)
-    const wid = workflow.activeState?.id ?? workflow.initialState?.id
+    const wid = serializedGraphId(workflow)
     if (wid) {
       jobIdToWorkflowId.value.set(id, wid)
     }
@@ -1533,7 +1513,7 @@ export const useExecutionStore = defineStore('execution', () => {
     setActiveJob((workflow && focusedJobFor(workflow)) ?? activeJobId.value)
   }
 
-  function openWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
+  function namedWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
     const workflow = jobIdToWorkflow.get(jobId)
     if (workflow && workflowStore.isOpen(workflow)) return workflow
     const instanceId = jobIdToWorkflowInstanceId.get(jobId)
@@ -1544,13 +1524,17 @@ export const useExecutionStore = defineStore('execution', () => {
     const path = jobIdToSessionWorkflowPath.value.get(jobId)
     const byPath = path && workflowStore.getWorkflowByPath(path)
     if (byPath && workflowStore.isOpen(byPath)) return byPath
-    if (!predatesLoad(jobId)) return
+  }
+
+  function carriersOfJobGraph(jobId: JobId): ComfyWorkflow[] {
+    if (!predatesLoad(jobId)) return []
     const graphId =
       jobIdToStampedWorkflowId.get(jobId) ?? jobIdToWorkflowId.value.get(jobId)
-    if (!graphId) return
-    return workflowStore.openWorkflows.find(
-      (w) => (w.activeState?.id ?? w.initialState?.id) === graphId
-    )
+    return graphId ? openWorkflowsCarrying(graphId) : []
+  }
+
+  function openWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
+    return namedWorkflowForJob(jobId) ?? carriersOfJobGraph(jobId)[0]
   }
 
   function focusJob(jobId: JobId): boolean {

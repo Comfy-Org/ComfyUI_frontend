@@ -52,8 +52,7 @@ export async function runMissingMediaPipeline({
 
   const pending = candidates.some((c) => c.isMissing === undefined)
   if (pending) {
-    const controller =
-      missingMediaStore.createVerificationAbortController(rootGraphId)
+    const controller = missingMediaStore.restartVerification(rootGraphId)
     void verifyMediaCandidates(candidates, { signal: controller.signal })
       .then(() => {
         if (controller.signal.aborted) return
@@ -82,6 +81,7 @@ export async function runMissingMediaPipeline({
           { duration: 5000 }
         )
       })
+      .finally(() => missingMediaStore.endVerification(rootGraphId, controller))
   } else {
     const confirmed = candidates.filter((c) => c.isMissing === true)
     useExecutionErrorStore().surfaceMissingMedia(rootGraphId, confirmed, {

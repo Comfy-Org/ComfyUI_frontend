@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, markRaw, ref } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
@@ -17,7 +16,7 @@ import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platfo
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
@@ -183,11 +182,9 @@ describe('useCustomDeploymentSetup', () => {
   ])(
     'a custom deployment covers every missing node with $missing: $covers',
     ({ nodeTypes, covers }) => {
-      const graph = new LGraph()
+      const graph = markRaw(new LGraph())
       graph.id = ROOT
-      useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-        graph: markRaw(graph)
-      })
+      showGraphOnCanvas(graph)
       useMissingNodesErrorStore().setMissingNodeTypes(ROOT, nodeTypes)
 
       expect(useCustomDeploymentSetup().coversEveryMissingNode.value).toBe(

@@ -12,7 +12,7 @@ import {
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 export type MissingModelDownloadState =
@@ -190,7 +190,7 @@ export const useMissingModelDownloadStore = defineStore(
   'missingModelDownload',
   () => {
     const missingModelStore = useMissingModelStore()
-    const workflowStore = useWorkflowStore()
+    const executionErrorStore = useExecutionErrorStore()
     const downloads = shallowReactive(new Map<string, HostDownload>())
     const controlsInFlight = shallowReactive(new Set<string>())
     let refreshPending = false
@@ -202,13 +202,24 @@ export const useMissingModelDownloadStore = defineStore(
       return downloads.get(getModelFileKey(model))?.state ?? IDLE
     }
 
+    function viewedRootGraphId() {
+      const rootGraph = executionErrorStore.viewedRootGraph
+      return rootGraph ? toRootGraphId(rootGraph.id) : null
+    }
+
     function viewedMissingModelCandidates(): MissingModelCandidate[] | null {
-      const rootGraph = workflowStore.activeWorkflow?.graph
-      return rootGraph
-        ? missingModelStore.missingModelCandidatesFor(
-            toRootGraphId(rootGraph.id)
-          )
+      const rootGraphId = viewedRootGraphId()
+      return rootGraphId
+        ? missingModelStore.missingModelCandidatesFor(rootGraphId)
         : null
+    }
+
+    function isScanningViewedRoot() {
+      const rootGraphId = viewedRootGraphId()
+      return (
+        rootGraphId !== null &&
+        missingModelStore.isScanningMissingModels(rootGraphId)
+      )
     }
 
     function resetWhere(matches: (download: HostDownload) => boolean) {
@@ -221,7 +232,7 @@ export const useMissingModelDownloadStore = defineStore(
       if (
         !refreshPending ||
         missingModelStore.isRefreshingMissingModels ||
-        missingModelStore.isScanningMissingModels
+        isScanningViewedRoot()
       )
         return
       refreshPending = false
@@ -256,7 +267,7 @@ export const useMissingModelDownloadStore = defineStore(
     }
 
     watch(viewedMissingModelCandidates, reopenStillMissing)
-    watch(() => missingModelStore.isScanningMissingModels, flushRefresh)
+    watch(isScanningViewedRoot, flushRefresh)
 
     let finishedBeforeRefresh = new Set<HostDownload>()
     watch(

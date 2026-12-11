@@ -30,6 +30,7 @@ import {
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { testI18n } from '@/utils/__tests__/testI18n'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import WorkflowNeedsDeploymentCard from './WorkflowNeedsDeploymentCard.vue'
@@ -146,11 +147,12 @@ function renderCard({
       items: Object.keys(checked).map(deployment)
     })
   )
-  const graph = new LGraph()
+  const graph = markRaw(new LGraph())
   graph.id = ROOT
+  showGraphOnCanvas(graph)
   useWorkflowStore(pinia).activeWorkflow = fromPartial({
     path: 'workflows/needs-build.json',
-    graph: markRaw(graph)
+    graph
   })
   useMissingNodesErrorStore(pinia).surfaceMissingNodes(ROOT, nodeTypes)
   useMissingModelStore(pinia).setMissingModels(ROOT, models)

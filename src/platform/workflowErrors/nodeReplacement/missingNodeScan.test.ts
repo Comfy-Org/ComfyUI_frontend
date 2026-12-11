@@ -73,52 +73,66 @@ beforeEach(() => {
 })
 
 describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
-  it('restores a missing-node offer after enabling suggestions without rescanning', async () => {
-    const settingId = 'Comfy.NodeReplacement.Enabled'
-    const settings = useSettingStore()
-    const setting = CORE_SETTINGS.find(({ id }) => id === settingId)
-    if (!setting) throw new Error(`Missing setting ${settingId}`)
-    vi.mocked(settings.get).mockImplementation((id) =>
-      id === settingId ? settings.settingValues[settingId] : true
-    )
-    settings.settingValues[settingId] = false
-    LiteGraph.registerNodeType('PrimitiveBoolean', class extends LGraphNode {})
-    vi.mocked(collectAllNodes).mockReturnValue([
-      mockNode(1, 'BooleanBasic', {
-        last_serialization: {
-          type: 'BooleanBasic',
-          properties: { cnr_id: 'controlaltai-nodes' },
-          outputs: [{ type: 'BOOLEAN' }],
-          widgets_values: [false]
-        }
+  it.for([
+    { owner: 'an open workflow', ownedByOpenWorkflow: true },
+    { owner: 'no workflow', ownedByOpenWorkflow: false }
+  ])(
+    'restores a missing-node offer on a root graph owned by $owner after enabling suggestions without rescanning',
+    async ({ ownedByOpenWorkflow }) => {
+      const settingId = 'Comfy.NodeReplacement.Enabled'
+      const settings = useSettingStore()
+      const setting = CORE_SETTINGS.find(({ id }) => id === settingId)
+      if (!setting) throw new Error(`Missing setting ${settingId}`)
+      vi.mocked(settings.get).mockImplementation((id) =>
+        id === settingId ? settings.settingValues[settingId] : true
+      )
+      settings.settingValues[settingId] = false
+      LiteGraph.registerNodeType(
+        'PrimitiveBoolean',
+        class extends LGraphNode {}
+      )
+      vi.mocked(collectAllNodes).mockReturnValue([
+        mockNode(1, 'BooleanBasic', {
+          last_serialization: {
+            type: 'BooleanBasic',
+            properties: { cnr_id: 'controlaltai-nodes' },
+            outputs: [{ type: 'BOOLEAN' }],
+            widgets_values: [false]
+          }
+        })
+      ])
+      const graph = mockGraph()
+      Object.assign(useWorkflowStore(), {
+        openWorkflows: ownedByOpenWorkflow
+          ? [fromPartial<ComfyWorkflow>({ graph })]
+          : []
       })
-    ])
-    const graph = mockGraph()
-    Object.assign(useWorkflowStore(), {
-      openWorkflows: [fromPartial<ComfyWorkflow>({ graph })]
-    })
-    rescanAndSurfaceMissingNodes(graph)
-    const warnings = useMissingNodesErrorStore()
-    expect(
-      warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
-    ).toMatchObject([{ type: 'BooleanBasic', isReplaceable: false }])
+      rescanAndSurfaceMissingNodes(graph)
+      const warnings = useMissingNodesErrorStore()
+      expect(
+        warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
+      ).toMatchObject([{ type: 'BooleanBasic', isReplaceable: false }])
 
-    settings.settingValues[settingId] = true
-    await setting.onChange?.(true, false)
-    expect(
-      warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
-    ).toMatchObject([
-      { type: 'BooleanBasic', replacement: { new_node_id: 'PrimitiveBoolean' } }
-    ])
+      settings.settingValues[settingId] = true
+      await setting.onChange?.(true, false)
+      expect(
+        warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
+      ).toMatchObject([
+        {
+          type: 'BooleanBasic',
+          replacement: { new_node_id: 'PrimitiveBoolean' }
+        }
+      ])
 
-    settings.settingValues[settingId] = false
-    await setting.onChange?.(false, true)
-    expect(
-      warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
-    ).toMatchObject([
-      { type: 'BooleanBasic', isReplaceable: false, replacement: undefined }
-    ])
-  })
+      settings.settingValues[settingId] = false
+      await setting.onChange?.(false, true)
+      expect(
+        warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
+      ).toMatchObject([
+        { type: 'BooleanBasic', isReplaceable: false, replacement: undefined }
+      ])
+    }
+  )
 
   it('returns empty when all nodes are registered', () => {
     const reg = LiteGraph.registered_node_types as Record<string, unknown>

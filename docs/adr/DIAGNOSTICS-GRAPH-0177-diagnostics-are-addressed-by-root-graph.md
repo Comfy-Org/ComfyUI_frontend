@@ -21,6 +21,10 @@ application exposed.
 state by `RootGraphId` and resolve owner-local membership with
 `OwningGraphId`.
 
+[ADR-EXECUTION-ROUTING-0049](EXECUTION-ROUTING-0049-workflow-ownership-for-websocket-frames.md)
+decides which workflow owns a job's websocket frames. This ADR decides
+where that workflow's diagnostics are filed once the owner is known.
+
 ## Decision
 
 1. Diagnostic stores key authoritative state by the live root graph's
@@ -29,17 +33,19 @@ state by `RootGraphId` and resolve owner-local membership with
    There is no selected graph and no default argument.
 
 2. The key is the live graph ID, not the serialized workflow ID or a file
-   path. `entityIdStore` refuses to rekey a root onto an occupied ID, so a
-   second live copy of one workflow file loads under a fresh UUID. The
+   path. Assigning a root graph an ID that another live root already holds is
+   refused (`rekeyGraphId`, called by the `LGraph.id` setter), so a second live
+   copy of one workflow file loads under a fresh UUID. The
    path prefix the old key carried is therefore unnecessary, and a rename
    moves nothing.
 
 3. Asynchronous results resolve their owner from the job. A job whose
    workflow is loaded files under that workflow's live graph. A known
    workflow that is still open but has no live graph files under its
-   serialized ID only when no live graph holds that ID. A closed workflow's
-   job, or any other job, is unattributable: its errors stay
-   buffered or are dropped, never filed against the graph on screen.
+   serialized ID only when no live graph and no other open workflow holds
+   that ID. A closed workflow's job, or any other job, is unattributable: its
+   errors stay buffered or are dropped, never filed against the graph on
+   screen.
 
 4. Reads that walk topology go through one read-only projection per live root
    graph (`diagnosticsFor(rootGraph)`). The projection reads the graph's
@@ -51,11 +57,14 @@ state by `RootGraphId` and resolve owner-local membership with
    per root graph from the first time that graph is viewed. Disposing a
    workflow's graph, or replacing an unowned app root, announces the release
    once. That release drops the graph's diagnostics, aborts its
-   verifications, and stops its projection and flag sync. Cleaning an
+   verifications, and stops its flag sync. Projections are held weakly by
+   their graph, so a projection read after release cannot keep a released
+   graph alive. Cleaning an
    unowned root for reuse drops its diagnostics but keeps its effects,
-   because the same graph object stays on screen. Cleaning any root aborts
-   its verifications first, because clearing assigns it a new ID. Switching
-   views disposes nothing.
+   because the same graph object stays on screen. Cleaning a workflow-owned
+   root keeps its live ID, and so its run errors, until the next run replaces
+   them. Cleaning any root aborts its verifications first. Switching views
+   disposes nothing.
 
 6. The error overlay records which root graph it was opened for. Views show
    it only for the root they render and dismiss it when the viewed root
@@ -71,13 +80,18 @@ state by `RootGraphId` and resolve owner-local membership with
 - A background job's errors stay with its workflow, and appear when the user
   returns to it.
 - Diagnostics of an open workflow live as long as its graph. Closing the
-  workflow releases them. Undo and in-place reloads keep the same graph and
-  ID, so their run errors survive. Showing a retained graph again keeps its
+  workflow releases them. Undo and in-place reloads keep the same graph
+  object and its live ID: reloading a workflow-owned root restores the ID it
+  held before cleaning, including a second live copy that loaded under a
+  fresh UUID, so its run errors survive. Showing a retained graph again keeps its
   resource verdicts, because an interim empty write would read as "verified,
   nothing missing" and retire errors those resources absorbed.
 - A workflow whose graph is not loaded cannot receive diagnostics under an
-  ID that another live copy holds. Those results are unattributed until the
-  frontend gives unloaded workflows their own identity.
+  ID that another live copy or open workflow holds. Those results are
+  unattributed until the frontend gives unloaded workflows their own
+  identity. A copy of the same file opened after the result was filed under
+  the serialized ID cannot be told apart at record time, so it can show that
+  result.
 - Extension-facing `app.lastNodeErrors`, `app.lastExecutionError`, and the
   workspace API keep their shape. They read the root graph the app or canvas
   shows, by explicit ID.

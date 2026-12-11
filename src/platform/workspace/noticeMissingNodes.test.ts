@@ -28,6 +28,7 @@ import type {
   CompatibilityCheck,
   MarkFor
 } from '@/platform/workspace/workflowDeploymentOffer'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
@@ -140,11 +141,12 @@ function anotherWorkflowOpens() {
 }
 
 function workflowOnScreen(workflow: Partial<ActiveWorkflow> = {}) {
-  const graph = new LGraph()
+  const graph = markRaw(new LGraph())
   graph.id = ROOT
+  showGraphOnCanvas(graph)
   useWorkflowStore().activeWorkflow = fromPartial<ActiveWorkflow>({
     path: 'workflows/missing.json',
-    graph: markRaw(graph),
+    graph,
     ...workflow
   })
 }

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { fromPartial } from '@total-typescript/shoehorn'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createPromotedMediaRuntime,
@@ -18,8 +20,8 @@ const mockScanNodeMediaCandidates = vi.mocked(scanNodeMediaCandidates)
 
 const ROOT_GRAPH_ID = toRootGraphId('3a6f2d8e-1b4c-4e7a-9f0d-2c5b8e1a7d3f')
 
-function makeGraph(nodes: unknown[]): LGraph {
-  return { id: ROOT_GRAPH_ID, nodes } as unknown as LGraph
+function makeGraph(nodes: object[]): LGraph {
+  return fromPartial<LGraph>({ id: ROOT_GRAPH_ID, nodes: fromPartial(nodes) })
 }
 
 describe('FE-230 markDeletedAssetsAsMissingMedia', () => {

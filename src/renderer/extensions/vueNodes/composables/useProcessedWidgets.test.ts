@@ -793,23 +793,26 @@ describe('promoted subgraph widgets', () => {
 
   it('clears errors on both the interior source and the host', () => {
     const { graph, hostNode } = setupComplexPromotionFixture()
-    recordInteriorError(graph)
-    const clearSpy = vi.spyOn(
-      useExecutionErrorStore(),
-      'clearWidgetRelatedErrors'
-    )
+    const hostWidget = processHostWidget(graph, hostNode)
+    const invalidValue = (inputName: string) => ({
+      errors: [
+        {
+          type: 'value_not_in_list',
+          message: 'Invalid value',
+          details: '',
+          extra_info: { input_name: inputName }
+        }
+      ],
+      class_type: 'StringConcatenate',
+      dependent_outputs: []
+    })
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
+      [SOURCE_EXECUTION_ID]: invalidValue('string_a'),
+      [HOST_EXECUTION_ID]: invalidValue(hostWidget.name)
+    })
 
-    processHostWidget(graph, hostNode).updateHandler('fixed')
+    hostWidget.updateHandler('fixed')
 
-    expect(
-      clearSpy.mock.calls.map(([rootGraph, executionId]) => [
-        rootGraph,
-        executionId
-      ])
-    ).toStrictEqual([
-      [graph, SOURCE_EXECUTION_ID],
-      [graph, HOST_EXECUTION_ID]
-    ])
     expect(
       useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id))
     ).toBeNull()

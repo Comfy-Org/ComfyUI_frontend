@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import { fromPartial } from '@total-typescript/shoehorn'
 
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
@@ -35,7 +34,7 @@ describe('useErrorSurveyTracking', () => {
   }
 
   function view(graph: LGraph) {
-    useWorkflowStore().activeWorkflow = fromPartial({ graph })
+    showGraphOnCanvas(graph)
   }
 
   function fail(graph: LGraph) {
@@ -48,7 +47,6 @@ describe('useErrorSurveyTracking', () => {
 
   beforeEach(() => {
     store = useExecutionErrorStore()
-    useWorkflowStore().activeWorkflow = null
   })
 
   afterEach(() => {

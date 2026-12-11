@@ -18,7 +18,6 @@ import { MAX_PROGRESS_JOBS, useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import {
   createNodeExecutionId,
   createNodeLocatorId
@@ -38,12 +37,7 @@ vi.mock(import('@/composables/useAppMode'))
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph as createLitegraphSubgraph,
-  createTestSubgraphNode
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true
@@ -83,6 +77,11 @@ beforeEach(() => {
   Object.assign(useWorkflowStore(), { openWorkflows: [] })
   vi.mocked(useWorkflowStore().isOpen).mockImplementation((workflow) =>
     useWorkflowStore().openWorkflows.some((open) => open.path === workflow.path)
+  )
+  vi.mocked(useWorkflowStore().getWorkflowByPath).mockImplementation(
+    (path) =>
+      useWorkflowStore().openWorkflows.find((open) => open.path === path) ??
+      null
   )
 })
 
@@ -1091,11 +1090,22 @@ describe('useExecutionStore - background workflow error routing', () => {
     }
   })
 
+  let visibleGraph: LGraph
+
   beforeEach(() => {
+    visibleGraph = liveGraph(graphAId)
+    Object.assign(workflowA, { graph: visibleGraph })
+    const rootGraphBefore = app.rootGraphOrUndefined
+    Reflect.set(app, 'rootGraphOrUndefined', visibleGraph)
+    useCanvasStore().currentGraph = visibleGraph
     Object.assign(useWorkflowStore(), { openWorkflows: [workflowA, workflowB] })
     store = useExecutionStore()
     errorStore = useExecutionErrorStore()
     store.bindExecutionEvents()
+    return () => {
+      Object.assign(workflowA, { graph: null })
+      Reflect.set(app, 'rootGraphOrUndefined', rootGraphBefore)
+    }
   })
 
   it('files a background run failure under its own root graph, not the visible one', () => {
@@ -1135,6 +1145,29 @@ describe('useExecutionStore - background workflow error routing', () => {
     Object.assign(useWorkflowStore(), {
       openWorkflows: [loadedA, importedCopy]
     })
+    callStoreJob('job-copy', importedCopy)
+
+    fireExecutionError('job-copy')
+
+    expect(executionErrorOf(graphAId)).toBeNull()
+  })
+
+  it('records nothing for an unloaded workflow whose serialized id another open copy carries', () => {
+    const unloadedOwner = makeWorkflow('/workflows/e.json', graphEId)
+    const unloadedCopy = makeWorkflow('/workflows/e-copy.json', graphEId)
+    Object.assign(useWorkflowStore(), {
+      openWorkflows: [workflowA, unloadedOwner, unloadedCopy]
+    })
+    callStoreJob('job-e', unloadedOwner)
+
+    fireExecutionError('job-e')
+
+    expect(executionErrorOf(graphEId)).toBeNull()
+  })
+
+  it('records nothing for an unloaded workflow whose serialized id the shown root graph holds', () => {
+    const importedCopy = makeWorkflow('/workflows/a-copy.json', graphAId)
+    Object.assign(useWorkflowStore(), { openWorkflows: [importedCopy] })
     callStoreJob('job-copy', importedCopy)
 
     fireExecutionError('job-copy')
@@ -1293,9 +1326,15 @@ describe('useExecutionStore - background workflow error routing', () => {
   })
 
   it('buffers a mapped job with an ambiguous path until storeJob', () => {
+    const loadedB = makeWorkflow(
+      '/workflows/b.json',
+      graphBId,
+      graphBId,
+      liveGraph(graphBId)
+    )
     const duplicateWorkflow = makeWorkflow('/workflows/c.json', graphBId)
     Object.assign(useWorkflowStore(), {
-      openWorkflows: [workflowA, workflowB, duplicateWorkflow]
+      openWorkflows: [workflowA, loadedB, duplicateWorkflow]
     })
     store.registerJobWorkflowIdMapping('job-ambiguous', graphBId)
 
@@ -1304,7 +1343,7 @@ describe('useExecutionStore - background workflow error routing', () => {
     expect(executionErrorOf(graphAId)).toBeNull()
     expect(executionErrorOf(graphBId)).toBeNull()
 
-    callStoreJob('job-ambiguous', workflowB)
+    callStoreJob('job-ambiguous', loadedB)
 
     expect(executionErrorOf(graphBId)?.prompt_id).toBe('job-ambiguous')
   })
@@ -1351,7 +1390,6 @@ describe('useExecutionStore - background workflow error routing', () => {
 
   it('shows skipped outputs whose errors include a bare string', () => {
     useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
-    useCanvasStore().currentGraph = liveGraph(graphAId)
     const inputError = validationError('required_input_missing', 'images')
     callStoreJob('job-a', workflowA)
 
@@ -1569,180 +1607,6 @@ describe('session workflow paths on workflow rename', () => {
   })
 })
 
-describe('useExecutionErrorStore - Node Error Lookups', () => {
-  let store: ReturnType<typeof useExecutionErrorStore>
-  let rootGraph: LGraph
-  let rootGraphId: RootGraphId
-
-  beforeEach(() => {
-    store = useExecutionErrorStore()
-    rootGraph = new LGraph()
-    rootGraphId = toRootGraphId(rootGraph.id)
-  })
-
-  describe('getNodeErrors', () => {
-    it('should return undefined when no errors exist', () => {
-      const result = store
-        .diagnosticsFor(rootGraph)
-        .getNodeErrors(createNodeLocatorId(null, toNodeId(123)))
-      expect(result).toBeUndefined()
-    })
-
-    it('should return node error by locator ID for root graph node', () => {
-      store.recordNodeErrors(rootGraphId, {
-        '123': {
-          errors: [
-            {
-              type: 'validation_error',
-              message: 'Invalid input',
-              details: 'Width must be positive',
-              extra_info: { input_name: 'width' }
-            }
-          ],
-          class_type: 'TestNode',
-          dependent_outputs: []
-        }
-      })
-
-      const result = store
-        .diagnosticsFor(rootGraph)
-        .getNodeErrors(createNodeLocatorId(null, toNodeId(123)))
-      expect(result).toBeDefined()
-      expect(result?.errors).toHaveLength(1)
-      expect(result?.errors[0].message).toBe('Invalid input')
-    })
-
-    it('should return node error by locator ID for subgraph node', () => {
-      const subgraph = createLitegraphSubgraph({ rootGraph })
-      const innerNode = new LGraphNode('Inner')
-      subgraph.add(innerNode)
-      rootGraph.add(createTestSubgraphNode(subgraph, { id: 123 }))
-
-      store.recordNodeErrors(rootGraphId, {
-        [`123:${innerNode.id}`]: {
-          errors: [
-            {
-              type: 'validation_error',
-              message: 'Invalid subgraph input',
-              details: 'Missing required input',
-              extra_info: { input_name: 'image' }
-            }
-          ],
-          class_type: 'SubgraphNode',
-          dependent_outputs: []
-        }
-      })
-
-      const locatorId = createNodeLocatorId(subgraph.id, innerNode.id)
-      const result = store.diagnosticsFor(rootGraph).getNodeErrors(locatorId)
-      expect(result).toBeDefined()
-      expect(result?.errors[0].message).toBe('Invalid subgraph input')
-    })
-  })
-
-  describe('slotHasError', () => {
-    it('should return false when node has no errors', () => {
-      const result = store
-        .diagnosticsFor(rootGraph)
-        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
-      expect(result).toBe(false)
-    })
-
-    it('should return false when node has errors but slot is not mentioned', () => {
-      store.recordNodeErrors(rootGraphId, {
-        '123': {
-          errors: [
-            {
-              type: 'validation_error',
-              message: 'Invalid input',
-              details: 'Width must be positive',
-              extra_info: { input_name: 'width' }
-            }
-          ],
-          class_type: 'TestNode',
-          dependent_outputs: []
-        }
-      })
-
-      const result = store
-        .diagnosticsFor(rootGraph)
-        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'height')
-      expect(result).toBe(false)
-    })
-
-    it('should return true when slot has error', () => {
-      store.recordNodeErrors(rootGraphId, {
-        '123': {
-          errors: [
-            {
-              type: 'validation_error',
-              message: 'Invalid input',
-              details: 'Width must be positive',
-              extra_info: { input_name: 'width' }
-            }
-          ],
-          class_type: 'TestNode',
-          dependent_outputs: []
-        }
-      })
-
-      const result = store
-        .diagnosticsFor(rootGraph)
-        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
-      expect(result).toBe(true)
-    })
-
-    it('should return true when multiple errors exist for the same slot', () => {
-      store.recordNodeErrors(rootGraphId, {
-        '123': {
-          errors: [
-            {
-              type: 'validation_error',
-              message: 'Invalid input',
-              details: 'Width must be positive',
-              extra_info: { input_name: 'width' }
-            },
-            {
-              type: 'validation_error',
-              message: 'Invalid range',
-              details: 'Width must be less than 1000',
-              extra_info: { input_name: 'width' }
-            }
-          ],
-          class_type: 'TestNode',
-          dependent_outputs: []
-        }
-      })
-
-      const result = store
-        .diagnosticsFor(rootGraph)
-        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
-      expect(result).toBe(true)
-    })
-
-    it('should handle errors without extra_info', () => {
-      store.recordNodeErrors(rootGraphId, {
-        '123': {
-          errors: [
-            {
-              type: 'validation_error',
-              message: 'General error',
-              details: 'Something went wrong'
-            }
-          ],
-          class_type: 'TestNode',
-          dependent_outputs: []
-        }
-      })
-
-      const result = store
-        .diagnosticsFor(rootGraph)
-        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
-      expect(result).toBe(false)
-    })
-  })
-})
-
 describe('useExecutionStore - executingNode with subgraphs', () => {
   let store: ReturnType<typeof useExecutionStore>
 
@@ -1838,118 +1702,6 @@ describe('useExecutionStore - executingNode with subgraphs', () => {
     }
 
     expect(store.executingNode).toBeNull()
-  })
-})
-
-describe('useMissingNodesErrorStore - setMissingNodeTypes', () => {
-  const ROOT_GRAPH_ID = toRootGraphId('9c3b1a2d-4e5f-4a6b-8c7d-0e1f2a3b4c5d')
-  let store: ReturnType<typeof useMissingNodesErrorStore>
-
-  beforeEach(() => {
-    store = useMissingNodesErrorStore()
-  })
-
-  it('clears missingNodesError when called with an empty array', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [{ type: 'NodeA' }])
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)).toBeNull()
-  })
-
-  it('hasMissingNodes is false when error is null', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [])
-    expect(store.hasMissingNodes(ROOT_GRAPH_ID)).toBe(false)
-  })
-
-  it('hasMissingNodes is true after setting non-empty types', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [{ type: 'NodeA' }])
-    expect(store.hasMissingNodes(ROOT_GRAPH_ID)).toBe(true)
-  })
-
-  it('deduplicates string entries by value', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
-      'GroupNode',
-      'GroupNode',
-      'OtherGroup'
-    ])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(2)
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toEqual([
-      'GroupNode',
-      'OtherGroup'
-    ])
-  })
-
-  it('keeps a single string entry unchanged', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, ['GroupNode'])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(1)
-  })
-
-  it('deduplicates object entries with the same nodeId', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
-      { type: 'NodeA', nodeId: toNodeId(1) },
-      { type: 'NodeA', nodeId: toNodeId(1) }
-    ])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(1)
-  })
-
-  it('keeps object entries with different nodeIds even if same type', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
-      { type: 'NodeA', nodeId: toNodeId(1) },
-      { type: 'NodeA', nodeId: toNodeId(2) }
-    ])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(2)
-  })
-
-  it('deduplicates object entries by type when nodeId is absent', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
-      { type: 'NodeB' },
-      { type: 'NodeB' }
-    ])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(1)
-  })
-
-  it('keeps distinct types when nodeId is absent', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
-      { type: 'NodeB' },
-      { type: 'NodeC' }
-    ])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(2)
-  })
-
-  it('treats absent nodeId the same as type-only key (falls back to type)', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
-      { type: 'NodeD' },
-      { type: 'NodeD' }
-    ])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(1)
-  })
-
-  it('handles a mix of string and object entries correctly', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
-      'GroupNode',
-      'GroupNode',
-      { type: 'NodeA', nodeId: toNodeId(1) },
-      { type: 'NodeA', nodeId: toNodeId(1) },
-      { type: 'NodeA', nodeId: toNodeId(2) },
-      { type: 'NodeB' },
-      { type: 'NodeB' }
-    ])
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(4)
-  })
-
-  it('stores a non-empty message string in missingNodesError', () => {
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, [{ type: 'NodeA' }])
-    expect(typeof store.missingNodesErrorFor(ROOT_GRAPH_ID)?.message).toBe(
-      'string'
-    )
-    expect(
-      store.missingNodesErrorFor(ROOT_GRAPH_ID)!.message.length
-    ).toBeGreaterThan(0)
-  })
-
-  it('stores the deduplicated nodeTypes array in missingNodesError', () => {
-    const input = [{ type: 'NodeA' }, { type: 'NodeB' }]
-    store.setMissingNodeTypes(ROOT_GRAPH_ID, input)
-    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toEqual(input)
   })
 })
 
@@ -2486,21 +2238,23 @@ describe('useExecutionStore - WebSocket event handlers', () => {
 
   const VISIBLE_ROOT = toRootGraphId('workflow-id')
 
+  let visibleWorkflow: ReturnType<typeof createQueuedWorkflow>
+
   function storeVisibleJob(jobId: string, submissionAcceptedAt?: number) {
-    const workflow = createQueuedWorkflow()
-    useWorkflowStore().activeWorkflow = workflow
-    Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
+    useWorkflowStore().activeWorkflow = visibleWorkflow
+    Object.assign(useWorkflowStore(), { openWorkflows: [visibleWorkflow] })
     store.storeJob({
       nodes: [],
       id: jobId,
       promptOutput: {},
       submissionAcceptedAt,
-      workflow,
+      workflow: visibleWorkflow,
       mode: 'graph'
     })
   }
 
   beforeEach(() => {
+    visibleWorkflow = createQueuedWorkflow()
     store = useExecutionStore()
     store.bindExecutionEvents()
   })
@@ -2555,6 +2309,15 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       )
 
       fire('execution_start', { prompt_id: 'job-b', timestamp: 0 })
+
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
+    })
+
+    it('clears when a job queued after it ends', () => {
+      const errorStore = refuseRunAt(100)
+      storeVisibleJob('job-2', 200)
+
+      fire('execution_success', { prompt_id: 'job-2', timestamp: 0 })
 
       expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
     })

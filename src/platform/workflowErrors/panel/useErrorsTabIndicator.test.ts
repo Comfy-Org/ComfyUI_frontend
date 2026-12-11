@@ -1,21 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { markRaw } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -61,12 +58,6 @@ function indicatorFor(
 }
 
 describe('useErrorsTabIndicator', () => {
-  beforeEach(() => {
-    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-      graph: markRaw(app.rootGraph)
-    })
-  })
-
   it('reports any workflow issue when nothing is selected', () => {
     addNode(1)
     const indicator = indicatorFor([])
@@ -104,6 +95,24 @@ describe('useErrorsTabIndicator', () => {
 
     expect(indicator.hasRelevantErrors.value).toBe(true)
     expect(indicator.hasBlockingError.value).toBe(true)
+  })
+
+  it('takes blocking severity from the graph whose issues it reports', () => {
+    addNode(1)
+    showGraphOnCanvas(app.rootGraph)
+    useExecutionErrorStore().recordNodeErrors(rootId(), {
+      '1': nodeError(
+        [validationError('value_not_in_list', 'ckpt_name')],
+        'CheckpointLoaderSimple'
+      )
+    })
+
+    const indicator = indicatorFor([], new LGraph())
+
+    expect({
+      hasRelevantErrors: indicator.hasRelevantErrors.value,
+      hasBlockingError: indicator.hasBlockingError.value
+    }).toEqual({ hasRelevantErrors: false, hasBlockingError: false })
   })
 
   it('reports a missing model on a selected node as setup, not blocking', () => {

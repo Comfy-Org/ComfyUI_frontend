@@ -1,13 +1,12 @@
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { markRaw, nextTick, ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import type { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { useErrorGroups } from './useErrorGroups'
@@ -75,9 +74,7 @@ function makeMissingNodeType(
 describe('swapNodeGroups computed', () => {
   function getSwapNodeGroups(nodeTypes: MissingNodeType[]) {
     const root = new LGraph()
-    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-      graph: markRaw(root)
-    })
+    showGraphOnCanvas(root)
     useMissingNodesErrorStore().surfaceMissingNodes(
       toRootGraphId(root.id),
       nodeTypes

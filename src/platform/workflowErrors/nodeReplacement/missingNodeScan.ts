@@ -89,17 +89,8 @@ export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
 
 /** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */
 export function refreshMissingNodeReplacements(): void {
-  const store = useMissingNodesErrorStore()
+  useMissingNodesErrorStore().updateEveryMissingNodeType(withCurrentReplacement)
   for (const workflow of useWorkflowStore().openWorkflows) {
-    if (workflow.graph) {
-      const rootGraphId = toRootGraphId(workflow.graph.id)
-      const surfaced = store.missingNodesErrorFor(rootGraphId)?.nodeTypes
-      if (surfaced)
-        store.setMissingNodeTypes(
-          rootGraphId,
-          surfaced.map(withCurrentReplacement)
-        )
-    }
     const pending = workflow.pendingWarnings?.missingNodeTypes
     if (!pending) continue
     updatePendingWarnings(workflow, {

@@ -7,8 +7,7 @@ import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import {
   filterItemByBaseModels,
@@ -99,13 +98,13 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
   const { modelValue, assetData } = options
 
   const missingMediaStore = useMissingMediaStore()
-  const canvasStore = useCanvasStore()
+  const executionErrorStore = useExecutionErrorStore()
   const missingMediaValues = computed<ReadonlySet<string>>(() => {
-    const rootGraph = canvasStore.currentGraph?.rootGraph
-    if (!rootGraph) return new Set()
+    const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    if (rootGraphId === undefined) return new Set()
     return new Set(
       missingMediaStore
-        .missingMediaCandidatesFor(toRootGraphId(rootGraph.id))
+        .missingMediaCandidatesFor(rootGraphId)
         ?.map((c) => c.name) ?? []
     )
   })

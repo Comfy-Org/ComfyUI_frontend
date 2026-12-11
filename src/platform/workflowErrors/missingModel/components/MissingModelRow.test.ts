@@ -26,6 +26,8 @@ import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/mis
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { api } from '@/scripts/api'
 
@@ -68,7 +70,6 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 vi.mock(import('@/scripts/api'))
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  getActiveGraphNodeIds: vi.fn(() => new Set()),
   getNodeByExecutionId: mockGetNodeByExecutionId
 }))
 
@@ -957,9 +958,11 @@ describe('MissingModelRow', () => {
 
     it('marks the model downloaded and re-checks missing models once the download completes', async () => {
       const missingModelStore = useMissingModelStore()
-      useWorkflowStore().activeWorkflow = fromPartial({
-        graph: { id: ROOT_GRAPH_ID }
-      })
+      showGraphOnCanvas(
+        fromPartial<LGraph>({
+          rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID })
+        })
+      )
       missingModelStore.setMissingModels(ROOT_GRAPH_ID, [
         fromPartial<MissingModelCandidate>({
           name: 'model.safetensors',
@@ -985,9 +988,11 @@ describe('MissingModelRow', () => {
 
     it('offers Download again when the model is still missing after the re-check', async () => {
       const missingModelStore = useMissingModelStore()
-      useWorkflowStore().activeWorkflow = fromPartial({
-        graph: { id: ROOT_GRAPH_ID }
-      })
+      showGraphOnCanvas(
+        fromPartial<LGraph>({
+          rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID })
+        })
+      )
       missingModelStore.setMissingModels(ROOT_GRAPH_ID, [
         fromPartial<MissingModelCandidate>({
           name: 'model.safetensors',

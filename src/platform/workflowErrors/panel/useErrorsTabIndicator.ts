@@ -7,8 +7,6 @@ import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 
-import { useHasBlockingError } from './useHasBlockingError'
-
 interface ErrorsTabSelection {
   hasSelection: MaybeRefOrGetter<boolean>
   selectedNodes: MaybeRefOrGetter<readonly LGraphNode[]>
@@ -72,6 +70,8 @@ export function useErrorsTabIndicator({
   return {
     hasRelevantErrors,
     hasPendingErrorScanSelected,
-    hasBlockingError: useHasBlockingError()
+    hasBlockingError: computed(
+      () => !!diagnostics.value?.errorClassification.hasBlockingError
+    )
   }
 }

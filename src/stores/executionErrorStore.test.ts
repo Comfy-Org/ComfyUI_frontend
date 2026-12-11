@@ -2,7 +2,11 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import {
+  nodeError,
+  runtimeError,
+  validationError
+} from '@/utils/__tests__/nodeErrorHelpers'
 import {
   createBoundaryLinkedSubgraph,
   createTestRootGraph,
@@ -15,6 +19,7 @@ import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   toOwningGraphId,
   toRootGraphId
@@ -35,17 +40,6 @@ beforeEach(() => {
 
 vi.mock(import('@/i18n'))
 
-vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
-}))
-
-vi.mock<unknown>(
-  import('@/platform/workflowErrors/missingModel/composables/useMissingModelInteractions'),
-  () => ({
-    clearMissingModelState: vi.fn()
-  })
-)
-
 import { useExecutionErrorStore } from './executionErrorStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -53,8 +47,15 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 
-function mockGraphReady(rootGraph: LGraph) {
+function showAsAppRoot(rootGraph: LGraph) {
   vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)
+}
+
+function openInBackgroundWorkflow(rootGraph: LGraph) {
+  const workflowStore = useWorkflowStore()
+  const workflow = workflowStore.createTemporary('background.json')
+  workflow.adoptGraph(rootGraph)
+  workflowStore.openWorkflowsInBackground({ right: [workflow.path] })
 }
 
 function rootIdOf(rootGraph: LGraph): RootGraphId {
@@ -88,18 +89,7 @@ function missingMedia(nodeId = '1') {
   }
 }
 
-function executionErrorOn(nodeId: string, promptId = 'test') {
-  return {
-    prompt_id: promptId,
-    timestamp: 0,
-    node_id: nodeId,
-    node_type: 'KSampler',
-    executed: [],
-    exception_message: 'fail',
-    exception_type: 'RuntimeError',
-    traceback: []
-  }
-}
+type Store = ReturnType<typeof useExecutionErrorStore>
 
 const promptFailure = {
   type: 'execution',
@@ -127,18 +117,10 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: 'Max exceeded',
-              details: '',
-              extra_info: { input_name: 'testSlot' }
-            }
-          ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+        '123': nodeError(
+          [validationError('value_bigger_than_max', 'testSlot')],
+          'TestNode'
+        )
       })
 
       store.clearSimpleNodeErrors(
@@ -154,24 +136,13 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: 'Max exceeded',
-              details: '',
-              extra_info: { input_name: 'testSlot' }
-            },
-            {
-              type: 'required_input_missing',
-              message: 'Missing',
-              details: '',
-              extra_info: { input_name: 'otherSlot' }
-            }
+        '123': nodeError(
+          [
+            validationError('value_bigger_than_max', 'testSlot'),
+            validationError('required_input_missing', 'otherSlot')
           ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+          'TestNode'
+        )
       })
 
       store.clearSimpleNodeErrors(
@@ -181,7 +152,6 @@ describe('executionErrorStore — node error operations', () => {
       )
 
       const remaining = store.nodeErrorsFor(id)
-      expect(remaining).not.toBeNull()
       expect(remaining?.['123'].errors).toHaveLength(1)
       expect(remaining?.['123'].errors[0].extra_info?.input_name).toBe(
         'otherSlot'
@@ -192,18 +162,10 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: 'Max exceeded',
-              details: '',
-              extra_info: { input_name: 'testSlot' }
-            }
-          ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+        '123': nodeError(
+          [validationError('value_bigger_than_max', 'testSlot')],
+          'TestNode'
+        )
       })
 
       store.clearSimpleNodeErrors(
@@ -219,24 +181,13 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: 'Max exceeded',
-              details: '',
-              extra_info: { input_name: 'testSlot' }
-            },
-            {
-              type: 'exception_type',
-              message: 'Runtime error',
-              details: '',
-              extra_info: { input_name: 'testSlot' }
-            }
+        '123': nodeError(
+          [
+            validationError('value_bigger_than_max', 'testSlot'),
+            validationError('exception_type', 'testSlot')
           ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+          'TestNode'
+        )
       })
 
       store.clearSimpleNodeErrors(
@@ -252,30 +203,14 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: 'Max exceeded',
-              details: '',
-              extra_info: { input_name: 'steps' }
-            }
-          ],
-          dependent_outputs: [],
-          class_type: 'KSampler'
-        },
-        '456': {
-          errors: [
-            {
-              type: 'exception_type',
-              message: 'Runtime failure',
-              details: '',
-              extra_info: { input_name: 'model' }
-            }
-          ],
-          dependent_outputs: [],
-          class_type: 'LoadModel'
-        }
+        '123': nodeError(
+          [validationError('value_bigger_than_max', 'steps')],
+          'KSampler'
+        ),
+        '456': nodeError(
+          [validationError('exception_type', 'model')],
+          'LoadModel'
+        )
       })
 
       store.clearSimpleNodeErrors(
@@ -292,24 +227,13 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: 'Max exceeded',
-              details: '',
-              extra_info: { input_name: 'steps' }
-            },
-            {
-              type: 'required_input_missing',
-              message: 'Missing',
-              details: '',
-              extra_info: { input_name: 'model' }
-            }
+        '123': nodeError(
+          [
+            validationError('value_bigger_than_max', 'steps'),
+            validationError('required_input_missing', 'model')
           ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+          'TestNode'
+        )
       })
 
       store.clearSimpleNodeErrors(graph, createNodeExecutionId([toNodeId(123)]))
@@ -321,24 +245,13 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: 'Max exceeded',
-              details: '',
-              extra_info: { input_name: 'steps' }
-            },
-            {
-              type: 'exception_type',
-              message: 'Runtime error',
-              details: '',
-              extra_info: { input_name: 'model' }
-            }
+        '123': nodeError(
+          [
+            validationError('value_bigger_than_max', 'steps'),
+            validationError('exception_type', 'model')
           ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+          'TestNode'
+        )
       })
 
       store.clearSimpleNodeErrors(graph, createNodeExecutionId([toNodeId(123)]))
@@ -350,18 +263,10 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'exception_type',
-              message: 'Failed execution',
-              details: '',
-              extra_info: { input_name: 'testSlot' }
-            }
-          ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+        '123': nodeError(
+          [validationError('exception_type', 'testSlot')],
+          'TestNode'
+        )
       })
 
       store.clearSimpleNodeErrors(
@@ -375,7 +280,7 @@ describe('executionErrorStore — node error operations', () => {
 
     it('clears a lifted host slot error from the raw interior record', () => {
       const { rootGraph } = createBoundaryLinkedSubgraph()
-      mockGraphReady(rootGraph)
+      showAsAppRoot(rootGraph)
       const id = rootIdOf(rootGraph)
 
       const store = useExecutionErrorStore()
@@ -400,7 +305,7 @@ describe('executionErrorStore — node error operations', () => {
 
     it('does not clear lifted host slot errors when the raw error is not simple', () => {
       const { rootGraph } = createBoundaryLinkedSubgraph()
-      mockGraphReady(rootGraph)
+      showAsAppRoot(rootGraph)
       const id = rootIdOf(rootGraph)
 
       const store = useExecutionErrorStore()
@@ -454,7 +359,7 @@ describe('executionErrorStore — node error operations', () => {
       const leafInput = leaf.addInput('seed_input', '*')
       middleSubgraph.add(leaf)
       middleSubgraph.inputNode.slots[0].connect(leafInput, leaf)
-      mockGraphReady(rootGraph)
+      showAsAppRoot(rootGraph)
       const id = rootIdOf(rootGraph)
 
       const store = useExecutionErrorStore()
@@ -486,28 +391,20 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: '...',
-              details: '',
-              extra_info: { input_name: 'testWidget' }
-            }
-          ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+        '123': nodeError(
+          [validationError('value_bigger_than_max', 'testWidget')],
+          'TestNode'
+        )
       })
 
-      store.clearWidgetRelatedErrors(
-        graph,
-        createNodeExecutionId([toNodeId(123)]),
-        'testWidget',
-        'testWidget',
-        5,
-        { max: 10 }
-      )
+      store.clearWidgetRelatedErrors({
+        rootGraph: graph,
+        executionId: createNodeExecutionId([toNodeId(123)]),
+        errorInputName: 'testWidget',
+        widgetName: 'testWidget',
+        newValue: 5,
+        bounds: { max: 10 }
+      })
 
       expect(store.nodeErrorsFor(id)).toBeNull()
     })
@@ -516,27 +413,19 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_not_in_list',
-              message: 'Value not in list',
-              details: '',
-              extra_info: { input_name: 'sampler' }
-            }
-          ],
-          dependent_outputs: [],
-          class_type: 'KSampler'
-        }
+        '123': nodeError(
+          [validationError('value_not_in_list', 'sampler')],
+          'KSampler'
+        )
       })
 
-      store.clearWidgetRelatedErrors(
-        graph,
-        createNodeExecutionId([toNodeId(123)]),
-        'sampler',
-        'sampler',
-        'euler_a'
-      )
+      store.clearWidgetRelatedErrors({
+        rootGraph: graph,
+        executionId: createNodeExecutionId([toNodeId(123)]),
+        errorInputName: 'sampler',
+        widgetName: 'sampler',
+        newValue: 'euler_a'
+      })
 
       expect(store.nodeErrorsFor(id)).toBeNull()
     })
@@ -545,28 +434,20 @@ describe('executionErrorStore — node error operations', () => {
       const store = useExecutionErrorStore()
       const { graph, id } = createRoot()
       store.recordNodeErrors(id, {
-        '123': {
-          errors: [
-            {
-              type: 'value_bigger_than_max',
-              message: '...',
-              details: '',
-              extra_info: { input_name: 'testWidget' }
-            }
-          ],
-          dependent_outputs: [],
-          class_type: 'TestNode'
-        }
+        '123': nodeError(
+          [validationError('value_bigger_than_max', 'testWidget')],
+          'TestNode'
+        )
       })
 
-      store.clearWidgetRelatedErrors(
-        graph,
-        createNodeExecutionId([toNodeId(123)]),
-        'testWidget',
-        'testWidget',
-        15,
-        { max: 10 }
-      )
+      store.clearWidgetRelatedErrors({
+        rootGraph: graph,
+        executionId: createNodeExecutionId([toNodeId(123)]),
+        errorInputName: 'testWidget',
+        widgetName: 'testWidget',
+        newValue: 15,
+        bounds: { max: 10 }
+      })
 
       expect(store.nodeErrorsFor(id)).not.toBeNull()
       expect(store.nodeErrorsFor(id)?.['123'].errors).toHaveLength(1)
@@ -583,14 +464,14 @@ describe('executionErrorStore — node error operations', () => {
         ])
       })
 
-      store.clearWidgetRelatedErrors(
-        graph,
-        createNodeExecutionId([toNodeId(123)]),
-        'testWidget',
-        'testWidget',
-        150,
-        { max: 200 }
-      )
+      store.clearWidgetRelatedErrors({
+        rootGraph: graph,
+        executionId: createNodeExecutionId([toNodeId(123)]),
+        errorInputName: 'testWidget',
+        widgetName: 'testWidget',
+        newValue: 150,
+        bounds: { max: 200 }
+      })
 
       expect(
         store.nodeErrorsFor(id),
@@ -600,7 +481,7 @@ describe('executionErrorStore — node error operations', () => {
 
     it('does not clear lifted range errors until the host value is in range', () => {
       const { rootGraph } = createBoundaryLinkedSubgraph()
-      mockGraphReady(rootGraph)
+      showAsAppRoot(rootGraph)
       const id = rootIdOf(rootGraph)
 
       const store = useExecutionErrorStore()
@@ -614,26 +495,26 @@ describe('executionErrorStore — node error operations', () => {
         '12'
       )
 
-      store.clearWidgetRelatedErrors(
+      store.clearWidgetRelatedErrors({
         rootGraph,
-        createNodeExecutionId([toNodeId(12)]),
-        'seed',
-        'seed',
-        200,
-        { max: 100 }
-      )
+        executionId: createNodeExecutionId([toNodeId(12)]),
+        errorInputName: 'seed',
+        widgetName: 'seed',
+        newValue: 200,
+        bounds: { max: 100 }
+      })
 
       expect(store.nodeErrorsFor(id)).toHaveProperty('12:5')
       expect(store.nodeErrorsFor(id)?.['12:5'].errors).toHaveLength(1)
 
-      store.clearWidgetRelatedErrors(
+      store.clearWidgetRelatedErrors({
         rootGraph,
-        createNodeExecutionId([toNodeId(12)]),
-        'seed',
-        'seed',
-        50,
-        { max: 100 }
-      )
+        executionId: createNodeExecutionId([toNodeId(12)]),
+        errorInputName: 'seed',
+        widgetName: 'seed',
+        newValue: 50,
+        bounds: { max: 100 }
+      })
 
       expect(store.nodeErrorsFor(id)).toBeNull()
     })
@@ -645,7 +526,7 @@ describe('executionErrorStore — node error operations', () => {
       const secondInput = second.addInput('other_input', '*')
       subgraph.add(second)
       subgraph.inputNode.slots[0].connect(secondInput, second)
-      mockGraphReady(rootGraph)
+      showAsAppRoot(rootGraph)
       const id = rootIdOf(rootGraph)
 
       const store = useExecutionErrorStore()
@@ -666,14 +547,14 @@ describe('executionErrorStore — node error operations', () => {
         store.diagnosticsFor(rootGraph).surfacedNodeErrors?.['12'].errors
       ).toHaveLength(2)
 
-      store.clearWidgetRelatedErrors(
+      store.clearWidgetRelatedErrors({
         rootGraph,
-        createNodeExecutionId([toNodeId(12)]),
-        'seed',
-        'seed',
-        75,
-        { max: 100 }
-      )
+        executionId: createNodeExecutionId([toNodeId(12)]),
+        errorInputName: 'seed',
+        widgetName: 'seed',
+        newValue: 75,
+        bounds: { max: 100 }
+      })
 
       expect(
         store.nodeErrorsFor(id)?.['12:5'],
@@ -689,7 +570,7 @@ describe('executionErrorStore — node error operations', () => {
   describe('surfacedNodeErrors', () => {
     it('derives boundary-lifted errors while preserving the raw record', () => {
       const { rootGraph, host } = createBoundaryLinkedSubgraph()
-      mockGraphReady(rootGraph)
+      showAsAppRoot(rootGraph)
       const id = rootIdOf(rootGraph)
 
       const store = useExecutionErrorStore()
@@ -726,7 +607,7 @@ describe.for([
   {
     kind: 'models',
     surface: (
-      store: ReturnType<typeof useExecutionErrorStore>,
+      store: Store,
       id: RootGraphId,
       empty: boolean,
       options?: { silent?: boolean }
@@ -735,7 +616,7 @@ describe.for([
   {
     kind: 'media',
     surface: (
-      store: ReturnType<typeof useExecutionErrorStore>,
+      store: Store,
       id: RootGraphId,
       empty: boolean,
       options?: { silent?: boolean }
@@ -765,7 +646,8 @@ describe.for([
 
   it('does NOT open error overlay for empty candidates even without silent', () => {
     const store = useExecutionErrorStore()
-    const { id } = createRoot()
+    const { graph, id } = createRoot()
+    useCanvasStore().currentGraph = graph
 
     surface(store, id, true)
 
@@ -777,25 +659,21 @@ describe('per-kind visibility', () => {
   it.for([
     {
       kind: 'models',
-      settingId: 'Comfy.ErrorSystem.ShowMissingModels' as const,
-      surface: (
-        store: ReturnType<typeof useExecutionErrorStore>,
-        id: RootGraphId
-      ) => store.surfaceMissingModels(id, [missingModel()]),
+      settingId: 'Comfy.ErrorSystem.ShowMissingModels',
+      surface: (store: Store, id: RootGraphId) =>
+        store.surfaceMissingModels(id, [missingModel()]),
       rawCount: (id: RootGraphId) =>
         useMissingModelStore().missingModelCandidatesFor(id)?.length
     },
     {
       kind: 'media',
-      settingId: 'Comfy.Workflow.ShowMissingMediaWarning' as const,
-      surface: (
-        store: ReturnType<typeof useExecutionErrorStore>,
-        id: RootGraphId
-      ) => store.surfaceMissingMedia(id, [missingMedia()]),
+      settingId: 'Comfy.Workflow.ShowMissingMediaWarning',
+      surface: (store: Store, id: RootGraphId) =>
+        store.surfaceMissingMedia(id, [missingMedia()]),
       rawCount: (id: RootGraphId) =>
         useMissingMediaStore().missingMediaCandidatesFor(id)?.length
     }
-  ])(
+  ] as const)(
     'restores missing $kind visibility without rescanning',
     async ({ settingId, surface, rawCount }) => {
       useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
@@ -842,20 +720,61 @@ describe('surfaceNodeErrors', () => {
     expect(store.nodeErrorsFor(id)).toEqual(nodeErrors)
     expect(store.isErrorOverlayOpenFor(id)).toBe(true)
   })
+})
 
-  it("records a background graph's errors without taking the viewed graph's overlay", () => {
+describe('background root graphs', () => {
+  const nodeErrors = {
+    '9': nodeError([validationError('required_input_missing', 'images')])
+  }
+
+  it.for([
+    {
+      label: 'surfaceNodeErrors',
+      surface: (store: Store, id: RootGraphId) =>
+        store.surfaceNodeErrors(id, nodeErrors, 'job-b')
+    },
+    {
+      label: 'showExecutionError',
+      surface: (store: Store, id: RootGraphId) =>
+        store.showExecutionError(id, runtimeError('1'))
+    },
+    {
+      label: 'surfaceMissingModels',
+      surface: (store: Store, id: RootGraphId) =>
+        store.surfaceMissingModels(id, [missingModel()])
+    },
+    {
+      label: 'surfaceMissingMedia',
+      surface: (store: Store, id: RootGraphId) =>
+        store.surfaceMissingMedia(id, [missingMedia()])
+    }
+  ])(
+    "$label for a background graph keeps the viewed graph's overlay",
+    ({ surface }) => {
+      useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+        true
+      const store = useExecutionErrorStore()
+      const viewed = createRoot()
+      const background = createRoot()
+      useCanvasStore().currentGraph = viewed.graph
+      store.showErrorOverlay(viewed.id)
+
+      surface(store, background.id)
+
+      expect(store.isErrorOverlayOpenFor(viewed.id)).toBe(true)
+      expect(store.isErrorOverlayOpenFor(background.id)).toBe(false)
+    }
+  )
+
+  it('does not open the execution error dialog for a background graph', () => {
     const store = useExecutionErrorStore()
-    const a = createRoot()
-    const b = createRoot()
-    useCanvasStore().currentGraph = a.graph
-    store.surfaceNodeErrors(a.id, nodeErrors, 'job-a')
+    const viewed = createRoot()
+    const background = createRoot()
+    useCanvasStore().currentGraph = viewed.graph
 
-    store.surfaceNodeErrors(b.id, nodeErrors, 'job-b')
+    store.showExecutionError(background.id, runtimeError('1'))
 
-    expect(store.isErrorOverlayOpenFor(a.id)).toBe(true)
-    expect(store.isErrorOverlayOpenFor(b.id)).toBe(false)
-    expect(store.isErrorOverlayOpenFor(undefined)).toBe(false)
-    expect(store.nodeErrorsFor(b.id)).toEqual(nodeErrors)
+    expect(useDialogStore().dialogStack).toEqual([])
   })
 })
 
@@ -894,6 +813,20 @@ describe('recordSubmissionNodeErrors', () => {
       expect(store.nodeErrorsFor(id)).toEqual(kept ? errors : null)
     }
   )
+
+  it("an empty acceptance keeps errors of the job that replaced an earlier job's", () => {
+    const store = useExecutionErrorStore()
+    const { id } = createRoot()
+    const later = {
+      '2': nodeError([validationError('required_input_missing', 'cfg')])
+    }
+    store.recordNodeErrors(id, errors, 'job-1')
+    store.recordNodeErrors(id, later, 'job-2')
+
+    store.recordSubmissionNodeErrors(id, {}, 'job-2')
+
+    expect(store.nodeErrorsFor(id)).toEqual(later)
+  })
 })
 
 describe('submission refusal outlives earlier jobs', () => {
@@ -902,19 +835,13 @@ describe('submission refusal outlives earlier jobs', () => {
   it.for([
     {
       label: 'clearExecutionStartErrors',
-      clear: (
-        store: ReturnType<typeof useExecutionErrorStore>,
-        id: RootGraphId,
-        submittedAt: number
-      ) => store.clearExecutionStartErrors(id, submittedAt)
+      clear: (store: Store, id: RootGraphId, submittedAt: number) =>
+        store.clearExecutionStartErrors(id, submittedAt)
     },
     {
       label: 'clearPromptError',
-      clear: (
-        store: ReturnType<typeof useExecutionErrorStore>,
-        id: RootGraphId,
-        submittedAt: number
-      ) => store.clearPromptError(id, submittedAt)
+      clear: (store: Store, id: RootGraphId, submittedAt: number) =>
+        store.clearPromptError(id, submittedAt)
     }
   ])('$label keeps a refusal recorded after the job', ({ clear }) => {
     vi.spyOn(performance, 'now').mockReturnValue(jobSubmittedAt + 100)
@@ -947,7 +874,7 @@ describe('submission refusal outlives earlier jobs', () => {
     vi.spyOn(performance, 'now').mockReturnValue(jobSubmittedAt + 100)
     const store = useExecutionErrorStore()
     const { id } = createRoot()
-    store.recordExecutionError(id, executionErrorOn('1'))
+    store.recordExecutionError(id, runtimeError('1'))
     store.recordSubmissionRefusal(id, promptFailure)
     store.showErrorOverlay(id)
 
@@ -1020,7 +947,7 @@ it('opens the runtime error dialog with details when the Issues tab is disabled'
     traceback: ['first frame', 'second frame']
   })
 
-  expect(store.errorOverlayRootGraphId).toBeNull()
+  expect(store.isErrorOverlayOpenFor(id)).toBe(false)
   expect(useDialogStore().dialogStack).toEqual([
     expect.objectContaining({
       key: 'global-execution-error',
@@ -1049,20 +976,20 @@ it('opens the runtime error dialog with details when the Issues tab is disabled'
   ])
 })
 
-describe('before the app root graph exists', () => {
-  it('resolves the execution error locator without touching app.rootGraph', () => {
-    const rootGraphAccess = vi.spyOn(app, 'rootGraph', 'get')
+describe('diagnostics of a graph the app does not show', () => {
+  it('resolves the execution error locator from the graph it is given', () => {
     const store = useExecutionErrorStore()
     const { graph, id } = createRoot()
-    store.recordExecutionError(id, executionErrorOn('7'))
+    store.recordExecutionError(id, runtimeError('7'))
 
     const diagnostics = store.diagnosticsFor(graph)
 
-    expect(diagnostics.executionErrorNodeId).toBe(toNodeId('7'))
+    expect(diagnostics.executionErrorNodeLocatorId).toBe(
+      createNodeLocatorId(null, toNodeId(7))
+    )
     expect(diagnostics.errorNodeIdsIn(toOwningGraphId(graph.id))).toEqual(
       new Set()
     )
-    expect(rootGraphAccess).not.toHaveBeenCalled()
     expect(console.error).not.toHaveBeenCalled()
   })
 })
@@ -1072,25 +999,14 @@ describe('clearRunErrors', () => {
     const executionErrorStore = useExecutionErrorStore()
     const missingNodesStore = useMissingNodesErrorStore()
     const { graph, id } = createRoot()
-    executionErrorStore.recordExecutionError(id, executionErrorOn('1'))
+    executionErrorStore.recordExecutionError(id, runtimeError('1'))
     executionErrorStore.recordPromptError(id, {
       type: 'execution',
       message: 'fail',
       details: ''
     })
     executionErrorStore.recordNodeErrors(id, {
-      '1': {
-        errors: [
-          {
-            type: 'required_input_missing',
-            message: 'Missing',
-            details: '',
-            extra_info: { input_name: 'x' }
-          }
-        ],
-        dependent_outputs: [],
-        class_type: 'Test'
-      }
+      '1': nodeError([validationError('required_input_missing', 'x')], 'Test')
     })
     missingNodesStore.setMissingNodeTypes(id, [
       { type: 'MissingNode', hint: '' }
@@ -1196,10 +1112,7 @@ describe('hasMissingModelOnNode', () => {
 })
 
 describe('absorbed-error retirement on candidate resolution', () => {
-  const execId = createNodeExecutionId([1])
-  if (!execId) {
-    throw new Error('Expected a node execution ID')
-  }
+  const execId = createNodeExecutionId([toNodeId(1)])
 
   function absorbedModelCandidate() {
     return {
@@ -1269,7 +1182,7 @@ describe('absorbed-error retirement on candidate resolution', () => {
     const store = useExecutionErrorStore()
     const modelStore = useMissingModelStore()
     const { graph: rootGraph, id } = createRoot()
-    mockGraphReady(rootGraph)
+    showAsAppRoot(rootGraph)
     modelStore.setMissingModels(id, [absorbedModelCandidate()])
     store.recordNodeErrors(id, {
       '1': nodeError([absorbedError(), blockingError()])
@@ -1404,7 +1317,7 @@ describe('absorbed-error retirement on candidate resolution', () => {
     const store = useExecutionErrorStore()
     const modelStore = useMissingModelStore()
     const { graph: rootGraph, id } = createRoot()
-    mockGraphReady(rootGraph)
+    showAsAppRoot(rootGraph)
     modelStore.setMissingModels(id, [absorbedModelCandidate()])
     store.recordNodeErrors(id, { '1': nodeError([absorbedError()]) })
     await nextTick()
@@ -1420,44 +1333,50 @@ describe('absorbed-error retirement on candidate resolution', () => {
     }
   })
 
-  it('retires a promoted media combo error stored under the host id', async () => {
-    const { rootGraph } = createBoundaryLinkedSubgraph()
-    mockGraphReady(rootGraph)
-    const id = rootIdOf(rootGraph)
+  it.for([
+    { owner: 'the app', makeLive: showAsAppRoot },
+    { owner: 'a background workflow', makeLive: openInBackgroundWorkflow }
+  ])(
+    'retires a promoted media combo error stored under the host id of a root owned by $owner',
+    async ({ makeLive }) => {
+      const { rootGraph } = createBoundaryLinkedSubgraph()
+      makeLive(rootGraph)
+      const id = rootIdOf(rootGraph)
 
-    const store = useExecutionErrorStore()
-    const mediaStore = useMissingMediaStore()
-    mediaStore.setMissingMedia(id, [
-      {
-        nodeId: '12',
-        nodeType: 'LoadImage',
-        widgetName: 'seed',
-        mediaType: 'image',
-        name: 'portrait.png',
-        isMissing: true
-      }
-    ])
-    store.recordNodeErrors(id, {
-      '12:5': nodeError([
-        validationError('value_not_in_list', 'seed_input', {
-          received_value: 'portrait.png'
-        })
+      const store = useExecutionErrorStore()
+      const mediaStore = useMissingMediaStore()
+      mediaStore.setMissingMedia(id, [
+        {
+          nodeId: '12',
+          nodeType: 'LoadImage',
+          widgetName: 'seed',
+          mediaType: 'image',
+          name: 'portrait.png',
+          isMissing: true
+        }
       ])
-    })
-    await nextTick()
+      store.recordNodeErrors(id, {
+        '12:5': nodeError([
+          validationError('value_not_in_list', 'seed_input', {
+            received_value: 'portrait.png'
+          })
+        ])
+      })
+      await nextTick()
 
-    mediaStore.removeMissingMediaByNodeId(
-      id,
-      createNodeExecutionId([toNodeId(12)])
-    )
-    await nextTick()
+      mediaStore.removeMissingMediaByNodeId(
+        id,
+        createNodeExecutionId([toNodeId(12)])
+      )
+      await nextTick()
 
-    expect(store.nodeErrorsFor(id)).toBeNull()
-  })
+      expect(store.nodeErrorsFor(id)).toBeNull()
+    }
+  )
 
   it('retires a promoted media error stored under the host id', async () => {
     const { rootGraph } = createBoundaryLinkedSubgraph()
-    mockGraphReady(rootGraph)
+    showAsAppRoot(rootGraph)
     const id = rootIdOf(rootGraph)
 
     const store = useExecutionErrorStore()
@@ -1541,7 +1460,6 @@ describe('graph-addressed diagnostics', () => {
   })
 
   it('keeps two root graphs isolated even when their node execution ids collide', () => {
-    useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
     const store = useExecutionErrorStore()
     const a = createRoot()
     const b = createRoot()
@@ -1550,7 +1468,10 @@ describe('graph-addressed diagnostics', () => {
 
     store.recordNodeErrors(a.id, errorsA)
     store.recordNodeErrors(b.id, errorsB)
-    store.recordExecutionError(b.id, executionErrorOn('1', 'graph-b-run'))
+    store.recordExecutionError(b.id, {
+      ...runtimeError('1'),
+      prompt_id: 'graph-b-run'
+    })
     store.recordPromptError(b.id, promptFailure)
     expect(store.nodeErrorsFor(a.id)).toEqual(errorsA)
     expect(store.nodeErrorsFor(b.id)).toEqual(errorsB)
@@ -1563,15 +1484,7 @@ describe('graph-addressed diagnostics', () => {
     expect(store.nodeErrorsFor(a.id)).toBeNull()
     expect(store.nodeErrorsFor(b.id)).toEqual(errorsB)
 
-    useCanvasStore().currentGraph = a.graph
-    store.surfaceNodeErrors(a.id, errorsA, 'job-a')
-    expect(store.isErrorOverlayOpenFor(a.id)).toBe(true)
-    expect(store.isErrorOverlayOpenFor(b.id)).toBe(false)
-    expect(store.nodeErrorsFor(a.id)).toEqual(errorsA)
-    expect(store.nodeErrorsFor(b.id)).toEqual(errorsB)
-    expect(store.diagnosticsFor(a.graph).hasExecutionError).toBe(false)
-    expect(store.diagnosticsFor(a.graph).hasPromptError).toBe(false)
-
+    store.recordNodeErrors(a.id, errorsA)
     store.clearRunErrors(a.id)
     expect(store.nodeErrorsFor(a.id)).toBeNull()
     expect(store.nodeErrorsFor(b.id)).toEqual(errorsB)
@@ -1599,7 +1512,7 @@ describe('graph-addressed diagnostics', () => {
     const b = createRoot()
     for (const { id } of [a, b]) {
       store.recordNodeErrors(id, sharedNodeErrors('steps'))
-      store.recordExecutionError(id, executionErrorOn('1'))
+      store.recordExecutionError(id, runtimeError('1'))
       store.recordPromptError(id, promptFailure)
       modelStore.setMissingModels(id, [missingModel()])
       mediaStore.setMissingMedia(id, [missingMedia()])
@@ -1616,7 +1529,6 @@ describe('graph-addressed diagnostics', () => {
     expect(mediaStore.missingMediaCandidatesFor(a.id)).toBeNull()
     expect(nodesStore.missingNodesErrorFor(a.id)).toBeNull()
     expect(store.isErrorOverlayOpenFor(a.id)).toBe(false)
-    expect(store.errorOverlayRootGraphId).toBeNull()
 
     expect(store.nodeErrorsFor(b.id)).toEqual(sharedNodeErrors('steps'))
     expect(store.executionErrorFor(b.id)).not.toBeNull()
@@ -1624,6 +1536,34 @@ describe('graph-addressed diagnostics', () => {
     expect(modelStore.missingModelCandidatesFor(b.id)).toHaveLength(1)
     expect(mediaStore.missingMediaCandidatesFor(b.id)).toHaveLength(1)
     expect(nodesStore.missingNodesErrorFor(b.id)?.nodeTypes).toHaveLength(1)
+  })
+
+  it("releasing a root graph stops only that graph's legacy flag sync", async () => {
+    const store = useExecutionErrorStore()
+    const a = createRoot()
+    const b = createRoot()
+    const nodeA = new LGraphNode('KSampler')
+    const nodeB = new LGraphNode('KSampler')
+    a.graph.add(nodeA)
+    b.graph.add(nodeB)
+    store.syncLegacyErrorFlags(a.graph)
+    store.syncLegacyErrorFlags(b.graph)
+
+    releaseRootGraph(a.id)
+    store.recordNodeErrors(a.id, {
+      [String(nodeA.id)]: nodeError([
+        validationError('required_input_missing', 'x')
+      ])
+    })
+    store.recordNodeErrors(b.id, {
+      [String(nodeB.id)]: nodeError([
+        validationError('required_input_missing', 'x')
+      ])
+    })
+    await nextTick()
+
+    expect(nodeA.has_errors).toBeFalsy()
+    expect(nodeB.has_errors).toBe(true)
   })
 
   it("releasing a root graph leaves another graph's overlay open", () => {
@@ -1670,7 +1610,7 @@ describe('graph-addressed diagnostics', () => {
     rootNode.id = toNodeId(3)
     rootNode.addInput('value', 'INT')
     rootGraph.add(rootNode)
-    mockGraphReady(rootGraph)
+    showAsAppRoot(rootGraph)
     const id = rootIdOf(rootGraph)
 
     const store = useExecutionErrorStore()
@@ -1692,5 +1632,179 @@ describe('graph-addressed diagnostics', () => {
     expect(diagnostics.missingResourceNodeIdsIn(rootScope)).toEqual(
       new Set(['12'])
     )
+  })
+})
+
+describe('node error lookups', () => {
+  let store: ReturnType<typeof useExecutionErrorStore>
+  let rootGraph: LGraph
+  let rootGraphId: RootGraphId
+
+  beforeEach(() => {
+    store = useExecutionErrorStore()
+    rootGraph = new LGraph()
+    rootGraphId = toRootGraphId(rootGraph.id)
+  })
+
+  describe('getNodeErrors', () => {
+    it('should return undefined when no errors exist', () => {
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .getNodeErrors(createNodeLocatorId(null, toNodeId(123)))
+      expect(result).toBeUndefined()
+    })
+
+    it('should return node error by locator ID for root graph node', () => {
+      store.recordNodeErrors(rootGraphId, {
+        '123': {
+          errors: [
+            {
+              type: 'validation_error',
+              message: 'Invalid input',
+              details: 'Width must be positive',
+              extra_info: { input_name: 'width' }
+            }
+          ],
+          class_type: 'TestNode',
+          dependent_outputs: []
+        }
+      })
+
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .getNodeErrors(createNodeLocatorId(null, toNodeId(123)))
+      expect(result).toBeDefined()
+      expect(result?.errors).toHaveLength(1)
+      expect(result?.errors[0].message).toBe('Invalid input')
+    })
+
+    it('should return node error by locator ID for subgraph node', () => {
+      const subgraph = createTestSubgraph({ rootGraph })
+      const innerNode = new LGraphNode('Inner')
+      subgraph.add(innerNode)
+      rootGraph.add(createTestSubgraphNode(subgraph, { id: 123 }))
+
+      store.recordNodeErrors(rootGraphId, {
+        [`123:${innerNode.id}`]: {
+          errors: [
+            {
+              type: 'validation_error',
+              message: 'Invalid subgraph input',
+              details: 'Missing required input',
+              extra_info: { input_name: 'image' }
+            }
+          ],
+          class_type: 'SubgraphNode',
+          dependent_outputs: []
+        }
+      })
+
+      const locatorId = createNodeLocatorId(subgraph.id, innerNode.id)
+      const result = store.diagnosticsFor(rootGraph).getNodeErrors(locatorId)
+      expect(result).toBeDefined()
+      expect(result?.errors[0].message).toBe('Invalid subgraph input')
+    })
+  })
+
+  describe('slotHasError', () => {
+    it('should return false when node has no errors', () => {
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
+      expect(result).toBe(false)
+    })
+
+    it('should return false when node has errors but slot is not mentioned', () => {
+      store.recordNodeErrors(rootGraphId, {
+        '123': {
+          errors: [
+            {
+              type: 'validation_error',
+              message: 'Invalid input',
+              details: 'Width must be positive',
+              extra_info: { input_name: 'width' }
+            }
+          ],
+          class_type: 'TestNode',
+          dependent_outputs: []
+        }
+      })
+
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'height')
+      expect(result).toBe(false)
+    })
+
+    it('should return true when slot has error', () => {
+      store.recordNodeErrors(rootGraphId, {
+        '123': {
+          errors: [
+            {
+              type: 'validation_error',
+              message: 'Invalid input',
+              details: 'Width must be positive',
+              extra_info: { input_name: 'width' }
+            }
+          ],
+          class_type: 'TestNode',
+          dependent_outputs: []
+        }
+      })
+
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
+      expect(result).toBe(true)
+    })
+
+    it('should return true when multiple errors exist for the same slot', () => {
+      store.recordNodeErrors(rootGraphId, {
+        '123': {
+          errors: [
+            {
+              type: 'validation_error',
+              message: 'Invalid input',
+              details: 'Width must be positive',
+              extra_info: { input_name: 'width' }
+            },
+            {
+              type: 'validation_error',
+              message: 'Invalid range',
+              details: 'Width must be less than 1000',
+              extra_info: { input_name: 'width' }
+            }
+          ],
+          class_type: 'TestNode',
+          dependent_outputs: []
+        }
+      })
+
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
+      expect(result).toBe(true)
+    })
+
+    it('should handle errors without extra_info', () => {
+      store.recordNodeErrors(rootGraphId, {
+        '123': {
+          errors: [
+            {
+              type: 'validation_error',
+              message: 'General error',
+              details: 'Something went wrong'
+            }
+          ],
+          class_type: 'TestNode',
+          dependent_outputs: []
+        }
+      })
+
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
+      expect(result).toBe(false)
+    })
   })
 })

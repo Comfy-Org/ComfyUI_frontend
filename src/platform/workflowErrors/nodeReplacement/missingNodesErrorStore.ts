@@ -17,15 +17,12 @@ import {
 import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { getAncestorExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 interface MissingNodesError {
   message: string
   nodeTypes: MissingNodeType[]
 }
 
-/** Missing node types of each live root graph. */
 export const useMissingNodesErrorStore = defineStore(
   'missingNodesError',
   () => {
@@ -109,12 +106,15 @@ export const useMissingNodesErrorStore = defineStore(
       )
     }
 
-    function removeMissingNodesByPrefix(
+    function removeMissingNodesInContainer(
       rootGraphId: RootGraphId,
-      prefix: string
+      executionId: string
     ) {
       removeMissingNodes(rootGraphId, (types) =>
-        removePendingMissingNodeTypesByExecutionIdPrefix(types, prefix)
+        removePendingMissingNodeTypesByExecutionIdPrefix(
+          types,
+          `${executionId}:`
+        )
       )
     }
 
@@ -135,19 +135,22 @@ export const useMissingNodesErrorStore = defineStore(
       return visibleMissingNodesErrorFor(rootGraphId)?.nodeTypes.length ?? 0
     }
 
-    /** Visible missing node execution ids together with every ancestor container id. */
-    function missingAncestorExecutionIds(
-      rootGraphId: RootGraphId
-    ): Set<NodeExecutionId> {
-      const ids = new Set<NodeExecutionId>()
+    function missingNodeExecutionIds(rootGraphId: RootGraphId): Set<string> {
+      const ids = new Set<string>()
       for (const nodeType of visibleMissingNodesErrorFor(rootGraphId)
         ?.nodeTypes ?? []) {
-        if (typeof nodeType === 'string' || nodeType.nodeId == null) continue
-        for (const id of getAncestorExecutionIds(String(nodeType.nodeId))) {
-          ids.add(id)
-        }
+        if (typeof nodeType !== 'string' && nodeType.nodeId != null)
+          ids.add(String(nodeType.nodeId))
       }
       return ids
+    }
+
+    function updateEveryMissingNodeType(
+      update: (nodeType: MissingNodeType) => MissingNodeType
+    ) {
+      for (const [rootGraphId, { nodeTypes }] of errorsByRoot.value) {
+        setMissingNodeTypes(rootGraphId, nodeTypes.map(update))
+      }
     }
 
     return {
@@ -157,11 +160,12 @@ export const useMissingNodesErrorStore = defineStore(
       setMissingNodeTypes,
       surfaceMissingNodes,
       removeMissingNodesByNodeId,
-      removeMissingNodesByPrefix,
+      removeMissingNodesInContainer,
       removeMissingNodesByType,
       hasMissingNodes,
       missingNodeCount,
-      missingAncestorExecutionIds
+      missingNodeExecutionIds,
+      updateEveryMissingNodeType
     }
   }
 )

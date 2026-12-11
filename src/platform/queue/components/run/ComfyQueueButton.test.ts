@@ -2,11 +2,10 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { markRaw, nextTick } from 'vue'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -19,11 +18,11 @@ import {
   createWorkspaceRunEntry,
   workspaceRunEntry
 } from '@/platform/telemetry/workspaceRunEntry'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import ComfyQueueButton from './ComfyQueueButton.vue'
@@ -212,9 +211,7 @@ function renderQueueButton(
   const pinia = getActivePinia()!
   const root = new LGraph()
   root.id = ROOT
-  useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-    graph: markRaw(root)
-  })
+  showGraphOnCanvas(root)
   vi.mocked(useCommandStore().execute).mockResolvedValue(undefined)
   const user = userEvent.setup()
 
@@ -279,6 +276,19 @@ describe('ComfyQueueButton', () => {
       expect(getQueueButtonIcon()).toHaveClass('icon-[lucide--triangle-alert]')
 
       clearMissing()
+      await nextTick()
+
+      expect(getQueueButtonIcon()).toHaveClass('icon-[lucide--play]')
+    }
+  )
+
+  it.for(missingResourceCases)(
+    'keeps the play icon when missing $label are on a graph not on screen',
+    async ({ setMissing }) => {
+      renderQueueButton()
+      showGraphOnCanvas(new LGraph())
+
+      setMissing()
       await nextTick()
 
       expect(getQueueButtonIcon()).toHaveClass('icon-[lucide--play]')

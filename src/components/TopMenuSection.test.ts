@@ -41,7 +41,9 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { app } from '@/scripts/app'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useExecutionStore } from '@/stores/executionStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
@@ -342,27 +344,35 @@ describe('TopMenuSection', () => {
   })
 
   it.for([
-    { name: 'opens on the errors tab', hasAnyError: true, tab: 'errors' },
-    { name: 'keeps the last tab', hasAnyError: false, tab: 'settings' }
+    {
+      name: 'opens on the errors tab',
+      erroredGraph: 'on screen',
+      pickErroredGraph: (shown: LGraph) => shown,
+      tab: 'errors'
+    },
+    {
+      name: 'keeps the last tab',
+      erroredGraph: 'not on screen',
+      pickErroredGraph: () => app.rootGraph,
+      tab: 'settings'
+    }
   ])(
-    'when the workflow has errors=$hasAnyError, the panel button $name',
-    async ({ hasAnyError, tab }) => {
+    'when the graph $erroredGraph has errors, the panel button $name',
+    async ({ pickErroredGraph, tab }) => {
       const pinia = getActivePinia()!
       vi.mocked(useSettingStore(pinia).get).mockImplementation(
         (key) => key === 'Comfy.RightSidePanel.ShowErrorsTab' || undefined
       )
-      const graph = createTestRootGraph()
-      useCanvasStore(pinia).currentGraph = graph
-      if (hasAnyError) {
-        useExecutionErrorStore(pinia).recordPromptError(
-          toRootGraphId(graph.id),
-          {
-            type: 'prompt_outputs_failed_validation',
-            message: 'Prompt outputs failed validation',
-            details: ''
-          }
-        )
-      }
+      const shown = createTestRootGraph()
+      useCanvasStore(pinia).currentGraph = shown
+      useExecutionErrorStore(pinia).recordPromptError(
+        toRootGraphId(pickErroredGraph(shown).id),
+        {
+          type: 'prompt_outputs_failed_validation',
+          message: 'Prompt outputs failed validation',
+          details: ''
+        }
+      )
       const propertiesPanelStore = usePropertiesPanelStore(pinia)
       propertiesPanelStore.activeTab = 'settings'
       const { user } = createWrapper({ pinia })

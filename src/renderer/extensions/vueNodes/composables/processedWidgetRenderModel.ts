@@ -1,4 +1,6 @@
 import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
+import type { NodeError } from '@comfyorg/api-client/types'
 
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -95,14 +97,16 @@ function isWidgetVisible(
 
 function hasWidgetError(
   widget: { name: string; errorTarget?: WidgetErrorTarget },
-  nodeExecId: NodeExecutionId | null,
-  rootGraphId: RootGraphId | undefined,
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>,
-  missingModelStore: ReturnType<typeof useMissingModelStore>,
-  missingMediaStore: ReturnType<typeof useMissingMediaStore>
+  {
+    nodeExecId,
+    rootGraphId,
+    nodeErrors: rootNodeErrors,
+    missingModelStore,
+    missingMediaStore
+  }: WidgetProcessingContext
 ): boolean {
   if (!rootGraphId) return false
-  const nodeErrors = executionErrorStore.nodeErrorsFor(rootGraphId)
+  const nodeErrors = rootNodeErrors.value
   const hostErrors = nodeExecId ? nodeErrors?.[nodeExecId] : undefined
   const hasHostError =
     !!hostErrors?.errors.some(
@@ -155,8 +159,8 @@ interface WidgetProcessingContext {
   slotMetadata: Map<string, WidgetSlotMetadata>
   nodeExecId: NodeExecutionId | null
   rootGraphId: RootGraphId | undefined
+  nodeErrors: ComputedRef<Record<string, NodeError> | null>
   widgetValueStore: ReturnType<typeof useWidgetValueStore>
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>
   missingModelStore: ReturnType<typeof useMissingModelStore>
   missingMediaStore: ReturnType<typeof useMissingMediaStore>
   ui: WidgetUiCallbacks
@@ -213,16 +217,7 @@ function processWidget(
     )
   )
 
-  const error = computed(() =>
-    hasWidgetError(
-      { name, errorTarget },
-      ctx.nodeExecId,
-      ctx.rootGraphId,
-      ctx.executionErrorStore,
-      ctx.missingModelStore,
-      ctx.missingMediaStore
-    )
-  )
+  const error = computed(() => hasWidgetError({ name, errorTarget }, ctx))
 
   const vueComponent = resolveWidgetComponent(type, renderState)
   const rendersTextarea = vueComponent === getComponent('textarea')
@@ -287,6 +282,7 @@ export function computeProcessedWidgets({
       : createNodeExecutionId([nodeData.id])
 
   const hostNode = getHostNode(rootGraph, nodeData)
+  const rootGraphId = rootGraph ? toRootGraphId(rootGraph.id) : undefined
   const ids = resolveWidgetIds(
     graphId,
     nodeData.id,
@@ -294,7 +290,6 @@ export function computeProcessedWidgets({
     widgetValueStore
   )
   const graphRef = hostNode?.graph ?? rootGraph
-  const hostRootGraph = hostNode?.graph?.rootGraph ?? rootGraph
   const slotMetadata = buildSlotMetadata(
     hostNode?.inputs,
     graphRef,
@@ -305,9 +300,11 @@ export function computeProcessedWidgets({
     showAdvanced,
     slotMetadata,
     nodeExecId,
-    rootGraphId: hostRootGraph ? toRootGraphId(hostRootGraph.id) : undefined,
+    rootGraphId,
+    nodeErrors: computed(() =>
+      rootGraphId ? executionErrorStore.nodeErrorsFor(rootGraphId) : null
+    ),
     widgetValueStore,
-    executionErrorStore,
     missingModelStore,
     missingMediaStore,
     ui

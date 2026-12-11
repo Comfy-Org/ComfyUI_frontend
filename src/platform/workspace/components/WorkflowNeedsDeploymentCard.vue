@@ -28,7 +28,6 @@ import { useI18n } from 'vue-i18n'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import CustomDeploymentCard from '@/platform/workspace/components/CustomDeploymentCard.vue'
 import SwitchDeploymentCard from '@/platform/workspace/components/SwitchDeploymentCard.vue'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
@@ -52,6 +51,8 @@ import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customD
 import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   answersForWorkflow,
   canSwitchTo,
@@ -70,29 +71,23 @@ const { entry = 'workflow_dialog' } = defineProps<{
 const { t } = useI18n()
 const { markFor, failedCheckNodeTypes } = useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
+const executionErrorStore = useExecutionErrorStore()
 const workflowStore = useWorkflowStore()
-const openedRootGraphId = workflowStore.activeWorkflow?.graph?.id
-const missingNodes = nodesNeedingDeployment(
-  openedRootGraphId === undefined
-    ? []
-    : (useMissingNodesErrorStore().missingNodesErrorFor(
-        toRootGraphId(openedRootGraphId)
-      )?.nodeTypes ?? [])
-)
+const missingNodes = nodesNeedingDeployment(viewedMissingNodeTypes())
 const packs = missingPacksOf(missingNodes)
 const openedWorkflow = workflowStore.activeWorkflow
 const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
   modelsWhenLastActive && workflowStore.activeWorkflow !== openedWorkflow
     ? modelsWhenLastActive
-    : missingModelsOf(viewedMissingModelCandidates())
+    : missingModelsOf(viewedVisibleMissingModelCandidates())
 )
 
-function viewedMissingModelCandidates() {
-  const rootGraphId = workflowStore.activeWorkflow?.graph?.id
-  if (rootGraphId === undefined) return []
+function viewedVisibleMissingModelCandidates() {
+  const rootGraph = executionErrorStore.viewedRootGraph
+  if (!rootGraph) return []
   return (
     missingModelStore.visibleMissingModelCandidatesFor(
-      toRootGraphId(rootGraphId)
+      toRootGraphId(rootGraph.id)
     ) ?? []
   )
 }

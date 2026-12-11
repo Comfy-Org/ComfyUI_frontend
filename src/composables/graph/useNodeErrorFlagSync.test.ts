@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -6,10 +6,10 @@ import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
@@ -52,7 +52,7 @@ function syncedSubgraphGraph() {
 }
 
 describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
-  function setupGraphWithStore() {
+  function graphWithNodes() {
     const graph = new LGraph()
     const nodeA = new LGraphNode('KSampler')
     nodeA.addInput('model', 'MODEL')
@@ -66,10 +66,31 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
     const settingStore = useSettingStore()
     settingStore.settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
 
-    const store = useExecutionErrorStore()
-    store.syncLegacyErrorFlags(graph)
-    return { graph, id: toRootGraphId(graph.id), nodeA, nodeB, store }
+    return {
+      graph,
+      id: toRootGraphId(graph.id),
+      nodeA,
+      nodeB,
+      store: useExecutionErrorStore()
+    }
   }
+
+  function setupGraphWithStore() {
+    const setup = graphWithNodes()
+    setup.store.syncLegacyErrorFlags(setup.graph)
+    return setup
+  }
+
+  it('flags errors recorded before the graph was first synced', async () => {
+    const { graph, id, nodeA, store } = graphWithNodes()
+    store.recordNodeErrors(id, stepsTooBig(nodeA.id))
+    await nextTick()
+
+    store.syncLegacyErrorFlags(graph)
+    await nextTick()
+
+    expect(nodeA.has_errors).toBe(true)
+  })
 
   it('follows the missing nodes warning for legacy has_errors flags', async () => {
     const { id, nodeA, nodeB } = setupGraphWithStore()
@@ -187,25 +208,48 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
     expect(subgraphNode.has_errors).toBe(true)
   })
 
-  it('sets has_errors on nodes with missing models', async () => {
-    const { id, nodeA, nodeB } = setupGraphWithStore()
-    const missingModelStore = useMissingModelStore()
+  it.for([
+    { kind: 'model', showsErrorsTab: true, flagged: true },
+    { kind: 'model', showsErrorsTab: false, flagged: false },
+    { kind: 'media', showsErrorsTab: true, flagged: true },
+    { kind: 'media', showsErrorsTab: false, flagged: false }
+  ] as const)(
+    'flags nodes with missing $kind: $flagged when the Errors tab shown is $showsErrorsTab',
+    async ({ kind, showsErrorsTab, flagged }) => {
+      const { id, nodeA, nodeB } = setupGraphWithStore()
+      useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+        showsErrorsTab
+      const nodeId = String(nodeA.id)
 
-    missingModelStore.setMissingModels(id, [
-      {
-        nodeId: String(nodeA.id),
-        nodeType: 'CheckpointLoader',
-        widgetName: 'ckpt_name',
-        isAssetSupported: false,
-        name: 'missing.safetensors',
-        isMissing: true
+      if (kind === 'model') {
+        useMissingModelStore().setMissingModels(id, [
+          {
+            nodeId,
+            nodeType: 'CheckpointLoader',
+            widgetName: 'ckpt_name',
+            isAssetSupported: false,
+            name: 'missing.safetensors',
+            isMissing: true
+          }
+        ])
+      } else {
+        useMissingMediaStore().setMissingMedia(id, [
+          {
+            nodeId,
+            nodeType: 'LoadImage',
+            widgetName: 'image',
+            mediaType: 'image',
+            name: 'photo.png',
+            isMissing: true
+          }
+        ])
       }
-    ])
-    await nextTick()
+      await nextTick()
 
-    expect(nodeA.has_errors).toBe(true)
-    expect(nodeB.has_errors).toBeFalsy()
-  })
+      expect(!!nodeA.has_errors).toBe(flagged)
+      expect(nodeB.has_errors).toBeFalsy()
+    }
+  )
 
   it('clears has_errors when missing models are removed', async () => {
     const { id, nodeA } = setupGraphWithStore()
@@ -247,21 +291,5 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
 
     expect(interiorNode.has_errors).toBe(true)
     expect(subgraphNode.has_errors).toBe(true)
-  })
-
-  it('never reaches app.rootGraph, even while isGraphReady is stale', async () => {
-    vi.spyOn(app, 'isGraphReady', 'get').mockReturnValue(true)
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(undefined)
-    const rootGraphAccess = vi
-      .spyOn(app, 'rootGraph', 'get')
-      .mockReturnValue(new LGraph())
-    const graph = new LGraph()
-    const store = useExecutionErrorStore()
-    store.syncLegacyErrorFlags(graph)
-
-    store.recordNodeErrors(toRootGraphId(graph.id), stepsTooBig('7'))
-    await nextTick()
-
-    expect(rootGraphAccess).not.toHaveBeenCalled()
   })
 })

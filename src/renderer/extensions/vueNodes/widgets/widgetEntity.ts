@@ -347,26 +347,23 @@ export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
   const executionErrorStore = useExecutionErrorStore()
   const errorTarget = widgetErrorTarget(id)
   if (errorTarget)
-    executionErrorStore.clearWidgetRelatedErrors(
+    executionErrorStore.clearWidgetRelatedErrors({
       rootGraph,
-      errorTarget.executionId,
-      errorTarget.widgetName,
-      errorTarget.widgetName,
-      value,
-      { min, max }
-    )
+      executionId: errorTarget.executionId,
+      errorInputName: errorTarget.widgetName,
+      widgetName: errorTarget.widgetName,
+      newValue: value,
+      bounds: { min, max }
+    })
   const nodeExecId = widgetNodeExecutionId(id)
   const name = widgetName(id)
   if (nodeExecId)
-    executionErrorStore.clearWidgetRelatedErrors(
+    executionErrorStore.clearWidgetRelatedErrors({
       rootGraph,
-      nodeExecId,
-      name,
-      name,
-      value,
-      {
-        min,
-        max
-      }
-    )
+      executionId: nodeExecId,
+      errorInputName: name,
+      widgetName: name,
+      newValue: value,
+      bounds: { min, max }
+    })
 }

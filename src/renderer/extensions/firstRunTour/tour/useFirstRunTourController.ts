@@ -4,7 +4,6 @@ import {
   useBreakpoints,
   useEventListener
 } from '@vueuse/core'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { delay } from 'es-toolkit'
 import { computed, readonly, ref, shallowRef, watch } from 'vue'
 
@@ -96,12 +95,11 @@ function useFirstRunTourControllerInternal() {
   )
 
   function runWasRefused() {
-    const rootGraphId = canvasStore.rootGraphId
-    if (rootGraphId === undefined) return false
-    const id = toRootGraphId(rootGraphId)
+    const diagnostics = executionErrorStore.viewedDiagnostics
     return (
-      executionErrorStore.nodeErrorsFor(id) !== null ||
-      executionErrorStore.promptErrorFor(id) !== null
+      !!diagnostics &&
+      (diagnostics.nodeErrors !== null ||
+        executionErrorStore.promptErrorFor(diagnostics.rootGraphId) !== null)
     )
   }
 

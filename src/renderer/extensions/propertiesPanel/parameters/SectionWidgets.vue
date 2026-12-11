@@ -144,24 +144,34 @@ const targetNode = computed<LGraphNode | null>(() => {
   return allSameNode ? localWidgets.value[0].node : null
 })
 
-const targetDiagnostics = computed(() => {
-  const rootGraph = targetNode.value?.graph?.rootGraph
-  return rootGraph ? executionErrorStore.diagnosticsFor(rootGraph) : undefined
+const errorTarget = computed(() => {
+  const node = targetNode.value
+  const graph = node?.graph
+  if (!node || !graph) return null
+  return {
+    node,
+    graph,
+    diagnostics: executionErrorStore.diagnosticsFor(graph.rootGraph)
+  }
 })
 
 const hasDirectError = computed(() => {
-  const graph = targetNode.value?.graph
-  if (!targetNode.value || !graph || !targetDiagnostics.value) return false
-  return targetDiagnostics.value
-    .errorNodeIdsIn(toOwningGraphId(graph.id))
-    .has(String(targetNode.value.id))
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.diagnostics
+      .errorNodeIdsIn(toOwningGraphId(target.graph.id))
+      .has(String(target.node.id))
+  )
 })
 
 const hasContainerInternalError = computed(() => {
-  if (!targetNode.value || !targetDiagnostics.value) return false
-  if (!(targetNode.value instanceof SubgraphNode)) return false
-
-  return targetDiagnostics.value.isContainerWithInternalError(targetNode.value)
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.node instanceof SubgraphNode &&
+    target.diagnostics.isContainerWithInternalError(target.node)
+  )
 })
 
 const nodeHasError = computed(() => {

@@ -16,7 +16,6 @@ export {
   findSubgraphPathById,
   forEachNode,
   forEachSubgraphNode,
-  getActiveGraphNodeIds,
   getAllNonIoNodesInSubgraph,
   getExecutionIdByNode,
   getExecutionIdForNodeInGraph,

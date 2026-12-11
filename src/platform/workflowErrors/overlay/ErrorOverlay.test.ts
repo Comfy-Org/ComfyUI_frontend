@@ -1,11 +1,10 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, markRaw, nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import type {
   MissingPackGroup,
@@ -15,6 +14,7 @@ import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/t
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import '@/scripts/changeTracker'
 import type { NodeError } from '@comfyorg/api-client/types'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -29,7 +29,6 @@ import {
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 
 import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import ErrorOverlay from './ErrorOverlay.vue'
@@ -92,7 +91,6 @@ vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
   executionIdToNodeLocatorId: vi.fn((id: string) => id),
-  getActiveGraphNodeIds: vi.fn(() => new Set()),
   getExecutionIdByNode: vi.fn(),
   getNodeByExecutionId: vi.fn()
 }))
@@ -173,9 +171,7 @@ describe('ErrorOverlay', () => {
   beforeEach(() => {
     const root = new LGraph()
     root.id = ROOT
-    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-      graph: markRaw(root)
-    })
+    showGraphOnCanvas(root)
     mockAllErrorGroups.value = []
     mockErrorGroups.missingPackGroups.value = []
     mockErrorGroups.missingModelGroups.value = []

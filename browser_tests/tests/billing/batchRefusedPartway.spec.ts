@@ -121,31 +121,6 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
     }
     await acceptedRunsFinished.evaluate(({ done }) => done)
 
-    const refusalState = await page.evaluate(() => {
-      const root = document.getElementById('vue-app') as unknown as {
-        __vue_app__: {
-          config: {
-            globalProperties: { $pinia: { _s: Map<string, unknown> } }
-          }
-        }
-      }
-      const store = root.__vue_app__.config.globalProperties.$pinia._s.get(
-        'executionError'
-      ) as {
-        promptErrorFor: (rootGraphId: string) => { type: string } | null
-        isErrorOverlayOpenFor: (rootGraphId: string) => boolean
-      }
-      const rootGraphId = window.app!.rootGraph.id
-      return {
-        type: store.promptErrorFor(rootGraphId)?.type,
-        overlayOpen: store.isErrorOverlayOpenFor(rootGraphId)
-      }
-    })
-    expect(refusalState).toEqual({
-      type: 'budget_exceeded',
-      overlayOpen: true
-    })
-
     await expect(refusal).toContainText("2 of 3 runs queued. 1 didn't run.")
     const refusalMessage = refusal.getByTestId('error-overlay-messages')
     await expect(refusalMessage).toHaveText(

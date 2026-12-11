@@ -592,17 +592,14 @@ watch(
 onUnmounted(nodeProgressCanvasSync.dispose)
 
 watch(
-  () => {
-    const root = canvasStore.currentGraph?.rootGraph
-    return root ? executionErrorStore.diagnosticsFor(root).nodeErrors : null
-  },
+  () => executionErrorStore.viewedDiagnostics?.nodeErrors ?? null,
   () => {
     comfyApp.canvas?.setDirty(true, true)
   }
 )
 
 watch(
-  () => canvasStore.currentGraph?.rootGraph,
+  () => executionErrorStore.viewedRootGraph,
   (root) => {
     if (root) executionErrorStore.syncLegacyErrorFlags(root)
   },
@@ -612,7 +609,7 @@ watch(
 watch(
   () => canvasStore.rootGraphId,
   (rootGraphId) => {
-    if (executionErrorStore.errorOverlayRootGraphId !== rootGraphId)
+    if (!executionErrorStore.isErrorOverlayOpenFor(rootGraphId))
       executionErrorStore.dismissErrorOverlay()
   }
 )

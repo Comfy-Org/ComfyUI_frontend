@@ -341,8 +341,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(rootGraphIdOf(workflow), [])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )
+      ).toBeNull()
     })
 
     it('shows nodes as waiting, not missing, while late custom node packs may still add the types', () => {
@@ -364,8 +366,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(rootGraphIdOf(workflow), missingNodeTypes)
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(missingNodeTypes)
       expect(workflow.pendingWarnings).toEqual({
         missingNodeTypes,
         missingModelCandidates: undefined,
@@ -383,8 +387,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(rootGraphIdOf(workflow), ['CustomNode1'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
       expect(workflow.pendingWarnings).not.toBeNull()
     })
 
@@ -418,8 +424,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow, { silent: true })
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(rootGraphIdOf(workflow), ['CustomNode1'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
       expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
     })
 
@@ -439,8 +447,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(rootGraphIdOf(workflow), ['CustomNode1'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
       expect(useExecutionErrorStore().showErrorOverlay).toHaveBeenCalled()
     })
   })
@@ -907,6 +917,19 @@ describe('useWorkflowService', () => {
       expect(
         useMissingModelStore().missingModelCandidatesFor(rootGraphId)
       ).toEqual([missingModel])
+    })
+
+    it('keeps verifying the resources of the workflow it returns to', async () => {
+      const rootGraphId = rootGraphIdOf(next)
+      const models = useMissingModelStore().restartVerification(rootGraphId)
+      const media = useMissingMediaStore().restartVerification(rootGraphId)
+
+      await useWorkflowService().openWorkflow(next)
+
+      expect([models.signal.aborted, media.signal.aborted]).toEqual([
+        false,
+        false
+      ])
     })
 
     it('still reconfigures when the open is forced', async () => {
@@ -3665,8 +3688,10 @@ describe('useWorkflowService', () => {
         expect.objectContaining({ deferWarnings: true })
       )
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(rootGraphIdOf(workflow), ['CustomNode1'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
       expect(workflow.pendingWarnings).not.toBeNull()
     })
 
@@ -3831,8 +3856,10 @@ describe('useWorkflowService', () => {
         useMissingNodesErrorStore().surfaceMissingNodes
       ).toHaveBeenCalledTimes(1)
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(rootGraphIdOf(workflow1), ['MissingNodeA'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow1)
+        )?.nodeTypes
+      ).toEqual(['MissingNodeA'])
       expect(workflow1.pendingWarnings).not.toBeNull()
       expect(workflow2.pendingWarnings).not.toBeNull()
 
@@ -3841,8 +3868,10 @@ describe('useWorkflowService', () => {
         useMissingNodesErrorStore().surfaceMissingNodes
       ).toHaveBeenCalledTimes(2)
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenLastCalledWith(rootGraphIdOf(workflow2), ['MissingNodeB'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow2)
+        )?.nodeTypes
+      ).toEqual(['MissingNodeB'])
       expect(workflow2.pendingWarnings).not.toBeNull()
     })
 

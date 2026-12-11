@@ -166,12 +166,12 @@ onBeforeUnmount(() => {
 
 function inputHasError(input: INodeSlot): boolean {
   const locatorId = nodeLocatorId.value
-  const rootGraph = canvasStore.currentGraph?.rootGraph
-  if (!locatorId || !rootGraph) return false
-
-  return executionErrorStore
-    .diagnosticsFor(rootGraph)
-    .slotHasError(locatorId, input.name)
+  const diagnostics = executionErrorStore.viewedDiagnostics
+  return (
+    !!locatorId &&
+    !!diagnostics &&
+    diagnostics.slotHasError(locatorId, input.name)
+  )
 }
 
 const unifiedDotsClass = computed((): string =>

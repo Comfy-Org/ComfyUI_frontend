@@ -17,6 +17,7 @@ import {
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
@@ -143,8 +144,23 @@ describe('SectionWidgets', () => {
       sourceExecutionId,
       hostExecutionId
     } = createHostWithPromotedModel()
-    const executionErrorStore = useExecutionErrorStore()
-    const clearSpy = vi.spyOn(executionErrorStore, 'clearWidgetRelatedErrors')
+    const rootGraphId = toRootGraphId(host.rootGraph.id)
+    useExecutionErrorStore().recordNodeErrors(rootGraphId, {
+      [sourceExecutionId]: nodeError(
+        [validationError('value_not_in_list', sourceWidget.name)],
+        'CheckpointLoaderSimple'
+      )
+    })
+    useMissingModelStore().setMissingModels(rootGraphId, [
+      {
+        nodeId: hostExecutionId,
+        nodeType: host.type,
+        widgetName: promotedWidget.name,
+        name: 'missing_model.safetensors',
+        isMissing: true,
+        isAssetSupported: false
+      }
+    ])
     const user = userEvent.setup()
 
     render(SectionWidgets, {
@@ -162,24 +178,11 @@ describe('SectionWidgets', () => {
 
     await user.click(screen.getByTestId('widget-edit'))
 
-    expect(clearSpy).toHaveBeenNthCalledWith(
-      1,
-      host.rootGraph,
-      sourceExecutionId,
-      sourceWidget.name,
-      sourceWidget.name,
-      'real_model.safetensors',
-      { min: undefined, max: undefined }
-    )
-    expect(clearSpy).toHaveBeenNthCalledWith(
-      2,
-      host.rootGraph,
-      hostExecutionId,
-      promotedWidget.name,
-      promotedWidget.name,
-      'real_model.safetensors',
-      { min: undefined, max: undefined }
-    )
+    expect({
+      nodeErrors: useExecutionErrorStore().nodeErrorsFor(rootGraphId),
+      missingModels:
+        useMissingModelStore().missingModelCandidatesFor(rootGraphId) ?? []
+    }).toEqual({ nodeErrors: null, missingModels: [] })
   })
 
   function createSimpleNodeWithWidget(): {

@@ -58,6 +58,7 @@ import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 
 const hookedNodes = new WeakSet<LGraphNode>()
 
@@ -117,27 +118,27 @@ function installNodeHooks(node: LGraphNode): void {
       const hostExecId = getExecutionIdByNode(rootGraph, node)
       if (!hostExecId) return
 
-      const options = { min: widget.options.min, max: widget.options.max }
+      const bounds = { min: widget.options.min, max: widget.options.max }
       const source = resolvePromotedWidgetSource(rootGraph, node, widget)
       if (source?.sourceExecutionId) {
-        useExecutionErrorStore().clearWidgetRelatedErrors(
+        useExecutionErrorStore().clearWidgetRelatedErrors({
           rootGraph,
-          source.sourceExecutionId,
-          source.sourceWidgetName,
-          source.sourceWidgetName,
+          executionId: source.sourceExecutionId,
+          errorInputName: source.sourceWidgetName,
+          widgetName: source.sourceWidgetName,
           newValue,
-          options
-        )
+          bounds
+        })
       }
 
-      useExecutionErrorStore().clearWidgetRelatedErrors(
+      useExecutionErrorStore().clearWidgetRelatedErrors({
         rootGraph,
-        hostExecId,
-        name,
-        widget.name,
+        executionId: hostExecId,
+        errorInputName: name,
+        widgetName: widget.name,
         newValue,
-        options
-      )
+        bounds
+      })
     }
   )
 }
@@ -347,19 +348,15 @@ function abortOnRootGraphRelease(
   rootGraphId: RootGraphId,
   scanSignal: AbortSignal | undefined
 ): { signal: AbortSignal; stop: () => void } {
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-  if (scanSignal?.aborted) abort()
-  scanSignal?.addEventListener('abort', abort, { once: true })
-  const stopWatchingRelease = onRootGraphReleased((releasedId) => {
-    if (releasedId === rootGraphId) abort()
+  const released = new AbortController()
+  const stop = onRootGraphReleased((releasedId) => {
+    if (releasedId === rootGraphId) released.abort()
   })
   return {
-    signal: controller.signal,
-    stop: () => {
-      stopWatchingRelease()
-      scanSignal?.removeEventListener('abort', abort)
-    }
+    signal: scanSignal
+      ? combineAbortSignals([scanSignal, released.signal])
+      : released.signal,
+    stop
   }
 }
 
@@ -578,10 +575,9 @@ function removeNodeErrors(
   useDeprecatedNodesStore().removeByNodeId(execId)
 
   if (node.isSubgraphNode()) {
-    const prefix = `${execId}:`
-    modelStore.removeMissingModelsByPrefix(rootGraphId, prefix)
-    mediaStore.removeMissingMediaByPrefix(rootGraphId, prefix)
-    nodesStore.removeMissingNodesByPrefix(rootGraphId, prefix)
+    modelStore.removeMissingModelsInContainer(rootGraphId, execId)
+    mediaStore.removeMissingMediaInContainer(rootGraphId, execId)
+    nodesStore.removeMissingNodesInContainer(rootGraphId, execId)
   }
 }
 

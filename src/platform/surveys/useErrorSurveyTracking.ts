@@ -1,6 +1,5 @@
 import { watch } from 'vue'
 
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 import { useSurveyFeatureTracking } from './useSurveyFeatureTracking'
@@ -15,16 +14,13 @@ const FEATURE_ID = 'error-panel'
 export function useErrorSurveyTracking() {
   const { trackFeatureUsed } = useSurveyFeatureTracking(FEATURE_ID)
   const executionErrorStore = useExecutionErrorStore()
-  const workflowStore = useWorkflowStore()
 
   watch(
     () => {
-      const root = workflowStore.activeWorkflow?.graph ?? undefined
+      const diagnostics = executionErrorStore.viewedDiagnostics
       return {
-        rootGraphId: root?.id,
-        hasAnyError: root
-          ? executionErrorStore.diagnosticsFor(root).hasAnyError
-          : false
+        rootGraphId: diagnostics?.rootGraphId,
+        hasAnyError: !!diagnostics?.hasAnyError
       }
     },
     (next, prev) => {

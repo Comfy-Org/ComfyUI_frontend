@@ -11,7 +11,6 @@ import { useExternalLink } from '@/composables/useExternalLink'
 import { resolveRunErrorMessage } from '@/platform/workflowErrors/errorCatalog/errorMessageResolver'
 import { buildSupportUrl } from '@/platform/support/config'
 import { useAppModeStore } from '@/stores/appModeStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 defineEmits<{ navigateControls: [] }>()
@@ -20,7 +19,6 @@ const { t } = useI18n()
 const appModeStore = useAppModeStore()
 const { setMode } = useAppMode()
 const executionErrorStore = useExecutionErrorStore()
-const canvasStore = useCanvasStore()
 const { buildDocsUrl, staticUrls } = useExternalLink()
 const { allErrorGroups } = useErrorGroups('')
 const { copyToClipboard } = useCopyToClipboard()
@@ -37,12 +35,9 @@ const inputNodeIds = computed(() => {
   return ids
 })
 
-const surfacedNodeErrors = computed(() => {
-  const root = canvasStore.currentGraph?.rootGraph
-  return root
-    ? executionErrorStore.diagnosticsFor(root).surfacedNodeErrors
-    : null
-})
+const surfacedNodeErrors = computed(
+  () => executionErrorStore.viewedDiagnostics?.surfacedNodeErrors ?? null
+)
 
 const accessibleNodeErrors = computed(() =>
   Object.keys(surfacedNodeErrors.value ?? {}).filter((k) =>

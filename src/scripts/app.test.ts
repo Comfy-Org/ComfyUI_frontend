@@ -106,6 +106,7 @@ import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/mis
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
@@ -146,6 +147,7 @@ import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDr
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
@@ -2677,6 +2679,7 @@ describe('ComfyApp', () => {
       })
       viewedWorkflow.adoptGraph(graph)
       useWorkflowStore().activeWorkflow = markLoaded(viewedWorkflow)
+      showGraphOnCanvas(graph)
       const missingModelStore = useMissingModelStore()
       const recheck = vi
         .spyOn(missingModelStore, 'refreshMissingModels')
@@ -5316,10 +5319,6 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       const queuedRootGraphId = rootGraphIdOf(app)
       const executionErrorStore = useExecutionErrorStore()
-      const recordSubmissionRefusal = vi.spyOn(
-        executionErrorStore,
-        'recordSubmissionRefusal'
-      )
       let rejectQueue: (error: PromptExecutionError) => void = () => {}
       vi.spyOn(api, 'queuePrompt').mockImplementation(
         () =>
@@ -5343,13 +5342,127 @@ describe('ComfyApp', () => {
       )
 
       await expect(submission).resolves.toBe(true)
-      expect(recordSubmissionRefusal).toHaveBeenCalledWith(
-        queuedRootGraphId,
-        expect.objectContaining({ type: 'prompt_no_outputs' })
-      )
+      expect(
+        executionErrorStore.promptErrorFor(queuedRootGraphId)
+      ).toMatchObject({ type: 'prompt_no_outputs' })
       expect(
         executionErrorStore.promptErrorFor(toRootGraphId(shownGraph.id))
       ).toBeNull()
+    })
+
+    it('rescans the graph that queued a missing node refusal, not the graph shown when it returns', async () => {
+      prepareEmptyPromptQueue()
+      const queuedRootGraphId = rootGraphIdOf(app)
+      let rejectQueue: (error: PromptExecutionError) => void = () => {}
+      vi.spyOn(api, 'queuePrompt').mockImplementation(
+        () =>
+          new Promise((_, reject) => {
+            rejectQueue = reject
+          })
+      )
+      const addUnregisteredNode = (graph: LGraph, type: string) => {
+        const node = new LGraphNode(type)
+        node.type = type
+        graph.add(node)
+      }
+
+      const submission = app.queuePrompt(0)
+      await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
+      addUnregisteredNode(app.rootGraph, 'QueuedMissingNode')
+      const shownGraph = new LGraph()
+      addUnregisteredNode(shownGraph, 'ShownMissingNode')
+      Reflect.set(app, 'rootGraphInternal', shownGraph)
+      rejectQueue(
+        new PromptExecutionError({
+          error: {
+            type: 'missing_node_type',
+            message: 'Node type not found',
+            details: ''
+          }
+        })
+      )
+      await submission
+
+      const missingNodesStore = useMissingNodesErrorStore()
+      expect({
+        queued: missingNodesStore
+          .missingNodesErrorFor(queuedRootGraphId)
+          ?.nodeTypes.map((nodeType) =>
+            typeof nodeType === 'string' ? nodeType : nodeType.type
+          ),
+        shown: missingNodesStore.missingNodesErrorFor(
+          toRootGraphId(shownGraph.id)
+        )
+      }).toEqual({ queued: ['QueuedMissingNode'], shown: null })
+    })
+
+    it('records a late successful response on the graph that queued it, not the graph shown when it returns', async () => {
+      prepareEmptyPromptQueue()
+      const queuedRootGraphId = rootGraphIdOf(app)
+      const nodeErrors = {
+        '1': nodeError([validationError('required_input_missing', 'clip')])
+      }
+      let resolveQueue: (value: {
+        prompt_id: string
+        node_errors: Record<string, NodeError>
+      }) => void = () => {}
+      vi.spyOn(api, 'queuePrompt').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveQueue = resolve
+          })
+      )
+
+      const submission = app.queuePrompt(0)
+      await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
+      const shownGraph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', shownGraph)
+      resolveQueue({ prompt_id: 'job-late', node_errors: nodeErrors })
+      await submission
+
+      const executionErrorStore = useExecutionErrorStore()
+      expect({
+        queued: executionErrorStore.nodeErrorsFor(queuedRootGraphId),
+        shown: executionErrorStore.nodeErrorsFor(toRootGraphId(shownGraph.id))
+      }).toEqual({ queued: nodeErrors, shown: null })
+    })
+
+    it('drops a late response for a queueing graph that was cleared and keeps the overlay of the graph shown', async () => {
+      prepareEmptyPromptQueue()
+      const queueingGraph = app.rootGraph
+      useWorkflowStore().activeWorkflow?.releaseGraph()
+      Reflect.set(app, 'rootGraphInternal', queueingGraph)
+      const clearedRootGraphId = rootGraphIdOf(app)
+      let resolveQueue: (value: {
+        prompt_id: string
+        node_errors: Record<string, NodeError>
+      }) => void = () => {}
+      vi.spyOn(api, 'queuePrompt').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveQueue = resolve
+          })
+      )
+
+      const submission = app.queuePrompt(0)
+      await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
+      app.clean()
+      const executionErrorStore = useExecutionErrorStore()
+      executionErrorStore.showErrorOverlay(rootGraphIdOf(app))
+      resolveQueue({
+        prompt_id: 'job-stale',
+        node_errors: {
+          '1': nodeError([validationError('required_input_missing', 'clip')])
+        }
+      })
+      await submission
+
+      expect({
+        clearedErrors: executionErrorStore.nodeErrorsFor(clearedRootGraphId),
+        overlayOnShown: executionErrorStore.isErrorOverlayOpenFor(
+          rootGraphIdOf(app)
+        )
+      }).toEqual({ clearedErrors: null, overlayOnShown: true })
     })
 
     it('tracks prompt construction failures at the submission stage', async () => {
@@ -6410,6 +6523,7 @@ describe('ComfyApp', () => {
       async ({ metadata }) => {
         const graph = new LGraph()
         Reflect.set(app, 'rootGraphInternal', graph)
+        showGraphOnCanvas(graph)
         const nodeType = 'test/ReplacementText'
         class ReplacementText extends LGraphNode {
           constructor() {
@@ -7452,6 +7566,46 @@ describe('ComfyApp', () => {
     })
   })
 
+  describe('last run errors', () => {
+    it('reads the root graph the canvas shows, from inside its subgraph', () => {
+      const subgraph = createTestSubgraph()
+      const shownRootGraphId = toRootGraphId(subgraph.rootGraph.id)
+      const otherRootGraph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', otherRootGraph)
+      const shownErrors = {
+        '1': nodeError([validationError('required_input_missing', 'clip')])
+      }
+      const executionErrorStore = useExecutionErrorStore()
+      executionErrorStore.recordNodeErrors(shownRootGraphId, shownErrors)
+      executionErrorStore.recordExecutionError(shownRootGraphId, {
+        prompt_id: 'shown-job',
+        timestamp: 0,
+        node_id: '1',
+        node_type: 'Test',
+        executed: [],
+        exception_message: 'fail',
+        exception_type: 'RuntimeError',
+        traceback: []
+      })
+      executionErrorStore.recordNodeErrors(toRootGraphId(otherRootGraph.id), {
+        '2': nodeError([validationError('required_input_missing', 'vae')])
+      })
+      useCanvasStore().currentGraph = subgraph
+
+      expect({
+        appNodeErrors: app.lastNodeErrors,
+        appExecutionJob: app.lastExecutionError?.prompt_id,
+        workspaceNodeErrors: useWorkspaceStore().lastNodeErrors,
+        workspaceExecutionJob: useWorkspaceStore().lastExecutionError?.prompt_id
+      }).toEqual({
+        appNodeErrors: shownErrors,
+        appExecutionJob: 'shown-job',
+        workspaceNodeErrors: shownErrors,
+        workspaceExecutionJob: 'shown-job'
+      })
+    })
+  })
+
   describe('clean', () => {
     it('clears missing node packs when the graph is discarded', () => {
       const graph = new LGraph()
@@ -7483,7 +7637,7 @@ describe('ComfyApp', () => {
       ).toBeNull()
     })
 
-    it('aborts pending resource verification before an owned root graph changes id', () => {
+    it('aborts pending resource verification when it clears an owned root graph', () => {
       const graph = new LGraph()
       const owner = new ComfyWorkflow({
         path: 'workflows/cleared.json',
@@ -7495,13 +7649,9 @@ describe('ComfyApp', () => {
       Reflect.set(app, 'rootGraphInternal', graph)
       const clearedRootGraphId = toRootGraphId(graph.id)
       const models =
-        useMissingModelStore().createVerificationAbortController(
-          clearedRootGraphId
-        )
+        useMissingModelStore().restartVerification(clearedRootGraphId)
       const media =
-        useMissingMediaStore().createVerificationAbortController(
-          clearedRootGraphId
-        )
+        useMissingMediaStore().restartVerification(clearedRootGraphId)
 
       app.clean()
 
@@ -7509,6 +7659,79 @@ describe('ComfyApp', () => {
         true,
         true
       ])
+    })
+
+    it('keeps the run errors of an owned root graph it clears under its id', () => {
+      const graph = new LGraph()
+      const owner = new ComfyWorkflow({
+        path: 'workflows/cleared-owned.json',
+        modified: 0,
+        size: 0
+      })
+      owner.adoptGraph(graph)
+      useWorkflowStore().attachWorkflow(owner)
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const nodeErrors = {
+        '1': nodeError([validationError('required_input_missing', 'clip')])
+      }
+      const executionErrorStore = useExecutionErrorStore()
+      executionErrorStore.recordNodeErrors(toRootGraphId(graph.id), nodeErrors)
+
+      app.clean()
+
+      expect(
+        executionErrorStore.nodeErrorsFor(toRootGraphId(graph.id))
+      ).toEqual(nodeErrors)
+    })
+
+    it('keeps the id and run errors of a second live copy it reloads in place', async () => {
+      const serializedId = '6f1d3c2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d'
+      const data = { ...createWorkflowGraphData(), id: serializedId }
+      const configured: SerialisableGraph = {
+        id: serializedId,
+        revision: 0,
+        version: 1,
+        state: {
+          lastGroupId: 0,
+          lastNodeId: 0,
+          lastLinkId: 0,
+          lastRerouteId: 0
+        },
+        nodes: [],
+        links: []
+      }
+      const first = new LGraph()
+      first.configure(structuredClone(configured))
+      const second = new LGraph()
+      second.configure(structuredClone(configured))
+      const owner = new ComfyWorkflow({
+        path: 'workflows/second-copy.json',
+        modified: 0,
+        size: 0
+      })
+      owner.adoptGraph(second)
+      useWorkflowStore().attachWorkflow(owner)
+      Reflect.set(app, 'rootGraphInternal', second)
+      const secondRootGraphId = toRootGraphId(second.id)
+      const nodeErrors = {
+        '1': nodeError([validationError('required_input_missing', 'clip')])
+      }
+      const executionErrorStore = useExecutionErrorStore()
+      executionErrorStore.recordNodeErrors(secondRootGraphId, nodeErrors)
+
+      await app.loadGraphData(structuredClone(data), true, false, owner)
+
+      expect({
+        firstId: first.id,
+        secondId: second.id,
+        secondErrors: executionErrorStore.nodeErrorsFor(
+          toRootGraphId(second.id)
+        )
+      }).toEqual({
+        firstId: data.id,
+        secondId: secondRootGraphId,
+        secondErrors: nodeErrors
+      })
     })
 
     it('keeps flagging node errors on the root graph it clears for reuse', async () => {
@@ -8005,7 +8228,7 @@ describe('ComfyApp', () => {
           service.openWorkflow(retained)
       }
     ])(
-      'shows none of the previous tab warnings or run error overlay after $path',
+      'shows none of the previous tab warnings after $path',
       async ({ show }) => {
         const service = await useRealWorkflowService()
         const workflowStore = useWorkflowStore()
@@ -8034,7 +8257,6 @@ describe('ComfyApp', () => {
             isMissing: true
           }
         ])
-        useExecutionErrorStore().showErrorOverlay(shownBeforeId)
 
         await show({ app, service, retained })
 
@@ -8046,9 +8268,6 @@ describe('ComfyApp', () => {
         expect(
           missingModelStore.missingModelCandidatesFor(shownBeforeId)
         ).toHaveLength(1)
-        expect(
-          useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphIdOf(app))
-        ).toBe(false)
       }
     )
 

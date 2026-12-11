@@ -16,7 +16,7 @@ import {
 import * as missingModelScan from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
@@ -68,9 +68,11 @@ const hostDownloadModel =
 const ROOT_GRAPH_ID = toRootGraphId('4f7b1c9e-0a2d-4e6f-8b3c-7e9d1f2a5c8b')
 
 function seedMissingModel() {
-  useWorkflowStore().activeWorkflow = fromPartial({
-    graph: { id: ROOT_GRAPH_ID }
-  })
+  showGraphOnCanvas(
+    fromPartial<LGraph>({
+      rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID })
+    })
+  )
   useMissingModelStore().setMissingModels(ROOT_GRAPH_ID, [
     fromPartial<MissingModelCandidate>({
       name: model.name,
@@ -164,7 +166,8 @@ describe(useMissingModelDownloadStore, () => {
     emitHostProgress('completed')
     await nextTick()
 
-    missingModelStore.createVerificationAbortController(ROOT_GRAPH_ID).abort()
+    missingModelStore.restartVerification(ROOT_GRAPH_ID)
+    missingModelStore.clearMissingModels(ROOT_GRAPH_ID)
     missingModelStore.isRefreshingMissingModels = false
     await nextTick()
 
