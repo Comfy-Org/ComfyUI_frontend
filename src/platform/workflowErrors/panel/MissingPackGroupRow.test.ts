@@ -22,6 +22,10 @@ const mockShouldShowManagerButtons = ref(false)
 const mockMissingNodePacks = ref<components['schemas']['Node'][]>([])
 const mockIsLoading = ref(false)
 const mockIsPackInstalled = vi.fn(() => false)
+const mockGetReservedActionLabel = vi.fn<
+  (packId: string) => string | undefined
+>(() => undefined)
+const mockCancelReservation = vi.fn(async (_packId: string) => {})
 const manager: WorkflowErrorManager = {
   useMissingNodes: () => ({
     missingNodePacks: mockMissingNodePacks,
@@ -41,6 +45,9 @@ const manager: WorkflowErrorManager = {
     applyChanges: vi.fn()
   }),
   isPackInstalled: mockIsPackInstalled,
+  getReservedActionLabel: mockGetReservedActionLabel,
+  cancelReservation: mockCancelReservation,
+  hasReservedActions: () => false,
   openManager: vi.fn()
 }
 
@@ -50,7 +57,11 @@ const i18n = createI18n({
   escapeParameter: true,
   messages: {
     en: {
+      manager: {
+        reserved: { cancelFor: 'Cancel reservation for {name}: {action}' }
+      },
       g: {
+        cancel: 'Cancel',
         install: 'Install',
         loading: 'Loading',
         search: 'Search'
@@ -396,6 +407,27 @@ describe('MissingPackGroupRow', () => {
       const { user } = renderRow()
       await user.click(screen.getByRole('button', { name: 'Install' }))
       expect(mockInstallAllPacks).toHaveBeenCalledOnce()
+    })
+
+    it('offers Cancel in place of Install while the pack has a reservation', async () => {
+      mockShouldShowManagerButtons.value = true
+      mockMissingNodePacks.value = [{ id: 'my-pack', name: 'My Pack' }]
+      mockGetReservedActionLabel.mockImplementation((packId) =>
+        packId === 'my-pack' ? 'Install reserved' : undefined
+      )
+      const { user } = renderRow()
+
+      expect(screen.getByText('Install reserved')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Install' })
+      ).not.toBeInTheDocument()
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Cancel reservation for My Pack: Install reserved'
+        })
+      )
+      expect(mockCancelReservation).toHaveBeenCalledWith('my-pack')
+      expect(mockInstallAllPacks).not.toHaveBeenCalled()
     })
 
     it('shows loading spinner when registry is loading', () => {

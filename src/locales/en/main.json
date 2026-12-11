@@ -597,6 +597,24 @@
     "restartingBackend": "Restarting backend to apply changes...",
     "extensionsSuccessfullyInstalled": "Extension(s) successfully installed and are ready to use!",
     "installingDependencies": "Installing dependencies...",
+    "reserved": {
+      "install": "Install reserved",
+      "reinstall": "Reinstall reserved",
+      "uninstall": "Uninstall reserved",
+      "update": "Update reserved",
+      "fix": "Fix reserved",
+      "enable": "Enable reserved",
+      "disable": "Disable reserved",
+      "switchVersion": "Switch to {version} reserved",
+      "comfyuiUpdate": "ComfyUI update reserved",
+      "comfyuiSwitch": "Switch of ComfyUI to {version} reserved",
+      "packCount": "{count} node pack reserved | {count} node packs reserved",
+      "cancelFor": "Cancel reservation for {name}: {action}",
+      "cancelForCount": "Cancel the reservation of {count} node pack | Cancel the reservations of {count} node packs",
+      "forRestart": "Reserved for restart",
+      "restarted": "ComfyUI restarted",
+      "applyFailed": "Change to {id} failed at restart"
+    },
     "loadingVersions": "Loading versions...",
     "versionLoadFailed": "Versions could not be loaded. Close this picker and try again.",
     "noActiveVersions": "This pack has no Active releases.",
@@ -1257,6 +1275,8 @@
     "updateComfyUIStartedDetail": "ComfyUI update has been queued. Please wait...",
     "updateComfyUISuccess": "Update Complete",
     "updateComfyUISuccessDetail": "ComfyUI has been updated. Rebooting...",
+    "updateComfyUIReserved": "Update Reserved",
+    "updateComfyUIReservedDetail": "Restarting ComfyUI to apply the update...",
     "updateComfyUIFailed": "Failed to update ComfyUI. Please try again."
   },
   "releaseToast": {

@@ -40,9 +40,9 @@
           />
         </div>
         <PackInstallButton
-          v-if="isMissingTab && missingNodePacks.length > 0"
+          v-if="isMissingTab && unreservedMissingNodePacks.length > 0"
           :disabled="isMissingLoading || !!missingError"
-          :node-packs="missingNodePacks"
+          :node-packs="unreservedMissingNodePacks"
           size="lg"
           :label="$t('manager.installAllMissingNodes')"
         />
@@ -261,13 +261,17 @@ const {
   dismissRedDotNotification
 } = conflictAcknowledgment
 
-// Missing nodes composable
 const {
   missingNodePacks,
   unresolvedNodeNames,
   isLoading: isMissingLoading,
   error: missingError
 } = useMissingNodes()
+const unreservedMissingNodePacks = computed(() =>
+  missingNodePacks.value.filter(
+    (pack) => !comfyManagerStore.getReservedAction(pack.id)
+  )
+)
 
 // Update available nodes composable
 const {
@@ -693,6 +697,7 @@ whenever(selectedNodePack, async () => {
 let gridContainer: HTMLElement | null = null
 onMounted(() => {
   gridContainer = document.getElementById('results-grid')
+  void comfyManagerStore.refreshReservedActions()
 })
 watch([searchQuery, selectedNavId], () => {
   gridContainer ??= document.getElementById('results-grid')

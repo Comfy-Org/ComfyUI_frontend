@@ -25,6 +25,7 @@ const mockApplyChanges = vi.fn()
 const mockIsRestarting = ref(false)
 const mockShouldShowManagerButtons = ref(false)
 const mockIsPackInstalled = vi.fn(() => false)
+const mockHasReservedActions = vi.fn(() => false)
 const manager: WorkflowErrorManager = {
   useMissingNodes: () => ({
     missingCoreNodes: computed(() => mockMissingCoreNodes.value),
@@ -46,6 +47,9 @@ const manager: WorkflowErrorManager = {
     installAllPacks: vi.fn()
   }),
   isPackInstalled: mockIsPackInstalled,
+  getReservedActionLabel: () => undefined,
+  cancelReservation: vi.fn(),
+  hasReservedActions: mockHasReservedActions,
   openManager: vi.fn()
 }
 
@@ -198,6 +202,16 @@ describe('MissingNodeCard', () => {
       mockIsPackInstalled.mockReturnValue(true)
       renderCard()
       expect(screen.getByText('Apply Changes')).toBeInTheDocument()
+    })
+
+    it('shows Apply Changes while the server holds a reservation', () => {
+      mockShouldShowManagerButtons.value = true
+      mockIsPackInstalled.mockReturnValue(false)
+      mockHasReservedActions.mockReturnValue(true)
+      renderCard()
+      expect(
+        screen.getByRole('button', { name: /apply changes/i })
+      ).toBeInTheDocument()
     })
 
     it('displays spinner during restart', () => {

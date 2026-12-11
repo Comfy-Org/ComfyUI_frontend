@@ -72,10 +72,9 @@
     </div>
   </div>
 
-  <!-- Apply Changes: shown when manager enabled and at least one pack install succeeded -->
   <div v-if="shouldShowManagerButtons" class="px-4">
     <Button
-      v-if="hasInstalledPacksPendingRestart"
+      v-if="hasInstalledPacksPendingRestart || manager.hasReservedActions()"
       variant="secondary"
       size="sm"
       :disabled="isRestarting"

@@ -1,9 +1,10 @@
-import { useEventListener, whenever } from '@vueuse/core'
+import { useDocumentVisibility, useEventListener, whenever } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { v4 as uuidv4 } from 'uuid'
 import { computed, ref, watch } from 'vue'
 
 import { t } from '@/i18n'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCachedRequest } from '@/composables/useCachedRequest'
 import { useServerLogs } from '@/platform/customNodes/manager/services/useServerLogs'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -11,10 +12,18 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useComfyRegistryService } from '@/services/comfyRegistryService'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 import { normalizePackKeys } from '@/platform/customNodes/manager/utils/packUtils'
 import { useManagerQueue } from '@/platform/customNodes/manager/composables/useManagerQueue'
+import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
+import type {
+  ReservedAction,
+  ReservedActions,
+  ReservedActionsResponse
+} from '@/platform/customNodes/manager/services/comfyManagerService'
+import { COMFYUI_RESERVED_KEY } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import type {
   NodePackId,
   RegistryPack,
@@ -33,6 +42,22 @@ type ManagerTaskHistory = Record<
 >
 type ManagerTaskQueue = components['schemas']['TaskStateMessage']
 type UpdateAllPacksParams = components['schemas']['UpdateAllPacksParams']
+type ManagerTaskMessage = (
+  | components['schemas']['MessageTaskStarted']
+  | components['schemas']['MessageTaskDone']
+) & { state: { reserved_packs?: ReservedActions } }
+
+const reservedActionLabelKeys: Record<ReservedAction['kind'], string> = {
+  install: 'manager.reserved.install',
+  reinstall: 'manager.reserved.reinstall',
+  uninstall: 'manager.reserved.uninstall',
+  update: 'manager.reserved.update',
+  fix: 'manager.reserved.fix',
+  enable: 'manager.reserved.enable',
+  disable: 'manager.reserved.disable',
+  'update-comfyui': 'manager.reserved.comfyuiUpdate',
+  'switch-comfyui': 'manager.reserved.comfyuiSwitch'
+}
 
 function isTaskForRequest(taskId: string, requestId: string) {
   return taskId === requestId || taskId.startsWith(`${requestId}_`)
@@ -91,15 +116,117 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       updatingPacksIds.value.size > 0
   )
 
+  const { flags } = useFeatureFlags()
+  const supportsReservedActions = computed(
+    () => flags.supportsManagerReservedActions
+  )
+  const { isNewManagerUI } = useManagerState()
+  const canReadReservedActions = computed(
+    () => supportsReservedActions.value && isNewManagerUI.value
+  )
+  const featureFlagsArrivals = ref(0)
+  const reservedActions = ref<ReservedActions>({})
+  const hasReservedActions = computed(
+    () => Object.keys(reservedActions.value).length > 0
+  )
+  const reservedFailuresShownFor = useSafeLocalStorage(
+    'Comfy.Manager.ReservedActionFailuresShownFor',
+    ''
+  )
+
+  async function refreshReservedActions() {
+    if (!canReadReservedActions.value) return
+    const response = await managerService.getReservedActions()
+    if (response) receiveReservedActions(response)
+  }
+
+  function receiveReservedActions(response: ReservedActionsResponse) {
+    if (!canReadReservedActions.value) return
+    reservedActions.value = response.reserved
+    const appliedAt = response.last_applied_at
+    if (!appliedAt || appliedAt === reservedFailuresShownFor.value) return
+    reservedFailuresShownFor.value = appliedAt
+    for (const [id, result] of Object.entries(response.last_result)) {
+      if (result.status !== 'error') continue
+      const name = id === COMFYUI_RESERVED_KEY ? 'ComfyUI' : id
+      toast.error(t('manager.reserved.applyFailed', { id: name }), {
+        description: result.msg
+      })
+    }
+  }
+
+  useEventListener(api, 'feature_flags', () => {
+    featureFlagsArrivals.value++
+  })
+  watch(
+    [canReadReservedActions, featureFlagsArrivals],
+    ([canRead]) => {
+      if (canRead) void refreshReservedActions()
+      else reservedActions.value = {}
+    },
+    { immediate: true }
+  )
+  watch(useDocumentVisibility(), (visibility) => {
+    if (visibility === 'visible') void refreshReservedActions()
+  })
+
+  function getReservedKey(packId: NodePackId | undefined) {
+    if (!packId) return
+    return [packId, packId.toLowerCase()].find((key) =>
+      Object.hasOwn(reservedActions.value, key)
+    )
+  }
+
+  function getReservedAction(
+    packId: NodePackId | undefined
+  ): ReservedAction | undefined {
+    const key = getReservedKey(packId)
+    return key === undefined ? undefined : reservedActions.value[key]
+  }
+
+  function getReservedActionLabel(packId: NodePackId | undefined) {
+    const action = getReservedAction(packId)
+    if (!action) return
+    if (
+      (action.kind === 'install' || action.kind === 'enable') &&
+      action.version &&
+      action.version !== 'unknown' &&
+      isEnabledPackId(packId)
+    )
+      return t('manager.reserved.switchVersion', { version: action.version })
+    return t(reservedActionLabelKeys[action.kind], { version: action.version })
+  }
+
+  async function cancelReservation(packId: NodePackId) {
+    const response = await managerService.cancelReservation(
+      getReservedKey(packId) ?? packId
+    )
+    if (response) {
+      reservedActions.value = response.reserved
+      return
+    }
+    const message = managerService.error.value ?? t('g.unknownError')
+    await refreshReservedActions()
+    if (getReservedAction(packId)) {
+      toast.error(t('g.error'), { description: message })
+    }
+  }
+
   useEventListener(
     useApp().api,
     ['cm-task-started', 'cm-task-completed'],
-    (
-      event: CustomEvent<
-        | components['schemas']['MessageTaskStarted']
-        | components['schemas']['MessageTaskDone']
-      >
-    ) => {
+    (event: CustomEvent<ManagerTaskMessage>) => {
+      const reservedPacks = event.detail.state.reserved_packs
+      if (supportsReservedActions.value && reservedPacks) {
+        reservedActions.value = reservedPacks
+      }
+    }
+  )
+
+  useEventListener(
+    useApp().api,
+    ['cm-task-started', 'cm-task-completed'],
+    (event: CustomEvent<ManagerTaskMessage>) => {
       const { ui_id: taskId, state } = event.detail
       const observedIds = [
         ...state.running_queue.map((task) => task.ui_id),
@@ -310,7 +437,8 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
 
   const enqueueTaskWithLogs = async (
     task: (taskId: string) => Promise<string | null>,
-    taskName: string
+    taskName: string,
+    packId?: NodePackId
   ) => {
     const taskId = uuidv4()
     const { logs } = useServerLogs({
@@ -319,7 +447,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     })
 
     pendingRequests.value.set(taskId, 'submitting')
-    taskLogs.value.push({ taskName, taskId, logs: logs.value })
+    taskLogs.value.push({ taskName, taskId, logs: logs.value, packId })
     partitionTaskLogs()
 
     const result = await task(taskId)
@@ -374,7 +502,11 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
         taskIdToPackId.value.set(taskId, params.id)
         return managerService.installPack(params, taskId, signal)
       }
-      await enqueueTaskWithLogs(task, `${actionDescription} ${params.id}`)
+      await enqueueTaskWithLogs(
+        task,
+        `${actionDescription} ${params.id}`,
+        params.id
+      )
     },
     { maxSize: 1 }
   )
@@ -422,7 +554,9 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
   ) {
     const packsToUpdate = packs.filter(
       (pack): pack is RegistryPack & { id: NodePackId } =>
-        isEnabledPackId(pack.id) && !isInstallingPackId(pack.id)
+        isEnabledPackId(pack.id) &&
+        !isInstallingPackId(pack.id) &&
+        !getReservedAction(pack.id)
     )
     if (!packsToUpdate.length) return
     for (const pack of packsToUpdate) {
@@ -466,7 +600,8 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     }
     await enqueueTaskWithLogs(
       task,
-      t('manager.uninstalling', { id: params.id })
+      t('manager.uninstalling', { id: params.id }),
+      params.id
     )
   }
 
@@ -479,7 +614,11 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       }
       const task = (taskId: string) =>
         managerService.updatePack(updateParams, taskId, signal)
-      await enqueueTaskWithLogs(task, t('g.updating', { id: params.id }))
+      await enqueueTaskWithLogs(
+        task,
+        t('g.updating', { id: params.id }),
+        params.id
+      )
     },
     { maxSize: 1 }
   )
@@ -500,7 +639,11 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     }
     const task = (taskId: string) =>
       managerService.disablePack(disableParams, taskId, signal)
-    await enqueueTaskWithLogs(task, t('g.disabling', { id: params.id }))
+    await enqueueTaskWithLogs(
+      task,
+      t('g.disabling', { id: params.id }),
+      params.id
+    )
   }
 
   const enablePack = async (params: ManagerPackInfo, signal?: AbortSignal) => {
@@ -509,7 +652,11 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     }
     const task = (taskId: string) =>
       managerService.enablePack(enableParams, taskId, signal)
-    await enqueueTaskWithLogs(task, t('g.enabling', { id: params.id }))
+    await enqueueTaskWithLogs(
+      task,
+      t('g.enabling', { id: params.id }),
+      params.id
+    )
   }
 
   const getInstalledPackVersion = (packId: NodePackId) => {
@@ -565,6 +712,12 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     isPackInstalling: isInstallingPackId,
     getInstalledPackVersion,
     refreshInstalledList,
+    supportsReservedActions,
+    hasReservedActions,
+    refreshReservedActions,
+    getReservedAction,
+    getReservedActionLabel,
+    cancelReservation,
 
     // Task queue state and actions
     taskHistory,

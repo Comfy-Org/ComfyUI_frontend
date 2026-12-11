@@ -16,10 +16,12 @@ import en from '@/locales/en/main.json'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import * as registryService from '@/services/comfyRegistryService'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import type { components as RegistryComponents } from '@/types/comfyRegistryTypes'
 import PackUpdateButton from '@/platform/customNodes/manager/components/manager/button/PackUpdateButton.vue'
 import ManagerProgressToast from '@/platform/customNodes/manager/components/ManagerProgressToast.vue'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
+import type { ReservedActions } from '@/platform/customNodes/manager/services/comfyManagerService'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 
@@ -27,6 +29,11 @@ type InstalledPacksResponse =
   ManagerComponents['schemas']['InstalledPacksResponse']
 type ManagerPackInstalled = ManagerComponents['schemas']['ManagerPackInstalled']
 type TaskExecutionStatus = ManagerComponents['schemas']['TaskExecutionStatus']
+type ReservedActionsResponse = NonNullable<
+  Awaited<
+    ReturnType<ReturnType<typeof useComfyManagerService>['getReservedActions']>
+  >
+>
 
 vi.mock(
   import('@/platform/customNodes/manager/services/comfyManagerService'),
@@ -116,7 +123,13 @@ describe('useComfyManagerStore', () => {
       updateAllPacks: vi.fn().mockResolvedValue(''),
       updateComfyUI: vi.fn().mockResolvedValue(''),
       rebootComfyUI: vi.fn().mockResolvedValue(null),
-      isLegacyManagerUI: vi.fn().mockResolvedValue(false)
+      isLegacyManagerUI: vi.fn().mockResolvedValue(false),
+      getReservedActions: vi.fn().mockResolvedValue({
+        reserved: {},
+        last_result: {},
+        last_applied_at: null
+      }),
+      cancelReservation: vi.fn().mockResolvedValue({ reserved: {} })
     }
 
     vi.mocked(useComfyManagerService).mockReturnValue(mockManagerService)
@@ -1282,6 +1295,497 @@ describe('useComfyManagerStore', () => {
       expectState: 'disabled'
     }
   ]
+
+  describe('reserved actions', () => {
+    const failuresShownKey = 'Comfy.Manager.ReservedActionFailuresShownFor'
+
+    function startManager({ reservedActions }: { reservedActions: boolean }) {
+      useSystemStatsStore().$patch({
+        systemStats: { system: { argv: ['main.py', '--enable-manager'] } },
+        isInitialized: true
+      })
+      const previousFlags = api.serverFeatureFlags.value
+      api.serverFeatureFlags.value = {
+        extension: {
+          manager: { supports_reserved_actions: reservedActions }
+        }
+      }
+      onTestFinished(() => {
+        api.serverFeatureFlags.value = previousFlags
+        localStorage.removeItem(failuresShownKey)
+      })
+      return useComfyManagerStore()
+    }
+
+    function arriveFeatureFlags(manager: Record<string, boolean>) {
+      const data = { extension: { manager } }
+      api.serverFeatureFlags.value = data
+      api.dispatchCustomEvent('feature_flags', data)
+    }
+
+    function returnToTab() {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get')
+      visibility.mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      visibility.mockReturnValue('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+
+    function reservedResponse(
+      reserved: ReservedActions,
+      lastAppliedAt: string | null = null,
+      lastResult: ReservedActionsResponse['last_result'] = {}
+    ): ReservedActionsResponse {
+      return {
+        reserved,
+        last_result: lastResult,
+        last_applied_at: lastAppliedAt
+      }
+    }
+
+    function taskMessage(
+      reserved: ReservedActions
+    ): ManagerComponents['schemas']['MessageTaskDone'] & {
+      state: { reserved_packs: ReservedActions }
+    } {
+      return {
+        ui_id: 'task',
+        kind: 'install',
+        result: 'success',
+        timestamp: '2026-12-09T00:00:00Z',
+        state: {
+          installed_packs: {},
+          running_queue: [],
+          pending_queue: [],
+          history: {},
+          reserved_packs: reserved
+        }
+      }
+    }
+
+    it('renders the reservations the server reports, labelled per kind', async () => {
+      vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue({
+        'switch-pack': { cnr_id: 'switch-pack', ver: '1.0.0', enabled: true }
+      })
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({
+          'new-pack': { kind: 'install', version: '2.0.0' },
+          'switch-pack': { kind: 'install', version: '1.2.0' },
+          'old-pack': { kind: 'uninstall', version: null },
+          'off-pack': { kind: 'disable', version: null }
+        })
+      )
+      const store = startManager({ reservedActions: true })
+
+      await vi.waitFor(() => expect(store.hasReservedActions).toBe(true))
+      expect(store.getReservedActionLabel('new-pack')).toBe('Install reserved')
+      expect(store.getReservedActionLabel('switch-pack')).toBe(
+        'Switch to 1.2.0 reserved'
+      )
+      expect(store.getReservedActionLabel('old-pack')).toBe(
+        'Uninstall reserved'
+      )
+      expect(store.getReservedActionLabel('off-pack')).toBe('Disable reserved')
+      expect(store.getReservedAction('other-pack')).toBeUndefined()
+    })
+
+    it.for([
+      {
+        kind: 'install',
+        version: 'nightly',
+        enabled: true,
+        label: 'Switch to nightly reserved'
+      },
+      {
+        kind: 'install',
+        version: 'unknown',
+        enabled: true,
+        label: 'Install reserved'
+      },
+      {
+        kind: 'install',
+        version: '1.2.0',
+        enabled: false,
+        label: 'Install reserved'
+      },
+      {
+        kind: 'enable',
+        version: '0.9.0',
+        enabled: true,
+        label: 'Switch to 0.9.0 reserved'
+      },
+      {
+        kind: 'enable',
+        version: '1.0.0',
+        enabled: false,
+        label: 'Enable reserved'
+      }
+    ] as const)(
+      'words $kind of $version on a pack with enabled=$enabled as "$label"',
+      async ({ kind, version, enabled, label }) => {
+        vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue({
+          'some-pack': { cnr_id: 'some-pack', ver: '1.0.0', enabled }
+        })
+        vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+          reservedResponse({ 'some-pack': { kind, version } })
+        )
+        const store = startManager({ reservedActions: true })
+        await store.refreshInstalledList()
+
+        await vi.waitFor(() =>
+          expect(store.getReservedActionLabel('some-pack')).toBe(label)
+        )
+      }
+    )
+
+    it('finds a lower-case key for a mixed-case id and cancels with the key', async () => {
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({ 'mixed-pack': { kind: 'uninstall', version: null } })
+      )
+      const store = startManager({ reservedActions: true })
+
+      await vi.waitFor(() =>
+        expect(store.getReservedActionLabel('Mixed-Pack')).toBe(
+          'Uninstall reserved'
+        )
+      )
+      await store.cancelReservation('Mixed-Pack')
+      expect(mockManagerService.cancelReservation).toHaveBeenCalledWith(
+        'mixed-pack'
+      )
+    })
+
+    it('neither calls the reservation routes nor reads reserved_packs without the server flag', async () => {
+      const store = startManager({ reservedActions: false })
+      await nextTick()
+
+      api.dispatchCustomEvent(
+        'cm-task-completed',
+        taskMessage({ 'new-pack': { kind: 'install', version: '1.0.0' } })
+      )
+      arriveFeatureFlags({})
+      returnToTab()
+      await store.refreshReservedActions()
+      await nextTick()
+
+      expect(store.getReservedAction('new-pack')).toBeUndefined()
+      expect(store.hasReservedActions).toBe(false)
+      expect(mockManagerService.getReservedActions).not.toHaveBeenCalled()
+      expect(mockManagerService.cancelReservation).not.toHaveBeenCalled()
+    })
+
+    it('replaces the reservations with reserved_packs of every task event', async () => {
+      const store = startManager({ reservedActions: true })
+      await vi.waitFor(() =>
+        expect(mockManagerService.getReservedActions).toHaveBeenCalledOnce()
+      )
+
+      api.dispatchCustomEvent('cm-task-started', {
+        ...taskMessage({ 'new-pack': { kind: 'install', version: '1.0.0' } })
+      })
+      expect(store.getReservedActionLabel('new-pack')).toBe('Install reserved')
+
+      api.dispatchCustomEvent('cm-task-completed', taskMessage({}))
+      expect(store.hasReservedActions).toBe(false)
+    })
+
+    it.for([
+      {
+        name: 'the flags a reconnect brings',
+        refetch: () => arriveFeatureFlags({ supports_reserved_actions: true })
+      },
+      { name: 'a return to the tab', refetch: returnToTab }
+    ])('refetches the reservations on $name', async ({ refetch }) => {
+      const store = startManager({ reservedActions: true })
+      await vi.waitFor(() =>
+        expect(mockManagerService.getReservedActions).toHaveBeenCalledOnce()
+      )
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({ 'new-pack': { kind: 'update', version: null } })
+      )
+
+      refetch()
+
+      await vi.waitFor(() =>
+        expect(store.getReservedActionLabel('new-pack')).toBe('Update reserved')
+      )
+      expect(mockManagerService.getReservedActions).toHaveBeenCalledTimes(2)
+    })
+
+    it('starts reading reservations when the flag arrives', async () => {
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({ 'new-pack': { kind: 'install', version: null } })
+      )
+      const store = startManager({ reservedActions: false })
+      await nextTick()
+      expect(mockManagerService.getReservedActions).not.toHaveBeenCalled()
+
+      arriveFeatureFlags({ supports_reserved_actions: true })
+
+      await vi.waitFor(() =>
+        expect(store.getReservedActionLabel('new-pack')).toBe(
+          'Install reserved'
+        )
+      )
+      expect(mockManagerService.getReservedActions).toHaveBeenCalledOnce()
+    })
+
+    it('ignores reservations that arrive after the flag went away', async () => {
+      let answer: (response: ReservedActionsResponse) => void = () => {}
+      vi.mocked(mockManagerService.getReservedActions).mockImplementation(
+        () => new Promise((resolve) => (answer = resolve))
+      )
+      const store = startManager({ reservedActions: true })
+      await vi.waitFor(() =>
+        expect(mockManagerService.getReservedActions).toHaveBeenCalledOnce()
+      )
+
+      arriveFeatureFlags({})
+      await nextTick()
+      answer(
+        reservedResponse({ 'old-pack': { kind: 'uninstall', version: null } })
+      )
+      await nextTick()
+
+      expect(store.hasReservedActions).toBe(false)
+    })
+
+    it('drops the reservations and stops asking when a reconnect lands on a Manager without the flag', async () => {
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({ 'old-pack': { kind: 'uninstall', version: null } })
+      )
+      const store = startManager({ reservedActions: true })
+      await vi.waitFor(() => expect(store.hasReservedActions).toBe(true))
+
+      arriveFeatureFlags({})
+      await nextTick()
+      returnToTab()
+      await store.refreshReservedActions()
+      api.dispatchCustomEvent('cm-task-completed', {
+        ...taskMessage({ 'old-pack': { kind: 'uninstall', version: null } })
+      })
+
+      expect(store.hasReservedActions).toBe(false)
+      expect(store.getReservedActionLabel('old-pack')).toBeUndefined()
+      expect(mockManagerService.getReservedActions).toHaveBeenCalledOnce()
+    })
+
+    it.for<{
+      name: string
+      answer: { reserved: ReservedActions } | null
+      refetched: ReservedActions | null
+      expectedReserved: boolean
+      expectedToasts: unknown[]
+    }>([
+      {
+        name: 'takes the map from the answer',
+        answer: { reserved: {} },
+        refetched: null,
+        expectedReserved: false,
+        expectedToasts: []
+      },
+      {
+        name: 'refreshes quietly when the reservation is already gone',
+        answer: null,
+        refetched: {},
+        expectedReserved: false,
+        expectedToasts: []
+      },
+      {
+        name: 'reports a cancel the server refused',
+        answer: null,
+        refetched: { 'new-pack': { kind: 'install', version: '1.0.0' } },
+        expectedReserved: true,
+        expectedToasts: [
+          expect.objectContaining({ kind: 'error', description: 'Refused' })
+        ]
+      }
+    ])(
+      'cancel $name',
+      async ({ answer, refetched, expectedReserved, expectedToasts }) => {
+        vi.mocked(mockManagerService.getReservedActions).mockResolvedValueOnce(
+          reservedResponse({
+            'new-pack': { kind: 'install', version: '1.0.0' }
+          })
+        )
+        const store = startManager({ reservedActions: true })
+        await vi.waitFor(() => expect(store.hasReservedActions).toBe(true))
+        vi.mocked(mockManagerService.cancelReservation).mockImplementation(
+          async () => {
+            if (!answer) mockManagerService.error.value = 'Refused'
+            return answer
+          }
+        )
+        if (refetched) {
+          vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+            reservedResponse(refetched)
+          )
+        }
+
+        await store.cancelReservation('new-pack')
+
+        expect(mockManagerService.cancelReservation).toHaveBeenCalledWith(
+          'new-pack'
+        )
+        expect(mockManagerService.getReservedActions).toHaveBeenCalledTimes(
+          refetched ? 2 : 1
+        )
+        expect(store.hasReservedActions).toBe(expectedReserved)
+        expect(useToast().toasts).toEqual(expectedToasts)
+      }
+    )
+
+    it('shows each failure of an apply once, also after a reload', async () => {
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({}, '2026-12-09T01:00:00Z', {
+          'broken-pack': { kind: 'install', status: 'error', msg: 'No wheel' },
+          'fine-pack': { kind: 'update', status: 'success', msg: '' },
+          'same-pack': { kind: 'enable', status: 'skip', msg: 'Enabled' }
+        })
+      )
+      startManager({ reservedActions: true })
+      const failure = expect.objectContaining({
+        kind: 'error',
+        title: 'Change to broken-pack failed at restart',
+        description: 'No wheel'
+      })
+
+      await vi.waitFor(() => expect(useToast().toasts).toEqual([failure]))
+      arriveFeatureFlags({ supports_reserved_actions: true })
+      await vi.waitFor(() =>
+        expect(mockManagerService.getReservedActions).toHaveBeenCalledTimes(2)
+      )
+      await nextTick()
+      expect(useToast().toasts).toEqual([failure])
+      expect(localStorage.getItem(failuresShownKey)).toBe(
+        '2026-12-09T01:00:00Z'
+      )
+    })
+
+    it('names ComfyUI in the failure of its reserved update', async () => {
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({}, '2026-12-10T01:00:00Z', {
+          '/comfyui': {
+            kind: 'update-comfyui',
+            status: 'error',
+            msg: 'Not a git repository'
+          }
+        })
+      )
+      startManager({ reservedActions: true })
+
+      await vi.waitFor(() =>
+        expect(useToast().toasts).toEqual([
+          expect.objectContaining({
+            kind: 'error',
+            title: 'Change to ComfyUI failed at restart',
+            description: 'Not a git repository'
+          })
+        ])
+      )
+    })
+
+    it('does not repeat failures a previous page already showed', async () => {
+      localStorage.setItem(failuresShownKey, '2026-12-09T01:00:00Z')
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({}, '2026-12-09T01:00:00Z', {
+          'broken-pack': { kind: 'install', status: 'error', msg: 'No wheel' }
+        })
+      )
+      startManager({ reservedActions: true })
+
+      await vi.waitFor(() =>
+        expect(mockManagerService.getReservedActions).toHaveBeenCalledOnce()
+      )
+      await nextTick()
+      expect(useToast().toasts).toEqual([])
+    })
+
+    it('labels a finished task as reserved only while the server holds its pack', async () => {
+      const store = startManager({ reservedActions: true })
+      await vi.waitFor(() =>
+        expect(mockManagerService.getReservedActions).toHaveBeenCalledOnce()
+      )
+      render(ManagerProgressToast, {
+        global: {
+          plugins: [
+            createI18n({ legacy: false, locale: 'en', messages: { en } })
+          ]
+        }
+      })
+      await store.installPack.call({
+        id: 'new-pack',
+        mode: 'cache',
+        channel: 'default',
+        version: '1.0.0',
+        selected_version: '1.0.0'
+      })
+      const taskId = vi.mocked(mockManagerService.installPack).mock.calls[0][1]
+      assert.isDefined(taskId)
+      const finished = (reserved: ReservedActions) => {
+        const history: ManagerComponents['schemas']['TaskHistoryItem'] = {
+          ui_id: taskId,
+          client_id: 'test-client',
+          kind: 'install',
+          result: 'success',
+          timestamp: '2026-12-09T00:00:00Z',
+          status: { status_str: 'success', completed: true, messages: [] }
+        }
+        const message = taskMessage(reserved)
+        return {
+          ...message,
+          ...history,
+          state: { ...message.state, history: { [taskId]: history } }
+        }
+      }
+
+      api.dispatchCustomEvent(
+        'cm-task-completed',
+        finished({ 'new-pack': { kind: 'install', version: '1.0.0' } })
+      )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Expand' })
+      )
+      expect(
+        await screen.findByText(en.manager.reserved.forRestart)
+      ).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: 'Apply Changes' })
+      ).toBeVisible()
+
+      api.dispatchCustomEvent('cm-task-completed', finished({}))
+      expect(await screen.findByText(en.g.completedWithCheckmark)).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: 'Apply Changes' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('leaves reserved packs out of Update All', async () => {
+      vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue({
+        'pack-a': { cnr_id: 'pack-a', ver: '1.0.0', enabled: true }
+      })
+      vi.mocked(mockManagerService.getReservedActions).mockResolvedValue(
+        reservedResponse({ 'pack-a': { kind: 'uninstall', version: null } })
+      )
+      const store = startManager({ reservedActions: true })
+      await store.refreshInstalledList()
+      await vi.waitFor(() => expect(store.hasReservedActions).toBe(true))
+      const registry = registryService.useComfyRegistryService()
+      const getVersions = vi
+        .spyOn(registry, 'getPackVersions')
+        .mockResolvedValue([
+          { version: '1.1.0', status: 'NodeVersionStatusActive' }
+        ])
+      vi.spyOn(registryService, 'useComfyRegistryService').mockReturnValue(
+        registry
+      )
+
+      await store.updatePacks([{ id: 'pack-a' }])
+
+      expect(getVersions).not.toHaveBeenCalled()
+      expect(mockManagerService.installPack).not.toHaveBeenCalled()
+    })
+  })
 
   describe('isPackEnabled', () => {
     it.for(testCases)(

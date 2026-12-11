@@ -9,7 +9,12 @@
           {{ t('manager.actions') }}
         </template>
         <div class="flex flex-col gap-1 px-4">
-          <template v-if="canTryNightlyUpdate">
+          <PackReservedAction
+            v-if="managerStore.getReservedAction(nodePack.id)"
+            :node-packs="[nodePack]"
+            size="md"
+          />
+          <template v-else-if="canTryNightlyUpdate">
             <PackTryUpdateButton :node-pack="nodePack" size="md" />
             <PackUninstallButton :node-packs="[nodePack]" size="md" />
           </template>
@@ -110,6 +115,7 @@ import { useI18n } from 'vue-i18n'
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
 import type { components } from '@/types/comfyRegistryTypes'
+import PackReservedAction from '@/platform/customNodes/manager/components/manager/PackReservedAction.vue'
 import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import PackVersionBadge from '@/platform/customNodes/manager/components/manager/PackVersionBadge.vue'
 import PackEnableToggle from '@/platform/customNodes/manager/components/manager/button/PackEnableToggle.vue'
