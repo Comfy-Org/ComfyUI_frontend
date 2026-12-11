@@ -338,7 +338,11 @@ function installCloudAuthGuards(router: Router): void {
     const authStore = useAuthStore()
 
     if (!authStore.isInitialized) {
-      if (to.name === 'cloud-login' && to.query.switchAccount === 'true') return
+      const isInteractiveAccountRoute =
+        WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name)) &&
+        to.query.switchAccount === 'true'
+      if (isInteractiveAccountRoute || to.name === 'cloud-account-deleted')
+        return
 
       try {
         const { isInitialized } = storeToRefs(authStore)

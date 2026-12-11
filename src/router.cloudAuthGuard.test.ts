@@ -182,23 +182,44 @@ describe('cloud sign-in guard', () => {
     }
   )
 
-  it('keeps interactive Cloud sign-in reachable while auth initializes', async () => {
+  it.for(['cloud-login', 'cloud-signup', 'cloud-forgot-password'])(
+    'keeps %s reachable from timeout recovery while auth initializes',
+    async (name) => {
+      vi.useFakeTimers()
+      try {
+        useAuthStore().isInitialized = false
+        const router = await createAppRouter()
+        const navigation = router.push({
+          name,
+          query: {
+            switchAccount: 'true',
+            previousFullPath: workspaceDestination
+          }
+        })
+        await vi.advanceTimersByTimeAsync(17_000)
+        await navigation
+
+        expect(router.currentRoute.value.name).toBe(name)
+        expect(router.currentRoute.value.query.previousFullPath).toBe(
+          workspaceDestination
+        )
+        expect(cloudSignIn).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('shows the account-deletion confirmation while auth initializes', async () => {
     vi.useFakeTimers()
     try {
       useAuthStore().isInitialized = false
       const router = await createAppRouter()
-      const navigation = router.push({
-        name: 'cloud-login',
-        query: { switchAccount: 'true', previousFullPath: workspaceDestination }
-      })
+      const navigation = router.push('/cloud/account-deleted')
       await vi.advanceTimersByTimeAsync(17_000)
       await navigation
 
-      expect(router.currentRoute.value.name).toBe('cloud-login')
-      expect(router.currentRoute.value.query.previousFullPath).toBe(
-        workspaceDestination
-      )
-      expect(cloudSignIn).not.toHaveBeenCalled()
+      expect(router.currentRoute.value.name).toBe('cloud-account-deleted')
     } finally {
       vi.useRealTimers()
     }
