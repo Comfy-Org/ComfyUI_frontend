@@ -114,6 +114,7 @@ import {
   COMFY_CLOUD_ROW,
   useDeploymentLabels
 } from '@/platform/workspace/composables/useDeploymentLabels'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymentRows'
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { useDeploymentVersionWatch } from '@/platform/workspace/composables/useDeploymentVersionWatch'
@@ -345,9 +346,31 @@ async function confirmSwitchTo(
   return confirmUnsavedWorkBeforeSwitch(deployment, prompt)
 }
 
+function menuRepickSnapshot() {
+  return {
+    repick: store.needsPickAfterSwitch,
+    optionCount: store.deployments.length + (store.sharedCloudAllowed ? 1 : 0)
+  }
+}
+
+function recordMenuRepick(
+  { repick, optionCount }: ReturnType<typeof menuRepickSnapshot>,
+  confirmed: boolean
+) {
+  if (!repick) return
+  trackRunTargetRepicked({
+    source: 'menu',
+    optionCount,
+    outcome: confirmed ? 'picked' : 'not_now'
+  })
+}
+
 async function choose(deploymentId: string | null) {
   trackDeploymentSwitchClicked('run_on', deploymentId)
-  if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
+  const snapshot = menuRepickSnapshot()
+  const confirmed = await confirmSwitchTo(targetLabel(deploymentId))
+  recordMenuRepick(snapshot, confirmed)
+  if (!confirmed) return
   switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
   report(
     t('deploymentSwitcher.failedToSwitch'),
@@ -356,9 +379,13 @@ async function choose(deploymentId: string | null) {
 }
 
 async function follow(deploymentId: string) {
+  const snapshot = menuRepickSnapshot()
   const reloads = deploymentId !== pickedDeployment.value?.deployment_id
   if (reloads) trackDeploymentSwitchClicked('run_on', deploymentId)
-  if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
+  const confirmed =
+    !reloads || (await confirmSwitchTo(targetLabel(deploymentId)))
+  recordMenuRepick(snapshot, confirmed)
+  if (!confirmed) return
   switchingTo.value = deploymentId
   report(
     t('deploymentSwitcher.failedToSwitch'),

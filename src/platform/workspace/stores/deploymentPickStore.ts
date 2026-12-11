@@ -16,7 +16,11 @@ import {
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
+import {
+  trackProjectActionRefusedFromError,
+  trackRunTargetFallbackApplied,
+  trackRunTargetUnavailable
+} from '@/platform/workspace/projects/projectsTelemetry'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   hasDeploymentLink,
@@ -705,6 +709,23 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     needsPickAfterSwitch.value = true
   }
 
+  watch(noPickReason, (reason) => {
+    if (reason === 'pickGone') trackRunTargetUnavailable('pick_gone')
+    else if (reason === 'noTargets')
+      trackRunTargetUnavailable('nothing_allowed')
+  })
+
+  watch(
+    () =>
+      isDefaultProject.value &&
+      goneDeployment.value === 'pick' &&
+      sharedCloudAllowed.value &&
+      noPickReason.value === null,
+    (fellBack) => {
+      if (fellBack) trackRunTargetFallbackApplied()
+    }
+  )
+
   watch(
     () => projectsStore.revision,
     () => {
@@ -1212,6 +1233,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     isNonDefaultProject,
     sharedCloudAllowed,
     noPickReason,
+    needsPickAfterSwitch,
     awaitingProjectListing,
     bootDeployment,
     changeSinceBoot,
