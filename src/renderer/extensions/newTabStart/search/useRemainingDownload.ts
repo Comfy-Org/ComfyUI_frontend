@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
 import { offersTemplateAssetChoice } from '@/platform/workflow/templates/utils/templateAssetSetup'
 import { resolveTemplateModelMetadata } from '@/platform/workflow/templates/utils/templateModelMetadata'
@@ -132,7 +133,7 @@ async function remainingBytes(
   return total.isComplete ? total.bytes : null
 }
 
-/** Bytes a template still needs to download on local hosts, kept current with the model inventory once on screen. */
+/** Bytes a template still needs to download on local hosts, kept current with the model inventory and replacement setting once on screen. */
 export function useRemainingDownload(
   template: () => TemplateInfo,
   { onScreen = ref(true) }: { onScreen?: Readonly<Ref<boolean>> } = {}
@@ -141,8 +142,13 @@ export function useRemainingDownload(
   const bytes = ref<number>()
   let controller: AbortController | undefined
   watch(
-    [() => template().name, () => modelStore.models, onScreen],
-    async ([name, , visible], [previousName]) => {
+    [
+      () => template().name,
+      () => modelStore.models,
+      () => useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels'),
+      onScreen
+    ],
+    async ([name, , , visible], [previousName]) => {
       controller?.abort()
       if (name !== previousName) bytes.value = undefined
       if (
