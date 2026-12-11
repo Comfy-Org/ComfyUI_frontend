@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { createMemoryHistory, createRouter, useRouter } from 'vue-router'
 import {
@@ -39,6 +39,8 @@ vi.mock(
 const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   loadDeployment: vi.fn(async (): Promise<boolean> => false),
+  hasRetryableDeploymentLink: vi.fn(() => false),
+  cancelDeploymentRetry: vi.fn(),
   loadWorkspace: vi.fn(async (): Promise<boolean | undefined> => undefined),
   loadInvite: vi.fn(async () => undefined),
   loadCreateWorkspace: vi.fn(async () => undefined),
@@ -165,8 +167,11 @@ function expectPaymentLoadersCalledWith(workspaceLinkRefused: boolean) {
 describe('useUrlActionLoaders', () => {
   beforeEach(async () => {
     mockIsCloud.value = true
+    mocks.hasRetryableDeploymentLink.mockReturnValue(false)
     mocks.useDeployment.mockImplementation(() => ({
-      loadDeploymentFromUrl: mocks.loadDeployment
+      loadDeploymentFromUrl: mocks.loadDeployment,
+      hasRetryableDeploymentLink: mocks.hasRetryableDeploymentLink,
+      cancelDeploymentRetry: mocks.cancelDeploymentRetry
     }))
     mocks.useWorkspace.mockImplementation(() => ({
       loadWorkspaceFromUrl: mocks.loadWorkspace
@@ -197,6 +202,274 @@ describe('useUrlActionLoaders', () => {
     forgetPaymentLinkWorkspace()
     setActiveWorkspace('workspace-b')
   })
+
+  it('preserves the graph fragment when cleaning up the Workspace shell version', async () => {
+    await router.replace('/?workspace_shell_ui_version=0.1.24#subgraph')
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+
+    await runUrlActionLoaders()
+
+    expect(router.currentRoute.value.fullPath).toBe('/#subgraph')
+  })
+
+  it('runs workspace and deployment actions once when startup settles them early', async () => {
+    const { runEarlyUrlActionTargets, runUrlActionLoaders } =
+      useUrlActionLoaders()
+
+    await runEarlyUrlActionTargets()
+    expect(mocks.loadDeployment).toHaveBeenCalledOnce()
+    expect(mocks.loadWorkspace).toHaveBeenCalledOnce()
+    expect(mocks.loadInvite).not.toHaveBeenCalled()
+
+    await runUrlActionLoaders()
+    expect(mocks.loadDeployment).toHaveBeenCalledOnce()
+    expect(mocks.loadWorkspace).toHaveBeenCalledOnce()
+    expect(mocks.loadInvite).toHaveBeenCalledOnce()
+  })
+
+  it('keeps settings and checkout recovery when skipping an abandoned destination', async () => {
+    await router.replace('/?workspace=workspace-a&pricing=plan&settings=About')
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+    await router.replace('/?pricing=plan&settings=About')
+
+    await runUrlActionLoaders({ skipStartupTargets: true })
+
+    expect(mocks.loadDeployment).not.toHaveBeenCalled()
+    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+    expect(mocks.loadSettings).toHaveBeenCalledOnce()
+    expectPaymentLoadersCalledWith(true)
+    expect(
+      useSubscriptionDialog().resumePendingPricingFlow
+    ).toHaveBeenCalledOnce()
+  })
+
+  it('ends template ownership when Back reaches the same launch query in another entry', async () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?workspace=w-1&template=linked#newer')
+    const { isLinkedTemplateRouteCurrent } = useUrlActionLoaders()
+
+    window.history.replaceState({ position: 1 }, '')
+    await router.replace('/?workspace=w-1&template=linked#older')
+
+    expect(isLinkedTemplateRouteCurrent()).toBe(false)
+  })
+
+  it('cancels a pending workspace switch when Back leaves its startup entry', async () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?workspace=w-1')
+    let finishRefresh!: () => void
+    const refresh = new Promise<void>((resolve) => {
+      finishRefresh = resolve
+    })
+    const switchWorkspace = vi.fn()
+    mocks.loadWorkspace.mockImplementationOnce(
+      async (isCurrent?: () => boolean) => {
+        await router.replace('/')
+        await refresh
+        if (isCurrent?.() === false) return false
+        switchWorkspace()
+        return true
+      }
+    )
+    const { runEarlyUrlActionTargets } = useUrlActionLoaders()
+
+    const reloading = runEarlyUrlActionTargets()
+    await vi.waitFor(() => expect(mocks.loadWorkspace).toHaveBeenCalledOnce())
+    window.history.replaceState({ position: 1 }, '')
+    finishRefresh()
+
+    await expect(reloading).resolves.toBe(false)
+    expect(switchWorkspace).not.toHaveBeenCalled()
+  })
+
+  it('skips Settings on the entry reached while a startup pick is pending', async () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?deployment=standard')
+    let finishPick!: () => void
+    const pick = new Promise<void>((resolve) => {
+      finishPick = resolve
+    })
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      await pick
+      return false
+    })
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+
+    const loading = runUrlActionLoaders()
+    await vi.waitFor(() => expect(mocks.loadDeployment).toHaveBeenCalledOnce())
+    window.history.replaceState({ position: 1 }, '')
+    await router.replace('/?settings=About')
+    finishPick()
+    await loading
+
+    expect(mocks.loadSettings).not.toHaveBeenCalled()
+    expect(
+      useSubscriptionDialog().resumePendingPricingFlow
+    ).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
+  })
+
+  it('runs Settings once when Forward returns before a canceled invite settles', async () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?invite=original&settings=About')
+    let finishInvite!: () => void
+    const pendingInvite = new Promise<void>((resolve) => {
+      finishInvite = resolve
+    })
+    const mayPresent = vi.fn()
+    mocks.loadInvite.mockImplementationOnce(
+      async (isCurrent?: () => boolean) => {
+        await pendingInvite
+        mayPresent(isCurrent?.() !== false)
+      }
+    )
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+
+    const loading = runUrlActionLoaders()
+    await vi.waitFor(() => expect(mocks.loadInvite).toHaveBeenCalledOnce())
+    window.history.replaceState({ position: 1 }, '')
+    await router.replace('/?invite=restored')
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?invite=original&settings=About')
+    finishInvite()
+    await loading
+
+    expect(mayPresent).toHaveBeenCalledExactlyOnceWith(false)
+    expect(mocks.loadInvite).toHaveBeenCalledOnce()
+    expect(mocks.loadSettings).toHaveBeenCalledOnce()
+    expect(
+      useSubscriptionDialog().resumePendingPricingFlow
+    ).toHaveBeenCalledOnce()
+  })
+
+  it('lets a newer workflow link take priority over deferred target actions', async () => {
+    workflowLinkUrlLoader.hasLinkInFlight.mockReturnValue(true)
+    const { runEarlyUrlActionTargets } = useUrlActionLoaders()
+
+    await runEarlyUrlActionTargets()
+
+    expect(mocks.loadDeployment).not.toHaveBeenCalled()
+    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+  })
+
+  it('lets a newer workflow link supersede target actions that started with the confirmed catalog', async () => {
+    const canReload = vi.fn()
+    mocks.loadDeployment.mockImplementationOnce(
+      async (isCurrent?: () => boolean) => {
+        workflowLinkUrlLoader.hasLinkInFlight.mockReturnValue(true)
+        const shouldReload = isCurrent?.() !== false
+        canReload(shouldReload)
+        return shouldReload
+      }
+    )
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(canReload).toHaveBeenCalledExactlyOnceWith(false)
+    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+  })
+
+  it('leaves a replacement template destination intact during startup cleanup', async () => {
+    await router.replace({
+      query: { workspace: 'workspace-b', deployment: 'dep-1', template: 'old' }
+    })
+    const replacement = {
+      workspace: 'workspace-c',
+      deployment: 'dep-2',
+      template: 'new'
+    }
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      await router.replace({ query: replacement })
+      return false
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(router.currentRoute.value.query).toEqual(replacement)
+  })
+
+  it('keeps the deployment destination and linked folder through retry cleanup', async () => {
+    await router.replace({
+      query: {
+        workspace: 'workspace-b',
+        deployment: 'dep-1',
+        template: 'linked',
+        workflows: 'build',
+        assets: '1'
+      }
+    })
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
+      { workflows: 'build' },
+      ['workflows']
+    )
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      mocks.hasRetryableDeploymentLink.mockReturnValue(true)
+      return false
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({
+      workspace: 'workspace-b',
+      deployment: 'dep-1',
+      template: 'linked',
+      workflows: 'build'
+    })
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+    ).toBe('build')
+  })
+
+  it.for([null, 'workspace', 'deployment', 'template'] as const)(
+    'only clears the original template retry (changed parameter: %s)',
+    async (changedParam) => {
+      const query = {
+        workspace: 'workspace-b',
+        deployment: 'dep-1',
+        workflows: 'build',
+        template: 'linked',
+        source: 'custom',
+        mode: 'linear',
+        unrelated: 'keep'
+      }
+      await router.replace({ query })
+      capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, query, [
+        'workflows'
+      ])
+      const { clearLinkedTemplateRetry, isLinkedTemplateRouteCurrent } =
+        useUrlActionLoaders()
+      const currentQuery = changedParam
+        ? { ...query, [changedParam]: 'another' }
+        : query
+      await router.replace({ query: currentQuery, hash: '#subgraph' })
+
+      expect(isLinkedTemplateRouteCurrent()).toBe(!changedParam)
+      await clearLinkedTemplateRetry()
+
+      expect(mocks.cancelDeploymentRetry).toHaveBeenCalledOnce()
+
+      expect(router.currentRoute.value.query).toEqual(
+        changedParam ? currentQuery : { unrelated: 'keep' }
+      )
+      expect(router.currentRoute.value.hash).toBe('#subgraph')
+      expect(
+        getPreservedQueryParam(
+          PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
+          'workflows'
+        )
+      ).toBe(changedParam ? 'build' : undefined)
+    }
+  )
 
   // Most loaders fire their cleanup replace without waiting for it, so with two
   // deep links in one URL the later navigation cancels the earlier one and its
@@ -414,6 +687,90 @@ describe('useUrlActionLoaders', () => {
     }
   )
 
+  it('preserves the workflow URL and stash while a deployment can retry', async () => {
+    const query = {
+      workspace: 'workspace-b',
+      deployment: 'dep-1',
+      workflowId: 'workflow-id',
+      workflows: 'build'
+    }
+    await router.replace({ query })
+    capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID, query, [
+      'workflowId'
+    ])
+    capturePreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, query, [
+      'workflows'
+    ])
+    workflowLinkUrlLoader.isLinkSettled.mockReturnValue(true)
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      mocks.hasRetryableDeploymentLink.mockReturnValue(true)
+      return false
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(workflowLinkUrlLoader.openWorkflowLinkFromUrl).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual(query)
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBe('workflow-id')
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+    ).toBe('build')
+  })
+
+  it('leaves replacement billing links alone while a deployment lookup settles', async () => {
+    await router.replace({
+      query: { workspace: 'workspace-b', deployment: 'dep-1' }
+    })
+    const replacement = {
+      workspace: 'workspace-other',
+      deployment: 'dep-2',
+      topup: '1'
+    }
+    mocks.loadDeployment.mockImplementationOnce(
+      async (isCurrent?: () => boolean) => {
+        await router.replace({ query: replacement })
+        expect(isCurrent?.()).toBe(false)
+        return false
+      }
+    )
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(mocks.loadTopUp).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual(replacement)
+  })
+
+  it('preserves a replacement top-up while the deployment lookup is pending', async () => {
+    const destination = { workspace: 'workspace-a', deployment: 'dep-1' }
+    await router.replace({ query: { ...destination, pricing: '1' } })
+    const replacement = { ...destination, topup: '1' }
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      await router.replace({ query: replacement })
+      return false
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(mocks.loadTopUp).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual(replacement)
+  })
+
+  it('preserves a replacement invite while the original invite settles', async () => {
+    await router.replace({ query: { invite: 'original' } })
+    mocks.loadInvite.mockImplementationOnce(async () => {
+      await router.replace({ query: { invite: 'replacement' } })
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(router.currentRoute.value.query.invite).toBe('replacement')
+  })
+
   it('finishes the workflow-id link after navigation and clears the URL and stash', async () => {
     await router.replace({ query: { workflowId: 'workflow-id', keep: 'yes' } })
     workflowLinkUrlLoader.isLinkSettled.mockReturnValue(true)
@@ -617,7 +974,7 @@ describe('useUrlActionLoaders', () => {
     mocks.loadWorkspace.mockResolvedValueOnce(true)
 
     const { runUrlActionLoaders } = useUrlActionLoaders()
-    await runUrlActionLoaders()
+    await expect(runUrlActionLoaders()).resolves.toBe(true)
 
     expect(mocks.loadInvite).not.toHaveBeenCalled()
     expect(mocks.loadCreateWorkspace).not.toHaveBeenCalled()
@@ -811,6 +1168,31 @@ describe('useUrlActionLoaders', () => {
         expectPaymentLoadersCalledWith(refused)
       }
     )
+
+    it('does not use an abandoned workspace for pricing on the restored entry', async () => {
+      const previousState: unknown = window.history.state
+      onTestFinished(() => window.history.replaceState(previousState, ''))
+      window.history.replaceState({ position: 2 }, '')
+      await router.replace('/?workspace=workspace-a&pricing=1')
+      let finishTarget!: () => void
+      const target = new Promise<void>((resolve) => {
+        finishTarget = resolve
+      })
+      mocks.loadWorkspace.mockImplementationOnce(async () => {
+        await target
+        return false
+      })
+      const oldRun = useUrlActionLoaders().runUrlActionLoaders()
+      await vi.waitFor(() => expect(mocks.loadWorkspace).toHaveBeenCalledOnce())
+
+      window.history.replaceState({ position: 1 }, '')
+      await router.replace('/?pricing=1')
+      finishTarget()
+      await oldRun
+      await useUrlActionLoaders().runUrlActionLoaders()
+
+      expectPaymentLoadersCalledWith(false)
+    })
 
     it('forgets the remembered workspace once the payment links are handled', async () => {
       await router.replace({

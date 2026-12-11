@@ -1806,6 +1806,7 @@ export class ComfyApp implements IComfyApp {
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
         try {
+          options.beforeActivate?.()
           await useWorkflowService().afterLoadNewGraph(
             workflow,
             configuredGraphData,
@@ -1824,6 +1825,8 @@ export class ComfyApp implements IComfyApp {
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
         endGraphLoad(graph)
         activatedWorkflow = useWorkflowStore().activeWorkflow ?? undefined
+        if (activatedWorkflow?.graph === graph)
+          options.onActivated?.(activatedWorkflow)
 
         const activeMissingNodeTypes = missingNodeTypes.filter(
           (n) =>
