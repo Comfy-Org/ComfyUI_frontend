@@ -1,6 +1,4 @@
-import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { createToastId } from '@/types/toastId'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   convertRerouteNodes,
@@ -11,6 +9,7 @@ import type {
   RerouteNodeConversionPlan,
   RerouteNodeSkipReason
 } from '@/platform/graphRepair/rerouteNodeConversion'
+import { reportRepair } from '@/platform/graphRepair/repairReport'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 type UnchangedReason = RerouteNodeSkipReason | 'failed'
@@ -35,41 +34,12 @@ function convertPlanned(
   }
 }
 
-function unchangedSummary(skipped: UnchangedReason[]): string | undefined {
-  if (!skipped.length) return undefined
-  const counts = new Map<UnchangedReason, number>()
-  for (const reason of skipped)
-    counts.set(reason, (counts.get(reason) ?? 0) + 1)
-  const reasons = [...counts]
-    .map(
-      ([reason, count]) =>
-        `${t(`rerouteConversion.reasons.${reason}`)} (${count})`
-    )
-    .join(', ')
-  return t(
-    'rerouteConversion.leftUnchanged',
-    { count: skipped.length, reasons },
-    skipped.length
-  )
-}
-
-const conversionToast = createToastId()
-
 function reportConversion({ converted, unchanged }: ConversionOutcome) {
-  const toast = useToast()
-  const description = unchangedSummary(unchanged)
-  const options = {
-    id: conversionToast,
-    description,
-    duration: description ? 5000 : 3000
-  }
-  if (converted)
-    toast.success(
-      t('rerouteConversion.converted', { count: converted }, converted),
-      options
-    )
-  else if (description) toast.warning(t('rerouteConversion.title'), options)
-  else toast.dismiss(conversionToast)
+  reportRepair({
+    namespace: 'rerouteConversion',
+    changed: converted,
+    unchanged
+  })
 }
 
 function convertInOneUndoStep(graph: LGraph, plan: RerouteNodeConversionPlan) {

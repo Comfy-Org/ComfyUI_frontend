@@ -94,7 +94,7 @@ test.describe(
       await test.step('Convert every node from the canvas menu', async () => {
         await comfyPage.canvasOps.rightClick(960, 564)
         await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
-        await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
+        await comfyPage.contextMenu.clickMenuEntry(convertAll)
         await expect(
           comfyPage.toast.withText(
             'Converted 4 Concatenate Text nodes to Format Text'

@@ -1,6 +1,6 @@
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
@@ -219,21 +219,33 @@ function addAndConnect(
   return false
 }
 
+function setWidget(widget: IBaseWidget, value: TWidgetValue): boolean {
+  try {
+    widget.value = value
+    return true
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_setting_graph_rewrite_widget'
+    })
+    return false
+  }
+}
+
 function setWidgets(
   rewrite: GraphRewrite,
   created: ReadonlyMap<string, LGraphNode>
-) {
-  for (const spec of rewrite.add) {
-    const widgets = created.get(spec.key)?.widgets ?? []
-    for (const widget of widgets)
-      if (Object.hasOwn(spec.widgets, widget.name))
-        widget.value = spec.widgets[widget.name]
-  }
+): boolean {
+  return rewrite.add.every((spec) =>
+    (created.get(spec.key)?.widgets ?? [])
+      .filter((widget) => Object.hasOwn(spec.widgets, widget.name))
+      .every((widget) => setWidget(widget, spec.widgets[widget.name]))
+  )
 }
 
 /**
  * Applies a rewrite: adds its nodes, moves each kept link onto them, then removes the old nodes.
- * Returns false and leaves the graph unchanged when the rewrite no longer fits the graph or a new node cannot be added.
+ * Returns false and leaves the graph unchanged when the rewrite no longer fits the graph, or a new node cannot be added or given its widget values.
  */
 export function applyGraphRewrite(
   graph: LGraph,
@@ -245,9 +257,9 @@ export function applyGraphRewrite(
   const created = createNodes(rewrite)
   const placed = created && placeLinks(rewrite, created)
   if (!created || !placed) return false
+  if (!setWidgets(rewrite, created)) return false
 
   if (!addAndConnect(graph, created, placed)) return false
-  setWidgets(rewrite, created)
   notifyPlacedLinks(graph, placed)
   removeNodes(graph, rewrite.remove)
   graph.incrementVersion()
