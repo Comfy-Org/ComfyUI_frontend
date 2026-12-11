@@ -71,7 +71,7 @@
   },
   "packages/api-client/src/jobs/fetchJobs.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/settings-core/src/settingStore.ts": {
@@ -521,11 +521,6 @@
   },
   "src/platform/auth/composables/useAuthActions.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/platform/auth/composables/useAuthActions.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -1035,7 +1030,7 @@
   },
   "src/platform/workspace/stores/teamWorkspaceStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 16
+      "count": 15
     }
   },
   "src/renderer/core/canvas/canvasStore.ts": {

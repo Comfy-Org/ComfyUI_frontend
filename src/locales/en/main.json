@@ -164,6 +164,14 @@
     "resizeFromTopRight": "Resize from top-right corner",
     "resizeFromBottomLeft": "Resize from bottom-left corner",
     "resizeFromTopLeft": "Resize from top-left corner",
+    "resizeSelectionFromTop": "Resize selection from top",
+    "resizeSelectionFromRight": "Resize selection from right",
+    "resizeSelectionFromBottom": "Resize selection from bottom",
+    "resizeSelectionFromLeft": "Resize selection from left",
+    "resizeSelectionFromTopLeft": "Resize selection from top-left corner",
+    "resizeSelectionFromTopRight": "Resize selection from top-right corner",
+    "resizeSelectionFromBottomRight": "Resize selection from bottom-right corner",
+    "resizeSelectionFromBottomLeft": "Resize selection from bottom-left corner",
     "resizePreviewHeight": "Resize preview height",
     "resizeNumberedPreviewHeight": "Resize preview {index} height",
     "resizeWidgetHeight": "Resize {name} height",
@@ -1376,6 +1384,7 @@
         "audio": "Audio"
       },
       "installed": "Installed",
+      "willUse": "Will use {model}",
       "unavailable": "Unavailable",
       "unknown": "Unknown",
       "downloadModel": "Download model",
@@ -2835,6 +2844,7 @@
     "altDropHint": "Tip: hold Alt (Option on Mac) while dropping to add the file as a Load node instead of opening its workflow.",
     "missingMediaVerificationFailed": "Failed to verify missing media. Some inputs may not be shown in the Issues tab.",
     "missingModelVerificationFailed": "Failed to verify missing models. Some models may not be shown in the Issues tab.",
+    "missingModelsReplaced": "Replaced {count} missing model | Replaced {count} missing models",
     "interrupted": "Execution has been interrupted",
     "pendingTasksDeleted": "Pending tasks deleted",
     "nothingToGroup": "Nothing to group",
@@ -3213,6 +3223,8 @@
     "continueToCloud": "Continue to Comfy Cloud instead"
   },
   "workspaceSignIn": {
+    "desktopAccountDetail": "To switch accounts, sign in with the account you use in Desktop.",
+    "signInToAnotherAccount": "Sign in to another account",
     "chooseAccount": "Choose a Cloud account",
     "failedDetail": "Cloud couldn't confirm your Comfy Workspace account.",
     "reloadDetail": "Workspace sign-in took too long. Reload Cloud to choose an account safely.",
@@ -3749,6 +3761,12 @@
       "body": "Finish paying to start your plan.",
       "contactSupport": "Contact support",
       "finishPayment": "Finish payment",
+      "completeVerification": "Complete verification",
+      "cancelPayment": "Cancel payment",
+      "cancelingPayment": "Canceling payment…",
+      "waitingForCancellation": "Wait for this payment to finish canceling before trying again.",
+      "paymentDeclined": "Choose a different method to start your plan.",
+      "tryAnotherPaymentMethod": "Try another payment method",
       "unavailable": "We couldn't open the payment page. Try again, or contact support."
     },
     "everythingInPlus": "Everything in {plan}, plus:",
@@ -6735,6 +6753,8 @@
     "inviteDirectoryManagedDetail": "This workspace's members are managed through your organization's directory, so invite links can't be used to join it. Ask your organization's admin to add you.",
     "viewWorkspace": "View workspace",
     "switchFailed": "Failed to switch workspace. Please try again.",
+    "openCloudChoose": "Choose a workspace",
+    "openCloudUnavailable": "This account couldn't open the requested workspace.",
     "deepLinkStayed": "Couldn't open that workspace. You're still in {workspaceName}.",
     "deepLinkTopUpRefused": "This link is for a workspace you can't access, so the top-up was not opened.",
     "deepLinkPricingRefused": "This link is for a workspace you can't access, so the plans were not opened."
@@ -7353,6 +7373,7 @@
     "mention": "Mention a node",
     "chatOptions": "Chat options",
     "selectWorkflowForNodes": "Please select a workflow first",
+    "unknownNodeInstance": "Cannot identify this node instance. Re-enter its subgraph and select it again.",
     "switchWorkflowForNodes": "Switch to {workflowName} to add nodes.",
     "savingWorkflow": "Saving workflow",
     "unsavedWorkflow": "Unsaved",
@@ -7790,5 +7811,14 @@
       "findAndDownload": "Ask agent to find and download it",
       "findSimilar": "Ask agent to find a similar model"
     }
+  },
+  "signedOutPreview": {
+    "dialogTitle": "Sign up to continue",
+    "heading": "Run this workflow on Comfy Cloud",
+    "body": "Make a free account to run this workflow, upload your own files, download results and share. You come back to this same workflow after you sign up.",
+    "keepExploring": "Keep exploring",
+    "signUp": "Sign up",
+    "bannerText": "You're exploring Comfy Cloud without an account",
+    "bannerAction": "Sign in to run"
   }
 }

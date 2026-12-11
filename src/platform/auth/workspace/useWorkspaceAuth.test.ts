@@ -1,5 +1,7 @@
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { fetchHistory } from '@comfyorg/api-client/jobs/fetchJobs'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
@@ -121,6 +123,15 @@ const mockTokenResponse = {
   workspace: mockWorkspace,
   role: 'owner' as const,
   permissions: ['owner:*']
+}
+
+async function openJobsAuthBackoff() {
+  clearJobsAuthBackoff()
+  const jobsFetch = vi.fn(async () => new Response(null, { status: 401 }))
+  await fetchHistory(jobsFetch)
+  await fetchHistory(jobsFetch)
+  expect(jobsFetch).toHaveBeenCalledOnce()
+  return jobsFetch
 }
 
 function expectedExpiresAtMs(expiresAt: string): string {
@@ -340,6 +351,50 @@ describe('useWorkspaceAuthStore', () => {
       expect(isAuthenticated.value).toBe(true)
     })
 
+    it.for([
+      {
+        selection: 'requested workspace',
+        suppressSsoPrompt: false,
+        prompt: { organizationId: 'org-workspace' }
+      },
+      {
+        selection: 'fallback workspace',
+        suppressSsoPrompt: true,
+        prompt: undefined
+      }
+    ])(
+      'handles SSO for a $selection on the Cloud token rail',
+      async ({ suppressSsoPrompt, prompt }) => {
+        mockDistributionTypes.isCloud = true
+        Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+        vi.mocked(useAuthStore().getIdToken).mockResolvedValue('firebase-token')
+        respondToFetch(TOKEN_URL, () =>
+          Response.json(
+            {
+              code: 'sso_required',
+              message: 'use SSO',
+              organization_id: 'org-workspace'
+            },
+            { status: 403 }
+          )
+        )
+
+        await expect(
+          useWorkspaceAuthStore().switchWorkspace('workspace-123', {
+            suppressSsoPrompt
+          })
+        ).rejects.toMatchObject({
+          code: 'SSO_REQUIRED'
+        })
+        await vi.dynamicImportSettled()
+
+        const dialog = useDialogStore().dialogStack.find(
+          ({ key }) => key === SSO_REQUIRED_DIALOG_KEY
+        )
+        expect(dialog?.contentProps).toEqual(prompt)
+      }
+    )
+
     it('waits for the matching session cookie before exchanging a workspace token', async () => {
       let confirmSession: () => void = () => {}
       mockEnsureSessionCookie.mockReturnValue(
@@ -482,6 +537,23 @@ describe('useWorkspaceAuthStore', () => {
       expect(sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.OWNER_UID)).toBe(
         'user-a'
       )
+    })
+
+    it('lets the next /jobs poll reach the server after switching workspaces', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz'
+      )
+      vi.mocked(fetch).mockImplementation(async () =>
+        Response.json(mockTokenResponse)
+      )
+      const store = useWorkspaceAuthStore()
+      const jobsFetch = await openJobsAuthBackoff()
+
+      await store.switchWorkspace('workspace-123')
+      await nextTick()
+      await fetchHistory(jobsFetch)
+
+      expect(jobsFetch).toHaveBeenCalledTimes(2)
     })
 
     it('sets isLoading to true during operation', async () => {

@@ -24,6 +24,8 @@ export interface AgentPanelOpMinterInputs {
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
+  /** Whether an open workflow tab holds a live root graph or subgraph with this id. */
+  isOpenWorkflowGraph?(graphId: string): boolean
   /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
   tabPathForWorkflow?(workflowId: string): string | undefined
   showWaitingEdits?(tabPaths: readonly string[]): void
@@ -93,6 +95,12 @@ export function retainDocOpMinterForPage(
     },
     getGraph: () => owner.inputs.getGraph(),
     boundRootGraphId: () => owner.inputs.boundRootGraphId(),
+    isBackgroundWorkflowRoot: (graphId: string) => {
+      const visible = owner.inputs.getGraph()?.rootGraph
+      if (visible?.id === graphId || visible?.subgraphs.has(graphId))
+        return false
+      return owner.inputs.isOpenWorkflowGraph?.(graphId) ?? false
+    },
     docInputNames: (nodeId: NodeId) => session()?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
       session()?.docWidgetValue(nodeId, widgetName),

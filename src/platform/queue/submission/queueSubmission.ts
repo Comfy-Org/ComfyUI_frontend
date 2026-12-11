@@ -37,13 +37,16 @@ import { useFreeTierQuota } from '@/platform/billing/subscription/composables/us
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
+  forwardDesktopRunImageOutput,
   getDesktopRunImageOutputBridge,
-  isDesktopRunImageOutputHost
+  isDesktopRunImageOutputHost,
+  isLocalDesktopRunImageOutputEnabled
 } from '@/platform/telemetry/desktopRunImageOutput'
 import {
   canObserveVisibleRunImage,
   runImageOutput
 } from '@/platform/telemetry/runImageOutput'
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
@@ -270,10 +273,15 @@ function startRunImageOutput(
   workflow: ComfyWorkflow | undefined
 ): RunImageOutputAttempt | undefined {
   const telemetry = useTelemetry()
+  const desktopHost = isDesktopRunImageOutputHost()
+  const localDesktop = desktopHost && !isCloud
+  const emit = localDesktop
+    ? forwardDesktopRunImageOutput
+    : telemetry?.trackRunImageOutput.bind(telemetry)
   if (
-    !telemetry ||
+    !emit ||
     !canObserveVisibleRunImage() ||
-    (isDesktopRunImageOutputHost() && !getDesktopRunImageOutputBridge()) ||
+    (desktopHost && !getDesktopRunImageOutputBridge()) ||
     batchCount !== 1 ||
     options.intent?.trigger_source !== 'button' ||
     options.queueNodeIds?.length ||
@@ -284,11 +292,19 @@ function startRunImageOutput(
   )
     return
 
-  if (!useFeatureFlags().flags.workflowRunImageOutputEnabled) return
+  const enabled = localDesktop
+    ? isLocalDesktopRunImageOutputEnabled()
+    : useFeatureFlags().flags.workflowRunImageOutputEnabled
+  if (!enabled) return
 
+  const workspaceAttribution = localDesktop
+    ? undefined
+    : workspaceRunEntry.forRun(workflow?.instanceId, graph)
   return runImageOutput.start(
     isCloud ? 'cloud' : 'local',
-    (metadata) => telemetry.trackRunImageOutput(metadata),
+    workspaceAttribution
+      ? (metadata) => emit({ ...metadata, ...workspaceAttribution })
+      : emit,
     options.runImageClickedAt
   )
 }

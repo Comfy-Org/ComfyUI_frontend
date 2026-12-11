@@ -18,25 +18,29 @@ export function clearInteractiveSignIn(): void {
   safeSessionStorage.removeItem(STORAGE_KEY)
 }
 
+function readFreshMarker(): z.infer<typeof zMarker> | undefined {
+  try {
+    const raw = safeSessionStorage.getItem(STORAGE_KEY)
+    if (raw === null) return undefined
+    const marker = zMarker.safeParse(JSON.parse(raw))
+    if (!marker.success) return undefined
+    const age = Date.now() - marker.data.at
+    return age >= 0 && age <= MAX_AGE_MS ? marker.data : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function hasPendingInteractiveSignIn(): boolean {
+  return readFreshMarker() !== undefined
+}
+
 /** Checks a fresh marker for this Firebase user. Recovery can keep it until confirmation. */
 export function takeInteractiveSignIn(
   uid: string,
   { keepUntilConfirmed = false }: { keepUntilConfirmed?: boolean } = {}
 ): boolean {
-  let json: unknown
-  try {
-    const raw = safeSessionStorage.getItem(STORAGE_KEY)
-    if (!keepUntilConfirmed) clearInteractiveSignIn()
-    if (raw === null) return false
-    json = JSON.parse(raw)
-  } catch {
-    return false
-  }
-  const marker = zMarker.safeParse(json)
-  return (
-    marker.success &&
-    marker.data.uid === uid &&
-    Date.now() - marker.data.at >= 0 &&
-    Date.now() - marker.data.at <= MAX_AGE_MS
-  )
+  const marker = readFreshMarker()
+  if (!keepUntilConfirmed) clearInteractiveSignIn()
+  return marker?.uid === uid
 }

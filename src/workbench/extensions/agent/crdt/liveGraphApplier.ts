@@ -78,7 +78,11 @@ import type {
   ReadOnlyRect,
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { placementOffset } from './batchPlacement'
+import {
+  MAX_SEPARATED_BATCH,
+  placementOffset,
+  separateBatch
+} from './batchPlacement'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -1044,10 +1048,47 @@ function deferredRowCounts(
   )
 }
 
+function optionSelectorNames(node: LGraphNode): ReadonlySet<string> {
+  const { branches, selectors } = optionLayout(node)
+  return new Set([
+    ...selectors.map(({ name }) => name),
+    ...branches.flatMap(({ gates }) => gates.map(({ selector }) => selector))
+  ])
+}
+
+/**
+ * Widgets whose document value must wait until after `configure`. Positional
+ * restore runs over the constructor's layout, so a DynamicCombo selector that
+ * switches option mid-restore regrows its children and shifts every later
+ * value onto the wrong widget (FRONT-5195: `padding_type` shrank and
+ * `padding_style` received a sibling's `0`). Selectors keep their constructed
+ * value through `configure` and are applied by name afterwards, as dynamic
+ * group row counts already are, together with every option child under them.
+ */
+function deferredSelectors(
+  node: LGraphNode,
+  constructed: readonly IBaseWidget[],
+  widgets: DocNode['widgets']
+): ReadonlySet<string> {
+  if (widgets === undefined || Array.isArray(widgets)) return new Set()
+  const selectors = optionSelectorNames(node)
+  return new Set(
+    constructed
+      .filter(
+        ({ name, value }) =>
+          selectors.has(name) &&
+          Object.hasOwn(widgets, name) &&
+          !Object.is(widgets[name], value)
+      )
+      .map(({ name }) => name)
+  )
+}
+
 /**
  * Document entries for widgets that only exist after `configure`: aliases past
- * the constructed list, and names the constructor did not build but the node
- * now serializes. `constructed` is the serializable list from before
+ * the constructed list (every alias once a selector is deferred, since aliases
+ * are positions in the document's layout under the selected option), and names
+ * the constructor did not build but the node now serializes. `constructed` is the serializable list from before
  * `configure`; a name that still matches nothing is dropped without a report.
  */
 function mountedWidgetValues(
@@ -1055,21 +1096,25 @@ function mountedWidgetValues(
   widgets: DocNode['widgets'],
   constructed: readonly IBaseWidget[],
   constructedNames: ReadonlySet<string>,
-  deferred: ReadonlySet<string>
+  deferred: ReadonlySet<string>,
+  selectors: ReadonlySet<string> = new Set()
 ): Record<string, unknown> | undefined {
   if (widgets === undefined || Array.isArray(widgets)) return undefined
-  const promptOnlyControllers = (node.widgets ?? [])
-    .filter((widget) => isReplicatedValueWidget(widget))
-    .map(({ name }) => name)
+  const prefixOwners = [
+    ...(node.widgets ?? [])
+      .filter((widget) => isReplicatedValueWidget(widget))
+      .map(({ name }) => name),
+    ...selectors
+  ]
   const mounted = Object.entries(widgets).filter(([name]) => {
     const index = overflowWidgetIndex(name)
     return index === null
       ? !constructedNames.has(name) ||
           deferred.has(name) ||
-          promptOnlyControllers.some((controller) =>
-            name.startsWith(`${controller}.`)
-          )
-      : overflowWidget(node, name) === undefined || index >= constructed.length
+          prefixOwners.some((owner) => name.startsWith(`${owner}.`))
+      : selectors.size > 0 ||
+          overflowWidget(node, name) === undefined ||
+          index >= constructed.length
   })
   return mounted.length === 0 ? undefined : Object.fromEntries(mounted)
 }
@@ -1078,12 +1123,15 @@ function mountedWidgetValues(
  * The document stores an ordinary node's widget values by name; `configure`
  * restores them positionally over the node's serializable widgets, so project
  * the named map into that order, keeping the constructor default for any
- * widget the document does not mention.
+ * widget the document does not mention. With `aliasesAfterConfigure`,
+ * `_extra_i` aliases are left for after `configure`: they index the document's
+ * layout, which a deferred selector has not produced yet.
  */
 function positionalWidgetValues(
   node: LGraphNode,
   widgets: DocNode['widgets'],
-  deferred: ReadonlySet<string>
+  deferred: ReadonlySet<string>,
+  aliasesAfterConfigure = false
 ): WidgetValue[] | undefined {
   if (widgets === undefined) return undefined
   if (Array.isArray(widgets)) {
@@ -1096,7 +1144,9 @@ function positionalWidgetValues(
     const alias = `_extra_${index}`
     const name = Object.hasOwn(widgets, widget.name)
       ? widget.name
-      : overflowWidget(node, alias) === widget && Object.hasOwn(widgets, alias)
+      : !aliasesAfterConfigure &&
+          overflowWidget(node, alias) === widget &&
+          Object.hasOwn(widgets, alias)
         ? alias
         : widget.name
     const value = widgets[name]
@@ -1706,12 +1756,21 @@ export class LiveGraphApplier {
         )
         .map((widget) => widget.name)
     )
-    const deferred = deferredRowCounts(node, constructed, docNode.widgets)
+    const selectors = deferredSelectors(node, constructed, docNode.widgets)
+    const deferred = new Set([
+      ...deferredRowCounts(node, constructed, docNode.widgets),
+      ...selectors
+    ])
     configureRemoteNode(node, {
       ...info,
       widgets_values:
         docNode.widgetRecord === undefined
-          ? positionalWidgetValues(node, docNode.widgets, deferred)
+          ? positionalWidgetValues(
+              node,
+              docNode.widgets,
+              deferred,
+              selectors.size > 0
+            )
           : info.widgets_values
     })
     const mounted = mountedWidgetValues(
@@ -1719,13 +1778,16 @@ export class LiveGraphApplier {
       docNode.widgets,
       constructed,
       constructedNames,
-      deferred
+      deferred,
+      selectors
     )
-    if (mounted)
-      this.applyWidgets(node, mounted, mode, {
-        documentWidgets: docNode.widgets,
-        reportMissing: false
-      })
+    if (!mounted) return
+    const [width, height] = node.size
+    this.applyWidgets(node, mounted, mode, {
+      documentWidgets: docNode.widgets,
+      reportMissing: false
+    })
+    if (selectors.size > 0) node.setSize([width, height])
   }
 
   private applyFields(
@@ -2595,13 +2657,14 @@ export class LiveGraphApplier {
       createdNodes.length > 0 &&
       placedGroups.length === 0 &&
       hasLinkToExistingNode(graph, createdSet)
+    const existing = [
+      ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
+      ...graph.groups
+        .filter((group) => !placedGroups.includes(group))
+        .map(groupRect)
+    ]
     const offset = placementOffset({
-      existing: [
-        ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
-        ...graph.groups
-          .filter((group) => !placedGroups.includes(group))
-          .map(groupRect)
-      ],
+      existing,
       viewport: this.deps.viewportBounds?.() ?? null,
       incoming: [
         ...createdBounds.map(toPlacementRect),
@@ -2610,10 +2673,18 @@ export class LiveGraphApplier {
       moveCollisions,
       connectedBatch
     })
-    if (!offset) return
-    for (const item of incoming) {
-      item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+    if (offset) {
+      for (const item of incoming) {
+        item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+      }
     }
+    if (moveCollisions)
+      separateUnframedNodes({
+        createdNodes,
+        placedGroups,
+        obstacles: [...existing, ...placedGroups.map(groupRect)],
+        measure: measureNow
+      })
   }
 }
 
@@ -2660,6 +2731,34 @@ function pendingBounds(
   }
   node._collapsed_width = collapsedWidth
   return out
+}
+
+type SeparateUnframedNodesOptions = {
+  createdNodes: readonly LGraphNode[]
+  placedGroups: readonly LGraphGroup[]
+  obstacles: readonly PlacementRect[]
+  measure: (node: LGraphNode) => ReadOnlyRect
+}
+
+function separateUnframedNodes({
+  createdNodes,
+  placedGroups,
+  obstacles,
+  measure
+}: SeparateUnframedNodesOptions): void {
+  if (createdNodes.length > MAX_SEPARATED_BATCH) return
+  const framed = createdNodes.filter((node) =>
+    placedGroups.some((group) => framesAny(group, [measure(node)]))
+  )
+  const unframed = createdNodes.filter((node) => !framed.includes(node))
+  const separations = separateBatch(
+    [...obstacles, ...framed.map((node) => toPlacementRect(measure(node)))],
+    unframed.map((node) => toPlacementRect(measure(node)))
+  )
+  unframed.forEach((node, index) => {
+    const { dx, dy } = separations[index]
+    if (dx !== 0 || dy !== 0) node.pos = [node.pos[0] + dx, node.pos[1] + dy]
+  })
 }
 
 function framesAny(
