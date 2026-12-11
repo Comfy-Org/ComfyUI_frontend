@@ -856,7 +856,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       setProjectWorkflowMeta('wf-other-member', {
         id: 'remote-other',
         projectId: 'proj-studio',
-        createdBy: 'user-other',
+        delete_restorable: true,
         latestVersion: 1
       })
       const { canWriteWorkflow } = useProjectPermissions()
