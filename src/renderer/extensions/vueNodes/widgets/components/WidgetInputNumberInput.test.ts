@@ -467,6 +467,46 @@ describe('WidgetInputNumberInput Value Binding', () => {
   })
 })
 
+describe('WidgetInputNumberInput stepping and typing', () => {
+  const options = { min: 0, max: 10, step2: 0.1, round: 0.05, precision: 2 }
+
+  it.for([
+    { button: 'increment', expected: [[0.2]] },
+    { button: 'decrement', expected: [[0]] }
+  ])(
+    'snaps the $button step to the declared round',
+    async ({ button, expected }) => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent(
+        createNumberInputWidget(0.123456, 'float', options),
+        0.123456
+      )
+
+      await user.click(screen.getByTestId(button))
+
+      expect(emitted()['update:modelValue']).toEqual(expected)
+    }
+  )
+
+  it('commits and shows every digit of a typed value', async () => {
+    const user = userEvent.setup()
+    const { emitted, rerender } = renderComponent(
+      createNumberInputWidget(0, 'float', options),
+      0
+    )
+    await rerender({
+      'onUpdate:modelValue': (value: number) => rerender({ modelValue: value })
+    })
+    const input = screen.getByRole('spinbutton')
+
+    await user.clear(input)
+    await user.type(input, '0.987654321{Enter}')
+
+    expect(emitted()['update:modelValue']).toEqual([[0.987654321]])
+    expect(input).toHaveValue('0.987654321')
+  })
+})
+
 describe('WidgetInputNumberInput Grouping Behavior', () => {
   it('displays numbers without commas by default for int widgets', () => {
     const widget = createNumberInputWidget(1000, 'int')

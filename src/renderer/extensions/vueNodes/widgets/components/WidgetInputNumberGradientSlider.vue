@@ -11,7 +11,7 @@
       "
     >
       <GradientSlider
-        v-model="modelValue"
+        :model-value="modelValue"
         :stops="gradientStops"
         :min="options.min ?? 0"
         :max="options.max ?? 100"
@@ -19,6 +19,7 @@
         :disabled="options.disabled"
         :aria-label="widgetName(widgetId)"
         class="min-w-0 flex-1"
+        @update:model-value="slideTo"
       />
       <NumberField
         v-model="modelValue"
@@ -26,7 +27,9 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="numericFormatOptions(precision, { trimZeros })"
+        :format-options="
+          numericFormatOptions(precision, { trimZeros, value: modelValue })
+        "
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
       >
         <NumberFieldInput
@@ -54,7 +57,8 @@ import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   numericFormatOptions,
-  precisionOption
+  precisionOption,
+  snapSteppedValue
 } from '@/lib/litegraph/src/utils/numericWidget'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -83,6 +87,10 @@ const options = computed<
 
 const modelValue = defineModel<number>({ default: 0 })
 const inputId = useId()
+
+function slideTo(value: number) {
+  modelValue.value = snapSteppedValue(value, step.value, options.value)
+}
 
 const gradientStops = computed<ColorStop[]>(() => {
   const stops = options.value.gradient_stops

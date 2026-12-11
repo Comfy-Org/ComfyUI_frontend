@@ -1,5 +1,8 @@
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
-import { formatNumericWidgetValue } from '@/lib/litegraph/src/utils/numericWidget'
+import {
+  formatNumericWidgetValue,
+  snapSteppedValue
+} from '@/lib/litegraph/src/utils/numericWidget'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { evaluateInput, getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
@@ -28,11 +31,17 @@ export class NumberWidget
   }
 
   override incrementValue(options: WidgetEventOptions): void {
-    this.setValue(this.value + getWidgetStep(this.options), options)
+    this.stepBy(1, options)
   }
 
   override decrementValue(options: WidgetEventOptions): void {
-    this.setValue(this.value - getWidgetStep(this.options), options)
+    this.stepBy(-1, options)
+  }
+
+  private stepBy(steps: number, options: WidgetEventOptions) {
+    const step = getWidgetStep(this.options)
+    const stepped = this.value + steps * step
+    this.setValue(snapSteppedValue(stepped, step, this.options), options)
   }
 
   override setValue(value: number, options?: WidgetValueOptions) {
@@ -50,20 +59,13 @@ export class NumberWidget
     const x = e.canvasX - node.pos[0]
     const width = this.width || node.size[0]
 
-    // Determine if clicked on left/right arrows
     const delta = x < 40 ? -1 : x > width - 40 ? 1 : 0
 
     if (delta) {
-      // Handle left/right arrow clicks
-      this.setValue(this.value + delta * getWidgetStep(this.options), {
-        e,
-        node,
-        canvas
-      })
+      this.stepBy(delta, { e, node, canvas })
       return
     }
 
-    // Handle center click - show prompt
     canvas.prompt(
       'Value',
       this.value,
@@ -75,20 +77,12 @@ export class NumberWidget
     )
   }
 
-  /**
-   * Handles drag events for the number widget
-   * @param options The options for handling the drag event
-   */
   override onDrag({ e, node, canvas }: WidgetEventOptions) {
     const width = this.width || node.width
     const x = e.canvasX - node.pos[0]
     const delta = x < 40 ? -1 : x > width - 40 ? 1 : 0
 
     if (delta && x > -3 && x < width + 3) return
-    this.setValue(this.value + e.deltaX * getWidgetStep(this.options), {
-      e,
-      node,
-      canvas
-    })
+    this.stepBy(e.deltaX, { e, node, canvas })
   }
 }

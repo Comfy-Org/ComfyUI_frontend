@@ -24,7 +24,9 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="numericFormatOptions(precision, { trimZeros })"
+        :format-options="
+          numericFormatOptions(precision, { trimZeros, value: modelValue })
+        "
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
       >
         <NumberFieldInput
@@ -47,7 +49,8 @@ import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   numericFormatOptions,
-  precisionOption
+  precisionOption,
+  snapSteppedValue
 } from '@/lib/litegraph/src/utils/numericWidget'
 import {
   STANDARD_EXCLUDED_PROPS,
@@ -75,7 +78,8 @@ const modelValue = defineModel<number>({ default: 0 })
 const inputId = useId()
 
 const updateLocalValue = (newValue: number[] | undefined): void => {
-  if (newValue?.length) modelValue.value = newValue[0]
+  if (newValue?.length)
+    modelValue.value = snapSteppedValue(newValue[0], step.value, options.value)
 }
 
 const filteredProps = computed(() =>

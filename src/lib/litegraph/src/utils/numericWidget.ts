@@ -57,21 +57,51 @@ export function snapToRound(
   return Number((Math.round(value / round) * round).toFixed(precision))
 }
 
+/** Snaps a value reached by stepping `step` to `round`, else to the decimals of `precision` and `step`. */
+export function snapSteppedValue(
+  value: number,
+  step: number | undefined,
+  { round, precision }: { round?: unknown; precision?: unknown }
+): number {
+  if (!Number.isFinite(value)) return value
+  const stepPlaces = positive(step) === undefined ? 0 : decimalPlaces(step!)
+  const places = Math.max(precisionOption(precision) ?? 0, stepPlaces)
+  const grid = positive(round)
+  if (grid !== undefined)
+    return snapToRound(value, grid, Math.max(places, decimalPlaces(grid)))
+  if (precisionOption(precision) === undefined && stepPlaces === 0) return value
+  return Number(value.toFixed(places))
+}
+
+const SIGNIFICANT_DIGITS = 15
+
+/** Decimals that show `value` to 15 significant digits: every typed digit, but no float error. */
+function fractionDigitsOf(value: number): number {
+  const magnitude =
+    Number.isFinite(value) && value !== 0
+      ? Math.floor(Math.log10(Math.abs(value)))
+      : 0
+  return Math.min(Math.max(SIGNIFICANT_DIGITS - 1 - magnitude, 0), 100)
+}
+
 const numberFormats = new Map<string, Intl.NumberFormat>()
 
-/** Intl options for `precision` decimals without -0, padded with trailing zeros unless `trimZeros`. */
+/** Intl options without -0 that pad to `precision` unless `trimZeros`, and keep any further decimals `value` has. */
 export function numericFormatOptions(
   precision?: number,
-  { trimZeros = false } = {}
+  { trimZeros = false, value }: { trimZeros?: boolean; value?: number } = {}
 ): Intl.NumberFormatOptions {
   return {
     minimumFractionDigits: trimZeros ? undefined : precision,
-    maximumFractionDigits: precision,
+    maximumFractionDigits:
+      precision === undefined || value === undefined
+        ? precision
+        : Math.max(precision, fractionDigitsOf(value)),
     signDisplay: 'negative'
   }
 }
 
-/** Formats to `precision` decimals (at most 3 when unset), padding to an explicit `precision` unless `trimZeros`. */
+/** Formats with at least `precision` decimals (at most 3 when unset), padding unless `trimZeros`. */
 export function formatNumericWidgetValue(
   value: unknown,
   precision?: number,
@@ -79,12 +109,14 @@ export function formatNumericWidgetValue(
 ): string {
   const number = coerceNumericWidgetValue(value)
   if (!Number.isFinite(number)) return String(number)
-  const key = `${locale}|${precision}|${useGrouping}|${trimZeros}`
+  const options = numericFormatOptions(precision, { trimZeros, value: number })
+  const maximumFractionDigits = options.maximumFractionDigits ?? 3
+  const key = `${locale}|${precision}|${maximumFractionDigits}|${useGrouping}|${trimZeros}`
   let format = numberFormats.get(key)
   if (!format) {
     format = new Intl.NumberFormat(locale, {
-      ...numericFormatOptions(precision, { trimZeros }),
-      maximumFractionDigits: precision ?? 3,
+      ...options,
+      maximumFractionDigits,
       useGrouping
     })
     numberFormats.set(key, format)

@@ -6,7 +6,8 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
-  formatNumericWidgetValue
+  formatNumericWidgetValue,
+  snapSteppedValue
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
@@ -233,8 +234,12 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     const deltaValue = adjustment * step_with_shift_modifier
     const currentValue = coerceNumericWidgetValue(this.value)
     const newValue = clamp(
-      (Number.isNaN(currentValue) ? this.options.min : currentValue) +
-        deltaValue,
+      snapSteppedValue(
+        (Number.isNaN(currentValue) ? this.options.min : currentValue) +
+          deltaValue,
+        step,
+        this.options
+      ),
       this.options.min,
       this.options.max
     )

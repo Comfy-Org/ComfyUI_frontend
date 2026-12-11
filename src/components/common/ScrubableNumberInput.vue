@@ -25,7 +25,7 @@
           size="icon-sm"
           :disabled="!canDecrement"
           tabindex="-1"
-          @click="modelValue = clamp(modelValue - step)"
+          @click="stepTo(modelValue - step)"
         >
           <i class="icon-[lucide--minus]" data-part="widget-stepper-icon" />
         </Button>
@@ -70,7 +70,7 @@
           size="icon-sm"
           :disabled="!canIncrement"
           tabindex="-1"
-          @click="modelValue = clamp(modelValue + step)"
+          @click="stepTo(modelValue + step)"
         >
           <i class="icon-[lucide--plus]" data-part="widget-stepper-icon" />
         </Button>
@@ -104,7 +104,8 @@ const {
   disabled = false,
   hideButtons = false,
   displayValue,
-  parseValue
+  parseValue,
+  snapStep = (value: number) => value
 } = defineProps<{
   class?: HTMLAttributes['class']
   min?: number
@@ -114,6 +115,7 @@ const {
   hideButtons?: boolean
   displayValue?: string
   parseValue?: (raw: string) => number | undefined
+  snapStep?: (value: number) => number
   inputAttrs?: Record<string, unknown>
 }>()
 
@@ -130,6 +132,10 @@ const { focused } = useFocus(inputField)
 
 function clamp(value: number): number {
   return Math.min(max, Math.max(min, value))
+}
+
+function stepTo(value: number) {
+  modelValue.value = clamp(snapStep(value))
 }
 
 const canDecrement = computed(
@@ -182,14 +188,12 @@ useNumberScrub(scrubElement, {
   max: () => Math.min(max, Number.MAX_SAFE_INTEGER),
   step: () => step,
   disabled: () => disabled || focused.value,
-  onScrub: (value) => {
-    modelValue.value = value
-  },
+  onScrub: stepTo,
   onClick: startTextEdit
 })
 
 function updateValueBy(delta: number) {
-  modelValue.value = Math.min(max, Math.max(min, modelValue.value + delta))
+  stepTo(modelValue.value + delta)
   draft.value = undefined
 }
 </script>

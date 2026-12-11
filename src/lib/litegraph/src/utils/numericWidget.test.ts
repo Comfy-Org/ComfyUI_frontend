@@ -4,6 +4,7 @@ import {
   formatNumericWidgetValue,
   precisionFor,
   precisionOption,
+  snapSteppedValue,
   snapToRound,
   stepForPrecision
 } from '@/lib/litegraph/src/utils/numericWidget'
@@ -57,6 +58,52 @@ describe('snapToRound', () => {
   })
 })
 
+describe('snapSteppedValue', () => {
+  test.for<
+    [
+      string,
+      number,
+      number | undefined,
+      { round?: unknown; precision?: unknown },
+      number
+    ]
+  >([
+    [
+      'onto the round grid',
+      0.123456 + 0.1,
+      0.1,
+      { round: 0.05, precision: 2 },
+      0.2
+    ],
+    [
+      'onto a round finer than the step',
+      0.123456 + 0.1,
+      0.1,
+      { round: 0.00001, precision: 5 },
+      0.22346
+    ],
+    [
+      'to the precision without round',
+      0.123456 + 0.1,
+      0.1,
+      { precision: 1 },
+      0.2
+    ],
+    [
+      'keeping a step finer than precision',
+      5 + 0.01,
+      0.01,
+      { precision: 0 },
+      5.01
+    ],
+    ['a quarter step at one decimal', 0.25 + 0.25, 0.25, { precision: 1 }, 0.5],
+    ['away float error', 0.1 + 0.2, 0.1, { precision: 1 }, 0.3],
+    ['nothing without step or precision', 0.123456, undefined, {}, 0.123456]
+  ])('snaps %s', ([_label, value, step, options, expected]) => {
+    expect(snapSteppedValue(value, step, options)).toBe(expected)
+  })
+})
+
 describe('formatNumericWidgetValue', () => {
   test.for<[string, unknown]>([
     ['symbol', Symbol('legacy')],
@@ -71,10 +118,35 @@ describe('formatNumericWidgetValue', () => {
     ['whole number', 1, 1, 'en-US', false, '1.0', '1'],
     ['all decimals used', 0.25, 2, 'en-US', false, '0.25', '0.25'],
     ['one trailing zero', 0.5, 2, 'en-US', false, '0.50', '0.5'],
-    ['negative zero', -0.04, 1, 'en-US', false, '0.0', '0'],
+    ['negative zero', -0, 1, 'en-US', false, '0.0', '0'],
     ['float error', 0.1 + 0.2, 2, 'en-US', false, '0.30', '0.3'],
-    ['rounded at precision', 0.123456, 5, 'en-US', false, '0.12346', '0.12346'],
-    ['decimal half-up', 2.55, 1, 'en-US', false, '2.6', '2.6'],
+    [
+      'typed past precision',
+      0.123456,
+      2,
+      'en-US',
+      false,
+      '0.123456',
+      '0.123456'
+    ],
+    [
+      'tiny typed value',
+      0.0000001,
+      1,
+      'en-US',
+      false,
+      '0.0000001',
+      '0.0000001'
+    ],
+    [
+      'typed past precision with float error',
+      1.1 + 2.2,
+      1,
+      'en-US',
+      false,
+      '3.3',
+      '3.3'
+    ],
     ['integer precision', 7, 0, 'en-US', false, '7', '7'],
     [
       'unset precision',

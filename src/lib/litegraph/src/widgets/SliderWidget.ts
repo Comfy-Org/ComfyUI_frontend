@@ -3,9 +3,11 @@ import { clamp } from 'es-toolkit/compat'
 import type { ISliderWidget } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
-  formatNumericWidgetValue
+  formatNumericWidgetValue,
+  snapSteppedValue
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
@@ -93,8 +95,15 @@ export class SliderWidget
 
     // Calculate new value based on click position
     const slideFactor = clamp((x - 15) / (width - 30), 0, 1)
-    const newValue =
-      this.options.min + (this.options.max - this.options.min) * slideFactor
+    const newValue = clamp(
+      snapSteppedValue(
+        this.options.min + (this.options.max - this.options.min) * slideFactor,
+        getWidgetStep(this.options),
+        this.options
+      ),
+      this.options.min,
+      this.options.max
+    )
 
     if (newValue !== this.value) {
       this.setValue(newValue, options)
@@ -113,8 +122,15 @@ export class SliderWidget
 
     // Calculate new value based on drag position
     const slideFactor = clamp((x - 15) / (width - 30), 0, 1)
-    const newValue =
-      this.options.min + (this.options.max - this.options.min) * slideFactor
+    const newValue = clamp(
+      snapSteppedValue(
+        this.options.min + (this.options.max - this.options.min) * slideFactor,
+        getWidgetStep(this.options),
+        this.options
+      ),
+      this.options.min,
+      this.options.max
+    )
 
     if (newValue !== this.value) {
       this.setValue(newValue, options)

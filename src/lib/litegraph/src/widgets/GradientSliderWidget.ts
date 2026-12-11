@@ -3,9 +3,11 @@ import { clamp } from 'es-toolkit/compat'
 import type { IGradientSliderWidget } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
-  formatNumericWidgetValue
+  formatNumericWidgetValue,
+  snapSteppedValue
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
@@ -68,8 +70,15 @@ export class GradientSliderWidget
 
     const { margin } = BaseWidget
     const slideFactor = clamp((x - margin) / (width - margin * 2), 0, 1)
-    const newValue =
-      this.options.min + (this.options.max - this.options.min) * slideFactor
+    const newValue = clamp(
+      snapSteppedValue(
+        this.options.min + (this.options.max - this.options.min) * slideFactor,
+        getWidgetStep(this.options),
+        this.options
+      ),
+      this.options.min,
+      this.options.max
+    )
 
     if (newValue !== this.value) {
       this.setValue(newValue, options)
@@ -85,8 +94,15 @@ export class GradientSliderWidget
 
     const { margin } = BaseWidget
     const slideFactor = clamp((x - margin) / (width - margin * 2), 0, 1)
-    const newValue =
-      this.options.min + (this.options.max - this.options.min) * slideFactor
+    const newValue = clamp(
+      snapSteppedValue(
+        this.options.min + (this.options.max - this.options.min) * slideFactor,
+        getWidgetStep(this.options),
+        this.options
+      ),
+      this.options.min,
+      this.options.max
+    )
 
     if (newValue !== this.value) {
       this.setValue(newValue, options)

@@ -182,30 +182,23 @@ describe('Primitive numeric widget options', () => {
       const { node, widget } = createFloatNode('declaredRound')
 
       expect(widget.options.round).toBe(0.05)
-      onFloatValueChange.call(widget, 0.12)
-      expect(widget.value).toBe(0.1)
 
       node.properties.precision = 3
 
       expect(widget.options.round).toBe(0.001)
     })
 
-    it.for<[FloatType, number, number]>([
-      ['fineRound', 0.25, 0.25],
-      ['fineRound', 0.00125, 0.00125],
-      ['fineRound', 0.123456, 0.12346],
-      ['quarterRound', 0.75, 0.75],
-      ['quarterRound', 0.8, 0.75]
-    ])(
-      'rounds a %s input of %s to every decimal of the declared round',
-      ([type, value, expected]) => {
-        const { widget } = createFloatNode(type)
+    it.for<[FloatType, number]>([
+      ['declaredRound', 0.12],
+      ['fineRound', 0.123456],
+      ['quarterRound', 0.8]
+    ])('keeps a %s value of %s as typed', ([type, value]) => {
+      const { widget } = createFloatNode(type)
 
-        onFloatValueChange.call(widget, value)
+      widget.callback?.(value)
 
-        expect(widget.value).toBe(expected)
-      }
-    )
+      expect(widget.value).toBe(value)
+    })
 
     it('keeps stepping by the declared step when round is finer', () => {
       const { widget } = createFloatNode('fineRound')

@@ -1,8 +1,14 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 
+import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type {
+  INumericWidget,
+  TWidgetValue
+} from '@comfyorg/graph-model/widgets'
+
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
-import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
 
 function createWidget(): { node: LGraphNode; widget: NumberWidget } {
@@ -19,6 +25,30 @@ function createWidget(): { node: LGraphNode; widget: NumberWidget } {
   )
   node.addCustomWidget(widget)
   return { node, widget }
+}
+
+function createSteppedWidget(options: INumericWidget['options']) {
+  const node = new LGraphNode('TestNode')
+  node.size = [200, 100]
+  const widget = new NumberWidget(
+    { type: 'number', name: 'test', value: 0.123456, options, y: 0 },
+    node
+  )
+  node.addCustomWidget(widget)
+  const prompts: ((typed: string) => void)[] = []
+  const canvas: Pick<LGraphCanvas, 'prompt'> = {
+    prompt: (_title, _value, callback) => {
+      prompts.push(callback)
+      return document.createElement('div')
+    }
+  }
+  const click = (canvasX: number) =>
+    widget.onClick({
+      e: { canvasX } as CanvasPointerEvent,
+      node,
+      canvas: canvas as Partial<LGraphCanvas> as LGraphCanvas
+    })
+  return { widget, click, prompts }
 }
 
 function persistedNode(value: TWidgetValue): ISerialisedNode {
@@ -67,6 +97,34 @@ describe('NumberWidget', () => {
       widget.value = 1.5
 
       expect(widget._displayValue).toBe('1.5')
+    })
+  })
+
+  describe('stepping and typing', () => {
+    const options = { min: 0, max: 10, step2: 0.1, round: 0.05, precision: 2 }
+
+    it.for([
+      { name: 'right arrow', canvasX: 190, expected: 0.2 },
+      { name: 'left arrow', canvasX: 10, expected: 0 }
+    ])(
+      'snaps the $name step to the declared round',
+      ({ canvasX, expected }) => {
+        const { widget, click } = createSteppedWidget(options)
+
+        click(canvasX)
+
+        expect(widget.value).toBe(expected)
+      }
+    )
+
+    it('keeps every digit of a typed value', () => {
+      const { widget, click, prompts } = createSteppedWidget(options)
+
+      click(100)
+      prompts[0]('0.987654321')
+
+      expect(widget.value).toBe(0.987654321)
+      expect(widget._displayValue).toBe('0.987654321')
     })
   })
 })
