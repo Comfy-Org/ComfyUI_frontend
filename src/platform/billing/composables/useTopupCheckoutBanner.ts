@@ -9,6 +9,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import {
   selectTopupCheckoutBanner,
   topupCheckoutBannerKey
@@ -42,7 +43,8 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
     }
     reportError(error, {
       errorType: 'topup_checkout_read_failed',
-      surface: 'billing'
+      surface: 'billing',
+      ...transientReadReporting(error)
     })
   }
 
