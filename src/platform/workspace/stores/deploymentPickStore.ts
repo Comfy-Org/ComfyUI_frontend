@@ -1,5 +1,9 @@
 import type { ReleaseUnsupportedPack } from '@comfyorg/ingest-types'
-import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
+import { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
+import type {
+  DeploymentListingRechecks,
+  WorkspaceDeployment
+} from '@/platform/workspace/api/workspaceApi'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 
@@ -7,9 +11,11 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
+  DEPLOYMENT_LISTING_CACHE_MS,
   DEPLOYMENT_LISTING_RETRY_DELAYS_MS
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   hasDeploymentLink,
@@ -28,6 +34,17 @@ import {
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
+import type {
+  HeldStatuses,
+  LearnedStatus
+} from '@/platform/workspace/heldDeploymentStatus'
+import {
+  holdStatus as withHeldStatus,
+  isHeldAt,
+  releaseHeldStatuses,
+  withHeldStatuses,
+  withoutHold
+} from '@/platform/workspace/heldDeploymentStatus'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 type LinkPickOutcome =
@@ -55,9 +72,60 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     state.value = reduceDeploymentPick(state.value, event)
   }
 
+  const heldStatuses = shallowRef<HeldStatuses>(new Map())
   const deployments = computed(() =>
-    'deployments' in state.value ? state.value.deployments : []
+    'deployments' in state.value
+      ? withHeldStatuses(state.value.deployments, heldStatuses.value)
+      : []
   )
+
+  function holdStatus(deploymentId: string, learned: LearnedStatus) {
+    const now = Date.now()
+    const isNewHold = !isHeldAt(heldStatuses.value, deploymentId, now)
+    heldStatuses.value = withHeldStatus(
+      heldStatuses.value,
+      deploymentId,
+      learned,
+      now
+    )
+    if (!isNewHold) return
+    clearTimeout(holdTimers.get(deploymentId))
+    holdTimers.set(
+      deploymentId,
+      setTimeout(() => {
+        holdTimers.delete(deploymentId)
+        void load()
+      }, DEPLOYMENT_LISTING_CACHE_MS)
+    )
+  }
+
+  function holdStarted(deploymentId: string, answered: string) {
+    if (!heldStatuses.value.has(deploymentId)) return
+    const status = zWorkspaceDeployment.shape.status.safeParse(answered)
+    if (!status.success || status.data === 'ready') {
+      heldStatuses.value = withoutHold(heldStatuses.value, deploymentId)
+      clearHoldTimers(heldStatuses.value)
+      return
+    }
+    holdStatus(deploymentId, { status: status.data, canStart: false })
+  }
+
+  const holdTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+  function clearHoldTimers(keep: HeldStatuses) {
+    for (const [deploymentId, timer] of holdTimers) {
+      if (keep.has(deploymentId)) continue
+      clearTimeout(timer)
+      holdTimers.delete(deploymentId)
+    }
+  }
+
+  function openHolds(now: number): string[] {
+    return [...heldStatuses.value.keys()].filter((deploymentId) =>
+      isHeldAt(heldStatuses.value, deploymentId, now)
+    )
+  }
+
   const pickedDeploymentId = computed(() =>
     'pickedDeploymentId' in state.value ? state.value.pickedDeploymentId : null
   )
@@ -79,11 +147,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       ? state.value.goneDefaultDeploymentId
       : null
   )
-  /**
-   * Set once a listing says ingest found this browser's own pick gone and
-   * cleared it. Only that one listing says so, so the page keeps it until a
-   * later listing shows a deployment picked again.
-   */
   const sawPickGone = shallowRef(false)
   const goneDeployment = computed<'pick' | 'default' | null>(() => {
     if (sawPickGone.value) return 'pick'
@@ -113,7 +176,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const followsWorkspace = computed(() => pickSource.value !== 'browser')
   const canSetDefault = computed(() =>
     pendingServerFact(
-      'BE-20674',
+      'BE-28181',
       workspaceStore.activeWorkspace?.role === 'owner'
     )
   )
@@ -142,8 +205,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
    * show, read from the latest listing: `release` when its deployment now
    * runs another Release, `deployment` when it now runs on another
    * deployment or Comfy Cloud with other nodes (an owner changed the
-   * default it follows, or its pick is gone). Jobs already run on the new
-   * one; only a reload brings its nodes. Null when nothing changed.
+   * default it follows, or its pick is gone). Null when nothing changed.
    */
   const changeSinceBoot = computed(() => {
     const boot = bootDeployment.value
@@ -202,7 +264,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
    */
   let latestRequest = 0
   let lastApplied = 0
-  let reportedLoadFailure = false
+  const reportedLoadFailures = new Set<'sentry' | 'datadogOnly'>()
   let requestBeforeStart: ReadonlyMap<string, number> = new Map()
 
   function load(): Promise<void> {
@@ -237,31 +299,45 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     const id = workspaceStore.workspaceId
     if (!id) return
     const request = ++latestRequest
+    let requestedAt = Date.now()
     const event = await listingEvent(
       id,
-      [...requestBeforeStart.keys()],
+      {
+        startedDeploymentIds: [...requestBeforeStart.keys()],
+        refusedDeploymentIds: openHolds(Date.now())
+      },
       retryDelaysMs,
       () => workspaceStore.workspaceId === id,
-      (err) => noteLoadFailure(id, err)
+      (err) => noteLoadFailure(id, err),
+      () => {
+        requestedAt = Date.now()
+      }
     )
     const workspaceChangedMeanwhile = workspaceStore.workspaceId !== id
     if (workspaceChangedMeanwhile) return
     if (event.type === 'loaded') forgetSettledStarts(request, event.deployments)
-    applyAnswer(id, request, event)
+    if (applyAnswer(id, request, event) && event.type === 'loaded') {
+      heldStatuses.value = releaseHeldStatuses(
+        heldStatuses.value,
+        requestedAt,
+        event.deployments
+      )
+      clearHoldTimers(heldStatuses.value)
+    }
   }
 
   function applyAnswer(
     workspaceId: string,
     request: number,
     event: DeploymentPickEvent
-  ) {
+  ): boolean {
     if (request <= lastApplied) {
       if (event.type === 'loaded') keepPickGone(event.gonePickedDeploymentId)
-      return
+      return false
     }
     if (event.type === 'loadFailed') {
       if (request === latestRequest) dispatch(event)
-      return
+      return false
     }
     lastApplied = request
     dispatch(event)
@@ -271,6 +347,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       bootDeployment.value = null
     }
     rememberBootTarget(workspaceId)
+    return true
   }
 
   function noteLoadFailure(workspaceId: string, err: unknown) {
@@ -281,12 +358,18 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     ) {
       setUnconfirmedCloudHint(workspaceId)
     }
-    if (reportedLoadFailure || workspaceStore.workspaceId !== workspaceId)
+    const datadogOnly = gotNoResponse(err) || isSessionRefused(err)
+    const reportKind = datadogOnly ? 'datadogOnly' : 'sentry'
+    if (
+      reportedLoadFailures.has(reportKind) ||
+      workspaceStore.workspaceId !== workspaceId
+    )
       return
-    reportedLoadFailure = true
+    reportedLoadFailures.add(reportKind)
     reportError(err, {
       surface: 'workspace',
       errorType: 'error_loading_deployment_listing',
+      ...(datadogOnly && { sentryMode: 'never' }),
       ...(isSessionRefused(err) && {
         level: 'warning',
         tags: { status: 401, outcome: 'denied' }
@@ -323,6 +406,48 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     }
   }
 
+  let forgettingGonePick: AbortController | null = null
+  let forgottenGonePickId: string | null = null
+
+  async function forgetGonePick(): Promise<void> {
+    const id = workspaceStore.workspaceId
+    if (!id || state.value.phase !== 'ready') return
+    const goneId = state.value.gonePickedDeploymentId
+    if (goneId === null || goneId === forgottenGonePickId) return
+    if (forgettingGonePick) return
+    const controller = new AbortController()
+    forgettingGonePick = controller
+    try {
+      await workspaceApi.clearDeployment(id, { signal: controller.signal })
+    } catch (err) {
+      if (!controller.signal.aborted) reportForgetFailure(err)
+      return
+    } finally {
+      forgettingGonePick = null
+    }
+    forgottenGonePickId = goneId
+    await load()
+  }
+
+  function reportForgetFailure(err: unknown) {
+    const datadogOnly =
+      gotNoResponse(err) || isSessionRefused(err) || isRefused(err)
+    reportError(err, {
+      surface: 'workspace',
+      errorType: 'error_forgetting_gone_deployment_pick',
+      level: 'warning',
+      ...(datadogOnly && { sentryMode: 'never' })
+    })
+  }
+
+  watch(
+    isSwitching,
+    (switching) => {
+      if (switching) forgettingGonePick?.abort()
+    },
+    { flush: 'sync' }
+  )
+
   let firstLoad: Promise<void> | null = null
 
   /**
@@ -336,6 +461,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     () => workspaceStore.workspaceId,
     () => {
       dispatch({ type: 'workspaceChanged' })
+      heldStatuses.value = new Map()
+      clearHoldTimers(heldStatuses.value)
+      forgettingGonePick?.abort()
       sawPickGone.value = false
       listingRefused.value = false
       lastApplied = latestRequest
@@ -433,7 +561,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
           )
     const selection = request.then<LinkPickOutcome, LinkPickOutcome>(
       () => ({ kind: 'picked' }),
-      (error: unknown) => ({ kind: 'refused', message: errorMessage(error) })
+      (error: unknown) => {
+        trackProjectActionRefusedFromError(error, 'deployments')
+        return { kind: 'refused', message: errorMessage(error) }
+      }
     )
     const outcome = await Promise.race([
       selection,
@@ -464,6 +595,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         })
       }
     } catch (err) {
+      trackProjectActionRefusedFromError(err, 'deployments')
       dispatch({ type: 'switchFailed' })
       return errorMessage(err)
     }
@@ -476,6 +608,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     try {
       await workspaceApi.clearDeployment(workspaceId, { follow: 'workspace' })
     } catch (err) {
+      trackProjectActionRefusedFromError(err, 'deployments')
       dispatch({ type: 'switchFailed' })
       return errorMessage(err)
     }
@@ -500,6 +633,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     try {
       await workspaceApi.clearDeployment(id, { follow: 'workspace' })
     } catch (err) {
+      trackProjectActionRefusedFromError(err, 'deployments')
       dispatch({ type: 'switchFailed' })
       return errorMessage(err)
     }
@@ -540,6 +674,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         })
       }
     } catch (err) {
+      trackProjectActionRefusedFromError(err, 'deployments')
       dispatch({ type: 'switchFailed' })
       return errorMessage(err)
     }
@@ -575,7 +710,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     load,
     loadOnce,
     followStart,
+    holdStatus,
+    holdStarted,
     bootOnComfyCloud,
+    forgetGonePick,
     pick,
     pickFromLink,
     followWorkspace,
@@ -588,15 +726,17 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
 async function listingEvent(
   workspaceId: string,
-  startedDeploymentIds: readonly string[],
+  rechecks: DeploymentListingRechecks,
   retryDelaysMs: readonly number[],
   stillWanted: () => boolean,
-  onFailure: (err: unknown) => void
+  onFailure: (err: unknown) => void,
+  onAttempt: () => void
 ): Promise<DeploymentPickEvent> {
   for (let attempt = 0; ; attempt++) {
+    onAttempt()
     try {
       return loadedEvent(
-        await workspaceApi.listDeployments(workspaceId, startedDeploymentIds)
+        await workspaceApi.listDeployments(workspaceId, rechecks)
       )
     } catch (err) {
       const retriesLeft = attempt < retryDelaysMs.length
@@ -624,20 +764,26 @@ function isTransient(err: unknown): boolean {
   )
 }
 
+function gotNoResponse(err: unknown): boolean {
+  return err instanceof WorkspaceApiError && err.status === undefined
+}
+
 function isSessionRefused(err: unknown): boolean {
   return err instanceof WorkspaceApiError && err.status === 401
+}
+
+function isRefused(err: unknown): boolean {
+  return (
+    err instanceof WorkspaceApiError &&
+    (err.status === 403 || err.status === 404)
+  )
 }
 
 function loadFailure(
   err: unknown,
   onFailure: (err: unknown) => void
 ): DeploymentPickEvent {
-  if (
-    err instanceof WorkspaceApiError &&
-    (err.status === 403 || err.status === 404)
-  ) {
-    return { type: 'loadRefused' }
-  }
+  if (isRefused(err)) return { type: 'loadRefused' }
   onFailure(err)
   return { type: 'loadFailed' }
 }

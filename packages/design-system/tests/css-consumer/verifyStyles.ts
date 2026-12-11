@@ -8,7 +8,13 @@ import { build } from 'vite'
 const require = createRequire(
   import.meta.resolve('@comfyorg/design-system/css/style.css')
 )
-for (const peer of ['vue', 'reka-ui', '@vueuse/core', '@vueuse/integrations']) {
+for (const peer of [
+  'vue',
+  'reka-ui',
+  '@vueuse/core',
+  '@vueuse/integrations',
+  '@tanstack/vue-virtual'
+]) {
   assert.throws(() => require.resolve(peer), { code: 'MODULE_NOT_FOUND' })
 }
 
@@ -45,7 +51,7 @@ assert.match(baselineCss, /\.bg-secondary\s*\{[^}]*var\(--secondary\)/)
 assert.match(baselineCss, /\.icon-\\\[lucide--check\\\]\s*\{/)
 assert.match(baselineCss, /\.z-overlay\s*\{/)
 assert.doesNotMatch(baselineCss, /body\s*\{[^}]*overflow:\s*hidden/)
-assert.doesNotMatch(baselineCss, /#vue-app\s*\{/)
+assert.doesNotMatch(baselineCss, /\.vue-app\s*\{/)
 process.stdout.write(
   'Packed CSS and the baseline compile without Vue, Reka, or VueUse installed.\n'
 )

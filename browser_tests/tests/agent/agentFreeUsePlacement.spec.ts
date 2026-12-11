@@ -1,6 +1,9 @@
 import { expect, mergeTests } from '@playwright/test'
 
-import type { BillingStatusResponse } from '@comfyorg/ingest-types'
+import type {
+  BillingBalanceResponse,
+  BillingStatusResponse
+} from '@comfyorg/ingest-types'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -16,14 +19,17 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 const FLAG = 'agent-free-use-message-placement'
 
 function billingStatus({
-  grantHeld
+  grantHeld,
+  agentHasFunds = true
 }: {
   grantHeld: boolean
+  agentHasFunds?: boolean
 }): BillingStatusResponse {
   return {
     ...DEFAULT_BILLING_STATUS,
     billing_rail: 'stripe',
-    scoped_effective_has_funds: { agent: true },
+    has_funds: agentHasFunds,
+    scoped_effective_has_funds: { agent: agentHasFunds },
     scoped_has_funds: { agent: grantHeld }
   }
 }
@@ -36,8 +42,8 @@ test.describe(
     tag: ['@cloud', '@agent', '@ui']
   },
   () => {
-    test('ignores the retired placement flag and shows no notice', async ({
-      hostTelemetry,
+    test('keeps the selected near-composer notice without reading the retired flag', async ({
+      hostTelemetryWithoutBuildStamp,
       page
     }) => {
       await bootAgentApp(page, true, {
@@ -47,16 +53,60 @@ test.describe(
       const agentPanel = new AgentPanel(page)
 
       await agentPanel.open()
-      await expect(
-        agentPanel.root.getByRole('note', { name: 'Free use notice' })
-      ).toBeHidden()
+      const notice = agentPanel.root.getByRole('note', {
+        name: 'Free use notice'
+      })
+      await expect(notice).toBeVisible()
+      await expect(notice).toHaveAttribute('data-placement', 'near-composer')
       expect(
-        hostTelemetry.filter(
-          ({ event }) =>
-            event === 'app:agent_free_use_exposure' ||
-            event === 'app:agent_free_use_notice'
+        hostTelemetryWithoutBuildStamp.filter(
+          ({ event }) => event === 'app:agent_free_use_exposure'
         )
       ).toEqual([])
+    })
+
+    test('warns an owner before the free Agent allowance runs out and keeps dismissal through remount', async ({
+      page
+    }) => {
+      await bootAgentApp(page, true, {
+        billingStatus: billingStatus({
+          grantHeld: true,
+          agentHasFunds: false
+        }),
+        billingBalance: {
+          amount_micros: 0,
+          currency: 'usd',
+          scoped_balance_cents: { agent: 12 }
+        } satisfies BillingBalanceResponse
+      })
+      const agentPanel = new AgentPanel(page)
+
+      await agentPanel.open()
+
+      await expect(agentPanel.lowAllowanceNotice).toBeVisible()
+      await expect(agentPanel.lowAllowanceNotice).toContainText(
+        'Your free Agent allowance is almost used up.'
+      )
+      await expect(
+        agentPanel.lowAllowanceNotice.getByRole('button', {
+          name: 'Add credits'
+        })
+      ).toBeVisible()
+      await expect(
+        agentPanel.composerStack.getByRole('note', {
+          name: 'Free use notice'
+        })
+      ).toHaveCount(0)
+
+      await agentPanel.lowAllowanceNotice
+        .getByRole('button', { name: 'Dismiss' })
+        .click()
+      await expect(agentPanel.lowAllowanceNotice).toHaveCount(0)
+
+      await agentPanel.close()
+      await agentPanel.open()
+
+      await expect(agentPanel.lowAllowanceNotice).toHaveCount(0)
     })
   }
 )
@@ -86,7 +136,36 @@ test.describe(
         notice.getByRole('link', { name: 'Learn more' })
       ).toHaveAttribute(
         'href',
-        'https://docs.comfy.org/agent-tools/in-app-agent#what-it-costs'
+        /^https:\/\/docs\.comfy\.org\/agent-tools\/in-app-agent\?utm_source=\w+&utm_medium=product&utm_campaign=agent_panel#what-it-costs$/
+      )
+    })
+
+    test('explains workspace-credit use when Local starts without an Agent grant', async ({
+      page
+    }) => {
+      await bootAgentApp(page, true, {
+        features: { enable_telemetry: true },
+        billingStatus: billingStatus({
+          grantHeld: false,
+          agentHasFunds: false
+        })
+      })
+      const agentPanel = new AgentPanel(page)
+
+      await agentPanel.open()
+
+      const notice = agentPanel.root.getByRole('note', {
+        name: 'Agent cost notice'
+      })
+      await expect(notice).toBeVisible()
+      await expect(notice).toContainText(
+        'Comfy Agent uses your workspace credits'
+      )
+      await expect(
+        notice.getByRole('link', { name: 'Learn more' })
+      ).toHaveAttribute(
+        'href',
+        /^https:\/\/docs\.comfy\.org\/agent-tools\/in-app-agent\?utm_source=\w+&utm_medium=product&utm_campaign=agent_panel#what-it-costs$/
       )
     })
 

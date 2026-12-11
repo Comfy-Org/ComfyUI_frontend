@@ -90,10 +90,43 @@ describe(useLocalHandoffUrlLoader, () => {
       expect.objectContaining({ nodes: expect.any(Array) }),
       true,
       true,
-      'desktop-portrait'
+      'desktop-portrait',
+      { initiator: 'user', newWorkflow: true }
     )
     expect(window.postMessage).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ title: 'Opened from ComfyUI on your computer' })
+    )
+  })
+
+  it("loads a comfy.org app's API-format run from the hand-off link as an API prompt", async () => {
+    const prompt = {
+      '1': { class_type: 'LoadImage', inputs: { image: 'cat.png' } },
+      '2': { class_type: 'SaveImage', inputs: { images: ['1', 0] } }
+    }
+    vi.mocked(app.isApiJson).mockImplementation(
+      (data) => JSON.stringify(data) === JSON.stringify(prompt)
+    )
+    vi.mocked(app.loadApiJson).mockResolvedValue(undefined)
+    const nonce = linkWithNonce()
+    const destination = await desktopWorkflowUrl(nonce, {
+      filename: 'Remove Background - 2026-12-08 18.13',
+      workflow: prompt,
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
+    })
+    assert.isDefined(destination)
+    vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
+    await captureDesktopWorkflowHandoff(new URL(destination))
+
+    await loadWithOpener(null)
+
+    expect(app.loadApiJson).toHaveBeenCalledExactlyOnceWith(
+      prompt,
+      'Remove Background - 2026-12-08 18.13',
+      { initiator: 'user', newWorkflow: true }
+    )
+    expect(app.loadGraphData).not.toHaveBeenCalled()
+    expect(useToast().toasts).not.toContainEqual(
       expect.objectContaining({ title: 'Opened from ComfyUI on your computer' })
     )
   })
@@ -140,7 +173,8 @@ describe(useLocalHandoffUrlLoader, () => {
       }),
       true,
       true,
-      'portrait'
+      'portrait',
+      { initiator: 'user', newWorkflow: true }
     )
   })
 

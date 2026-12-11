@@ -4,6 +4,7 @@ import type { ComputedRef, InjectionKey } from 'vue'
 
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { fitImageGridHeight } from '@/renderer/extensions/vueNodes/components/imagePreviewLayout'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
 
 const USER_HEIGHT_PROBE = '--user-height-probe'
@@ -42,20 +43,80 @@ function withCollapsedHeights<T>(
   return result
 }
 
-function soleMediaAspectRatio(region: HTMLElement) {
-  const media = region.querySelectorAll<HTMLImageElement | HTMLVideoElement>(
-    'img, video'
-  )
-  if (media.length !== 1) return undefined
-  const [element] = media
+interface MediaFit {
+  element: HTMLElement
+  aspectRatioAt: (minHeight: number) => number
+}
+
+function mediaAspectRatio(element: HTMLImageElement | HTMLVideoElement) {
   const [width, height] =
     element instanceof HTMLVideoElement
       ? [element.videoWidth, element.videoHeight]
       : [element.naturalWidth, element.naturalHeight]
-  return width && height ? { element, aspectRatio: width / height } : undefined
+  return width && height ? width / height : undefined
+}
+
+function soleMediaFit(region: HTMLElement): MediaFit | undefined {
+  if (region.querySelector('[data-image-preview-grid]')) return undefined
+  const overlay = region.querySelector<HTMLElement>('[data-media-overlay]')
+  const media = (overlay ?? region).querySelectorAll<
+    HTMLImageElement | HTMLVideoElement
+  >('img, video')
+  if (overlay) {
+    const ratios = Array.from(media, mediaAspectRatio).filter(
+      (ratio) => ratio !== undefined
+    )
+    return ratios.length
+      ? { element: overlay, aspectRatioAt: () => Math.min(...ratios) }
+      : undefined
+  }
+  if (media.length !== 1) return undefined
+  const [element] = media
+  const ratio = mediaAspectRatio(element)
+  return ratio ? { element, aspectRatioAt: () => ratio } : undefined
+}
+
+function px(value: string) {
+  return Number.parseFloat(value) || 0
+}
+
+function imageGridFit(region: HTMLElement): MediaFit | undefined {
+  const element = region.querySelector<HTMLElement>('[data-image-preview-grid]')
+  if (!element) return undefined
+  return {
+    element,
+    aspectRatioAt(minHeight) {
+      const style = getComputedStyle(element)
+      const paddingX = px(style.paddingLeft) + px(style.paddingRight)
+      const paddingY = px(style.paddingTop) + px(style.paddingBottom)
+      const height = fitImageGridHeight({
+        count: Number(element.dataset.count),
+        columns: Number(element.dataset.columns),
+        aspectRatio: Number(element.dataset.thumbnailAspectRatio),
+        width: element.clientWidth - paddingX,
+        gap: px(style.rowGap),
+        minHeight: minHeight - paddingY
+      })
+      return element.offsetWidth / (height + paddingY)
+    }
+  }
 }
 
 const TEXT_FIT_MIN_LINES = 3
+const TEXT_FIT_MAX_LINES = 30
+
+function boundedTextHeight(element: HTMLElement) {
+  const style = getComputedStyle(element)
+  const borders = px(style.borderTopWidth) + px(style.borderBottomWidth)
+  const padding = px(style.paddingTop) + px(style.paddingBottom)
+  const lineHeight =
+    Number.parseFloat(style.lineHeight) || px(style.fontSize) * 1.2
+  return clamp(
+    element.scrollHeight + borders,
+    TEXT_FIT_MIN_LINES * lineHeight + padding + borders,
+    TEXT_FIT_MAX_LINES * lineHeight + padding + borders
+  )
+}
 
 function textFitHeight(textarea: HTMLTextAreaElement) {
   const probe = document.createElement('textarea')
@@ -70,51 +131,63 @@ function textFitHeight(textarea: HTMLTextAreaElement) {
     width: `${textarea.offsetWidth}px`
   })
   textarea.after(probe)
-  const style = getComputedStyle(probe)
-  const px = (value: string) => Number.parseFloat(value) || 0
-  const borders = px(style.borderTopWidth) + px(style.borderBottomWidth)
-  const padding = px(style.paddingTop) + px(style.paddingBottom)
-  const lineHeight =
-    Number.parseFloat(style.lineHeight) || px(style.fontSize) * 1.2
-  const height = Math.max(
-    probe.scrollHeight + borders,
-    TEXT_FIT_MIN_LINES * lineHeight + padding + borders
-  )
+  const height = boundedTextHeight(probe)
   probe.remove()
   return height
-}
-
-function closestNodeElement(event: Event) {
-  const handle = event.currentTarget
-  if (!(handle instanceof HTMLElement)) return undefined
-  const nodeElement = handle.closest<HTMLElement>('[data-node-id]')
-  return nodeElement ? { handle, nodeElement } : undefined
 }
 
 interface RegionTarget {
   nodeElement: HTMLElement
   region: HTMLElement
   key: string
+  declaredMinHeight?: number
 }
 
-function regionAt(event: Event, key: string) {
-  const target = closestNodeElement(event)
-  const region = target?.handle.parentElement
-  return target && region ? { ...target, region, key } : undefined
+interface FitOptions {
+  widen?: boolean
 }
 
-/** Sizes a Vue node's growable regions, each named by its widget or preview and holding the user's height in {@link useWidgetHeightStore}. */
+interface RegionBounds {
+  minHeight?: number
+  maxHeight?: number
+}
+
+type FitMediaRegion = Omit<RegionTarget, 'nodeElement'> & MediaFit
+
+interface TextFit {
+  region: HTMLElement
+  height: number
+}
+
+/** Sizes the growable regions inside the element matching `rootSelector`, each named by its widget or preview and holding the user's height in {@link useWidgetHeightStore}. */
 export function useGrowableRegions({
   regionId,
   resizeNode,
-  onCommit
+  onCommit,
+  rootSelector = '[data-node-id]'
 }: {
   regionId: (name: string) => WidgetId | undefined
   resizeNode: (height: number, width?: number) => void
   onCommit: () => void
+  rootSelector?: string
 }) {
   const transformState = useTransformState()
   const heightStore = useWidgetHeightStore()
+
+  function closestNodeElement(event: Event) {
+    const handle = event.currentTarget
+    if (!(handle instanceof HTMLElement)) return undefined
+    const nodeElement = handle.closest<HTMLElement>(rootSelector)
+    return nodeElement ? { handle, nodeElement } : undefined
+  }
+
+  function regionAt(event: Event, key: string, declaredMinHeight?: number) {
+    const target = closestNodeElement(event)
+    const region = target?.handle.parentElement
+    return target && region
+      ? { ...target, region, key, declaredMinHeight }
+      : undefined
+  }
 
   function heightOf(name: string) {
     const id = regionId(name)
@@ -130,35 +203,73 @@ export function useGrowableRegions({
       )
   }
 
-  function fitNodeHeight(nodeElement: HTMLElement) {
-    resizeNode(
-      withCollapsedHeights(
-        nodeElement,
-        NODE_FLOOR,
-        () => nodeElement.offsetHeight
-      )
+  function fitNodeHeight(nodeElement: HTMLElement, text?: TextFit) {
+    const { nodeHeight, textGrowth } = withCollapsedHeights(
+      nodeElement,
+      NODE_FLOOR,
+      () => ({
+        nodeHeight: nodeElement.offsetHeight,
+        textGrowth: text ? text.height - text.region.offsetHeight : 0
+      })
     )
+    resizeNode(nodeHeight + textGrowth)
   }
 
-  function fitNode(event: MouseEvent) {
-    const target = closestNodeElement(event)
-    if (!target) return
-    fitNodeHeight(target.nodeElement)
+  function textFitOf(
+    nodeElement: HTMLElement,
+    widget?: RegionBounds & { name: string }
+  ) {
+    const target =
+      widget && widgetAt(nodeElement, widget.name, widget.minHeight)
+    const text = target && regionText(target.region)
+    return target && text
+      ? {
+          region: target.region,
+          height: fittedTextHeight(target, text)
+        }
+      : undefined
+  }
+
+  /** Fits the node to its media and, when given, to the text of `textWidget`, in one resize. */
+  function fitNode(
+    nodeElement: HTMLElement,
+    {
+      widen = true,
+      textWidget
+    }: FitOptions & { textWidget?: RegionBounds & { name: string } } = {}
+  ) {
+    const text = textFitOf(nodeElement, textWidget)
+    const mediaRegions = Array.from(
+      nodeElement.querySelectorAll<HTMLElement>('[data-media-region]')
+    ).flatMap((region) => {
+      const key = region.dataset.mediaRegion
+      const media = soleMediaFit(region) ?? imageGridFit(region)
+      return key && media ? [{ key, region, ...media }] : []
+    })
+    if (mediaRegions.length)
+      fitMedia(nodeElement, mediaRegions, {
+        widen,
+        nodeHeightProperties: NODE_FLOOR,
+        text
+      })
+    else fitNodeHeight(nodeElement, text)
     onCommit()
   }
 
-  function start(event: PointerEvent, name: string, maxHeight = Infinity) {
+  function start(
+    event: PointerEvent,
+    name: string,
+    { minHeight: declaredMinHeight, maxHeight = Infinity }: RegionBounds = {}
+  ) {
     if (event.button !== 0) return
-    const target = regionAt(event, name)
+    const target = regionAt(event, name, declaredMinHeight)
     if (!target) return
     const { handle, nodeElement, region, key } = target
 
     const startHeight = region.offsetHeight
-    const minHeight = withCollapsedHeights(
-      nodeElement,
-      REGION_FLOOR,
-      () => region.offsetHeight
-    )
+    const minHeight =
+      declaredMinHeight ??
+      withCollapsedHeights(nodeElement, REGION_FLOOR, () => region.offsetHeight)
     const startNodeHeight = nodeElement.offsetHeight
     const startY = event.clientY
 
@@ -177,65 +288,169 @@ export function useGrowableRegions({
   }
 
   function fitMedia(
-    { nodeElement, region, key }: RegionTarget,
-    { element, aspectRatio }: { element: HTMLElement; aspectRatio: number }
+    nodeElement: HTMLElement,
+    regions: FitMediaRegion[],
+    {
+      widen = true,
+      nodeHeightProperties = [],
+      text
+    }: FitOptions & {
+      nodeHeightProperties?: readonly string[]
+      text?: TextFit
+    } = {}
   ) {
-    const minMediaHeight = withCollapsedHeights(
+    const { minNodeHeight, media } = withCollapsedHeights(
       nodeElement,
       REGION_FLOOR,
-      () => element.offsetHeight
+      () => ({
+        minNodeHeight: nodeElement.offsetHeight,
+        media: regions.map((region) => {
+          const minHeight = region.element.offsetHeight
+          return {
+            ...region,
+            minHeight,
+            aspectRatio: region.aspectRatioAt(minHeight)
+          }
+        })
+      })
     )
-    const mediaHeight = Math.max(
-      element.offsetWidth / aspectRatio,
-      minMediaHeight
+    const widthGrowth = widen
+      ? Math.max(
+          0,
+          ...media.map(
+            ({ element, minHeight, aspectRatio }) =>
+              minHeight * aspectRatio - element.offsetWidth
+          )
+        )
+      : 0
+    const width = widen ? nodeElement.offsetWidth + widthGrowth : undefined
+    const fitted = media.map((item) => ({
+      ...item,
+      height: Math.max(
+        item.minHeight,
+        (item.element.offsetWidth + widthGrowth) / item.aspectRatio
+      )
+    }))
+    const filling = fitted.find(({ region }) =>
+      region.hasAttribute('data-media-fills-node')
     )
-    const regionGrowth = mediaHeight - element.offsetHeight
-    setHeight(key, region.offsetHeight + regionGrowth)
-    resizeNode(
-      nodeElement.offsetHeight + regionGrowth,
-      nodeElement.offsetWidth + mediaHeight * aspectRatio - element.offsetWidth
+    if (filling) {
+      setHeight(filling.key, undefined)
+      resizeNode(minNodeHeight - filling.minHeight + filling.height, width)
+      return
+    }
+    const { nodeHeight, textGrowth, regionHeights } = withCollapsedHeights(
+      nodeElement,
+      nodeHeightProperties,
+      () => ({
+        nodeHeight: nodeElement.offsetHeight,
+        textGrowth: text ? text.height - text.region.offsetHeight : 0,
+        regionHeights: fitted.map(({ key, region, element, height }) => ({
+          key,
+          growth: height - element.offsetHeight,
+          initial: region.offsetHeight
+        }))
+      })
+    )
+    let heightGrowth = textGrowth
+    for (const { key, growth, initial } of regionHeights) {
+      setHeight(key, initial + growth)
+      heightGrowth += growth
+    }
+    resizeNode(nodeHeight + heightGrowth, width)
+  }
+
+  function fittedTextHeight(
+    { nodeElement, region, declaredMinHeight }: RegionTarget,
+    text: HTMLElement
+  ) {
+    const { minHeight, textHeight } = withCollapsedHeights(
+      nodeElement,
+      REGION_FLOOR,
+      () => ({
+        minHeight: declaredMinHeight ?? region.offsetHeight,
+        textHeight:
+          text instanceof HTMLTextAreaElement
+            ? textFitHeight(text)
+            : boundedTextHeight(text)
+      })
+    )
+    return Math.max(
+      minHeight,
+      region.offsetHeight + textHeight - text.offsetHeight
     )
   }
 
-  function fitText(
-    { nodeElement, region, key }: RegionTarget,
-    textarea: HTMLTextAreaElement
-  ) {
-    const minHeight = withCollapsedHeights(
-      nodeElement,
-      REGION_FLOOR,
-      () => region.offsetHeight
-    )
-    const height = Math.max(
-      minHeight,
-      region.offsetHeight + textFitHeight(textarea) - textarea.offsetHeight
-    )
+  function fitText(target: RegionTarget, text: HTMLElement) {
+    const { nodeElement, region, key } = target
+    const height = fittedTextHeight(target, text)
     setHeight(key, height)
     resizeNode(nodeElement.offsetHeight + height - region.offsetHeight)
   }
 
-  function resetRegion(target: RegionTarget) {
-    const media = soleMediaAspectRatio(target.region)
-    const textarea = target.region.querySelector('textarea')
-    if (media) fitMedia(target, media)
-    else if (textarea) fitText(target, textarea)
+  function regionText(region: HTMLElement) {
+    return (
+      region.querySelector<HTMLElement>('[data-markdown-preview]') ??
+      region.querySelector('textarea')
+    )
+  }
+
+  function resetRegion(target: RegionTarget, options?: FitOptions) {
+    const text = regionText(target.region)
+    const media = text ? undefined : soleMediaFit(target.region)
+    if (text) fitText(target, text)
+    else if (media)
+      fitMedia(target.nodeElement, [{ ...target, ...media }], options)
     else if (regionId(target.key)) setHeight(target.key, undefined)
     else fitNodeHeight(target.nodeElement)
     onCommit()
   }
 
-  function reset(event: MouseEvent, name: string) {
-    const target = regionAt(event, name)
+  function reset(event: MouseEvent, name: string, minHeight?: number) {
+    const target = regionAt(event, name, minHeight)
     if (target) resetRegion(target)
   }
 
-  function resetWidget(event: MouseEvent, name: string) {
-    const nodeElement = closestNodeElement(event)?.nodeElement
-    const region = nodeElement?.querySelector<HTMLElement>(
+  function widgetAt(
+    nodeElement: HTMLElement,
+    name: string,
+    minHeight?: number
+  ): RegionTarget | undefined {
+    const region = nodeElement.querySelector<HTMLElement>(
       `[data-widget-name="${CSS.escape(name)}"]`
     )
-    if (nodeElement && region) resetRegion({ nodeElement, region, key: name })
+    return region
+      ? { nodeElement, region, key: name, declaredMinHeight: minHeight }
+      : undefined
   }
 
-  return { heightOf, fitNode, resetWidget, handle: { start, reset } }
+  function resetWidget(
+    nodeElement: HTMLElement,
+    name: string,
+    minHeight?: number,
+    options?: FitOptions
+  ) {
+    const target = widgetAt(nodeElement, name, minHeight)
+    if (target) resetRegion(target, options)
+  }
+
+  function fitWidgetText(
+    nodeElement: HTMLElement,
+    name: string,
+    minHeight?: number
+  ) {
+    const text = textFitOf(nodeElement, { name, minHeight })
+    if (!text) return false
+    fitNodeHeight(nodeElement, text)
+    onCommit()
+    return true
+  }
+
+  return {
+    heightOf,
+    fitNode,
+    resetWidget,
+    fitWidgetText,
+    handle: { start, reset }
+  }
 }

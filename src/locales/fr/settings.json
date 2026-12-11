@@ -59,6 +59,28 @@
     "name": "Afficher la boîte à outils de sélection",
     "tooltip": "Affiche une barre d’outils flottante lorsque des nœuds sont sélectionnés, offrant un accès rapide aux actions courantes."
   },
+  "Comfy_Canvas_SmartGuides_Enabled": {
+    "name": "Aligner sur les nœuds, groupes et connexions proches lors du déplacement et du redimensionnement",
+    "tooltip": "Affiche des lignes de repère et aligne sur les bords alignés, les espacements réguliers et les connexions droites. Maintenez Maj pour aligner sur la grille à la place."
+  },
+  "Comfy_Canvas_SmartGuides_Gap": {
+    "name": "Écart lors de l’alignement à côté d’un autre nœud"
+  },
+  "Comfy_Canvas_SmartGuides_SnapDistance": {
+    "name": "Distance d’alignement (pixels à l’écran)"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToEdges": {
+    "name": "Aligner sur les bords des autres nœuds et groupes"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToSpacing": {
+    "name": "Aligner sur un espacement régulier entre les nœuds"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToWires": {
+    "name": "Aligner de sorte que les connexions deviennent droites"
+  },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Demander avant d’envoyer les noms des nœuds et des modèles afin de vérifier la compatibilité avec Comfy Cloud"
+  },
   "Comfy_ConfirmClear": {
     "name": "Demander une confirmation lors de l'effacement du flux de travail"
   },
@@ -69,8 +91,8 @@
     "name": "Activer les options du mode développeur (sauvegarde API, etc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Désactiver l'arrondi par défaut du widget flottant.",
-    "tooltip": "(nécessite le rechargement de la page) Impossible de désactiver l'arrondi lorsque l'arrondi est défini par le nœud dans le backend."
+    "name": "Désactiver l'arrondi par défaut des widgets flottants (obsolète)",
+    "tooltip": "Obsolète : n'a plus aucun effet. Les widgets flottants tirent leur nombre de décimales et leur arrondi du nœud."
   },
   "Comfy_DisableSliders": {
     "name": "Désactiver les curseurs du widget de nœud"
@@ -88,6 +110,10 @@
     "name": "Afficher les modèles manquants dans l’onglet Problèmes",
     "tooltip": "Lorsqu’ils sont désactivés, les fichiers de modèles introuvables ne sont pas répertoriés dans l’onglet Problèmes et leurs nœuds ne sont pas mis en évidence."
   },
+  "Comfy_ErrorSystem_ShowMissingNodes": {
+    "name": "Afficher les nœuds manquants dans l’onglet des problèmes",
+    "tooltip": "Lorsque cette option est désactivée, les packs de nœuds manquants ne sont pas répertoriés dans l’onglet des problèmes et leurs nœuds ne sont pas mis en évidence. Le workflow ne peut toujours pas s’exécuter tant qu’ils ne sont pas installés."
+  },
   "Comfy_Execution_PreviewMethod": {
     "name": "Méthode d’aperçu en direct",
     "options": {
@@ -100,8 +126,8 @@
     "tooltip": "Méthode d’aperçu en direct pendant la génération d’image. « default » utilise le paramètre CLI du serveur."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Nombre de décimales pour l'arrondi du widget flottant [0 = auto].",
-    "tooltip": "(nécessite le rechargement de la page)"
+    "name": "Remplacement du nombre de décimales des widgets flottants (obsolète)",
+    "tooltip": "Obsolète : n'a plus aucun effet. Les widgets flottants tirent leur nombre de décimales et leur arrondi du nœud."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Vitesse de défilement automatique",
@@ -411,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Espacement des éléments de l'explorateur d'arborescence"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Masquer les zéros non significatifs dans les widgets flottants",
+    "tooltip": "Affiche 1.50 comme 1.5 et 2.00 comme 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Disposition de la barre d’onglets",
     "options": {
@@ -430,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "Valider les flux de travail"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Tri insensible à la casse",
+    "tooltip": "Nœuds 2.0 uniquement. Trie les listes de fichiers, comme les modèles, par ordre alphabétique indépendamment de la casse, y compris pour le contrôle après la génération. Les listes que le serveur envoie dans un ordre intentionnel le conservent."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Design moderne des nœuds (nœuds Vue)",
     "tooltip": "Moderne : rendu basé sur DOM avec interactivité améliorée, fonctionnalités natives du navigateur et design visuel actualisé. Classique : rendu traditionnel sur toile."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Masquer les extensions .safetensors et .sft",
+    "tooltip": "Nœuds 2.0 uniquement. Masquer ces extensions dans les widgets de modèle fermés. Les autres extensions restent visibles ; les options des listes déroulantes et les valeurs enregistrées conservent les noms de fichiers complets."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Afficher le chemin conteneur des valeurs imbriquées",
+    "options": {
+      "Always": "Toujours",
+      "Never": "Jamais",
+      "When Locked": "Lorsque verrouillé"
+    },
+    "tooltip": "Nœuds 2.0 uniquement. Affiche le chemin du dossier avant le nom du fichier dans les widgets de modèle fermés. « Lorsque verrouillé » l'affiche uniquement lorsque le widget est verrouillé sur un dossier. Lorsqu'il est verrouillé, les valeurs du dossier verrouillé affichent le chemin relatif à celui-ci ; les autres valeurs affichent le chemin complet."
   },
   "Comfy_WidgetControlMode": {
     "name": "Mode de contrôle du widget",
@@ -459,6 +506,15 @@
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Afficher une confirmation lors de la suppression des flux de travail"
   },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Graphe chargé lorsqu'aucun workflow n'est ouvert",
+    "options": {
+      "Default": "Par défaut",
+      "Empty": "Vide",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
+  },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Restaurer les valeurs du widget par nom"
   },
@@ -468,10 +524,6 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "Afficher les médias manquants dans l’onglet Problèmes",
     "tooltip": "Lorsqu’ils sont désactivés, les images, vidéos et fichiers audio d’entrée introuvables ne sont pas répertoriés dans l’onglet Problèmes et leurs nœuds ne sont pas mis en évidence."
-  },
-  "Comfy_Workflow_ShowMissingNodesWarning": {
-    "name": "Afficher les nœuds manquants dans l’onglet Problèmes",
-    "tooltip": "Lorsqu’ils sont désactivés, les packs de nœuds manquants ne sont pas répertoriés dans l’onglet Problèmes et leurs nœuds ne sont pas mis en évidence. Le workflow ne peut toujours pas s’exécuter tant qu’ils ne sont pas installés."
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "Trier les ID de nœuds lors de l'enregistrement du flux de travail"

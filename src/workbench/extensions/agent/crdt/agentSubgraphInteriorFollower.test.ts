@@ -26,6 +26,7 @@ import {
   enableSubgraphNodeCreation
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -153,7 +154,8 @@ function forwardDefinitionEdit(
   state: ReturnType<typeof startFollower>,
   widget: string,
   value: unknown,
-  seq: number
+  seq: number,
+  interiorType?: string
 ) {
   const vector = Y.encodeStateVector(state.hostDoc)
   state.hostDoc.transact(() => {
@@ -163,6 +165,7 @@ function forwardDefinitionEdit(
       if (!(nodes instanceof Y.Map)) return
       const interior = nodes.get('7')
       if (!(interior instanceof Y.Map)) return
+      if (interiorType !== undefined) interior.set('type', interiorType)
       const widgets = interior.get('widgets')
       if (widgets instanceof Y.Map) widgets.set(widget, value)
     })
@@ -172,6 +175,27 @@ function forwardDefinitionEdit(
   expect(
     state.adapter.applyFrame({ workflowId: 'workflow', seq: seq + 1, update })
   ).toMatchObject({ applied: true })
+}
+
+function interiorDelete(
+  state: ReturnType<typeof startFollower>
+): GraphOperation {
+  const removedLinks: string[] = []
+  state.hostDoc.getMap<Y.Map<unknown>>('definitions').forEach((definition) => {
+    const links = definition.get('links')
+    if (!(links instanceof Y.Map)) return
+    links.forEach((link, id) => {
+      const entry = link instanceof Y.Map ? link.toJSON() : link
+      if (String(entry?.target_id) === '7' || String(entry?.origin_id) === '7')
+        removedLinks.push(id)
+    })
+  })
+  return {
+    op: 'delete_node',
+    path: ['1'],
+    node_id: 7,
+    removed_links: removedLinks
+  }
 }
 
 function interiorOf(state: ReturnType<typeof startFollower>) {
@@ -353,6 +377,24 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 88 })
   })
 
+  it('removes a live interior node the document deleted', () => {
+    const state = startFollower()
+    deliver(state, interiorDelete(state), 1)
+
+    expect(state.instance.subgraph.nodes).toEqual([])
+    expect(state.graph.getNodeById(toNodeId(1))).toBe(state.instance)
+  })
+
+  it('removes the remapped live interior node, not the root node sharing its id', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const rootNode = state.graph.getNodeById(toNodeId(7))
+    assert.exists(rootNode)
+    deliver(state, interiorDelete(state), 1)
+
+    expect(state.instance.subgraph.nodes).toEqual([])
+    expect(state.graph.getNodeById(toNodeId(7))).toBe(rootNode)
+  })
+
   it('updates every host of a shared definition on an interior edit', () => {
     const state = startFollower({ secondHost: true })
     forwardDefinitionEdit(state, 'value', 42, 1)
@@ -363,5 +405,23 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(second.widgets.map((w) => [w.name, w.value])).toEqual([
       ['value', 42]
     ])
+  })
+
+  it('does not write a document interior onto a live node of another type', () => {
+    const state = startFollower()
+    forwardDefinitionEdit(state, 'value', 42, 1, 'LoadBackgroundRemovalModel')
+
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    expect(surfaceWidgets(state)).toEqual({ value: HOST_INITIAL_VALUE })
+    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Subgraph interior node 7 is LoadBackgroundRemovalModel in the document but interior-node on the canvas'
+      }),
+      expect.objectContaining({
+        errorType: 'agent_graph_interior_type_mismatch'
+      })
+    )
   })
 })

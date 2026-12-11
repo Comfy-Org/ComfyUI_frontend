@@ -1,9 +1,9 @@
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { getOutputAssetMetadata } from '@/platform/assets/schemas/assetMetadataSchema'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import { resolveOutputAssetItems } from '@/platform/assets/utils/outputAssetUtil'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
 export type OutputStackListItem = {
@@ -14,6 +14,15 @@ export type OutputStackListItem = {
 
 type UseOutputStacksOptions = {
   assets: Ref<AssetItem[]>
+}
+
+function withParentCanModify(
+  child: AssetItem,
+  canModify: boolean | undefined
+): AssetItem {
+  if (typeof child.can_modify === 'boolean') return child
+  if (typeof canModify !== 'boolean') return child
+  return { ...child, can_modify: canModify }
 }
 
 export function useOutputStacks({ assets }: UseOutputStacksOptions) {
@@ -39,7 +48,7 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
       for (const child of children) {
         items.push({
           id: child.id,
-          asset: child,
+          asset: withParentCanModify(child, asset.can_modify),
           isChild: true
         })
       }

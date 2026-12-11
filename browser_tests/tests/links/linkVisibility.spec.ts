@@ -355,6 +355,40 @@ test.describe(
   }
 )
 
+test(
+  'hides links from the Vue node slot menu',
+  { tag: ['@canvas', '@vue-nodes'] },
+  async ({ comfyPage }) => {
+    await comfyPage.workflow.loadWorkflow('default')
+    const hiddenLinks = async () =>
+      (await comfyPage.workflow.getExportedWorkflow()).extra
+        ?.linkPresentation ?? {}
+
+    await test.step('Hide Links on an output hides every link leaving it', async () => {
+      const loader =
+        await comfyPage.vueNodes.getFixtureByTitle('Load Checkpoint')
+      await loader.getSlot('CLIP').click({ button: 'right' })
+      await comfyPage.page.getByRole('menuitem', { name: 'Hide Links' }).click()
+
+      await expect
+        .poll(hiddenLinks)
+        .toEqual({ '3': { hidden: true }, '5': { hidden: true } })
+    })
+
+    await test.step('Hide Link on an input hides only the link feeding it', async () => {
+      const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+      await sampler.getSlot('negative').click({ button: 'right' })
+      await comfyPage.page.getByRole('menuitem', { name: 'Hide Link' }).click()
+
+      await expect.poll(hiddenLinks).toEqual({
+        '3': { hidden: true },
+        '5': { hidden: true },
+        '6': { hidden: true }
+      })
+    })
+  }
+)
+
 test.describe(
   'Hidden link Vue slot reveal',
   { tag: ['@canvas', '@vue-nodes', '@screenshot'] },

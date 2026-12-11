@@ -4,20 +4,24 @@ import { computed, useId } from 'vue'
 import RadioGroup from '@comfyorg/design-system/radio-group/RadioGroup'
 import RadioGroupItem from '@comfyorg/design-system/radio-group/RadioGroupItem'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ControlOptions } from '@/types/simplifiedWidget'
+import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 
 type ControlOption = {
   description: string
-  mode: ControlOptions
+  mode: ValueControlMode
   icon?: string
   text?: string
   title: string
 }
 
+const { modes } = defineProps<{
+  modes: ValueControlMode[]
+}>()
+
 const settingStore = useSettingStore()
 const radioIdPrefix = useId()
 
-const controlOptions: ControlOption[] = [
+const allControlOptions: ControlOption[] = [
   {
     mode: 'fixed',
     icon: 'icon-[lucide--pencil-off]',
@@ -29,6 +33,12 @@ const controlOptions: ControlOption[] = [
     text: '+1',
     title: 'increment',
     description: 'incrementDesc'
+  },
+  {
+    mode: 'increment-wrap',
+    icon: 'icon-[lucide--repeat]',
+    title: 'incrementWrap',
+    description: 'incrementWrapDesc'
   },
   {
     mode: 'decrement',
@@ -44,11 +54,15 @@ const controlOptions: ControlOption[] = [
   }
 ]
 
+const controlOptions = computed(() =>
+  allControlOptions.filter((option) => modes.includes(option.mode))
+)
+
 const widgetControlMode = computed(() =>
   settingStore.get('Comfy.WidgetControlMode')
 )
 
-const controlMode = defineModel<ControlOptions>()
+const controlMode = defineModel<ValueControlMode>()
 </script>
 
 <template>

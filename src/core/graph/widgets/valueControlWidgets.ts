@@ -8,10 +8,13 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { InputSpec } from '@comfyorg/object-info-parser'
-import { CONTROL_OPTIONS } from '@/types/simplifiedWidget'
+import {
+  CONTROL_OPTIONS,
+  isValueControlMode
+} from '@/core/graph/widgets/controlWidget'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-import { isValueControlMode, nextValueForLinkedTarget } from './valueControl'
+import { nextValueForLinkedTarget } from './valueControl'
 
 function controlValueRunBefore() {
   return useSettingStore().get('Comfy.WidgetControlMode') === 'before'

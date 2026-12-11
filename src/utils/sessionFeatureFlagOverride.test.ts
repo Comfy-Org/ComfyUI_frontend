@@ -47,6 +47,18 @@ describe('getSessionOverride', () => {
     expect(getSessionOverride('onboarding_tour_enabled')).toBe(true)
   })
 
+  it('turns on the flag that a requested flag requires', () => {
+    visit('/?ff=asset_folders')
+
+    expect(getSessionOverride('asset_management')).toBe(true)
+  })
+
+  it('turns off a flag whose required flag is requested off', () => {
+    visit('/?ff=asset_management:false&ff=asset_folders')
+
+    expect(getSessionOverride('asset_folders')).toBe(false)
+  })
+
   it('parses an explicit boolean rather than a truthy string', () => {
     visit('/?ff=onboarding_tour_enabled:false')
 
@@ -191,18 +203,13 @@ describe('getSessionOverride', () => {
 
     it('withholds a stored override before Auth has resolved and does not initialize Firebase', async () => {
       vi.resetModules()
-      const [
-        { getSessionOverride: readFresh },
-        { getApps, initializeApp },
-        { remoteConfigState }
-      ] = await Promise.all([
-        import('@/utils/sessionFeatureFlagOverride'),
-        import('firebase/app'),
-        import('@/platform/remoteConfig/remoteConfig')
-      ])
+      const [{ getSessionOverride: readFresh }, { getApps, initializeApp }] =
+        await Promise.all([
+          import('@/utils/sessionFeatureFlagOverride'),
+          import('firebase/app')
+        ])
       vi.mocked(initializeApp).mockClear()
       vi.mocked(getApps).mockReturnValue([])
-      remoteConfigState.value = 'anonymous'
       visit('/?ff=onboarding_tour_enabled')
 
       expect(readFresh('onboarding_tour_enabled')).toBeUndefined()

@@ -59,6 +59,28 @@
     "name": "Mostrar caixa de ferramentas de seleção",
     "tooltip": "Exibe uma barra de ferramentas flutuante quando os nós estão selecionados, proporcionando acesso rápido a ações comuns."
   },
+  "Comfy_Canvas_SmartGuides_Enabled": {
+    "name": "Encaixar em nós, grupos e conexões próximos ao arrastar e redimensionar",
+    "tooltip": "Mostra linhas-guia e encaixa em bordas alinhadas, espaçamento uniforme e conexões retas. Mantenha Shift pressionada para encaixar na grade."
+  },
+  "Comfy_Canvas_SmartGuides_Gap": {
+    "name": "Espaçamento ao encaixar ao lado de outro nó"
+  },
+  "Comfy_Canvas_SmartGuides_SnapDistance": {
+    "name": "Distância de encaixe (pixels da tela)"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToEdges": {
+    "name": "Encaixar nas bordas de outros nós e grupos"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToSpacing": {
+    "name": "Encaixar em espaçamentos uniformes entre nós"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToWires": {
+    "name": "Encaixar para que as conexões fiquem retas"
+  },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Perguntar antes de enviar nomes de nós e modelos para verificar a compatibilidade com o Comfy Cloud"
+  },
   "Comfy_ConfirmClear": {
     "name": "Exigir confirmação ao limpar o fluxo de trabalho"
   },
@@ -69,8 +91,8 @@
     "name": "Ativar opções de modo desenvolvedor (salvar API, etc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Desativar arredondamento padrão de widget float.",
-    "tooltip": "(requer recarregar a página) Não é possível desativar o arredondamento quando ele é definido pelo nó no backend."
+    "name": "Desativar o arredondamento padrão de widgets de ponto flutuante (obsoleto)",
+    "tooltip": "Obsoleto: não tem mais efeito. Os widgets de ponto flutuante obtêm as casas decimais e o arredondamento do nó."
   },
   "Comfy_DisableSliders": {
     "name": "Desativar sliders dos widgets dos nós"
@@ -88,6 +110,10 @@
     "name": "Mostrar modelos ausentes na aba de problemas",
     "tooltip": "Quando desativado, os arquivos de modelo não encontrados não são listados na aba de problemas e seus nós não são destacados."
   },
+  "Comfy_ErrorSystem_ShowMissingNodes": {
+    "name": "Mostrar nós ausentes na aba de problemas",
+    "tooltip": "Quando desativado, os pacotes de nós ausentes não são listados na aba de problemas, e seus nós não são destacados. O fluxo de trabalho ainda não poderá ser executado até que sejam instalados."
+  },
   "Comfy_Execution_PreviewMethod": {
     "name": "Método de visualização ao vivo",
     "options": {
@@ -100,8 +126,8 @@
     "tooltip": "Método de visualização ao vivo durante a geração de imagem. \"padrão\" usa a configuração do servidor CLI."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Casas decimais de arredondamento do widget float [0 = auto].",
-    "tooltip": "(requer recarregar a página)"
+    "name": "Substituição das casas decimais dos widgets de ponto flutuante (obsoleto)",
+    "tooltip": "Obsoleto: não tem mais efeito. Os widgets de ponto flutuante obtêm as casas decimais e o arredondamento do nó."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Velocidade de auto-deslocamento",
@@ -411,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Espaçamento dos itens do explorador em árvore"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Ocultar zeros à direita em widgets de ponto flutuante",
+    "tooltip": "Exibe 1.50 como 1.5 e 2.00 como 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Layout da Barra de Abas",
     "options": {
@@ -430,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "Validar fluxos de trabalho"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Ordenação sem distinção entre maiúsculas e minúsculas",
+    "tooltip": "Somente Nodes 2.0. Ordena listas de arquivos, como modelos, em ordem alfabética independentemente de maiúsculas e minúsculas, inclusive para o controle após gerar. As listas que o servidor envia em uma ordem deliberada mantêm essa ordem."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Design Moderno de Nós (Nodes 2.0)",
     "tooltip": "Moderno: renderização baseada em DOM com interatividade aprimorada, recursos nativos do navegador e design visual atualizado. Clássico: renderização tradicional em canvas."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Ocultar as extensões .safetensors e .sft",
+    "tooltip": "Apenas Nodes 2.0. Oculte essas extensões em widgets de modelo fechados. Outras extensões permanecem visíveis; as opções do menu suspenso e os valores salvos mantêm os nomes completos dos arquivos."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Mostrar o caminho que contém valores aninhados",
+    "options": {
+      "Always": "Sempre",
+      "Never": "Nunca",
+      "When Locked": "Quando bloqueado"
+    },
+    "tooltip": "Somente Nodes 2.0. Mostra o caminho da pasta antes do nome do arquivo em widgets de modelo fechados. \"Quando bloqueado\" o mostra apenas enquanto o widget está bloqueado em uma pasta. Enquanto estiver bloqueado, os valores dentro da pasta bloqueada mostram o caminho relativo a ela; os outros valores mostram o caminho completo."
   },
   "Comfy_WidgetControlMode": {
     "name": "Modo de controle do widget",
@@ -459,6 +506,15 @@
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Mostrar confirmação ao excluir fluxos de trabalho"
   },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Grafo carregado quando nenhum fluxo de trabalho está aberto",
+    "options": {
+      "Default": "Padrão",
+      "Empty": "Vazio",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
+  },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Restaurar valores do widget pelo nome"
   },
@@ -468,10 +524,6 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "Mostrar mídias ausentes na aba de problemas",
     "tooltip": "Quando desativado, as imagens, os vídeos e os áudios de entrada não encontrados não são listados na aba de problemas e seus nós não são destacados."
-  },
-  "Comfy_Workflow_ShowMissingNodesWarning": {
-    "name": "Mostrar nós ausentes na aba de problemas",
-    "tooltip": "Quando desativado, os pacotes de nós ausentes não são listados na aba de problemas e seus nós não são destacados. O fluxo de trabalho ainda não poderá ser executado até que sejam instalados."
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "Ordenar IDs dos nós ao salvar fluxo de trabalho"

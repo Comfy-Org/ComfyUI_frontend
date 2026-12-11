@@ -44,10 +44,13 @@ export const saveImageExtraOutputExtension: ComfyExtension = {
 
         const widget = this.widgets?.find((w) => w.name === 'filename_prefix')
         if (!widget) return r
-        widget.serializeValue = () =>
-          typeof widget.value === 'string'
-            ? applyTextReplacements(useApp().rootGraph, widget.value)
+        widget.serializeValue = () => {
+          const rootGraph =
+            this.graph?.rootGraph ?? useApp().rootGraphOrUndefined
+          return rootGraph && typeof widget.value === 'string'
+            ? applyTextReplacements(rootGraph, widget.value)
             : widget.value
+        }
 
         return r
       }

@@ -10,7 +10,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
   isDesktop: false
 }))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingRouting'))
@@ -30,8 +30,8 @@ vi.mock(
   }
 )
 
-it('declines the refusal takeover without opening an empty dialog when the pricing table fallback is on, the Plans tab is blocked and pricing cannot load', async () => {
-  vi.mocked(useFeatureFlags().flags).pricingTableFallback = true
+it('declines the refusal takeover without opening an empty dialog when the new billing UX is off, the Plans tab is blocked and pricing cannot load', async () => {
+  vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = false
   vi.spyOn(window, 'open').mockReturnValue(null)
   const originalConfig = window.__CONFIG__
   window.__CONFIG__ = { subscription_required: true }
@@ -57,7 +57,6 @@ it('declines the refusal takeover without opening an empty dialog when the prici
 
 it('declines a refused run without opening an empty dialog when the Plans tab is blocked and the Plans link dialog cannot load', async () => {
   vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
-  vi.mocked(useFeatureFlags().flags).pricingTableFallback = false
   vi.spyOn(window, 'open').mockReturnValue(null)
 
   await expect(

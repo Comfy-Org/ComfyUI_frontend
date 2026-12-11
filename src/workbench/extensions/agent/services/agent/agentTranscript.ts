@@ -22,6 +22,7 @@ import {
   isOpenAskPart,
   toAskOrNoticePart
 } from './agentMessageParts'
+import { findLast } from '@/utils/arrayUtil'
 
 type AttachmentKind = 'image' | 'video' | 'audio'
 
@@ -288,7 +289,8 @@ function parseToolCallEntry(
       tool_name: true,
       status: true,
       duration_ms: true,
-      skill: true
+      skill: true,
+      compare_pairs: true
     })
     .safeParse(entry)
   if (!parsed.success) return undefined
@@ -298,7 +300,8 @@ function parseToolCallEntry(
     tool_name: toolName,
     status,
     skill,
-    duration_ms: rawDuration
+    duration_ms: rawDuration,
+    compare_pairs: comparePairs
   } = parsed.data
   if (isLiveEntryMissingToolCallId(isLive, toolCallId)) return undefined
   const state = toolCallPartState(status, isLive)
@@ -311,7 +314,8 @@ function parseToolCallEntry(
       callId: toolCallId || id,
       name: toolName,
       state,
-      ...toolPartOptionalFields(ok, skill, durationMs)
+      ...toolPartOptionalFields(ok, skill, durationMs),
+      ...(comparePairs ? { comparePairs } : {})
     }
   }
 }
@@ -463,6 +467,7 @@ function applyAssistantRow(
 ): NormalizedAgentTranscript['pending'] {
   const isLive = row.status === 'streaming'
   message.streaming = isLive
+  if (row.workflow_id) message.workflowId = row.workflow_id
   appendAssistantContent(message, row, text, isLive)
 
   if (!isLive) return undefined
@@ -552,33 +557,30 @@ function recordAssistantRow(
 
 function keepAuthoritativeAsk(
   message: AssistantMessage,
-  row: AgentMessages[number],
-  isAskUnavailable: (askId: string) => boolean,
-  isAskRetired: (askId: string) => boolean
+  row: AgentMessages[number]
 ): void {
-  const rowAsk = row.status === 'streaming' ? row.pending_ask : undefined
-  const priorAvailableAskId = message.parts.findLast((part) => {
-    const askId = askIdOf(part)
-    return (
-      isOpenAskPart(part) &&
-      askId !== undefined &&
-      askId !== rowAsk?.ask_id &&
-      !isAskUnavailable(askId)
-    )
-  })
-  // The snapshot's newest ask stays authoritative even while its answer is
-  // in flight. Falling back then would resurrect an older card.
+  const previousAsk = findLast(message.parts, isOpenAskPart)
+  const previousAskId = previousAsk ? askIdOf(previousAsk) : undefined
   const authoritativeAskId =
-    rowAsk !== undefined && !isAskRetired(rowAsk.ask_id)
-      ? rowAsk.ask_id
-      : ((priorAvailableAskId === undefined
-          ? undefined
-          : askIdOf(priorAvailableAskId)) ?? rowAsk?.ask_id)
-  message.parts = message.parts.filter((part) => {
-    if (!isOpenAskPart(part)) return true
-    const askId = askIdOf(part)
-    return askId !== undefined && askId === authoritativeAskId
-  })
+    row.status === 'streaming'
+      ? (row.pending_ask?.ask_id ?? previousAskId)
+      : undefined
+  let keptAuthoritativeAsk = false
+  message.parts = [...message.parts]
+    .reverse()
+    .filter((part) => {
+      if (!isOpenAskPart(part)) return true
+      const askId = askIdOf(part)
+      if (
+        askId === undefined ||
+        askId !== authoritativeAskId ||
+        keptAuthoritativeAsk
+      )
+        return false
+      keptAuthoritativeAsk = true
+      return true
+    })
+    .reverse()
 }
 
 /**
@@ -592,6 +594,7 @@ function keepAuthoritativeAsk(
  */
 export function settleLiveMessage(message: AssistantMessage): void {
   message.streaming = false
+  message.waitHint = undefined
   message.parts = message.parts.filter((part) => !isOpenAskPart(part))
   for (const part of message.parts) {
     if (part.type !== 'tool' || part.state !== 'streaming') continue
@@ -615,51 +618,68 @@ function liveTranscriptTurn(
   return liveTurn === undefined ? undefined : pendingByTurn.get(liveTurn)
 }
 
+function recordTranscriptRow(
+  row: AgentMessages[number],
+  state: {
+    turnOrder: TurnId[]
+    seenTurns: Set<TurnId>
+    rowIds: Set<string>
+    userTexts: Map<TurnId, string>
+    userAttachments: Map<TurnId, UserAttachment[]>
+    userWorkflowReferences: Map<TurnId, WorkflowReference[]>
+    userSkillReferences: Map<TurnId, SkillReference>
+    assistants: Map<TurnId, AssistantMessage>
+    pendingByTurn: Map<TurnId, NormalizedAgentTranscript['pending']>
+  }
+): string | undefined {
+  const turnId = row.turn_id as TurnId
+  state.rowIds.add(row.id)
+  recordTurnOrder(turnId, state.seenTurns, state.turnOrder)
+  const text = typeof row.content?.text === 'string' ? row.content.text : ''
+  if (row.role === 'user')
+    return recordUserRow(
+      row,
+      turnId,
+      text,
+      state.userTexts,
+      state.userAttachments,
+      state.userWorkflowReferences,
+      state.userSkillReferences
+    )
+  if (row.role !== 'assistant') return undefined
+  const pending = recordAssistantRow(row, turnId, text, state.assistants)
+  const message = state.assistants.get(turnId)
+  if (message) keepAuthoritativeAsk(message, row)
+  state.pendingByTurn.set(turnId, pending)
+  return row.workflow_id ?? undefined
+}
+
 export function normalizeAgentTranscript(
-  history: AgentMessages,
-  isAskUnavailable: (askId: string) => boolean = () => false,
-  isAskRetired: (askId: string) => boolean = () => false
+  history: AgentMessages
 ): NormalizedAgentTranscript {
-  const userTexts = new Map<TurnId, string>()
-  const userAttachments = new Map<TurnId, UserAttachment[]>()
-  const userWorkflowReferences = new Map<TurnId, WorkflowReference[]>()
-  const userSkillReferences = new Map<TurnId, SkillReference>()
-  const assistants = new Map<TurnId, AssistantMessage>()
-  const turnOrder: TurnId[] = []
-  const seenTurns = new Set<TurnId>()
-  const rowIds = new Set<string>()
-  const pendingByTurn = new Map<TurnId, NormalizedAgentTranscript['pending']>()
   let latestWorkflowId: string | undefined
 
-  for (const row of [...history].sort((a, b) => a.seq - b.seq)) {
-    const turnId = row.turn_id as TurnId
-    rowIds.add(row.id)
-    recordTurnOrder(turnId, seenTurns, turnOrder)
-    const text = typeof row.content?.text === 'string' ? row.content.text : ''
-    if (row.role === 'user') {
-      const workflowId = recordUserRow(
-        row,
-        turnId,
-        text,
-        userTexts,
-        userAttachments,
-        userWorkflowReferences,
-        userSkillReferences
-      )
-      if (workflowId) latestWorkflowId = workflowId
-    }
-    if (row.role === 'assistant') {
-      const pending = recordAssistantRow(row, turnId, text, assistants)
-      const message = assistants.get(turnId)
-      if (message)
-        keepAuthoritativeAsk(message, row, isAskUnavailable, isAskRetired)
-      pendingByTurn.set(turnId, pending)
-    }
+  const state = {
+    turnOrder: [] as TurnId[],
+    seenTurns: new Set<TurnId>(),
+    rowIds: new Set<string>(),
+    userTexts: new Map<TurnId, string>(),
+    userAttachments: new Map<TurnId, UserAttachment[]>(),
+    userWorkflowReferences: new Map<TurnId, WorkflowReference[]>(),
+    userSkillReferences: new Map<TurnId, SkillReference>(),
+    assistants: new Map<TurnId, AssistantMessage>(),
+    pendingByTurn: new Map<TurnId, NormalizedAgentTranscript['pending']>()
   }
 
-  const live = liveTranscriptTurn(pendingByTurn, assistants)
-  const messages = turnOrder.map((turnId) => {
-    const message = assistants.get(turnId) ?? createAssistantMessage(turnId)
+  for (const row of [...history].sort((a, b) => a.seq - b.seq)) {
+    const workflowId = recordTranscriptRow(row, state)
+    if (workflowId) latestWorkflowId = workflowId
+  }
+
+  const live = liveTranscriptTurn(state.pendingByTurn, state.assistants)
+  const messages = state.turnOrder.map((turnId) => {
+    const message =
+      state.assistants.get(turnId) ?? createAssistantMessage(turnId)
     if (message === live?.message) message.streaming = true
     else settleLiveMessage(message)
     return message
@@ -667,13 +687,13 @@ export function normalizeAgentTranscript(
 
   return {
     messages,
-    userTexts,
-    userAttachments,
-    userWorkflowReferences,
-    userSkillReferences,
+    userTexts: state.userTexts,
+    userAttachments: state.userAttachments,
+    userWorkflowReferences: state.userWorkflowReferences,
+    userSkillReferences: state.userSkillReferences,
     latestWorkflowId,
-    rowIds,
-    assistantTurnIds: new Set(assistants.keys()),
+    rowIds: state.rowIds,
+    assistantTurnIds: new Set(state.assistants.keys()),
     pending: live
   }
 }

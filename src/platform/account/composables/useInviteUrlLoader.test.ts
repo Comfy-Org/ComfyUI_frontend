@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
@@ -190,12 +190,13 @@ describe('useInviteUrlLoader', () => {
     it.for([
       {
         name: 'dismisses the toast once the switch succeeds',
-        switchWorkspace: () => Promise.resolve(),
+        switchWorkspace: () => Promise.resolve(true),
         toasts: []
       },
       {
         name: 'keeps the toast and reports a failed switch',
-        switchWorkspace: () => Promise.reject(new Error('switch failed')),
+        switchWorkspace: (): Promise<boolean> =>
+          Promise.reject(new Error('switch failed')),
         toasts: [
           expect.objectContaining({
             kind: 'success',

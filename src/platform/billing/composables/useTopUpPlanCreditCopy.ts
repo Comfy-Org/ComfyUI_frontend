@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AddCreditsPlanLine } from '@comfyorg/account-core/billing'
+import type { PlanRequiredNote } from '@comfyorg/account-ui/billing'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { planCreditLine } from '@/platform/billing/topUpPlanCreditLine'
 import type { PlanCreditLine } from '@/platform/billing/topUpPlanCreditLine'
@@ -50,6 +51,40 @@ export function useTopUpPlanCreditCopy() {
   return computed(() =>
     line.value === null ? null : t(TOP_UP_PLAN_CREDIT_LINE_KEYS[line.value])
   )
+}
+
+const PLAN_CALLOUT_KEYS = {
+  planRequiredSubscribe: {
+    title: 'credits.topUp.planCallout.titleNoPlan',
+    body: 'credits.topUp.planCallout.bodyNoPlan'
+  },
+  planRequiredFreeRuns: {
+    title: 'credits.topUp.planCallout.titleFreeRuns',
+    body: 'credits.topUp.planCallout.bodyFreeRuns'
+  },
+  planRequiredResubscribe: {
+    title: 'credits.topUp.planCallout.titleEnded',
+    body: 'credits.topUp.planCallout.bodyEnded'
+  },
+  planRequiredContactSales: {
+    title: 'credits.topUp.planCallout.titleEnded',
+    body: 'credits.topUp.planCallout.bodyContactSales'
+  }
+} as const satisfies Record<PlanCreditLine, { title: string; body: string }>
+
+/** The plan-required callout for Billing and the credits flyout, or null when none applies. */
+export function usePlanRequiredNote() {
+  const { t } = useI18n()
+  const line = usePlanCreditLine()
+  const { canOpenPlans } = useBillingCapabilities()
+  return computed<PlanRequiredNote | null>(() => {
+    if (line.value === null) return null
+    const keys = PLAN_CALLOUT_KEYS[line.value]
+    const note = { title: t(keys.title), body: t(keys.body) }
+    if (line.value === 'planRequiredContactSales') return note
+    if (!canOpenPlans.value) return note
+    return { ...note, action: t('credits.topUp.planCallout.choosePlan') }
+  })
 }
 
 /** The same line as the Add credits dialog's plan-line fact. */

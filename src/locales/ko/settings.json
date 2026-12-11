@@ -59,6 +59,28 @@
     "name": "선택 도구 상자 표시",
     "tooltip": "노드가 선택되었을 때 공통 작업에 빠르게 접근할 수 있는 플로팅 툴바를 표시합니다."
   },
+  "Comfy_Canvas_SmartGuides_Enabled": {
+    "name": "드래그 및 크기 조절 시 주변 노드, 그룹 및 와이어에 맞춰 정렬",
+    "tooltip": "가이드선을 표시하고 정렬된 가장자리, 균등한 간격 및 직선 와이어에 맞춰 정렬합니다. 대신 그리드에 맞춰 정렬하려면 Shift를 누르세요."
+  },
+  "Comfy_Canvas_SmartGuides_Gap": {
+    "name": "다른 노드 옆에 맞춰 정렬할 때의 간격"
+  },
+  "Comfy_Canvas_SmartGuides_SnapDistance": {
+    "name": "정렬 거리(화면 픽셀)"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToEdges": {
+    "name": "다른 노드 및 그룹의 가장자리에 맞춰 정렬"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToSpacing": {
+    "name": "노드 사이의 균등한 간격에 맞춰 정렬"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToWires": {
+    "name": "와이어가 직선이 되도록 정렬"
+  },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Comfy Cloud 호환성을 확인하기 위해 노드 및 모델 이름을 전송하기 전에 묻기"
+  },
   "Comfy_ConfirmClear": {
     "name": "워크플로 비우기 시 확인 요구"
   },
@@ -69,8 +91,8 @@
     "name": "개발자 모드 옵션 활성화 (API 저장 등)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "기본 부동 소수점 위젯 반올림 비활성화",
-    "tooltip": "(페이지 새로 고침 필요) 백엔드에서 노드에 의해 설정된 반올림이 있을 때 반올림을 비활성화할 수 없습니다."
+    "name": "기본 부동 소수점 위젯 반올림 비활성화(더 이상 사용되지 않음)",
+    "tooltip": "더 이상 사용되지 않음: 이제 아무 효과가 없습니다. 부동 소수점 위젯은 소수 자릿수와 반올림 설정을 노드에서 가져옵니다."
   },
   "Comfy_DisableSliders": {
     "name": "노드 위젯 슬라이더 비활성화"
@@ -88,6 +110,10 @@
     "name": "문제 탭에 누락된 모델 표시",
     "tooltip": "비활성화하면 찾을 수 없는 모델 파일이 문제 탭에 나열되지 않으며 해당 노드가 강조 표시되지 않습니다."
   },
+  "Comfy_ErrorSystem_ShowMissingNodes": {
+    "name": "문제 탭에 누락된 노드 표시",
+    "tooltip": "비활성화하면 누락된 노드 팩이 문제 탭에 나열되지 않으며 해당 노드도 강조 표시되지 않습니다. 설치되기 전까지는 워크플로를 계속 실행할 수 없습니다."
+  },
   "Comfy_Execution_PreviewMethod": {
     "name": "라이브 미리보기 방식",
     "options": {
@@ -100,8 +126,8 @@
     "tooltip": "이미지 생성 중 라이브 미리보기 방식입니다. \"default\"는 서버 CLI 설정을 사용합니다."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "부동 소수점 위젯 반올림 소수 자리 수 [0 = 자동]",
-    "tooltip": "(페이지 새로 고침 필요)"
+    "name": "부동 소수점 위젯 소수 자릿수 재정의(더 이상 사용되지 않음)",
+    "tooltip": "더 이상 사용되지 않음: 이제 아무 효과가 없습니다. 부동 소수점 위젯은 소수 자릿수와 반올림 설정을 노드에서 가져옵니다."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "자동 팬 속도",
@@ -411,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "트리 탐색기 항목 패딩"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "부동 소수점 위젯에서 후행 0 숨기기",
+    "tooltip": "1.50은 1.5로, 2.00은 2로 표시합니다."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "탭 바 레이아웃",
     "options": {
@@ -430,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "워크플로 유효성 검사"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "대소문자 구분 없이 정렬",
+    "tooltip": "Nodes 2.0에서만 사용됩니다. 모델과 같은 파일 목록을 대소문자와 관계없이 알파벳순으로 정렬합니다. 생성 후 제어에도 적용됩니다. 서버가 의도된 순서로 보내는 목록은 그 순서를 유지합니다."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "모던 노드 디자인 (Vue 노드)",
     "tooltip": "모던: 향상된 상호작용, 기본 브라우저 기능, 업데이트된 시각적 디자인을 갖춘 DOM 기반 렌더링. 클래식: 전통적인 캔버스 렌더링."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": " .safetensors 및 .sft 확장자 숨기기",
+    "tooltip": "노드 2.0 전용입니다. 닫힌 모델 위젯에서 이러한 확장자를 숨깁니다. 다른 확장자는 계속 표시되며, 드롭다운 옵션과 저장된 값에는 전체 파일명이 유지됩니다."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "중첩된 값의 포함 경로 표시",
+    "options": {
+      "Always": "항상",
+      "Never": "표시 안 함",
+      "When Locked": "잠겼을 때"
+    },
+    "tooltip": "Nodes 2.0에서만 사용됩니다. 닫힌 모델 위젯에서 파일명 앞에 폴더 경로를 표시합니다. \"잠겼을 때\"는 위젯이 폴더에 잠겨 있는 동안에만 표시합니다. 잠겨 있는 동안에는 잠긴 폴더 내부의 값에 해당 폴더 기준의 상대 경로가 표시되고, 다른 값에는 전체 경로가 표시됩니다."
   },
   "Comfy_WidgetControlMode": {
     "name": "위젯 제어 모드",
@@ -459,6 +506,15 @@
   "Comfy_Workflow_ConfirmDelete": {
     "name": "워크플로 삭제 시 확인 표시"
   },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "열려 있는 워크플로가 없을 때 로드할 그래프",
+    "options": {
+      "Default": "기본값",
+      "Empty": "비어 있음",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
+  },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "위젯 값을 이름으로 복원"
   },
@@ -468,10 +524,6 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "문제 탭에 누락된 미디어 표시",
     "tooltip": "비활성화하면 찾을 수 없는 입력 이미지, 비디오 및 오디오가 문제 탭에 나열되지 않으며 해당 노드가 강조 표시되지 않습니다."
-  },
-  "Comfy_Workflow_ShowMissingNodesWarning": {
-    "name": "문제 탭에 누락된 노드 표시",
-    "tooltip": "비활성화하면 누락된 노드 팩이 문제 탭에 나열되지 않으며 해당 노드가 강조 표시되지 않습니다. 설치될 때까지 워크플로를 실행할 수 없습니다."
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "워크플로 저장 시 노드 ID 정렬"

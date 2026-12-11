@@ -6,7 +6,7 @@ import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
 import { computed } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { DEFAULT_LIGHT_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
@@ -41,7 +41,7 @@ vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
   }
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 beforeEach(() => {
   useCurrentUser().resolvedUserInfo = computed(() => ({
@@ -50,11 +50,92 @@ beforeEach(() => {
   useCurrentUser().userEmail = computed(() => 'restored@example.com')
 })
 
+const assetDownload = {
+  phase: 'body',
+  auth_credential: 'bearer',
+  route: 'assets_content',
+  media_kind: 'image',
+  surface: 'gallery',
+  duration_ms: 120,
+  page_age_ms: 5000,
+  online: true
+} as const
+
 const workflowExecutionIntent = {
   trigger_source: 'keybinding'
 } as const
 
 describe('DatadogRumTelemetryProvider', () => {
+  it('places Run start and visible output in the same original RUM time bucket', () => {
+    const provider = new DatadogRumTelemetryProvider()
+    const context = {
+      surface: 'vue_graph',
+      output_kind: 'persisted_image',
+      execution_mode: 'cloud'
+    } as const
+    const started_at_unix_ms = performance.timeOrigin + performance.now()
+    provider.trackRunImageOutput({
+      ...context,
+      started_at_unix_ms,
+      phase: 'started',
+      duration_ms: 1
+    })
+    provider.trackRunImageOutput({
+      ...context,
+      started_at_unix_ms,
+      phase: 'resolved',
+      duration_ms: 123,
+      outcome: 'visible'
+    })
+    expect(addDurationVital).toHaveBeenNthCalledWith(
+      1,
+      'app:workflow_run_image_output_started',
+      { startTime: started_at_unix_ms, duration: 1, context }
+    )
+    expect(addDurationVital).toHaveBeenNthCalledWith(
+      2,
+      'app:workflow_run_image_output_resolved',
+      {
+        startTime: started_at_unix_ms,
+        duration: 123,
+        context: { ...context, outcome: 'visible' }
+      }
+    )
+  })
+
+  it('leaves Run vitals to the Desktop preload when present', () => {
+    vi.stubGlobal('__comfyDesktop2', { Telemetry: { capture: vi.fn() } })
+    try {
+      new DatadogRumTelemetryProvider().trackRunImageOutput({
+        phase: 'started',
+        surface: 'vue_graph',
+        output_kind: 'persisted_image',
+        execution_mode: 'cloud',
+        started_at_unix_ms: 100,
+        duration_ms: 1
+      })
+      expect(addDurationVital).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('sends a RUM action when a page session starts on the template catalog', () => {
+    new DatadogRumTelemetryProvider().trackCatalogTemplatesSessionStarted()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_session_started'
+    )
+  })
+
+  it('sends a RUM action when the session returns to the template catalog', () => {
+    new DatadogRumTelemetryProvider().trackCatalogTemplatesRecovered()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_recovered'
+    )
+  })
+
   it.for([
     { paletteId: 'dark', expectedScheme: 'dark' },
     { paletteId: 'light', expectedScheme: 'light' },
@@ -365,6 +446,22 @@ describe('DatadogRumTelemetryProvider', () => {
     )
   })
 
+  it('records reply media load failures as a custom action', () => {
+    const metadata = {
+      media_kind: 'video',
+      url_type: 'api_view',
+      resource_kind: 'temp',
+      environment: 'cloud',
+      status: 404
+    } as const
+    new DatadogRumTelemetryProvider().trackAgentReplyMediaLoadFailed(metadata)
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      metadata
+    )
+  })
+
   it('records image load failures by source', () => {
     new DatadogRumTelemetryProvider().trackImageLoadFailed({
       source: 'node_image_preview'
@@ -375,6 +472,20 @@ describe('DatadogRumTelemetryProvider', () => {
       { source: 'node_image_preview' }
     )
   })
+
+  it.for([
+    ['completed', TelemetryEvents.ASSET_DOWNLOAD_COMPLETED],
+    ['failed', TelemetryEvents.ASSET_DOWNLOAD_FAILED]
+  ] as const)(
+    'adds a %s asset download as its own RUM action',
+    ([outcome, actionName]) => {
+      const metadata = { ...assetDownload, outcome }
+
+      new DatadogRumTelemetryProvider().trackAssetDownload(metadata)
+
+      expect(addAction).toHaveBeenCalledExactlyOnceWith(actionName, metadata)
+    }
+  )
 
   it.for([
     ['extension.manager:supports-v4', 'extension_manager_supports_v4'],

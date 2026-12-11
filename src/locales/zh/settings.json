@@ -59,6 +59,28 @@
     "name": "显示选择工具箱",
     "tooltip": "当选择节点时显示浮动工具栏，便于快速访问常用操作。"
   },
+  "Comfy_Canvas_SmartGuides_Enabled": {
+    "name": "拖动和调整大小时吸附到附近的节点、组和连线",
+    "tooltip": "显示参考线，并吸附到对齐的边缘、均匀间距和直线连线。按住 Shift 可改为吸附到网格。"
+  },
+  "Comfy_Canvas_SmartGuides_Gap": {
+    "name": "吸附到另一个节点旁边时的间距"
+  },
+  "Comfy_Canvas_SmartGuides_SnapDistance": {
+    "name": "吸附距离（屏幕像素）"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToEdges": {
+    "name": "吸附到其他节点和组的边缘"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToSpacing": {
+    "name": "吸附以使节点之间的间距均匀"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToWires": {
+    "name": "吸附以使连线变为直线"
+  },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "在发送节点和模型名称以检查 Comfy Cloud 兼容性前询问"
+  },
   "Comfy_ConfirmClear": {
     "name": "清除工作流时需要确认"
   },
@@ -69,8 +91,8 @@
     "name": "启用开发模式选项（API保存等）"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "禁用默认浮点组件四舍五入。",
-    "tooltip": "(需要重新加载页面) 当节点自身设置了四舍五入时，无法禁用该功能。"
+    "name": "禁用默认浮点控件舍入（已弃用）",
+    "tooltip": "已弃用：不再产生任何效果。浮点控件的小数位数和舍入方式由节点决定。"
   },
   "Comfy_DisableSliders": {
     "name": "禁用节点组件滑块"
@@ -88,6 +110,10 @@
     "name": "在问题选项卡中显示缺失的模型",
     "tooltip": "禁用后，未找到的模型文件不会列在问题选项卡中，其节点也不会高亮显示。"
   },
+  "Comfy_ErrorSystem_ShowMissingNodes": {
+    "name": "在问题选项卡中显示缺失的节点",
+    "tooltip": "禁用后，问题选项卡中不会列出缺失的节点包，其节点也不会被高亮显示。在安装这些节点包之前，工作流仍无法运行。"
+  },
   "Comfy_Execution_PreviewMethod": {
     "name": "实时预览",
     "options": {
@@ -100,8 +126,8 @@
     "tooltip": "图像生成过程中实时预览。 \"默认\" 使用服务器 CLI 设置。"
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "浮点组件四舍五入的小数位数 [0 = 自动]。",
-    "tooltip": "(需要重新加载页面)"
+    "name": "浮点控件小数位数覆盖设置（已弃用）",
+    "tooltip": "已弃用：不再产生任何效果。浮点控件的小数位数和舍入方式由节点决定。"
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "自动平移速度",
@@ -411,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "树形浏览器项目内边距"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "隐藏浮点控件中的尾随零",
+    "tooltip": "将 1.50 显示为 1.5，将 2.00 显示为 2。"
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "标签栏布局",
     "options": {
@@ -430,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "校验工作流"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "不区分大小写排序",
+    "tooltip": "仅适用于节点 2.0。按字母顺序对文件列表（如模型）进行排序，不区分字母大小写，也适用于生成后控制。服务器以特定顺序发送的列表将保持该顺序。"
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "现代节点设计（Nodes 2.0）",
     "tooltip": "现代：基于DOM的渲染，具有增强的交互性、原生浏览器功能和更新的视觉设计。经典：传统的画布渲染。"
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "隐藏 .safetensors 和 .sft 扩展名",
+    "tooltip": "仅适用于节点 2.0。在封闭式模型控件中隐藏这些扩展名。其他扩展名仍会显示；下拉选项和已保存的值将保留完整文件名。"
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "显示嵌套值的所在路径",
+    "options": {
+      "Always": "始终",
+      "Never": "从不",
+      "When Locked": "锁定时"
+    },
+    "tooltip": "仅适用于节点 2.0。在已关闭的模型控件中，于文件名前显示文件夹路径。“锁定时”仅在控件锁定到某个文件夹时显示该路径。锁定后，锁定文件夹内的值显示相对于该文件夹的路径；其他值显示完整路径。"
   },
   "Comfy_WidgetControlMode": {
     "name": "组件控制模式",
@@ -459,6 +506,15 @@
   "Comfy_Workflow_ConfirmDelete": {
     "name": "删除工作流时显示确认"
   },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "未打开工作流时加载的图表",
+    "options": {
+      "Default": "默认",
+      "Empty": "空",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
+  },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "按名称还原控件数值"
   },
@@ -468,10 +524,6 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "在问题选项卡中显示缺失的媒体",
     "tooltip": "禁用后，未找到的输入图像、视频和音频不会列在问题选项卡中，其节点也不会高亮显示。"
-  },
-  "Comfy_Workflow_ShowMissingNodesWarning": {
-    "name": "在问题选项卡中显示缺失的节点",
-    "tooltip": "禁用后，缺失的节点包不会列在问题选项卡中，其节点也不会高亮显示。工作流仍无法运行，直到安装这些节点包。"
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "保存节点ID到工作流"

@@ -27,6 +27,14 @@
       {{ t(ssoErrorKey) }}
     </Message>
 
+    <Message
+      v-if="authMode !== 'email' && authError"
+      severity="error"
+      class="mt-4"
+    >
+      {{ authError }}
+    </Message>
+
     <CloudSsoRequiredNotice
       v-if="ssoRequiredNotice"
       v-bind="ssoRequiredNotice"
@@ -101,7 +109,7 @@ import { ssoFailureReason } from '@comfyorg/account-core/telemetry'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Message from '@comfyorg/design-system/message/Message'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { trackSsoSignInFailed } from '@/platform/auth/sso/ssoTelemetry'
 import CloudSignInForm from '@/platform/cloud/onboarding/components/CloudSignInForm.vue'
@@ -112,8 +120,8 @@ import { useCloudAuthPage } from '@/platform/cloud/onboarding/composables/useClo
 import { useSsoSignIn } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 import { CLOUD_AUTH_LINK_BUTTON_CLASS } from '@/platform/cloud/onboarding/constants/authClasses'
 import { SSO_ERROR_MESSAGE_KEY } from '@/platform/cloud/onboarding/sso/ssoErrorMessages'
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
-import type { SignInData } from '@/schemas/signInSchema'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import type { SignInData } from '@/platform/auth/signin/signInSchema'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -122,8 +130,9 @@ const authActions = useAuthActions()
 const { flags } = useFeatureFlags()
 const { state: ssoState, busy: ssoBusy, trySso } = useSsoSignIn('cloud_login')
 
+const remoteConfigStore = useRemoteConfigStore()
 const freeRunsSuffix = computed(() => {
-  const offer = remoteConfig.value.free_tier_offer
+  const offer = remoteConfigStore.config.free_tier_offer
   if (!offer) return null
   const key = offer.requires_google_sign_in
     ? 'auth.login.freeRunsSuffixGoogle'
@@ -161,8 +170,10 @@ if (flags.ssoEnabled && ssoError) {
 const signInWithEmail = async (values: SignInData) => {
   authError.value = ''
   if (flags.ssoEnabled && (await trySso(values.email, 'email-sign-in'))) return
-  if (await authActions.signInWithEmail(values.email, values.password)) {
-    await onAuthSuccess()
-  }
+  const credential = await authActions.signInWithEmail(
+    values.email,
+    values.password
+  )
+  if (credential) await onAuthSuccess(credential)
 }
 </script>

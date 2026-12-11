@@ -84,7 +84,7 @@
             class="w-full @xl:w-auto"
             data-testid="deploy-to-comfy-api-agent"
             :loading="isCopying"
-            @click="copyWith(copyBrief)"
+            @click="copyAgentBrief"
           >
             <template v-if="copied">
               <i class="icon-[lucide--check]" aria-hidden="true" />
@@ -128,6 +128,7 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import Video from '@comfyorg/design-system/media/Video'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useExternalLink } from '@/composables/useExternalLink'
 import DeployInstallationButton from '@/platform/workflow/deploy/components/DeployInstallationButton.vue'
 import { useAgentHandoff } from '@/platform/workflow/deploy/composables/useAgentHandoff'
@@ -160,7 +161,18 @@ const { captureInputs, copyBrief } = useAgentHandoff()
 const [DefineDocsLink, ReuseDocsLink] = createReusableTemplate()
 const { isCopying, copied, copyWith } = useBriefCopy()
 
-const docsUrl = buildDocsUrl('/development/overview', { includeLocale: true })
+function copyAgentBrief() {
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'deploy_to_comfy_api_agent_clicked',
+    element_group: 'deploy_to_comfy_api'
+  })
+  return copyWith(copyBrief)
+}
+
+const docsUrl = buildDocsUrl('/development/overview', {
+  campaign: 'deploy_card',
+  includeLocale: true
+})
 const inputs = captureInputs()
 const platformUrl = computed(() =>
   platformSurfaceLink(

@@ -1,4 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { isEqual, isPlainObject } from 'es-toolkit'
 
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
@@ -11,6 +12,8 @@ import { createUuidv4 } from '@/utils/uuid'
 const HANDOFF_READY = 'comfy-build-handoff:ready'
 const HANDOFF_WORKFLOW = 'comfy-build-handoff:workflow'
 const WIZARD_CLOSED_POLL_MS = 1000
+const LONGEST_NAMED_STRING_KEPT = 1024
+const NOTE_NODE_TYPES = new Set(['Note', 'MarkdownNote'])
 
 interface HandedWorkflow {
   filename: string
@@ -25,11 +28,13 @@ interface WorkflowHandoff extends HandedWorkflow {
 
 function workflowHandoffUrl(
   nonce: string,
-  surface: PlatformLinkSurface
+  surface: PlatformLinkSurface,
+  correlationId?: string
 ): string {
   return platformSurfaceLink(
     `/profile/builds/new?step=import&handoff=${encodeURIComponent(nonce)}`,
-    surface
+    surface,
+    correlationId
   )
 }
 
@@ -72,12 +77,53 @@ export function answerWorkflowHandoff({
   return stop
 }
 
-function captureOpenWorkflow(): HandedWorkflow | null {
+function holdsLongString(value: unknown): boolean {
+  if (typeof value === 'string') return value.length > LONGEST_NAMED_STRING_KEPT
+  if (Array.isArray(value)) return value.some(holdsLongString)
+  if (isPlainObject(value)) return Object.values(value).some(holdsLongString)
+  return false
+}
+
+function noteRepeatsItsLongText(node: Record<string, unknown>): boolean {
+  const named = node.widgets_values_named
+  const positional = node.widgets_values
+  if (typeof node.type !== 'string' || !NOTE_NODE_TYPES.has(node.type))
+    return false
+  if (!isPlainObject(named) || !Array.isArray(positional)) return false
+  const namedValues = Object.values(named)
+  return (
+    namedValues.length === 1 &&
+    positional.length === 1 &&
+    holdsLongString(namedValues[0]) &&
+    isEqual(namedValues[0], positional[0])
+  )
+}
+
+function dropLongNamedCopies(nodes: unknown): void {
+  if (!Array.isArray(nodes)) return
+  for (const node of nodes)
+    if (isPlainObject(node) && noteRepeatsItsLongText(node))
+      delete node.widgets_values_named
+}
+
+function withoutLongNamedCopies(graph: unknown): unknown {
+  if (!isPlainObject(graph)) return graph
+  dropLongNamedCopies(graph.nodes)
+  const subgraphs = isPlainObject(graph.definitions)
+    ? graph.definitions.subgraphs
+    : undefined
+  if (Array.isArray(subgraphs)) subgraphs.forEach(withoutLongNamedCopies)
+  return graph
+}
+
+export function captureOpenWorkflow(): HandedWorkflow | null {
   const open = useWorkflowStore().activeWorkflow
   try {
     open?.changeTracker.prepareForSave()
     if (!open?.activeState) return null
-    const workflow: unknown = JSON.parse(JSON.stringify(open.activeState))
+    const workflow = withoutLongNamedCopies(
+      JSON.parse(JSON.stringify(open.activeState))
+    )
     return {
       filename: handoffFileName(open.filename.replace(/\.json$/i, '')),
       workflow
@@ -91,15 +137,35 @@ function captureOpenWorkflow(): HandedWorkflow | null {
   }
 }
 
+function openWizardTab(url: string): Window | null {
+  if (__DISTRIBUTION__ === 'cloud') return window.open(url, '_blank')
+  const tab = window.open('', '_blank')
+  if (!tab || tab.closed) return tab
+  try {
+    const link = tab.document.createElement('a')
+    link.href = url
+    link.rel = 'noreferrer'
+    tab.document.body.append(link)
+    link.click()
+    return tab
+  } catch {
+    tab.close()
+    return null
+  }
+}
+
 /** Opens Platform's build wizard with this tab as its opener and hands it the open workflow; false when it opened nothing, so the caller's plain link must do the opening. */
 export function openPlatformWithWorkflow(
-  surface: PlatformLinkSurface
+  surface: PlatformLinkSurface,
+  correlationId?: string
 ): boolean {
-  if (__DISTRIBUTION__ !== 'cloud' || handsPopupsToSystemBrowser()) return false
+  if (handsPopupsToSystemBrowser()) return false
   const handed = captureOpenWorkflow()
   if (!handed) return false
   const nonce = createUuidv4()
-  const wizard = window.open(workflowHandoffUrl(nonce, surface), '_blank')
+  const wizard = openWizardTab(
+    workflowHandoffUrl(nonce, surface, correlationId)
+  )
   if (!wizard || wizard.closed) return false
   answerWorkflowHandoff({
     ...handed,
@@ -110,15 +176,21 @@ export function openPlatformWithWorkflow(
   return true
 }
 
-function asksForItsOwnTab(event: MouseEvent): boolean {
+export function asksForItsOwnTab(event: MouseEvent): boolean {
   return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 }
 
 /** For a click on a Platform link: opens the build wizard with the open workflow in the link's place, or leaves the click to the link. */
 export function handOverWorkflowOnClick(
   event: MouseEvent,
-  surface: PlatformLinkSurface
-): void {
-  if (asksForItsOwnTab(event)) return
-  if (openPlatformWithWorkflow(surface)) event.preventDefault()
+  surface: PlatformLinkSurface,
+  correlationId?: string
+): boolean {
+  if (
+    asksForItsOwnTab(event) ||
+    !openPlatformWithWorkflow(surface, correlationId)
+  )
+    return false
+  event.preventDefault()
+  return true
 }

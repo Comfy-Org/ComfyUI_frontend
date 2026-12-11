@@ -71,6 +71,8 @@
         </PopoverContent>
       </PopoverRoot>
 
+      <CreateProjectButton class="mx-2 my-1" />
+
       <HoverCard
         :open="flyout === 'creditsPreview'"
         :open-delay="120"
@@ -93,7 +95,11 @@
             <span class="flex-1 text-foreground">{{
               $t('profileMenu.credits')
             }}</span>
-            <Skeleton v-if="isLoading" class="h-4 w-12" />
+            <Skeleton
+              v-if="isLoading || !hasResolvedCapabilities"
+              class="h-4 w-12"
+              data-testid="credits-balance-skeleton"
+            />
             <Tooltip v-else-if="!balance">
               <TooltipTrigger as-child>
                 <span
@@ -103,7 +109,7 @@
                 >
               </TooltipTrigger>
               <TooltipContent side="left">{{
-                $t('profileMenu.balanceUnavailable')
+                balanceMissingReason
               }}</TooltipContent>
             </Tooltip>
             <span
@@ -124,6 +130,7 @@
           />
         </HoverCardContent>
       </HoverCard>
+      <ProfileMenuCreditsHiddenNote />
       <PopoverRoot
         :open="flyout === 'creditsPinned'"
         @update:open="unpinCredits"
@@ -169,11 +176,17 @@
       class="flex items-center gap-2 p-2"
       data-testid="current-user-identity"
     >
-      <span
-        aria-hidden="true"
-        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-sm font-medium text-background uppercase"
-        >{{ monogram }}</span
+      <UserAvatar
+        :label="$t('auth.login.userAvatar')"
+        :photo-url="userPhotoUrl"
+        class="shrink-0"
       >
+        <span
+          aria-hidden="true"
+          class="flex size-full items-center justify-center bg-secondary text-sm font-semibold text-muted-foreground uppercase"
+          >{{ monogram }}</span
+        >
+      </UserAvatar>
       <div class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-sm text-foreground">{{
           userDisplayName || $t('g.user')
@@ -228,9 +241,11 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import { formatCreditsFromCents } from '@/base/credits/comfyCredits'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import ProfileMenuCreditsFlyout from '@/platform/account/components/ProfileMenuCreditsFlyout.vue'
+import ProfileMenuCreditsHiddenNote from '@/platform/account/components/ProfileMenuCreditsHiddenNote.vue'
 import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
 import { profileMenuRowClass } from '@/platform/account/components/profileMenuRow'
 import {
@@ -242,11 +257,13 @@ import {
   canDesktopHostSwitchWorkspace,
   isDesktopHostSignedIn
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
+import CreateProjectButton from '@/platform/workspace/projects/CreateProjectButton.vue'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const { accountActionsOnly = false, flyoutSide = 'left' } = defineProps<{
@@ -289,9 +306,21 @@ const switcherOpen = computed({
     else if (flyout.value === 'switcher') flyout.value = 'none'
   }
 })
-const { userDisplayName, userEmail, handleSignOut, isApiKeyLogin } =
-  useCurrentUser()
+const {
+  userDisplayName,
+  userEmail,
+  userPhotoUrl,
+  handleSignOut,
+  isApiKeyLogin
+} = useCurrentUser()
 const { balance, isLoading, fetchBalance } = useBillingContext()
+const { canViewWorkspaceUsage, hasResolvedCapabilities } =
+  useBillingCapabilities()
+const balanceMissingReason = computed(() =>
+  canViewWorkspaceUsage.value
+    ? t('profileMenu.balanceUnavailable')
+    : t('profileMenu.balanceHiddenFromMembers')
+)
 const settingsDialog = useSettingsDialog()
 const { showCreateWorkspaceDialog } = useWorkspaceDialogs()
 

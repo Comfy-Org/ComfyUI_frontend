@@ -9,16 +9,27 @@ import type {
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import type { Position, Size } from '@e2e/fixtures/types'
 import { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
+type ComfyPageHost = ComfyPageCore & {
+  readonly canvasOps: CanvasHelper
+  readonly vueNodes: VueNodeHelpers
+  readonly settings: SettingsHelper
+  readonly command: CommandHelper
+} & ConstructorParameters<typeof NodeReference>[1]
+
 export class NodeOperationsHelper {
   public readonly promptDialogInput: Locator
 
-  constructor(private comfyPage: ComfyPage) {
+  constructor(private comfyPage: ComfyPageHost) {
     this.promptDialogInput = this.page.getByRole('dialog').getByRole('textbox')
   }
 
@@ -187,6 +198,54 @@ export class NodeOperationsHelper {
     }
   }
 
+  async boxSelectNodes(nodeIds: string[]): Promise<void> {
+    const { from, to } = await this.page.evaluate((ids) => {
+      const corners = ids.flatMap((id) => {
+        const node = window.app!.graph.nodes.find(
+          (candidate) => String(candidate.id) === id
+        )
+        if (!node) throw new Error(`Node ${id} not found`)
+        const [x, y, width, height] = node.getBounding()
+        return [
+          window.app!.canvasPosToClientPos([x, y]),
+          window.app!.canvasPosToClientPos([x + width, y + height])
+        ]
+      })
+      const xs = corners.map(([x]) => x)
+      const ys = corners.map(([, y]) => y)
+      return {
+        from: { x: Math.min(...xs) - 20, y: Math.min(...ys) - 20 },
+        to: { x: Math.max(...xs) + 20, y: Math.max(...ys) + 20 }
+      }
+    }, nodeIds)
+    await this.comfyPage.canvasOps.dragAndDrop(from, to)
+  }
+
+  async getNodeLinkSnapshot() {
+    return this.page.evaluate(() => {
+      const graph = window.app!.graph
+      return {
+        nodes: graph.nodes
+          .map((node) => ({
+            id: String(node.id),
+            type: node.type,
+            position: [node.pos[0], node.pos[1]],
+            widgets: (node.widgets ?? []).map(({ name, value }) => ({
+              name,
+              value: value ?? null
+            }))
+          }))
+          .sort((left, right) => left.id.localeCompare(right.id)),
+        links: [...graph.links.values()]
+          .map(
+            (link) =>
+              `${link.origin_id}:${link.origin_slot}->${link.target_id}:${link.target_slot}`
+          )
+          .sort()
+      }
+    })
+  }
+
   async getSerializedGraph(): Promise<ComfyWorkflowJSON> {
     return this.page.evaluate(
       () => window.app!.graph.serialize() as ComfyWorkflowJSON
@@ -203,10 +262,9 @@ export class NodeOperationsHelper {
   }
 
   async loadGraph(data: ComfyWorkflowJSON): Promise<void> {
-    await this.page.evaluate(
-      (d) => window.app!.loadGraphData(d, true, true, null),
-      data
-    )
+    await this.page.evaluate(async (d) => {
+      await window.app!.loadGraphData(d, true, true, null)
+    }, data)
   }
 
   async repositionNodes(

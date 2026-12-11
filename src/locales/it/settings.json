@@ -59,6 +59,28 @@
     "name": "Mostra toolbox di selezione",
     "tooltip": "Visualizza una barra degli strumenti flottante quando i nodi sono selezionati, fornendo accesso rapido alle azioni comuni."
   },
+  "Comfy_Canvas_SmartGuides_Enabled": {
+    "name": "Aggancia a nodi, gruppi e collegamenti vicini durante il trascinamento e il ridimensionamento",
+    "tooltip": "Mostra linee guida e aggancia a bordi allineati, spaziature uniformi e collegamenti diritti. Tieni premuto Maiusc per agganciare invece alla griglia."
+  },
+  "Comfy_Canvas_SmartGuides_Gap": {
+    "name": "Spazio durante l'aggancio accanto a un altro nodo"
+  },
+  "Comfy_Canvas_SmartGuides_SnapDistance": {
+    "name": "Distanza di aggancio (pixel dello schermo)"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToEdges": {
+    "name": "Aggancia ai bordi di altri nodi e gruppi"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToSpacing": {
+    "name": "Aggancia a spaziature uniformi tra i nodi"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToWires": {
+    "name": "Aggancia in modo che i collegamenti diventino diritti"
+  },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Chiedi prima di inviare i nomi dei nodi e dei modelli per verificare la compatibilità con Comfy Cloud"
+  },
   "Comfy_ConfirmClear": {
     "name": "Richiedi conferma quando si cancella il workflow"
   },
@@ -69,8 +91,8 @@
     "name": "Abilita opzioni modalità sviluppatore (salvataggio API, ecc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Disattiva arrotondamento predefinito dei widget float.",
-    "tooltip": "(richiede il ricaricamento della pagina) Non è possibile disattivare l'arrotondamento quando è impostato dal nodo nel backend."
+    "name": "Disattiva l'arrotondamento predefinito dei widget a virgola mobile (deprecato)",
+    "tooltip": "Deprecato: non ha più alcun effetto. I widget a virgola mobile ricevono dal nodo il numero di cifre decimali e l'arrotondamento."
   },
   "Comfy_DisableSliders": {
     "name": "Disattiva gli slider dei widget dei nodi"
@@ -88,6 +110,10 @@
     "name": "Mostra i modelli mancanti nella scheda Problemi",
     "tooltip": "Se disabilitato, i file dei modelli non trovati non vengono elencati nella scheda Problemi e i relativi nodi non vengono evidenziati."
   },
+  "Comfy_ErrorSystem_ShowMissingNodes": {
+    "name": "Mostra i nodi mancanti nella scheda Problemi",
+    "tooltip": "Se disabilitata, i pacchetti di nodi mancanti non vengono elencati nella scheda Problemi e i relativi nodi non vengono evidenziati. Il workflow non può comunque essere eseguito finché non vengono installati."
+  },
   "Comfy_Execution_PreviewMethod": {
     "name": "Metodo di anteprima live",
     "options": {
@@ -100,8 +126,8 @@
     "tooltip": "Metodo di anteprima live durante la generazione dell'immagine. \"predefinito\" utilizza l'impostazione CLI del server."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Cifre decimali di arrotondamento per i widget float [0 = auto].",
-    "tooltip": "(richiede il ricaricamento della pagina)"
+    "name": "Sovrascrittura del numero di cifre decimali dei widget a virgola mobile (deprecato)",
+    "tooltip": "Deprecato: non ha più alcun effetto. I widget a virgola mobile ricevono dal nodo il numero di cifre decimali e l'arrotondamento."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Velocità auto-pan",
@@ -411,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Spaziatura elementi esploratore ad albero"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Nascondi gli zeri finali nei widget a virgola mobile",
+    "tooltip": "Visualizza 1.50 come 1.5 e 2.00 come 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Layout barra delle schede",
     "options": {
@@ -430,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "Valida workflow"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Ordinamento senza distinzione tra maiuscole e minuscole",
+    "tooltip": "Solo Nodes 2.0. Ordina alfabeticamente gli elenchi di file, come i modelli, indipendentemente da maiuscole e minuscole, anche per i controlli dopo la generazione. Gli elenchi che il server invia in un ordine prestabilito mantengono tale ordine."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Design moderno dei nodi (Nodes 2.0)",
     "tooltip": "Moderno: rendering basato su DOM con interattività avanzata, funzionalità native del browser e design visivo aggiornato. Classico: rendering tradizionale su canvas."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Nascondi le estensioni .safetensors e .sft",
+    "tooltip": "Solo Nodes 2.0. Nasconde queste estensioni nei widget dei modelli chiusi. Le altre estensioni restano visibili; le opzioni del menu a discesa e i valori salvati mantengono i nomi file completi."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Mostra il percorso contenitore dei valori annidati",
+    "options": {
+      "Always": "Sempre",
+      "Never": "Mai",
+      "When Locked": "Quando bloccato"
+    },
+    "tooltip": "Solo Nodes 2.0. Mostra il percorso della cartella prima del nome file nei widget dei modelli chiusi. \"Quando bloccato\" lo mostra solo mentre il widget è bloccato su una cartella. Quando è bloccato, i valori all'interno della cartella bloccata mostrano il percorso relativo a essa; gli altri valori mostrano il percorso completo."
   },
   "Comfy_WidgetControlMode": {
     "name": "Modalità controllo widget",
@@ -459,6 +506,15 @@
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Mostra conferma all'eliminazione dei workflow"
   },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Grafico caricato quando non è aperto alcun flusso di lavoro",
+    "options": {
+      "Default": "Predefinito",
+      "Empty": "Vuoto",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
+  },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Ripristina valori dei widget per nome"
   },
@@ -468,10 +524,6 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "Mostra i contenuti multimediali mancanti nella scheda Problemi",
     "tooltip": "Se disabilitato, le immagini, i video e gli audio di input non trovati non vengono elencati nella scheda Problemi e i relativi nodi non vengono evidenziati."
-  },
-  "Comfy_Workflow_ShowMissingNodesWarning": {
-    "name": "Mostra i nodi mancanti nella scheda Problemi",
-    "tooltip": "Se disabilitato, i pacchetti di nodi mancanti non vengono elencati nella scheda Problemi e i relativi nodi non vengono evidenziati. Il workflow non può comunque essere eseguito finché non vengono installati."
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "Ordina ID dei nodi al salvataggio del workflow"

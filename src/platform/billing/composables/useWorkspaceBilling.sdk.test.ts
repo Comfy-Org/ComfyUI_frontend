@@ -9,7 +9,7 @@ import { fakeBillingSdk } from '@/platform/billing/sdk/billingSdkTestUtils'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { stubAccountIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 
@@ -198,6 +198,26 @@ describe('useWorkspaceBilling reads with the billing SDK flag', () => {
     expect(billingApi.getBillingStatus).not.toHaveBeenCalled()
     expect(billing.tier.value).toBe('PRO')
     expect(billing.error.value).toBeNull()
+  })
+
+  it('asks the SDK readers for a read that does not join an earlier request when fresh', async () => {
+    flagState.billingSdkRailEnabled = true
+    sdkStatus({ subscription_tier: 'PRO' })
+    vi.mocked(harness.sdk.credits.read).mockResolvedValue({
+      status: 'ok',
+      value: {
+        balance: { amount_micros: 5_000_000, currency: 'USD' },
+        scope: SCOPE,
+        readAt: READ_AT
+      }
+    })
+    const billing = setupBilling()
+
+    await billing.fetchStatus({ fresh: true })
+    await billing.fetchBalance({ fresh: true })
+
+    expect(harness.sdk.status.read).toHaveBeenLastCalledWith({ fresh: true })
+    expect(harness.sdk.credits.read).toHaveBeenLastCalledWith({ fresh: true })
   })
 
   it('reports a status the host cannot hold exactly as a malformed read', async () => {

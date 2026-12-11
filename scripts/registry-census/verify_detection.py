@@ -29,6 +29,7 @@ sys.path.insert(0, HERE)
 from summarize_matrix import (  # noqa: E402
     CRITERION_LABELS,
     DELTA_CRITERION_LABEL,
+    NEW_HOOK_DELTA_CRITERION_LABEL,
     Verdict,
     evaluate,
 )
@@ -53,6 +54,8 @@ GATES = {
     'poison-customnodes-throw': (CRITERION_LABELS['hook_free'],),
     'poison-op-break': (CRITERION_LABELS['op_clean'],),
     'poison-serialize-throw': (CRITERION_LABELS['op_clean'],),
+    'poison-reload-loss': (CRITERION_LABELS['op_clean'],),
+    'poison-reload-positional': (CRITERION_LABELS['op_clean'],),
     'poison-desync': (CRITERION_LABELS['op_clean'],),
     'poison-foreign-widget': (CRITERION_LABELS['op_clean'],),
     'poison-store-read-throw': (CRITERION_LABELS['op_clean'],),
@@ -72,6 +75,10 @@ PROOF_EXEMPTIONS = {
         ' sensitivity is unit-tested'
     ),
     DELTA_CRITERION_LABEL: (
+        'requires a prior baseline rather than a poison pack; baseline'
+        ' sensitivity is unit-tested'
+    ),
+    NEW_HOOK_DELTA_CRITERION_LABEL: (
         'requires a prior baseline rather than a poison pack; baseline'
         ' sensitivity is unit-tested'
     ),
@@ -201,6 +208,23 @@ def main() -> int:
         == 'Error: foreign widget prototype methods lost:'
         ' draw,mouse,computeSize',
     )
+    check(
+        'reload: restored serialization mismatch is recorded',
+        'serialized graph changed after reload'
+        in (ops('poison-reload-loss').get('reload') or {}).get('err', ''),
+    )
+    check(
+        'reload: positional-only serialization mismatch is recorded',
+        'serialized graph changed after reload'
+        in (ops('poison-reload-positional').get('reload') or {}).get(
+            'err', ''
+        ),
+    )
+    check(
+        'reload: clean control preserves the serialized graph',
+        not (ops('clean-control').get('reload') or {}).get('err', '')
+        and bool(rows.get('clean-control', {}).get('reloadedSerialized')),
+    )
 
     check(
         'self-check: op-break degraded graph trips the runner self-check',
@@ -266,7 +290,10 @@ def main() -> int:
         not unmapped,
         'unmapped: ' + ', '.join(unmapped) if unmapped else '',
     )
-    all_criteria = set(CRITERION_LABELS.values()) | {DELTA_CRITERION_LABEL}
+    all_criteria = set(CRITERION_LABELS.values()) | {
+        DELTA_CRITERION_LABEL,
+        NEW_HOOK_DELTA_CRITERION_LABEL,
+    }
     poison_criteria = {
         label for labels in GATES.values() for label in labels
     }
