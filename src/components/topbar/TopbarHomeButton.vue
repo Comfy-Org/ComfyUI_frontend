@@ -6,6 +6,8 @@
     <Button
       as="a"
       :href="homeUrl"
+      target="_blank"
+      :rel="platformLinkRel()"
       variant="muted-textonly"
       size="unset"
       class="no-drag h-8 w-full rounded-lg px-2 hover:text-foreground"
@@ -21,6 +23,7 @@
 import Button from '@comfyorg/design-system/button/Button'
 import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
 import { productLink } from '@/platform/links/productLink'
+import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
 
 const workspaceOrigin = getComfyWorkspaceOrigin()
 const homeUrl = workspaceOrigin && productLink(workspaceOrigin, 'topbar_home')

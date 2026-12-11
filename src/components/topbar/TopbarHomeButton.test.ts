@@ -21,7 +21,7 @@ function renderHomeButton() {
 }
 
 describe('TopbarHomeButton', () => {
-  it('links to the workspace home in the same tab', () => {
+  it('links to the workspace home in a new tab', () => {
     vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', 'https://testapp.comfy.org')
     renderHomeButton()
 
@@ -30,7 +30,8 @@ describe('TopbarHomeButton', () => {
     expect(url.origin).toBe('https://testapp.comfy.org')
     expect(url.pathname).toBe('/')
     expect(url.searchParams.get('utm_campaign')).toBe('topbar_home')
-    expect(link).not.toHaveAttribute('target')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link.getAttribute('rel')).toContain('noopener')
   })
 
   it('renders nothing when no workspace origin is configured', () => {
