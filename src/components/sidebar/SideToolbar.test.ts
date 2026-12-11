@@ -181,6 +181,23 @@ describe('SideToolbar', () => {
     expect(screen.getByTestId('logout')).toBeInTheDocument()
   })
 
+  it('rechecks overflow when the Comfy menu moves into the sidebar', async () => {
+    let containerHeight = 10_000
+    const clientHeight = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(() => containerHeight)
+    onTestFinished(() => clientHeight.mockRestore())
+    const { rerender } = renderToolbar({ hideMenuButton: true })
+    const toolbar = screen.getByTestId('side-toolbar')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(toolbar).not.toHaveClass('overflowing-sidebar')
+
+    containerHeight = 0
+    await rerender({ hideMenuButton: false })
+
+    await waitFor(() => expect(toolbar).toHaveClass('overflowing-sidebar'))
+  })
+
   describe('profile button', () => {
     beforeEach(() => {
       useCurrentUser().isLoggedIn = computed(() => true)

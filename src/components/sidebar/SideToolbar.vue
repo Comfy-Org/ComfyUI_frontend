@@ -287,6 +287,13 @@ onMounted(() => {
 
   checkOverflow()
   watch([showProfileButton, showLoginButton], checkOverflow)
+  watch(
+    () => hideMenuButton,
+    async () => {
+      await nextTick()
+      checkOverflow()
+    }
+  )
 
   onBeforeUnmount(() => {
     overflowObserver.stop()
