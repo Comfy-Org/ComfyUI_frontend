@@ -832,7 +832,10 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN
       readonly properties: {
         readonly source: 'cloud_button' | 'errors_panel'
+        /** One id per cloud button dialog. The same id is on its check, its close and its first Deploy on Platform click. */
+        readonly correlation_id?: string
       } & (
+        | { readonly state: 'consent' }
         | {
             readonly state: 'ready'
             readonly asks_to_sign_in: boolean
@@ -885,6 +888,18 @@ export type RunOnCloudTelemetryEvent =
           | 'missing_models'
         /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
         readonly outcome: 'done' | 'dismissed' | 'closed'
+        readonly correlation_id: string
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_STARTED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** `button` when the user pressed Check compatibility; `remembered` when the check started on its own because they chose "Don't ask again" before. */
+        readonly trigger: 'button' | 'remembered'
+        /** Whether "Don't ask again" was ticked on this click. Always false for `remembered`. */
+        readonly dont_ask_again: boolean
+        readonly correlation_id: string
       }
     }
   | {
@@ -2800,6 +2815,7 @@ export const TelemetryEvents = {
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
   RUN_ON_CLOUD_DIALOG_CLOSED: 'app:run_on_cloud_dialog_closed',
+  RUN_ON_CLOUD_CHECK_STARTED: 'app:run_on_cloud_check_started',
   RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED: 'app:run_on_cloud_platform_tab_blocked',
 
   LOCAL_MCP_EXPOSED: 'app:local_mcp_exposed',

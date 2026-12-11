@@ -12,6 +12,7 @@
     :title="$t('openOnCloud.deploySetupDialog.missingTitle')"
     :missing="missingRows"
     :body="$t('openOnCloud.deploySetupDialog.missingBody')"
+    :initial-correlation-id="correlationId"
     @done="finish"
     @dismiss="dismiss"
   />
@@ -24,7 +25,7 @@
     "
     :needs-consent="state.kind !== 'ready'"
     :checking="state.kind === 'checking' && (!requestCheck || checkRequested)"
-    @check="startCheck"
+    @check="(dontAskAgain) => startCheck('button', dontAskAgain)"
     @done="finish"
     @dismiss="dismiss"
   />
@@ -38,6 +39,7 @@ import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 
 import {
   saveAskBeforeCloudCheck,
@@ -66,18 +68,29 @@ const emit = defineEmits<{
   signInToUpload: []
 }>()
 
+const correlationId = createJourneyId()
 const checkRequested = ref(false)
 const checkConsent = new AbortController()
 onBeforeUnmount(() => checkConsent.abort())
+const startsWithoutAsking = !!requestCheck && skipsCloudCheckQuestion()
 
-function startCheck(dontAskAgain = false) {
+function startCheck(trigger: 'button' | 'remembered', dontAskAgain = false) {
   if (checkRequested.value || !requestCheck?.(checkConsent.signal)) return
   checkRequested.value = true
+  useTelemetry()?.trackRunOnCloudEvent({
+    name: 'app:run_on_cloud_check_started',
+    properties: {
+      source: 'cloud_button',
+      trigger,
+      dont_ask_again: dontAskAgain,
+      correlation_id: correlationId
+    }
+  })
   if (dontAskAgain) void saveAskBeforeCloudCheck(false)
 }
 
 onMounted(() => {
-  if (skipsCloudCheckQuestion()) startCheck()
+  if (startsWithoutAsking) startCheck('remembered')
 })
 
 const { state: check } = storeToRefs(useCloudWorkflowCheckStore())
@@ -123,6 +136,7 @@ function dialogShownEvent(
 ): RunOnCloudTelemetryEvent {
   const name = 'app:run_on_cloud_dialog_shown'
   const source = 'cloud_button'
+  const correlation_id = correlationId
   switch (shown.kind) {
     case 'ready':
       return {
@@ -130,32 +144,54 @@ function dialogShownEvent(
         properties: {
           state: 'ready',
           source,
+          correlation_id,
           asks_to_sign_in: shown.asksToSignIn,
           unchecked_input_count: shown.uncheckedInputs.length
         }
       }
     case 'deploySetup':
-      return { name, properties: { state: 'deploy_setup', source } }
+      return {
+        name,
+        properties: { state: 'deploy_setup', source, correlation_id }
+      }
     case 'missingModels':
       return {
         name,
         properties: {
           state: 'missing_models',
           source,
+          correlation_id,
           missing_model_count: shown.models.length
         }
       }
   }
 }
 
+function asksBeforeCheck() {
+  return !!requestCheck && !uploadBatch && !checkRequested.value
+}
+
 let lastShown: Exclude<RunOnCloudModalState['kind'], 'checking'> | undefined
+let consentShown = false
 
 watch(
   state,
   (shown) => {
-    if (shown.kind === 'checking') return
-    lastShown = shown.kind
-    useTelemetry()?.trackRunOnCloudEvent(dialogShownEvent(shown))
+    if (shown.kind !== 'checking') {
+      lastShown = shown.kind
+      useTelemetry()?.trackRunOnCloudEvent(dialogShownEvent(shown))
+      return
+    }
+    if (consentShown || !asksBeforeCheck() || startsWithoutAsking) return
+    consentShown = true
+    useTelemetry()?.trackRunOnCloudEvent({
+      name: 'app:run_on_cloud_dialog_shown',
+      properties: {
+        state: 'consent',
+        source: 'cloud_button',
+        correlation_id: correlationId
+      }
+    })
   },
   { immediate: true }
 )
@@ -176,9 +212,7 @@ const SHOWN_STATE = {
 
 function closedState(): ClosedProperties['state'] {
   if (lastShown) return SHOWN_STATE[lastShown]
-  return requestCheck && !uploadBatch && !checkRequested.value
-    ? 'consent'
-    : 'checking'
+  return asksBeforeCheck() ? 'consent' : 'checking'
 }
 
 let outcome: ClosedProperties['outcome'] = 'closed'
@@ -196,7 +230,12 @@ function dismiss() {
 onBeforeUnmount(() => {
   useTelemetry()?.trackRunOnCloudEvent({
     name: 'app:run_on_cloud_dialog_closed',
-    properties: { source: 'cloud_button', state: closedState(), outcome }
+    properties: {
+      source: 'cloud_button',
+      state: closedState(),
+      outcome,
+      correlation_id: correlationId
+    }
   })
 })
 </script>

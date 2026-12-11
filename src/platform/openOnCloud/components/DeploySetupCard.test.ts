@@ -219,6 +219,27 @@ describe('DeploySetupCard', () => {
     )
   })
 
+  it("uses the dialog's id for the first click, then a new one", async () => {
+    renderCard({ initialCorrelationId: 'dialog-id' })
+    const link = screen.getByRole('link', { name: 'Deploy on Platform' })
+    link.addEventListener('click', (event) => event.preventDefault())
+
+    expect(
+      new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
+    ).toBe('dialog-id')
+
+    await userEvent.setup().click(link)
+
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith(
+      expect.objectContaining({ correlation_id: 'dialog-id' })
+    )
+    await vi.waitFor(() =>
+      expect(
+        new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
+      ).not.toBe('dialog-id')
+    )
+  })
+
   it("reports a blocked Platform tab with the click's hand-off id", async () => {
     handoff.needsSave.mockReturnValue(true)
     handoff.saveActiveWorkflow.mockResolvedValue(true)
