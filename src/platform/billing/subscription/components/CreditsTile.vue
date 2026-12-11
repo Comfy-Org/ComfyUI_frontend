@@ -235,7 +235,7 @@
         size="lg"
         class="w-full font-normal"
         :loading="isUpdatingPayment"
-        @click="updatePayment"
+        @click="updatePaymentFromTile"
       >
         {{ $t('workspacePanel.billingStatus.updatePayment') }}
       </Button>
@@ -311,7 +311,12 @@ const {
   canViewWorkspaceUsage,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile('credits_tile', paymentRecoveryAvailable)
+function updatePaymentFromTile() {
+  void updatePayment('credits_tile')
+}
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,

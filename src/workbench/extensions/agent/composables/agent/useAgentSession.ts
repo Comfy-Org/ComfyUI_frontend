@@ -31,8 +31,10 @@ import {
   getWorkspaceId,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { createUuidv4 } from '@/utils/uuid'
 import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSession'
+import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type {
   AgentActiveTabData,
   AgentAnswerReceipt,
@@ -111,9 +113,11 @@ type SentAttachment = Pick<
   'ref' | 'name' | 'previewUrl' | 'mediaUrl' | 'mediaKind'
 >
 
-interface SentTag {
-  id: string
-  title: string
+type SentTag = Pick<SelectedNode, 'id' | 'locatorId' | 'address' | 'title'>
+
+function selectionNodeIds({ id, locatorId, address }: SentTag): string[] {
+  if (address !== undefined) return [address]
+  return locatorId && parseNodeLocatorId(locatorId)?.subgraphUuid ? [] : [id]
 }
 
 export interface WorkflowTurnContext {
@@ -2110,9 +2114,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tags: SentTag[] | undefined,
     selectedWorkflowId: string | undefined
   ) {
-    if (tags === undefined || tags.length === 0) return undefined
+    const nodeIds = tags?.flatMap(selectionNodeIds) ?? []
+    if (nodeIds.length === 0) return undefined
     return {
-      node_ids: tags.map((tag) => tag.id),
+      node_ids: nodeIds,
       ...(selectedWorkflowId !== undefined
         ? { workflow_id: selectedWorkflowId }
         : {})
@@ -2124,7 +2129,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tags: SentTag[] | undefined,
     selectedWorkflowId: string | undefined
   ) {
-    const tagged = new Set((tags ?? []).map((tag) => tag.id))
+    const tagged = new Set((tags ?? []).flatMap(selectionNodeIds))
     const nodeIds = (canvasNodeIds ?? []).filter((id) => !tagged.has(id))
     if (nodeIds.length === 0) return undefined
     return {
@@ -2287,7 +2292,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function toTagStrings(tags?: SentTag[]): string[] {
-    return (tags ?? []).map((tag) => `${tag.title} #${tag.id}`)
+    return (tags ?? []).map((tag) => `${tag.title} #${tag.address ?? tag.id}`)
   }
 
   function shouldAdoptWorkflow(

@@ -28,7 +28,7 @@ export type ProjectOutcome =
 
 export type CreateEntry = 'hidden' | 'allowed' | 'limit_reached' | 'frozen'
 
-type ProjectsLoadOutcome = 'loaded' | 'not_available' | 'failed' | 'superseded'
+type ProjectsLoadResult = 'loaded' | 'not_available' | 'failed' | 'superseded'
 
 const unavailable: ProjectOutcome = {
   ok: false,
@@ -44,7 +44,12 @@ export const useProjectsStore = defineStore('projects', () => {
   const available = ref(false)
   const revision = shallowRef(0)
   let latestRequest = 0
-  let inFlightLoad: Promise<ProjectsLoadOutcome> | null = null
+  let inFlightLoad: Promise<ProjectsLoadResult> | null = null
+  let latestLoad: {
+    request: number
+    workspaceId: string | null
+    promise: Promise<ProjectsLoadResult>
+  } | null = null
   let unavailableFor: string | null = null
   let recoveringProjectId: string | null = null
   let restoringProjectId: string | null = null
@@ -65,6 +70,7 @@ export const useProjectsStore = defineStore('projects', () => {
     () => {
       latestRequest++
       inFlightLoad = null
+      latestLoad = null
       unavailableFor = null
       reset()
     },
@@ -147,12 +153,10 @@ export const useProjectsStore = defineStore('projects', () => {
 
   function handleLoadFailure(
     cause: unknown,
-    request: number,
     workspaceId: string | null,
     reportFailure: boolean
-  ): ProjectsLoadOutcome {
+  ): ProjectsLoadResult {
     if (projectFailureFrom(cause).kind === 'not_available') {
-      if (request !== latestRequest) return 'superseded'
       bootRestorePending = false
       takeDeploymentSwitchProject()
       reset()
@@ -168,34 +172,49 @@ export const useProjectsStore = defineStore('projects', () => {
     return 'failed'
   }
 
+  function adoptOrSupersede(
+    workspaceId: string | null
+  ): Promise<ProjectsLoadResult> | 'superseded' {
+    return latestLoad?.request === latestRequest &&
+      latestLoad.workspaceId === workspaceId
+      ? latestLoad.promise
+      : 'superseded'
+  }
+
   function load(
     options: { reportFailure?: boolean } = {}
-  ): Promise<ProjectsLoadOutcome> {
+  ): Promise<ProjectsLoadResult> {
     const { reportFailure = true } = options
     const workspaceId = workspaceStore.activeWorkspaceId
     if (workspaceId && workspaceId === unavailableFor) {
       return Promise.resolve('not_available')
     }
     const request = ++latestRequest
-    const promise: Promise<ProjectsLoadOutcome> = (async () => {
+    const promise: Promise<ProjectsLoadResult> = (async () => {
       try {
         const response = await projectsApi.list()
-        if (request !== latestRequest) return 'superseded'
+        if (request !== latestRequest) {
+          return await adoptOrSupersede(workspaceId)
+        }
         applyLoadedProjects(workspaceId, response)
         return 'loaded'
       } catch (cause) {
-        return handleLoadFailure(cause, request, workspaceId, reportFailure)
+        if (request !== latestRequest) {
+          return await adoptOrSupersede(workspaceId)
+        }
+        return handleLoadFailure(cause, workspaceId, reportFailure)
       } finally {
         if (request === latestRequest) inFlightLoad = null
       }
     })()
     inFlightLoad = promise
+    latestLoad = { request, workspaceId, promise }
     return promise
   }
 
   function ensureLoaded(
     options: { reportFailure?: boolean } = {}
-  ): Promise<ProjectsLoadOutcome> {
+  ): Promise<ProjectsLoadResult> {
     if (available.value && !hasPendingDeploymentSwitchProject()) {
       return Promise.resolve('loaded')
     }

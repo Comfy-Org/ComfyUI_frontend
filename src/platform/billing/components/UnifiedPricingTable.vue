@@ -376,7 +376,7 @@
           type="button"
           class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
           :disabled="isUpdatingPayment"
-          @click="updatePayment"
+          @click="updatePayment('pricing_notice')"
         >
           {{ t('subscription.paymentRecovery.ownerCta') }}
         </button>
@@ -510,13 +510,15 @@ interface Props {
   /** Initial plan scope. */
   initialPlanMode?: 'personal' | 'team'
   outstandingPaymentRefusals?: number
+  visible?: boolean
 }
 
 const {
   isLoading,
   loadingTier = null,
   initialPlanMode = 'personal',
-  outstandingPaymentRefusals = 0
+  outstandingPaymentRefusals = 0,
+  visible = true
 } = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -690,6 +692,7 @@ watch(
 
 const {
   updatePayment,
+  reportShownWhile,
   isUpdatingPayment,
   paymentRecoveryLock,
   refreshCapabilities
@@ -703,6 +706,10 @@ const signupPayment = useSubscriptionPaymentRecovery()
 const { subscriptionPaymentRecovery, recoveryPlanTier } = signupPayment
 const showSignupPaymentNotice = computed(
   () => isCloud && subscriptionPaymentRecovery.value !== null
+)
+reportShownWhile(
+  'pricing_notice',
+  () => visible && showPastDueNotice.value && !showSignupPaymentNotice.value
 )
 const signupPaymentTitle = computed(() => {
   const tierKey = recoveryPlanTier.value && toTierKey(recoveryPlanTier.value)
