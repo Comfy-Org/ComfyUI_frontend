@@ -66,7 +66,6 @@ import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
-import { api } from '@/scripts/api'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -208,7 +207,7 @@ const onCancelItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
     item.state === 'pending'
   ) {
     // State-agnostic cancel (see api.ts cancelJob for the runtime-parity caveat).
-    await api.cancelJob(jobId)
+    await queueStore.cancelJob(jobId)
     executionStore.clearInitializationByJobId(jobId)
     await queueStore.update()
   }
@@ -283,7 +282,7 @@ const interruptAll = wrapWithErrorHandlingAsync(async () => {
   if (!jobIds.length) return
 
   // State-agnostic batch cancel (see api.ts cancelJobs for the runtime-parity caveat).
-  await api.cancelJobs(jobIds)
+  await queueStore.cancelJobs(jobIds)
   executionStore.clearInitializationByJobIds(jobIds)
   await queueStore.update()
 })

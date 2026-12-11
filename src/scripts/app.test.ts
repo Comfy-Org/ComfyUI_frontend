@@ -113,6 +113,7 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import * as distribution from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -3386,6 +3387,17 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
+    beforeEach(() => {
+      const store = useRemoteConfigStore()
+      const previousConfig = store.config
+      const wasAuthenticated = store.isAuthenticatedConfigLoaded
+      store.acceptConfig(
+        { ...previousConfig, workflow_run_image_output_enabled: true },
+        wasAuthenticated
+      )
+      onTestFinished(() => store.acceptConfig(previousConfig, wasAuthenticated))
+    })
+
     function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
@@ -3403,6 +3415,281 @@ describe('ComfyApp', () => {
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       return workflow
     }
+
+    it.for([
+      {
+        platform: 'browser',
+        host: undefined,
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'submission_failed' }
+        ]
+      },
+      {
+        platform: 'Desktop without the dedicated relay',
+        host: { Telemetry: { capture: vi.fn() } },
+        events: []
+      },
+      {
+        platform: 'Desktop with the dedicated relay',
+        host: { Telemetry: { captureRunImageOutput: vi.fn() } },
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'submission_failed' }
+        ]
+      }
+    ])(
+      'checks visible-image cohort eligibility before a Run refusal on $platform',
+      async ({ host, events }) => {
+        vi.stubGlobal('__comfyDesktop2', host)
+        const graph = new LGraph()
+        const node = new LGraphNode('SaveImage')
+        node.comfyClass = 'SaveImage'
+        graph.add(node)
+        prepareEmptyPromptQueue(app, graph)
+        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+        vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
+        const post = vi.spyOn(api, 'queuePrompt')
+        const trackRunImageOutput = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackRunImageOutput })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await expect(
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        ).resolves.toBe(false)
+        expect(post).not.toHaveBeenCalled()
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
+          events.map((event) => expect.objectContaining(event))
+        )
+      }
+    )
+
+    it.for([
+      {
+        enabled: true,
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'cache_only' }
+        ]
+      },
+      { enabled: false, events: [] },
+      { enabled: undefined, events: [] }
+    ])(
+      'honors the Run image timing flag when a top-level SaveImage is cached ($enabled)',
+      async ({ enabled, events }) => {
+        const configStore = useRemoteConfigStore()
+        const previousConfig = configStore.config
+        const wasAuthenticated = configStore.isAuthenticatedConfigLoaded
+        configStore.acceptConfig(
+          { ...previousConfig, workflow_run_image_output_enabled: enabled },
+          wasAuthenticated
+        )
+        onTestFinished(() =>
+          configStore.acceptConfig(previousConfig, wasAuthenticated)
+        )
+        vi.stubGlobal('__comfyDesktop2', undefined)
+        const graph = new LGraph()
+        const topLevel = new LGraphNode('SaveImage')
+        topLevel.comfyClass = 'SaveImage'
+        graph.add(topLevel)
+        prepareEmptyPromptQueue(app, graph)
+        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+        vi.mocked(app.graphToPrompt).mockResolvedValue({
+          workflow: createWorkflowGraphData(),
+          output: {
+            [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+            '8:1': { class_type: 'SaveImage', inputs: {} }
+          }
+        })
+        const promptId = 'top-level-save-image'
+        vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
+        const trackRunImageOutput = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackRunImageOutput })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await expect(
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        ).resolves.toBe(true)
+        runImageOutput.recordCachedNodes(promptId, [topLevel.id])
+        runImageOutput.observeExecutionCompleted(promptId)
+
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
+          events.map((event) => expect.objectContaining(event))
+        )
+      }
+    )
+
+    function prepareSkippedSaveImage() {
+      vi.stubGlobal('__comfyDesktop2', undefined)
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      const graph = new LGraph()
+      const topLevel = new LGraphNode('SaveImage')
+      topLevel.comfyClass = 'SaveImage'
+      graph.add(topLevel)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+          '8': { class_type: 'PreviewImage', inputs: {} }
+        }
+      })
+      const promptId = 'skipped-save-image'
+      const nodeErrors = {
+        '7': {
+          ...nodeError([validationError('required_input_missing', 'image')]),
+          dependent_outputs: [String(topLevel.id)]
+        }
+      }
+      const executionStore = useExecutionStore()
+      executionStore.bindExecutionEvents()
+      onTestFinished(() => executionStore.unbindExecutionEvents())
+      const socket: EventTarget = api
+      function dispatchSkips() {
+        socket.dispatchEvent(
+          new CustomEvent('prompt_outputs_skipped', {
+            detail: { prompt_id: promptId, node_errors: nodeErrors }
+          })
+        )
+      }
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+      return { promptId, nodeErrors, dispatchSkips, trackRunImageOutput }
+    }
+
+    it('does not track a Run when the response skips its only SaveImage target', async () => {
+      const { promptId, nodeErrors, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: promptId,
+        node_errors: nodeErrors
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track a Run when a socket frame skips its only SaveImage before acknowledgement', async () => {
+      const { promptId, dispatchSkips, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
+        dispatchSkips()
+        return { prompt_id: promptId, node_errors: {} }
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track a Run when a socket frame skips its only SaveImage after acknowledgement', async () => {
+      const { promptId, dispatchSkips, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: promptId,
+        node_errors: {}
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      dispatchSkips()
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track an accepted Run when Chat pruning removes every SaveImage', async () => {
+      const graph = new LGraph()
+      function addNode(type: string) {
+        const node = new LGraphNode(type)
+        node.comfyClass = type
+        graph.add(node)
+        return String(node.id)
+      }
+      const chat = addNode('ChatInput')
+      const encode = addNode('CLIPTextEncode')
+      const sample = addNode('KSampler')
+      const decode = addNode('VAEDecode')
+      const save = addNode('SaveImage')
+      const empty = addNode('EmptyImage')
+      const preview = addNode('PreviewImage')
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      useNodeDefStore().updateNodeDefs(
+        ['ChatInput', 'EmptyImage', 'PreviewImage'].map((name) => ({
+          name,
+          display_name: name,
+          category: 'test',
+          python_module:
+            name === 'ChatInput' ? 'comfy_extras.nodes_chat' : 'nodes',
+          description: '',
+          output: [],
+          output_node: name === 'PreviewImage',
+          input: {}
+        }))
+      )
+      const previewPrompt = {
+        [empty]: {
+          class_type: 'EmptyImage',
+          inputs: { width: 64, height: 64, batch_size: 1, color: 0 }
+        },
+        [preview]: {
+          class_type: 'PreviewImage',
+          inputs: { images: [empty, 0] }
+        }
+      }
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [chat]: { class_type: 'ChatInput', inputs: {} },
+          [encode]: {
+            class_type: 'CLIPTextEncode',
+            inputs: { text: [chat, 0] }
+          },
+          [sample]: {
+            class_type: 'KSampler',
+            inputs: { positive: [encode, 0] }
+          },
+          [decode]: {
+            class_type: 'VAEDecode',
+            inputs: { samples: [sample, 0] }
+          },
+          [save]: { class_type: 'SaveImage', inputs: { images: [decode, 0] } },
+          ...previewPrompt
+        }
+      })
+      const promptId = 'preview-only'
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: promptId })
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(true)
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        0,
+        expect.objectContaining({ output: previewPrompt }),
+        expect.anything()
+      )
+      runImageOutput.recordCachedNodes(promptId, [])
+      runImageOutput.observeExecutionCompleted(promptId)
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {
       prepareEmptyPromptQueue()
