@@ -122,10 +122,11 @@ export class RankedSearch<T> {
       const matches = match(query)
       if (!advancedScoring) return matches.map(({ item }) => item)
       return matches
-        .map(({ item, match }) => ({
+        .map(({ item, match, looseTerms }) => ({
           item,
           scores: [
             matchTiers.indexOf(match),
+            looseTerms,
             ...this.calcAuxScores(query.toLocaleLowerCase(), item, 0)
           ]
         }))

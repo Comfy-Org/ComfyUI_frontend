@@ -52,12 +52,22 @@ describe('createTermMatchSearch with approximate matching', () => {
 
   it('lists approximate matches after exact and typo matches', () => {
     expect(
-      search('decode', ['Redecider', 'Decade Counter', 'VAE Decode'])
+      search('decode', ['Redecider', 'Decade Counter', 'VAE Decode']).map(
+        ({ item, match }) => ({ item, match })
+      )
     ).toEqual([
       { item: 'VAE Decode', match: 'literal' },
       { item: 'Decade Counter', match: 'typo' },
       { item: 'Redecider', match: 'approximate' }
     ])
+  })
+
+  it('lists approximate matches that abbreviate a word first', () => {
+    expect(
+      search('ckpt', ['Audio Capture', 'Checkpoint Save']).map(
+        ({ item }) => item
+      )
+    ).toEqual(['Checkpoint Save', 'Audio Capture'])
   })
 
   it('matches nothing approximately unless asked', () => {

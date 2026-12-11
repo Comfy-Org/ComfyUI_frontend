@@ -153,17 +153,39 @@ function matchesApproximately(
   )
 }
 
+function isSubsequence(term: string, word: string): boolean {
+  let next = 0
+  for (const char of word) if (char === term[next]) next++
+  return next === term.length
+}
+
+function abbreviatesWord(
+  term: SearchTerm,
+  fields: readonly SearchText[]
+): boolean {
+  return fields.some((field) =>
+    field.words.some(
+      (word) => word[0] === term.compact[0] && isSubsequence(term.compact, word)
+    )
+  )
+}
+
+interface TermsMatch {
+  match: FieldMatch
+  looseTerms: number
+}
+
 function matchTerm(
   term: SearchTerm,
   fields: readonly SearchText[],
   approximate: boolean
-): FieldMatch {
+): TermsMatch {
   const literal = fields.some(
     (field) =>
       field.text.includes(term.text) ||
       (term.compact !== '' && field.compact.includes(term.compact))
   )
-  if (literal) return 'literal'
+  if (literal) return { match: 'literal', looseTerms: 0 }
   const typo =
     term.maxEdits > 0 &&
     fields.some((field) =>
@@ -174,22 +196,31 @@ function matchTerm(
             term.maxEdits
       )
     )
-  if (typo) return 'typo'
-  return approximate && matchesApproximately(term, fields)
-    ? 'approximate'
-    : 'none'
+  if (typo) return { match: 'typo', looseTerms: 0 }
+  if (!approximate || !matchesApproximately(term, fields))
+    return { match: 'none', looseTerms: 1 }
+  return {
+    match: 'approximate',
+    looseTerms: abbreviatesWord(term, fields) ? 0 : 1
+  }
 }
 
 function matchTerms(
   terms: readonly SearchTerm[],
   fields: readonly SearchText[],
   approximate = false
-): FieldMatch {
-  let result: FieldMatch = 'literal'
+): TermsMatch {
+  let result: TermsMatch = { match: 'literal', looseTerms: 0 }
   for (const term of terms) {
-    const match = matchTerm(term, fields, approximate)
-    if (match === 'none') return 'none'
-    if (matchOrder.indexOf(match) > matchOrder.indexOf(result)) result = match
+    const { match, looseTerms } = matchTerm(term, fields, approximate)
+    if (match === 'none') return { match, looseTerms }
+    result = {
+      match:
+        matchOrder.indexOf(match) > matchOrder.indexOf(result.match)
+          ? match
+          : result.match,
+      looseTerms: result.looseTerms + looseTerms
+    }
   }
   return result
 }
@@ -200,18 +231,22 @@ export function createTermMatcher(
 ): ((fields: readonly string[]) => boolean) | undefined {
   const terms = toSearchTerms(query)
   if (!terms.length) return undefined
-  return (fields) => matchTerms(terms, fields.map(toSearchText)) !== 'none'
+  return (fields) =>
+    matchTerms(terms, fields.map(toSearchText)).match !== 'none'
 }
 
 interface TermSearchMatch<T> {
   item: T
   match: TermMatch
+  looseTerms: number
 }
 
 /**
  * Like `createTermSearch`, but reports how each result matched. With
  * `approximate`, a term may also match anywhere in a field within
- * 30% of its length in edits; those results come last.
+ * 30% of its length in edits; those results come last, with terms that
+ * abbreviate a word (`ckpt` for `checkpoint`) ahead of looser ones.
+ * `looseTerms` counts the terms that matched neither way.
  */
 export function createTermMatchSearch<T>(
   items: readonly T[],
@@ -225,17 +260,25 @@ export function createTermMatchSearch<T>(
   return (query) => {
     const terms = toSearchTerms(query)
     if (!terms.length)
-      return items.map((item) => ({ item, match: 'literal' as const }))
+      return items.map((item) => ({
+        item,
+        match: 'literal' as const,
+        looseTerms: 0
+      }))
     const tiers: Record<TermMatch, TermSearchMatch<T>[]> = {
       literal: [],
       typo: [],
       approximate: []
     }
     for (const { item, fields } of index) {
-      const match = matchTerms(terms, fields, approximate)
-      if (match !== 'none') tiers[match].push({ item, match })
+      const { match, looseTerms } = matchTerms(terms, fields, approximate)
+      if (match !== 'none') tiers[match].push({ item, match, looseTerms })
     }
-    return [...tiers.literal, ...tiers.typo, ...tiers.approximate]
+    return [
+      ...tiers.literal,
+      ...tiers.typo,
+      ...tiers.approximate.sort((a, b) => a.looseTerms - b.looseTerms)
+    ]
   }
 }
 
