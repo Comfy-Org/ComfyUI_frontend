@@ -19,9 +19,14 @@ import {
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 
 import {
+  HEARD,
   SPEECH_SETTING,
   addIdeNode,
-  imageTypeLabelPixels
+  imageTypeLabelPixels,
+  promptText,
+  setPromptText,
+  spokenTexts,
+  stubSpeech
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.alekpet'
 
 for (const renderer of PACK_RENDERERS) {
@@ -82,35 +87,57 @@ for (const renderer of PACK_RENDERERS) {
       test.describe('Speech and recognition', () => {
         test.use({ initialLocalStorage: { [SPEECH_SETTING]: 'true' } })
 
+        test.beforeEach(async ({ page }) => {
+          await stubSpeech(page)
+        })
+
         test.beforeEach(async ({ comfyPage }) => {
           await expectPackLoaded(comfyPage, 'ComfyUI_Custom_Nodes_AlekPet')
           await keepMixlabOffNodeDrawHooks(comfyPage)
           await showEmptyGraphAtZoomOne(comfyPage)
         })
 
-        test('Speech and recognition buttons overlay the CLIP Text Encode prompt (enabled by its setting)', async ({
+        test('Speech and recognition buttons on the CLIP Text Encode prompt speak it and write what is heard (enabled by its setting)', async ({
           comfyPage
         }) => {
+          const { page } = comfyPage
           const id = await addPackNode(
             comfyPage,
             'CLIPTextEncode',
             [300, 150],
             [400, 220]
           )
-          const overlay = comfyPage.page.locator(
-            '.alekpet_extras_node_speechrecognition_box'
-          )
-          await expect(overlay).toHaveCount(1)
+          await setPromptText(comfyPage, id, 'a quiet cat')
+          const speak = page
+            .getByTitle('Speak text', { exact: true })
+            .or(page.getByRole('button', { name: 'Speak text' }))
+            .first()
+          const recognize = page
+            .getByTitle('Speech recognition', { exact: true })
+            .or(page.getByRole('button', { name: 'Recognize speech' }))
+            .first()
 
-          await expect(overlay).toBeVisible()
+          await expect(speak).toBeVisible()
           await expect(async () => {
-            const box = await overlay.boundingBox()
-            expect(box, 'overlay has a box').not.toBeNull()
+            const box = await speak.boundingBox()
+            expect(box, 'speak button has a box').not.toBeNull()
             expect(
               contains(await paddedNodeRect(comfyPage, id), box!),
-              'overlay inside the node'
+              'speak button inside the node'
             ).toBe(true)
           }).toPass({ timeout: 10_000 })
+
+          await speak.click()
+          await expect
+            .poll(() => spokenTexts(comfyPage), { message: 'text spoken' })
+            .toEqual(['a quiet cat'])
+
+          await recognize.click()
+          await expect
+            .poll(() => promptText(comfyPage, id), {
+              message: 'heard text written into the prompt'
+            })
+            .toContain(HEARD)
         })
       })
     }
