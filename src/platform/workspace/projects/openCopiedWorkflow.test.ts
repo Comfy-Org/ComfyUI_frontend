@@ -177,7 +177,7 @@ describe('openCopiedWorkflow', () => {
     const copied = registerCopiedWorkflow()
     const switchSpy = vi.spyOn(useProjectSwitchStore(), 'switchToOutcome')
     const syncSpy = vi
-      .spyOn(useWorkflowStore(), 'syncWorkflows')
+      .spyOn(useWorkflowStore(), 'syncWorkflowsResult')
       .mockResolvedValue(true)
     const toastId = useToast().success('Copied to Studio')
 
@@ -197,7 +197,7 @@ describe('openCopiedWorkflow', () => {
     await loadProjects()
     useProjectsStore().select('proj-studio')
     registerCopiedWorkflow()
-    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockImplementation(
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockImplementation(
       async () => {
         useProjectsStore().select('proj-default')
         return false
@@ -393,7 +393,7 @@ describe('openCopiedWorkflow', () => {
   it('syncs only once and tracks failed when the already-selected destination list returns 403', async () => {
     await loadProjects()
     useProjectsStore().select('proj-studio')
-    const syncSpy = vi.spyOn(useWorkflowStore(), 'syncWorkflows')
+    const syncSpy = vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult')
     vi.mocked(projectWorkflowsApi.list).mockRejectedValue(
       new WorkspaceApiError('Forbidden', 403, 'permission_denied')
     )

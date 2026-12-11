@@ -124,7 +124,7 @@ function createTabsScenario() {
   vi.mocked(workflowStore.isActive).mockImplementation(
     ({ path }) => state.active === path
   )
-  vi.mocked(workflowStore.syncWorkflows).mockResolvedValue(true)
+  vi.mocked(workflowStore.syncWorkflows).mockResolvedValue(undefined)
   vi.mocked(workflowStore.openWorkflowsInBackground).mockImplementation(
     ({ left = [], right = [] }) => {
       state.open = union(union(left, state.open), right)
@@ -795,8 +795,8 @@ describe('useProjectSwitchStore', () => {
         let finishSync!: () => void
         vi.mocked(useWorkflowStore().syncWorkflows).mockImplementationOnce(
           () =>
-            new Promise<boolean>((resolve) => {
-              finishSync = () => resolve(true)
+            new Promise<void>((resolve) => {
+              finishSync = resolve
             })
         )
 

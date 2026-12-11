@@ -48,7 +48,7 @@ async function ensureDestinationSelected(
       return { outcome: 'failed' }
     }
   }
-  const synced = await useWorkflowStore().syncWorkflows()
+  const synced = await useWorkflowStore().syncWorkflowsResult()
   return isDestinationSelected()
     ? { outcome: 'ready', synced }
     : { outcome: 'stayed' }
@@ -82,7 +82,7 @@ async function locateCopiedWorkflow(
     return { kind: 'missing', outcome: alreadySynced ? 'not_found' : 'failed' }
   }
 
-  const synced = await useWorkflowStore().syncWorkflows()
+  const synced = await useWorkflowStore().syncWorkflowsResult()
   if (!isDestinationSelected()) return { kind: 'missing', outcome: 'stayed' }
 
   const refreshed = findCopiedWorkflow(copied, isDefaultProject)

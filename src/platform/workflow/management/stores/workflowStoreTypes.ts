@@ -59,7 +59,7 @@ export interface WorkflowStore {
   persistedWorkflows: ComfyWorkflow[]
   modifiedWorkflows: ComfyWorkflow[]
   getWorkflowByPath: (path: string) => ComfyWorkflow | null
-  syncWorkflows: (dir?: string) => Promise<boolean>
+  syncWorkflows: (dir?: string) => Promise<void>
   isSyncLoading: boolean
   loadWorkflows: () => Promise<void>
   reorderWorkflows: (from: number, to: number) => void

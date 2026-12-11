@@ -230,7 +230,7 @@ describe('CopyToProjectDialogContent', () => {
     projectsStore.select('proj-studio')
     const syncSpy = vi
       .spyOn(useWorkflowStore(), 'syncWorkflows')
-      .mockResolvedValue(true)
+      .mockResolvedValue(undefined)
     vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
       ...mirror,
       id: 'wf-studio-copy',
@@ -262,9 +262,10 @@ describe('CopyToProjectDialogContent', () => {
     const projectsStore = useProjectsStore()
     await projectsStore.load()
     projectsStore.select('proj-studio')
-    const syncError = new Error('sync failed')
-    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockImplementationOnce(() => {
-      throw syncError
+    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
+    const toastError = new Error('toast failed')
+    vi.spyOn(useToast(), 'success').mockImplementationOnce(() => {
+      throw toastError
     })
     const closeSpy = vi.spyOn(useDialogStore(), 'closeDialog')
     vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
@@ -291,7 +292,7 @@ describe('CopyToProjectDialogContent', () => {
         })
       )
       expect(useToast().toasts).toEqual([])
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(syncError, {
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(toastError, {
         errorType: 'failure_copying_workflow',
         surface: 'workspace'
       })

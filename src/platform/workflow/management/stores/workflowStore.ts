@@ -999,7 +999,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const isSyncLoading = ref(false)
   let syncGeneration = 0
 
-  async function syncWorkflows(dir: string = ''): Promise<boolean> {
+  async function syncWorkflowsResult(dir: string = ''): Promise<boolean> {
     const projectsAvailable = useProjectsStore().available
     const generation = ++syncGeneration
     const projectId = activeProjectId()
@@ -1021,6 +1021,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
         isSyncLoading.value = false
       }
     }
+  }
+
+  async function syncWorkflows(dir: string = ''): Promise<void> {
+    await syncWorkflowsResult(dir)
   }
 
   async function loadWorkflows(): Promise<void> {
@@ -1383,6 +1387,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     modifiedWorkflows,
     getWorkflowByPath,
     syncWorkflows,
+    syncWorkflowsResult,
     isSyncLoading,
     loadWorkflows,
 

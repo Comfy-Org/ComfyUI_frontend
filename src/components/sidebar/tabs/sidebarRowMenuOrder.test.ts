@@ -73,7 +73,7 @@ describe('Shared sidebar row menu order', () => {
     useSettingStore().settingValues['Comfy.Workflow.WorkflowTabsPosition'] =
       'Topbar'
     useSettingStore().settingValues['Comfy.NodeLibrary.Bookmarks.V2'] = []
-    vi.mocked(useWorkflowStore().syncWorkflows).mockResolvedValue(true)
+    vi.mocked(useWorkflowStore().syncWorkflows).mockResolvedValue(undefined)
     vi.mocked(useWorkflowBookmarkStore().loadBookmarks).mockResolvedValue(
       undefined
     )

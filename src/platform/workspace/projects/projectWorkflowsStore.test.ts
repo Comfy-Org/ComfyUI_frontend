@@ -466,19 +466,25 @@ describe('project workflows panel integration', () => {
     }
   )
 
-  it('returns true when syncWorkflows applies the current generation and false on error or superseding', async () => {
+  it('returns true from syncWorkflowsResult when current generation applies, false on error or superseding, and keeps syncWorkflows returning undefined', async () => {
     await enableProjectsAndSelect('proj-studio')
     const store = useWorkflowStore()
+    const refresh: () => Promise<void> = () => store.syncWorkflows()
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-0', 'initial')
+    ])
+    expect(await refresh()).toBeUndefined()
 
     vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
       new WorkspaceApiError('Internal Server Error', 500)
     )
-    expect(await store.syncWorkflows()).toBe(false)
+    expect(await store.syncWorkflowsResult()).toBe(false)
 
     vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
       new DOMException('The selected project changed', 'AbortError')
     )
-    expect(await store.syncWorkflows()).toBe(false)
+    expect(await store.syncWorkflowsResult()).toBe(false)
 
     const first = deferred<WorkflowResponse[]>()
     const second = deferred<WorkflowResponse[]>()
@@ -486,8 +492,8 @@ describe('project workflows panel integration', () => {
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise)
 
-    const sync1 = store.syncWorkflows()
-    const sync2 = store.syncWorkflows()
+    const sync1 = store.syncWorkflowsResult()
+    const sync2 = store.syncWorkflowsResult()
     second.resolve([row('wf-2', 'latest')])
     expect(await sync2).toBe(true)
     first.resolve([row('wf-1', 'stale')])
