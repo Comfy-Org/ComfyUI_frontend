@@ -390,7 +390,7 @@ export function findingText(finding: LayoutFinding) {
     case 'overflow':
       return `${label}: ${finding.pixels} px`
     case 'drawingMissing':
-      return `${label}: on classic the pack's node draw hook adds ${finding.pixels} distinct-colour px; Nodes 2.0 does not call the hook and spatially matches ${finding.found} of those px`
+      return `${label}: on classic the pack's node draw hook adds ${finding.pixels} distinct-color px; Nodes 2.0 does not call the hook and spatially matches ${finding.found} of those px`
     case 'error':
       return `${label}: ${finding.message}`
     case 'noResponse':

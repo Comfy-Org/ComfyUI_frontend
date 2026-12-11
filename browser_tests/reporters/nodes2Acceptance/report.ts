@@ -169,7 +169,7 @@ function litegraphStatus(classicRuns: RecordedTest[]): LitegraphStatus {
   return classicRuns.every((run) => run.status === 'passed') ? 'pass' : 'fail'
 }
 
-function labelled(tested: RefRuns[], entry: RefRuns, text: string) {
+function labeled(tested: RefRuns[], entry: RefRuns, text: string) {
   return tested.length > 1 ? `${entry.ref.title}: ${text}` : text
 }
 
@@ -180,7 +180,7 @@ function invalidResult(tested: RefRuns[]): string | undefined {
   if (inconsistent.length)
     return inconsistent
       .map((entry) =>
-        labelled(
+        labeled(
           tested,
           entry,
           `inconsistent across repeated runs (${statuses(entry.subject)})`
@@ -215,7 +215,7 @@ function invalidResult(tested: RefRuns[]): string | undefined {
   if (missing.length)
     return missing
       .map((entry) =>
-        labelled(
+        labeled(
           tested,
           entry,
           entry.subject.length === 0
@@ -245,7 +245,7 @@ function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
       result: measured || 'Meets the requirement'
     }
   const errors = failed
-    .map((entry) => labelled(tested, entry, entry.subject.at(-1)!.error))
+    .map((entry) => labeled(tested, entry, entry.subject.at(-1)!.error))
     .join(' | ')
   return { nodes2: 'fail', result: measured || errors }
 }

@@ -81,7 +81,7 @@ export async function clickButtonWidget(
       .click()
     return
   }
-  const centre = await comfyPage.page.evaluate(
+  const center = await comfyPage.page.evaluate(
     ({ nodeId, name }) => {
       const node = window.app!.graph.getNodeById(nodeId)!
       const widget = node.widgets!.find((w) => w.name === name)!
@@ -92,7 +92,7 @@ export async function clickButtonWidget(
     },
     { nodeId, name }
   )
-  const point = await nodeLocalPoint(comfyPage, nodeId, centre)
+  const point = await nodeLocalPoint(comfyPage, nodeId, center)
   await comfyPage.page.mouse.click(point.x, point.y)
 }
 

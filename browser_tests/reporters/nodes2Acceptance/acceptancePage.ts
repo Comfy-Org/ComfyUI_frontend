@@ -46,14 +46,14 @@ const PERFORMANCE_SECTION = 'Performance'
 
 const PACKS = 'Popular node packs should not break on Nodes 2.0'
 const SIZE = 'Node inputs: size and layout'
-const VALUES = 'Node inputs: value behaviour'
+const VALUES = 'Node inputs: value behavior'
 const EVENTS = 'Node inputs: events, states and menus'
 const PERFORMANCE = 'Performance comparable to Litegraph'
 const CATEGORY_ORDER = [PACKS, SIZE, VALUES, EVENTS, PERFORMANCE]
 
 const INPUT_CATEGORIES: Record<string, string> = {
   'Size and layout': SIZE,
-  'Value behaviour': VALUES,
+  'Value behavior': VALUES,
   'Events, states and menus': EVENTS
 }
 
@@ -435,7 +435,7 @@ function issuesHtml(items: Item[]) {
     )
   ).length
   return `<h2>Nodes 2.0 features that custom nodes rely on: ${failing} of ${COMPATIBILITY_ISSUES.length} breaking custom nodes</h2>
-<p>Each is a Litegraph behaviour Nodes 2.0 does not provide yet. The custom node rows below cite the code of the cause where it is known. A feature passes once every custom node test that depends on it passes; its failures are counted once, in those custom node rows.</p>
+<p>Each is a Litegraph behavior Nodes 2.0 does not provide yet. The custom node rows below cite the code of the cause where it is known. A feature passes once every custom node test that depends on it passes; its failures are counted once, in those custom node rows.</p>
 <table>
 <tr><th>Feature</th><th>Nodes 2.0</th><th>What breaks</th><th>Ticket</th></tr>
 ${COMPATIBILITY_ISSUES.map((issue) => issueRow(issue, items)).join('\n')}

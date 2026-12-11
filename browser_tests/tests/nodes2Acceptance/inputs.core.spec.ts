@@ -37,7 +37,7 @@ for (const renderer of RENDERERS) {
         })
       }
 
-      test('the first input and output sockets are centred 14 px below the body top', async ({
+      test('the first input and output sockets are centered 14 px below the body top', async ({
         comfyPage
       }) => {
         await showKSamplerAtZoomOne(comfyPage)

@@ -238,7 +238,7 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([length, typeAndData, crc])
 }
 
-/** Encodes an opaque RGB PNG filled with one colour. */
+/** Encodes an opaque RGB PNG filled with one color. */
 export function createSolidPng(
   width: number,
   height: number,

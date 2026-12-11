@@ -125,7 +125,7 @@ for (const renderer of RENDERERS) {
         expect(knobArea, 'knob area exists').not.toBeNull()
         expect(
           await saturatedPixels(comfyPage, knobArea!),
-          'coloured knob pixels'
+          'colored knob pixels'
         ).toBeGreaterThan(200)
       })
 

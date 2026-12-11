@@ -194,7 +194,7 @@ describe('acceptanceItems', () => {
             priority: 'TBD'
           }),
           row('fail', {
-            group: 'Value behaviour',
+            group: 'Value behavior',
             text: 'value',
             priority: 'MUST'
           })
@@ -206,7 +206,7 @@ describe('acceptanceItems', () => {
 
     expect(items.map((item) => [item.category, item.text])).toEqual([
       ['Node inputs: size and layout', 'size'],
-      ['Node inputs: value behaviour', 'value'],
+      ['Node inputs: value behavior', 'value'],
       ['Node inputs: events, states and menus', 'event']
     ])
   })
@@ -234,7 +234,7 @@ describe('renderAcceptance', () => {
     expect(html).not.toContain('src="layout/img/')
   })
 
-  it('summarises every test and shows the A/B screenshots of a broken node', () => {
+  it('summarizes every test and shows the A/B screenshots of a broken node', () => {
     const entry = broken()
     const html = renderAcceptance(
       [section(PACKS, [row('fail', { priority: 'MUST' })])],

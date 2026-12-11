@@ -76,7 +76,7 @@ describe('hookDrawing', () => {
     })
   })
 
-  it('finds nothing when the hooks paint in the colour already there', () => {
+  it('finds nothing when the hooks paint in the color already there', () => {
     expect(
       hookDrawing(
         nodeImage(classicNode, [
@@ -92,7 +92,7 @@ describe('hookDrawing', () => {
 describe('drawingFound', () => {
   const widerNode: ClientBox = { x: 10, y: 10, width: 260, height: 120 }
 
-  it('keeps old colour-only evidence inconclusive', () => {
+  it('keeps old color-only evidence inconclusive', () => {
     expect(
       drawingFound(nodeImage(widerNode), widerNode, {
         ...classicDrawing,
@@ -114,7 +114,7 @@ describe('drawingFound', () => {
     ).toBe(expected)
   })
 
-  it('does not mistake a nearby patch of the same colour for the drawing', () => {
+  it('does not mistake a nearby patch of the same color for the drawing', () => {
     const unrelated = { x: 232, y: 30, width: 10, height: 10 }
 
     expect(

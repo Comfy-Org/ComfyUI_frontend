@@ -684,7 +684,7 @@
       "type": "FL_GradGenerator",
       "kind": "drawingMissing",
       "status": "broken",
-      "summary": "The gradient editor and colour picker are not drawn; clicks do nothing.",
+      "summary": "The gradient editor and color picker are not drawn; clicks do nothing.",
       "ticket": "FRONT-4441",
       "causes": ["NC-01", "NC-02"]
     },
@@ -873,7 +873,7 @@
       "type": "RadianceResolution",
       "kind": "drawingMissing",
       "status": "by-design",
-      "summary": "Not a problem: the pack hides its frame and aspect widgets when video is off, and Nodes 2.0 honours that; nothing is missing.",
+      "summary": "Not a problem: the pack hides its frame and aspect widgets when video is off, and Nodes 2.0 honors that; nothing is missing.",
       "ticket": null
     },
     {
@@ -913,7 +913,7 @@
       "type": "Debug Metadata (LoraManager)",
       "kind": "tooBig",
       "status": "by-design",
-      "summary": "Nodes 2.0 honours the pack's 300 px minimum width, which classic ignores; same content, full title.",
+      "summary": "Nodes 2.0 honors the pack's 300 px minimum width, which classic ignores; same content, full title.",
       "ticket": null
     },
     {
@@ -921,7 +921,7 @@
       "type": "Lora Info (LoraManager)",
       "kind": "tooBig",
       "status": "by-design",
-      "summary": "Nodes 2.0 honours the pack's 300 px minimum width, which classic ignores; same content, full title.",
+      "summary": "Nodes 2.0 honors the pack's 300 px minimum width, which classic ignores; same content, full title.",
       "ticket": null
     },
     {
@@ -1143,7 +1143,7 @@
       "type": "Image Blank",
       "kind": "differentResponse",
       "status": "by-design",
-      "summary": "Not a problem: the colour wheel works the same; it is drawn slightly larger, so a click at the same row position picks a nearby colour.",
+      "summary": "Not a problem: the color wheel works the same; it is drawn slightly larger, so a click at the same row position picks a nearby color.",
       "ticket": null
     },
     {
@@ -1151,7 +1151,7 @@
       "type": "Image Blank",
       "kind": "noResponse",
       "status": "by-design",
-      "summary": "The pack sizes the colour wheel to its content on Nodes 2.0 (vueNodesMode branch in web/interface/widget.mjs), so the 30%/70% points fall outside the smaller ring; a click on the ring sets red/green/blue. Evidence: dirk5/work/evidence-runA2/was-image-blank-wheel-probes.json",
+      "summary": "The pack sizes the color wheel to its content on Nodes 2.0 (vueNodesMode branch in web/interface/widget.mjs), so the 30%/70% points fall outside the smaller ring; a click on the ring sets red/green/blue. Evidence: dirk5/work/evidence-runA2/was-image-blank-wheel-probes.json",
       "ticket": null
     },
     {
@@ -1218,7 +1218,7 @@
       "type": "Note Plus (mtb)",
       "kind": "error",
       "status": "by-design",
-      "summary": "Not a problem: the error comes from an mtb colour picker left open on an earlier node, on both renderers.",
+      "summary": "Not a problem: the error comes from an mtb color picker left open on an earlier node, on both renderers.",
       "ticket": null
     },
     {
@@ -1226,7 +1226,7 @@
       "type": "Batch Shape (mtb)",
       "kind": "error",
       "status": "by-design",
-      "summary": "Not a problem for users: the colour picker opens for the clicked swatch; Nodes 2.0 also makes hidden pickers for the other COLOR widgets, which log an error.",
+      "summary": "Not a problem for users: the color picker opens for the clicked swatch; Nodes 2.0 also makes hidden pickers for the other COLOR widgets, which log an error.",
       "ticket": null
     },
     {
@@ -1258,7 +1258,7 @@
       "type": "DenoAIReviewGate",
       "kind": "drawingMissing",
       "status": "by-design",
-      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colors by 1/255.",
       "ticket": null
     },
     {
@@ -1266,7 +1266,7 @@
       "type": "DenoImageCompare",
       "kind": "drawingMissing",
       "status": "by-design",
-      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colors by 1/255.",
       "ticket": null
     },
     {
@@ -1274,7 +1274,7 @@
       "type": "DenoLTXPromptGuide",
       "kind": "drawingMissing",
       "status": "by-design",
-      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colors by 1/255.",
       "ticket": null
     },
     {
@@ -1282,7 +1282,7 @@
       "type": "DenoLTXSequencer",
       "kind": "drawingMissing",
       "status": "by-design",
-      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colors by 1/255.",
       "ticket": null
     },
     {
@@ -1290,7 +1290,7 @@
       "type": "DenoVideoCompare",
       "kind": "drawingMissing",
       "status": "by-design",
-      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colors by 1/255.",
       "ticket": null
     },
     {

@@ -135,7 +135,7 @@ export function matchingPixels(
   return matches
 }
 
-/** Whether a colour is within `tolerance` of `rgb` on every channel. */
+/** Whether a color is within `tolerance` of `rgb` on every channel. */
 export const nearColour =
   (rgb: readonly [number, number, number], tolerance: number): RgbTest =>
   (r, g, b) =>

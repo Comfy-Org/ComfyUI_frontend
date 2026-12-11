@@ -63,7 +63,7 @@ export async function pickGetConstant(comfyPage: ComfyPage, getId: NodeId) {
 
 export function hexToRgb(hex: string): Rgb {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
-  if (!match) throw new Error(`Link colour ${hex} is not #rrggbb`)
+  if (!match) throw new Error(`Link color ${hex} is not #rrggbb`)
   return [
     parseInt(match[1], 16),
     parseInt(match[2], 16),

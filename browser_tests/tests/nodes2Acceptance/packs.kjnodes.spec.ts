@@ -140,7 +140,7 @@ for (const renderer of PACK_RENDERERS) {
         await expect.poll(positives).toBe(before + 1)
       })
 
-      test('clicking the centre of the help "?" opens the node description', async ({
+      test('clicking the center of the help "?" opens the node description', async ({
         comfyPage
       }) => {
         const id = await addPackNode(

@@ -105,7 +105,7 @@ for (const renderer of PACK_RENDERERS) {
         await expectSplitColours(comfyPage, hover, RED, BLUE)
       })
 
-      test('COLORCODE swatch shows its colour and opens the colour picker on click', async ({
+      test('COLORCODE swatch shows its color and opens the color picker on click', async ({
         comfyPage
       }) => {
         const id = await addPackNode(

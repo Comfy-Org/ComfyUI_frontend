@@ -138,7 +138,7 @@ for (const renderer of PACK_RENDERERS) {
         const interior = await nodeLocalRect(comfyPage, id, [14, 44, 196, 396])
         await expect
           .poll(() => tetrisPiecePixels(comfyPage, interior), {
-            message: 'coloured falling piece inside the playfield'
+            message: 'colored falling piece inside the playfield'
           })
           .toBeGreaterThan(100)
 

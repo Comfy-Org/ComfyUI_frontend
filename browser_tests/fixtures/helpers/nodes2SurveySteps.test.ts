@@ -224,7 +224,7 @@ describe('surveyUntilRemoved', () => {
 })
 
 describe('probeTargets', () => {
-  it('clicks the centre of each control in a DOM widget, and along the row of any other custom widget', () => {
+  it('clicks the center of each control in a DOM widget, and along the row of any other custom widget', () => {
     const { classic } = surveyed({
       widgets: [
         widget({

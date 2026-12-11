@@ -50,7 +50,7 @@ const againstConstant = (title: string): TestRef => ({
 const NOT_IMPORTANT = 'Marked SKIP: the team agreed this is not important.'
 const INTENDED =
   'Marked CHANGE: Nodes 2.0 changes this on purpose; the difference is accepted.'
-const ACCEPTED = 'Marked DONE: the team accepted the Nodes 2.0 behaviour.'
+const ACCEPTED = 'Marked DONE: the team accepted the Nodes 2.0 behavior.'
 const DOES_NOT_MATTER =
   'Marked DON’T CARE: the team agreed this difference does not matter.'
 const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
@@ -75,11 +75,9 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Size and layout',
-    text: 'Single-line text, labelled toggle and upload combo rows are 20 px on a 24 px pitch',
+    text: 'Single-line text, labeled toggle and upload combo rows are 20 px on a 24 px pitch',
     tests: [
-      againstConstant(
-        'single-line text and labelled toggle rows are 20 px tall'
-      )
+      againstConstant('single-line text and labeled toggle rows are 20 px tall')
     ]
   },
   {
@@ -89,11 +87,11 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Size and layout',
-    text: 'First socket centre is 14 px below the body top',
+    text: 'First socket center is 14 px below the body top',
     decision: DOES_NOT_MATTER,
     tests: [
       t(
-        'the first input and output sockets are centred 14 px below the body top'
+        'the first input and output sockets are centered 14 px below the body top'
       )
     ]
   },
@@ -177,93 +175,93 @@ const INPUTS: Requirement[] = [
     ]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Number drag moves one step per screen pixel, at any value and zoom',
     priority: 'MUST',
     tests: [t('dragging a number moves it one step per screen pixel')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Number drag starts from the first pixel (no threshold)',
     priority: 'NICE',
     notTested: DECIDE
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Double-click window is 300 ms',
     priority: 'NICE',
     notTested:
       'Depends on exact event timing; a browser test cannot measure it without false results.'
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Number arrows have a 40 px hit zone at each end',
     decision: NOT_IMPORTANT,
     notTested:
       'The Nodes 2.0 button edge is 1–3 px from the boundary, too close to test without false results.'
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Clicking away from a number being typed discards the edit',
     decision: NOT_IMPORTANT,
     tests: [t('clicking away from a number being typed keeps the old value')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'A typed number may be a maths expression',
     decision: NOT_IMPORTANT,
     tests: [t('typing a maths expression into a number stores its result')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Number fields have no arrow-key or Page Up/Down stepping',
     decision: ACCEPTED,
     notTested: DECIDE
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Numbers display with toFixed at their precision',
     decision: INTENDED,
     tests: [t('a number shows its value formatted by toFixed at its precision')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Numbers above the maximum are clamped to the maximum',
     tests: [t('typing a number above its maximum stores the maximum')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'A wrong decimal separator is rejected',
     priority: 'MUST',
     ticket: 'FRONT-4449',
     tests: [t('typing a comma decimal in English leaves the number unchanged')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Slider value follows the click position without snapping to step',
     decision: NOT_IMPORTANT,
     tests: [t('clicking 37% along a slider sets 37% of its range')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Read-only slider ignores drags',
     decision: INTENDED,
     tests: [t('a read-only slider ignores drags')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Knob is drawn',
     decision: KNOB_NOT_USED,
     tests: [t('a knob widget is drawn')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Next combo arrow stops at the last option',
     priority: 'MUST',
     tests: [t('the next arrow on the last combo option keeps the last option')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'From an invalid value, previous combo arrow goes to the first option',
     decision: NOT_IMPORTANT,
     tests: [
@@ -271,13 +269,13 @@ const INPUTS: Requirement[] = [
     ]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Combo list filter matches labels only',
     decision: ACCEPTED,
     notTested: DECIDE
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Combo list keys: ↑ on the first option wraps to the last',
     priority: 'SHOULD',
     ticket: 'FRONT-4452',
@@ -288,18 +286,18 @@ const INPUTS: Requirement[] = [
     ]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Combo list keys: → selects the last option',
     decision: INTENDED,
     tests: [t('arrow right in an open combo list jumps to the last option')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'A combo with object-valued options lists their labels',
     tests: [t('a combo whose values are an object lists their labels')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Single-line text reports its value once, on commit',
     decision: INTENDED,
     tests: [
@@ -309,13 +307,13 @@ const INPUTS: Requirement[] = [
     ]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Disabled toggle ignores clicks',
     priority: 'MUST',
     tests: [t('a disabled toggle with on/off labels ignores clicks')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Button keeps its value and passes position and event to its callback',
     priority: 'MUST',
     tests: [
@@ -325,13 +323,13 @@ const INPUTS: Requirement[] = [
     ]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Upload combos step through files with previous/next arrows',
     priority: 'NICE',
     tests: [t('Load Image steps to the next file with its next arrow')]
   },
   {
-    group: 'Value behaviour',
+    group: 'Value behavior',
     text: 'Control after generate shows the stored mode',
     priority: 'MUST',
     ticket: 'FRONT-4450',
@@ -397,37 +395,37 @@ const INPUTS: Requirement[] = [
         decision: DOES_NOT_MATTER
       },
       {
-        group: 'Value behaviour',
+        group: 'Value behavior',
         text: 'Numbers below the minimum are clamped to the minimum'
       },
       {
-        group: 'Value behaviour',
+        group: 'Value behavior',
         text: 'Read-only slider ignores clicks',
         decision: INTENDED
       },
       {
-        group: 'Value behaviour',
+        group: 'Value behavior',
         text: 'Knob can be dragged',
         decision: KNOB_NOT_USED
       },
       {
-        group: 'Value behaviour',
+        group: 'Value behavior',
         text: 'Previous combo arrow stops at the first option',
         priority: 'MUST'
       },
       {
-        group: 'Value behaviour',
+        group: 'Value behavior',
         text: 'From an invalid value, next combo arrow selects the first option',
         decision: NOT_IMPORTANT
       },
       {
-        group: 'Value behaviour',
+        group: 'Value behavior',
         text: 'Combo list keys: ↓ on the last option wraps to the first',
         priority: 'SHOULD',
         ticket: 'FRONT-4452'
       },
       {
-        group: 'Value behaviour',
+        group: 'Value behavior',
         text: 'Combo list keys: ← selects the first option',
         decision: INTENDED
       },
@@ -688,7 +686,7 @@ const PACKS: Requirement[] = [
     punted: MX_NOT_WORTH_FIXING,
     tests: [
       t(
-        'Reroute is a titleless dot whose input sits at the top centre when inputDir is UP'
+        'Reroute is a titleless dot whose input sits at the top center when inputDir is UP'
       )
     ]
   },
@@ -870,7 +868,7 @@ const PACKS: Requirement[] = [
     priority: 'SHOULD',
     ticket: 'FRONT-4446',
     punted: 'KIJAI WILL FIX: kijai ships the fix in KJNodes (Ben, 10 Dec)',
-    tests: [t('clicking the centre of the help "?" opens the node description')]
+    tests: [t('clicking the center of the help "?" opens the node description')]
   },
   {
     group: 'comfyui-videohelpersuite',
@@ -904,14 +902,12 @@ const PACKS: Requirement[] = [
   },
   {
     group: 'comfyui-rmbg',
-    text: 'Image Compare View; colour swatch',
+    text: 'Image Compare View; color swatch',
     tests: [
       t(
         'Image Compare View shows both run images (`executed` message) and moves the split to the pointer'
       ),
-      t(
-        'COLORCODE swatch shows its colour and opens the colour picker on click'
-      )
+      t('COLORCODE swatch shows its color and opens the color picker on click')
     ]
   },
   {

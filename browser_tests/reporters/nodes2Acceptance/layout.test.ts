@@ -199,7 +199,7 @@ describe('layoutFindings', () => {
 
   it.for([
     ['the pack draws its own Nodes 2.0 version', hookDrawingOf(900), 800],
-    ['the hook only uses colours the node already has', hookDrawingOf(0), 0],
+    ['the hook only uses colors the node already has', hookDrawingOf(0), 0],
     ['the hook draws nothing visible', null, 0]
   ] as const)(
     'does not flag a hook Nodes 2.0 skips when %s',

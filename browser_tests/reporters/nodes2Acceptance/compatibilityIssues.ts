@@ -5,7 +5,7 @@ export interface CompatibilityIssue {
   ticket?: string
 }
 
-/** Litegraph behaviours custom nodes depend on that Nodes 2.0 does not provide yet, each with a code the acceptance results cite. */
+/** Litegraph behaviors custom nodes depend on that Nodes 2.0 does not provide yet, each with a code the acceptance results cite. */
 export const COMPATIBILITY_ISSUES: CompatibilityIssue[] = [
   {
     code: 'NC-01',

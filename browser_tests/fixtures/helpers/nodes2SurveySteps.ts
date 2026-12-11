@@ -23,7 +23,7 @@ const BODY_POINTS = [
 ] as const
 
 /**
- * Where to click a node: the centre of each control inside a DOM widget, so
+ * Where to click a node: the center of each control inside a DOM widget, so
  * both renderers press the same control whatever inset each gives the widget;
  * points along the row of any other custom widget; and points on a body the
  * node draws itself.

@@ -105,8 +105,8 @@ async function clickTitleButtonApi(
     return
   }
   const [x, y, width, height] = await titleButtonApiArea(comfyPage, id)
-  const centre = await graphToClient(comfyPage, [x + width / 2, y + height / 2])
-  await comfyPage.page.mouse.click(centre.x, centre.y)
+  const center = await graphToClient(comfyPage, [x + width / 2, y + height / 2])
+  await comfyPage.page.mouse.click(center.x, center.y)
 }
 
 /** Clicks a title button drawn by the pack itself or, for a stand-in or a patched pack, one added through the title-button API. */

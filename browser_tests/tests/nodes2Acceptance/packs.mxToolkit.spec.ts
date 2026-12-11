@@ -156,7 +156,7 @@ for (const renderer of PACK_RENDERERS) {
         await expectTitleButtonDrawn(comfyPage, id, 'Queue prompt')
       })
 
-      test('Reroute is a titleless dot whose input sits at the top centre when inputDir is UP', async ({
+      test('Reroute is a titleless dot whose input sits at the top center when inputDir is UP', async ({
         comfyPage,
         mxWorkflow
       }) => {
