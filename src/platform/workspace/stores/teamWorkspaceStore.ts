@@ -88,6 +88,11 @@ interface WorkspaceState extends WorkspaceWithRole {
 }
 
 type InitState = 'uninitialized' | 'loading' | 'ready' | 'error'
+interface OpenCloudRecovery {
+  targetId: string | null
+  refusedIds: Set<string>
+}
+
 type BootWorkspaceSelection =
   | { ok: true; workspaceId: string }
   | { ok: false; error: unknown }
@@ -277,10 +282,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   )
   const identityGeneration = ref(0)
   let initializationPromise: Promise<void> | null = null
-  let openCloudRecovery: {
-    targetId: string | null
-    refusedIds: Set<string>
-  } | null = null
+  let openCloudRecovery: OpenCloudRecovery | null = null
   let hostChangedWhileLoading = false
   let pendingWorkspaceSwitch: Promise<false | void> | null = null
 
@@ -397,10 +399,20 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     )
   }
 
+  function canSkipRefusedWorkspace(
+    error: unknown,
+    isFallback: boolean
+  ): boolean {
+    return (
+      error instanceof WorkspaceAuthError &&
+      isWorkspaceSelectionDenied(error.code) &&
+      (isFallback || !requiresWorkspaceSso(error))
+    )
+  }
+
   async function selectBootWorkspace(
     preferredIds: readonly (string | null | undefined)[],
-    canRecoverRefusedWorkspace: boolean,
-    refusedIds: Set<string>,
+    recovery: OpenCloudRecovery | null,
     generation: number
   ): Promise<BootWorkspaceSelection> {
     const listedIds = new Set(workspaces.value.map((workspace) => workspace.id))
@@ -408,20 +420,22 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const workspaceAuthStore = useWorkspaceAuthStore()
     for (const id of candidates) {
       if (isStaleIdentity(generation)) break
-      if (!id || !listedIds.has(id) || refusedIds.has(id)) continue
+      if (!id || !listedIds.has(id) || recovery?.refusedIds.has(id)) continue
+      const isFallback = recovery !== null && id !== recovery.targetId
       try {
-        await workspaceAuthStore.switchWorkspace(id)
+        if (isFallback) {
+          await workspaceAuthStore.switchWorkspace(id, {
+            suppressSsoPrompt: true
+          })
+        } else {
+          await workspaceAuthStore.switchWorkspace(id)
+        }
         return { ok: true, workspaceId: id }
       } catch (error) {
-        if (
-          !canRecoverRefusedWorkspace ||
-          !(error instanceof WorkspaceAuthError) ||
-          !isWorkspaceSelectionDenied(error.code) ||
-          requiresWorkspaceSso(error)
-        ) {
+        if (!recovery || !canSkipRefusedWorkspace(error, isFallback)) {
           return { ok: false, error }
         }
-        refusedIds.add(id)
+        recovery.refusedIds.add(id)
       }
     }
     return {
@@ -463,7 +477,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       openCloudRecovery = null
     }
     const tabWorkspaceId = workspaceAuthStore.bootTabWorkspaceId
-    const refusedSwitchIds = openCloudRecovery?.refusedIds ?? new Set<string>()
 
     let sessionRevokedRetries = 0
     for (let attempt = 0; attempt <= MAX_INIT_RETRIES; attempt++) {
@@ -537,8 +550,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
             ]
         const selection = await selectBootWorkspace(
           preferredIds,
-          openCloudRecovery !== null,
-          refusedSwitchIds,
+          openCloudRecovery,
           generation
         )
 
@@ -672,6 +684,11 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return true
   }
 
+  function finishWorkspaceSwitch(transition: number): void {
+    if (transition === mutableWorkspaceTransitionGeneration.value)
+      isSwitching.value = false
+  }
+
   async function executeWorkspaceSwitch(
     workspaceId: string,
     isCurrent?: () => boolean
@@ -691,8 +708,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
       if (isStaleIdentity(generation)) return
       if (isCurrent?.() === false) {
-        if (transition === mutableWorkspaceTransitionGeneration.value)
-          isSwitching.value = false
+        finishWorkspaceSwitch(transition)
         return false
       }
       if (!workspace) throw new Error('Workspace not found or access denied')
@@ -722,8 +738,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
       reloadPreservingSafeExtensionBoot()
     } catch (e) {
-      if (transition === mutableWorkspaceTransitionGeneration.value)
-        isSwitching.value = false
+      finishWorkspaceSwitch(transition)
       if (isCurrent?.() === false) return false
       throw e
     }

@@ -498,9 +498,9 @@ describe('useTeamWorkspaceStore', () => {
       await vi.runAllTimersAsync()
       await initialized
 
-      expect(switchWorkspace.mock.calls).toEqual([
-        [mockTeamWorkspace.id],
-        [expectedWorkspaceId]
+      expect(switchWorkspace.mock.calls.map(([id]) => id)).toEqual([
+        mockTeamWorkspace.id,
+        expectedWorkspaceId
       ])
       expect(store.activeWorkspaceId).toBe(expectedWorkspaceId)
       expect(store.initState).toBe('ready')
@@ -534,9 +534,9 @@ describe('useTeamWorkspaceStore', () => {
       const initialized = store.initialize().catch((error) => error)
       await vi.runAllTimersAsync()
       expect(await initialized).toBeUndefined()
-      expect(switchWorkspace.mock.calls).toEqual([
-        [mockPersonalWorkspace.id],
-        [mockMemberWorkspace.id]
+      expect(switchWorkspace.mock.calls.map(([id]) => id)).toEqual([
+        mockPersonalWorkspace.id,
+        mockMemberWorkspace.id
       ])
       expect(store.activeWorkspaceId).toBe(mockMemberWorkspace.id)
       expect(store.initState).toBe('ready')
@@ -609,8 +609,8 @@ describe('useTeamWorkspaceStore', () => {
         await vi.runAllTimersAsync()
         expect(await initialized).toBeUndefined()
 
-        expect(switchWorkspace.mock.calls).toEqual(
-          expectedCalls.map((id) => [id])
+        expect(switchWorkspace.mock.calls.map(([id]) => id)).toEqual(
+          expectedCalls
         )
         expect(store.activeWorkspaceId).toBe(mockMemberWorkspace.id)
       }
@@ -634,6 +634,31 @@ describe('useTeamWorkspaceStore', () => {
       expect(await initialized).toBe(ssoRequired)
       expect(switchWorkspace.mock.calls).toEqual([[mockTeamWorkspace.id]])
       expect(store.initState).toBe('error')
+    })
+
+    it('skips an SSO-gated fallback when the Open Cloud target is missing', async () => {
+      const originalUrl = mockLocation.href
+      mockLocation.href = 'http://localhost/?workspace=missing&workspace_open=1'
+      onTestFinished(() => {
+        mockLocation.href = originalUrl
+      })
+      Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+      mockLocalStorage.getItem.mockReturnValue(mockTeamWorkspace.id)
+      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
+      switchWorkspace.mockRejectedValueOnce(
+        new WorkspaceAuthError('Use SSO', 'SSO_REQUIRED')
+      )
+
+      const store = useTeamWorkspaceStore()
+      const initialized = store.initialize().catch((error) => error)
+      await vi.runAllTimersAsync()
+
+      expect(await initialized).toBeUndefined()
+      expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
+      expect(switchWorkspace.mock.calls).toEqual([
+        [mockTeamWorkspace.id, { suppressSsoPrompt: true }],
+        [mockPersonalWorkspace.id, { suppressSsoPrompt: true }]
+      ])
     })
 
     it('resumes Open Cloud recovery when the user retries initialization', async () => {
@@ -681,7 +706,9 @@ describe('useTeamWorkspaceStore', () => {
       await vi.runAllTimersAsync()
       await retry
 
-      expect(switchWorkspace.mock.calls).toEqual([[mockPersonalWorkspace.id]])
+      expect(switchWorkspace.mock.calls.map(([id]) => id)).toEqual([
+        mockPersonalWorkspace.id
+      ])
       expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
       expect(store.initState).toBe('ready')
     })

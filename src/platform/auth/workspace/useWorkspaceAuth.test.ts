@@ -351,34 +351,49 @@ describe('useWorkspaceAuthStore', () => {
       expect(isAuthenticated.value).toBe(true)
     })
 
-    it('offers SSO when the Cloud switch token is refused with sso_required', async () => {
-      mockDistributionTypes.isCloud = true
-      Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
-      vi.mocked(useAuthStore().getIdToken).mockResolvedValue('firebase-token')
-      respondToFetch(TOKEN_URL, () =>
-        Response.json(
-          {
-            code: 'sso_required',
-            message: 'use SSO',
-            organization_id: 'org-workspace'
-          },
-          { status: 403 }
+    it.for([
+      {
+        selection: 'requested workspace',
+        suppressSsoPrompt: false,
+        prompt: { organizationId: 'org-workspace' }
+      },
+      {
+        selection: 'fallback workspace',
+        suppressSsoPrompt: true,
+        prompt: undefined
+      }
+    ])(
+      'handles SSO for a $selection on the Cloud token rail',
+      async ({ suppressSsoPrompt, prompt }) => {
+        mockDistributionTypes.isCloud = true
+        Object.assign(useFeatureFlags().flags, { ssoEnabled: true })
+        vi.mocked(useAuthStore().getIdToken).mockResolvedValue('firebase-token')
+        respondToFetch(TOKEN_URL, () =>
+          Response.json(
+            {
+              code: 'sso_required',
+              message: 'use SSO',
+              organization_id: 'org-workspace'
+            },
+            { status: 403 }
+          )
         )
-      )
 
-      await expect(
-        useWorkspaceAuthStore().switchWorkspace('workspace-123')
-      ).rejects.toMatchObject({
-        code: 'SSO_REQUIRED'
-      })
-      await vi.dynamicImportSettled()
+        await expect(
+          useWorkspaceAuthStore().switchWorkspace('workspace-123', {
+            suppressSsoPrompt
+          })
+        ).rejects.toMatchObject({
+          code: 'SSO_REQUIRED'
+        })
+        await vi.dynamicImportSettled()
 
-      expect(
-        useDialogStore().dialogStack.find(
+        const dialog = useDialogStore().dialogStack.find(
           ({ key }) => key === SSO_REQUIRED_DIALOG_KEY
         )
-      ).toMatchObject({ contentProps: { organizationId: 'org-workspace' } })
-    })
+        expect(dialog?.contentProps).toEqual(prompt)
+      }
+    )
 
     it('waits for the matching session cookie before exchanging a workspace token', async () => {
       let confirmSession: () => void = () => {}

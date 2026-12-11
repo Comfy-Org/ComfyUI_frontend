@@ -61,6 +61,10 @@ export { WorkspaceAuthError }
 // The e2e fixtures import this type from the store path.
 export type { WorkspaceTokenResponse }
 
+interface WorkspaceSwitchOptions {
+  readonly suppressSsoPrompt?: boolean
+}
+
 const UNIFIED_REFRESH_RETRY_BASE_MS = 5000
 /** Ceiling on waiting for the identity port before a host mint gives up. */
 export const UNIFIED_IDENTITY_SETTLE_TIMEOUT_MS = 15_000
@@ -327,27 +331,31 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     return requests.scope().then((scope) => (scope ? null : legacy()))
   }
 
-  function switchWorkspace(workspaceId: string): Promise<void> {
+  function switchWorkspace(
+    workspaceId: string,
+    options: WorkspaceSwitchOptions = {}
+  ): Promise<void> {
     const requests = webSessionRequests()
-    if (requests) return switchSessionWorkspace(requests, workspaceId)
+    if (requests) return switchSessionWorkspace(requests, workspaceId, options)
 
-    return switchTokenWorkspace(workspaceId)
+    return switchTokenWorkspace(workspaceId, options)
   }
 
   /** The session selects a workspace by header; the role comes from ingest. */
   async function switchSessionWorkspace(
     requests: WebSessionRequests,
-    workspaceId: string
+    workspaceId: string,
+    options: WorkspaceSwitchOptions
   ): Promise<void> {
     const scope = await requests.scope()
-    if (!scope) return switchTokenWorkspace(workspaceId)
+    if (!scope) return switchTokenWorkspace(workspaceId, options)
 
     if (currentWorkspace.value?.id !== workspaceId)
       currentWorkspace.value = null
     const response = await requests.send(
       ingestApiUrl('/workspaces/current'),
       { method: 'GET', cache: 'no-store' },
-      { ...scope, workspaceId }
+      { ...scope, ...options, workspaceId }
     )
     const body: unknown = await response.json().catch(() => undefined)
     const current = zCurrentWorkspaceResponse.safeParse(
@@ -370,9 +378,12 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     persistWorkspaceIdentity(currentWorkspace.value)
   }
 
-  function switchTokenWorkspace(workspaceId: string): Promise<void> {
+  function switchTokenWorkspace(
+    workspaceId: string,
+    options: WorkspaceSwitchOptions
+  ): Promise<void> {
     if (isCloud) {
-      return switchUnifiedWorkspace(workspaceId)
+      return switchUnifiedWorkspace(workspaceId, options)
     }
 
     return switchLegacyWorkspace(workspaceId)
@@ -628,7 +639,10 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     unifiedSessionClient.invalidate()
   }
 
-  async function switchUnifiedWorkspace(workspaceId: string): Promise<void> {
+  async function switchUnifiedWorkspace(
+    workspaceId: string,
+    { suppressSsoPrompt }: WorkspaceSwitchOptions
+  ): Promise<void> {
     clearWorkspaceContext()
     await ensureSessionCookie()
     const authUser = await unifiedUser()
@@ -645,7 +659,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     if (result === undefined) {
       throw new WorkspaceAuthError('Workspace identity changed during switch')
     }
-    if (result.code === 'SSO_REQUIRED') {
+    if (result.code === 'SSO_REQUIRED' && !suppressSsoPrompt) {
       presentSsoRequired('session_refused', {
         email: authUser.email ?? undefined,
         organizationId: result.organizationId

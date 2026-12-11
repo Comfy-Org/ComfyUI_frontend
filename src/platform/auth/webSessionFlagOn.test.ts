@@ -1261,6 +1261,27 @@ describe('cloud API requests on the shared web session', () => {
   )
 
   it.for([
+    { selection: 'requested workspace', suppressSsoPrompt: false, shown: true },
+    { selection: 'fallback workspace', suppressSsoPrompt: true, shown: false }
+  ])(
+    'handles SSO for a $selection on the web session',
+    async ({ suppressSsoPrompt, shown }) => {
+      const ingest = await bootOnSession({ sso_enabled: true })
+      ingest.currentWorkspaceDown = () =>
+        jsonResponse({ code: 'sso_required', message: 'use SSO' }, 403)
+
+      await expect(
+        useWorkspaceAuthStore().switchWorkspace('ws-team', {
+          suppressSsoPrompt
+        })
+      ).rejects.toMatchObject({ code: 'SSO_REQUIRED' })
+      await vi.dynamicImportSettled()
+
+      expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(shown)
+    }
+  )
+
+  it.for([
     {
       name: 'a 503',
       down: () => jsonResponse({ code: 'internal', message: 'down' }, 503)
