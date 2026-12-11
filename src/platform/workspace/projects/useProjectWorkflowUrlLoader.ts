@@ -100,40 +100,67 @@ export function useProjectWorkflowUrlLoader() {
     }
   }
 
-  async function loadProjectWorkflowFromUrl(): Promise<boolean> {
-    if (!isCloud) return false
+  function clearLinkParams() {
+    return stripParams(
+      ['project', 'workflowId'],
+      [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
+    )
+  }
 
+  function readLinkParams() {
     hydratePreservedQuery(PROJECT_NAMESPACE)
     const withProject =
       mergePreservedQueryIntoQuery(PROJECT_NAMESPACE, route.query) ??
       route.query
-    if (withProject.project === undefined) return false
+    if (withProject.project === undefined) return null
 
     hydratePreservedQuery(WORKFLOW_ID_NAMESPACE)
     const merged =
       mergePreservedQueryIntoQuery(WORKFLOW_ID_NAMESPACE, withProject) ??
       withProject
 
-    const projectId = readParam(merged.project)
-    const hasWorkflowId = merged.workflowId !== undefined
-    const workflowId = readParam(merged.workflowId)
-
-    if (!projectsStore.available) {
-      await projectsStore.load()
+    return {
+      projectId: readParam(merged.project),
+      hasWorkflowId: merged.workflowId !== undefined,
+      workflowId: readParam(merged.workflowId)
     }
+  }
+
+  async function ensureProjectSelected(
+    projectId: string,
+    isDestinationSelected: () => boolean
+  ): Promise<boolean> {
+    if (isDestinationSelected()) return true
+    try {
+      const switched = await projectSwitchStore.switchTo(projectId)
+      return switched && isDestinationSelected()
+    } catch (cause) {
+      if (!isAbortError(cause)) {
+        reportError(cause, {
+          surface: 'graph',
+          errorType: 'error_opening_project_workflow_link'
+        })
+      }
+      return false
+    }
+  }
+
+  async function loadProjectWorkflowFromUrl(): Promise<boolean> {
+    if (!isCloud) return false
+    const link = readLinkParams()
+    if (!link) return false
+
+    if (!projectsStore.available) await projectsStore.load()
     if (!projectsStore.available) {
       await stripParams(['project'], [PROJECT_NAMESPACE])
       return false
     }
 
-    const destination = projectId
-      ? projectsStore.projects.find(({ id }) => id === projectId)
+    const destination = link.projectId
+      ? projectsStore.projects.find(({ id }) => id === link.projectId)
       : undefined
     if (!destination) {
-      await stripParams(
-        ['project', 'workflowId'],
-        [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
-      )
+      await clearLinkParams()
       toast.error(t('projects.errors.notFound'))
       return true
     }
@@ -144,29 +171,9 @@ export function useProjectWorkflowUrlLoader() {
     const isDestinationSelected = () =>
       projectsStore.available && currentProjectId() === expectedProjectId
 
-    if (!isDestinationSelected()) {
-      try {
-        const switched = await projectSwitchStore.switchTo(destination.id)
-        if (!switched || !isDestinationSelected()) {
-          await stripParams(
-            ['project', 'workflowId'],
-            [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
-          )
-          return true
-        }
-      } catch (cause) {
-        await stripParams(
-          ['project', 'workflowId'],
-          [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
-        )
-        if (!isAbortError(cause)) {
-          reportError(cause, {
-            surface: 'graph',
-            errorType: 'error_opening_project_workflow_link'
-          })
-        }
-        return true
-      }
+    if (!(await ensureProjectSelected(destination.id, isDestinationSelected))) {
+      await clearLinkParams()
+      return true
     }
 
     if (destination.is_default) {
@@ -174,18 +181,14 @@ export function useProjectWorkflowUrlLoader() {
       return false
     }
 
-    await stripParams(
-      ['project', 'workflowId'],
-      [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
-    )
-
-    if (!hasWorkflowId) return true
-    if (!workflowId) {
+    await clearLinkParams()
+    if (!link.hasWorkflowId) return true
+    if (!link.workflowId) {
       toast.error(t('toastMessages.linkedWorkflowNotOpened'))
       return true
     }
 
-    await openProjectWorkflow(workflowId, isDestinationSelected)
+    await openProjectWorkflow(link.workflowId, isDestinationSelected)
     return true
   }
 

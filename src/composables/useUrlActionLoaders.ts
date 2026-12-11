@@ -109,6 +109,21 @@ function deploymentLinkSteps(
   ]
 }
 
+function projectWorkflowSteps(
+  loader: UrlActionLoaders['projectWorkflowUrlLoader'],
+  onHandled: (handled: boolean) => void
+): UrlActionStep[] {
+  if (!loader) return []
+  return [
+    {
+      failureMessage: 'Failed to open the linked project workflow from URL:',
+      run: async () => {
+        onHandled(await loader.loadProjectWorkflowFromUrl())
+      }
+    }
+  ]
+}
+
 function workflowLinkSteps(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   isHandledByProject: () => boolean
@@ -226,16 +241,10 @@ function buildUrlActionSteps(
       run: () => loader.loadWorkspaceFromUrl()
     })
   }
-  if (loaders.projectWorkflowUrlLoader) {
-    const loader = loaders.projectWorkflowUrlLoader
-    steps.push({
-      failureMessage: 'Failed to open the linked project workflow from URL:',
-      run: async () => {
-        projectHandledWorkflowLink = await loader.loadProjectWorkflowFromUrl()
-      }
-    })
-  }
   steps.push(
+    ...projectWorkflowSteps(loaders.projectWorkflowUrlLoader, (handled) => {
+      projectHandledWorkflowLink = handled
+    }),
     ...workflowLinkSteps(loaders.workflowLinkUrlLoader, isHandledByProject)
   )
 
