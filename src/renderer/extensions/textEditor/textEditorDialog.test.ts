@@ -829,6 +829,33 @@ describe('showTextEditor', () => {
     expect(editor).toHaveValue('<1:v_label>')
   })
 
+  it('opens no suggestions on a click with a word before the caret', async () => {
+    const user = userEvent.setup()
+    const source = ref('a portrait, studio')
+    useExtensionStore().registerExtension(widgetAugmentations)
+    renderDialogHost()
+    openEditor({
+      readText: () => source.value,
+      onEdit: (value) => (source.value = value),
+      augmentationTarget: {
+        nodeType: 'DevToolsNodeWithAugmentedTextarea',
+        widgetName: 'prompt'
+      }
+    })
+    const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
+
+    await user.pointer({
+      target: editor,
+      offset: source.value.length,
+      keys: '[MouseLeft]'
+    })
+
+    expect(editor.selectionStart).toBe(source.value.length)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await user.keyboard('{Backspace}')
+    expect(screen.queryAllByRole('option')).toHaveLength(2)
+  })
+
   it('asks only providers that open on click while a click-opened list follows the caret', async () => {
     const user = userEvent.setup()
     const source = ref('blue')
