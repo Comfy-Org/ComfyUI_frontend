@@ -301,6 +301,34 @@ export function agentSubgraphInteriorFrames(): {
   return { initial, stepsEdit, textEdit }
 }
 
+/**
+ * PM-2809: the Agent document lists the definition's interiors in the reverse
+ * of the order the canvas holds them, so a positional pairing lands an edit on
+ * the wrong interior node.
+ */
+export function agentSubgraphReorderedInteriorFrames(): {
+  initial: HostFrame[]
+  stepsEdit: HostFrame
+} {
+  const workflow = structuredClone(subgraphWorkflow)
+  for (const definition of workflow.definitions.subgraphs)
+    definition.nodes.reverse()
+  const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
+  host.apply(initialOps)
+  const initial = host.initialSync()
+  const stepsEdit = host.apply([
+    {
+      op: 'set_widget',
+      node_id: 11,
+      widget: 'steps',
+      value: AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS,
+      path: [String(AGENT_SUBGRAPH_HOST_ID), '11'],
+      inner_widget: 'steps'
+    }
+  ])
+  return { initial, stepsEdit }
+}
+
 /** A host document seeded from the asset alone: one root host, no agent edits. */
 export function agentSubgraphHostDoc(): HostDoc {
   return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, subgraphWorkflow, catalog)
