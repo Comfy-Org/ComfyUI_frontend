@@ -93,11 +93,7 @@ export interface DocOpMinterDeps {
    * switch is loading another workflow into the shared canvas graph.
    */
   boundRootGraphId(): RootGraphId | null
-  /**
-   * Whether the node a widget write names lives only in open workflow tabs
-   * that are neither on the canvas nor the bound workflow, so dropping the
-   * write loses nothing the document tracks.
-   */
+  /** Whether a widget write's node lives only in background, non-bound tabs. */
   isBackgroundWorkflowWrite?(graphId: string, nodeId: NodeId): boolean
   /**
    * The bound document's input slot names for a node, in document order, or
