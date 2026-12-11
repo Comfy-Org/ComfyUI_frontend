@@ -197,12 +197,21 @@ export const useWorkflowStore = defineStore('workflow', () => {
         ]),
         () => detachMissingWorkflow(workflow)
       )
-      setProjectWorkflowMeta(workflow.instanceId, {
-        ...meta,
-        delete_restorable: details.delete_restorable,
-        latestVersion: Math.max(details.latest_version, versionContent.version),
-        loadedVersion: versionContent.version
-      })
+      const current = getProjectWorkflowMeta(workflow.instanceId)
+      if (current) {
+        setProjectWorkflowMeta(workflow.instanceId, {
+          ...current,
+          ...(current === meta
+            ? { delete_restorable: details.delete_restorable }
+            : {}),
+          latestVersion: Math.max(
+            current.latestVersion,
+            details.latest_version,
+            versionContent.version
+          ),
+          loadedVersion: versionContent.version
+        })
+      }
       return {
         content: JSON.stringify(versionContent.workflow_json),
         lastModified: parseWorkflowTimestamp(details.updated_at)
@@ -215,11 +224,17 @@ export const useWorkflowStore = defineStore('workflow', () => {
           base_version: meta.loadedVersion ?? meta.latestVersion,
           workflow_json: state
         })
-        setProjectWorkflowMeta(workflow.instanceId, {
-          ...meta,
-          latestVersion: saved.latest_version,
-          loadedVersion: saved.latest_version
-        })
+        const current = getProjectWorkflowMeta(workflow.instanceId)
+        if (current) {
+          setProjectWorkflowMeta(workflow.instanceId, {
+            ...current,
+            latestVersion: Math.max(
+              current.latestVersion,
+              saved.latest_version
+            ),
+            loadedVersion: saved.latest_version
+          })
+        }
         return {
           lastModified: parseWorkflowTimestamp(saved.created_at),
           size: content.length
