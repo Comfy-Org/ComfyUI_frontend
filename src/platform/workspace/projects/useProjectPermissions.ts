@@ -4,7 +4,6 @@ import type {
 } from '@comfyorg/ingest-types'
 import { computed } from 'vue'
 
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { projectRoles } from '@/platform/workspace/api/projectRoles'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -116,10 +115,9 @@ export function useProjectPermissions() {
     if (typeof project?.can_cancel_runs === 'boolean') {
       return project.can_cancel_runs
     }
-    return pendingServerFact(
-      'BE-28887',
+    return (
       can('project.queue', 'write_own') ||
-        (project?.writable === false && project.my_role !== projectRoles.viewer)
+      (project?.writable === false && project.my_role !== projectRoles.viewer)
     )
   }
 
@@ -142,7 +140,7 @@ export function useProjectPermissions() {
   function canModifyAsset(asset?: { can_modify?: boolean } | null): boolean {
     if (typeof asset?.can_modify === 'boolean') return asset.can_modify
     if (!projectsStore.available) return true
-    return pendingServerFact('BE-28887', can('project.assets', 'write_own'))
+    return can('project.assets', 'write_own')
   }
 
   function canEditAssetMetadata(

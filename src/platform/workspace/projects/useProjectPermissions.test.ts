@@ -450,7 +450,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       true
     ]
   ])(
-    'falls back to BE-28887 bridge when can_cancel_runs is absent for %s',
+    'falls back to project permissions when can_cancel_runs is absent for %s',
     async ([, response, projectId, expected]) => {
       await loadAndSelect(response, projectId)
       const { canCancelQueue } = useProjectPermissions()
@@ -458,6 +458,51 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       expect(canCancelQueue()).toBe(expected)
     }
   )
+
+  it('prefers boolean Project.can_cancel_runs in both directions and keeps absent and projects-off behavior', async () => {
+    const viewerWithTrue: ListProjectsResponse = {
+      ...listProjectsByRole.viewer,
+      projects: [
+        listProjectsByRole.viewer.projects[0],
+        {
+          ...listProjectsByRole.viewer.projects[1],
+          can_cancel_runs: true
+        }
+      ]
+    }
+    const editorWithFalse: ListProjectsResponse = {
+      ...listProjectsByRole.editor,
+      projects: [
+        listProjectsByRole.editor.projects[0],
+        {
+          ...listProjectsByRole.editor.projects[1],
+          can_cancel_runs: false
+        }
+      ]
+    }
+    const editorWithAbsent: ListProjectsResponse = {
+      ...listProjectsByRole.editor,
+      projects: [
+        listProjectsByRole.editor.projects[0],
+        {
+          ...listProjectsByRole.editor.projects[1],
+          can_cancel_runs: undefined as unknown as boolean
+        }
+      ]
+    }
+
+    const { canCancelQueue } = useProjectPermissions()
+    expect(canCancelQueue()).toBe(true)
+
+    await loadAndSelect(viewerWithTrue, 'proj-studio')
+    expect(canCancelQueue()).toBe(true)
+
+    await loadAndSelect(editorWithFalse, 'proj-studio')
+    expect(canCancelQueue()).toBe(false)
+
+    await loadAndSelect(editorWithAbsent, 'proj-studio')
+    expect(canCancelQueue()).toBe(true)
+  })
 
   it('checks existing workflows against their recorded project rather than the selected project', async () => {
     const writableStudio = {
@@ -775,6 +820,13 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       true
     ],
     [
+      'editor (write_own) on asset without can_modify',
+      listProjectsByRole.editor,
+      'proj-studio',
+      {},
+      true
+    ],
+    [
       'viewer (read_own) on asset without can_modify',
       listProjectsByRole.viewer,
       'proj-studio',
@@ -823,6 +875,20 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       expect(canModifyAsset(asset)).toBe(expected)
     }
   )
+
+  it('prefers boolean Asset.can_modify in both directions and keeps absent and projects-off behavior', async () => {
+    const { canModifyAsset } = useProjectPermissions()
+    expect(canModifyAsset({})).toBe(true)
+    expect(canModifyAsset({ can_modify: false })).toBe(false)
+
+    await loadAndSelect(listProjectsByRole.viewer, 'proj-studio')
+    expect(canModifyAsset({ can_modify: true })).toBe(true)
+    expect(canModifyAsset({})).toBe(false)
+
+    await loadAndSelect(listProjectsByRole.editor, 'proj-studio')
+    expect(canModifyAsset({ can_modify: false })).toBe(false)
+    expect(canModifyAsset({})).toBe(true)
+  })
 
   it('fails closed for per-item helpers when projects are available but permissions are missing', async () => {
     const response: ListProjectsResponse = {

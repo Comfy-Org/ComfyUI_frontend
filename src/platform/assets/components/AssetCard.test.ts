@@ -242,14 +242,14 @@ describe('AssetCard', () => {
       false
     ],
     [
-      'projects on, mutable with can_modify absent on editor (bridge)',
+      'projects on, mutable with can_modify absent on editor',
       listProjectsByRole.editor,
       false,
       undefined,
       true
     ],
     [
-      'projects on, mutable with can_modify absent on viewer (bridge)',
+      'projects on, mutable with can_modify absent on viewer',
       listProjectsByRole.viewer,
       false,
       undefined,
