@@ -17,7 +17,10 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { clearProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import {
+  clearProjectWorkflowMeta,
+  getDeleteRestorableRevision
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
@@ -506,6 +509,28 @@ describe('project workflow delete confirmation dialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await cancelPromise).toBe(false)
     expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
+  })
+
+  it('clears the delete_restorable revision entry when a project workflow is deleted or pruned', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-delete', 'to-delete', true),
+      row('wf-prune', 'to-prune', true)
+    ])
+
+    const workflowStore = useWorkflowStore()
+    await workflowStore.syncWorkflows()
+    const [toDelete, toPrune] = workflowStore.persistedWorkflows
+
+    expect(getDeleteRestorableRevision(toDelete.instanceId)).toBeGreaterThan(0)
+    expect(getDeleteRestorableRevision(toPrune.instanceId)).toBeGreaterThan(0)
+
+    await workflowStore.deleteWorkflow(toDelete)
+    expect(getDeleteRestorableRevision(toDelete.instanceId)).toBe(0)
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([])
+    await workflowStore.syncWorkflows()
+    expect(getDeleteRestorableRevision(toPrune.instanceId)).toBe(0)
   })
 
   it('keeps the existing delete confirm dialog in the default project', async () => {

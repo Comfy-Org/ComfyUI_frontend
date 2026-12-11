@@ -16,7 +16,9 @@ import {
   isUnrecoveredDraftPath
 } from '@/platform/workspace/projects/projectSwitchState'
 import {
+  bumpDeleteRestorableRevision,
   deleteProjectWorkflowMeta,
+  getDeleteRestorableRevision,
   getProjectWorkflowMeta,
   parseWorkflowTimestamp,
   projectWorkflowDraftKey,
@@ -109,22 +111,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
       : meta?.projectId === projectId
   }
 
-  const deleteRestorableRevisionByInstanceId = new Map<string, number>()
-
-  const getDeleteRestorableRevision = (instanceId: string): number =>
-    deleteRestorableRevisionByInstanceId.get(instanceId) ?? 0
-
-  const bumpDeleteRestorableRevision = (instanceId: string): void => {
-    deleteRestorableRevisionByInstanceId.set(
-      instanceId,
-      getDeleteRestorableRevision(instanceId) + 1
-    )
-  }
-
   const detachMissingWorkflow = (workflow: ComfyWorkflow) => {
     if (isActive(workflow)) return
     deleteProjectWorkflowMeta(workflow.instanceId)
-    deleteRestorableRevisionByInstanceId.delete(workflow.instanceId)
     detachWorkflow(workflow)
   }
 
