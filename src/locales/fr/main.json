@@ -196,7 +196,6 @@
     "coachBody": "Décrivez vos idées, demandez-lui de créer et d’exécuter des workflows. Il voit votre canevas et vos fichiers.",
     "coachHistoryBody": "Les conversations précédentes sont enregistrées ici. Ouvrez-en une pour la consulter ou continuer à travailler avec l’agent.",
     "coachHistoryTitle": "Reprenez là où vous en étiez",
-    "coachHoldNotice": "Votre message sera envoyé lorsque vous terminerez ou passerez la visite guidée.",
     "coachProgress": "{current} sur {total}",
     "coachTitle": "Faites connaissance avec votre agent Comfy",
     "coachWorkflowBody": "Chaque onglet de workflow possède ses propres conversations. Changer d’onglet vous fait passer à la conversation de cet onglet.",
@@ -313,6 +312,7 @@
       "noOriginWorkflow": "Ces erreurs ne proviennent pas du workflow ouvert ; aucun élément n’a donc été joint.",
       "problemCount": "{count} problème | {count} problèmes",
       "remove": "Supprimer le problème joint",
+      "reportUnavailable": "Le rapport d’erreur complet n’a pas pu être joint. L’agent recevra uniquement le résumé de l’erreur.",
       "workflowChanged": "Le workflow contenant ces erreurs n’est plus ouvert ; rien n’a donc été joint."
     },
     "extensionChange": {
@@ -2192,6 +2192,13 @@
         "toastMessage": "Cette requête a été bloquée par le système de modération de contenu. Essayez de modifier l'invite ou les entrées.",
         "toastTitle": "Contenu bloqué"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Votre disque est plein. Libérez de l’espace, puis relancez l’exécution.",
+        "title": "Disque plein",
+        "toastMessage": "Votre disque est plein. Libérez de l’espace, puis relancez l’exécution.",
+        "toastTitle": "Disque plein"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "Le nœud a généré une erreur lors de l'exécution.",
@@ -2199,12 +2206,26 @@
         "toastMessage": "Ce nœud a généré une erreur lors de l'exécution. Vérifiez ses entrées ou essayez une configuration différente.",
         "toastTitle": "{nodeName} a échoué"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "Un fichier nécessaire à cette exécution est introuvable. Vérifiez le chemin du fichier ou sélectionnez-le à nouveau.",
+        "title": "Fichier introuvable",
+        "toastMessage": "Un fichier nécessaire à cette exécution est introuvable. Vérifiez le chemin du fichier ou sélectionnez-le à nouveau.",
+        "toastTitle": "Fichier introuvable"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "Ce workflow a cessé de progresser. Essayez de le relancer.",
         "title": "Génération bloquée",
         "toastMessage": "Ce workflow a cessé de progresser. Essayez de le relancer.",
         "toastTitle": "Génération bloquée"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "La carte graphique ou son pilote a signalé une erreur. Mettez à jour le pilote de votre GPU, redémarrez ComfyUI et réexécutez.",
+        "title": "Erreur GPU",
+        "toastMessage": "La carte graphique ou son pilote a signalé une erreur. Mettez à jour le pilote de votre GPU, redémarrez ComfyUI et réexécutez.",
+        "toastTitle": "Erreur GPU"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2234,12 +2255,33 @@
         "toastMessage": "Saisissez une invite avant d'exécuter ce workflow.",
         "toastTitle": "Invite vide"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "L'entrée VAE est manquante. Ce checkpoint n'a pas de VAE : chargez-en un avec un chargeur VAE et connectez-le.",
+        "title": "Entrée VAE non valide",
+        "toastMessage": "L'entrée VAE de {nodeName} est manquante.",
+        "toastTitle": "Entrée VAE non valide"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "La requête de workflow est invalide. Vérifiez le workflow et réessayez.",
         "title": "Requête de workflow invalide",
         "toastMessage": "La requête de workflow est invalide. Vérifiez le workflow et réessayez.",
         "toastTitle": "Requête de workflow invalide"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} n'a pas pu trouver le modèle dont il a besoin. Téléchargez le modèle dans le bon dossier models, puis réexécutez.",
+        "title": "Modèle introuvable",
+        "toastMessage": "{nodeName} n'a pas pu trouver le modèle dont il a besoin. Téléchargez le modèle dans le bon dossier models, puis réexécutez.",
+        "toastTitle": "Modèle introuvable"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} nécessite un package Python qui n’est pas installé. Installez les dépendances du pack de nœuds personnalisés, puis redémarrez ComfyUI.",
+        "title": "Package Python manquant",
+        "toastMessage": "{nodeName} nécessite un package Python qui n’est pas installé.",
+        "toastTitle": "Package Python manquant"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2248,12 +2290,47 @@
         "toastMessage": "Un ou plusieurs modèles requis n'ont pas pu être accédés.",
         "toastTitle": "Accès au modèle requis"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Le compilateur de modèles de ComfyUI a échoué lors de cette exécution. Démarrez ComfyUI avec l'option --disable-comfy-compiler et réexécutez.",
+        "title": "Échec du compilateur de modèles",
+        "toastMessage": "Le compilateur de modèles de ComfyUI a échoué lors de cette exécution. Démarrez ComfyUI avec l'option --disable-comfy-compiler et réexécutez.",
+        "toastTitle": "Échec du compilateur de modèles"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "Un modèle n'a pas pu être téléchargé. Réessayez.",
         "title": "Échec du téléchargement du modèle",
         "toastMessage": "Un modèle n'a pas pu être téléchargé. Réessayez.",
         "toastTitle": "Échec du téléchargement du modèle"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "Un fichier de modèle est endommagé ou seulement partiellement téléchargé. Supprimez-le et téléchargez-le de nouveau.",
+        "title": "Fichier de modèle endommagé",
+        "toastMessage": "Un fichier de modèle est endommagé ou seulement partiellement téléchargé. Supprimez-le et téléchargez-le de nouveau.",
+        "toastTitle": "Fichier de modèle endommagé"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "Ce fichier de modèle a été chargé, mais son type ne convient pas à ce nœud, ou cette version de ComfyUI ne le prend pas en charge. Vérifiez le type de modèle ou mettez à jour ComfyUI et le pack de nœuds.",
+        "title": "Modèle non pris en charge",
+        "toastMessage": "Ce fichier de modèle a été chargé, mais son type ne convient pas à ce nœud, ou cette version de ComfyUI ne le prend pas en charge. Vérifiez le type de modèle ou mettez à jour ComfyUI et le pack de nœuds.",
+        "toastTitle": "Modèle non pris en charge"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI n’a pas pu joindre un serveur via le réseau. Vérifiez votre connexion et relancez l’exécution.",
+        "title": "Erreur réseau",
+        "toastMessage": "ComfyUI n’a pas pu joindre un serveur via le réseau. Vérifiez votre connexion et relancez l’exécution.",
+        "toastTitle": "Erreur réseau"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} a rencontré un bug dans son propre code. Mettez à jour le pack de nœuds personnalisés du nœud ou signalez l'erreur à son auteur.",
+        "title": "Erreur de nœud",
+        "toastMessage": "{nodeName} a rencontré un bug dans son propre code. Mettez à jour son pack de nœuds personnalisés ou signalez l'erreur à son auteur.",
+        "toastTitle": "Erreur de nœud"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2297,6 +2374,13 @@
         "toastMessage": "La requête a échoué avant la fin de l'exécution. Réessayez.",
         "toastTitle": "Échec de la requête"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "L’exécution a été annulée avant sa fin.",
+        "title": "Exécution annulée",
+        "toastMessage": "L’exécution a été annulée avant sa fin.",
+        "toastTitle": "Exécution annulée"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "L'exécution s'est terminée de façon inattendue. Réessayez.",
@@ -2310,6 +2394,13 @@
         "title": "Impossible de démarrer l'exécution",
         "toastMessage": "L'exécution n'a pas pu démarrer. Réessayez.",
         "toastTitle": "Impossible de démarrer l'exécution"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} a arrêté l’exécution intentionnellement, par exemple parce qu’un lot est terminé.",
+        "title": "Exécution arrêtée par un nœud",
+        "toastMessage": "{nodeName} a arrêté l’exécution intentionnellement, par exemple parce qu’un lot est terminé.",
+        "toastTitle": "Exécution arrêtée par un nœud"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2353,6 +2444,13 @@
         "title": "Mise à niveau d'abonnement requise",
         "toastMessage": "Mettez à niveau votre abonnement pour utiliser ces modèles privés : {modelNames}.",
         "toastTitle": "Mise à niveau d'abonnement requise"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "Deux parties de ce workflow ne sont pas compatibles, généralement un modèle, un LoRA ou un encodeur de texte provenant d'une autre famille de modèles. Vérifiez qu'ils correspondent tous au checkpoint.",
+        "title": "Les modèles ne correspondent pas",
+        "toastMessage": "Deux parties de ce workflow ne sont pas compatibles, généralement un modèle, un LoRA ou un encodeur de texte provenant d'une autre famille de modèles. Vérifiez qu'ils correspondent tous au checkpoint.",
+        "toastTitle": "Les modèles ne correspondent pas"
       },
       "timeout": {
         "itemLabel": "{nodeName}",

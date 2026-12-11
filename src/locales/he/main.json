@@ -196,7 +196,6 @@
     "coachBody": "תארו את הרעיונות שלכם, ובקשו ממנו לבנות ולהריץ תהליכי עבודה. הוא רואה את הקנבס והקבצים שלכם.",
     "coachHistoryBody": "שיחות קודמות נשמרות כאן. פתחו אחת כדי לעיין בה או להמשיך לעבוד עם הסוכן.",
     "coachHistoryTitle": "המשיכו מהמקום שבו הפסקתם",
-    "coachHoldNotice": "ההודעה שלך תישלח כשתסיים או תדלג על הסיור.",
     "coachProgress": "{current} מתוך {total}",
     "coachTitle": "הכירו את Comfy Agent שלכם",
     "coachWorkflowBody": "לכל לשונית של תהליך עבודה יש צ'אטים משלה. מעבר בין לשוניות מעביר לצ'אט של אותה לשונית.",
@@ -313,6 +312,7 @@
       "noOriginWorkflow": "שגיאות אלה לא הגיעו מתהליך העבודה הפתוח, ולכן לא צורף דבר.",
       "problemCount": "בעיה אחת: {count} | {count} בעיות",
       "remove": "הסר בעיה מצורפת",
+      "reportUnavailable": "לא ניתן היה לצרף את דוח השגיאה המלא. הסוכן יקבל רק את סיכום השגיאה.",
       "workflowChanged": "תהליך העבודה עם שגיאות אלה אינו פתוח עוד, ולכן לא צורף דבר."
     },
     "extensionChange": {
@@ -2192,6 +2192,13 @@
         "toastMessage": "בקשה זו נחסמה על-ידי מערכת ניהול התוכן. נסה לשנות את הפרומפט או הקלטים.",
         "toastTitle": "התוכן נחסם"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "הדיסק שלכם מלא. פנו מקום ולאחר מכן הפעילו שוב.",
+        "title": "הדיסק מלא",
+        "toastMessage": "הדיסק שלכם מלא. פנו מקום ולאחר מכן הפעילו שוב.",
+        "toastTitle": "הדיסק מלא"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "הצומת הקפיץ שגיאה במהלך ההרצה.",
@@ -2199,12 +2206,26 @@
         "toastMessage": "צומת זה הקפיץ שגיאה במהלך ההרצה. בדוק את הקלטים שלו או נסה תצורה אחרת.",
         "toastTitle": "{nodeName} נכשל"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "לא נמצא קובץ הנדרש להפעלה זו. בדקו את נתיב הקובץ, או בחרו את הקובץ מחדש.",
+        "title": "הקובץ לא נמצא",
+        "toastMessage": "לא נמצא קובץ הנדרש להפעלה זו. בדקו את נתיב הקובץ, או בחרו את הקובץ מחדש.",
+        "toastTitle": "הקובץ לא נמצא"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "תהליך עבודה זה הפסיק להתקדם. נסה להריץ אותו שוב.",
         "title": "היצירה נתקעה",
         "toastMessage": "תהליך עבודה זה הפסיק להתקדם. נסה להריץ אותו שוב.",
         "toastTitle": "היצירה נתקעה"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "כרטיס המסך או מנהל ההתקן שלו דיווחו על שגיאה. עדכנו את מנהל ההתקן של ה-GPU, הפעילו מחדש את ComfyUI והריצו שוב.",
+        "title": "שגיאת GPU",
+        "toastMessage": "כרטיס המסך או מנהל ההתקן שלו דיווחו על שגיאה. עדכנו את מנהל ההתקן של ה-GPU, הפעילו מחדש את ComfyUI והריצו שוב.",
+        "toastTitle": "שגיאת GPU"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2234,12 +2255,33 @@
         "toastMessage": "הזן פרומפט לפני הרצת תהליך עבודה זה.",
         "toastTitle": "הפרומפט ריק"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "קלט ה-VAE חסר. ל-checkpoint זה אין VAE: טענו אחד באמצעות טוען VAE וחברו אותו.",
+        "title": "קלט VAE לא תקין",
+        "toastMessage": "ל-{nodeName} חסר קלט VAE.",
+        "toastTitle": "קלט VAE לא תקין"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "בקשת תהליך העבודה אינה תקינה. בדוק את תהליך העבודה ונסה שוב.",
         "title": "בקשת תהליך עבודה לא תקינה",
         "toastMessage": "בקשת תהליך העבודה אינה תקינה. בדוק את תהליך העבודה ונסה שוב.",
         "toastTitle": "בקשת תהליך עבודה לא תקינה"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} לא הצליח למצוא את המודל הדרוש לו. הורידו את המודל לתיקיית models הנכונה, ולאחר מכן הריצו שוב.",
+        "title": "המודל לא נמצא",
+        "toastMessage": "{nodeName} לא הצליח למצוא את המודל הדרוש לו. הורידו את המודל לתיקיית models הנכונה, ולאחר מכן הריצו שוב.",
+        "toastTitle": "המודל לא נמצא"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} דורש חבילת Python שאינה מותקנת. התקינו את הדרישות של חבילת הצמתים המותאמת אישית, ולאחר מכן הפעילו מחדש את ComfyUI.",
+        "title": "חסרה חבילת Python",
+        "toastMessage": "{nodeName} דורש חבילת Python שאינה מותקנת.",
+        "toastTitle": "חסרה חבילת Python"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2248,12 +2290,47 @@
         "toastMessage": "לא ניתן היה לגשת למודל אחד או יותר מהמודלים הנדרשים.",
         "toastTitle": "נדרשת גישה למודל"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "מהדר המודל של ComfyUI נכשל בהרצה זו. הפעילו את ComfyUI עם האפשרות --disable-comfy-compiler והריצו שוב.",
+        "title": "מהדר המודל נכשל",
+        "toastMessage": "מהדר המודל של ComfyUI נכשל בהרצה זו. הפעילו את ComfyUI עם האפשרות --disable-comfy-compiler והריצו שוב.",
+        "toastTitle": "מהדר המודל נכשל"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "לא ניתן היה להוריד מודל. נסה שוב.",
         "title": "הורדת המודל נכשלה",
         "toastMessage": "לא ניתן היה להוריד מודל. נסה שוב.",
         "toastTitle": "הורדת המודל נכשלה"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "קובץ מודל פגום או שהורד באופן חלקי בלבד. מחקו אותו והורידו אותו מחדש.",
+        "title": "קובץ המודל פגום",
+        "toastMessage": "קובץ מודל פגום או שהורד באופן חלקי בלבד. מחקו אותו והורידו אותו מחדש.",
+        "toastTitle": "קובץ המודל פגום"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "קובץ המודל הזה נטען, אך הוא מסוג שגוי עבור צומת זה, או שגרסה זו של ComfyUI אינה תומכת בו. בדקו את סוג המודל, או עדכנו את ComfyUI ואת חבילת הצמתים.",
+        "title": "המודל אינו נתמך",
+        "toastMessage": "קובץ המודל הזה נטען, אך הוא מסוג שגוי עבור צומת זה, או שגרסה זו של ComfyUI אינה תומכת בו. בדקו את סוג המודל, או עדכנו את ComfyUI ואת חבילת הצמתים.",
+        "toastTitle": "המודל אינו נתמך"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI לא הצליח להגיע לשרת דרך הרשת. בדקו את החיבור שלכם והפעילו שוב.",
+        "title": "שגיאת רשת",
+        "toastMessage": "ComfyUI לא הצליח להגיע לשרת דרך הרשת. בדקו את החיבור שלכם והפעילו שוב.",
+        "toastTitle": "שגיאת רשת"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} נתקל בבאג בקוד שלו. עדכנו את חבילת הצמתים המותאמת אישית של הצומת, או דווחו על השגיאה למחבר שלה.",
+        "title": "שגיאת צומת",
+        "toastMessage": "{nodeName} נתקל בבאג בקוד שלו. עדכנו את חבילת הצמתים המותאמת אישית שלו או דווחו על השגיאה למחבר שלה.",
+        "toastTitle": "שגיאת צומת"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2297,6 +2374,13 @@
         "toastMessage": "הבקשה נכשלה לפני שההרצה הספיקה להסתיים. נסה שוב.",
         "toastTitle": "הבקשה נכשלה"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "ההפעלה בוטלה לפני שהסתיימה.",
+        "title": "ההפעלה בוטלה",
+        "toastMessage": "ההפעלה בוטלה לפני שהסתיימה.",
+        "toastTitle": "ההפעלה בוטלה"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "ההרצה הסתיימה באופן בלתי צפוי. נסה שוב.",
@@ -2310,6 +2394,13 @@
         "title": "ההרצה לא הצליחה להתחיל",
         "toastMessage": "לא ניתן היה להתחיל את ההרצה. נסה שוב.",
         "toastTitle": "ההרצה לא הצליחה להתחיל"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} עצר את ההפעלה בכוונה, למשל משום שאצווה הושלמה.",
+        "title": "ההפעלה נעצרה על ידי צומת",
+        "toastMessage": "{nodeName} עצר את ההפעלה בכוונה, למשל משום שאצווה הושלמה.",
+        "toastTitle": "ההפעלה נעצרה על ידי צומת"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2353,6 +2444,13 @@
         "title": "נדרש שדרוג מנוי",
         "toastMessage": "שדרג את המנוי שלך כדי להשתמש במודלים פרטיים אלו: {modelNames}.",
         "toastTitle": "נדרש שדרוג מנוי"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "שני חלקים בתהליך העבודה הזה אינם מתאימים זה לזה, בדרך כלל מודל, LoRA או מקודד טקסט ממשפחת מודלים אחרת. ודאו שכולם תואמים ל-checkpoint.",
+        "title": "המודלים אינם תואמים",
+        "toastMessage": "שני חלקים בתהליך העבודה הזה אינם מתאימים זה לזה, בדרך כלל מודל, LoRA או מקודד טקסט ממשפחת מודלים אחרת. ודאו שכולם תואמים ל-checkpoint.",
+        "toastTitle": "המודלים אינם תואמים"
       },
       "timeout": {
         "itemLabel": "{nodeName}",

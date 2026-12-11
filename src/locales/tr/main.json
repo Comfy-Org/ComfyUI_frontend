@@ -196,7 +196,6 @@
     "coachBody": "Fikirlerinizi açıklayın, ondan iş akışları oluşturmasını ve çalıştırmasını isteyin. Tuvalinizi ve dosyalarınızı görür.",
     "coachHistoryBody": "Önceki sohbetler burada kaydedilir. İncelemek veya araçla çalışmaya devam etmek için birini açın.",
     "coachHistoryTitle": "Kaldığınız yerden devam edin",
-    "coachHoldNotice": "Tur tamamladığınızda veya atladığınızda mesajınız gönderilecek.",
     "coachProgress": "{current} / {total}",
     "coachTitle": "Comfy Agent'inizle tanışın",
     "coachWorkflowBody": "Her iş akışı sekmesinin kendi sohbetleri vardır. Sekmeler arasında geçiş yapmak, o sekmenin sohbetine geçer.",
@@ -313,6 +312,7 @@
       "noOriginWorkflow": "Bu hatalar açık iş akışından kaynaklanmadığı için hiçbir şey eklenmedi.",
       "problemCount": "{count} sorun | {count} sorun",
       "remove": "Eklenen sorunu kaldır",
+      "reportUnavailable": "Tam hata raporu eklenemedi. Aracı yalnızca hata özetini alacak.",
       "workflowChanged": "Bu hataları içeren iş akışı artık açık değil; bu nedenle hiçbir şey eklenmedi."
     },
     "extensionChange": {
@@ -2192,6 +2192,13 @@
         "toastMessage": "Bu istek içerik denetleme sistemi tarafından engellendi. İstemi veya girdileri değiştirip tekrar deneyin.",
         "toastTitle": "İçerik engellendi"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Diskiniz dolu. Biraz yer açın, sonra yeniden çalıştırın.",
+        "title": "Disk dolu",
+        "toastMessage": "Diskiniz dolu. Biraz yer açın, sonra yeniden çalıştırın.",
+        "toastTitle": "Disk dolu"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "Düğüm çalıştırma sırasında bir hata verdi.",
@@ -2199,12 +2206,26 @@
         "toastMessage": "Bu düğüm çalıştırma sırasında bir hata verdi. Girdilerini kontrol edin veya farklı bir yapılandırmayı deneyin.",
         "toastTitle": "{nodeName} başarısız oldu"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "Bu çalıştırmanın ihtiyaç duyduğu bir dosya bulunamadı. Dosya yolunu kontrol edin veya dosyayı yeniden seçin.",
+        "title": "Dosya bulunamadı",
+        "toastMessage": "Bu çalıştırmanın ihtiyaç duyduğu bir dosya bulunamadı. Dosya yolunu kontrol edin veya dosyayı yeniden seçin.",
+        "toastTitle": "Dosya bulunamadı"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "Bu iş akışı ilerleme kaydetmeyi durdurdu. Tekrar çalıştırmayı deneyin.",
         "title": "Oluşturma durdu",
         "toastMessage": "Bu iş akışı ilerleme kaydetmeyi durdurdu. Tekrar çalıştırmayı deneyin.",
         "toastTitle": "Oluşturma durdu"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Ekran kartı veya sürücüsü bir hata bildirdi. GPU sürücünüzü güncelleyin, ComfyUI'yi yeniden başlatın ve tekrar çalıştırın.",
+        "title": "GPU hatası",
+        "toastMessage": "Ekran kartı veya sürücüsü bir hata bildirdi. GPU sürücünüzü güncelleyin, ComfyUI'yi yeniden başlatın ve tekrar çalıştırın.",
+        "toastTitle": "GPU hatası"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2234,12 +2255,33 @@
         "toastMessage": "Bu iş akışını çalıştırmadan önce bir istem girin.",
         "toastTitle": "İstem boş"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "VAE girişi eksik. Bu checkpoint'te VAE yok: bir VAE yükleyiciyle yükleyin ve bağlayın.",
+        "title": "Geçersiz VAE girişi",
+        "toastMessage": "{nodeName} için VAE girişi eksik.",
+        "toastTitle": "Geçersiz VAE girişi"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "İş akışı isteği geçersiz. İş akışını kontrol edip tekrar deneyin.",
         "title": "Geçersiz iş akışı isteği",
         "toastMessage": "İş akışı isteği geçersiz. İş akışını kontrol edip tekrar deneyin.",
         "toastTitle": "Geçersiz iş akışı isteği"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} ihtiyaç duyduğu modeli bulamadı. Modeli doğru models klasörüne indirin, ardından tekrar çalıştırın.",
+        "title": "Model bulunamadı",
+        "toastMessage": "{nodeName} ihtiyaç duyduğu modeli bulamadı. Modeli doğru models klasörüne indirin, ardından tekrar çalıştırın.",
+        "toastTitle": "Model bulunamadı"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}, yüklü olmayan bir Python paketine ihtiyaç duyuyor. Özel düğüm paketinin gereksinimlerini yükleyin, ardından ComfyUI'yi yeniden başlatın.",
+        "title": "Eksik Python paketi",
+        "toastMessage": "{nodeName}, yüklü olmayan bir Python paketine ihtiyaç duyuyor.",
+        "toastTitle": "Eksik Python paketi"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2248,12 +2290,47 @@
         "toastMessage": "Bir veya daha fazla gerekli modele erişilemiyor.",
         "toastTitle": "Model erişimi gerekli"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI'nin model derleyicisi bu çalıştırmada başarısız oldu. ComfyUI'yi --disable-comfy-compiler seçeneğiyle başlatın ve tekrar çalıştırın.",
+        "title": "Model derleyicisi başarısız oldu",
+        "toastMessage": "ComfyUI'nin model derleyicisi bu çalıştırmada başarısız oldu. ComfyUI'yi --disable-comfy-compiler seçeneğiyle başlatın ve tekrar çalıştırın.",
+        "toastTitle": "Model derleyicisi başarısız oldu"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "Bir model indirilemedi. Tekrar deneyin.",
         "title": "Model indirme başarısız",
         "toastMessage": "Bir model indirilemedi. Tekrar deneyin.",
         "toastTitle": "Model indirme başarısız"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "Bir model dosyası bozuk veya yalnızca kısmen indirilmiş. Dosyayı silin ve yeniden indirin.",
+        "title": "Model dosyası bozuk",
+        "toastMessage": "Bir model dosyası bozuk veya yalnızca kısmen indirilmiş. Dosyayı silin ve yeniden indirin.",
+        "toastTitle": "Model dosyası bozuk"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "Bu model dosyası yüklendi ancak bu düğüm için yanlış türde veya ComfyUI'nin bu sürümü tarafından desteklenmiyor. Model türünü kontrol edin ya da ComfyUI'yi ve düğüm paketini güncelleyin.",
+        "title": "Model desteklenmiyor",
+        "toastMessage": "Bu model dosyası yüklendi ancak bu düğüm için yanlış türde veya ComfyUI'nin bu sürümü tarafından desteklenmiyor. Model türünü kontrol edin ya da ComfyUI'yi ve düğüm paketini güncelleyin.",
+        "toastTitle": "Model desteklenmiyor"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI, ağ üzerinden bir sunucuya ulaşamadı. Bağlantınızı kontrol edin ve yeniden çalıştırın.",
+        "title": "Ağ hatası",
+        "toastMessage": "ComfyUI, ağ üzerinden bir sunucuya ulaşamadı. Bağlantınızı kontrol edin ve yeniden çalıştırın.",
+        "toastTitle": "Ağ hatası"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}, kendi kodunda bir hatayla karşılaştı. Düğümün özel düğüm paketini güncelleyin veya hatayı yazarına bildirin.",
+        "title": "Düğüm hatası",
+        "toastMessage": "{nodeName}, kendi kodunda bir hatayla karşılaştı. Özel düğüm paketini güncelleyin veya hatayı yazarına bildirin.",
+        "toastTitle": "Düğüm hatası"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2297,6 +2374,13 @@
         "toastMessage": "İstek, çalıştırma tamamlanmadan önce başarısız oldu. Tekrar deneyin.",
         "toastTitle": "İstek başarısız"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "Çalıştırma tamamlanmadan önce iptal edildi.",
+        "title": "Çalıştırma iptal edildi",
+        "toastMessage": "Çalıştırma tamamlanmadan önce iptal edildi.",
+        "toastTitle": "Çalıştırma iptal edildi"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "Çalıştırma beklenmedik şekilde sona erdi. Tekrar deneyin.",
@@ -2310,6 +2394,13 @@
         "title": "Çalıştırma başlatılamadı",
         "toastMessage": "Çalıştırma başlatılamadı. Tekrar deneyin.",
         "toastTitle": "Çalıştırma başlatılamadı"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}, örneğin bir toplu işlem tamamlandığı için çalıştırmayı kasıtlı olarak durdurdu.",
+        "title": "Çalıştırma bir düğüm tarafından durduruldu",
+        "toastMessage": "{nodeName}, örneğin bir toplu işlem tamamlandığı için çalıştırmayı kasıtlı olarak durdurdu.",
+        "toastTitle": "Çalıştırma bir düğüm tarafından durduruldu"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2353,6 +2444,13 @@
         "title": "Abonelik yükseltmesi gerekli",
         "toastMessage": "Bu özel modelleri kullanmak için aboneliğinizi yükseltin: {modelNames}.",
         "toastTitle": "Abonelik yükseltmesi gerekli"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "Bu iş akışının iki parçası birbiriyle uyumlu değil; genellikle farklı bir model ailesinden bir model, LoRA veya metin kodlayıcıdır. Hepsinin checkpoint ile eşleştiğini kontrol edin.",
+        "title": "Modeller eşleşmiyor",
+        "toastMessage": "Bu iş akışının iki parçası birbiriyle uyumlu değil; genellikle farklı bir model ailesinden bir model, LoRA veya metin kodlayıcıdır. Hepsinin checkpoint ile eşleştiğini kontrol edin.",
+        "toastTitle": "Modeller eşleşmiyor"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
