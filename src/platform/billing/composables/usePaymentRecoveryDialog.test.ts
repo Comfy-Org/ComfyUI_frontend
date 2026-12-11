@@ -317,6 +317,29 @@ describe('usePaymentRecoveryDialog', () => {
     })
   })
 
+  it.for([true, false])(
+    'counts a surface once across a capability reload (still shown while reloading: %s)',
+    async (shownWhileReloading) => {
+      const resolved = ref(true)
+      useBillingCapabilities().hasResolvedCapabilities = computed(
+        () => resolved.value
+      )
+      const shown = computed(() => shownWhileReloading || resolved.value)
+      const scope = effectScope()
+      scope.run(() =>
+        usePaymentRecoveryDialog().reportShownWhile('billing_tab_banner', shown)
+      )
+
+      resolved.value = false
+      await nextTick()
+      resolved.value = true
+      await nextTick()
+      scope.stop()
+
+      expect(useTelemetry()?.trackPaymentRecoveryShown).toHaveBeenCalledOnce()
+    }
+  )
+
   it('reports an exposure at once while status is pending, with the invoice unknown', async () => {
     const status = ref<SubscriptionInfo | null>(null)
     useBillingContext().subscription = computed(() => status.value)

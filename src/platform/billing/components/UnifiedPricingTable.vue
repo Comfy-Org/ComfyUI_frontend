@@ -535,7 +535,6 @@ interface Props {
   /** Initial plan scope. */
   initialPlanMode?: 'personal' | 'team'
   outstandingPaymentRefusals?: number
-  /** False while the parent keeps the table mounted but hidden. */
   visible?: boolean
 }
 

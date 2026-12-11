@@ -97,15 +97,23 @@ export function usePaymentRecoveryDialog() {
     })
   }
 
-  /** Reports `surface` as shown each time `shown` turns true once capabilities resolve, without waiting for billing status. */
+  /** Reports `surface` once per appearance once capabilities resolve; a capability reload is not a new appearance. */
   function reportShownWhile(
     surface: PaymentRecoverySurface,
     shown: MaybeRefOrGetter<boolean>
   ) {
+    let appearanceReported = false
     watch(
-      () => toValue(shown) && hasResolvedCapabilities.value,
-      (visible) => {
-        if (visible) reportShown(surface)
+      () => [toValue(shown), hasResolvedCapabilities.value] as const,
+      ([visible, resolved]) => {
+        if (!resolved) return
+        if (!visible) {
+          appearanceReported = false
+          return
+        }
+        if (appearanceReported) return
+        appearanceReported = true
+        reportShown(surface)
       },
       { immediate: true }
     )
