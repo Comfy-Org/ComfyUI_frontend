@@ -524,11 +524,6 @@
       "count": 1
     }
   },
-  "src/platform/auth/composables/useAuthActions.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/auth/firebaseIdentity.ts": {
     "comfy/no-new-error-throw": {
       "count": 1

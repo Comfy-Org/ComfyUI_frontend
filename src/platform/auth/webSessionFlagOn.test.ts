@@ -3372,6 +3372,97 @@ describe('booting the cloud identity from the session', () => {
       }
     )
 
+    it('keeps Workspace account choice available after the SSO deadline while Firebase initializes', async ({
+      router
+    }) => {
+      await install('network', { sso_enabled: true })
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(
+        workspaceSsoReturnTo(destination, 'user-b@example.com')
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
+      expect(router.currentRoute.value.query.previousFullPath).toBe(
+        encodeURIComponent(destination)
+      )
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('opens the Workspace SSO destination while Firebase is still initializing', async ({
+      router
+    }) => {
+      await install(
+        { userId: 'user-b', provider: 'saml.workos' },
+        { sso_enabled: true }
+      )
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(
+        workspaceSsoReturnTo(destination, 'user-b@example.com')
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      await navigation
+
+      expect(router.currentRoute.value.fullPath).toBe(destination)
+      expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-b')
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('restores an existing SSO session on a cold Cloud route while Firebase initializes', async ({
+      router
+    }) => {
+      await install(
+        { userId: 'user-b', provider: 'saml.workos' },
+        { sso_enabled: true }
+      )
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(destination)
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.fullPath).toBe(destination)
+      expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-b')
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('keeps the error and destination from a failed Workspace SSO return while Firebase initializes', async ({
+      router
+    }) => {
+      await install('none', { sso_enabled: true })
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const returned = new URL(
+        workspaceSsoReturnTo(destination, 'user-b@example.com'),
+        location.origin
+      )
+      returned.searchParams.set('sso_error', 'SSO_IDP_ERROR')
+      const navigation = router.push(
+        returned.pathname + returned.search + returned.hash
+      )
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.query).toMatchObject({
+        previousFullPath: encodeURIComponent(destination),
+        sso_error: 'SSO_IDP_ERROR'
+      })
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
     it('waits for a retrying SSO cookie even with a saved API key', async ({
       router
     }) => {
@@ -3477,6 +3568,33 @@ describe('booting the cloud identity from the session', () => {
       expect(methodsOfServer(server)).toContain('POST')
       expect(router.currentRoute.value.fullPath).toBe(destination)
     })
+
+    it.for([
+      { session: 'revoked' as const },
+      { session: { userId: 'user-b', provider: 'saml.workos' } }
+    ])(
+      'retries pending sign-in after Firebase restores on a reload with session=$session',
+      async ({ session }, { router }) => {
+        const { server } = await install(session, { sso_enabled: true })
+        vi.stubGlobal('opener', null)
+        globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+        captureSignInHandoff()
+        markInteractiveSignIn('user-a')
+
+        const destination = '/user-select?source=workspace#account'
+        const navigation = router.push({
+          path: '/cloud/workspace-account',
+          query: { previousFullPath: encodeURIComponent(destination) }
+        })
+        await vi.advanceTimersByTimeAsync(1_000)
+        identity.resolve(USER_A)
+        await vi.advanceTimersByTimeAsync(5_000)
+        await navigation
+
+        expect(methodsOfServer(server)).toContain('POST')
+        expect(router.currentRoute.value.fullPath).toBe(destination)
+      }
+    )
 
     it('lets a public route through while the session read never answers', async ({
       router

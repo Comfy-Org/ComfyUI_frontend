@@ -142,6 +142,14 @@ export function resolveWorkspaceAccountChoice(): void {
   accountChoicePending.value = false
 }
 
+/** Keeps an explicit launch in account recovery until the user confirms an account. */
+export function requireWorkspaceAccountChoice(): void {
+  clearInteractiveSignIn()
+  safeSessionStorage.removeItem(SSO_RETURN_KEY)
+  accountChoicePending.value = true
+  safeSessionStorage.setItem(ACCOUNT_CHOICE_KEY, '1')
+}
+
 /** Takes the Comfy Workspace sign-in request off the URL before routing. */
 export function captureSignInHandoff(): void {
   const url = new URL(globalThis.location.href)
@@ -156,10 +164,7 @@ export function captureSignInHandoff(): void {
     return
   }
 
-  clearInteractiveSignIn()
-  safeSessionStorage.removeItem(SSO_RETURN_KEY)
-  accountChoicePending.value = true
-  safeSessionStorage.setItem(ACCOUNT_CHOICE_KEY, '1')
+  requireWorkspaceAccountChoice()
   requested = import.meta.env.VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF !== 'true'
 }
 

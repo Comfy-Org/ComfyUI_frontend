@@ -3213,6 +3213,8 @@
     "continueToCloud": "Continue to Comfy Cloud instead"
   },
   "workspaceSignIn": {
+    "desktopAccountDetail": "To switch accounts, sign in with the account you use in Desktop.",
+    "signInToAnotherAccount": "Sign in to another account",
     "chooseAccount": "Choose a Cloud account",
     "failedDetail": "Cloud couldn't confirm your Comfy Workspace account.",
     "reloadDetail": "Workspace sign-in took too long. Reload Cloud to choose an account safely.",
