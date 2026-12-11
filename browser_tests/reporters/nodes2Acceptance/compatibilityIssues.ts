@@ -1,8 +1,11 @@
+import type { Punted } from '@e2e/reporters/nodes2Acceptance/requirements'
+
 export interface CompatibilityIssue {
   code: string
   title: string
   detail: string
   ticket?: string
+  punted?: Punted
 }
 
 /** Litegraph behaviors custom nodes depend on that Nodes 2.0 does not provide yet, each with a code the acceptance results cite. */
@@ -12,7 +15,8 @@ export const COMPATIBILITY_ISSUES: CompatibilityIssue[] = [
     title: 'Node draw hooks are not called',
     detail:
       'Nodes 2.0 never calls onDrawForeground or onDrawBackground, so anything a pack draws on its node is missing, and so is anything it sets up while drawing: click areas, popups, applied run output.',
-    ticket: 'FRONT-4441'
+    ticket: 'FRONT-4441',
+    punted: "WON'T FIX: not planned for Nodes 2.0 (Ben, 11 Dec)"
   },
   {
     code: 'NC-02',
@@ -60,7 +64,8 @@ export const COMPATIBILITY_ISSUES: CompatibilityIssue[] = [
     title: 'widget.last_y is not the widget’s row position',
     detail:
       'Core widgets leave last_y undefined and pack canvas widgets get their own canvas top, so packs that place previews, overlays or hit tests from another widget’s row get 0 or nothing.',
-    ticket: 'FRONT-4471'
+    ticket: 'FRONT-4471',
+    punted: "WON'T FIX: not planned for Nodes 2.0 (Ben, 11 Dec)"
   },
   {
     code: 'NC-09',

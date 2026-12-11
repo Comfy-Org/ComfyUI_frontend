@@ -9,6 +9,14 @@
       "ticket": null
     },
     {
+      "pack": "CRT-Nodes",
+      "type": "YuEMusicGenerator",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: \"Generation\" is already the active tab, so clicking it does nothing on either renderer. Litegraph's repaint is another node's Stack Block Load popup closing.",
+      "ticket": null
+    },
+    {
       "pack": "ComfyUI-Easy-Use",
       "type": "easy promptAwait",
       "kind": "differentResponse",
@@ -628,6 +636,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The pause button in the title bar is not drawn.",
+      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -703,6 +712,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The game field is not drawn.",
+      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
@@ -712,6 +722,7 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "Clicks on the game field do nothing.",
+      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
@@ -721,6 +732,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The playfield is not drawn.",
+      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
@@ -739,6 +751,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The edit icon in the title bar is not drawn.",
+      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -748,6 +761,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The size preview (box with dimensions and megapixels) is not drawn.",
+      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -833,6 +847,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The red cross Impact Pack draws on the SEGM_DETECTOR output when the selected model has no segmentation (a bbox model) is not drawn, so users are not warned that the output is unusable. Nodes 2.0 does not call the node's onDrawForeground.",
+      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -1194,6 +1209,7 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The folder tree under the buttons is not drawn, so the user cannot see or pick the target subfolder, and Remove Selected Folder works blind.",
+      "punted": "WON'T FIX: NC-01 (Ben, 11 Dec)",
       "ticket": "FRONT-4441",
       "causes": ["NC-01"]
     },
@@ -1323,6 +1339,22 @@
       "kind": "error",
       "status": "by-design",
       "summary": "Not a problem for users: one page error with no message was logged on Nodes 2.0; the node looks and behaves the same as on Litegraph.",
+      "ticket": null
+    },
+    {
+      "pack": "Comfyui-Resolution-Master",
+      "type": "ResolutionMaster",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the Nodes 2.0 node is wider (434 vs 330 px) and the pack stretches its pad to the row, so the click at 50% across, 25% down lands on a different point of the pad. Clicks on the drawn pad give the expected sizes.",
+      "ticket": null
+    },
+    {
+      "pack": "Comfyui-Resolution-Master",
+      "type": "ResolutionMaster",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: on Nodes 2.0 the click at 20% across, 65% down lands about 5 px below the drawn Prioritize ratio checkbox. Clicking the checkbox toggles it.",
       "ticket": null
     }
   ]
