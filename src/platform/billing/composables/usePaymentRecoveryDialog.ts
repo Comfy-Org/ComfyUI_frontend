@@ -97,15 +97,24 @@ export function usePaymentRecoveryDialog() {
     })
   }
 
-  /** Reports `surface` once per appearance once capabilities resolve; a capability reload is not a new appearance. */
+  /**
+   * Reports `surface` once per appearance once capabilities resolve; a capability reload is not a new appearance.
+   * Pass `open` when the surface can close while capabilities reload, so that closing it starts a new appearance.
+   */
   function reportShownWhile(
     surface: PaymentRecoverySurface,
-    shown: MaybeRefOrGetter<boolean>
+    shown: MaybeRefOrGetter<boolean>,
+    open: MaybeRefOrGetter<boolean> = true
   ) {
     let appearanceReported = false
     watch(
-      () => [toValue(shown), hasResolvedCapabilities.value] as const,
-      ([visible, resolved]) => {
+      () =>
+        [toValue(shown), toValue(open), hasResolvedCapabilities.value] as const,
+      ([visible, present, resolved]) => {
+        if (!present) {
+          appearanceReported = false
+          return
+        }
         if (!resolved) return
         if (!visible) {
           appearanceReported = false

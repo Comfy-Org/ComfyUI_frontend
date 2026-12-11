@@ -322,7 +322,8 @@ const {
 } = useBillingCapabilities()
 usePaymentRecoveryDialog().reportShownWhile(
   'credits_flyout',
-  () => creditsOpen.value && paymentRecoveryAvailable.value
+  () => creditsOpen.value && paymentRecoveryAvailable.value,
+  creditsOpen
 )
 const balanceMissingReason = computed(() =>
   canViewWorkspaceUsage.value

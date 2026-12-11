@@ -340,6 +340,41 @@ describe('usePaymentRecoveryDialog', () => {
     }
   )
 
+  it('counts a surface closed and reopened during a capability reload as a new appearance', async () => {
+    const resolved = ref(true)
+    useBillingCapabilities().hasResolvedCapabilities = computed(
+      () => resolved.value
+    )
+    const open = ref(true)
+    const scope = effectScope()
+    scope.run(() =>
+      usePaymentRecoveryDialog().reportShownWhile(
+        'credits_flyout',
+        () => open.value && resolved.value,
+        open
+      )
+    )
+    const reported = useTelemetry()?.trackPaymentRecoveryShown
+
+    resolved.value = false
+    await nextTick()
+    resolved.value = true
+    await nextTick()
+    expect(reported).toHaveBeenCalledOnce()
+
+    resolved.value = false
+    await nextTick()
+    open.value = false
+    await nextTick()
+    open.value = true
+    await nextTick()
+    resolved.value = true
+    await nextTick()
+    scope.stop()
+
+    expect(reported).toHaveBeenCalledTimes(2)
+  })
+
   it('reports an exposure at once while status is pending, with the invoice unknown', async () => {
     const status = ref<SubscriptionInfo | null>(null)
     useBillingContext().subscription = computed(() => status.value)
