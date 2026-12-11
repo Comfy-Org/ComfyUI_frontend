@@ -6,6 +6,7 @@ import {
   agentAttachRefVerdict,
   agentAttachVerdict,
   isAgentAttachable,
+  isFileDrag,
   isValidAgentAttachment
 } from './attachableFiles'
 
@@ -259,4 +260,21 @@ describe('isValidAgentAttachment', () => {
       expect(isValidAgentAttachment(new File(['plain text'], name))).toBe(true)
     }
   )
+})
+
+describe('isFileDrag', () => {
+  function dragWithTypes(types: string[] | undefined): DragEvent {
+    const event = new Event('dragenter')
+    Object.defineProperty(event, 'dataTransfer', {
+      value: types ? { types } : null
+    })
+    return event as DragEvent
+  }
+
+  it('returns true only when dataTransfer carries Files', () => {
+    expect(isFileDrag(dragWithTypes(['Files']))).toBe(true)
+    expect(isFileDrag(dragWithTypes(['text/plain', 'Files']))).toBe(true)
+    expect(isFileDrag(dragWithTypes(['text/plain']))).toBe(false)
+    expect(isFileDrag(dragWithTypes(undefined))).toBe(false)
+  })
 })

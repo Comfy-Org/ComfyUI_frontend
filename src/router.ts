@@ -1,5 +1,5 @@
 import { until } from '@vueuse/core'
-import { delay } from 'es-toolkit'
+import { delay, omit } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import { computed, watch } from 'vue'
 import {
@@ -19,6 +19,12 @@ import { readSsoError, ssoStartUrl } from '@comfyorg/account-core/sso'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { CloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
+import {
+  isWorkspaceSsoReturn,
+  needsWorkspaceAccountChoice,
+  settleWorkspaceSsoReturn,
+  WORKSPACE_SSO_RETURN_PARAM
+} from '@/platform/auth/session/workspaceSignInHandoff'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import {
   hasRecentSsoReentry,
@@ -48,7 +54,14 @@ import {
 import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
+import {
+  admitSignedOutPreview,
+  isSignedOutPreview,
+  leaveForSignedInShare
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
 
 /**
  * Determine base path for the router.
@@ -136,6 +149,7 @@ export async function createAppRouter(): Promise<Router> {
 }
 
 const PUBLIC_ROUTE_SIGN_IN_TIMEOUT_MS = 3_000
+const WORKSPACE_SSO_SIGN_IN_TIMEOUT_MS = 15_000
 const AUTHORITATIVE_CONFIG_STATES = new Set(['anonymous', 'authenticated'])
 const RECOVERING_SESSION_PHASES = new Set([
   'reading',
@@ -144,19 +158,25 @@ const RECOVERING_SESSION_PHASES = new Set([
 ])
 
 function installCloudAuthGuards(router: Router): void {
-  const PUBLIC_ROUTE_NAMES = new Set([
+  const WORKSPACE_ACCOUNT_AUTH_ROUTES = new Set([
     'cloud-login',
     'cloud-signup',
-    'cloud-forgot-password',
+    'cloud-forgot-password'
+  ])
+  const PUBLIC_ROUTE_NAMES = new Set([
+    ...WORKSPACE_ACCOUNT_AUTH_ROUTES,
+    'cloud-workspace-account',
     'cloud-oauth-consent',
-    'cloud-sorry-contact-support'
+    'cloud-sorry-contact-support',
+    'cloud-account-deleted'
   ])
   const PUBLIC_ROUTE_PATHS = new Set([
     '/cloud/login',
     '/cloud/signup',
     '/cloud/forgot-password',
     '/oauth/consent',
-    '/cloud/sorry-contact-support'
+    '/cloud/sorry-contact-support',
+    '/cloud/account-deleted'
   ])
 
   function isPublicRoute(to: RouteLocationNormalized) {
@@ -169,6 +189,12 @@ function installCloudAuthGuards(router: Router): void {
     return Promise.race([
       cloudSignIn(),
       delay(PUBLIC_ROUTE_SIGN_IN_TIMEOUT_MS).then(() => 'signed_out' as const)
+    ])
+  }
+  async function workspaceSsoSignIn(): Promise<CloudSignIn> {
+    return Promise.race([
+      cloudSignIn({ requireWebSession: true }),
+      delay(WORKSPACE_SSO_SIGN_IN_TIMEOUT_MS).then(() => 'pending' as const)
     ])
   }
   async function signInOrCurrentUser(
@@ -185,6 +211,32 @@ function installCloudAuthGuards(router: Router): void {
       const { useCurrentUser } =
         await import('@/platform/auth/composables/useCurrentUser')
       return useCurrentUser().isLoggedIn.value ? 'signed_in' : 'signed_out'
+    }
+  }
+  function recoverWorkspaceSso(
+    to: RouteLocationNormalized,
+    query: LocationQueryRaw,
+    signIn: CloudSignIn,
+    ssoError: ReturnType<typeof readSsoError>
+  ): NavigationGuardReturn {
+    const isAuthRoute = WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+    const destination = isAuthRoute
+      ? (getSafePreviousFullPath(to.query) ?? '/')
+      : router.resolve({ path: to.path, query, hash: to.hash }).fullPath
+    const previousFullPath = encodeURIComponent(destination)
+    if (ssoError && !isAuthRoute) {
+      return {
+        name: 'cloud-login',
+        query: { previousFullPath, switchAccount: 'true', sso_error: ssoError },
+        replace: true
+      }
+    }
+    if (signIn === 'pending' && !ssoError) {
+      return {
+        name: 'cloud-workspace-account',
+        query: { previousFullPath },
+        replace: true
+      }
     }
   }
   const watchedSessions = new WeakSet<object>()
@@ -226,12 +278,14 @@ function installCloudAuthGuards(router: Router): void {
         account,
         () => accountFlags.signedOutRerouteEnabled,
         () => remoteConfigStore.loadState,
-        () => authStore.currentUser?.uid
+        () => authStore.currentUser?.uid,
+        () => isSignedOutPreview()
       ],
       ([state, enabled, configState, uid]) => {
         if (uid && lastUid && uid !== lastUid) rerouteEnabled = false
         if (uid) lastUid = uid
         if (state === 'signed_in') {
+          if (leaveForSignedInShare()) return
           hadAccount = true
           if (enabled || AUTHORITATIVE_CONFIG_STATES.has(configState))
             rerouteEnabled = enabled
@@ -298,9 +352,48 @@ function installCloudAuthGuards(router: Router): void {
       }
     }
 
-    let signIn = await signInOrCurrentUser(() =>
-      isPublicRoute(to) ? publicRouteSignIn() : cloudSignIn()
-    )
+    const ssoReturn = to.query[WORKSPACE_SSO_RETURN_PARAM]
+    const workspaceSsoReturn = isWorkspaceSsoReturn(ssoReturn)
+    const ssoError = readSsoError(to.query.sso_error)
+    const returningFromSso = workspaceSsoReturn && !to.query.sso_error
+    const webSession = useCloudWebSessionStore()
+    let signIn = await signInOrCurrentUser(() => {
+      if (returningFromSso) return workspaceSsoSignIn()
+      return isPublicRoute(to) ? publicRouteSignIn() : cloudSignIn()
+    })
+    if (ssoReturn) {
+      settleWorkspaceSsoReturn(
+        ssoReturn,
+        to.query.sso_error,
+        signIn === 'signed_in' ? webSession.signedInUser : undefined
+      )
+      const query = omit(to.query, [WORKSPACE_SSO_RETURN_PARAM, 'sso_error'])
+      if (workspaceSsoReturn) {
+        const recovery = recoverWorkspaceSso(to, query, signIn, ssoError)
+        if (recovery) return recovery
+      }
+      return {
+        path: to.path,
+        query: omit(to.query, [WORKSPACE_SSO_RETURN_PARAM]),
+        hash: to.hash,
+        replace: true
+      }
+    }
+    if (to.name === 'cloud-workspace-account') {
+      return needsWorkspaceAccountChoice()
+        ? undefined
+        : (getSafePreviousFullPath(to.query) ?? '/')
+    }
+    if (
+      needsWorkspaceAccountChoice() &&
+      !WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+    ) {
+      return {
+        name: 'cloud-workspace-account',
+        replace: true,
+        query: { previousFullPath: encodeURIComponent(to.fullPath) }
+      }
+    }
     if (signIn === 'pending' && !isPublicRoute(to)) {
       signIn = await signInOrCurrentUser(async () => {
         await useCloudWebSessionStore().whenDecided()
@@ -316,6 +409,7 @@ function installCloudAuthGuards(router: Router): void {
     preserveLoggedOutShareAuthAttribution(to.query, isLoggedIn)
 
     if (isPublicRoute(to)) {
+      removeShareSnapshot()
       return
     }
 
@@ -341,6 +435,15 @@ function installCloudAuthGuards(router: Router): void {
       }),
       ...(needsFirebaseForDesktopCode && { switchAccount: 'true' })
     }
+
+    if (
+      !isLoggedIn &&
+      to.path === '/' &&
+      (isSignedOutPreview() || (await admitSignedOutPreview(to.query)))
+    ) {
+      return
+    }
+    removeShareSnapshot()
 
     if (to.meta.requiresAuth && !isLoggedIn) {
       return sendToSignIn(to, query)

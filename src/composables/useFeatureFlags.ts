@@ -38,15 +38,6 @@ function resolveFlag<T>(
   return remoteConfigValue ?? api.getServerFeature(flagKey, defaultValue)
 }
 
-/**
- * A flag that enables a payment flow: same channels as `resolveFlag`, but only
- * a literal `true` counts. A malformed wire value (`'true'`, `1`) or a failed
- * lookup resolves to false rather than switching a charge onto a new transport.
- *
- * Needs no auth gate: the server returns a concrete `false` for these keys to
- * an unauthenticated caller, so the anonymous window resolves to the legacy
- * rail and cannot enable a flow before authenticated config confirms it.
- */
 function resolveStrictBooleanFlag(
   flagKey: string,
   remoteConfigValue: unknown
@@ -130,6 +121,12 @@ export function useFeatureFlags() {
     )
 
   const flags = reactive({
+    get workflowRunImageOutputEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.WORKFLOW_RUN_IMAGE_OUTPUT_ENABLED,
+        remoteConfig().workflow_run_image_output_enabled
+      )
+    },
     get supportsPreviewMetadata() {
       return api.getServerFeature(ServerFeatureFlag.SUPPORTS_PREVIEW_METADATA)
     },
@@ -417,7 +414,25 @@ export function useFeatureFlags() {
       )
     },
     get assetsEnabled() {
-      return isCloud || resolveStrictBooleanFlag('assets', undefined)
+      const cloudAssets = isCloud ? (remoteConfig().assets ?? true) : undefined
+      return isCloud
+        ? resolveFlag('assets', cloudAssets, false)
+        : resolveStrictBooleanFlag('assets', undefined)
+    },
+    get assetManagementEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_MANAGEMENT,
+        undefined
+      )
+    },
+    get assetFoldersEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.ASSET_FOLDERS,
+        undefined
+      )
+    },
+    get assetSearchEnabled(): boolean {
+      return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
@@ -500,6 +515,9 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,
+      [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
+      [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
+      [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
       assets: flags.assetsEnabled
     }
 

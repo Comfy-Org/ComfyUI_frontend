@@ -1,3 +1,5 @@
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
+
 const MAX_REPLACEMENTS = 3
 
 const QUANTIZATION_TAG = new RegExp(
@@ -16,65 +18,136 @@ const QUANTIZATION_TAG = new RegExp(
       String.raw`gptq|awq|bnb|svdq|convrot`
     ].join('|') +
     String.raw`)(?:[_-]?(?:mixed|scaled|quant(?:ized)?))*(?![a-z0-9])`,
-  'g'
+  'gi'
 )
 
 interface ModelPath {
   fileName: string
   folder: string
   variantKey: string
+  quantization: string
 }
 
 function parseModelPath(path: string): ModelPath {
-  const parts = path.toLowerCase().replace(/\\/g, '/').split('/')
+  const parts = path.replace(/\\/g, '/').split('/')
   const fileName = parts.pop() ?? ''
   const dot = fileName.lastIndexOf('.')
-  const stem = dot > 0 ? fileName.slice(0, dot) : fileName
+  const stem = (dot > 0 ? fileName.slice(0, dot) : fileName).normalize('NFC')
   const extension = dot > 0 ? fileName.slice(dot) : ''
   const stemKey = stem
     .replace(QUANTIZATION_TAG, ' ')
-    .split(/[^a-z0-9.]+/)
+    .split(/[^\p{L}\p{M}\p{N}.]+/u)
     .map((part) => part.replace(/^\.+|\.+$/g, ''))
     .filter(Boolean)
     .join('_')
   return {
     fileName,
     folder: parts.join('/'),
-    variantKey: stemKey && stemKey + extension
+    variantKey: stemKey && stemKey + extension,
+    quantization: (stem.match(QUANTIZATION_TAG) ?? []).join(' ').toLowerCase()
   }
 }
 
-function isSameFolderOrUnfoldered(a: ModelPath, b: ModelPath): boolean {
-  return !a.folder || !b.folder || a.folder === b.folder
+function equalsIgnoringCase(a: string, b: string) {
+  return a.toLowerCase() === b.toLowerCase()
 }
 
-/**
- * Available options likely meant by a missing model value: the same file in
- * another folder first, then the same model at a different quantization.
- */
-export function findModelReplacements(
+function isSameFolderOrUnfoldered(a: ModelPath, b: ModelPath): boolean {
+  return !a.folder || !b.folder || equalsIgnoringCase(a.folder, b.folder)
+}
+
+function classifyReplacements(
   missingName: string,
   options: readonly (string | number)[]
-): string[] {
+) {
   const missing = parseModelPath(missingName)
-  const candidates = options.flatMap((option) => {
-    if (typeof option !== 'string' || option === missingName) return []
-    const path = parseModelPath(option)
-    return isSameFolderOrUnfoldered(missing, path) ? [{ option, path }] : []
-  })
+  const others = [
+    ...new Set(
+      options.filter(
+        (option): option is string =>
+          typeof option === 'string' && option !== missingName
+      )
+    )
+  ].map((option) => ({ option, path: parseModelPath(option) }))
 
-  const sameFile = candidates.filter(
-    ({ path }) => path.fileName === missing.fileName
+  const sameFileAnywhere = others.filter(({ path }) =>
+    equalsIgnoringCase(path.fileName, missing.fileName)
+  )
+  const sameFile = sameFileAnywhere.filter(({ path }) =>
+    isSameFolderOrUnfoldered(missing, path)
   )
   const sameModel = missing.variantKey
-    ? candidates.filter(
+    ? others.filter(
         ({ path }) =>
-          path.fileName !== missing.fileName &&
-          path.variantKey === missing.variantKey
+          isSameFolderOrUnfoldered(missing, path) &&
+          !equalsIgnoringCase(path.fileName, missing.fileName) &&
+          equalsIgnoringCase(path.variantKey, missing.variantKey)
       )
     : []
+  return { missing, sameFileAnywhere, sameFile, sameModel }
+}
 
-  return [
-    ...new Set([...sameFile, ...sameModel].map(({ option }) => option))
-  ].slice(0, MAX_REPLACEMENTS)
+function automaticReplacement(
+  {
+    missing,
+    sameFileAnywhere,
+    sameFile,
+    sameModel
+  }: ReturnType<typeof classifyReplacements>,
+  mode: AutomaticModelReplacement
+): string | undefined {
+  if (mode !== 'Exact name' && mode !== 'Alternative quantization')
+    return undefined
+  if (sameFileAnywhere.length) {
+    const [only] = sameFile
+    return sameFile.length === 1 &&
+      only.path.fileName === missing.fileName &&
+      (!only.path.folder || !missing.folder)
+      ? only.option
+      : undefined
+  }
+  const [alternative] = sameModel
+  return mode === 'Alternative quantization' &&
+    sameModel.length === 1 &&
+    alternative.path.variantKey === missing.variantKey &&
+    alternative.path.quantization !== missing.quantization
+    ? alternative.option
+    : undefined
+}
+
+function hasSameSeparatedPath(a: string, b: string) {
+  return a.replaceAll('\\', '/') === b.replaceAll('\\', '/')
+}
+
+type ModelOptionResolution =
+  | { status: 'listed'; option: string }
+  | { status: 'replaced'; option: string }
+  | { status: 'missing'; replacements: string[] }
+
+/**
+ * How a model value resolves against the listed options: listed (exactly or
+ * with other path separators), replaced unasked under `mode`, or missing with
+ * the options likely meant, best first.
+ */
+export function resolveModelOption(
+  value: string,
+  options: readonly (string | number)[],
+  mode: AutomaticModelReplacement
+): ModelOptionResolution {
+  const listed = options.includes(value)
+    ? value
+    : options.find(
+        (option): option is string =>
+          typeof option === 'string' && hasSameSeparatedPath(option, value)
+      )
+  if (listed !== undefined) return { status: 'listed', option: listed }
+  const classified = classifyReplacements(value, options)
+  const replacement = automaticReplacement(classified, mode)
+  if (replacement) return { status: 'replaced', option: replacement }
+  return {
+    status: 'missing',
+    replacements: [...classified.sameFile, ...classified.sameModel]
+      .map(({ option }) => option)
+      .slice(0, MAX_REPLACEMENTS)
+  }
 }

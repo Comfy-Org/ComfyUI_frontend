@@ -37,7 +37,7 @@
         <FieldError v-if="errors.length" :errors />
 
         <router-link
-          :to="{ name: 'cloud-forgot-password' }"
+          :to="{ name: 'cloud-forgot-password', query: route.query }"
           class="mt-1 self-start text-sm text-primary-comfy-canvas/70 underline"
         >
           {{ t('auth.login.forgotPassword') }}
@@ -66,6 +66,7 @@
 import { Field as VeeField, useForm } from 'vee-validate'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Field from '@comfyorg/design-system/field/Field'
@@ -86,6 +87,7 @@ const authStore = useAuthStore()
 const loading = computed(() => authStore.loading)
 
 const { t } = useI18n()
+const route = useRoute()
 
 const { busy = false } = defineProps<{
   authError?: string

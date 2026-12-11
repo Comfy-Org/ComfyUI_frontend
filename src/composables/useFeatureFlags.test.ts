@@ -626,43 +626,11 @@ describe('useFeatureFlags', () => {
   })
 
   describe('assetsEnabled', () => {
-    it.for([
-      ['stable cohort without the flag', undefined, false],
-      ['beta cohort with the flag', true, true],
-      ['beta cohort after the kill switch', false, false],
-      ['malformed string "false"', 'false', false],
-      ['malformed string "true"', 'true', false],
-      ['malformed number 1', 1, false],
-      ['malformed object', {}, false],
-      ['malformed null', null, false]
-    ] as const)(
-      'maps the %s response to the expected state',
-      ([, servedValue, expected]) => {
-        vi.mocked(api.getServerFeature).mockImplementation(
-          (path, defaultValue) =>
-            path === 'assets' && servedValue !== undefined
-              ? servedValue
-              : defaultValue
-        )
-
-        expect(useFeatureFlags().flags.assetsEnabled).toBe(expected)
-      }
-    )
-
-    it.for([
-      ['valid boolean true', 'true', false, true],
-      ['malformed string "true"', '"true"', true, false],
-      ['malformed number 1', '1', true, false]
-    ] as const)(
-      'handles dev override (%s) strictly',
-      ([, rawOverride, servedValue, expected]) => {
-        localStorage.setItem('ff:assets', rawOverride)
-        vi.mocked(api.getServerFeature).mockImplementation(
-          (path, defaultValue) =>
-            path === 'assets' ? servedValue : defaultValue
-        )
-
-        expect(useFeatureFlags().flags.assetsEnabled).toBe(expected)
+    it.for(['false', 'true', 1, {}, null])(
+      'stays off for a malformed Core socket flag %j',
+      (served) => {
+        vi.mocked(api.getServerFeature).mockReturnValue(served)
+        expect(useFeatureFlags().flags.assetsEnabled).toBe(false)
       }
     )
 
@@ -672,6 +640,34 @@ describe('useFeatureFlags', () => {
       })
 
       expect(useFeatureFlags().flags.assetsEnabled).toBe(false)
+    })
+
+    it('defaults to disabled when Core omits the socket flag', () => {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (_path, defaultValue) => defaultValue
+      )
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(false)
+    })
+
+    it.for([
+      { served: true, enabled: true },
+      { served: false, enabled: false }
+    ])('reads the Core socket flag $served', ({ served, enabled }) => {
+      vi.mocked(api.getServerFeature).mockReturnValue(served)
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+    })
+
+    it.for([
+      { served: undefined, enabled: true },
+      { served: false, enabled: false }
+    ])('reads the Cloud response flag $served', ({ served, enabled }) => {
+      vi.mocked(distributionTypes).isCloud = true
+      vi.mocked(api.getServerFeature).mockReturnValue(false)
+      useRemoteConfigStore().acceptConfig({ assets: served }, false)
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
     })
   })
 
@@ -1032,6 +1028,115 @@ describe('useFeatureFlags', () => {
       const { flags } = useFeatureFlags()
 
       expect(flags.supportsModelTypeTags).toBe(false)
+    })
+  })
+
+  describe('asset management flags', () => {
+    function serveFlags(served: Record<string, unknown>) {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (path, defaultValue) => served[path] ?? defaultValue
+      )
+    }
+
+    function overrideFlags(overrides: Record<string, boolean>) {
+      vi.mocked(getSessionOverride).mockImplementation(
+        (flagKey) => overrides[flagKey]
+      )
+    }
+
+    function assetFlags() {
+      const { flags } = useFeatureFlags()
+      return {
+        management: flags.assetManagementEnabled,
+        folders: flags.assetFoldersEnabled,
+        search: flags.assetSearchEnabled
+      }
+    }
+
+    it('is off when the server sends none of the flags', () => {
+      serveFlags({ assets: true })
+
+      expect(assetFlags()).toEqual({
+        management: false,
+        folders: false,
+        search: false
+      })
+    })
+
+    it('follows what the server reports', () => {
+      serveFlags({
+        assets: true,
+        asset_management: true,
+        asset_folders: true,
+        asset_search: false
+      })
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: true,
+        search: false
+      })
+    })
+
+    it.for([
+      { served: { assets: true, asset_management: 'true' } },
+      {
+        served: {
+          assets: true,
+          asset_management: true,
+          asset_folders: 1,
+          asset_search: 'false'
+        },
+        management: true
+      }
+    ])(
+      'counts only a literal true: $served',
+      ({ served, management = false }) => {
+        serveFlags(served)
+
+        expect(assetFlags()).toEqual({
+          management,
+          folders: false,
+          search: false
+        })
+      }
+    )
+
+    it('follows the server features on cloud too', () => {
+      vi.mocked(distributionTypes).isCloud = true
+      serveFlags({ asset_management: true, asset_search: true })
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: false,
+        search: true
+      })
+    })
+
+    it('reports each flag as the server sent it, without combining them', () => {
+      serveFlags({
+        assets: false,
+        asset_management: true,
+        asset_folders: false,
+        asset_search: true
+      })
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: false,
+        search: true
+      })
+    })
+
+    it('takes an override over what the server sent', () => {
+      serveFlags({ assets: true, asset_management: true, asset_folders: true })
+      overrideFlags({ asset_management: false, asset_folders: false })
+
+      expect(assetFlags()).toEqual({
+        management: false,
+        folders: false,
+        search: false
+      })
     })
   })
 

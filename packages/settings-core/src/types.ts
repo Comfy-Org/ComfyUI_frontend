@@ -11,6 +11,11 @@ export type BookmarkCustomization = {
 
 export type PreviewMethod = 'default' | 'none' | 'auto' | 'latent2rgb' | 'taesd'
 
+export type AutomaticModelReplacement =
+  | 'Never'
+  | 'Exact name'
+  | 'Alternative quantization'
+
 export type Settings = {
   'Comfy.AgentPanel.OnboardedScopes': Array<string>
   'Comfy.ColorPalette': string
@@ -23,6 +28,7 @@ export type Settings = {
   'Comfy.UI.TabBarLayout': 'Default' | 'Legacy'
   'Comfy.Workflow.ShowMissingModelsWarning': boolean
   'Comfy.ErrorSystem.ShowMissingModels': boolean
+  'Comfy.ErrorSystem.AutoReplaceMissingModels': AutomaticModelReplacement
   'Comfy.ErrorSystem.ShowMissingNodes': boolean
   'Comfy.Workflow.ShowMissingMediaWarning': boolean
   'Comfy.Workflow.WarnBlueprintOverwrite': boolean

@@ -46,6 +46,10 @@ import { z } from 'zod'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
+vi.mock(import('@vueuse/router'), async () => {
+  const { ref } = await import('vue')
+  return { useRouteHash: () => ref('') }
+})
 
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { i18n } from '@/i18n'
@@ -109,6 +113,7 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { reportError } from '@comfyorg/telemetry/reportError'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { registerTour } from '@/platform/onboarding/onboardingTours'
 import {
@@ -144,6 +149,7 @@ const withConsent = vi.fn<
 >(async (_trigger, onAccept) => onAccept())
 
 vi.mock(import('./composables/agent/useAgentConsent'), { spy: true })
+vi.mock(import('./composables/agent/useAgentSession'), { spy: true })
 
 vi.mock<unknown>(import('@/composables/canvas/useFocusNode'), () => ({
   useFocusNode: () => ({ focusNodeInstance })
@@ -328,6 +334,7 @@ import type { ComposerReference } from './types/composerPrompt'
 import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
 import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
+import { useAgentSession } from './composables/agent/useAgentSession'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS
@@ -842,6 +849,92 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(screen.queryByTestId('user-message-bubble')).not.toBeInTheDocument()
   })
 
+  function mockMessagePost() {
+    const requests: { url: string; body: string }[] = []
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          requests.push({ url: String(input), body: String(init.body) })
+          return json(202, {
+            thread_id: `th-${requests.length}`,
+            message_id: `m-${requests.length}`
+          })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    return requests
+  }
+
+  it.for([
+    { name: 'after mount', setBeforeMount: false },
+    { name: 'before mount', setBeforeMount: true }
+  ])(
+    'sends a pending start screen prompt set $name as the first message',
+    async ({ setBeforeMount }) => {
+      const requests = mockMessagePost()
+      workflowStore.activeWorkflow = addTab('workflows/blank.json')
+      const queue = () => {
+        useAgentPanelStore().pendingSendPrompt = {
+          text: 'A knitted octopus playing jazz',
+          tab: workflowStore.activeWorkflow
+        }
+      }
+      if (setBeforeMount) queue()
+      renderWithSelectedTarget()
+      if (!setBeforeMount) {
+        await screen.findByRole('textbox')
+        queue()
+      }
+
+      await screen.findByRole('button', { name: 'Stop' })
+      await waitFor(() => expect(requests).toHaveLength(1))
+      expect(
+        await screen.findByTestId('user-message-bubble')
+      ).toHaveTextContent('A knitted octopus playing jazz')
+      expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+    }
+  )
+
+  it('drops a start screen prompt once its tab is no longer active, instead of sending it on a later visit', async () => {
+    const requests = mockMessagePost()
+    const asking = addTab('workflows/asking.json')
+    const other = addTab('workflows/other.json')
+    workflowStore.activeWorkflow = other
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+
+    useAgentPanelStore().pendingSendPrompt = {
+      text: 'A knitted octopus playing jazz',
+      tab: asking
+    }
+    await nextTick()
+    expect(requests).toHaveLength(0)
+    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+
+    workflowStore.activeWorkflow = asking
+    await nextTick()
+    await nextTick()
+    expect(requests).toHaveLength(0)
+  })
+
+  it("sends a start screen prompt into its own tab's new chat, not the chat the panel showed", async () => {
+    const requests = mockMessagePost()
+    const first = addTab('workflows/first.json')
+    workflowStore.activeWorkflow = first
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+    useAgentPanelStore().pendingSendPrompt = { text: 'first ask', tab: first }
+    await waitFor(() => expect(requests).toHaveLength(1))
+
+    const second = addTab('workflows/second.json')
+    workflowStore.activeWorkflow = second
+    useAgentPanelStore().pendingSendPrompt = { text: 'second ask', tab: second }
+    await waitFor(() => expect(requests).toHaveLength(2))
+
+    expect(requests[1].url + requests[1].body).not.toContain('th-1')
+  })
+
   it('opens directly to the composer without another dialog', async () => {
     const history = useAgentChatHistoryStore()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -1059,6 +1152,19 @@ describe('AgentPanelRoot first-use experience', () => {
     conversation.resolvePaywalls()
 
     expect(await freeUseNotice()).toBeInTheDocument()
+  })
+})
+
+describe('AgentPanelRoot setup order', () => {
+  it('mounts when a session callback reaches turn dispatch during setup', async () => {
+    vi.mocked(useAgentSession).mockImplementationOnce((options) => {
+      options.onTurnDispatched?.(undefined, null, undefined)
+      return useAgentSession(options)
+    })
+
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
   })
 })
 
@@ -3379,7 +3485,10 @@ const SUBGRAPH_UUID = '12345678-1234-1234-1234-123456789abc'
 function nestSelectionCanvasInSubgraph(
   state: ReturnType<typeof setupNodeSelectionCanvas>
 ) {
-  Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID })
+  Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID, isRootGraph: false })
+  Object.assign(useSubgraphNavigationStore(), {
+    currentHostPath: [toNodeId(1)]
+  })
   for (const node of state.nodes)
     node.graph = fromPartial<Subgraph>({
       id: SUBGRAPH_UUID,
@@ -3440,6 +3549,9 @@ function setupOwnedSelectionCanvas() {
   appMock.canvas = canvas
   canvasStore.canvas = canvas
   viewGraph(canvas, subgraph)
+  Object.assign(useSubgraphNavigationStore(), {
+    currentHostPath: [toNodeId(1)]
+  })
   return { canvas, rootGraph, subgraph, rootNode, subgraphNode }
 }
 
@@ -3704,6 +3816,33 @@ describe('AgentPanelRoot attach flow', () => {
         title: 'Recording.mp3 is already in the asset tray'
       })
     ])
+  })
+
+  it('reports a library asset drop that fails while staging', async () => {
+    renderWithSelectedTarget()
+    await nextTick()
+    const failure = new TypeError('crypto.randomUUID is not a function')
+    const randomUUID = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+      throw failure
+    })
+    try {
+      expect(
+        dispatchDrag(
+          screen.getByRole('textbox'),
+          'drop',
+          assetPanelDrag('library.png')
+        )
+      ).toBe(true)
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(failure, {
+          surface: 'agent',
+          errorType: 'error_attaching_dropped_agent_asset'
+        })
+      )
+      expect(useAgentComposerStore().attachments).toEqual([])
+    } finally {
+      randomUUID.mockRestore()
+    }
   })
 
   it('allows a removed library asset to be explicitly dropped again while retaining retirement of its old identity', async () => {
@@ -21297,11 +21436,13 @@ describe('AgentPanelRoot workflow binding', () => {
       state.canvas.dirty_canvas = false
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.getByRole('button', { name: 'Remove KSampler #1/12 reference' })
       )
 
       expect(
-        screen.queryByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.queryByRole('button', {
+          name: 'Remove KSampler #1/12 reference'
+        })
       ).toBeNull()
       expect([...state.canvas.selectedItems]).toEqual(selected.slice(1))
       expect(state.subgraphNode.selected).toBe(false)
@@ -21359,7 +21500,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Remove Subgraph twin #shared reference'
+        name: 'Remove Subgraph twin #1/shared reference'
       })
     )
     expect(state.deselect).not.toHaveBeenCalled()
@@ -21499,7 +21640,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.getByText('KSampler')).toBeInTheDocument()
   })
 
-  it('merges an off-view subgraph reference with the current root selection', async () => {
+  it('keeps an off-view subgraph reference staged without re-selecting it at the root', async () => {
     makeTab()
     mockMessagesEndpoint('wf-42')
     const { canvas, rootGraph, rootNode, subgraphNode } =
@@ -21519,7 +21660,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await enterNodeSelectionMode()
 
-    expect(selectItems).toHaveBeenCalledWith([rootNode, subgraphNode])
+    expect(selectItems).toHaveBeenCalledWith([rootNode])
     expect([...canvas.selectedItems]).toEqual([rootNode])
     expect(subgraphNode.selected).toBeFalsy()
     expect(screen.getByText('Root node')).toBeInTheDocument()

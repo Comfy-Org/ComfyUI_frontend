@@ -1071,6 +1071,44 @@ describe('useTeamWorkspaceStore', () => {
       expect(mockReload).toHaveBeenCalled()
     })
 
+    it.for([
+      {
+        outcome: 'omits the target',
+        finish: () => ({ workspaces: [mockPersonalWorkspace] })
+      },
+      {
+        outcome: 'fails',
+        finish: () => Promise.reject(new Error('Workspace refresh failed'))
+      }
+    ])(
+      'lets a waiting Run proceed after a superseded workspace refresh $outcome',
+      async ({ finish }) => {
+        const store = useTeamWorkspaceStore()
+        await store.initialize()
+        const refresh = deferred<void>()
+        mockWorkspaceApi.list.mockImplementationOnce(() =>
+          refresh.promise.then(finish)
+        )
+        let isCurrent = true
+        const switching = store.switchWorkspace(
+          'missing-workspace',
+          () => isCurrent
+        )
+        const waiting = store.waitForWorkspaceSwitch()
+        isCurrent = false
+        refresh.resolve()
+
+        await Promise.all([
+          expect(switching).resolves.toBe(false),
+          expect(waiting).resolves.toBeUndefined()
+        ])
+
+        expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
+        expect(store.isSwitching).toBe(false)
+        expect(mockReload).not.toHaveBeenCalled()
+      }
+    )
+
     it('throws if workspace not found after refresh', async () => {
       const store = useTeamWorkspaceStore()
       await store.initialize()

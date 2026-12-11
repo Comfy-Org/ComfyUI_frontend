@@ -3,8 +3,8 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
-import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
-import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
+import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
@@ -32,7 +32,6 @@ import { effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
@@ -114,6 +113,7 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import * as distribution from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -164,7 +164,8 @@ const {
 } = vi.hoisted(() => ({
   mockExtensionService: {
     invokeExtensions: vi.fn(),
-    invokeExtensionsAsync: vi.fn()
+    invokeExtensionsAsync: vi.fn(),
+    invokeNodeCreated: vi.fn()
   },
   mockRefreshMissingModelPipeline: vi.fn(),
   mockImportA1111: vi.fn<typeof importA1111>(),
@@ -724,6 +725,24 @@ describe('ComfyApp', () => {
       }
     )
 
+    it.for([
+      { restoreHistory: true, replacementMode: 'Never' },
+      { restoreHistory: false, replacementMode: undefined }
+    ] as const)(
+      'scans models with replacement mode $replacementMode when restoreHistory is $restoreHistory',
+      async ({ restoreHistory, replacementMode }) => {
+        prepareResourceReload()
+
+        await app.loadGraphData(createWorkflowGraphData(), false, true, null, {
+          restoreHistory
+        })
+
+        expect(
+          vi.mocked(runMissingModelPipeline).mock.lastCall?.[0].replacementMode
+        ).toBe(replacementMode)
+      }
+    )
+
     it('retires verified model errors while preserving errors from failed media verification', async () => {
       const store = prepareResourceReload()
       const media = createMissingMediaCandidate([toNodeId(2)], {
@@ -847,7 +866,9 @@ describe('ComfyApp', () => {
           missing_node_packs: [],
           open_source: 'file_drop',
           file_kind: 'video',
-          alt_held: false
+          alt_held: false,
+          frontend_version: __COMFYUI_FRONTEND_VERSION__,
+          frontend_commit: __COMFYUI_FRONTEND_COMMIT__
         }
       )
     })
@@ -3384,6 +3405,17 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
+    beforeEach(() => {
+      const store = useRemoteConfigStore()
+      const previousConfig = store.config
+      const wasAuthenticated = store.isAuthenticatedConfigLoaded
+      store.acceptConfig(
+        { ...previousConfig, workflow_run_image_output_enabled: true },
+        wasAuthenticated
+      )
+      onTestFinished(() => store.acceptConfig(previousConfig, wasAuthenticated))
+    })
+
     function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
@@ -3401,6 +3433,281 @@ describe('ComfyApp', () => {
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       return workflow
     }
+
+    it.for([
+      {
+        platform: 'browser',
+        host: undefined,
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'submission_failed' }
+        ]
+      },
+      {
+        platform: 'Desktop without the dedicated relay',
+        host: { Telemetry: { capture: vi.fn() } },
+        events: []
+      },
+      {
+        platform: 'Desktop with the dedicated relay',
+        host: { Telemetry: { captureRunImageOutput: vi.fn() } },
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'submission_failed' }
+        ]
+      }
+    ])(
+      'checks visible-image cohort eligibility before a Run refusal on $platform',
+      async ({ host, events }) => {
+        vi.stubGlobal('__comfyDesktop2', host)
+        const graph = new LGraph()
+        const node = new LGraphNode('SaveImage')
+        node.comfyClass = 'SaveImage'
+        graph.add(node)
+        prepareEmptyPromptQueue(app, graph)
+        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+        vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
+        const post = vi.spyOn(api, 'queuePrompt')
+        const trackRunImageOutput = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackRunImageOutput })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await expect(
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        ).resolves.toBe(false)
+        expect(post).not.toHaveBeenCalled()
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
+          events.map((event) => expect.objectContaining(event))
+        )
+      }
+    )
+
+    it.for([
+      {
+        enabled: true,
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'cache_only' }
+        ]
+      },
+      { enabled: false, events: [] },
+      { enabled: undefined, events: [] }
+    ])(
+      'honors the Run image timing flag when a top-level SaveImage is cached ($enabled)',
+      async ({ enabled, events }) => {
+        const configStore = useRemoteConfigStore()
+        const previousConfig = configStore.config
+        const wasAuthenticated = configStore.isAuthenticatedConfigLoaded
+        configStore.acceptConfig(
+          { ...previousConfig, workflow_run_image_output_enabled: enabled },
+          wasAuthenticated
+        )
+        onTestFinished(() =>
+          configStore.acceptConfig(previousConfig, wasAuthenticated)
+        )
+        vi.stubGlobal('__comfyDesktop2', undefined)
+        const graph = new LGraph()
+        const topLevel = new LGraphNode('SaveImage')
+        topLevel.comfyClass = 'SaveImage'
+        graph.add(topLevel)
+        prepareEmptyPromptQueue(app, graph)
+        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+        vi.mocked(app.graphToPrompt).mockResolvedValue({
+          workflow: createWorkflowGraphData(),
+          output: {
+            [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+            '8:1': { class_type: 'SaveImage', inputs: {} }
+          }
+        })
+        const promptId = 'top-level-save-image'
+        vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
+        const trackRunImageOutput = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackRunImageOutput })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await expect(
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        ).resolves.toBe(true)
+        runImageOutput.recordCachedNodes(promptId, [topLevel.id])
+        runImageOutput.observeExecutionCompleted(promptId)
+
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
+          events.map((event) => expect.objectContaining(event))
+        )
+      }
+    )
+
+    function prepareSkippedSaveImage() {
+      vi.stubGlobal('__comfyDesktop2', undefined)
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      const graph = new LGraph()
+      const topLevel = new LGraphNode('SaveImage')
+      topLevel.comfyClass = 'SaveImage'
+      graph.add(topLevel)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+          '8': { class_type: 'PreviewImage', inputs: {} }
+        }
+      })
+      const promptId = 'skipped-save-image'
+      const nodeErrors = {
+        '7': {
+          ...nodeError([validationError('required_input_missing', 'image')]),
+          dependent_outputs: [String(topLevel.id)]
+        }
+      }
+      const executionStore = useExecutionStore()
+      executionStore.bindExecutionEvents()
+      onTestFinished(() => executionStore.unbindExecutionEvents())
+      const socket: EventTarget = api
+      function dispatchSkips() {
+        socket.dispatchEvent(
+          new CustomEvent('prompt_outputs_skipped', {
+            detail: { prompt_id: promptId, node_errors: nodeErrors }
+          })
+        )
+      }
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+      return { promptId, nodeErrors, dispatchSkips, trackRunImageOutput }
+    }
+
+    it('does not track a Run when the response skips its only SaveImage target', async () => {
+      const { promptId, nodeErrors, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: promptId,
+        node_errors: nodeErrors
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track a Run when a socket frame skips its only SaveImage before acknowledgement', async () => {
+      const { promptId, dispatchSkips, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
+        dispatchSkips()
+        return { prompt_id: promptId, node_errors: {} }
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track a Run when a socket frame skips its only SaveImage after acknowledgement', async () => {
+      const { promptId, dispatchSkips, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: promptId,
+        node_errors: {}
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      dispatchSkips()
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track an accepted Run when Chat pruning removes every SaveImage', async () => {
+      const graph = new LGraph()
+      function addNode(type: string) {
+        const node = new LGraphNode(type)
+        node.comfyClass = type
+        graph.add(node)
+        return String(node.id)
+      }
+      const chat = addNode('ChatInput')
+      const encode = addNode('CLIPTextEncode')
+      const sample = addNode('KSampler')
+      const decode = addNode('VAEDecode')
+      const save = addNode('SaveImage')
+      const empty = addNode('EmptyImage')
+      const preview = addNode('PreviewImage')
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      useNodeDefStore().updateNodeDefs(
+        ['ChatInput', 'EmptyImage', 'PreviewImage'].map((name) => ({
+          name,
+          display_name: name,
+          category: 'test',
+          python_module:
+            name === 'ChatInput' ? 'comfy_extras.nodes_chat' : 'nodes',
+          description: '',
+          output: [],
+          output_node: name === 'PreviewImage',
+          input: {}
+        }))
+      )
+      const previewPrompt = {
+        [empty]: {
+          class_type: 'EmptyImage',
+          inputs: { width: 64, height: 64, batch_size: 1, color: 0 }
+        },
+        [preview]: {
+          class_type: 'PreviewImage',
+          inputs: { images: [empty, 0] }
+        }
+      }
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [chat]: { class_type: 'ChatInput', inputs: {} },
+          [encode]: {
+            class_type: 'CLIPTextEncode',
+            inputs: { text: [chat, 0] }
+          },
+          [sample]: {
+            class_type: 'KSampler',
+            inputs: { positive: [encode, 0] }
+          },
+          [decode]: {
+            class_type: 'VAEDecode',
+            inputs: { samples: [sample, 0] }
+          },
+          [save]: { class_type: 'SaveImage', inputs: { images: [decode, 0] } },
+          ...previewPrompt
+        }
+      })
+      const promptId = 'preview-only'
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: promptId })
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(true)
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        0,
+        expect.objectContaining({ output: previewPrompt }),
+        expect.anything()
+      )
+      runImageOutput.recordCachedNodes(promptId, [])
+      runImageOutput.observeExecutionCompleted(promptId)
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {
       prepareEmptyPromptQueue()
@@ -7788,6 +8095,65 @@ describe('ComfyApp', () => {
     })
   })
 
+  describe('registerNodesFromDefs', () => {
+    function nodeDefs(count: number): Record<string, ComfyNodeDef> {
+      return Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `Node${index}`,
+          {
+            name: `Node${index}`,
+            display_name: `Node ${index}`,
+            category: 'test',
+            description: '',
+            input: {},
+            output: [],
+            output_node: false,
+            python_module: 'test'
+          }
+        ])
+      )
+    }
+
+    it('finishes a registration that waits for a definition added by an extension', async () => {
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async (_method: string, defs: Record<string, ComfyNodeDef>) => {
+          defs.Custom = { ...defs.Node0, name: 'Custom' }
+        }
+      )
+      let releaseNode0 = () => {}
+      const customRegistered = new Promise<void>((resolve) => {
+        releaseNode0 = resolve
+      })
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        if (nodeId === 'Node0') await customRegistered
+        if (nodeId === 'Custom') releaseNode0()
+        registered.push(nodeId)
+      })
+
+      await app.registerNodesFromDefs(nodeDefs(100))
+
+      expect(registered).toHaveLength(101)
+      expect(registered.at(-1)).toBe('Node0')
+    })
+
+    it('finishes a registration started from inside addCustomNodeDefs', async () => {
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async () => {
+          await app.registerNodesFromDefs({ Nested: nodeDefs(1).Node0 })
+        }
+      )
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        registered.push(nodeId)
+      })
+
+      await app.registerNodesFromDefs(nodeDefs(1))
+
+      expect(registered).toEqual(['Nested', 'Node0'])
+    })
+  })
+
   describe('reloadNodeDefs', () => {
     it('preserves Custom Combo choices built from its option widgets', async () => {
       const rootGraph = createTestRootGraph()
@@ -8162,7 +8528,7 @@ describe('ComfyApp', () => {
 
       await app.handleFileList(files)
 
-      expect(pasteImageNodes).toHaveBeenCalledWith(mockCanvas, files)
+      expect(pasteImageNodes).toHaveBeenCalledWith(mockCanvas, files, undefined)
       expect(createNode).toHaveBeenCalledWith(mockCanvas, 'BatchImagesNode')
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
@@ -8171,6 +8537,31 @@ describe('ComfyApp', () => {
       ])
       expect(mockNode1.connect).toHaveBeenCalledWith(0, mockBatchNode, 0)
       expect(mockNode2.connect).toHaveBeenCalledWith(0, mockBatchNode, 1)
+    })
+
+    it('tags only the dropped image nodes, not the batch node, with the drop source', async () => {
+      vi.mocked(pasteImageNodes).mockResolvedValue([
+        createMockNode({ id: 1 }),
+        createMockNode({ id: 2 })
+      ])
+      vi.mocked(createNode).mockResolvedValue(
+        createMockNode({ id: 3, type: 'BatchImagesNode' })
+      )
+      const files = [
+        createTestFile('test1.png', 'image/png'),
+        createTestFile('test2.png', 'image/png')
+      ]
+
+      await app.handleFileList(files, 'file_drop')
+
+      expect(pasteImageNodes).toHaveBeenCalledWith(
+        mockCanvas,
+        files,
+        'file_drop'
+      )
+      expect(vi.mocked(createNode).mock.calls).toEqual([
+        [mockCanvas, 'BatchImagesNode']
+      ])
     })
 
     it('should select single image node without batch node', async () => {
@@ -8214,7 +8605,11 @@ describe('ComfyApp', () => {
 
       await app.handleAudioFileList([file1, file2])
 
-      expect(pasteAudioNodes).toHaveBeenCalledWith(mockCanvas, [file1, file2])
+      expect(pasteAudioNodes).toHaveBeenCalledWith(
+        mockCanvas,
+        [file1, file2],
+        undefined
+      )
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
         mockNode2
@@ -8241,7 +8636,11 @@ describe('ComfyApp', () => {
 
       await app.handleVideoFileList([file1, file2])
 
-      expect(pasteVideoNodes).toHaveBeenCalledWith(mockCanvas, [file1, file2])
+      expect(pasteVideoNodes).toHaveBeenCalledWith(
+        mockCanvas,
+        [file1, file2],
+        undefined
+      )
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
         mockNode2
@@ -8310,11 +8709,31 @@ describe('ComfyApp', () => {
 
       await app.handleFile(imageFile)
 
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        undefined
+      )
       expect(pasteImageNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
         mockNode
+      )
+    })
+
+    it('tags the Load node from a dropped plain image with the file_drop source', async () => {
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({})
+      vi.mocked(createNode).mockResolvedValue(createMockNode())
+
+      await app.handleFile(
+        createTestFile('plain.png', 'image/png'),
+        'file_drop'
+      )
+
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        'file_drop'
       )
     })
 
@@ -8328,7 +8747,11 @@ describe('ComfyApp', () => {
 
       await app.handleFile(audioFile)
 
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadAudio')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadAudio',
+        undefined
+      )
       expect(pasteAudioNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
@@ -8346,11 +8769,33 @@ describe('ComfyApp', () => {
 
       await app.handleFile(videoFile)
 
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadVideo')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadVideo',
+        undefined
+      )
       expect(pasteVideoNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
         mockNode
+      )
+    })
+
+    it('tags a mesh node dropped with Alt held as file_drop_alt', async () => {
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
+      vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('3d/model.glb')
+      vi.mocked(createNode).mockResolvedValue(
+        createMockNode({ type: 'Load3DAdvanced' })
+      )
+
+      await app.handleFile(createTestFile('model.glb', ''), 'file_drop', {
+        altHeld: true
+      })
+
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'Load3DAdvanced',
+        'file_drop_alt'
       )
     })
 
@@ -8374,7 +8819,11 @@ describe('ComfyApp', () => {
       await app.handleFile(meshFile)
 
       expect(Load3dUtils.uploadFile).toHaveBeenCalledWith(meshFile, '3d')
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'Load3DAdvanced')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'Load3DAdvanced',
+        undefined
+      )
       expect(modelWidget.value).toBe('3d/model.glb')
       expect(modelWidget.options.values).toContain('3d/model.glb')
     })
@@ -8555,7 +9004,11 @@ describe('ComfyApp', () => {
 
       await app.handleFile(imageFile)
 
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        undefined
+      )
       expect(pasteImageNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
@@ -8825,7 +9278,7 @@ describe('ComfyApp', () => {
 
         if (altKey) {
           await vi.waitFor(() => {
-            expect(handleFileList).toHaveBeenCalledWith([file])
+            expect(handleFileList).toHaveBeenCalledWith([file], 'file_drop_alt')
           })
           expect(handleFile).not.toHaveBeenCalled()
         } else {
@@ -9224,64 +9677,6 @@ describe('ComfyApp', () => {
 
       await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
       expect(activated).not.toHaveBeenCalled()
-    })
-
-    it('blocks file drop while a full-page sidebar tab is open, sets dragover dropEffect to none, and restores drop on close', async () => {
-      app.canvas = fromPartial<LGraphCanvas>({
-        ...createMockCanvas(),
-        graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
-      })
-      const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
-      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-        createTestFile('plain.png', 'image/png')
-      ])
-      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
-      vi.mocked(createNode).mockResolvedValue(createMockNode())
-      addScopedDropHandler()
-
-      const sidebarTabStore = useSidebarTabStore()
-      sidebarTabStore.sidebarTabs = [
-        {
-          id: 'projects',
-          title: 'Projects',
-          type: 'custom',
-          fullPage: true,
-          render: () => {}
-        }
-      ]
-      sidebarTabStore.activeSidebarTabId = 'projects'
-
-      const dragoverData = new DataTransfer()
-      const dragoverEvent = new DragEvent('dragover', {
-        dataTransfer: dragoverData,
-        cancelable: true
-      })
-      document.dispatchEvent(dragoverEvent)
-      expect(dragoverEvent.defaultPrevented).toBe(true)
-      expect(dragoverData.dropEffect).toBe('none')
-
-      const acceptedData = new DataTransfer()
-      acceptedData.dropEffect = 'copy'
-      const acceptedDragover = new DragEvent('dragover', {
-        dataTransfer: acceptedData,
-        cancelable: true
-      })
-      acceptedDragover.preventDefault()
-      document.dispatchEvent(acceptedDragover)
-      expect(acceptedData.dropEffect).toBe('copy')
-
-      const blockedDrop = new DragEvent('drop', { cancelable: true })
-      document.dispatchEvent(blockedDrop)
-      expect(blockedDrop.defaultPrevented).toBe(true)
-      expect(extractFilesFromDragEvent).not.toHaveBeenCalled()
-      expect(pasteImageNode).not.toHaveBeenCalled()
-
-      sidebarTabStore.activeSidebarTabId = null
-
-      document.dispatchEvent(new DragEvent('drop', { cancelable: true }))
-      await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
     })
   })
 

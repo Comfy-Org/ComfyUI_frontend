@@ -31,8 +31,10 @@ import {
   getWorkspaceId,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { createUuidv4 } from '@/utils/uuid'
 import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSession'
+import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type {
   AgentActiveTabData,
   AgentAnswerReceipt,
@@ -111,9 +113,11 @@ type SentAttachment = Pick<
   'ref' | 'name' | 'previewUrl' | 'mediaUrl' | 'mediaKind'
 >
 
-interface SentTag {
-  id: string
-  title: string
+type SentTag = Pick<SelectedNode, 'id' | 'locatorId' | 'address' | 'title'>
+
+function selectionNodeIds({ id, locatorId, address }: SentTag): string[] {
+  if (address !== undefined) return [address]
+  return locatorId && parseNodeLocatorId(locatorId)?.subgraphUuid ? [] : [id]
 }
 
 export interface WorkflowTurnContext {
@@ -2110,9 +2114,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tags: SentTag[] | undefined,
     selectedWorkflowId: string | undefined
   ) {
-    if (tags === undefined || tags.length === 0) return undefined
+    const nodeIds = tags?.flatMap(selectionNodeIds) ?? []
+    if (nodeIds.length === 0) return undefined
     return {
-      node_ids: tags.map((tag) => tag.id),
+      node_ids: nodeIds,
       ...(selectedWorkflowId !== undefined
         ? { workflow_id: selectedWorkflowId }
         : {})
@@ -2124,7 +2129,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tags: SentTag[] | undefined,
     selectedWorkflowId: string | undefined
   ) {
-    const tagged = new Set((tags ?? []).map((tag) => tag.id))
+    const tagged = new Set((tags ?? []).flatMap(selectionNodeIds))
     const nodeIds = (canvasNodeIds ?? []).filter((id) => !tagged.has(id))
     if (nodeIds.length === 0) return undefined
     return {
@@ -2287,7 +2292,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function toTagStrings(tags?: SentTag[]): string[] {
-    return (tags ?? []).map((tag) => `${tag.title} #${tag.id}`)
+    return (tags ?? []).map((tag) => `${tag.title} #${tag.address ?? tag.id}`)
   }
 
   function shouldAdoptWorkflow(
@@ -2637,7 +2642,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       {
         retryable:
           !isUncertainGatewaySendStatus(error) &&
-          isRetryableRequestFailure(error, turnAccepted)
+          isRetryableRequestFailure(error, turnAccepted),
+        diagnostics: describeAgentRequestFailure(error)
       }
     )
   }
@@ -3149,7 +3155,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
   function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
-    return !isCloud && params.threadAtSend !== 'new' && connection === 'dropped'
+    return !isCloud && connection === 'dropped'
       ? postLocalTurnAfterReconnect(params)
       : dispatchPreparedTurn(params)
   }
@@ -3166,20 +3172,28 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return postTurnWithModelFallback(params)
   }
 
+  function retryableNetworkFailure(): PendingSendFailure {
+    return {
+      kind: 'network',
+      message: i18n.global.t('agent.sendFailedNetwork'),
+      retryable: true
+    }
+  }
+
   async function postLocalTurnAfterReconnect(
     params: PreparedSend
   ): Promise<PostedTurn | null> {
     const { sendId, origin, workspaceIdAtSend } = params
     const controller = new AbortController()
-    const cancelled = () =>
-      stopped ||
+    const userCancelled = () =>
       conversationStore.getPendingSend(sendId)?.stopRequested !== undefined ||
       isDeletedThreadOrigin(origin) ||
       currentWorkspaceId() !== workspaceIdAtSend
+    const cancelled = () => stopped || userCancelled()
     const stopWatching = watch(
       cancelled,
       (ended) => {
-        if (ended) controller.abort()
+        if (ended) controller.abort(userCancelled() ? 'user' : 'teardown')
       },
       { flush: 'sync', immediate: true }
     )
@@ -3188,7 +3202,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     try {
       const reconnected = await waitForLocalAgentReturn(controller.signal)
       if (controller.signal.aborted || cancelled()) {
-        conversationStore.takePendingSend(sendId)
+        if (controller.signal.reason === 'user' || userCancelled())
+          conversationStore.takePendingSend(sendId)
+        else recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
       }
       if (!reconnected || connection !== 'live' || Date.now() >= deadlineAt) {
@@ -3196,11 +3212,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           surface: 'agent',
           errorType: 'failure_sending_agent_turn_reconnect_timeout'
         })
-        recordFailedPendingSend(sendId, origin, {
-          kind: 'network',
-          message: i18n.global.t('agent.sendFailedNetwork'),
-          retryable: true
-        })
+        recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
       }
       const inFlight = inFlightSends.get(sendId)
