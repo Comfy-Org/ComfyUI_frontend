@@ -53,7 +53,7 @@
  * work begins.
  *
  * Usage:
- *   import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+ *   import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
  *
  *   await bootstrapTracer.settle('bootstrap/object-info', () => this.getNodeDefs())
  */
@@ -202,6 +202,26 @@ class HiddenTimeMeter {
   }
 }
 
+export type WorkflowVital = 'workflow_load' | 'workflow_switch'
+
+interface CountableGraph {
+  nodes: readonly unknown[]
+  subgraphs: ReadonlyMap<unknown, { nodes: readonly unknown[] }>
+}
+
+/** Nodes in a root graph and all of its subgraph definitions. */
+export function countWorkflowNodes(graph: CountableGraph): number {
+  let nodeCount = graph.nodes.length
+  for (const subgraph of graph.subgraphs.values())
+    nodeCount += subgraph.nodes.length
+  return nodeCount
+}
+
+export interface WorkflowLoadContext {
+  outcome: 'loaded' | 'skipped' | 'failed'
+  node_count?: number
+}
+
 export interface BootstrapPhaseTiming {
   name: BootstrapPhase
   startMs: number
@@ -258,6 +278,41 @@ export class BootstrapTracer {
       throw error
     } finally {
       span.stop()
+    }
+  }
+
+  /** Time a workflow load or retained tab switch that starts after startup completed and report it as a RUM duration vital; work during startup runs untimed here. */
+  traceWorkflowVital<T>(
+    vital: WorkflowVital,
+    work: () => Promise<T>,
+    describe: (result: T) => WorkflowLoadContext
+  ): Promise<T> {
+    if (!this._completed) return work()
+    const span = perfMark(vital.replace('_', '-'))
+    const loading = work()
+    void loading.then(
+      (result) =>
+        this._reportWorkflowVital(vital, span, () => describe(result)),
+      () =>
+        this._reportWorkflowVital(vital, span, () => ({ outcome: 'failed' }))
+    )
+    return loading
+  }
+
+  private _reportWorkflowVital(
+    vital: WorkflowVital,
+    span: PerfSpan,
+    describe: () => WorkflowLoadContext
+  ): void {
+    try {
+      const duration = span.stop()
+      getDatadogRum()?.addDurationVital(vital, {
+        startTime: performance.timeOrigin + span.startMs,
+        duration,
+        context: { ...describe() }
+      })
+    } catch {
+      return
     }
   }
 

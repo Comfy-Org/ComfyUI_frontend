@@ -1,4 +1,4 @@
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useApp } from '@/scripts/appInstance'
 

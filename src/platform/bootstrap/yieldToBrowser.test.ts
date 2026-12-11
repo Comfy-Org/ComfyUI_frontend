@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { launchYielding } from '@/utils/yieldToBrowser'
+import { launchYielding } from '@/platform/bootstrap/yieldToBrowser'
 
 const items = (count: number) => Array.from({ length: count }, (_, i) => i)
 

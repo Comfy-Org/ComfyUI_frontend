@@ -148,6 +148,8 @@ import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
@@ -971,6 +973,18 @@ describe('ComfyApp', () => {
       )
     })
 
+    function traceWorkflowLoads(): WorkflowLoadContext[] {
+      const traced: WorkflowLoadContext[] = []
+      vi.spyOn(bootstrapTracer, 'traceWorkflowVital').mockImplementation(
+        async (_vital, work, describe) => {
+          const result = await work()
+          traced.push(describe(result))
+          return result
+        }
+      )
+      return traced
+    }
+
     it('reports the load outcome explicitly: true on success', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -981,6 +995,7 @@ describe('ComfyApp', () => {
     })
 
     it('resolves false, not rejects, when graph configure fails', async () => {
+      const traced = traceWorkflowLoads()
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -1005,6 +1020,7 @@ describe('ComfyApp', () => {
         'onGraphLoadError',
         expect.objectContaining({ message: 'bad workflow json' })
       )
+      expect(traced).toEqual([{ outcome: 'failed' }])
     })
 
     it('keeps the graph contents and awaiting node types when post-configure node resizing fails', async () => {
@@ -1179,6 +1195,54 @@ describe('ComfyApp', () => {
       expect(owned.subgraphs.has(subgraph.id)).toBe(true)
       expect(active.subgraphs.has(subgraph.id)).toBe(false)
       expect(app.rootGraph).toBe(active)
+    })
+
+    it('describes each workflow load with the nodes of its root graph and subgraphs', async () => {
+      const traced = traceWorkflowLoads()
+      const nodeType = 'test/workflow-load-counted'
+      LiteGraph.registerNodeType(nodeType, class extends LGraphNode {})
+      onTestFinished(() => {
+        delete LiteGraph.registered_node_types[nodeType]
+      })
+      app.canvasElRef.value = document.createElement('canvas')
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/counted.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      workflow.adoptGraph(new LGraph())
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const subgraph = createTestSubgraph({
+        rootGraph: createTestRootGraph(),
+        nodeCount: 3
+      })
+      const rootNode = (id: number) => ({
+        id,
+        type: nodeType,
+        pos: [0, 0],
+        size: [100, 50],
+        flags: {},
+        order: id,
+        mode: 0,
+        properties: {}
+      })
+      const data = zComfyWorkflow.parse({
+        ...createWorkflowGraphData(),
+        last_node_id: 2,
+        nodes: [rootNode(1), rootNode(2)],
+        definitions: { subgraphs: [subgraph.asSerialisable()] }
+      })
+      workflow.changeTracker = new ChangeTracker(workflow, data)
+
+      await app.loadGraphData(data, false, false, workflow)
+      await app.loadGraphData(data, true, false, null)
+
+      expect(traced).toEqual([
+        { outcome: 'loaded', node_count: 5 },
+        { outcome: 'loaded', node_count: 5 }
+      ])
     })
 
     it('hands both configure hooks the restored workflow and its graph during a background restore', async () => {

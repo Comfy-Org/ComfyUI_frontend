@@ -26,7 +26,7 @@ import {
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { setBackendNodeText, st, t } from '@/i18n'
 import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
-import { launchYielding } from '@/utils/yieldToBrowser'
+import { launchYielding } from '@/platform/bootstrap/yieldToBrowser'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
 import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
@@ -60,7 +60,11 @@ import {
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import {
+  bootstrapTracer,
+  countWorkflowNodes
+} from '@/platform/bootstrap/bootstrapTracer'
+import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
@@ -295,6 +299,23 @@ function reportUserGraphActivation(
   if (options?.initiator === 'user') {
     reportActiveWorkflowIfCurrent(workflow)
   }
+}
+
+interface GraphLoadResult {
+  loaded: LoadedComfyWorkflow | boolean | undefined
+  failed?: true
+  surfaceWarnings?: () => Promise<void>
+}
+
+function describeWorkflowLoad(
+  { loaded, failed }: GraphLoadResult,
+  targetGraph: LGraph | null
+): WorkflowLoadContext {
+  if (failed || loaded === undefined) return { outcome: 'failed' }
+  if (loaded === false) return { outcome: 'skipped' }
+  const graph = loaded instanceof ComfyWorkflow ? loaded.graph : targetGraph
+  if (!graph) return { outcome: 'loaded' }
+  return { outcome: 'loaded', node_count: countWorkflowNodes(graph) }
 }
 
 function forwardActivationOptions(options?: GraphActivationOptions) {
@@ -1411,7 +1432,24 @@ export class ComfyApp implements IComfyApp {
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
     return useMissingModelStore().whileWorkflowLoads(async () => {
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
-        this.loadGraphDataNow(graphData, clean, restore_view, workflow, options)
+        bootstrapTracer.traceWorkflowVital(
+          'workflow_load',
+          () =>
+            this.loadGraphDataNow(
+              graphData,
+              clean,
+              restore_view,
+              workflow,
+              options
+            ),
+          (result) =>
+            describeWorkflowLoad(
+              result,
+              workflow instanceof ComfyWorkflow
+                ? workflow.graph
+                : this.rootGraph
+            )
+        )
       )
       if (loaded === false && clean && !(workflow instanceof ComfyWorkflow))
         await useWorkflowService().restoreRetainedWorkflow()
@@ -1437,10 +1475,7 @@ export class ComfyApp implements IComfyApp {
     restore_view: boolean,
     workflow: string | null | ComfyWorkflow,
     options: LoadGraphDataOptions & GraphActivationOptions
-  ): Promise<{
-    loaded: LoadedComfyWorkflow | boolean | undefined
-    surfaceWarnings?: () => Promise<void>
-  }> {
+  ): Promise<GraphLoadResult> {
     if (options.isCurrent?.() === false || options.isReady?.() === false)
       return { loaded: false }
     if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {
@@ -1655,7 +1690,7 @@ export class ComfyApp implements IComfyApp {
           'workflow-load',
           workflowNavigationId
         )
-        return { loaded: false }
+        return { loaded: false, failed: true }
       }
 
       const cancelReplacedLoad = () =>
@@ -1746,7 +1781,7 @@ export class ComfyApp implements IComfyApp {
           restoreContentsBeforeReload()
           if (clean) graphsAwaitingNodeTypes.add(graph)
           await this.reportGraphLoadFailure(error)
-          return { loaded: false }
+          return { loaded: false, failed: true }
         }
         const snapTo = LiteGraph.alwaysSnapToGrid
           ? graph.getSnapToGridSize()

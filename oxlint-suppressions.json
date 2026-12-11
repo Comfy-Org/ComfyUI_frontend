@@ -735,6 +735,16 @@
       "count": 1
     }
   },
+  "src/platform/bootstrap/bootstrapStore.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/bootstrap/bootstrapTracer.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
   "src/platform/cloud/oauth/oauthApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 10
@@ -877,11 +887,6 @@
   },
   "src/platform/telemetry/TelemetryRegistry.test.ts": {
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "src/platform/telemetry/perf/bootstrapTracer.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -1277,11 +1282,6 @@
   "src/services/nodeOrganizationService.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
-    }
-  },
-  "src/stores/bootstrapStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/stores/modelStore.ts": {

@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mergeCustomNodesI18n } from '@/i18n'
 import * as i18nModule from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { api } from '@/scripts/api'
 
 import { useBootstrapStore } from './bootstrapStore'

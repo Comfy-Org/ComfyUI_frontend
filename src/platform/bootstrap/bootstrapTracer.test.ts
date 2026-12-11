@@ -8,19 +8,29 @@ import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 
 import { BootstrapTracer } from './bootstrapTracer'
 
-const { addAction, addTiming, rumInstalled, setViewLoadingTime } = vi.hoisted(
-  () => ({
-    addAction: vi.fn(),
-    addTiming: vi.fn(),
-    rumInstalled: { value: true },
-    setViewLoadingTime: vi.fn()
-  })
-)
+const {
+  addAction,
+  addDurationVital,
+  addTiming,
+  rumInstalled,
+  setViewLoadingTime
+} = vi.hoisted(() => ({
+  addAction: vi.fn(),
+  addDurationVital: vi.fn(),
+  addTiming: vi.fn(),
+  rumInstalled: { value: true },
+  setViewLoadingTime: vi.fn()
+}))
 
 vi.mock(import('@comfyorg/telemetry/rumContext'), () => ({
   getDatadogRum: () =>
     rumInstalled.value
-      ? fromPartial<DatadogRum>({ addAction, addTiming, setViewLoadingTime })
+      ? fromPartial<DatadogRum>({
+          addAction,
+          addDurationVital,
+          addTiming,
+          setViewLoadingTime
+        })
       : undefined
 }))
 vi.mock(import('@comfyorg/telemetry'))
@@ -722,5 +732,102 @@ describe('bootstrapTracer', () => {
     await vi.advanceTimersByTimeAsync(30_000)
 
     expect(telemetry.trackBootstrapComplete).toHaveBeenCalledOnce()
+  })
+
+  describe('workflow loads after startup', () => {
+    const loadTaking = (ms: number, loaded: number | false) => async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+      return loaded
+    }
+    const describeLoad = (loaded: number | false) =>
+      loaded === false
+        ? { outcome: 'skipped' as const }
+        : { outcome: 'loaded' as const, node_count: loaded }
+
+    it('reports a load as a workflow_load vital from when it started, with its node count', async () => {
+      const tracer = new BootstrapTracer()
+      tracer.complete()
+      await vi.advanceTimersByTimeAsync(100)
+
+      await expect(
+        tracer.traceWorkflowVital(
+          'workflow_load',
+          loadTaking(250, 1200),
+          describeLoad
+        )
+      ).resolves.toBe(1200)
+
+      expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
+        'workflow_load',
+        expect.objectContaining({
+          startTime: performance.timeOrigin + 100,
+          context: { outcome: 'loaded', node_count: 1200 }
+        })
+      )
+    })
+
+    it('reports a skipped load as skipped', async () => {
+      const tracer = new BootstrapTracer()
+      tracer.complete()
+
+      await tracer.traceWorkflowVital(
+        'workflow_load',
+        loadTaking(5, false),
+        describeLoad
+      )
+
+      expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
+        'workflow_load',
+        expect.objectContaining({ context: { outcome: 'skipped' } })
+      )
+    })
+
+    it('reports a rejected load as failed and rethrows', async () => {
+      const tracer = new BootstrapTracer()
+      tracer.complete()
+      const error = new Error('configure failed')
+
+      await expect(
+        tracer.traceWorkflowVital(
+          'workflow_load',
+          () => Promise.reject(error),
+          describeLoad
+        )
+      ).rejects.toBe(error)
+
+      expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
+        'workflow_load',
+        expect.objectContaining({ context: { outcome: 'failed' } })
+      )
+    })
+
+    it('leaves loads during startup to the workflow-restore phase', async () => {
+      const tracer = new BootstrapTracer()
+
+      await tracer.traceWorkflowVital(
+        'workflow_load',
+        loadTaking(5, 3),
+        describeLoad
+      )
+
+      expect(addDurationVital).not.toHaveBeenCalled()
+      expect(tracer.summary()).toEqual([])
+    })
+
+    it('returns the load result when reporting it throws', async () => {
+      addDurationVital.mockImplementationOnce(() => {
+        throw new Error('rum failed')
+      })
+      const tracer = new BootstrapTracer()
+      tracer.complete()
+
+      await expect(
+        tracer.traceWorkflowVital(
+          'workflow_load',
+          loadTaking(5, 3),
+          describeLoad
+        )
+      ).resolves.toBe(3)
+    })
   })
 })

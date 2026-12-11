@@ -63,6 +63,7 @@ import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/wa
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { app } from '@/scripts/app'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { api } from '@/scripts/api'
 import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
 import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
@@ -846,6 +847,36 @@ describe('useWorkflowService', () => {
       await useWorkflowService().openWorkflow(next)
 
       expect(calls).toEqual(['beforeLoadGraph:false', 'afterLoadGraph:true'])
+    })
+
+    it('reports a retained switch as a workflow_switch vital with its node count, and a refused one as skipped', async () => {
+      const graph = next.graph
+      assert(graph)
+      createTestNode(graph, [], [], 'First')
+      createTestNode(graph, [], [], 'Second')
+      const subgraph = createTestSubgraph({ rootGraph: graph, nodeCount: 3 })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const traced: unknown[] = []
+      vi.spyOn(bootstrapTracer, 'traceWorkflowVital').mockImplementation(
+        async (vital, work, describe) => {
+          const result = await work()
+          traced.push({ vital, ...describe(result) })
+          return result
+        }
+      )
+
+      await useWorkflowService().openWorkflow(next)
+      useWorkflowStore().activeWorkflow = previous
+      graphsAwaitingNodeTypes.add(graph)
+      onTestFinished(() => {
+        graphsAwaitingNodeTypes.delete(graph)
+      })
+      await useWorkflowService().openWorkflow(next)
+
+      expect(traced).toEqual([
+        { vital: 'workflow_switch', outcome: 'loaded', node_count: 5 },
+        { vital: 'workflow_switch', outcome: 'skipped' }
+      ])
     })
 
     it('lets extensions see the outgoing workflow before its tracker is deactivated', async () => {

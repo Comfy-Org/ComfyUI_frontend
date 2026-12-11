@@ -206,7 +206,7 @@ import {
   waitForDeploymentListing,
   waitForDeploymentPick
 } from '@/platform/workspace/composables/waitForDeploymentPick'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import {
   isWorkspaceTemplateEntryAbandoned,
   markWorkspaceRunEntryConsumed,
@@ -246,7 +246,7 @@ import { useNewUserService } from '@/services/useNewUserService'
 import { collapseOutsideSelectionOnPrimaryPointerDown } from '@/workbench/eventHelpers'
 import { storeToRefs } from 'pinia'
 
-import { useBootstrapStore } from '@/stores/bootstrapStore'
+import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
