@@ -112,17 +112,20 @@ function chipRemoveButtons() {
   return screen.queryAllByRole('button', { name: 'projects.members.remove' })
 }
 
+function chips() {
+  return screen.queryAllByTestId('project-member-chip')
+}
+
 function chipNames() {
-  return chipRemoveButtons().map((button) =>
-    button.parentElement?.textContent.trim()
-  )
+  return chips().map((chip) => chip.textContent.trim())
+}
+
+function highlightedChip() {
+  return chips().find((chip) => chip.getAttribute('aria-current') === 'true')
 }
 
 function highlightedChipName() {
-  return chipRemoveButtons()
-    .map((button) => button.parentElement)
-    .find((chip) => chip?.getAttribute('aria-current') === 'true')
-    ?.textContent.trim()
+  return highlightedChip()?.textContent.trim()
 }
 
 async function pickBenAndCara(user: ReturnType<typeof userEvent.setup>) {
