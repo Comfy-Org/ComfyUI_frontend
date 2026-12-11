@@ -268,6 +268,43 @@ export function useProjectWorkflowUrlLoader() {
     return 'handled'
   }
 
+  async function switchAndOpenProject(
+    destination: { id: string; is_default: boolean },
+    link: ProjectLink,
+    initialStashes: InitialStashes,
+    isStillCurrent: () => boolean
+  ): Promise<'handled' | 'not_handled' | 'superseded'> {
+    const expectedProjectId = destination.is_default
+      ? undefined
+      : destination.id
+    const isDestinationSelected = () =>
+      isProjectsAvailable() && currentProjectId() === expectedProjectId
+
+    const switchOutcome = await ensureProjectSelected(
+      destination.id,
+      isDestinationSelected
+    )
+    if (!isStillCurrent()) return 'superseded'
+    if (switchOutcome !== 'switched') {
+      await clearOwnedLink(link, initialStashes, true)
+      if (switchOutcome === 'failed') toast.error(t('projects.errors.unknown'))
+      return 'handled'
+    }
+
+    if (destination.is_default) {
+      await clearOwnedLink(link, initialStashes, false)
+      return 'not_handled'
+    }
+
+    return openInNonDefaultProject(
+      destination.id,
+      link,
+      initialStashes,
+      isDestinationSelected,
+      isStillCurrent
+    )
+  }
+
   async function loadProjectWorkflowFromUrl(): Promise<
     'handled' | 'not_handled' | 'superseded'
   > {
@@ -303,33 +340,10 @@ export function useProjectWorkflowUrlLoader() {
       return 'handled'
     }
 
-    const expectedProjectId = destination.is_default
-      ? undefined
-      : destination.id
-    const isDestinationSelected = () =>
-      isProjectsAvailable() && currentProjectId() === expectedProjectId
-
-    const switchOutcome = await ensureProjectSelected(
-      destination.id,
-      isDestinationSelected
-    )
-    if (!isStillCurrent()) return 'superseded'
-    if (switchOutcome !== 'switched') {
-      await clearOwnedLink(link, initialStashes, true)
-      if (switchOutcome === 'failed') toast.error(t('projects.errors.unknown'))
-      return 'handled'
-    }
-
-    if (destination.is_default) {
-      await clearOwnedLink(link, initialStashes, false)
-      return 'not_handled'
-    }
-
-    return openInNonDefaultProject(
-      destination.id,
+    return switchAndOpenProject(
+      destination,
       link,
       initialStashes,
-      isDestinationSelected,
       isStillCurrent
     )
   }
