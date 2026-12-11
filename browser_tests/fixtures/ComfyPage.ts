@@ -57,6 +57,7 @@ import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
 import {
   FeatureFlagHelper,
+  drainPageFeatureMerges,
   mergeContextServerFeatures
 } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
@@ -518,11 +519,14 @@ export const comfyPageFixture = base.extend<{
 
   page: async ({ page, browserName }, use) => {
     if (browserName !== 'chromium' || !COLLECT_COVERAGE) {
-      return use(page)
+      await use(page)
+      await drainPageFeatureMerges(page)
+      return
     }
 
     await page.coverage.startJSCoverage({ resetOnNavigation: false })
     await use(page)
+    await drainPageFeatureMerges(page)
     if (page.isClosed()) return
     const coverage = await page.coverage.stopJSCoverage()
 
