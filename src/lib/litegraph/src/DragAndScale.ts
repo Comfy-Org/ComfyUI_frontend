@@ -20,6 +20,9 @@ export type AnimationOptions = {
   viewport?: ReadOnlyRect
 }
 
+export const DEFAULT_MIN_SCALE = 0.01
+export const DEFAULT_MAX_SCALE = 10
+
 export class DragAndScale {
   /**
    * The state of this DragAndScale instance.
@@ -70,8 +73,8 @@ export class DragAndScale {
       offset: [0, 0],
       scale: 1
     }
-    this.max_scale = 10
-    this.min_scale = 0.1
+    this.max_scale = DEFAULT_MAX_SCALE
+    this.min_scale = DEFAULT_MIN_SCALE
     this.enabled = true
     this.last_mouse = [0, 0]
     this.visible_area = new Rectangle()

@@ -31,7 +31,7 @@ import {
 import { TestIds } from '@e2e/fixtures/selectors'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
-import type { RawJobListItem } from '@comfyorg/api-client/jobTypes'
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -83,6 +83,7 @@ const cloudOutputAsset: Asset & { hash?: string } = {
   size: 4_194_304,
   mime_type: 'image/png',
   tags: ['output'],
+  can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
   last_access_time: '2026-05-01T00:00:00Z'
@@ -95,6 +96,7 @@ const cloudUploadedVideoAsset: Asset & { hash?: string } = {
   size: 1_024,
   mime_type: 'video/mp4',
   tags: ['input'],
+  can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
   last_access_time: '2026-05-01T00:00:00Z'
@@ -109,6 +111,7 @@ const cloudDefaultGraphInputAsset: Asset & { hash?: string } = {
   size: 1_024,
   mime_type: 'image/png',
   tags: ['input'],
+  can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
   last_access_time: '2026-05-01T00:00:00Z'

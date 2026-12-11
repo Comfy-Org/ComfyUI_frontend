@@ -23,6 +23,7 @@ export const creditsCardCopy: CreditsCardCopy = {
     credits === 1
       ? `You used ${count} more credit than you had. Add credits to keep running.`
       : `You used ${count} more credits than you had. Add credits to keep running.`,
+  pendingUsage: (count) => `Pending usage deducted: ${count} credits`,
   plan: 'Plan',
   planTooltip:
     'Credits included with your plan. They refill each billing period.',

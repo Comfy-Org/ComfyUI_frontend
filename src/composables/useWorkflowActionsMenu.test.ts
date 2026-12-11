@@ -10,6 +10,14 @@ import { createI18n } from 'vue-i18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useEnterBuilder } from '@/components/builder/useEnterBuilder'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useWorkflowActionsMenu as useWorkflowActionsMenuComposable } from '@/composables/useWorkflowActionsMenu'
 import * as lazyDeployToComfyApiDialog from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -442,4 +450,188 @@ describe('useWorkflowActionsMenu', () => {
       lazyDeployToComfyApiDialog.openDeployToComfyApiDialog
     ).toHaveBeenCalledOnce()
   })
+
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'project_admin in project',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      true
+    ],
+    [
+      'workspace_admin in project',
+      listProjectsByRole.workspaceAdmin,
+      'proj-studio',
+      true
+    ],
+    ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'gates workflow write menu items by project.workflow permission for %s',
+    async ([, response, projectId, expected]) => {
+      try {
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+          if (projectId === 'proj-studio' && mockWorkflowStore.activeWorkflow) {
+            setProjectWorkflowMeta(
+              mockWorkflowStore.activeWorkflow.instanceId,
+              {
+                id: 'wf-studio',
+                projectId: 'proj-studio',
+                latestVersion: 1
+              }
+            )
+          }
+        }
+        const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+        const visibleIds = menuItems.value
+          .filter((item) => !('separator' in item) && item.visible !== false)
+          .map((item) => ('id' in item ? item.id : undefined))
+
+        for (const id of ['rename', 'duplicate', 'save', 'save-as', 'delete']) {
+          expect(visibleIds.includes(id)).toBe(expected)
+        }
+        expect(visibleIds).toContain('export')
+      } finally {
+        clearProjectWorkflowMeta()
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
+
+  it.for([
+    [
+      'unmodified saved workflow from writable project with read-only selected',
+      'proj-writable',
+      'proj-readonly',
+      false,
+      ['rename', 'save', 'delete', 'duplicate'],
+      ['save-as']
+    ],
+    [
+      'modified workflow from writable project with read-only selected',
+      'proj-writable',
+      'proj-readonly',
+      true,
+      ['rename', 'save', 'delete'],
+      ['duplicate', 'save-as']
+    ],
+    [
+      'unmodified saved workflow from read-only project with writable selected',
+      'proj-readonly',
+      'proj-writable',
+      false,
+      ['save-as'],
+      ['rename', 'save', 'delete', 'duplicate']
+    ]
+  ] as const)(
+    'gates retained-workflow actions for %s',
+    async ([
+      ,
+      sourceProjectId,
+      selectedProjectId,
+      isModified,
+      expectedVisible,
+      expectedHidden
+    ]) => {
+      try {
+        const writableProject = {
+          ...listProjectsByRole.editor.projects[1],
+          id: 'proj-writable',
+          name: 'Writable'
+        }
+        const readOnlyProject = {
+          ...listProjectsByRole.viewer.projects[1],
+          id: 'proj-readonly',
+          name: 'ReadOnly'
+        }
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
+          ...listProjectsByRole.editor,
+          projects: [
+            listProjectsByRole.editor.projects[0],
+            writableProject,
+            readOnlyProject
+          ]
+        })
+        const store = useProjectsStore()
+        await store.load()
+        store.select(selectedProjectId)
+
+        mockWorkflowStore.activeWorkflow = fromPartial<
+          NonNullable<typeof mockWorkflowStore.activeWorkflow>
+        >({
+          instanceId: 'wf-retained',
+          path: 'retained.json',
+          isPersisted: true,
+          isTemporary: false,
+          isModified
+        })
+        setProjectWorkflowMeta('wf-retained', {
+          id: 'wf-remote',
+          projectId: sourceProjectId,
+          latestVersion: 1
+        })
+
+        const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+        const visibleIds = menuItems.value
+          .filter((item) => !('separator' in item) && item.visible !== false)
+          .map((item) => ('id' in item ? item.id : undefined))
+
+        for (const id of expectedVisible) {
+          expect(visibleIds).toContain(id)
+        }
+        for (const id of expectedHidden) {
+          expect(visibleIds).not.toContain(id)
+        }
+      } finally {
+        clearProjectWorkflowMeta()
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
+
+  it.for([
+    ['viewer (read)', listProjectsByRole.viewer, false],
+    ['runner (read)', listProjectsByRole.runner, false],
+    ['builder (write)', listProjectsByRole.builder, true],
+    ['editor (write)', listProjectsByRole.editor, true],
+    ['project admin (write)', listProjectsByRole.projectAdmin, true]
+  ] as const)(
+    'gates Delete on another member workflow in a non-default project for %s',
+    async ([, response, expected]) => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select('proj-studio')
+        if (mockWorkflowStore.activeWorkflow) {
+          setProjectWorkflowMeta(mockWorkflowStore.activeWorkflow.instanceId, {
+            id: 'wf-other',
+            projectId: 'proj-studio',
+            delete_restorable: true,
+            latestVersion: 1
+          })
+        }
+        const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+        const visibleIds = menuItems.value
+          .filter((item) => !('separator' in item) && item.visible !== false)
+          .map((item) => ('id' in item ? item.id : undefined))
+        expect(visibleIds.includes('delete')).toBe(expected)
+      } finally {
+        clearProjectWorkflowMeta()
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
 })

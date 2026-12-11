@@ -88,6 +88,7 @@ export function useAgentChatDrafts(options: {
     }
     promptQueueStore.rekeyQueue(blankChatId, nextKey)
     composerStore.rekeyDraft(blankChatId, nextKey)
+    composerStore.rekeySavedDraft(blankChatId, nextKey, threadId)
   }
 
   function discardChatDraft(threadId: string): void {
@@ -96,6 +97,7 @@ export function useAgentChatDrafts(options: {
     promptQueueStore.discardQueue(key)
     composerStore.discardDraft(key)
     composerStore.discardPendingSendBackupsForThread(threadId)
+    composerStore.discardSavedDraftForThread(threadId)
   }
 
   return {

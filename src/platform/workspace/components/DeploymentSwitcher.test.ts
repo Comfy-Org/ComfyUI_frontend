@@ -14,7 +14,7 @@ import type {
 } from '@/platform/workspace/api/workspaceApi'
 
 import enMessages from '@/locales/en/main.json'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -22,6 +22,10 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'
@@ -37,6 +41,7 @@ import type {
   FollowedBuild
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -79,7 +84,7 @@ vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
   workspaceApi: mockWorkspaceApi
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@comfyorg/telemetry'))
@@ -166,10 +171,13 @@ function workflowWith(...types: string[]): LGraph {
   return graph
 }
 
-function renderSwitcher(plugin = i18n, { onTeamPlan = true } = {}) {
+function renderSwitcher(
+  plugin = i18n,
+  { onTeamPlan = true, canSetBudgets = false } = {}
+) {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   render(DeploymentSwitcher, {
-    props: { onTeamPlan },
+    props: { onTeamPlan, canSetBudgets },
     global: { plugins: [plugin] }
   })
   return user
@@ -420,7 +428,10 @@ describe('DeploymentSwitcher', () => {
     await waitFor(() =>
       expect(useDeploymentPickStore().state.phase).toBe('hidden')
     )
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(screen.queryByTestId('deployment-switcher')).toBeNull()
   })
 
@@ -636,6 +647,23 @@ describe('DeploymentSwitcher', () => {
     await user.keyboard('{ArrowDown}')
     expect(screen.getByTestId(`deployment-row-${D2}`)).toHaveFocus()
   })
+
+  it.for(['{Tab}', '{Shift>}{Tab}{/Shift}'])(
+    'closes the list back onto its button on %s',
+    async (keys) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      const user = renderSwitcher()
+      const trigger = await screen.findByTestId('deployment-switcher-trigger')
+      trigger.focus()
+      await user.keyboard('{Enter}')
+      await screen.findByRole('menu')
+
+      await user.keyboard(keys)
+
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+      expect(trigger).toHaveFocus()
+    }
+  )
 
   it('links an existing deployment workspace to the Builds page on the Developer Platform in a new tab', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
@@ -1141,6 +1169,37 @@ describe('DeploymentSwitcher', () => {
     )
   })
 
+  it('keeps reading the listing with the menu open while a new deployment is not listed yet', async () => {
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    Object.assign(usePlatformFrameStore(), {
+      build: {
+        kind: 'new',
+        buildId: 'b-4',
+        accountId: 'uid-ana',
+        workspaceId: 'ws-1',
+        deploymentId: '',
+        deploymentName: 'lora-stack-demo',
+        releaseId: 'r-4',
+        version: 1,
+        previousReleaseId: null,
+        previousVersion: null,
+        stage: 'building',
+        progress: null,
+        startedAt: 0
+      } satisfies FollowedBuild
+    })
+    const user = renderSwitcher()
+    await openList(user)
+    await vi.advanceTimersByTimeAsync(0)
+    const readsWhenOpened = mockWorkspaceApi.listDeployments.mock.calls.length
+
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_START_POLL_MS)
+
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(
+      readsWhenOpened + 1
+    )
+  })
+
   it('keeps reading the listing when it mounts on a pick that is already starting', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
@@ -1268,6 +1327,27 @@ describe('DeploymentSwitcher', () => {
       follow: 'workspace'
     })
     expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
+    expect(trackDeploymentSwitchClicked).toHaveBeenCalledExactlyOnceWith(
+      'run_on',
+      D2
+    )
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  })
+
+  it('counts a Run on switch when an owner moves the default this browser follows', async () => {
+    asOwner()
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    mockWorkspaceApi.setDefaultDeployment.mockResolvedValue(undefined)
+    const user = renderSwitcher()
+    await openList(user)
+    await openDefaultMenu(user)
+
+    await user.click(screen.getByTestId(`default-row-${D1}`))
+
+    expect(trackDeploymentSwitchClicked).toHaveBeenCalledExactlyOnceWith(
+      'run_on',
+      D1
+    )
     await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 
@@ -1962,9 +2042,7 @@ describe('DeploymentSwitcher', () => {
       await openList(user)
 
       await waitFor(() =>
-        expect(rowsIn('Compatible environments')).toEqual([
-          `deployment-row-${D2}`
-        ])
+        expect(rowsIn('Compatible builds')).toEqual([`deployment-row-${D2}`])
       )
       expect(
         mockWorkspaceApi.checkDeploymentCompatibility
@@ -1973,7 +2051,7 @@ describe('DeploymentSwitcher', () => {
         'Power Lora Loader (rgthree)'
       ])
       expect(rowsIn('Running on')).toEqual(['deployment-row-cloud'])
-      expect(rowsIn('Incompatible environments')).toEqual([
+      expect(rowsIn('Incompatible builds')).toEqual([
         `deployment-row-${D1}`,
         `deployment-row-${D9}`
       ])
@@ -2036,7 +2114,7 @@ describe('DeploymentSwitcher', () => {
         cloud: { missing_node_types: [] }
       })
       await waitFor(() =>
-        expect(rowsIn('Incompatible environments')).toEqual([
+        expect(rowsIn('Incompatible builds')).toEqual([
           `deployment-row-${D1}`,
           `deployment-row-${D9}`
         ])
@@ -2062,7 +2140,7 @@ describe('DeploymentSwitcher', () => {
 
       expect(rowsIn('Run on')).toHaveLength(4)
       expect(
-        screen.queryByRole('group', { name: 'Compatible environments' })
+        screen.queryByRole('group', { name: 'Compatible builds' })
       ).toBeNull()
     })
   })
@@ -2211,6 +2289,122 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
     expect(within(stagingRow()).getByText('Starting')).toBeVisible()
   })
 
+  describe('when a budget refuses the Start', () => {
+    const budgetMessage = "This deployment's budget has been reached."
+    const deploymentLine =
+      "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again."
+    const memberBudget = {
+      scope_kind: 'deployment',
+      resets_at: '2027-01-15T12:00:00Z',
+      set_by: 'user-owner'
+    }
+    const ownerBudget = {
+      ...memberBudget,
+      limit_credits: 1000,
+      spent_credits: 1250
+    }
+
+    function served(fields: Record<string, unknown>) {
+      return {
+        code: 'PAYMENT_REQUIRED',
+        message: budgetMessage,
+        error_type: 'budget_exceeded',
+        denied_reason: 'deployment_cap_exceeded',
+        error: {
+          message: budgetMessage,
+          type: 'PAYMENT_REQUIRED',
+          reason: 'budget_exceeded'
+        },
+        budget: memberBudget,
+        ...fields
+      }
+    }
+
+    function refusedWith(body: unknown) {
+      return new WorkspaceApiError(
+        budgetMessage,
+        402,
+        'PAYMENT_REQUIRED',
+        undefined,
+        'startDeployment',
+        undefined,
+        undefined,
+        body
+      )
+    }
+
+    const memberView = served({})
+    const ownerView = served({
+      budget: ownerBudget,
+      blocking_budgets: [ownerBudget]
+    })
+    const workspaceView = served({
+      denied_reason: 'workspace_cap_exceeded',
+      budget: { ...memberBudget, scope_kind: 'workspace' }
+    })
+
+    it.for([
+      {
+        served: 'a member view of a deployment budget',
+        body: memberView,
+        fix: deploymentLine,
+        absent: ['Add credits', 'Raise the budget']
+      },
+      {
+        served: "an Owner's amounts to an Owner who can set budgets",
+        body: ownerView,
+        canSetBudgets: true,
+        fix: "This deployment has used its budget: 1,250 of 1,000 credits this month, so it's paused. Raise the budget, then start the deployment again.",
+        absent: ['Contact a workspace owner', 'Add credits']
+      },
+      {
+        served: "an Owner's amounts to an Owner who cannot set budgets",
+        body: ownerView,
+        canSetBudgets: false,
+        fix: "This deployment has used its budget: 1,250 of 1,000 credits this month, so it's paused. Start it again on Jan 15.",
+        absent: ['Contact a workspace owner', 'Raise the budget', 'Add credits']
+      },
+      {
+        served: 'a workspace budget',
+        body: workspaceView,
+        fix: 'This workspace has used its budget for this month. You can run again on Jan 15, or contact a workspace owner to raise it.',
+        absent: ['Add credits']
+      },
+      {
+        served: 'a refusal that names no budget',
+        body: { code: 'PAYMENT_REQUIRED', message: budgetMessage },
+        fix: 'Add credits, then retry.',
+        absent: ['Contact a workspace owner', 'Raise the budget']
+      }
+    ])(
+      'says what to do when the server answers with $served',
+      async ({ body, canSetBudgets, fix, absent }) => {
+        offerStart()
+        Object.assign(useFeatureFlags().flags, {
+          workspaceBudgetsHardCapsEnabled: true,
+          billingNewUxEnabled: true
+        })
+        mockWorkspaceApi.listDeployments.mockResolvedValue(
+          withStaging('stopped')
+        )
+        mockWorkspaceApi.startDeployment.mockRejectedValue(refusedWith(body))
+        const user = renderSwitcher(i18n, { canSetBudgets })
+        await openList(user)
+
+        await startStaging(user)
+
+        const problem = await screen.findByTestId('deployment-row-problem')
+        expect(problem).toHaveTextContent(fix)
+        for (const text of absent) expect(problem).not.toHaveTextContent(text)
+        expect(
+          screen.getByRole('menuitemradio', {
+            name: 'Retry starting Studio Build · staging'
+          })
+        ).toBeVisible()
+      }
+    )
+  })
+
   function startStaging(user: ReturnType<typeof userEvent.setup>) {
     return user.click(
       screen.getByRole('menuitemradio', {
@@ -2235,7 +2429,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
     await waitFor(() =>
       expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
         'ws-1',
-        [D1]
+        { startedDeploymentIds: [D1], refusedDeploymentIds: [] }
       )
     )
   })
@@ -2722,9 +2916,15 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     )
   })
 
-  function following(stage: BuildStage, progress: FollowedBuild['progress']) {
+  function following(
+    stage: BuildStage,
+    progress: FollowedBuild['progress'],
+    named: Partial<Pick<FollowedBuild, 'buildName' | 'startedAt'>> = {}
+  ) {
     Object.assign(usePlatformFrameStore(), {
       build: {
+        startedAt: 0,
+        ...named,
         kind: 'update',
         buildId: 'b-1',
         accountId: 'uid-ana',
@@ -2736,29 +2936,41 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
         previousReleaseId: 'r-1',
         previousVersion: 2,
         stage,
-        progress,
-        startedAt: 0
+        progress
       } satisfies FollowedBuild
     })
   }
 
-  it('drops the Build name while the spinner follows a build', async () => {
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
-      ...listing,
-      picked_deployment_id: D2
-    })
-    following('building', null)
-    renderSwitcher()
+  it.for([
+    { stage: 'building', buildFor: 'the picked deployment', deploymentId: D2 },
+    { stage: 'deploying', buildFor: 'the picked deployment', deploymentId: D2 },
+    { stage: 'building', buildFor: 'another deployment', deploymentId: D1 },
+    { stage: 'deploying', buildFor: 'another deployment', deploymentId: D1 }
+  ] as const)(
+    'keeps the Build name and its ready status beside the spinner while $stage $buildFor',
+    async ({ stage, deploymentId }) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        picked_deployment_id: D2
+      })
+      following(stage, null)
+      Object.assign(usePlatformFrameStore().build ?? {}, { deploymentId })
+      renderSwitcher()
 
-    const trigger = await screen.findByTestId('deployment-switcher-trigger')
-    await waitFor(() => expect(trigger).toHaveAccessibleName(/Studio Build/))
-    expect(
-      screen.getByTestId('deployment-switcher-building')
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByTestId('deployment-switcher-build-name')
-    ).not.toBeInTheDocument()
-  })
+      const trigger = await screen.findByTestId('deployment-switcher-trigger')
+      await waitFor(() =>
+        expect(
+          within(trigger).getByTestId('deployment-switcher-build-name')
+        ).toHaveTextContent(/^Studio Build$/)
+      )
+      expect(
+        within(trigger).getByTestId('deployment-switcher-building')
+      ).toBeInTheDocument()
+      expect(trigger).toHaveAccessibleName(
+        'Running on Studio Build · production. Choose where this editor runs'
+      )
+    }
+  )
 
   it.for([
     {
@@ -2784,6 +2996,25 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     }
   )
 
+  it.for([
+    {
+      stage: 'building',
+      progress: { step: 6, of: 7 },
+      text: 'Building Flux Studio Step 6 of 7'
+    },
+    { stage: 'deploying', progress: null, text: 'Deploying production' }
+  ] as const)(
+    'names the Build while building and the deployment while deploying: $text',
+    async ({ stage, progress, text }) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      following(stage, progress, { buildName: 'Flux Studio' })
+      const user = renderSwitcher()
+      await user.hover(await screen.findByTestId('deployment-switcher-trigger'))
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(text)
+    }
+  )
+
   it('shows the build step apart from the stage, after the deployment name', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
     following('building', { step: 2, of: 5 })
@@ -2796,82 +3027,309 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     expect(await screen.findByRole('tooltip')).not.toHaveTextContent('·')
   })
 
-  it('spins the row of the deployment being built', async () => {
-    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
-    following('building', null)
+  it.for([
+    { stage: 'building', progress: { step: 3, of: 5 }, width: '40%' },
+    { stage: 'building', progress: null, width: '0%' },
+    { stage: 'deploying', progress: null, width: '100%' }
+  ] as const)(
+    'fills the row being built to $width while $stage, with no spinner',
+    async ({ stage, progress, width }) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      following(stage, progress)
+      const user = renderSwitcher()
+      await openList(user)
+
+      const row = within(screen.getByTestId(`deployment-row-${D2}`))
+      expect(row.getByTestId('deployment-row-progress')).toHaveStyle({
+        width
+      })
+      expect(row.queryByTestId('deployment-row-spinner')).toBeNull()
+      expect(
+        row
+          .getByTestId('deployment-row-progress')
+          .classList.contains('animate-pulse')
+      ).toBe(stage === 'deploying')
+      expect(
+        within(screen.getByTestId(`deployment-row-${D1}`)).queryByTestId(
+          'deployment-row-progress'
+        )
+      ).toBeNull()
+    }
+  )
+
+  it.for([
+    {
+      stage: 'building',
+      when: 'at step 3 of 5',
+      progress: { step: 3, of: 5 },
+      left: '~8 min left'
+    },
+    {
+      stage: 'building',
+      when: 'before any step reports',
+      progress: null,
+      left: '~8 min left'
+    },
+    { stage: 'deploying', when: 'after the build', progress: null, left: null }
+  ] as const)(
+    'shows a rough time left in place of the deployment name while $stage $when: $left',
+    async ({ stage, progress, left }) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      following(stage, progress, {
+        startedAt: Date.now() - 4 * 60_000
+      })
+      const user = renderSwitcher()
+      await openList(user)
+
+      const row = screen.getByTestId(`deployment-row-${D2}`)
+      expect(within(row).getByText('production')).toHaveClass('sr-only')
+      if (left) expect(row).toHaveTextContent(left)
+      else expect(row).not.toHaveTextContent('min left')
+    }
+  )
+
+  it.for([
+    { stage: 'building', progress: { step: 3, of: 7 }, detail: 'Building' },
+    { stage: 'deploying', progress: null, detail: 'Deploying' }
+  ] as const)(
+    'says $detail, not Starting, on the listed row of the deployment being built',
+    async ({ stage, progress, detail }) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        items: listing.items.map((item) =>
+          item.deployment_id === D2 || item.deployment_id === D1
+            ? { ...item, status: 'queued' as const, can_start: false }
+            : item
+        )
+      })
+      following(stage, progress)
+      const user = renderSwitcher()
+      await openList(user)
+
+      const built = screen.getByTestId(`deployment-row-${D2}`)
+      expect(built).toHaveTextContent(detail)
+      expect(built).not.toHaveTextContent('Starting')
+      expect(screen.getByTestId(`deployment-row-${D1}`)).toHaveTextContent(
+        'Starting'
+      )
+    }
+  )
+
+  it.for(['building', 'deploying'] as const)(
+    'says Updating on a ready row while its update is %s, and keeps it pickable',
+    async (stage) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      following(stage, null)
+      Object.assign(usePlatformFrameStore().build ?? {}, {
+        releaseId: 'r-3',
+        previousReleaseId: 'r-2'
+      })
+      const user = renderSwitcher()
+      await openList(user)
+
+      const updated = screen.getByTestId(`deployment-row-${D2}`)
+      expect(updated).toHaveTextContent('Updating')
+      expect(updated).not.toHaveTextContent('v2')
+      expect(updated).not.toHaveTextContent('Not ready')
+      expect(updated).toBeEnabled()
+    }
+  )
+
+  it.for(['failed', 'stopped'] as const)(
+    'keeps the listing status on a %s row the editor still follows',
+    async (status) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        items: listing.items.map((item) =>
+          item.deployment_id === D2
+            ? { ...item, status, can_start: true }
+            : item
+        )
+      })
+      following('building', null)
+      const user = renderSwitcher()
+      await openList(user)
+
+      expect(screen.getByTestId(`deployment-row-${D2}`)).not.toHaveTextContent(
+        'Building'
+      )
+    }
+  )
+
+  it('keeps Starting on the listed row once the build has failed', async () => {
+    mockWorkspaceApi.listDeployments.mockResolvedValue({
+      ...listing,
+      items: listing.items.map((item) =>
+        item.deployment_id === D2
+          ? { ...item, status: 'queued' as const, can_start: false }
+          : item
+      )
+    })
+    following('failed', null)
     const user = renderSwitcher()
     await openList(user)
 
-    expect(
-      within(screen.getByTestId(`deployment-row-${D2}`)).queryAllByTestId(
-        'deployment-row-spinner'
-      )
-    ).toHaveLength(1)
-    expect(
-      within(screen.getByTestId(`deployment-row-${D1}`)).queryAllByTestId(
-        'deployment-row-spinner'
-      )
-    ).toHaveLength(0)
+    expect(screen.getByTestId(`deployment-row-${D2}`)).toHaveTextContent(
+      'Starting'
+    )
   })
 
-  it('keeps the update pencil on the row being built beside its spinner', async () => {
+  it('offers Open on Platform, not the update frame, on the row being built', async () => {
     Object.assign(useFeatureFlags().flags, {
       customDeploymentsEditorEnabled: true
     })
     mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
     following('building', null)
+    const open = vi.spyOn(usePlatformFrameStore(), 'open')
     const user = renderSwitcher()
     await openList(user)
 
-    const row = within(screen.getByTestId(`deployment-row-${D2}`))
-    expect(row.getByTestId('deployment-row-spinner')).toBeInTheDocument()
-    expect(row.getByTestId('deployment-row-edit')).toHaveAccessibleName(
-      'Update Studio Build'
+    const row = screen.getByTestId(`deployment-row-${D2}`)
+    expect(within(row).queryByTestId('deployment-row-edit')).toBeNull()
+    expect(within(row).getByTestId('deployment-row-open')).toHaveAccessibleName(
+      'Open Studio Build on Platform'
+    )
+    expect(row.getAttribute('aria-keyshortcuts')).toBe('O')
+    expect(row).toHaveAccessibleDescription(
+      expect.stringContaining('Press O to open it on Platform.')
+    )
+
+    await user.click(row)
+    row.focus()
+    await user.keyboard('e')
+
+    expect(open).not.toHaveBeenCalled()
+    expect(framedAt()).toBeNull()
+  })
+
+  it('opens the build on Platform with O on the row being built', async () => {
+    const openPage = vi.spyOn(window, 'open').mockReturnValue(null)
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    following('building', null)
+    const user = renderSwitcher()
+    await openList(user)
+
+    screen.getByTestId(`deployment-row-${D2}`).focus()
+    await user.keyboard('o')
+
+    expect(openPage).toHaveBeenCalledWith(
+      expect.stringContaining('/profile/builds/b-1/releases/r-2?'),
+      '_blank',
+      'noopener,noreferrer'
     )
   })
 
+  it('ignores a held O key, so one press opens one tab', async () => {
+    const openPage = vi.spyOn(window, 'open').mockReturnValue(null)
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    following('building', null)
+    const user = renderSwitcher()
+    await openList(user)
+
+    const row = screen.getByTestId(`deployment-row-${D2}`)
+    row.focus()
+    await user.keyboard('{o>3/}')
+
+    expect(openPage).toHaveBeenCalledTimes(1)
+  })
+
   it.for([
-    { stage: 'building', deploymentId: '' },
-    { stage: 'deploying', deploymentId: 'dep-c4c4c4c4' }
+    {
+      stage: 'building',
+      path: '/profile/builds/b-1/releases/r-2'
+    },
+    { stage: 'deploying', path: `/profile/deployments/${D2}` }
   ] as const)(
-    'lists the first deployment while $stage, unpickable, instead of saying there are none',
-    async ({ stage, deploymentId }) => {
-      mockWorkspaceApi.listDeployments.mockResolvedValue({
-        ...listing,
-        items: []
-      })
-      Object.assign(usePlatformFrameStore(), {
-        build: {
-          kind: 'new',
-          buildId: 'b-4',
-          accountId: 'uid-ana',
-          workspaceId: 'ws-1',
-          deploymentId,
-          deploymentName: 'lora-stack-demo',
-          releaseId: 'r-4',
-          version: 1,
-          previousReleaseId: null,
-          previousVersion: null,
-          stage,
-          progress: null,
-          startedAt: 0
-        } satisfies FollowedBuild
-      })
+    'opens the $stage build on Platform in a new tab from the row icon',
+    async ({ stage, path }) => {
+      const openPage = vi.spyOn(window, 'open').mockReturnValue(null)
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      following(stage, null)
       const user = renderSwitcher()
       await openList(user)
 
-      expect(screen.queryByTestId('deployment-switcher-empty')).toBeNull()
-      const row = screen.getByRole('menuitemradio', {
-        name: /lora-stack-demo/
-      })
-      expect(row).toHaveTextContent('Building')
-      expect(row).toHaveAttribute('aria-checked', 'false')
+      await user.click(
+        within(screen.getByTestId(`deployment-row-${D2}`)).getByTestId(
+          'deployment-row-open'
+        )
+      )
 
-      await user.click(row)
-
+      expect(openPage).toHaveBeenCalledWith(
+        `${getComfyPlatformBaseUrl()}${path}?utm_source=comfyui&utm_medium=app&utm_content=deployment-switcher`,
+        '_blank',
+        'noopener,noreferrer'
+      )
       expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
     }
   )
+
+  it('lists the first deployment once Platform names it, unpickable, instead of saying there are none', async () => {
+    mockWorkspaceApi.listDeployments.mockResolvedValue({
+      ...listing,
+      items: []
+    })
+    followFirstBuild('dep-c4c4c4c4', 'lora-stack-demo')
+    const user = renderSwitcher()
+    await openList(user)
+
+    expect(screen.queryByTestId('deployment-switcher-empty')).toBeNull()
+    const row = screen.getByRole('menuitemradio', {
+      name: /lora-stack-demo/
+    })
+    expect(row).toHaveTextContent('Deploying')
+    expect(row).toHaveAttribute('aria-checked', 'false')
+
+    await user.click(row)
+
+    expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
+  })
+
+  it('adds no row for a new deployment Platform has not created yet', async () => {
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    followFirstBuild('', 'lora-stack-demo')
+    const user = renderSwitcher()
+    await openList(user)
+
+    expect(screen.getByTestId(`deployment-row-${D1}`)).toBeInTheDocument()
+    expect(screen.queryByTestId('deployment-row-b-4')).toBeNull()
+    expect(
+      screen.queryByRole('menuitemradio', { name: /lora-stack-demo/ })
+    ).toBeNull()
+  })
+
+  it('adds the new deployment once Cloud lists it', async () => {
+    mockWorkspaceApi.listDeployments.mockResolvedValue({
+      ...listing,
+      items: []
+    })
+    followFirstBuild('', 'lora-stack-demo')
+    const user = renderSwitcher()
+    await openList(user)
+
+    expect(
+      screen.queryByRole('menuitemradio', { name: /lora-stack-demo/ })
+    ).toBeNull()
+
+    await user.keyboard('{Escape}')
+    mockWorkspaceApi.listDeployments.mockResolvedValue({
+      ...listing,
+      items: [
+        {
+          deployment_id: 'dep-c4c4c4c4',
+          deployment_name: 'lora-stack-demo',
+          release_id: 'r-4',
+          release_version: 1,
+          status: 'queued',
+          can_start: false,
+          created_at: '2026-11-25T00:00:00Z'
+        }
+      ]
+    })
+    await openList(user)
+
+    const row = await screen.findByTestId('deployment-row-dep-c4c4c4c4')
+    expect(row).toHaveTextContent('Building')
+  })
 
   const INTENDED = 'dep-c4c4c4c4-0000-4000-8000-000000000004'
   const SIBLING = 'dep-c5c5c5c5-0000-4000-8000-000000000005'
@@ -2904,7 +3362,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     '2026-11-25T00:01:00Z'
   )
 
-  function spinnersByRow(): Record<string, number | null> {
+  function fillsByRow(): Record<string, number | null> {
     return Object.fromEntries(
       [INTENDED, SIBLING, PLACEHOLDER].map((id) => {
         const row = screen.queryByTestId(`deployment-row-${id}`)
@@ -2912,7 +3370,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
           id,
           row === null
             ? null
-            : within(row).queryAllByTestId('deployment-row-spinner').length
+            : within(row).queryAllByTestId('deployment-row-progress').length
         ]
       })
     )
@@ -2923,53 +3381,53 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     listed: WorkspaceDeployment[]
     deploymentId: string
     deploymentName: string
-    spinners: Record<string, number | null>
+    fills: Record<string, number | null>
   }>([
     {
       when: 'nothing is listed yet',
       listed: [],
       deploymentId: '',
       deploymentName: 'lora-stack-demo',
-      spinners: { [INTENDED]: null, [SIBLING]: null, [PLACEHOLDER]: 1 }
+      fills: { [INTENDED]: null, [SIBLING]: null, [PLACEHOLDER]: null }
     },
     {
       when: 'its deployment is listed before deploy-sent names it',
       listed: [intendedListed],
       deploymentId: '',
       deploymentName: 'lora-stack-demo',
-      spinners: { [INTENDED]: 1, [SIBLING]: null, [PLACEHOLDER]: null }
+      fills: { [INTENDED]: 1, [SIBLING]: null, [PLACEHOLDER]: null }
     },
     {
       when: 'another deployment of its release is listed first',
       listed: [siblingListed, intendedListed],
       deploymentId: '',
       deploymentName: 'lora-stack-demo',
-      spinners: { [INTENDED]: 1, [SIBLING]: 0, [PLACEHOLDER]: null }
+      fills: { [INTENDED]: 1, [SIBLING]: 0, [PLACEHOLDER]: null }
     },
     {
       when: 'only another deployment of its release is listed',
       listed: [siblingListed],
       deploymentId: '',
       deploymentName: 'lora-stack-demo',
-      spinners: { [INTENDED]: null, [SIBLING]: 0, [PLACEHOLDER]: 1 }
+      fills: { [INTENDED]: null, [SIBLING]: 0, [PLACEHOLDER]: null }
     },
     {
       when: 'deploy-sent names its deployment',
       listed: [siblingListed, intendedListed],
       deploymentId: INTENDED,
       deploymentName: 'lora-stack-demo',
-      spinners: { [INTENDED]: 1, [SIBLING]: 0, [PLACEHOLDER]: null }
+      fills: { [INTENDED]: 1, [SIBLING]: 0, [PLACEHOLDER]: null }
     },
     {
       when: 'it has no name to match before deploy-sent',
       listed: [siblingListed],
       deploymentId: '',
       deploymentName: '',
-      spinners: { [INTENDED]: null, [SIBLING]: 0, [PLACEHOLDER]: 1 }
+      fills: { [INTENDED]: null, [SIBLING]: 0, [PLACEHOLDER]: null }
     }
   ])(
-    'spins only the first build of its own deployment when $when',
-    async ({ listed, deploymentId, deploymentName, spinners }) => {
+    'fills only the first build of its own deployment when $when',
+    async ({ listed, deploymentId, deploymentName, fills }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
         items: [...listing.items, ...listed]
@@ -2994,7 +3452,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       const user = renderSwitcher()
       await openList(user)
 
-      expect(spinnersByRow()).toEqual(spinners)
+      expect(fillsByRow()).toEqual(fills)
     }
   )
 
@@ -3018,46 +3476,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     })
   }
 
-  it.for([
-    {
-      offers: 'offers no',
-      when: 'before deploy-sent',
-      deploymentId: '',
-      pencils: 0,
-      keys: null
-    },
-    {
-      offers: 'offers an',
-      when: 'once deploy-sent names its deployment',
-      deploymentId: INTENDED,
-      pencils: 1,
-      keys: 'E'
-    }
-  ])(
-    '$offers update on the Building row $when',
-    async ({ deploymentId, pencils, keys }) => {
-      Object.assign(useFeatureFlags().flags, {
-        customDeploymentsEditorEnabled: true
-      })
-      mockWorkspaceApi.listDeployments.mockResolvedValue({
-        ...listing,
-        items: []
-      })
-      followFirstBuild(deploymentId, 'lora-stack-demo')
-      const user = renderSwitcher()
-      await openList(user)
-
-      const row = screen.getByTestId(
-        `deployment-row-${deploymentId || PLACEHOLDER}`
-      )
-      expect(within(row).queryAllByTestId('deployment-row-edit')).toHaveLength(
-        pencils
-      )
-      expect(row.getAttribute('aria-keyshortcuts')).toBe(keys)
-    }
-  )
-
-  it('opens no update with E on the Building row before deploy-sent', async () => {
+  it('offers no update on the deploying row once deploy-sent names its deployment', async () => {
     Object.assign(useFeatureFlags().flags, {
       customDeploymentsEditorEnabled: true
     })
@@ -3065,31 +3484,29 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       ...listing,
       items: []
     })
-    followFirstBuild('', 'lora-stack-demo')
-    const open = vi.spyOn(usePlatformFrameStore(), 'open')
+    followFirstBuild(INTENDED, 'lora-stack-demo')
     const user = renderSwitcher()
     await openList(user)
 
-    screen.getByTestId(`deployment-row-${PLACEHOLDER}`).focus()
-    await user.keyboard('e')
-
-    expect(open).not.toHaveBeenCalled()
-    expect(framedAt()).toBeNull()
+    const row = screen.getByTestId(`deployment-row-${INTENDED}`)
+    expect(within(row).queryAllByTestId('deployment-row-edit')).toHaveLength(0)
+    expect(within(row).getByTestId('deployment-row-open')).toBeInTheDocument()
+    expect(row.getAttribute('aria-keyshortcuts')).toBe('O')
   })
 
-  it('names a Building row with no deployment name yet New deployment', async () => {
+  it('names a deploying row with no deployment name yet New deployment', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       items: []
     })
-    followFirstBuild('', '')
+    followFirstBuild(INTENDED, '')
     const user = renderSwitcher()
     await openList(user)
 
-    const row = screen.getByTestId(`deployment-row-${PLACEHOLDER}`)
+    const row = screen.getByTestId(`deployment-row-${INTENDED}`)
     expect(row).toHaveTextContent(/^New deployment/)
     expect(row).toHaveAccessibleDescription(
-      "New deployment isn't ready. Pick it once it's ready."
+      "New deployment isn't ready. Pick it once it's ready. Press O to open it on Platform."
     )
   })
 
@@ -3103,4 +3520,55 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       within(trigger).queryByTestId('deployment-switcher-building')
     ).toBeNull()
   })
+
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'project_admin in project',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      true
+    ],
+    [
+      'workspace_admin in project',
+      listProjectsByRole.workspaceAdmin,
+      'proj-studio',
+      true
+    ],
+    ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'gates create and update deployment actions by project.deployments permission for %s',
+    async ([, response, projectId, expected]) => {
+      onTestFinished(() => setSelectedProjectId(undefined))
+      Object.assign(useFeatureFlags().flags, {
+        customDeploymentsEditorEnabled: true
+      })
+      if (response) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      const user = renderSwitcher()
+      await openList(user)
+
+      expect(screen.queryByTestId('deployment-switcher-create') !== null).toBe(
+        expected
+      )
+      expect(
+        within(screen.getByTestId(`deployment-row-${D2}`)).queryByTestId(
+          'deployment-row-edit'
+        ) !== null
+      ).toBe(expected)
+    }
+  )
 })
