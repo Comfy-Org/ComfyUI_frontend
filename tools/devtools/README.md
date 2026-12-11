@@ -57,7 +57,10 @@ The kinds are:
 - `text-action` supplies a button `label` and a synchronous
   `transform(value, { widget })` returning the replacement text. An action
   whose result arrives later, such as speech recognition, can keep
-  `widget.nodeLocator` and write the widget's value when it lands.
+  `widget.nodeLocator` with `extensionManager.workflow.activeWorkflow`, and
+  write the widget's value when it lands only if that workflow is still the
+  active one: a locator names a node in the open workflow, and another
+  workflow can have a node with the same locator.
 - `path-completion` supplies asynchronous `suggest(value, { signal,
   showAllFiles, widget })` results and `parent(value)` navigation. Results distinguish
   directory and file entries from an unavailable listing.

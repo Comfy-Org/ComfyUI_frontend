@@ -110,7 +110,7 @@ augment their own nodes. A predicate lets one registration cover a family of
 widgets, such as every VHS path input, without listing each node. Path and
 text-completion providers and text actions also receive the widget they serve,
 so one provider can apply each widget's file filter or word list, and an action
-can find its node later. Core already decides which
+can find its node later while that workflow is still the active one. Core already decides which
 kinds a host renders: prompt help on multiline textareas and path completion on
 single-line fields, so a predicate only picks widgets within that host.
 

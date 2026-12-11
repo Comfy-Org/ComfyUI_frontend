@@ -6,12 +6,11 @@ export interface WidgetAugmentationTarget {
 }
 
 /**
- * The widget an augmentation is asked about. `nodeLocator`, when the host
- * knows it, finds the widget's node through
- * `extensionManager.workflow.nodeLocatorIdToNode`.
+ * The widget an augmentation is asked about.
+ * `nodeLocator` names its node in the workflow open now.
  */
 export interface AugmentedWidget extends WidgetAugmentationTarget {
-  nodeLocator?: NodeLocatorId
+  readonly nodeLocator?: NodeLocatorId
 }
 
 type WidgetAugmentationSelector =

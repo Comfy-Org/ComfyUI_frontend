@@ -294,7 +294,7 @@ it('tells a shared provider which widget it is completing', async () => {
   await waitFor(() =>
     expect(suggest).toHaveBeenCalledWith(
       '/media/',
-      expect.objectContaining({ widget })
+      expect.objectContaining({ widget: { ...widget, nodeLocator: '1' } })
     )
   )
 })
