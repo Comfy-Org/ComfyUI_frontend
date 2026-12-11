@@ -4,14 +4,19 @@ import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { dragByIndex } from '@e2e/fixtures/utils/dragAndDrop'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly selectionToolbox: Locator
   readonly menu: ComfyMenu
   readonly contextMenu: ContextMenu
+  readonly isVueNodes: boolean
+  readonly vueNodes: VueNodeHelpers
 }
 
 export class SubgraphEditor {
@@ -94,6 +99,30 @@ export class SubgraphEditor {
     const item = this.resolveItem(options)
     await this.togglePromotionOnItem(item, options.toState)
   }
+
+  async promoteWidget(
+    host: NodeReference,
+    options: {
+      nodeName?: string
+      nodeId?: string
+      widgetName: string
+    }
+  ): Promise<void> {
+    await fitToViewInstant(this.comfyPage, { zoom: 1 })
+    if (this.comfyPage.isVueNodes) {
+      await this.ensureOpen(
+        this.comfyPage.vueNodes.getNodeLocator(String(host.id))
+      )
+    } else {
+      await host.clickContextMenuOption('Edit Subgraph Widgets')
+      await expect(this.root).toBeVisible()
+    }
+    await this.togglePromotionOnItem(this.resolveItem(options), true)
+    await this.comfyPage.menu.propertiesPanel.toggleButton.click()
+    await expect(this.root).toBeHidden()
+    await fitToViewInstant(this.comfyPage, { zoom: 1 })
+  }
+
   async dragItem(fromIndex: number, toIndex: number) {
     await dragByIndex(this.promotionItems, fromIndex, toIndex)
     await this.comfyPage.nextFrame()

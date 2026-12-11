@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, effectScope } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { accountScope } from '@/platform/workflow/persistence/base/accountScope'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -9,7 +9,7 @@ import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/ag
 
 import { useAgentChatDeletion } from './useAgentChatDeletion'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function makeSession(id: string) {
   return {

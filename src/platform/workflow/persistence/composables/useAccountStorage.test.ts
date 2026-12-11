@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, reactive, ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { accountScope } from '@/platform/workflow/persistence/base/accountScope'
 import { agentStorage } from '@/platform/workflow/persistence/base/agentStorage'
@@ -12,7 +12,7 @@ import { useAccountStorage } from './useAccountStorage'
 const identity = ref<{ id: string } | null>({ id: 'alice' })
 const workspace = reactive({ activeWorkspaceId: 'team' })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 let lifetime = effectScope()

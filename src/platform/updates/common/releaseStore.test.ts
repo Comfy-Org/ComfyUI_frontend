@@ -585,7 +585,7 @@ describe('useReleaseStore', () => {
   })
 
   describe('popup visibility', () => {
-    it('withholds the popup while the first-run tour is on screen', () => {
+    it('withholds the popup while the first-run tour owns the screen', () => {
       const store = useReleaseStore()
       const systemStatsStore = useSystemStatsStore()
       const settingStore = useSettingStore()

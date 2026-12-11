@@ -15,7 +15,7 @@ import {
   vi
 } from 'vitest'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 import { createI18n } from 'vue-i18n'
 
 import BoundingBoxesDialogContent from './BoundingBoxesDialogContent.vue'

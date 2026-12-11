@@ -14,7 +14,7 @@ import {
   createTestCanvas
 } from '@/utils/__tests__/canvasTestUtils'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function setup() {
   const graph = new LGraph()

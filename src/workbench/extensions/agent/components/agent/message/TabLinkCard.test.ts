@@ -15,7 +15,7 @@ import { AgentTargetNavigationError } from '@/workbench/extensions/agent/service
 
 const apiEvents: EventTarget = api
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.hoisted(() => {
   vi.stubGlobal(

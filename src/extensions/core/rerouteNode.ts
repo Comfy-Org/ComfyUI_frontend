@@ -5,6 +5,7 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
@@ -268,7 +269,7 @@ export const rerouteNodeExtension: ComfyExtension = {
     }
 
     LiteGraph.registerNodeType(
-      'Reroute',
+      FrontendOnlyNodeType.Reroute,
       Object.assign(RerouteNode, {
         title_mode: LiteGraph.NO_TITLE,
         title: 'Reroute',

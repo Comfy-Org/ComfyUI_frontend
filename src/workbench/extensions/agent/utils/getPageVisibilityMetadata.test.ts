@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { getPageVisibilityMetadata } from './getPageVisibilityMetadata'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 describe('getPageVisibilityMetadata', () => {
   it('reports the panel as closed when it is not visible', () => {

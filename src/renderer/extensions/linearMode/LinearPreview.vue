@@ -18,6 +18,7 @@ import LinearArrange from '@/renderer/extensions/linearMode/LinearArrange.vue'
 import MediaOutputPreview from '@/renderer/extensions/linearMode/MediaOutputPreview.vue'
 import OutputHistory from '@/renderer/extensions/linearMode/OutputHistory.vue'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { OutputSelection } from '@/renderer/extensions/linearMode/linearModeTypes'
 import { useApp } from '@/scripts/appInstance'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
@@ -25,6 +26,7 @@ import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
+const { can, canCancelQueue, canModifyAsset } = useProjectPermissions()
 const mediaActions = useMediaAssetActions()
 const { isBuilderMode, isArrangeMode } = useAppMode()
 const { outputs, allOutputs, isWorkflowActive, cancelActiveWorkflowJobs } =
@@ -45,6 +47,7 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
   const item = selectedItem.value
   if (!item) return []
 
+  const canDelete = canModifyAsset(item)
   return [
     ...(allOutputs(item).length > 1
       ? [
@@ -55,16 +58,21 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
             }),
             command: () => downloadAsset(item)
           },
-          menuSeparator
+          ...(canDelete ? [menuSeparator] : [])
         ]
       : []),
-    {
-      icon: 'icon-[lucide--trash-2]',
-      label: t('g.delete'),
-      command: async () => {
-        if (await mediaActions.deleteAssets(item)) await outputs.invalidate()
-      }
-    }
+    ...(canDelete
+      ? [
+          {
+            icon: 'icon-[lucide--trash-2]',
+            label: t('g.delete'),
+            command: async () => {
+              if (await mediaActions.deleteAssets(item))
+                await outputs.invalidate()
+            }
+          }
+        ]
+      : [])
   ]
 })
 
@@ -119,7 +127,7 @@ async function rerun(e: Event) {
     class="flex w-full flex-wrap justify-center gap-2 p-4 text-sm tabular-nums md:z-10"
   >
     <template v-if="selectedItem">
-      <Button size="md" @click="rerun">
+      <Button v-if="can('project.queue', 'write_own')" size="md" @click="rerun">
         {{ t('linearMode.rerun') }}
         <i class="icon-[lucide--refresh-cw]" />
       </Button>
@@ -139,7 +147,7 @@ async function rerun(e: Event) {
       <i class="icon-[lucide--download]" />
     </Button>
     <Button
-      v-if="isWorkflowActive && !selectedItem"
+      v-if="isWorkflowActive && !selectedItem && canCancelQueue()"
       data-testid="linear-cancel-run"
       variant="destructive"
       @click="cancelActiveWorkflowJobs()"
@@ -147,7 +155,10 @@ async function rerun(e: Event) {
       <i class="icon-[lucide--x]" />
       {{ t('linearMode.cancelThisRun') }}
     </Button>
-    <Menu v-if="selectedItem" :items="selectedItemMenuEntries">
+    <Menu
+      v-if="selectedItem && selectedItemMenuEntries.length > 0"
+      :items="selectedItemMenuEntries"
+    >
       <template #trigger>
         <Button
           size="icon"

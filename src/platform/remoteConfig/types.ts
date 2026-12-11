@@ -100,6 +100,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   firebase_config?: FirebaseRuntimeConfig
   firebase_env?: 'dev'
   telemetry_disabled_events?: TelemetryEventName[]
+  workflow_run_image_output_enabled?: boolean
   enable_telemetry?: boolean
   model_upload_button_enabled?: boolean
   private_models_enabled?: boolean

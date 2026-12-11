@@ -5,7 +5,7 @@ import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 
 import { i18n } from '@/i18n'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -24,7 +24,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 import { useAgentWorkflowSelection } from './useAgentWorkflowSelection'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@comfyorg/telemetry'))
@@ -1359,6 +1359,64 @@ describe('historical workflow restoration', () => {
         expect.any(Error),
         expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
       )
+    })
+
+    const sparseNode = {
+      id: 1,
+      type: 'KSampler',
+      pos: [0, 0],
+      size: [200, 100]
+    }
+    const sparseDraft = {
+      version: 0.4,
+      last_node_id: 1,
+      last_link_id: 0,
+      nodes: [sparseNode],
+      links: []
+    }
+
+    it.for([
+      ['groups is not an array', { ...sparseDraft, groups: {} }],
+      ['a link is null', { ...sparseDraft, links: [null] }],
+      [
+        'node inputs is not an array',
+        { ...sparseDraft, nodes: [{ ...sparseNode, inputs: {} }] }
+      ]
+    ] as const)('calls a sparse draft invalid when %s', async ([, draft]) => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', draft)
+
+      expect(
+        (await selection.restoreTarget('wf-draft', () => true))
+          .committedWorkflowId
+      ).toBeNull()
+
+      expect(panel.targetUnavailable).toBe(true)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
+      )
+    })
+
+    it('rebuilds from a sparse agent projection the canvas can load', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 0.4,
+        last_node_id: 1,
+        last_link_id: 0,
+        nodes: [{ id: 1, type: 'KSampler', pos: [0, 0], size: [200, 100] }],
+        links: []
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft'
+      })
+
+      expect(panel.selectedWorkflow?.isTemporary).toBe(true)
+      expect(panel.targetUnavailable).toBe(false)
+      expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
     })
 
     it('rebuilds an out-of-sync saved workflow from the server instead of calling it unavailable', async () => {

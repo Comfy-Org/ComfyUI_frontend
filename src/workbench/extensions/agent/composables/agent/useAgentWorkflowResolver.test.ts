@@ -13,7 +13,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 
 import { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 function workflow(

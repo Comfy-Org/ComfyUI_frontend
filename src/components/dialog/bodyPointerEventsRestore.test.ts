@@ -8,7 +8,7 @@ import {
 } from 'reka-ui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 import { defineComponent, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 

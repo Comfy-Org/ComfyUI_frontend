@@ -43,6 +43,7 @@ import { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import { CurrentUserPopover } from '@e2e/fixtures/components/CurrentUserPopover'
 import { MediaLightbox } from '@e2e/fixtures/components/MediaLightbox'
+import { NewTabStartScreen } from '@e2e/fixtures/components/NewTabStartScreen'
 import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
 import { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
 import { TemplatesDialog } from '@e2e/fixtures/components/TemplatesDialog'
@@ -54,7 +55,10 @@ import { ClipboardHelper } from '@e2e/fixtures/helpers/ClipboardHelper'
 import { CloudAuthHelper } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
-import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import {
+  FeatureFlagHelper,
+  mergeContextServerFeatures
+} from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
 import { ModelLibraryHelper } from '@e2e/fixtures/helpers/ModelLibraryHelper'
 import { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
@@ -93,6 +97,7 @@ export class ComfyPage {
   public readonly templatesDialog: TemplatesDialog
   public readonly titleEditor: TitleEditor
   public readonly mediaLightbox: MediaLightbox
+  public readonly newTabStart: NewTabStartScreen
   public readonly vueNodes: VueNodeHelpers
   public readonly appMode: AppModeHelper
   public readonly subgraph: SubgraphHelper
@@ -149,6 +154,7 @@ export class ComfyPage {
     this.templatesDialog = new TemplatesDialog(page)
     this.titleEditor = new TitleEditor(page)
     this.mediaLightbox = new MediaLightbox(page)
+    this.newTabStart = new NewTabStartScreen(page)
     this.vueNodes = new VueNodeHelpers(page)
     this.appMode = new AppModeHelper(this)
     this.subgraph = new SubgraphHelper(this)
@@ -257,6 +263,7 @@ export class ComfyPage {
           'Comfy.SnapToGrid.GridSize': testComfySnapToGridGridSize,
           'Comfy.VersionCompatibility.DisableWarnings': true,
           'Comfy.RightSidePanel.ShowErrorsTab': false,
+          'Comfy.Workflow.DefaultGraph': 'Stable Diffusion 1.5',
           ...settings,
           'Comfy.userId': userId
         }
@@ -575,6 +582,10 @@ export const comfyPageFixture = base.extend<{
       })
       if (testInfo.tags.includes('@cloud')) {
         const context = page.context()
+        const appOrigin = new URL(comfyPage.url).origin
+        cleanups.push(
+          await mergeContextServerFeatures(context, appOrigin, { assets: true })
+        )
         await mockWebSessionServer(context)
         await context.route('**/api/billing/status', (route) =>
           route.fulfill({

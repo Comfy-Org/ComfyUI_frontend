@@ -25,6 +25,7 @@ import {
   startLinkHideTransitions
 } from '@/lib/litegraph/src/canvas/linkHideTransition'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
@@ -842,19 +843,61 @@ describe('drawConnections hidden links', () => {
     expect(isLinkRevealed(graphScopeOf(graph).rootGraphId, link.id)).toBe(false)
   })
 
-  it('skips node occlusion lookup in Vue mode when there are no badges', () => {
-    LiteGraph.vueNodesMode = true
-    const getNodeOnPos = vi.spyOn(graph, 'getNodeOnPos')
+  it.for([
+    { renderer: 'legacy', vueNodesMode: false, nodeCursor: true },
+    { renderer: 'Vue', vueNodesMode: true, nodeCursor: false }
+  ])(
+    'sets node hover cursors at a node corner only for $renderer nodes',
+    ({ vueNodesMode, nodeCursor }) => {
+      LiteGraph.vueNodesMode = vueNodesMode
+      const node = new LGraphNode('Node')
+      node.pos = [100, 100]
+      node.size = [150, 80]
+      node.updateArea()
+      graph.add(node)
+      canvas.visible_nodes = [node]
 
+      canvas.processMouseMove(
+        new PointerEvent('pointermove', {
+          clientX: 248,
+          clientY: 178,
+          isPrimary: false
+        })
+      )
+
+      expect(canvas.pointer.resizeDirection !== undefined).toBe(nodeCursor)
+      expect((canvas.state.hoveringOver & CanvasItem.Node) !== 0).toBe(
+        nodeCursor
+      )
+    }
+  )
+
+  it('previews the input socket when its label overlaps an output socket', () => {
+    const source = new LGraphNode('Source')
+    source.pos = [0, 100]
+    source.size = [150, 60]
+    source.addOutput('out', 'STRING')
+    graph.add(source)
+    const target = new LGraphNode('Target')
+    target.pos = [300, 100]
+    target.size = [150, 60]
+    target.addInput('a_very_long_input_label_name', 'STRING')
+    target.addOutput('out', 'INT')
+    target.updateArea()
+    graph.add(target)
+    canvas.visible_nodes = [source, target]
+    canvas.linkConnector.dragNewFromOutput(graph, source, source.outputs[0])
+
+    const [outputX, outputY] = target.getOutputPos(0)
     canvas.processMouseMove(
       new PointerEvent('pointermove', {
-        clientX: 100,
-        clientY: 100,
+        clientX: outputX,
+        clientY: outputY,
         isPrimary: false
       })
     )
 
-    expect(getNodeOnPos).not.toHaveBeenCalled()
+    expect(canvas._highlight_pos).toEqual(target.getInputPos(0))
   })
 
   it('keeps legacy node hit testing active when badges exist', () => {

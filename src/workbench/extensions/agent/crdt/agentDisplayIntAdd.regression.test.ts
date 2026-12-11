@@ -21,7 +21,7 @@ import { attachDocOpMinter } from './docOpMinter'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const DISPLAY_INT = 'Display Int (rgthree)'
 const WORKFLOW_ID = 'wf-pm-2003'

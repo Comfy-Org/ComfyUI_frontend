@@ -35,6 +35,7 @@ import type {
   AgentCrdtStatus
 } from './agentCrdtStatus'
 import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
+import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
 import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
@@ -49,6 +50,7 @@ import type {
   FollowerSessionLease,
   FollowerSessionRegistry
 } from './followerSessionRegistry'
+import type { RetryableDocSubscribeRefusalTelemetryCode } from './docFrameCodes'
 import {
   RESEED_CONFLICT,
   SOCKET_CREDENTIAL_REFUSED,
@@ -60,6 +62,7 @@ import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  docRoutesInteriorThroughHost,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds
 } from './agentSubgraphDefinitions'
@@ -257,6 +260,10 @@ interface AgentCrdtFollowerEvents {
    * single message for every permanent reason.
    */
   onSyncError?: (message?: string, code?: string) => void
+  onSyncGaveUp?: (event: {
+    reason: Extract<SubscribeGiveUpReason, 'retry_exhausted' | 'timeout'>
+    refusalCode?: RetryableDocSubscribeRefusalTelemetryCode
+  }) => void
 }
 
 function notifyAppliedUpdate(
@@ -410,7 +417,8 @@ function createOwner(
           onLineageConfirmed: (event) =>
             consumer.value?.events.onLineageConfirmed?.(event),
           onSyncError: (message, code) =>
-            consumer.value?.events.onSyncError?.(message, code)
+            consumer.value?.events.onSyncError?.(message, code),
+          onSyncGaveUp: (event) => consumer.value?.events.onSyncGaveUp?.(event)
         }
       }
       return startAgentCrdtFollower(documentId, {
@@ -648,6 +656,18 @@ export function useAgentCrdtFollower(
     isPreMintBinding: () => follower.value?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       follower.value?.docHasSubgraphDefinition(definitionId) ?? false,
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds?: readonly (NodeId | string)[]
+    ) =>
+      follower.value?.docRoutesInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) ?? false,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
     subscriptionSent: () => follower.value?.subscriptionSent() ?? false,
@@ -709,9 +729,11 @@ function startAgentCrdtFollower(
   const lifecycle = new AgentCrdtDocLifecycle(
     () => subscribedWorkflowId.value,
     () => bridge.resubscribe(),
-    (reason) => {
+    (reason, report) => {
       connected.value = false
       terminal.value = reason
+      if (report !== undefined && reason !== 'refused')
+        events.onSyncGaveUp?.({ reason, ...report })
     },
     () => transport.reconnect()
   )
@@ -1752,6 +1774,20 @@ function startAgentCrdtFollower(
     isPreMintBinding: () => bridge.isPreMintBaseline,
     docHasSubgraphDefinition: (definitionId: string) =>
       readSubgraphDefinitionIds(bridge.follower.doc).includes(definitionId),
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds: readonly (NodeId | string)[] = []
+    ) =>
+      bridge.isSubscribeBaselineIntegrated &&
+      docRoutesInteriorThroughHost(
+        bridge.follower.doc,
+        String(hostId),
+        definitionId,
+        String(interiorNodeId),
+        interiorLinkIds.map(String)
+      ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
     subscriptionSent: () =>

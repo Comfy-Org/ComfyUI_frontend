@@ -63,7 +63,8 @@
           cn(
             'h-full min-w-0 flex-1 border-none bg-transparent outline-none',
             sizeConfig.inputPl,
-            sizeConfig.inputText
+            sizeConfig.inputText,
+            inputClass
           )
         "
         :placeholder
@@ -149,6 +150,7 @@ const {
   optionKey,
   class: className,
   anchorClass,
+  inputClass,
   contentStyle
 } = defineProps<{
   placeholder?: string
@@ -167,6 +169,7 @@ const {
   optionKey?: keyof T & string
   class?: HTMLAttributes['class']
   anchorClass?: HTMLAttributes['class']
+  inputClass?: HTMLAttributes['class']
   contentStyle?: StyleValue
 }>()
 

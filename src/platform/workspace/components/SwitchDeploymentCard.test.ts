@@ -26,7 +26,7 @@ import SwitchDeploymentCard from './SwitchDeploymentCard.vue'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/config/comfyApi'), () => ({
   getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
 }))

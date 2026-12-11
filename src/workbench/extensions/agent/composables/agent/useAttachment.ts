@@ -33,6 +33,9 @@ const MAX_CONCURRENT_UPLOADS = 3
 const MAX_TELEMETRY_FILE_TYPE_LENGTH = 128
 const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+const UPLOAD_ERROR_CODE_PATTERN = /^[a-z0-9_.-]{1,64}$/i
+const MAX_UPLOAD_ERROR_DETAIL_LENGTH = 120
+const REDACTED_UPLOAD_ERROR_WORD = '<redacted>'
 
 interface UploadResult {
   ref: string
@@ -93,6 +96,59 @@ function uploadDeadlineMs(file: File): number {
 function telemetryFileType(type: string | undefined): string {
   if (!type || type.length > MAX_TELEMETRY_FILE_TYPE_LENGTH) return 'unknown'
   return MIME_TYPE_PATTERN.test(type) ? type : 'unknown'
+}
+
+function backendErrorBody(cause: unknown): Record<string, unknown> | undefined {
+  if (!(cause instanceof AgentApiError)) return undefined
+  const { body } = cause
+  return typeof body === 'object' && body !== null && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : undefined
+}
+
+function uploadErrorCode(cause: unknown): string | undefined {
+  const code = backendErrorBody(cause)?.code
+  return typeof code === 'string' && UPLOAD_ERROR_CODE_PATTERN.test(code)
+    ? code
+    : undefined
+}
+
+function backendErrorText(body: Record<string, unknown>): string | undefined {
+  const { error } = body
+  if (typeof error === 'string') return error
+  if (typeof error !== 'object' || error === null) return undefined
+  const { message } = error as { message?: unknown }
+  return typeof message === 'string' ? message : undefined
+}
+
+function isIdentifyingWord(word: string): boolean {
+  return /[\\/.@:]/.test(word.replace(/[.,;:!?)\]'"]+$/, ''))
+}
+
+function uploadErrorDetail(
+  cause: unknown,
+  fileName: string
+): string | undefined {
+  const body = backendErrorBody(cause)
+  const text = body ? backendErrorText(body) : undefined
+  if (!text?.trim()) return undefined
+  const words = (fileName ? text.replaceAll(fileName, '<file>') : text)
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) =>
+      isIdentifyingWord(word) ? REDACTED_UPLOAD_ERROR_WORD : word
+    )
+  return words.join(' ').slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH) || undefined
+}
+
+function definedTags(
+  tags: Record<string, string | undefined>
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(tags).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined
+    )
+  )
 }
 
 let stagedCount = 0
@@ -287,7 +343,11 @@ export function useAttachment(options: UseAttachmentOptions) {
           project_context: 'agent_composer',
           upload_failure_cause: failureCause,
           file_type: telemetryFileType(file.type),
-          file_size_bytes: file.size ?? -1
+          file_size_bytes: file.size ?? -1,
+          ...definedTags({
+            upload_error_code: uploadErrorCode(cause),
+            upload_error_detail: uploadErrorDetail(cause, file.name)
+          })
         }
       })
       if (notify)

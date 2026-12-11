@@ -29,7 +29,9 @@ function listingWaitMs(hint: DeploymentHint): number {
 }
 
 /** Waits at most `ms` for the page's first deployments listing to settle. */
-export function waitForDeploymentListing(ms: number): Promise<void> {
+export function waitForDeploymentListing(
+  ms = DEPLOYMENT_LISTING_BACKSTOP_MS
+): Promise<void> {
   let timeout: ReturnType<typeof setTimeout> | undefined
   return Promise.race([
     useDeploymentPickStore().loadOnce(),

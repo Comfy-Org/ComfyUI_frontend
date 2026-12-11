@@ -8,7 +8,7 @@ import { useAgentPanelRenderStore } from './agentPanelRenderStore'
 import { useAgentPanelStore } from './agentPanelStore'
 
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 type RenderStore = ReturnType<typeof useAgentPanelRenderStore>
 

@@ -15,6 +15,7 @@ import {
   DEPLOYMENT_LISTING_RETRY_DELAYS_MS
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   hasDeploymentLink,
@@ -46,9 +47,15 @@ import {
 } from '@/platform/workspace/heldDeploymentStatus'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
+type LinkPickOptions = {
+  isCurrent?: () => boolean
+  beforeReload?: (signal: AbortSignal) => Promise<void>
+}
+
 type LinkPickOutcome =
   | { kind: 'picked' }
   | { kind: 'unchanged' }
+  | { kind: 'superseded' }
   | { kind: 'timedOut' }
   | { kind: 'refused'; message: string }
 
@@ -384,6 +391,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   }
 
   function reloadOnto(workspaceId: string, deploymentId: string | null) {
+    lastApplied = latestRequest
     setDeploymentHint(workspaceId, deploymentId)
     reloadForDeploymentSwitch(() => {
       dispatch({ type: 'switchFailed' })
@@ -515,7 +523,8 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   }
 
   async function pickFromLink(
-    deploymentId: string | null
+    deploymentId: string | null,
+    options: LinkPickOptions = {}
   ): Promise<LinkPickOutcome> {
     const id = workspaceStore.workspaceId
     if (!id || state.value.phase === 'switching') return { kind: 'unchanged' }
@@ -530,20 +539,70 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       })
     ]).finally(() => clearTimeout(timeout))
     if (!completed) return { kind: 'timedOut' }
-    if (workspaceStore.workspaceId !== id || isSwitching.value) {
+    if (
+      workspaceStore.workspaceId !== id ||
+      isSwitching.value ||
+      options.isCurrent?.() === false
+    ) {
       return { kind: 'unchanged' }
     }
     const alreadyOn =
       deploymentId === null
         ? runsOnComfyCloud()
         : deploymentId === pickedDeploymentId.value
-    if (alreadyOn) return { kind: 'unchanged' }
-    return pickLinkAndReload(id, deploymentId)
+    return alreadyOn
+      ? reloadOntoExistingPick(id, deploymentId, options)
+      : pickLinkAndReload(id, deploymentId, options)
+  }
+
+  async function reloadOntoExistingPick(
+    workspaceId: string,
+    deploymentId: string | null,
+    options: LinkPickOptions
+  ): Promise<LinkPickOutcome> {
+    const boot = bootDeployment.value
+    if (boot === undefined || (boot?.deployment_id ?? null) === deploymentId)
+      return { kind: 'unchanged' }
+
+    dispatch({ type: 'switchStarted', target: deploymentId })
+    return finishLinkPick(workspaceId, deploymentId, options)
+  }
+
+  async function finishLinkPick(
+    workspaceId: string,
+    deploymentId: string | null,
+    { isCurrent, beforeReload }: LinkPickOptions
+  ): Promise<LinkPickOutcome> {
+    const cleanupIncomplete =
+      beforeReload &&
+      isCurrent?.() !== false &&
+      !(await waitForLinkCleanup(beforeReload))
+    if (workspaceStore.workspaceId !== workspaceId) return { kind: 'unchanged' }
+    const superseded = isCurrent?.() === false
+    if (cleanupIncomplete || superseded) {
+      lastApplied = latestRequest
+      const refresh = load()
+      if (!cleanupIncomplete) {
+        let timeout: ReturnType<typeof setTimeout> | undefined
+        await Promise.race([
+          refresh,
+          new Promise<void>((resolve) => {
+            timeout = setTimeout(resolve, DEPLOYMENT_LISTING_BACKSTOP_MS)
+          })
+        ]).finally(() => clearTimeout(timeout))
+      }
+      if (workspaceStore.workspaceId === workspaceId)
+        dispatch({ type: 'switchFailed' })
+      return { kind: superseded ? 'superseded' : 'timedOut' }
+    }
+    reloadOnto(workspaceId, deploymentId)
+    return { kind: 'picked' }
   }
 
   async function pickLinkAndReload(
     workspaceId: string,
-    deploymentId: string | null
+    deploymentId: string | null,
+    options: LinkPickOptions
   ): Promise<LinkPickOutcome> {
     dispatch({ type: 'switchStarted', target: deploymentId })
     const controller = new AbortController()
@@ -560,7 +619,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
           )
     const selection = request.then<LinkPickOutcome, LinkPickOutcome>(
       () => ({ kind: 'picked' }),
-      (error: unknown) => ({ kind: 'refused', message: errorMessage(error) })
+      (error: unknown) => {
+        trackProjectActionRefusedFromError(error, 'deployments')
+        return { kind: 'refused', message: errorMessage(error) }
+      }
     )
     const outcome = await Promise.race([
       selection,
@@ -572,9 +634,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       })
     ]).finally(() => clearTimeout(timeout))
     if (workspaceStore.workspaceId !== workspaceId) return { kind: 'unchanged' }
-    if (outcome.kind === 'picked') reloadOnto(workspaceId, deploymentId)
-    else dispatch({ type: 'switchFailed' })
-    return outcome
+    if (outcome.kind === 'picked')
+      return finishLinkPick(workspaceId, deploymentId, options)
+    dispatch({ type: 'switchFailed' })
+    if (outcome.kind === 'timedOut') void load()
+    return options.isCurrent?.() === false ? { kind: 'superseded' } : outcome
   }
 
   async function pickAndReload(
@@ -591,6 +655,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         })
       }
     } catch (err) {
+      trackProjectActionRefusedFromError(err, 'deployments')
       dispatch({ type: 'switchFailed' })
       return errorMessage(err)
     }
@@ -603,6 +668,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     try {
       await workspaceApi.clearDeployment(workspaceId, { follow: 'workspace' })
     } catch (err) {
+      trackProjectActionRefusedFromError(err, 'deployments')
       dispatch({ type: 'switchFailed' })
       return errorMessage(err)
     }
@@ -627,6 +693,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     try {
       await workspaceApi.clearDeployment(id, { follow: 'workspace' })
     } catch (err) {
+      trackProjectActionRefusedFromError(err, 'deployments')
       dispatch({ type: 'switchFailed' })
       return errorMessage(err)
     }
@@ -667,6 +734,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
         })
       }
     } catch (err) {
+      trackProjectActionRefusedFromError(err, 'deployments')
       dispatch({ type: 'switchFailed' })
       return errorMessage(err)
     }
@@ -715,6 +783,25 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     switcherMounts
   }
 })
+
+async function waitForLinkCleanup(
+  cleanup: NonNullable<LinkPickOptions['beforeReload']>
+): Promise<boolean> {
+  const controller = new AbortController()
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    cleanup(controller.signal).then(
+      () => true,
+      () => false
+    ),
+    new Promise<false>((resolve) => {
+      timeout = setTimeout(() => {
+        resolve(false)
+        controller.abort()
+      }, DEPLOYMENT_LISTING_BACKSTOP_MS)
+    })
+  ]).finally(() => clearTimeout(timeout))
+}
 
 async function listingEvent(
   workspaceId: string,

@@ -1,6 +1,44 @@
-import type { Page, Route } from '@playwright/test'
+import type { BrowserContext, Page, Route } from '@playwright/test'
 
 type FeaturesRouteHandler = (route: Route) => Promise<void>
+
+async function mergeFeatures(
+  route: Route,
+  features: Record<string, unknown>
+): Promise<void> {
+  const response = await route.fetch()
+  await route.fulfill({
+    response,
+    json: { ...(await response.json()), ...features }
+  })
+}
+
+export async function mergeContextServerFeatures(
+  context: BrowserContext,
+  origin: string,
+  features: Record<string, unknown>
+): Promise<() => Promise<void>> {
+  const matches = (url: URL) =>
+    url.origin === origin && url.pathname === '/api/features'
+  const inFlight = new Set<Promise<void>>()
+  let draining = false
+  const handler = (route: Route) => {
+    if (draining) return route.fallback()
+    const operation = mergeFeatures(route, features)
+    inFlight.add(operation)
+    return operation.finally(() => {
+      inFlight.delete(operation)
+    })
+  }
+  await context.route(matches, handler)
+  return async () => {
+    draining = true
+    const results = await Promise.allSettled(inFlight)
+    await context.unroute(matches, handler)
+    const failure = results.find((result) => result.status === 'rejected')
+    if (failure) throw failure.reason
+  }
+}
 
 export class FeatureFlagHelper {
   private readonly featuresRouteHandlers: FeaturesRouteHandler[] = []
@@ -189,13 +227,7 @@ export class FeatureFlagHelper {
 
   /** Merge features into the real /api/features response. */
   async mergeServerFeatures(features: Record<string, unknown>): Promise<void> {
-    await this.routeFeatures(async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({
-        response,
-        json: { ...(await response.json()), ...features }
-      })
-    })
+    await this.routeFeatures((route) => mergeFeatures(route, features))
   }
 
   async clearMocks(): Promise<void> {

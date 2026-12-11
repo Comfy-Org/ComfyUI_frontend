@@ -19,6 +19,7 @@ import {
 } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
 import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   answersForWorkflow,
@@ -114,7 +115,8 @@ async function offerCustomDeployment(
   const stillNoticed =
     workflowStore.activeWorkflow === noticedWorkflow &&
     useExecutionErrorStore().isErrorOverlayOpen &&
-    !useAppMode().isAppMode.value
+    !useAppMode().isAppMode.value &&
+    !usePlatformFrameStore().isShown
   if (
     !stillNoticed ||
     !needsDeployment.value ||

@@ -67,6 +67,7 @@
       <DeploymentSwitcherList
         :switching-to
         :on-team-plan
+        :can-set-budgets
         @choose="choose"
         @follow="follow"
         @set-default="changeDefault"
@@ -129,8 +130,9 @@ import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/u
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
-const { onTeamPlan = false } = defineProps<{
+const { onTeamPlan = false, canSetBudgets = false } = defineProps<{
   onTeamPlan?: boolean
+  canSetBudgets?: boolean
 }>()
 
 const { t } = useI18n()

@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { i18n } from '@/i18n'
@@ -45,9 +45,12 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   }))
 }))
 
-vi.mock(import('@/composables/graph/useMoreOptionsMenu'), () => ({
-  isNodeOptionsOpen: mockIsNodeOptionsOpen
-}))
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'),
+  () => ({
+    isNodeOptionsOpen: mockIsNodeOptionsOpen
+  })
+)
 
 function createTextareaWidget(
   value: string = 'default text',

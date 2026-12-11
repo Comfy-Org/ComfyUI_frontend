@@ -29,7 +29,7 @@ import { computed, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
@@ -41,13 +41,14 @@ import { accountScope } from '@/platform/workflow/persistence/base/accountScope'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
@@ -678,11 +679,12 @@ describe('Composer', () => {
     expect(getMentionNodes).not.toHaveBeenCalled()
   })
 
-  it('opens the node and workflow reference picker from the @ control', async () => {
+  it('opens the node and workflow reference picker when typing @', async () => {
     mount({ getMentionNodes: () => [{ id: '7', title: 'KSampler' }] })
     const textbox = screen.getByRole('textbox')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.click(textbox)
+    await userEvent.keyboard('@')
 
     expect(textbox).toHaveTextContent('@')
     expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
@@ -702,34 +704,43 @@ describe('Composer', () => {
   })
 
   it.for([
-    { preceding: 'a word', text: 'edit this', draft: 'edit this @' },
-    { preceding: 'a space', text: 'edit this ', draft: 'edit this @' }
+    {
+      preceding: 'a word followed by a space',
+      text: 'edit this',
+      typed: ' @',
+      draft: 'edit this @'
+    },
+    {
+      preceding: 'a space',
+      text: 'edit this ',
+      typed: '@',
+      draft: 'edit this @'
+    }
   ])(
-    'inserts a Reference trigger after $preceding',
-    async ({ text, draft }) => {
+    'opens the Reference menu when typing @ after $preceding',
+    async ({ text, typed, draft }) => {
       mount({ getMentionNodes: () => [{ id: '7', title: 'KSampler' }] })
       await userEvent.click(screen.getByRole('textbox'))
       await userEvent.paste(text)
 
-      await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+      await userEvent.keyboard(typed)
 
       expect(useAgentComposerStore().draft).toBe(draft)
       expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
     }
   )
 
-  it('replaces selected text with a Reference trigger', async () => {
+  it('replaces selected text with a Reference trigger when typing @', async () => {
     mount()
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('edit this')
-    await userEvent.keyboard('{Control>}a{/Control}')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.keyboard('{Control>}a{/Control}@')
 
     expect(useAgentComposerStore().draft).toBe('@')
+    expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
   })
 
-  it('inserts a Reference trigger before an adjacent reference chip', async () => {
+  it('opens the Reference picker when typing @ before an adjacent reference chip', async () => {
     const store = useAgentComposerStore()
     store.replaceDraft({
       text: 'hello world',
@@ -749,12 +760,13 @@ describe('Composer', () => {
     document.getSelection()?.addRange(caret)
     document.dispatchEvent(new Event('selectionchange'))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.keyboard(' @')
 
     expect(store.draft).toBe('hello @ world')
     expect(store.workflowReferences).toEqual([
       { id: 'workflow', name: 'Reference', textOffset: 7 }
     ])
+    expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
   })
 
   it('retains the draft on Enter while a workflow selection is saving', async () => {
@@ -2605,11 +2617,12 @@ describe('Composer', () => {
   it('removes an inline node without focusing its canvas node', async () => {
     const store = useAgentComposerStore()
     store.setNodeScope('workflow-a')
-    store.setNodes([{ id: '5', title: 'KSampler' }])
+    const node = { id: '5', title: 'KSampler' }
+    store.setNodes([node])
     const { emitted } = mount({ selectionTags: store.nodes })
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.keyboard('{Control>}a{/Control}{Backspace}')
-    expect(emitted().removeTag).toEqual([['5']])
+    expect(emitted().removeTag).toEqual([[selectedNodeKey(node)]])
     expect(emitted().focusTag).toBeUndefined()
     expect(store.nodes).toEqual([])
   })

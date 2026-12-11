@@ -24,6 +24,20 @@ export class UserDataHelper {
       )
   }
 
+  /** Reads a per-user file from the server, or null when it does not exist. */
+  async readText(file: string): Promise<string | null> {
+    const res = await this.request.fetch(
+      `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}`,
+      { headers: { 'Comfy-User': this.userId } }
+    )
+    if (res.status() === 404) return null
+    if (!res.ok())
+      throw new Error(
+        `Failed to read userdata file "${file}": HTTP ${res.status()}`
+      )
+    return res.text()
+  }
+
   async delete(file: string): Promise<void> {
     const res = await this.request.fetch(
       `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}`,

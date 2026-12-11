@@ -1,0 +1,365 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import {
+  markSharedGraphLoaded,
+  removeShareSnapshot,
+  showSharedGraph
+} from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import type { GraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
+import { sharedGraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
+import { useApp } from '@/scripts/appInstance'
+
+vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/sharedGraphView'), () => ({
+  sharedGraphView: vi.fn()
+}))
+
+const SHARE_ID = '702e6da4bccf'
+
+function savedCopy(): HTMLElement {
+  const host = document.createElement('div')
+  host.id = 'share-snapshot'
+  document.body.append(host)
+  return host
+}
+
+function fakeApp(hasPendingCamera: () => boolean = () => false) {
+  const canvasElement = document.createElement('canvas')
+  const graph = fromPartial<LGraph>({ nodes: [] })
+  const canvas = fromPartial<LGraphCanvas>({
+    canvas: canvasElement,
+    ds: { scale: 1, offset: [0, 0] },
+    setDirty: vi.fn()
+  })
+  vi.mocked(useApp).mockReturnValue(
+    fromPartial({ rootGraph: graph, canvas, hasPendingCamera })
+  )
+  return { canvas, canvasElement, graph }
+}
+
+beforeEach(() => {
+  delete window.__SHARE_SNAPSHOT__
+})
+
+describe('markSharedGraphLoaded', () => {
+  it("records that the share's own graph loaded", () => {
+    window.__SHARE_SNAPSHOT__ = { status: 'shown' }
+
+    markSharedGraphLoaded()
+
+    expect(window.__SHARE_SNAPSHOT__.graphLoaded).toBe(true)
+  })
+
+  it('leaves a page that never asked for a copy alone', () => {
+    markSharedGraphLoaded()
+
+    expect(window.__SHARE_SNAPSHOT__).toBeUndefined()
+  })
+})
+
+describe('removeShareSnapshot', () => {
+  it('removes the saved copy at once and stops a late one from showing', () => {
+    window.__SHARE_SNAPSHOT__ = { status: 'loading' }
+    const host = savedCopy()
+
+    removeShareSnapshot()
+
+    expect(host.isConnected).toBe(false)
+    expect(window.__SHARE_SNAPSHOT__.status).toBe('done')
+  })
+
+  it('fades the copy out and lets clicks through while it fades', async () => {
+    window.__SHARE_SNAPSHOT__ = { status: 'shown' }
+    const host = savedCopy()
+
+    removeShareSnapshot(150)
+
+    expect(document.getElementById('share-snapshot')).toBeNull()
+    expect(host.style.pointerEvents).toBe('none')
+    expect(host.style.opacity).toBe('0')
+    await vi.advanceTimersByTimeAsync(150)
+    expect(host.isConnected).toBe(false)
+  })
+
+  it('leaves a page that never asked for a copy alone', () => {
+    removeShareSnapshot()
+
+    expect(window.__SHARE_SNAPSHOT__).toBeUndefined()
+  })
+})
+
+describe('showSharedGraph', () => {
+  it("opens the graph at the copy's view when the window is the same size", async () => {
+    const { canvas } = fakeApp()
+    window.__SHARE_SNAPSHOT__ = {
+      status: 'shown',
+      view: { scale: 0.7, offset: [10, 20] },
+      viewport: [window.innerWidth, window.innerHeight]
+    }
+
+    await showSharedGraph(undefined)
+
+    expect(canvas.ds.scale).toBe(0.7)
+    expect(canvas.ds.offset).toEqual([10, 20])
+    expect(sharedGraphView).not.toHaveBeenCalled()
+  })
+
+  it('frames the graph itself when the copy was made for another window size', async () => {
+    const { canvas, canvasElement, graph } = fakeApp()
+    const saved: GraphView = { scale: 1, offset: [0, 0] }
+    window.__SHARE_SNAPSHOT__ = {
+      status: 'shown',
+      view: { scale: 0.7, offset: [10, 20] },
+      viewport: [390, 844]
+    }
+    vi.mocked(sharedGraphView).mockReturnValue({ scale: 0.9, offset: [5, 6] })
+
+    await showSharedGraph(saved)
+
+    expect(sharedGraphView).toHaveBeenCalledWith(graph, canvasElement, saved)
+    expect(canvas.ds.scale).toBe(0.9)
+    expect(canvas.ds.offset).toEqual([5, 6])
+    expect(canvas.setDirty).toHaveBeenCalledWith(true, true)
+  })
+
+  it('keeps the camera when there is nothing to frame', async () => {
+    const { canvas } = fakeApp()
+    vi.mocked(sharedGraphView).mockReturnValue(undefined)
+
+    await showSharedGraph(undefined)
+
+    expect(canvas.ds.scale).toBe(1)
+    expect(canvas.setDirty).not.toHaveBeenCalled()
+  })
+
+  it('keeps the copy up until the pictures on the page have loaded', async () => {
+    fakeApp()
+    window.__SHARE_SNAPSHOT__ = { status: 'shown' }
+    const host = savedCopy()
+    const busy = document.createElement('div')
+    busy.setAttribute('aria-busy', 'true')
+    document.body.append(busy)
+
+    const shown = showSharedGraph(undefined)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(document.getElementById('share-snapshot')).toBe(host)
+
+    busy.remove()
+    await shown
+    await vi.advanceTimersByTimeAsync(150)
+    expect(host.isConnected).toBe(false)
+    expect(window.__SHARE_SNAPSHOT__.status).toBe('done')
+  })
+
+  it('removes the copy even when the graph cannot be framed', async () => {
+    fakeApp(() => {
+      throw new Error('camera failed')
+    })
+    window.__SHARE_SNAPSHOT__ = { status: 'shown' }
+    const host = savedCopy()
+
+    await expect(showSharedGraph(undefined)).rejects.toThrow('camera failed')
+    await vi.advanceTimersByTimeAsync(150)
+
+    expect(host.isConnected).toBe(false)
+    expect(window.__SHARE_SNAPSHOT__.status).toBe('done')
+  })
+})
+
+describe('the saved copy loader in index.html', () => {
+  const loaderSource = Array.from(
+    new DOMParser()
+      .parseFromString(
+        readFileSync(join(process.cwd(), 'index.html'), 'utf8'),
+        'text/html'
+      )
+      .querySelectorAll('script:not([src])'),
+    (script) => script.textContent
+  ).find((text) => text.includes('__SHARE_SNAPSHOT__'))
+
+  function runLoader(search: string, path = '/') {
+    if (!loaderSource) throw new Error('index.html has no saved copy loader')
+    window.history.replaceState({}, '', `${path}${search}`)
+    onTestFinished(() =>
+      document.head
+        .querySelectorAll('style[data-share-snapshot-document]')
+        .forEach((style) => style.remove())
+    )
+    new Function(loaderSource)()
+  }
+
+  const copyHtml = [
+    '<style data-share-snapshot-document>@property --tw-x{syntax:"*";inherits:false}</style>',
+    '<div class="snap-html" data-share-snapshot="{&quot;view&quot;:{&quot;scale&quot;:0.55,&quot;offset&quot;:[1,2]},&quot;viewport&quot;:[1024,768]}">',
+    '<div class="snap-body"><div data-share-snapshot-scroll="0,40" style="overflow:auto;height:10px"><div style="height:100px"></div></div></div>',
+    '</div>'
+  ].join('')
+
+  function reply(status: number, body: string): Response {
+    return new Response(body, { status })
+  }
+
+  function serve(
+    admission: () => Promise<Response>,
+    copy: () => Promise<Response>
+  ) {
+    vi.mocked(fetch).mockImplementation((input) =>
+      String(input).includes('/snapshot/') ? copy() : admission()
+    )
+  }
+
+  const listed = () => Promise.resolve(reply(200, '{}'))
+
+  async function settled() {
+    for (let step = 0; step < 10; step++) await Promise.resolve()
+  }
+
+  it('shows the saved copy over the loading app once the server lists the share', async () => {
+    serve(listed, () => Promise.resolve(reply(200, copyHtml)))
+
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+
+    expect(fetch).toHaveBeenCalledWith(`/api/signed_out/shares/${SHARE_ID}`, {
+      credentials: 'omit',
+      priority: 'high',
+      signal: expect.any(AbortSignal)
+    })
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/signed_out/shares/${SHARE_ID}/snapshot/desktop`,
+      { credentials: 'omit', priority: 'high' }
+    )
+    expect(window.__SHARE_SNAPSHOT__).toMatchObject({
+      status: 'shown',
+      shareId: SHARE_ID,
+      view: { scale: 0.55, offset: [1, 2] },
+      viewport: [1024, 768]
+    })
+    expect(
+      document.head.querySelector('style[data-share-snapshot-document]')
+    ).not.toBeNull()
+    const root = document.getElementById('share-snapshot')?.shadowRoot
+    expect(root?.querySelector('.snap-body')).not.toBeNull()
+    expect(
+      root?.querySelector('[data-share-snapshot]')?.hasAttribute('inert')
+    ).toBe(true)
+  })
+
+  it('drops event handler attributes and javascript: links from the copy before showing it', async () => {
+    const unsafe = copyHtml.replace(
+      '<div class="snap-body">',
+      '<div class="snap-body"><img src="data:image/png;base64,AA" onerror="alert(1)"><a href=" javascript:alert(1)" onclick="alert(2)">x</a><a href="https://www.comfy.org/">ok</a>'
+    )
+    serve(listed, () => Promise.resolve(reply(200, unsafe)))
+
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+
+    const root = document.getElementById('share-snapshot')?.shadowRoot
+    expect(root?.querySelector('img')?.hasAttribute('onerror')).toBe(false)
+    const links = root?.querySelectorAll('a')
+    expect(links?.[0].getAttributeNames()).toEqual([])
+    expect(links?.[1].getAttribute('href')).toBe('https://www.comfy.org/')
+  })
+
+  it.for([
+    { case: 'without the preview marker', search: `?share=${SHARE_ID}` },
+    {
+      case: 'for a share id the server never makes',
+      search: '?share=../x&preview=1'
+    },
+    {
+      case: 'for an upper-case share id',
+      search: '?share=702E6DA4BCCF&preview=1'
+    },
+    { case: 'without a share', search: '?preview=1' },
+    {
+      case: 'on another page, such as sign-up',
+      search: `?share=${SHARE_ID}&preview=1`,
+      path: '/cloud/signup'
+    }
+  ])('asks for nothing $case', ({ search, path }) => {
+    runLoader(search, path)
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(window.__SHARE_SNAPSHOT__).toBeUndefined()
+  })
+
+  it.for([
+    { case: 'a missing copy', response: () => reply(404, '') },
+    {
+      case: 'the app page served in its place',
+      response: () =>
+        reply(
+          200,
+          '<!doctype html><html><body><div id="vue-app"></div></body></html>'
+        )
+    },
+    {
+      case: 'a failed request',
+      response: () => Promise.reject(new TypeError('offline'))
+    }
+  ])('shows nothing for $case', async ({ response }) => {
+    serve(listed, () => Promise.resolve(response()))
+
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+
+    expect(document.getElementById('share-snapshot')).toBeNull()
+    expect(window.__SHARE_SNAPSHOT__?.status).toBe('loading')
+  })
+
+  it.for([
+    { case: 'no longer lists', status: 404 },
+    { case: 'cannot answer for', status: 503 }
+  ])('shows nothing for a share the server $case', async ({ status }) => {
+    serve(
+      () => Promise.resolve(reply(status, '{}')),
+      () => Promise.resolve(reply(200, copyHtml))
+    )
+
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+
+    expect(document.getElementById('share-snapshot')).toBeNull()
+    expect(window.__SHARE_SNAPSHOT__?.status).toBe('loading')
+  })
+
+  it('does not show a copy that arrives after the app took over', async () => {
+    let answer: (response: Response) => void = () => {}
+    serve(
+      listed,
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve
+        })
+    )
+
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    removeShareSnapshot()
+    answer(reply(200, copyHtml))
+    await settled()
+
+    expect(document.getElementById('share-snapshot')).toBeNull()
+  })
+
+  it('takes the copy down after 15 seconds if the app never does', async () => {
+    serve(listed, () => Promise.resolve(reply(200, copyHtml)))
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+    expect(document.getElementById('share-snapshot')).not.toBeNull()
+
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(document.getElementById('share-snapshot')).not.toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(document.getElementById('share-snapshot')).toBeNull()
+    expect(window.__SHARE_SNAPSHOT__?.status).toBe('done')
+  })
+})

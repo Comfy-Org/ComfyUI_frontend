@@ -35,7 +35,7 @@ test.describe('Held job resume refused by a budget', { tag: '@ui' }, () => {
   })
 
   test.beforeEach(async ({ page, jobsRoutes }) => {
-    await new FeatureFlagHelper(page).seedServerFlags({
+    await new FeatureFlagHelper(page).mergeServerFeatures({
       workspace_budgets_hard_caps_enabled: true
     })
     await jobsRoutes.mockJobsScenario({ history: [], queue: [] })
@@ -76,6 +76,9 @@ test.describe('Held job resume refused by a budget', { tag: '@ui' }, () => {
     await row.getByRole('button', { name: 'Resume' }).click()
 
     const dialog = page.getByTestId('owner-budget-refusal-dialog')
+    await expect(
+      dialog.getByRole('heading', { name: 'This job is still on hold' })
+    ).toBeVisible()
     await expect(dialog).toContainText(
       'This workspace has used its budget: 5,000 of 5,000 credits this month.'
     )

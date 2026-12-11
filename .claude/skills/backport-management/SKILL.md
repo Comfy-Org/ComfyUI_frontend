@@ -12,7 +12,7 @@ Cherry-pick backport management for Comfy-Org/ComfyUI_frontend stable release br
 1. **Discover** — Collect candidates from Slack bot + git log gap, then **reconcile both lists** (`reference/discovery.md`)
 2. **Pre-filter by path** — Auto-skip PRs whose changed files are entirely under `browser_tests/`, `.github/`, `packages/design-system/`, `packages/{ingest,registry}-types/`, `.claude/`, `.agents/`, `docs/`. Don't read PR bodies for these — they don't ship to core ComfyUI users (`reference/analysis.md`)
 3. **Verify target file existence** — For each surviving candidate, run `git cat-file -e origin/$TARGET:$path` for primary changed files. If they don't exist on the target, auto-mark SKIP with reason `feature-not-on-branch`
-4. **Tiered triage** — Bucket into **Tier 1 (core editor must-haves)**, **Tier 2 (cloud-distribution only)**, **Tier 3 (skip)** before reviewing individually (`reference/analysis.md`)
+4. **Tiered triage** — Bucket into **Tier 1 (core editor must-haves)** and **Tier 2 (skip)** before reviewing individually (`reference/analysis.md`)
 5. **Analyze** — Categorize remaining MUST/SHOULD, check deps (`reference/analysis.md`)
 6. **Human Review** — Present candidates in batches for interactive approval, with tier context attached (see Interactive Approval Flow)
 7. **Plan** — Order by dependency (leaf fixes first), group into waves per branch
@@ -36,31 +36,27 @@ See `docs/release-process.md` for the release and backport automation.
 
 ## CI Safety Rules
 
-Branch protection on `core/**` and `cloud/**` requires an approval and the required checks, and cannot be bypassed. Never try `gh pr merge --admin`; `backport-auto-merge.yaml` merges automation and manual backport PRs once they qualify.
+Branch protection on `core/**` requires an approval and the required checks, and cannot be bypassed. Never try `gh pr merge --admin`; `backport-auto-merge.yaml` merges automation and manual backport PRs once they qualify.
 
 - **Monitoring:** poll `gh pr list --base TARGET_BRANCH --state open` and `gh pr checks $PR`. Do not intervene unless CI fails or the review stalls.
 - **CI failures:** analyze the failure, present it to the user with possible causes (test backported without implementation, missing dependency, flaky test), and let the user decide the next step.
 
 ## Branch Scope Rules
 
-**Critical: Match PRs to the correct target branches.**
+**Critical: Backports target `core/*` branches only.**
 
-| Branch prefix | Scope                          | Example                                           |
-| ------------- | ------------------------------ | ------------------------------------------------- |
-| `cloud/*`     | Cloud-hosted ComfyUI only      | Team workspaces, cloud queue, cloud-only login    |
-| `core/*`      | Local/self-hosted ComfyUI only | Core editor, local workflows, node system         |
-| Both          | Shared infrastructure          | App mode, Firebase auth (API nodes), payment URLs |
+`core/*` branches serve local/self-hosted ComfyUI. Comfy Cloud deploys continuously from `main` and has no release branches, so a fix reaches Cloud when it merges to `main` and never needs a backport.
 
-### What Goes Where
+### What Goes to Core
 
-**Both core + cloud:**
+**Backport to core when relevant:**
 
 - **App mode** PRs — app mode is NOT cloud-only
 - **Firebase auth** PRs — Firebase auth is on core for API nodes
 - **Payment redirect** PRs — payment infrastructure shared
 - **Bug fixes** touching shared components
 
-**Cloud-only (skip for core):**
+**Cloud-only (skip):**
 
 - Team workspaces
 - Cloud queue virtualization
@@ -112,7 +108,7 @@ Git hooks run `lint-staged`, `knip` and other repository tools, and fail in a fr
 
 ### Automation Success Varies by Branch
 
-Cloud branches diverge from main more than core branches, so automation creates far fewer clean backport PRs there. **Always plan for manual fallback** — don't assume automation will handle most PRs.
+Older core branches diverge from main more than recent ones, so automation creates far fewer clean backport PRs there. **Always plan for manual fallback** — don't assume automation will handle most PRs.
 
 ### Cherry-Picked Tests Can Reference Files Added By Earlier Unbackported PRs
 
@@ -200,7 +196,7 @@ A PR touches multiple paths? Keep it if **any** changed file is under `src/` (or
 
 ## Wave Verification
 
-After each wave merges to a target branch, check the branch's push CI before continuing (`gh run list --branch TARGET_BRANCH --event push`). `release-branch-ci-alert.yaml` also posts lint, format and typecheck failures on `core/**` and `cloud/**` to Slack.
+After each wave merges to a target branch, check the branch's push CI before continuing (`gh run list --branch TARGET_BRANCH --event push`). `release-branch-ci-alert.yaml` also posts lint, format and typecheck failures on `core/**` to Slack.
 
 If CI fails, stop and investigate before continuing. A broken branch after wave N means all subsequent waves will compound the problem.
 
@@ -236,7 +232,7 @@ Present PRs in batches of 5-10, grouped by theme (visual bugs, interaction bugs,
 ```
  #  | PR     | Title                                    | Target        | Rec  | Context
 ----+--------+------------------------------------------+---------------+------+--------
- 1  | #12345 | fix: broken thing                        | core+cloud/42 | Y    | Description here. Why it matters. Agent reasoning.
+ 1  | #12345 | fix: broken thing                        | core/41+42    | Y    | Description here. Why it matters. Agent reasoning.
  2  | #12346 | fix: another issue                       | core/42       | N    | Only affects removed feature. Not on target branch.
 ```
 
@@ -289,7 +285,7 @@ Resolve conflicts between the cherry-pick and the push (see Conflict Triage).
 
 ### Efficient Batch: Test-Then-Resolve Pattern
 
-When many PRs need manual cherry-pick (e.g., cloud branches), test all first:
+When many PRs need manual cherry-pick (e.g., older core branches), test all first:
 
 ```bash
 cd /tmp/backport-$BRANCH
@@ -349,7 +345,6 @@ Backport session complete -- YYYY-MM-DD
 
 Branches updated:
 - core/X.XX: N PRs + N fix PRs (N auto, N manual)
-- cloud/X.XX: N PRs + N fix PRs (N auto, N manual)
 - ...
 
 N total PRs created and merged (N backports + N fix PRs).

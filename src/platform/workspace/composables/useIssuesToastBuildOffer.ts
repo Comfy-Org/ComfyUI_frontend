@@ -9,6 +9,9 @@ import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploym
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
+import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
 
@@ -17,12 +20,12 @@ export type IssuesToastBuildOffer =
   | { kind: 'create'; basis: CustomDeploymentOfferBasis }
   | { kind: 'checking' }
 
-/** The Custom Build the issues toast offers for the open workflow's missing nodes, checking while the compatibility check has not settled what to offer, or null; open shows the workflow deployment dialog. */
+/** The Custom Build the issues toast offers for the open workflow's missing nodes, checking while the compatibility check has not settled what to offer, or null; open starts a Custom Build in the Platform frame when it offers Create and the frame is available, else shows the workflow deployment dialog. */
 export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()
   const missingNodesErrorStore = useMissingNodesErrorStore()
-  const { markFor, isChecking, failedCheckNodeTypes } =
+  const { markFor, isChecking, failedCheckNodeTypes, retryPending } =
     useDeploymentCompatibility()
 
   function offerFromCheck(
@@ -73,7 +76,22 @@ export function useIssuesToastBuildOffer() {
     )
   }
 
+  function createsSettled(): boolean {
+    const current = offer.value
+    return (
+      current?.kind === 'create' &&
+      !(current.basis === 'editor_missing_list' && retryPending.value)
+    )
+  }
+
   function open() {
+    if (
+      createsSettled() &&
+      usePlatformFrameStore().open(NEW_DEPLOYMENT_FOR_WORKFLOW, 'issues_toast')
+    ) {
+      useCustomDeploymentOfferStore().offerOnce()
+      return
+    }
     void openWorkflowNeedsDeploymentDialog('issues_toast')
   }
 

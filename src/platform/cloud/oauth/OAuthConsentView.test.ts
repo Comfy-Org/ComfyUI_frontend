@@ -5,8 +5,8 @@ import { createI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { useAuthActions } from '@/composables/auth/useAuthActions'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import OAuthConsentView from '@/platform/cloud/oauth/OAuthConsentView.vue'
@@ -17,8 +17,8 @@ import {
 import type { OAuthConsentChallenge } from '@/platform/cloud/oauth/oauthApi'
 
 vi.mock(import('@/platform/cloud/oauth/oauthApi'), { spy: true })
-vi.mock(import('@/composables/auth/useAuthActions'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 const mockSubmitOAuthConsentDecision = vi.mocked(submitOAuthConsentDecision)
 
