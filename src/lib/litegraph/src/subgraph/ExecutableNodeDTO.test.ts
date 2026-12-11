@@ -336,6 +336,40 @@ describe('Muted node output resolution', () => {
   })
 })
 
+describe('Input link whose origin node does not exist', () => {
+  function targetWithLinkFrom(originId: NodeId) {
+    const graph = new LGraph()
+    const target = new LGraphNode('Target')
+    target.addInput('model', 'MODEL')
+    graph.add(target)
+    const link = new LLink(toLinkId(7), 'MODEL', originId, 0, target.id, 0)
+    graph._addLink(link)
+    target.inputs[0].link = link.id
+    const nodesByExecutionId = new Map<string, ExecutableLGraphNode>()
+    const dto = new ExecutableNodeDTO(target, [], nodesByExecutionId, undefined)
+    nodesByExecutionId.set(dto.id, dto)
+    return dto
+  }
+
+  it('skips a link from a node id that is not in the graph', () => {
+    const dto = targetWithLinkFrom(toNodeId(22))
+
+    expect(dto.resolveInput(0)).toBeUndefined()
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Input link has no origin node'),
+      expect.objectContaining({ linkId: toLinkId(7), originId: toNodeId(22) })
+    )
+  })
+
+  it('skips a link whose origin id was minted from an object', () => {
+    const objectOrigin = { id: 3 } as unknown as number
+    const dto = targetWithLinkFrom(toNodeId(objectOrigin))
+
+    expect(() => dto.resolveInput(0)).not.toThrow()
+    expect(dto.resolveInput(0)).toBeUndefined()
+  })
+})
+
 describe('Subgraph output whose inner link has no origin node', () => {
   function subgraphNodeWithInnerLink(originId: NodeId) {
     const subgraph = createTestSubgraph({
