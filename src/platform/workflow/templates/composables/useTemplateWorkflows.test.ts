@@ -1787,6 +1787,25 @@ describe('useTemplateWorkflows', () => {
     expect(useToast().toasts).toEqual([])
   })
 
+  it('keeps the selected template loading when an outdated startup link resolves', async () => {
+    mockWorkflowTemplatesStore.isLoaded = true
+    const selectedJson = deferred<Response>()
+    vi.mocked(fetch).mockReturnValueOnce(selectedJson.promise)
+    const { loader: startup } = mountTemplateWorkflows()
+    const { loader: picker } = mountTemplateWorkflows()
+    const selected = picker.loadWorkflowTemplate('template2', 'default')
+
+    await expect(
+      startup.loadWorkflowTemplate('template1', 'default', {
+        isReady: () => false
+      })
+    ).resolves.toBe('not-started')
+
+    selectedJson.resolve(Response.json(loadableWorkflow))
+    await expect(selected).resolves.toBe('loaded')
+    expect(app.loadGraphData).toHaveBeenCalledOnce()
+  })
+
   it('does not open the workflow when the loader unmounts while fetching the template', async () => {
     mockWorkflowTemplatesStore.isLoaded = true
     const templateJson = deferred<Response>()

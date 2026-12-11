@@ -633,7 +633,7 @@ const restoringAbandonedTemplate =
 let startupTemplateNavigation: 'pending' | 'abandoned' | 'settled' =
   restoringAbandonedTemplate ? 'abandoned' : 'pending'
 let abandonedLaunch:
-  | { cleanup: Promise<void>; actionsStarted: boolean }
+  | { cleanup?: Promise<void>; actionsStarted: boolean }
   | undefined
 let startupLinksComplete = false
 let deploymentLookupRetry:
@@ -847,10 +847,10 @@ function matchesStartupTemplateRoute() {
 
 function clearAbandonedLaunch() {
   markWorkspaceRunEntryConsumed(window.history)
-  return (abandonedLaunch ??= {
-    cleanup: clearLinkedTemplateRetry(),
-    actionsStarted: false
-  }).cleanup
+  const launch = (abandonedLaunch ??= { actionsStarted: false })
+  return (launch.cleanup ??= clearLinkedTemplateRetry().finally(() => {
+    launch.cleanup = undefined
+  }))
 }
 
 async function runAbandonedLaunchActions() {
@@ -944,9 +944,11 @@ async function finishWorkspaceRunEntry(
   loadedTemplateId?: string
 ) {
   if (!ownsWorkspaceRunEntry() || !isOnStartupHistoryEntry()) return
+  const canConfirmDeployment =
+    deploymentConfirmed || !workspaceRunEntry.hasLinkedTemplateNavigation
   if (
     workspaceRunEntry.isPending &&
-    deploymentConfirmed &&
+    canConfirmDeployment &&
     readListedDeploymentId() === undefined
   )
     await useDeploymentPickStore().loadOnce()
@@ -957,7 +959,7 @@ async function finishWorkspaceRunEntry(
     workflowId: isStartupGraphCurrent(startup) ? startup.workflowId : undefined,
     activeWorkspaceId,
     deploymentConfirmed:
-      deploymentConfirmed &&
+      canConfirmDeployment &&
       startup.workspaceId === activeWorkspaceId &&
       isBootCatalogConfirmed(),
     graph: startup.graph,

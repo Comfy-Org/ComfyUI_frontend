@@ -485,6 +485,7 @@ export function useTemplateWorkflows() {
     sourceModule: string,
     activation?: TemplateActivationOptions
   ): Promise<TemplateLoadResult> {
+    if (activation?.isReady?.() === false) return 'not-started'
     const prepared = await prepareWorkflowTemplate(id, sourceModule)
     if (!prepared) return 'not-started'
     return openPreparedWorkflowTemplate(prepared, activation)

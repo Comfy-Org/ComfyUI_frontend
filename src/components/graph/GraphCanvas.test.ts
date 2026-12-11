@@ -108,7 +108,7 @@ const mocks = vi.hoisted(() => ({
   runUrlActionLoaders: vi.fn(),
   runEarlyUrlActionTargets: vi.fn(),
   hasRetryableDeploymentLink: vi.fn(),
-  clearLinkedTemplateRetry: vi.fn(),
+  clearLinkedTemplateRetry: vi.fn(async () => {}),
   isLinkedTemplateRouteCurrent: vi.fn(() => true),
   hasNewerWorkflowLink: vi.fn(),
   loadCustomThemePresets: vi.fn(async () => {}),
@@ -1044,8 +1044,11 @@ describe('deployment model options at startup', () => {
       expect(lookupToasts()).toEqual([])
     })
 
-    function arrangeLateWorkspaceRunEntry(listed: string | null) {
-      listingAnswersAt(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 2_000, listed)
+    function arrangeLateWorkspaceRunEntry(
+      listed: string | null,
+      startupWait = DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
+    ) {
+      listingAnswersAt(startupWait + 2_000, listed)
       const entry = createWorkspaceRunEntry()
       entry.capture(
         new URL(
@@ -1091,6 +1094,26 @@ describe('deployment model options at startup', () => {
         expect(entry.forRun('fallback', app.rootGraph)).toEqual(attribution)
       }
     )
+
+    it('attributes the fallback Run when a listing confirms Cloud after the deployment backstop', async () => {
+      vi.mocked(readDeploymentHint).mockReturnValue('deployment')
+      const entry = arrangeLateWorkspaceRunEntry(
+        null,
+        DEPLOYMENT_LISTING_BACKSTOP_MS
+      )
+      const onReady = vi.fn()
+      await mountGraphCanvas({}, undefined, { onReady })
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+
+      expect(onReady).toHaveBeenCalledOnce()
+      expect(entry.forRun('fallback', app.rootGraph)).toBeUndefined()
+
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      expect(entry.forRun('fallback', app.rootGraph)).toEqual({
+        workspace_target: 'workspace_web'
+      })
+    })
 
     it('skips late Workspace attribution after Back changes the entry', async () => {
       const entry = arrangeLateWorkspaceRunEntry(null)
@@ -1793,6 +1816,52 @@ describe('deployment model options at startup', () => {
     expect(window.history.state).toEqual(
       expect.objectContaining({ workspaceRunEntryConsumed: true })
     )
+  })
+
+  it('clears the abandoned template on Forward after Back interrupts cleanup', async () => {
+    arrangeDeferredTemplate()
+    timeOutDeploymentSelection()
+    const launchPath = '/?deployment=standard&template=linked&settings=About'
+    const router = await mountGraphCanvas({}, undefined, {
+      initialPath: launchPath
+    })
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    await router.replace('/')
+    mocks.runUrlActionLoaders.mockClear()
+
+    let startCleanup = () => {}
+    const cleanupStarted = new Promise<void>((resolve) => {
+      startCleanup = resolve
+    })
+    let resumeCleanup = () => {}
+    const cleanupPaused = new Promise<void>((resolve) => {
+      resumeCleanup = resolve
+    })
+    const stopGuard = router.beforeEach(async (route) => {
+      if (route.query.settings !== 'About' || route.query.template) return
+      startCleanup()
+      await cleanupPaused
+    })
+    mocks.clearLinkedTemplateRetry.mockImplementation(async () => {
+      await router.replace('/?settings=About')
+    })
+
+    await router.replace(launchPath)
+    await cleanupStarted
+    await router.replace('/')
+    resumeCleanup()
+    await vi.advanceTimersByTimeAsync(0)
+    stopGuard()
+    expect(router.currentRoute.value.fullPath).toBe('/')
+
+    await router.replace(launchPath)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+    expect(mocks.runUrlActionLoaders).toHaveBeenCalledExactlyOnceWith({
+      skipStartupTargets: true
+    })
   })
 
   it('cancels a template-only Workspace launch after Back leaves its entry', async () => {
