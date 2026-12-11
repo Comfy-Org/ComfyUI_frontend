@@ -2562,6 +2562,12 @@ export const zCccPagesPage = z.object({
   state: zCccPagesState
 })
 
+export const zCccPendingCounts = z.object({
+  mine: z.int().gte(0),
+  pages: z.int().gte(0),
+  state: zCccCatalogState
+})
+
 /**
  * A model or service provider row and its logo pin, for catalog staff.
  */
@@ -10362,6 +10368,11 @@ export const zStageCccChangesHeaders = z.object({
  * Atomic matching-set decisions and updated private staging state
  */
 export const zStageCccChangesResponse = zCccjson
+
+/**
+ * Pending page counts at the returned catalog state
+ */
+export const zGetCccPendingCountsResponse = zCccPendingCounts
 
 export const zListContentCatalogItemsHeaders = z.object({
   'X-Comfy-Catalog-Authority': z.string().optional()
