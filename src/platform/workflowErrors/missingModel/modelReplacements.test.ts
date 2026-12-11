@@ -227,6 +227,48 @@ describe('resolveModelOption resolution', () => {
         'flux1-dev-bf16.safetensors'
       ],
       expected: { status: 'missing' }
+    },
+    {
+      case: 'no quantization variant while the same file sits in a sibling folder',
+      mode: 'Alternative quantization',
+      missing: 'old/flux1-dev-fp8.safetensors',
+      options: ['new/flux1-dev-fp8.safetensors', 'flux1-dev-bf16.safetensors'],
+      expected: { status: 'missing' }
+    },
+    {
+      case: 'nothing when the folder differs only by letter case',
+      mode: 'Exact name',
+      missing: 'FLUX/flux1-dev.safetensors',
+      options: ['flux/flux1-dev.safetensors'],
+      expected: { status: 'missing' }
+    },
+    {
+      case: 'nothing when only a vowel sign tells the models apart',
+      mode: 'Alternative quantization',
+      missing: 'मॉडल-v1-fp8.safetensors',
+      options: ['मोडल-v1-bf16.safetensors'],
+      expected: { status: 'missing' }
+    },
+    {
+      case: 'nothing when only a decomposed accent tells the models apart',
+      mode: 'Alternative quantization',
+      missing: 'cafe\u0301-fp8.safetensors',
+      options: ['cafe-bf16.safetensors'],
+      expected: { status: 'missing' }
+    },
+    {
+      case: 'nothing when only separators differ and neither names a quantization',
+      mode: 'Alternative quantization',
+      missing: 'flux1-dev.safetensors',
+      options: ['flux1_dev.safetensors'],
+      expected: { status: 'missing' }
+    },
+    {
+      case: 'no quantization variant that differs by letter case',
+      mode: 'Alternative quantization',
+      missing: 'Flux1-Dev-fp8.safetensors',
+      options: ['flux1-dev-bf16.safetensors'],
+      expected: { status: 'missing' }
     }
   ] as const)('picks $case', ({ mode, missing, options, expected }) => {
     expect(resolveModelOption(missing, options, mode)).toMatchObject(expected)
