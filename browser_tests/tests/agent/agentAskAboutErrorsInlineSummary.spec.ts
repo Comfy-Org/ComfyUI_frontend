@@ -5,6 +5,7 @@ import {
   INLINE_DETAILS,
   PROMPT_VALIDATION_ERRORS,
   SUMMARY_LINE,
+  SYNTHETIC_SECRET,
   UPLOADED_REPORT,
   VALIDATION_DETAILS,
   VALIDATION_INLINE_DETAILS,
@@ -12,6 +13,8 @@ import {
   readPendingErrorReport
 } from '@e2e/fixtures/agentErrorReportFixture'
 import { sentTurn } from '@e2e/tests/agent/agentPanelMocks'
+
+import { REDACTED } from '@/platform/telemetry/redact'
 
 test.describe(
   'Ask agent about errors: inline summary beside the report',
@@ -91,6 +94,8 @@ test.describe(
         await expect(bubble).toContainText(SUMMARY_LINE)
         await expect(bubble).toContainText(VALIDATION_INLINE_DETAILS)
         await expect(bubble).not.toContainText(INLINE_DETAILS)
+        await expect(bubble).toContainText(REDACTED)
+        await expect(bubble).not.toContainText(SYNTHETIC_SECRET)
 
         await bubble.evaluate((element) =>
           element.scrollIntoView({ block: 'start', behavior: 'instant' })
@@ -109,6 +114,7 @@ test.describe(
       expect(turn.content).toMatch(SUMMARY_LINE)
       expect(turn.content).toMatch(VALIDATION_INLINE_DETAILS)
       expect(turn.content).not.toMatch(INLINE_DETAILS)
+      expect(turn.content).not.toContain(SYNTHETIC_SECRET)
     })
 
     test('removing the report restores the inline details', async ({
@@ -120,6 +126,7 @@ test.describe(
       postedMessages
     }, testInfo) => {
       const page = comfyPage.page
+      const typed = 'why does /home/synthetic/model.bin fail?'
 
       await test.step('fail the sampler and ask the agent', async () => {
         await failKSampler()
@@ -135,15 +142,17 @@ test.describe(
 
       await test.step('send the turn', async () => {
         await agentPanel.composer.click()
-        await page.keyboard.type('why did this fail?')
+        await page.keyboard.type(typed)
         await agentPanel.sendButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
       })
 
       await test.step('the chat shows the bounded inline details', async () => {
         const bubble = agentPanel.userMessageBubbles.last()
-        await expect(bubble).toContainText('why did this fail?')
+        await expect(bubble).toContainText(typed)
         await expect(bubble).toContainText(INLINE_DETAILS)
+        await expect(bubble).toContainText(REDACTED)
+        await expect(bubble).not.toContainText(SYNTHETIC_SECRET)
 
         await bubble.evaluate((element) =>
           element.scrollIntoView({ block: 'start', behavior: 'instant' })
@@ -159,8 +168,10 @@ test.describe(
 
       const turn = sentTurn(postedMessages)
       expect(turn.attachments ?? []).toEqual([])
+      expect(turn.content).toContain(typed)
       expect(turn.content).toMatch(INLINE_DETAILS)
       expect(turn.content).not.toMatch(SUMMARY_LINE)
+      expect(turn.content).not.toContain(SYNTHETIC_SECRET)
     })
   }
 )
