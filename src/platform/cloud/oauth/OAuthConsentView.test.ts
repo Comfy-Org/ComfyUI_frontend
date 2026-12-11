@@ -75,7 +75,6 @@ const i18n = createI18n({
           loginRequired: 'Sign in to continue.',
           signInAgain: 'Sign in again',
           signedInAs: 'Signed in as',
-          notYou: 'Not you?',
           switchAccount: 'Switch account'
         },
         scopes: {

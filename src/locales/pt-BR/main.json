@@ -4640,7 +4640,6 @@
       "loginRequired": "Inicie sessão para continuar.",
       "missingRequest": "Esta solicitação de autorização está ausente. Por favor, reinicie a partir do aplicativo cliente.",
       "noWorkspaces": "Nenhum workspace elegível está disponível para esta solicitação.",
-      "notYou": "Não é você?",
       "permissionsHeader": "Permissões",
       "redirectNotice": "Você será redirecionado para",
       "resourceFallback": "este aplicativo",

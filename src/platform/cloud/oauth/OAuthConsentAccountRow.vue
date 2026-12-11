@@ -17,20 +17,17 @@
         {{ account.email }}
       </span>
     </div>
-    <div v-if="canSwitch" class="flex shrink-0 flex-col items-end">
-      <span class="text-xs text-muted-foreground">
-        {{ t('oauth.consent.notYou') }}
-      </span>
-      <Button
-        variant="textonly"
-        size="sm"
-        :loading="switching"
-        :disabled="disabled"
-        @click="emit('switch')"
-      >
-        {{ t('oauth.consent.switchAccount') }}
-      </Button>
-    </div>
+    <Button
+      v-if="canSwitch"
+      variant="textonly"
+      size="sm"
+      class="shrink-0"
+      :loading="switching"
+      :disabled="disabled"
+      @click="emit('switch')"
+    >
+      {{ t('oauth.consent.switchAccount') }}
+    </Button>
   </section>
 </template>
 
