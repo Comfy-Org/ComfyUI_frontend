@@ -21,16 +21,11 @@
         "
         @click="onLogoMenuClick"
       >
-        <div class="grid place-items-center-safe gap-0.5">
-          <i
-            class="col-span-full row-span-full icon-[lucide--chevron-down] size-3 translate-x-4 text-muted-foreground"
-          />
-          <ComfyLogo
-            alt="ComfyUI Logo"
-            class="comfyui-logo col-span-full row-span-full size-4.5"
-            mode="fill"
-          />
-        </div>
+        <ComfyLogo
+          alt="ComfyUI Logo"
+          class="comfyui-logo size-4.5"
+          mode="fill"
+        />
       </Button>
     </template>
   </Menu>
