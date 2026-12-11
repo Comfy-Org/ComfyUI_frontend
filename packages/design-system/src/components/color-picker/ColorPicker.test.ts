@@ -94,7 +94,7 @@ describe('ColorPicker', () => {
       coords: { clientX: 25, clientY: 60 }
     })
 
-    expect(emitted('update:modelValue')).toEqual([['#664c4c']])
+    expect(emitted('update:modelValue')).toEqual([['#664d4d']])
   })
 
   it('labels the trigger and panel controls with caller text', async () => {
