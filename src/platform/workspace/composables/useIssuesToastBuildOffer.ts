@@ -1,6 +1,8 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { CustomDeploymentOfferBasis } from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
@@ -25,20 +27,24 @@ export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()
   const missingNodesErrorStore = useMissingNodesErrorStore()
+  const workflowStore = useWorkflowStore()
   const { markFor, isChecking, failedCheckNodeTypes, retryPending } =
     useDeploymentCompatibility()
 
   function offerFromCheck(
     deployments: readonly WorkspaceDeployment[]
   ): IssuesToastBuildOffer | null {
+    const rootGraphId = workflowStore.activeWorkflow?.graph?.id
+    const missingNodeTypes =
+      rootGraphId === undefined
+        ? []
+        : (missingNodesErrorStore.missingNodesErrorFor(
+            toRootGraphId(rootGraphId)
+          )?.nodeTypes ?? [])
     const workflowOffer = workflowDeploymentOffer(
       deployments,
       markFor,
-      openWorkflowForCheck(
-        nodesNeedingDeployment(
-          missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
-        )
-      ),
+      openWorkflowForCheck(nodesNeedingDeployment(missingNodeTypes)),
       { failedCheckNodeTypes: failedCheckNodeTypes.value }
     )
     if (workflowOffer.kind === 'switch') {

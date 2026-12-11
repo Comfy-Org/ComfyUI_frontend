@@ -40,7 +40,6 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
-import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -54,6 +53,7 @@ import {
   isMissingCandidateActive
 } from '@/utils/graphTraversalUtil'
 import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const hookedNodes = new WeakSet<LGraphNode>()
 
@@ -65,11 +65,9 @@ type OriginalCallbacks = {
 const originalCallbacks = new WeakMap<LGraphNode, OriginalCallbacks>()
 
 function getRemovedNodeExecutionId(graph: LGraph, nodeId: NodeId): string {
-  const rootGraph = useApp().rootGraphOrUndefined
-  if (!rootGraph) return String(nodeId)
-
   return (
-    getExecutionIdForNodeInGraph(rootGraph, graph, nodeId) ?? String(nodeId)
+    getExecutionIdForNodeInGraph(graph.rootGraph, graph, nodeId) ??
+    String(nodeId)
   )
 }
 
@@ -86,19 +84,22 @@ function installNodeHooks(node: LGraphNode): void {
     node.onConnectionsChange,
     function (type, slotIndex: number | undefined, isConnected) {
       if (type !== NodeSlotType.INPUT || slotIndex === undefined) return
-      const rootGraph = useApp().rootGraphOrUndefined
+      const rootGraph = node.graph?.rootGraph
       if (!rootGraph) return
       const slotName = node.inputs.at(slotIndex)?.name
       if (!slotName) return
       const execId = getExecutionIdByNode(rootGraph, node)
       if (!execId) return
       if (isConnected) {
-        useExecutionErrorStore().clearSimpleNodeErrors(execId, slotName)
+        useExecutionErrorStore().clearSimpleNodeErrors(
+          rootGraph,
+          execId,
+          slotName
+        )
       }
       queueMicrotask(() => {
-        const rootGraph = useApp().rootGraphOrUndefined
-        if (!rootGraph || isGraphLoading(rootGraph)) return
-        dropOutOfScopeMissingMedia()
+        if (isGraphLoading(rootGraph)) return
+        dropOutOfScopeMissingMedia(rootGraph)
         if (!isConnected) scanSingleNodeMedia(node)
       })
     }
@@ -107,7 +108,7 @@ function installNodeHooks(node: LGraphNode): void {
   node.onWidgetChanged = useChainCallback(
     node.onWidgetChanged,
     function (name, newValue, _oldValue, widget) {
-      const rootGraph = useApp().rootGraphOrUndefined
+      const rootGraph = node.graph?.rootGraph
       if (!rootGraph) return
       const hostExecId = getExecutionIdByNode(rootGraph, node)
       if (!hostExecId) return
@@ -116,6 +117,7 @@ function installNodeHooks(node: LGraphNode): void {
       const source = resolvePromotedWidgetSource(rootGraph, node, widget)
       if (source?.sourceExecutionId) {
         useExecutionErrorStore().clearWidgetRelatedErrors(
+          rootGraph,
           source.sourceExecutionId,
           source.sourceWidgetName,
           source.sourceWidgetName,
@@ -125,6 +127,7 @@ function installNodeHooks(node: LGraphNode): void {
       }
 
       useExecutionErrorStore().clearWidgetRelatedErrors(
+        rootGraph,
         hostExecId,
         name,
         widget.name,
@@ -182,7 +185,7 @@ function scanNodeErrorTargets(
   node: LGraphNode,
   scanNode: (node: LGraphNode) => void
 ): void {
-  if (!useApp().rootGraphOrUndefined) return
+  if (!node.graph) return
 
   if (node.isSubgraphNode()) {
     scanNode(node)
@@ -196,9 +199,10 @@ function scanNodeErrorTargets(
   scanNode(node)
 }
 
-function getActiveExecutionId(node: LGraphNode): string | null {
-  const rootGraph = useApp().rootGraphOrUndefined
-  if (!rootGraph) return null
+function getActiveExecutionId(
+  rootGraph: LGraph,
+  node: LGraphNode
+): string | null {
   const execId = getExecutionIdByNode(rootGraph, node)
   if (!execId || !isExecutionPathActive(rootGraph, execId)) return null
   return execId
@@ -220,10 +224,11 @@ function scanSingleNodeModelsAndTypes(
   pendingVerifications?: Promise<void>[],
   signal?: AbortSignal
 ): void {
-  const rootGraph = useApp().rootGraphOrUndefined
+  const rootGraph = node.graph?.rootGraph
   if (!rootGraph) return
-  const execId = getActiveExecutionId(node)
+  const execId = getActiveExecutionId(rootGraph, node)
   if (!execId) return
+  const rootGraphId = toRootGraphId(rootGraph.id)
 
   const modelCandidates = scanNodeModelCandidates(
     rootGraph,
@@ -234,14 +239,15 @@ function scanSingleNodeModelsAndTypes(
   )
   const confirmedModels = modelCandidates.filter((c) => c.isMissing === true)
   if (confirmedModels.length) {
-    useMissingModelStore().addMissingModels(confirmedModels)
+    useMissingModelStore().addMissingModels(rootGraphId, confirmedModels)
   }
-  // Cloud scans return isMissing: undefined for asset-browser-supported
-  // widgets until async verification resolves. Without this, realtime
-  // add/un-bypass paths would silently drop those candidates.
   const pendingModels = modelCandidates.filter((c) => c.isMissing === undefined)
   if (pendingModels.length) {
-    const verification = verifyAndAddPendingModels(pendingModels, signal)
+    const verification = verifyAndAddPendingModels(
+      rootGraph,
+      pendingModels,
+      signal
+    )
     if (pendingVerifications) pendingVerifications.push(verification)
     else void verification
   }
@@ -254,8 +260,8 @@ function scanSingleNodeModelsAndTypes(
     const nodeReplacementStore = useNodeReplacementStore()
     const replacement = nodeReplacementStore.getReplacementFor(originalType)
     const store = useMissingNodesErrorStore()
-    const existing = store.missingNodesError?.nodeTypes ?? []
-    store.surfaceMissingNodes([
+    const existing = store.missingNodesErrorFor(rootGraphId)?.nodeTypes ?? []
+    store.surfaceMissingNodes(rootGraphId, [
       ...existing,
       {
         type: originalType,
@@ -273,37 +279,36 @@ function scanSingleNodeMedia(
   pendingVerifications?: Promise<void>[],
   signal?: AbortSignal
 ): void {
-  const rootGraph = useApp().rootGraphOrUndefined
+  const rootGraph = node.graph?.rootGraph
   if (!rootGraph) return
-  if (!getActiveExecutionId(node)) return
+  if (!getActiveExecutionId(rootGraph, node)) return
 
   const mediaCandidates = scanNodeMediaCandidates(rootGraph, node)
   const confirmedMedia = mediaCandidates.filter((c) => c.isMissing === true)
   if (confirmedMedia.length) {
-    useMissingMediaStore().addMissingMedia(confirmedMedia)
+    useMissingMediaStore().addMissingMedia(
+      toRootGraphId(rootGraph.id),
+      confirmedMedia
+    )
   }
-  // Cloud media scans return pending for asset verification. OSS scans only
-  // return pending for generated output media.
   const pendingMedia = mediaCandidates.filter((c) => c.isMissing === undefined)
   if (pendingMedia.length) {
-    const verification = verifyAndAddPendingMedia(pendingMedia, signal)
+    const verification = verifyAndAddPendingMedia(
+      rootGraph,
+      pendingMedia,
+      signal
+    )
     if (pendingVerifications) pendingVerifications.push(verification)
     else void verification
   }
 }
 
-/**
- * True when the candidate's node still exists in the current root graph
- * and is active. Filters out late verification results for nodes that
- * have been bypassed, deleted, or belong to a workflow that is no
- * longer current — any of which would reintroduce stale errors.
- */
 function isModelCandidateStillMissingAndActive(
+  rootGraph: LGraph,
   candidate: MissingModelCandidate
 ): boolean {
-  const rootGraph = useApp().rootGraphOrUndefined
   if (!isMissingCandidateActive(rootGraph, candidate)) return false
-  if (!rootGraph || candidate.nodeId == null) return true
+  if (candidate.nodeId == null) return true
 
   const node = getNodeByExecutionId(rootGraph, String(candidate.nodeId))
   const widget = node?.widgets?.find(
@@ -331,61 +336,52 @@ function hasSameNodeOwner(
 }
 
 async function verifyAndAddPendingModels(
+  rootGraphAtScan: LGraph,
   pending: MissingModelCandidate[],
   signal?: AbortSignal
 ): Promise<void> {
-  const rootGraphAtScan = useApp().rootGraphOrUndefined
+  const rootGraphIdAtScan = toRootGraphId(rootGraphAtScan.id)
   const ownersAtScan = new Map(
     pending.map((candidate) => [
       candidate,
-      candidate.nodeId == null || rootGraphAtScan === undefined
+      candidate.nodeId == null
         ? null
         : getNodeByExecutionId(rootGraphAtScan, String(candidate.nodeId))
     ])
   )
   try {
     await verifyAssetSupportedCandidates(pending, signal)
-    if (
-      signal?.aborted ||
-      !rootGraphAtScan ||
-      useApp().rootGraphOrUndefined !== rootGraphAtScan
-    )
-      return
+    if (signal?.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
     const verified = pending.filter(
       (candidate) =>
         hasSameNodeOwner(
           rootGraphAtScan,
           candidate,
           ownersAtScan.get(candidate)
-        ) && isModelCandidateStillMissingAndActive(candidate)
+        ) && isModelCandidateStillMissingAndActive(rootGraphAtScan, candidate)
     )
-    if (verified.length) useMissingModelStore().addMissingModels(verified)
+    if (verified.length)
+      useMissingModelStore().addMissingModels(rootGraphIdAtScan, verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] model verification failed:', error)
   }
 }
 
 async function verifyAndAddPendingMedia(
+  rootGraphAtScan: LGraph,
   pending: MissingMediaCandidate[],
   signal?: AbortSignal
 ): Promise<void> {
-  const rootGraphAtScan = useApp().rootGraphOrUndefined
+  const rootGraphIdAtScan = toRootGraphId(rootGraphAtScan.id)
   const ownersAtScan = new Map(
     pending.map((candidate) => [
       candidate,
-      rootGraphAtScan
-        ? getNodeByExecutionId(rootGraphAtScan, String(candidate.nodeId))
-        : null
+      getNodeByExecutionId(rootGraphAtScan, String(candidate.nodeId))
     ])
   )
   try {
     await verifyMediaCandidates(pending, { signal })
-    if (
-      signal?.aborted ||
-      !rootGraphAtScan ||
-      useApp().rootGraphOrUndefined !== rootGraphAtScan
-    )
-      return
+    if (signal?.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
     const verified = pending.filter(
       (candidate) =>
         hasSameNodeOwner(
@@ -394,7 +390,8 @@ async function verifyAndAddPendingMedia(
           ownersAtScan.get(candidate)
         ) && isMissingMediaCandidateActive(rootGraphAtScan, candidate)
     )
-    if (verified.length) useMissingMediaStore().addMissingMedia(verified)
+    if (verified.length)
+      useMissingMediaStore().addMissingMedia(rootGraphIdAtScan, verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] media verification failed:', error)
   }
@@ -405,8 +402,7 @@ function scanAddedNode(
   node: LGraphNode,
   scanNode: (node: LGraphNode) => void
 ): void {
-  if (useApp().rootGraphOrUndefined !== rootGraph || isGraphLoading(rootGraph))
-    return
+  if (node.graph?.rootGraph !== rootGraph || isGraphLoading(rootGraph)) return
   if (isNodeInactive(node.mode)) return
   scanNodeErrorTargets(node, scanNode)
 }
@@ -420,15 +416,13 @@ async function runAddedNodeScan(
 
   try {
     await Promise.resolve()
-    if (signalAborted(signal) || useApp().rootGraphOrUndefined !== rootGraph)
-      return
+    if (signalAborted(signal)) return
     scanAddedNode(rootGraph, node, (target) =>
       scanSingleNodeModelsAndTypes(target, pendingVerifications, signal)
     )
 
     await Promise.resolve()
-    if (signalAborted(signal) || useApp().rootGraphOrUndefined !== rootGraph)
-      return
+    if (signalAborted(signal)) return
     scanAddedNode(rootGraph, node, (target) =>
       scanSingleNodeMedia(target, pendingVerifications, signal)
     )
@@ -450,7 +444,7 @@ function scheduleAddedNodeScan(
   node: LGraphNode,
   pendingScans: Map<LGraphNode, Set<PendingScanControl>>
 ): void {
-  const rootGraph = useApp().rootGraphOrUndefined
+  const rootGraph = node.graph?.rootGraph
   if (!rootGraph || isGraphLoading(rootGraph)) return
   if (isNodeInactive(node.mode)) return
 
@@ -494,16 +488,13 @@ function handleNodeModeChange(
   oldMode: number,
   newMode: number
 ): void {
-  const rootGraph = useApp().rootGraphOrUndefined
-  if (!rootGraph) return
+  const rootGraph = localGraph.rootGraph
 
   const wasInactive = isNodeInactive(oldMode)
   const isNowInactive = isNodeInactive(newMode)
 
   if (wasInactive === isNowInactive) return
 
-  // Find the node by local ID in the graph that fired the event,
-  // then compute its execution ID relative to the root graph.
   const node = localGraph.getNodeById(nodeId)
   if (!node) return
 
@@ -511,21 +502,19 @@ function handleNodeModeChange(
   if (!execId) return
 
   if (isNowInactive) {
-    removeNodeErrors(node, execId)
-    dropOutOfScopeMissingMedia()
+    removeNodeErrors(rootGraph, node, execId)
+    dropOutOfScopeMissingMedia(rootGraph)
   } else {
     scanAndAddNodeErrors(node)
-    scanAncestorSubgraphHosts(execId)
+    scanAncestorSubgraphHosts(rootGraph, execId)
     const executionErrorStore = useExecutionErrorStore()
-    if (executionErrorStore.hasMissingError) {
-      executionErrorStore.showErrorOverlay()
+    if (executionErrorStore.diagnosticsFor(rootGraph).hasMissingError) {
+      executionErrorStore.showErrorOverlay(toRootGraphId(rootGraph.id))
     }
   }
 }
 
-function scanAncestorSubgraphHosts(execId: string): void {
-  const rootGraph = useApp().rootGraphOrUndefined
-  if (!rootGraph) return
+function scanAncestorSubgraphHosts(rootGraph: LGraph, execId: string): void {
   for (const ancestorId of getParentExecutionIds(execId)) {
     if (!isExecutionPathActive(rootGraph, ancestorId)) continue
     const ancestor = getNodeByExecutionId(rootGraph, ancestorId)
@@ -533,42 +522,42 @@ function scanAncestorSubgraphHosts(execId: string): void {
   }
 }
 
-/** Remove all missing asset errors for a node and, if it's a subgraph
- *  container, for all interior nodes (prefix match on execution ID). */
-function removeNodeErrors(node: LGraphNode, execId: string): void {
+function removeNodeErrors(
+  rootGraph: LGraph,
+  node: LGraphNode,
+  execId: string
+): void {
+  const rootGraphId = toRootGraphId(rootGraph.id)
   const modelStore = useMissingModelStore()
   const mediaStore = useMissingMediaStore()
   const nodesStore = useMissingNodesErrorStore()
 
-  modelStore.removeMissingModelsByNodeId(execId)
-  modelStore.removeMissingModelsBySourceScope(execId)
-  mediaStore.removeMissingMediaByNodeId(execId)
-  nodesStore.removeMissingNodesByNodeId(execId)
+  modelStore.removeMissingModelsByNodeId(rootGraphId, execId)
+  modelStore.removeMissingModelsBySourceScope(rootGraphId, execId)
+  mediaStore.removeMissingMediaByNodeId(rootGraphId, execId)
+  nodesStore.removeMissingNodesByNodeId(rootGraphId, execId)
   useDeprecatedNodesStore().removeByNodeId(execId)
 
-  // For subgraph containers, also remove errors from interior nodes.
-  // The trailing colon in the prefix is load-bearing: it prevents sibling
-  // IDs sharing a numeric prefix (e.g. "705" vs "70") from being matched.
   if (node.isSubgraphNode()) {
     const prefix = `${execId}:`
-    modelStore.removeMissingModelsByPrefix(prefix)
-    mediaStore.removeMissingMediaByPrefix(prefix)
-    nodesStore.removeMissingNodesByPrefix(prefix)
+    modelStore.removeMissingModelsByPrefix(rootGraphId, prefix)
+    mediaStore.removeMissingMediaByPrefix(rootGraphId, prefix)
+    nodesStore.removeMissingNodesByPrefix(rootGraphId, prefix)
   }
 }
 
-function dropOutOfScopeMissingMedia(): void {
-  const rootGraph = useApp().rootGraphOrUndefined
-  if (!rootGraph || isGraphLoading(rootGraph)) return
+function dropOutOfScopeMissingMedia(rootGraph: LGraph): void {
+  if (isGraphLoading(rootGraph)) return
 
+  const rootGraphId = toRootGraphId(rootGraph.id)
   const mediaStore = useMissingMediaStore()
-  const candidates = mediaStore.missingMediaCandidates
+  const candidates = mediaStore.missingMediaCandidatesFor(rootGraphId)
   if (!candidates) return
   const inScope = candidates.filter((candidate) =>
     isMissingMediaCandidateScopeActive(rootGraph, candidate)
   )
   if (inScope.length === candidates.length) return
-  mediaStore.setMissingMedia(inScope)
+  mediaStore.setMissingMedia(rootGraphId, inScope)
 }
 
 export function installErrorClearingHooks(graph: LGraph): () => void {
@@ -576,30 +565,30 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
   let disposed = false
   let pendingOutOfScopeDrop = false
 
-  /**
-   * Coalesces `dropOutOfScopeMissingMedia` across a burst of removals, which
-   * would otherwise re-walk every candidate's topology once per removed node.
-   */
   const scheduleDropOutOfScopeMissingMedia = (): void => {
     if (pendingOutOfScopeDrop) return
     pendingOutOfScopeDrop = true
     queueMicrotask(() => {
       pendingOutOfScopeDrop = false
       if (disposed) return
-      dropOutOfScopeMissingMedia()
+      dropOutOfScopeMissingMedia(graph.rootGraph)
     })
   }
 
   const promotionErrors = createPromotionErrorReconciler({
-    dropOutOfScope: dropOutOfScopeMissingMedia,
+    dropOutOfScope: () => dropOutOfScopeMissingMedia(graph.rootGraph),
     rescanHost: (subgraphNode) =>
       scanNodeErrorTargets(subgraphNode, scanSingleNodeMedia),
     removeHostWidgetCandidate: (subgraphNode, widgetName) => {
-      const rootGraph = useApp().rootGraphOrUndefined
+      const rootGraph = subgraphNode.graph?.rootGraph
       if (!rootGraph) return
       const executionId = getExecutionIdByNode(rootGraph, subgraphNode)
       if (!executionId) return
-      useMissingMediaStore().removeMissingMediaByWidget(executionId, widgetName)
+      useMissingMediaStore().removeMissingMediaByWidget(
+        toRootGraphId(rootGraph.id),
+        executionId,
+        widgetName
+      )
     }
   })
 
@@ -616,18 +605,11 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
     scheduleAddedNodeScan(node, pendingScans)
   }
 
-  // `node:before-removed` covers both single removals and graph.clear();
-  // `node:removed` fires only from LGraph.remove.
   const onNodeRemoved = ({ detail: { node } }: NodeBeforeRemovedEvent) => {
     if (disposed) return
     for (const scan of pendingScans.get(node) ?? []) scan.cancel()
-    // Derive the execution ID from the graph the hook is installed on plus
-    // node.id. For subgraph interior nodes this yields the full
-    // "parentId:...:nodeId" path that matches how missing asset errors are
-    // keyed; without this, removal falls back to the local ID and misses
-    // subgraph entries.
     const execId = getRemovedNodeExecutionId(graph, node.id)
-    removeNodeErrors(node, execId)
+    removeNodeErrors(graph.rootGraph, node, execId)
     scheduleDropOutOfScopeMissingMedia()
     restoreNodeHooksRecursive(node)
     promotionErrors.detachNode(node)

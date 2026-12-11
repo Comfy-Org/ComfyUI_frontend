@@ -132,12 +132,13 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
       const store = root.__vue_app__.config.globalProperties.$pinia._s.get(
         'executionError'
       ) as {
-        lastPromptError: { type: string } | null
-        isErrorOverlayOpen: boolean
+        promptErrorFor: (rootGraphId: string) => { type: string } | null
+        isErrorOverlayOpenFor: (rootGraphId: string) => boolean
       }
+      const rootGraphId = window.app!.rootGraph.id
       return {
-        type: store.lastPromptError?.type,
-        overlayOpen: store.isErrorOverlayOpen
+        type: store.promptErrorFor(rootGraphId)?.type,
+        overlayOpen: store.isErrorOverlayOpenFor(rootGraphId)
       }
     })
     expect(refusalState).toEqual({

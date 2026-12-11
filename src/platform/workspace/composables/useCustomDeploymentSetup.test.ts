@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, markRaw, ref } from 'vue'
+
+import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
@@ -14,6 +17,8 @@ import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platfo
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
 vi.mock(
@@ -22,6 +27,8 @@ vi.mock(
 vi.mock(import('@/platform/workspace/openCustomDeploymentDialog'))
 
 type Offer = ReturnType<typeof useMissingNodeDeploymentOffer>['offer']['value']
+
+const ROOT = toRootGraphId('2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e')
 
 const offer = ref<Offer>(null)
 const needsDeployment = ref(true)
@@ -176,7 +183,12 @@ describe('useCustomDeploymentSetup', () => {
   ])(
     'a custom deployment covers every missing node with $missing: $covers',
     ({ nodeTypes, covers }) => {
-      useMissingNodesErrorStore().setMissingNodeTypes(nodeTypes)
+      const graph = new LGraph()
+      graph.id = ROOT
+      useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
+        graph: markRaw(graph)
+      })
+      useMissingNodesErrorStore().setMissingNodeTypes(ROOT, nodeTypes)
 
       expect(useCustomDeploymentSetup().coversEveryMissingNode.value).toBe(
         covers

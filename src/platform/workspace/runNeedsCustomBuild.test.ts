@@ -4,9 +4,12 @@ import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, markRaw, ref } from 'vue'
+
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import {
@@ -14,11 +17,14 @@ import {
   openWorkflowNeedsDeploymentDialog
 } from '@/platform/workspace/openCustomDeploymentDialog'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
 vi.mock(import('@/platform/workspace/openCustomDeploymentDialog'))
 
+const ROOT = toRootGraphId('9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d')
 const MISSING_NODE_ID = '7'
 const needsDeployment = ref(true)
 
@@ -37,7 +43,12 @@ beforeEach(() => {
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
     computed(() => needsDeployment.value)
   )
-  useMissingNodesErrorStore().setMissingNodeTypes([
+  const graph = new LGraph()
+  graph.id = ROOT
+  useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
+    graph: markRaw(graph)
+  })
+  useMissingNodesErrorStore().setMissingNodeTypes(ROOT, [
     {
       type: 'rgthree.Seed',
       nodeId: MISSING_NODE_ID,

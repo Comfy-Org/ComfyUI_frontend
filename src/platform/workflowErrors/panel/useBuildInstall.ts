@@ -1,3 +1,4 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
@@ -15,13 +16,18 @@ export function useBuildInstall(
   const platformFrames = usePlatformFrameStore()
   const workflows = useWorkflowStore()
   const missingNodes = useMissingNodesErrorStore()
+  const workflowStore = useWorkflowStore()
 
-  const workflowLacksNodes = computed(
-    () =>
+  const workflowLacksNodes = computed(() => {
+    const viewedRootGraph = workflowStore.activeWorkflow?.graph
+    return (
       toValue(missingPackGroups).length > 0 ||
-      missingNodes.missingNodesError !== null ||
+      (!!viewedRootGraph &&
+        missingNodes.missingNodesErrorFor(toRootGraphId(viewedRootGraph.id)) !==
+          null) ||
       !!workflows.activeWorkflow?.pendingWarnings?.missingNodeTypes?.length
-  )
+    )
+  })
   const lacksOnlyModels = computed(
     () => !workflowLacksNodes.value && toValue(missingModelGroups).length > 0
   )

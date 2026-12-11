@@ -142,6 +142,8 @@ import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -184,6 +186,7 @@ import {
   runMissingModelPipeline
 } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type {
   MissingModelCandidate,
   MissingModelPipelineResult
@@ -529,7 +532,10 @@ export class ComfyApp implements IComfyApp {
    * @deprecated Use app.extensionManager.lastNodeErrors instead
    */
   get lastNodeErrors(): Record<string, NodeError> | null {
-    return useExecutionErrorStore().lastNodeErrors
+    const rootGraph = this.rootGraphOrUndefined
+    return rootGraph
+      ? useExecutionErrorStore().nodeErrorsFor(toRootGraphId(rootGraph.id))
+      : null
   }
 
   /**
@@ -537,7 +543,10 @@ export class ComfyApp implements IComfyApp {
    * @deprecated Use app.extensionManager.lastExecutionError instead
    */
   get lastExecutionError(): ExecutionErrorWsMessage | null {
-    return useExecutionErrorStore().lastExecutionError
+    const rootGraph = this.rootGraphOrUndefined
+    return rootGraph
+      ? useExecutionErrorStore().executionErrorFor(toRootGraphId(rootGraph.id))
+      : null
   }
 
   /**
@@ -1008,7 +1017,10 @@ export class ComfyApp implements IComfyApp {
     registerDomWidgets(graph)
     this.canvas.setGraph(graph)
     this.scheduleCameraRestore(graph)
-    if (previous && !isOwnedByWorkflow(previous)) previous.clear()
+    if (previous && !isOwnedByWorkflow(previous)) {
+      releaseRootGraph(toRootGraphId(previous.id))
+      previous.clear()
+    }
   }
 
   /** Whether `graph` still waits for the camera restore of its last load to run on a visible canvas. */
@@ -1838,15 +1850,15 @@ export class ComfyApp implements IComfyApp {
         const loadedGraphData = graphData
         const scanAssets = async () => {
           const errorStore = useExecutionErrorStore()
-          const resourceScanKey = errorStore.captureRunErrorKey()
+          const scannedRootGraphId = toRootGraphId(graph.id)
           let models: MissingModelCandidate[] | undefined
           let media: MissingMediaCandidate[] | undefined
           const reconcile = () => {
             if (!models && !media) return
-            errorStore.retireResolvedMissingResourceErrors(
-              { models, media },
-              resourceScanKey
-            )
+            errorStore.retireResolvedMissingResourceErrors(scannedRootGraphId, {
+              models,
+              media
+            })
           }
           await runMissingModelPipeline({
             graph,
@@ -1895,7 +1907,9 @@ export class ComfyApp implements IComfyApp {
           workflowNavigationId
         )
         endGraphLoad(graph)
-        useExecutionErrorStore().retireResolvedMissingNodePromptError()
+        useExecutionErrorStore().retireResolvedMissingNodePromptError(
+          toRootGraphId(graph.id)
+        )
       }
     } finally {
       if (graph !== this.rootGraph) {
@@ -1913,6 +1927,7 @@ export class ComfyApp implements IComfyApp {
     options: { silent?: boolean; reloadDefs?: boolean } = {}
   ): Promise<MissingModelPipelineResult> {
     return refreshMissingModelPipeline({
+      resolveGraph: () => this.rootGraph,
       reloadNodeDefs:
         options.reloadDefs === false
           ? undefined
@@ -2166,7 +2181,10 @@ export class ComfyApp implements IComfyApp {
                 useWorkflowService().beforeLoadNewGraph(false)
               replaceCanvas()
             } finally {
-              useMissingNodesErrorStore().setMissingNodeTypes([])
+              useMissingNodesErrorStore().setMissingNodeTypes(
+                toRootGraphId(graph.id),
+                []
+              )
             }
             releaseCaptureSuppression = beginChangeCaptureSuppression()
             graph = this.rootGraphForLoad(null, true)
@@ -2755,16 +2773,18 @@ export class ComfyApp implements IComfyApp {
   clean() {
     const nodeOutputStore = useNodeOutputStore()
     nodeOutputStore.resetAllOutputsAndPreviews()
-    const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.setActiveGraph(null)
-    useMissingNodesErrorStore().setMissingNodeTypes([])
+    const rootGraphId = toRootGraphId(this.rootGraph.id)
+    useMissingNodesErrorStore().setMissingNodeTypes(rootGraphId, [])
 
     if (!this.canvas.subgraph) {
+      if (!isOwnedByWorkflow(this.rootGraph)) {
+        useExecutionErrorStore().clearRunErrors(rootGraphId)
+        useMissingModelStore().clearMissingModels(rootGraphId)
+        useMissingMediaStore().clearMissingMedia(rootGraphId)
+      }
       this.rootGraph.clear()
       ensureNonZeroUuid(this.rootGraph)
     }
-
-    executionErrorStore.setActiveGraph(this.rootGraph.id)
   }
 
   clientPosToCanvasPos(pos: Vector2): Vector2 {

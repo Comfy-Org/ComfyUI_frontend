@@ -11,6 +11,7 @@ import { useExternalLink } from '@/composables/useExternalLink'
 import { resolveRunErrorMessage } from '@/platform/workflowErrors/errorCatalog/errorMessageResolver'
 import { buildSupportUrl } from '@/platform/support/config'
 import { useAppModeStore } from '@/stores/appModeStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 defineEmits<{ navigateControls: [] }>()
@@ -19,6 +20,7 @@ const { t } = useI18n()
 const appModeStore = useAppModeStore()
 const { setMode } = useAppMode()
 const executionErrorStore = useExecutionErrorStore()
+const canvasStore = useCanvasStore()
 const { buildDocsUrl, staticUrls } = useExternalLink()
 const { allErrorGroups } = useErrorGroups('')
 const { copyToClipboard } = useCopyToClipboard()
@@ -35,14 +37,21 @@ const inputNodeIds = computed(() => {
   return ids
 })
 
+const surfacedNodeErrors = computed(() => {
+  const root = canvasStore.currentGraph?.rootGraph
+  return root
+    ? executionErrorStore.diagnosticsFor(root).surfacedNodeErrors
+    : null
+})
+
 const accessibleNodeErrors = computed(() =>
-  Object.keys(executionErrorStore.surfacedNodeErrors ?? {}).filter((k) =>
+  Object.keys(surfacedNodeErrors.value ?? {}).filter((k) =>
     inputNodeIds.value.has(k)
   )
 )
 const accessibleErrors = computed(() =>
   accessibleNodeErrors.value.flatMap((k) => {
-    const nodeError = executionErrorStore.surfacedNodeErrors?.[k]
+    const nodeError = surfacedNodeErrors.value?.[k]
     if (!nodeError) return []
 
     return nodeError.errors.flatMap((error) => {

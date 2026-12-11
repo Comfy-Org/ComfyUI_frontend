@@ -33,6 +33,7 @@ import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -450,19 +451,26 @@ describe('widget visibility', () => {
 })
 
 describe('widget error state', () => {
-  beforeEach(() => {})
+  let rootGraph: LGraph
+  let rootId: RootGraphId
+
+  beforeEach(() => {
+    rootGraph = new LGraph()
+    rootGraph.id = GRAPH_ID
+    rootId = toRootGraphId(rootGraph.id)
+  })
 
   function processWidgetNamed(name: string) {
     const id = widgetId(GRAPH_ID, toNodeId(1), name)
     registerWidgetState(id, { type: 'combo' })
-    return processWidgets({ widgetIds: [id] })[0]
+    return processWidgets({ widgetIds: [id], rootGraph })[0]
   }
 
   it.for([
     {
       kind: 'model',
       setMissing: () =>
-        useMissingModelStore().setMissingModels([
+        useMissingModelStore().setMissingModels(rootId, [
           {
             nodeId: 1,
             nodeType: 'TestNode',
@@ -472,12 +480,12 @@ describe('widget error state', () => {
             isMissing: true
           }
         ]),
-      clear: () => useMissingModelStore().clearMissingModels()
+      clear: () => useMissingModelStore().clearMissingModels(rootId)
     },
     {
       kind: 'media',
       setMissing: () =>
-        useMissingMediaStore().setMissingMedia([
+        useMissingMediaStore().setMissingMedia(rootId, [
           {
             nodeId: createNodeExecutionId([1]),
             nodeType: 'TestNode',
@@ -487,7 +495,7 @@ describe('widget error state', () => {
             isMissing: true
           }
         ]),
-      clear: () => useMissingMediaStore().clearMissingMedia()
+      clear: () => useMissingMediaStore().clearMissingMedia(rootId)
     }
   ])(
     'updates $kind errors without rebuilding widget arrays or notifying unrelated readers',
@@ -496,11 +504,17 @@ describe('widget error state', () => {
       const secondId = widgetId(GRAPH_ID, toNodeId(2), 'file')
       registerWidgetState(firstId)
       registerWidgetState(secondId)
-      processWidgets({ widgetIds: [firstId] })
-      processWidgets({ widgetIds: [secondId], nodeId: toNodeId(2) })
-      const first = computed(() => processWidgets({ widgetIds: [firstId] }))
+      processWidgets({ widgetIds: [firstId], rootGraph })
+      processWidgets({ widgetIds: [secondId], nodeId: toNodeId(2), rootGraph })
+      const first = computed(() =>
+        processWidgets({ widgetIds: [firstId], rootGraph })
+      )
       const second = computed(() =>
-        processWidgets({ widgetIds: [secondId], nodeId: toNodeId(2) })
+        processWidgets({
+          widgetIds: [secondId],
+          nodeId: toNodeId(2),
+          rootGraph
+        })
       )
       const initialFirst = first.value
       const initialSecond = second.value
@@ -538,7 +552,7 @@ describe('widget error state', () => {
   })
 
   it('reports an error when the node has a matching input error', () => {
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(rootId, {
       [createNodeExecutionId([toNodeId(1)])]: {
         errors: [
           {
@@ -621,8 +635,8 @@ describe('promoted subgraph widgets', () => {
     }
   }
 
-  function recordInteriorError() {
-    useExecutionErrorStore().recordNodeErrors({
+  function recordInteriorError(graph: LGraph) {
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
       [SOURCE_EXECUTION_ID]: {
         errors: [
           {
@@ -684,7 +698,7 @@ describe('promoted subgraph widgets', () => {
 
   it('surfaces raw interior errors on the host widget', () => {
     const { graph, hostNode } = setupComplexPromotionFixture()
-    recordInteriorError()
+    recordInteriorError(graph)
 
     expect(processHostWidget(graph, hostNode).hasError).toBe(true)
   })
@@ -779,7 +793,7 @@ describe('promoted subgraph widgets', () => {
 
   it('clears errors on both the interior source and the host', () => {
     const { graph, hostNode } = setupComplexPromotionFixture()
-    recordInteriorError()
+    recordInteriorError(graph)
     const clearSpy = vi.spyOn(
       useExecutionErrorStore(),
       'clearWidgetRelatedErrors'
@@ -787,11 +801,18 @@ describe('promoted subgraph widgets', () => {
 
     processHostWidget(graph, hostNode).updateHandler('fixed')
 
-    expect(clearSpy.mock.calls.map((call) => call[0])).toStrictEqual([
-      SOURCE_EXECUTION_ID,
-      HOST_EXECUTION_ID
+    expect(
+      clearSpy.mock.calls.map(([rootGraph, executionId]) => [
+        rootGraph,
+        executionId
+      ])
+    ).toStrictEqual([
+      [graph, SOURCE_EXECUTION_ID],
+      [graph, HOST_EXECUTION_ID]
     ])
-    expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+    expect(
+      useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id))
+    ).toBeNull()
   })
 })
 
@@ -1195,8 +1216,14 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     expect(useWidgetValueStore().getWidget(id)?.value).toBe(99)
   })
 
-  function seedSeedError() {
-    useExecutionErrorStore().recordNodeErrors({
+  function createBareRootGraph() {
+    const graph = new LGraph()
+    graph.id = GRAPH_ID
+    return graph
+  }
+
+  function seedSeedError(graph: LGraph) {
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
       [createNodeExecutionId([NODE_ID])]: {
         errors: [
           {
@@ -1215,27 +1242,45 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
   it('clears execution errors on update', () => {
     const id = widgetId(GRAPH_ID, NODE_ID, 'seed')
     registerWidgetState(id, { type: 'combo', value: 'bad-value' })
-    seedSeedError()
+    const rootGraph = createBareRootGraph()
+    seedSeedError(rootGraph)
 
-    const [processed] = processWidgets({ widgetIds: [id], nodeId: NODE_ID })
+    const [processed] = processWidgets({
+      widgetIds: [id],
+      nodeId: NODE_ID,
+      rootGraph
+    })
     expect(processed.hasError).toBe(true)
 
     processed.updateHandler('fixed-value')
 
-    const [afterUpdate] = processWidgets({ widgetIds: [id], nodeId: NODE_ID })
+    const [afterUpdate] = processWidgets({
+      widgetIds: [id],
+      nodeId: NODE_ID,
+      rootGraph
+    })
     expect(afterUpdate.hasError).toBe(false)
   })
 
   it('clears execution errors from the update handler without a live widget', () => {
     const id = widgetId(GRAPH_ID, NODE_ID, 'seed')
     registerWidgetState(id, { type: 'combo', value: 'bad-value' })
-    seedSeedError()
+    const rootGraph = createBareRootGraph()
+    seedSeedError(rootGraph)
 
-    const [processed] = processWidgets({ widgetIds: [id], nodeId: NODE_ID })
+    const [processed] = processWidgets({
+      widgetIds: [id],
+      nodeId: NODE_ID,
+      rootGraph
+    })
     processed.updateHandler('fixed-value')
 
     expect(useWidgetValueStore().getWidget(id)?.value).toBe('fixed-value')
-    const [afterUpdate] = processWidgets({ widgetIds: [id], nodeId: NODE_ID })
+    const [afterUpdate] = processWidgets({
+      widgetIds: [id],
+      nodeId: NODE_ID,
+      rootGraph
+    })
     expect(afterUpdate.hasError).toBe(false)
   })
 })

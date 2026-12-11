@@ -1,5 +1,7 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { computed } from 'vue'
 
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
@@ -26,8 +28,15 @@ export function useCustomDeploymentSetup() {
       (pickStore.deployments.length === 0 || offer.value?.kind === 'none')
   )
   const missingNodesErrorStore = useMissingNodesErrorStore()
+  const workflowStore = useWorkflowStore()
   const coversEveryMissingNode = computed(() => {
-    const nodeTypes = missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
+    const rootGraphId = workflowStore.activeWorkflow?.graph?.id
+    const nodeTypes =
+      rootGraphId === undefined
+        ? []
+        : (missingNodesErrorStore.missingNodesErrorFor(
+            toRootGraphId(rootGraphId)
+          )?.nodeTypes ?? [])
     return (
       nodeTypes.length > 0 &&
       nodesNeedingDeployment(nodeTypes).filter(hasPackId).length ===

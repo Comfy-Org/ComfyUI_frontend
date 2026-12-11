@@ -9,6 +9,7 @@ import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const mockGetNodeByExecutionId = vi.fn()
 const mockResolveNodeDisplayName = vi.fn()
@@ -205,7 +206,8 @@ describe('useMissingModelInteractions', () => {
 
   describe('confirmLibrarySelect', () => {
     it('updates widget values on referencing nodes and removes missing model', () => {
-      const mockGraph = {}
+      const rootGraphId = toRootGraphId('6a2d9f4c-3e1b-4c8a-b5f7-8d0e2a4c6b1e')
+      const mockGraph = { id: rootGraphId }
       ;(app as { rootGraphOrUndefined: unknown }).rootGraphOrUndefined =
         mockGraph
 
@@ -225,7 +227,7 @@ describe('useMissingModelInteractions', () => {
       const store = useMissingModelStore()
       store.selectedLibraryModel['key1'] = 'new_model.safetensors'
       store.importTaskIds['key1'] = 'task-123'
-      store.setMissingModels([
+      store.setMissingModels(rootGraphId, [
         makeCandidate({ name: 'old_model.safetensors', nodeId: '10' }),
         makeCandidate({ name: 'old_model.safetensors', nodeId: '20' })
       ])
@@ -246,6 +248,7 @@ describe('useMissingModelInteractions', () => {
       expect(widget1.value).toBe('new_model.safetensors')
       expect(widget2.value).toBe('new_model.safetensors')
       expect(removeSpy).toHaveBeenCalledWith(
+        rootGraphId,
         'old_model.safetensors',
         new Set(['10', '20'])
       )

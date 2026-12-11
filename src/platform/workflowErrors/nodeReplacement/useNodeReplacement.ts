@@ -34,7 +34,7 @@ import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import {
@@ -485,6 +485,7 @@ function replaceWithMapping(
 }
 
 function removeReplacedServerTypes(
+  rootGraph: LGraph,
   selected: MissingNodeType[],
   replaced: string[]
 ): void {
@@ -498,7 +499,10 @@ function removeReplacedServerTypes(
     )
   )
   if (!types.length) return
-  useMissingNodesErrorStore().removeMissingNodesByType(types)
+  useMissingNodesErrorStore().removeMissingNodesByType(
+    toRootGraphId(rootGraph.id),
+    types
+  )
   useDeprecatedNodesStore().removeByType(types)
 }
 
@@ -542,10 +546,15 @@ function replaceMissingNode(
   const replacement = useNodeReplacementStore().getMissingNodeReplacement(
     node.last_serialization
   )
+  const rootGraph = node.graph?.rootGraph
+  if (!rootGraph) return false
   if (!replacement?.editorOnly || !replacePlaceholder(node, replacement))
     return false
 
-  useMissingNodesErrorStore().removeMissingNodesByNodeId(String(match.nodeId))
+  useMissingNodesErrorStore().removeMissingNodesByNodeId(
+    toRootGraphId(rootGraph.id),
+    String(match.nodeId)
+  )
   return true
 }
 
@@ -685,8 +694,9 @@ export function useNodeReplacement() {
    * replaced types from pending warnings and rendered state.
    */
   function replaceGroup(group: ReplacementGroup): void {
+    const rootGraph = useApp().rootGraph
     const replaced = replaceNodesInPlace(group.nodeTypes)
-    removeReplacedServerTypes(group.nodeTypes, replaced)
+    removeReplacedServerTypes(rootGraph, group.nodeTypes, replaced)
   }
 
   /**
@@ -695,8 +705,9 @@ export function useNodeReplacement() {
    */
   function replaceAllGroups(groups: ReplacementGroup[]): void {
     const allNodeTypes = groups.flatMap((g) => g.nodeTypes)
+    const rootGraph = useApp().rootGraph
     const replaced = replaceNodesInPlace(allNodeTypes)
-    removeReplacedServerTypes(allNodeTypes, replaced)
+    removeReplacedServerTypes(rootGraph, allNodeTypes, replaced)
   }
 
   return {

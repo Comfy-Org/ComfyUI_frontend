@@ -4,6 +4,7 @@ import { render } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { defineComponent, nextTick, shallowRef } from 'vue'
 import type { PropType } from 'vue'
@@ -17,6 +18,7 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import type { VueNodeBodyContext } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import {
+  createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
@@ -483,10 +485,13 @@ describe('NodeSlots.vue', () => {
       createMockNodeInputSlot({ name: 'model', type: 'MODEL' }),
       createMockNodeInputSlot({ name: 'steps', type: 'INT' })
     ]
+    const graph = new LGraph()
+    useCanvasStore().currentGraph = graph
     const nodeData = makeNodeData({ inputs })
     const { container } = renderSlots(nodeData)
     seedRequiredInputMissingNodeError(
       useExecutionErrorStore(),
+      toRootGraphId(graph.id),
       createNodeExecutionId([nodeData.id]),
       'model'
     )
@@ -520,6 +525,7 @@ describe('NodeSlots.vue', () => {
     const { container } = renderSlots(nodeData, defaultSlotStubs, pinia)
     seedRequiredInputMissingNodeError(
       useExecutionErrorStore(),
+      toRootGraphId(graph.id),
       createNodeExecutionId([toNodeId(65), toNodeId(70)]),
       'model'
     )
@@ -530,14 +536,15 @@ describe('NodeSlots.vue', () => {
   })
 
   it('maps nested subgraph execution ids to input slot errors', async () => {
-    const innerSubgraph = createTestSubgraph()
+    const rootGraph = createTestRootGraph()
+    const innerSubgraph = createTestSubgraph({ rootGraph })
     const innerNode = new LGraphNode('InnerNode')
     innerNode.id = toNodeId(63)
     innerNode.addInput('image', 'IMAGE')
     innerNode.addInput('mask', 'MASK')
     innerSubgraph.add(innerNode)
 
-    const outerSubgraph = createTestSubgraph()
+    const outerSubgraph = createTestSubgraph({ rootGraph })
     const innerSubgraphNode = createTestSubgraphNode(innerSubgraph, {
       id: toNodeId(70),
       parentGraph: outerSubgraph
@@ -560,6 +567,7 @@ describe('NodeSlots.vue', () => {
     const { container } = renderSlots(nodeData, defaultSlotStubs, pinia)
     seedRequiredInputMissingNodeError(
       useExecutionErrorStore(),
+      toRootGraphId(graph.id),
       createNodeExecutionId([toNodeId(65), toNodeId(70), toNodeId(63)]),
       'mask'
     )

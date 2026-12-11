@@ -26,6 +26,8 @@ import {
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { t } from '@/i18n'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createTestSubgraph,
@@ -149,8 +151,16 @@ function createWorkflowGraphData(): ComfyWorkflowJSON {
   }
 }
 
+const GRAPH_ID = '6f4e2d1c-8b7a-4c9d-a1e2-3f4a5b6c7d8e'
+const ROOT = toRootGraphId(GRAPH_ID)
+
+function openOwningWorkflow(workflow: ComfyWorkflow) {
+  Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
+}
+
 function createGraph(graphData = createWorkflowGraphData()): LGraph {
   return {
+    id: GRAPH_ID,
     serialize: vi.fn(() => graphData)
   } as unknown as LGraph
 }
@@ -174,7 +184,6 @@ describe('missingModelPipeline', () => {
   beforeEach(() => {
     mockHandles.distribution.isCloud = false
     mockHandles.state.enrichedCandidates = []
-    useMissingModelStore().missingModelCandidates = null
     useWorkflowStore().activeWorkflow = null
     vi.mocked(
       useMissingModelStore().createVerificationAbortController
@@ -298,7 +307,7 @@ describe('missingModelPipeline', () => {
       })
 
       const refreshPromise = refreshMissingModelPipeline({
-        graph,
+        resolveGraph: () => graph,
         reloadNodeDefs,
         missingModelStore: useMissingModelStore()
       })
@@ -312,14 +321,14 @@ describe('missingModelPipeline', () => {
 
     it('scans the current graph when node definition reload is omitted', async () => {
       await refreshMissingModelPipeline({
-        graph: createGraph(),
+        resolveGraph: () => createGraph(),
         missingModelStore: useMissingModelStore()
       })
 
       expect(mockHandles.scanAllModelCandidates).toHaveBeenCalled()
     })
 
-    it('reuses active workflow model metadata when refreshing the current graph', async () => {
+    it('reuses the owning workflow model metadata when refreshing its graph', async () => {
       const activeModels: ModelFile[] = [
         {
           name: 'embedded.safetensors',
@@ -327,11 +336,14 @@ describe('missingModelPipeline', () => {
           directory: 'checkpoints'
         }
       ]
-      useWorkflowStore().activeWorkflow = fromPartial({
-        activeState: { models: activeModels },
-        pendingWarnings: null
-      })
-      useMissingModelStore().missingModelCandidates = [
+      openOwningWorkflow(
+        fromPartial({
+          graph: { id: GRAPH_ID },
+          activeState: { models: activeModels },
+          pendingWarnings: null
+        })
+      )
+      useMissingModelStore().setMissingModels(ROOT, [
         {
           nodeId: '1',
           nodeType: 'CheckpointLoaderSimple',
@@ -342,10 +354,10 @@ describe('missingModelPipeline', () => {
           isMissing: true,
           isAssetSupported: true
         }
-      ]
+      ])
 
       await refreshMissingModelPipeline({
-        graph: createGraph(),
+        resolveGraph: () => createGraph(),
         reloadNodeDefs: vi.fn(),
         missingModelStore: useMissingModelStore(),
         silent: false
@@ -357,11 +369,11 @@ describe('missingModelPipeline', () => {
       )
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([], { silent: false })
+      ).toHaveBeenCalledWith(ROOT, [], { silent: false })
     })
 
     it('falls back to current missing model metadata when workflow state has no models', async () => {
-      useMissingModelStore().missingModelCandidates = [
+      useMissingModelStore().setMissingModels(ROOT, [
         {
           nodeId: '1',
           nodeType: 'CheckpointLoaderSimple',
@@ -383,10 +395,10 @@ describe('missingModelPipeline', () => {
           isMissing: true,
           isAssetSupported: true
         }
-      ]
+      ])
 
       await refreshMissingModelPipeline({
-        graph: createGraph(),
+        resolveGraph: () => createGraph(),
         reloadNodeDefs: vi.fn(),
         missingModelStore: useMissingModelStore()
       })
@@ -407,14 +419,14 @@ describe('missingModelPipeline', () => {
       )
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([], { silent: true })
+      ).toHaveBeenCalledWith(ROOT, [], { silent: true })
     })
 
     it('does not add model metadata when no active workflow or current candidate metadata exists', async () => {
       const graphData = createWorkflowGraphData()
 
       await refreshMissingModelPipeline({
-        graph: createGraph(graphData),
+        resolveGraph: () => createGraph(graphData),
         reloadNodeDefs: vi.fn(),
         missingModelStore: useMissingModelStore()
       })
@@ -430,7 +442,7 @@ describe('missingModelPipeline', () => {
 
       await expect(
         refreshMissingModelPipeline({
-          graph: createGraph(),
+          resolveGraph: () => createGraph(),
           reloadNodeDefs: vi.fn().mockRejectedValue(error),
           missingModelStore: useMissingModelStore()
         })
@@ -486,7 +498,7 @@ describe('missingModelPipeline', () => {
           expect(onVerified).toHaveBeenCalledWith([])
           expect(
             useExecutionErrorStore().surfaceMissingModels
-          ).toHaveBeenCalledWith([], { silent: false })
+          ).toHaveBeenCalledWith(ROOT, [], { silent: false })
         })
       }
     )
@@ -586,7 +598,11 @@ describe('missingModelPipeline', () => {
           expect(onVerified).toHaveBeenCalledWith(retained ? [candidate] : [])
           expect(
             useExecutionErrorStore().surfaceMissingModels
-          ).toHaveBeenCalledWith(retained ? [candidate] : [], { silent: false })
+          ).toHaveBeenCalledWith(
+            toRootGraphId(subgraph.rootGraph.id),
+            retained ? [candidate] : [],
+            { silent: false }
+          )
         })
       }
     )
@@ -639,7 +655,7 @@ describe('missingModelPipeline', () => {
       ).toHaveBeenCalledTimes(1)
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([remoteCandidate], { silent: false })
+      ).toHaveBeenCalledWith(ROOT, [remoteCandidate], { silent: false })
 
       finishMetadata()
       await vi.waitFor(() => {
@@ -685,7 +701,7 @@ describe('missingModelPipeline', () => {
       expect(surfacedBeforeFolderPaths).toBe(0)
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenLastCalledWith([confirmedCandidate], { silent: false })
+      ).toHaveBeenLastCalledWith(ROOT, [confirmedCandidate], { silent: false })
     })
 
     it('settles surfaced when the verification is aborted before the folder paths arrive', async () => {
@@ -751,7 +767,7 @@ describe('missingModelPipeline', () => {
 
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenLastCalledWith([], { silent: false })
+      ).toHaveBeenLastCalledWith(ROOT, [], { silent: false })
     })
 
     it('drops a candidate that became inactive while folder paths were loading', async () => {
@@ -782,7 +798,7 @@ describe('missingModelPipeline', () => {
 
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenLastCalledWith([], { silent: false })
+      ).toHaveBeenLastCalledWith(ROOT, [], { silent: false })
     })
 
     it('clears warnings without fetching folder paths when a deferred remote combo verifies present', async () => {
@@ -813,7 +829,7 @@ describe('missingModelPipeline', () => {
       expect(api.getFolderPaths).not.toHaveBeenCalled()
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([], { silent: false })
+      ).toHaveBeenCalledWith(ROOT, [], { silent: false })
     })
 
     it('surfaces static and deferred remote candidates together after verification', async () => {
@@ -854,7 +870,7 @@ describe('missingModelPipeline', () => {
       ).toHaveBeenCalledTimes(1)
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([staticCandidate, remoteCandidate], {
+      ).toHaveBeenCalledWith(ROOT, [staticCandidate, remoteCandidate], {
         silent: false
       })
     })
@@ -904,11 +920,14 @@ describe('missingModelPipeline', () => {
           }
         )
         const captureCanvasState = vi.fn()
-        useWorkflowStore().activeWorkflow = fromPartial({
-          activeState: createWorkflowGraphData(),
-          pendingWarnings: null,
-          changeTracker: { captureCanvasState }
-        })
+        openOwningWorkflow(
+          fromPartial({
+            graph: { id: GRAPH_ID },
+            activeState: createWorkflowGraphData(),
+            pendingWarnings: null,
+            changeTracker: { captureCanvasState }
+          })
+        )
 
         const { surfaced } = await runMissingModelPipeline({
           graph: createGraph(),
@@ -951,11 +970,14 @@ describe('missingModelPipeline', () => {
       )
       vi.mocked(api.getFolderPaths).mockReturnValue(new Promise(() => {}))
       const captureCanvasState = vi.fn()
-      useWorkflowStore().activeWorkflow = fromPartial({
-        activeState: createWorkflowGraphData(),
-        pendingWarnings: null,
-        changeTracker: { captureCanvasState }
-      })
+      openOwningWorkflow(
+        fromPartial({
+          graph: { id: GRAPH_ID },
+          activeState: createWorkflowGraphData(),
+          pendingWarnings: null,
+          changeTracker: { captureCanvasState }
+        })
+      )
 
       await runMissingModelPipeline({
         graph: createGraph(),
@@ -984,7 +1006,8 @@ describe('missingModelPipeline', () => {
         isMissing: false,
         isAssetSupported: true
       } satisfies MissingModelCandidate
-      const activeWorkflow = {
+      const owningWorkflow = {
+        graph: { id: GRAPH_ID },
         activeState: createWorkflowGraphData(),
         pendingWarnings: null
       }
@@ -992,7 +1015,7 @@ describe('missingModelPipeline', () => {
         confirmedCandidate,
         installedCandidate
       ]
-      useWorkflowStore().activeWorkflow = fromPartial(activeWorkflow)
+      openOwningWorkflow(fromPartial(owningWorkflow))
 
       const result = await runMissingModelPipeline({
         graph: createGraph(),
@@ -1015,7 +1038,7 @@ describe('missingModelPipeline', () => {
         confirmedCandidates: [confirmedCandidate],
         surfaced: expect.any(Promise)
       })
-      expect(activeWorkflow.pendingWarnings).toEqual({
+      expect(owningWorkflow.pendingWarnings).toEqual({
         missingNodeTypes: ['MissingCustomNode'],
         missingModelCandidates: [confirmedCandidate],
         missingMediaCandidates: undefined
@@ -1172,7 +1195,8 @@ describe('missingModelPipeline', () => {
         isMissing: false,
         isAssetSupported: true
       } satisfies MissingModelCandidate
-      const activeWorkflow = {
+      const owningWorkflow = {
+        graph: { id: GRAPH_ID },
         activeState: createWorkflowGraphData(),
         pendingWarnings: {
           missingModelCandidates: [
@@ -1190,7 +1214,7 @@ describe('missingModelPipeline', () => {
         }
       }
       mockHandles.state.enrichedCandidates = [installedCandidate]
-      useWorkflowStore().activeWorkflow = fromPartial(activeWorkflow)
+      openOwningWorkflow(fromPartial(owningWorkflow))
 
       await runMissingModelPipeline({
         graph: createGraph(),
@@ -1200,8 +1224,8 @@ describe('missingModelPipeline', () => {
 
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([], { silent: false })
-      expect(activeWorkflow.pendingWarnings).toBeNull()
+      ).toHaveBeenCalledWith(ROOT, [], { silent: false })
+      expect(owningWorkflow.pendingWarnings).toBeNull()
     })
 
     it('drops candidates whose ancestor path is inactive', async () => {
@@ -1223,7 +1247,8 @@ describe('missingModelPipeline', () => {
         isMissing: true,
         isAssetSupported: true
       } satisfies MissingModelCandidate
-      const activeWorkflow = {
+      const owningWorkflow = {
+        graph: { id: GRAPH_ID },
         activeState: createWorkflowGraphData(),
         pendingWarnings: null
       }
@@ -1232,7 +1257,7 @@ describe('missingModelPipeline', () => {
         activeCandidate,
         inactiveCandidate
       ]
-      useWorkflowStore().activeWorkflow = fromPartial(activeWorkflow)
+      openOwningWorkflow(fromPartial(owningWorkflow))
       vi.mocked(graphTraversal.isCandidateScopeActive).mockImplementation(
         (_graph, candidate) => candidate.nodeId !== '2'
       )
@@ -1244,7 +1269,7 @@ describe('missingModelPipeline', () => {
       })
 
       expect(result.confirmedCandidates).toEqual([activeCandidate])
-      expect(activeWorkflow.pendingWarnings).toEqual({
+      expect(owningWorkflow.pendingWarnings).toEqual({
         missingNodeTypes: undefined,
         missingModelCandidates: [activeCandidate],
         missingMediaCandidates: undefined

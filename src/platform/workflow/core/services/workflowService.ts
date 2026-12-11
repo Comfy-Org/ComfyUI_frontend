@@ -71,7 +71,6 @@ import {
 import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
 import { useAppMode } from '@/composables/useAppMode'
 import { useAppModeStore } from '@/stores/appModeStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
@@ -93,7 +92,8 @@ import {
   generateUUID
 } from '@/utils/formatUtil'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
-import type { UUID } from '@/utils/uuid'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { ensureNonZeroUuid } from '@/utils/uuid'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
@@ -121,11 +121,10 @@ function linearModeToAppMode(linearMode: unknown): AppMode | null {
 function adoptRootGraphId(
   workflowData: ComfyWorkflowJSON,
   graph: LGraph
-): UUID {
+): void {
   if (graph.id === zeroUuid) {
     workflowData.id = ensureNonZeroUuid(graph)
   }
-  return graph.id
 }
 
 // TRANSITIONAL (decision log D14): deletable when ECS scopes workflow
@@ -771,10 +770,8 @@ export const useWorkflowService = () => {
         beforeLoadNewGraph(true)()
         const app = useApp()
         presentRootGraph(app, graph, { clean: true, skipAssetScans: true })
-        missingNodesErrorStore.setMissingNodeTypes([])
         const loaded = await workflowStore.openWorkflow(workflow)
         bindCanvasTracker(loaded.changeTracker)
-        useExecutionErrorStore().setActiveGraph(graph.id, loaded.path)
         useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
         loaded.changeTracker.restore()
         if (loaded.changeTracker.leftEmpty)
@@ -1178,17 +1175,12 @@ export const useWorkflowService = () => {
     workflow: ComfyWorkflow,
     newPath: string
   ): Promise<boolean> => {
-    const oldPath = workflow.path
-    const graphId = workflow.activeState?.id
     const result = await workflowStore.renameWorkflow(workflow, newPath)
     if (result === false) {
       toast.error(t('g.error'), {
         description: t('workflowService.pathInUse', { path: newPath })
       })
       return false
-    }
-    if (graphId) {
-      useExecutionErrorStore().moveRunErrors(graphId, oldPath, workflow.path)
     }
     if (result === 'bookmarks-not-updated') {
       toast.warning(t('sideToolbar.workflowTab.renamedButBookmarksNotUpdated'))
@@ -1337,14 +1329,11 @@ export const useWorkflowService = () => {
           )
         }
         persistActiveWorkflowDraft(activeWorkflow)
-        const modelCandidates = useMissingModelStore().missingModelCandidates
-        const mediaCandidates = useMissingMediaStore().missingMediaCandidates
-        const nodeTypes = missingNodesErrorStore.missingNodesError?.nodeTypes
-        updatePendingWarnings(activeWorkflow, {
-          missingNodeTypes: nodeTypes?.length ? [...nodeTypes] : undefined,
-          missingModelCandidates: modelCandidates ?? undefined,
-          missingMediaCandidates: mediaCandidates ?? undefined
-        })
+        if (activeWorkflow.graph)
+          stashPendingWarnings(
+            activeWorkflow,
+            toRootGraphId(activeWorkflow.graph.id)
+          )
 
         useNodeOutputStore().stashPreviewsForWorkflow(activeWorkflow.path)
 
@@ -1401,10 +1390,9 @@ export const useWorkflowService = () => {
     const workflowStore = useWorkspaceStore().workflow
     const { isAppMode } = useAppMode()
     const wasAppMode = isAppMode.value
-    const rootGraphId = adoptRootGraphId(workflowData, graph)
+    adoptRootGraphId(workflowData, graph)
 
     function activateLoadedGraph(workflow: ComfyWorkflow) {
-      useExecutionErrorStore().setActiveGraph(rootGraphId, workflow.path)
       workflow.adoptGraph(graph)
     }
 
@@ -1652,6 +1640,23 @@ export const useWorkflowService = () => {
    * Shows the missing node, model and media warnings stored on a workflow (the
    * active one by default) and keeps them for later tab switches.
    */
+  function stashPendingWarnings(
+    workflow: ComfyWorkflow,
+    rootGraphId: RootGraphId
+  ) {
+    const nodeTypes =
+      missingNodesErrorStore.missingNodesErrorFor(rootGraphId)?.nodeTypes
+    updatePendingWarnings(workflow, {
+      missingNodeTypes: nodeTypes?.length ? [...nodeTypes] : undefined,
+      missingModelCandidates:
+        useMissingModelStore().missingModelCandidatesFor(rootGraphId) ??
+        undefined,
+      missingMediaCandidates:
+        useMissingMediaStore().missingMediaCandidatesFor(rootGraphId) ??
+        undefined
+    })
+  }
+
   function showPendingWarnings(
     workflow?: ComfyWorkflow | null,
     options?: {
@@ -1669,19 +1674,31 @@ export const useWorkflowService = () => {
 
     const rootGraph = useApp().rootGraphOrUndefined
     useDeprecatedNodesStore().rescan(rootGraph)
-    if (nodeTypesMayStillArrive()) {
-      if (rootGraph) showPlaceholdersAsWaiting(rootGraph)
-    } else if (
-      missingNodesErrorStore.surfaceMissingNodes(missingNodeTypes ?? []) &&
+    const typesMayStillArrive = nodeTypesMayStillArrive()
+    if (typesMayStillArrive && rootGraph) showPlaceholdersAsWaiting(rootGraph)
+    if (!wf.graph) return
+    const owningRootGraphId = toRootGraphId(wf.graph.id)
+    if (
+      !typesMayStillArrive &&
+      missingNodesErrorStore.surfaceMissingNodes(
+        owningRootGraphId,
+        missingNodeTypes ?? []
+      ) &&
       !options?.silent
     ) {
-      showMissingNodesNotice(missingNodeTypes ?? [], opening)
+      showMissingNodesNotice(owningRootGraphId, missingNodeTypes ?? [], opening)
     }
     if (missingModelCandidates?.length) {
-      useMissingModelStore().setMissingModels(missingModelCandidates)
+      useMissingModelStore().setMissingModels(
+        owningRootGraphId,
+        missingModelCandidates
+      )
     }
     if (missingMediaCandidates?.length) {
-      useMissingMediaStore().setMissingMedia(missingMediaCandidates)
+      useMissingMediaStore().setMissingMedia(
+        owningRootGraphId,
+        missingMediaCandidates
+      )
     }
 
     if (

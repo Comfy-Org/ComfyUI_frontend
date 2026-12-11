@@ -16,6 +16,8 @@ import {
 import * as missingModelScan from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 
@@ -63,8 +65,13 @@ const hostDownloadModel =
     (url: string, filename: string, directory: string) => Promise<boolean>
   >()
 
+const ROOT_GRAPH_ID = toRootGraphId('4f7b1c9e-0a2d-4e6f-8b3c-7e9d1f2a5c8b')
+
 function seedMissingModel() {
-  useMissingModelStore().setMissingModels([
+  useWorkflowStore().activeWorkflow = fromPartial({
+    graph: { id: ROOT_GRAPH_ID }
+  })
+  useMissingModelStore().setMissingModels(ROOT_GRAPH_ID, [
     fromPartial<MissingModelCandidate>({
       name: model.name,
       directory: model.directory,
@@ -125,13 +132,7 @@ describe(useMissingModelDownloadStore, () => {
     const refreshMissingModels = vi
       .spyOn(missingModelStore, 'refreshMissingModels')
       .mockResolvedValue(undefined)
-    missingModelStore.setMissingModels([
-      fromPartial<MissingModelCandidate>({
-        name: model.name,
-        directory: model.directory,
-        isMissing: true
-      })
-    ])
+    seedMissingModel()
     missingModelStore.isRefreshingMissingModels = true
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -163,7 +164,7 @@ describe(useMissingModelDownloadStore, () => {
     emitHostProgress('completed')
     await nextTick()
 
-    missingModelStore.createVerificationAbortController().abort()
+    missingModelStore.createVerificationAbortController(ROOT_GRAPH_ID).abort()
     missingModelStore.isRefreshingMissingModels = false
     await nextTick()
 
@@ -1128,7 +1129,7 @@ describe(useMissingModelDownloadStore, () => {
       .spyOn(app, 'refreshMissingModels')
       .mockImplementation(() =>
         refreshMissingModelPipeline({
-          graph,
+          resolveGraph: () => graph,
           reloadNodeDefs: () =>
             new Promise<void>((resolve) => reloadNodeDefs.push(resolve)),
           missingModelStore,
@@ -1197,7 +1198,7 @@ describe(useMissingModelDownloadStore, () => {
     vi.spyOn(api, 'getFolderPaths').mockResolvedValue({})
     let finishReload = () => {}
     const recheck = refreshMissingModelPipeline({
-      graph,
+      resolveGraph: () => graph,
       reloadNodeDefs: () =>
         new Promise<void>((resolve) => {
           finishReload = resolve

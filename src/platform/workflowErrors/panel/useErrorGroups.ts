@@ -10,14 +10,15 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
-import { useApp } from '@/scripts/appInstance'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
 import {
   useBootBuildName,
   useBootDeploymentLabel
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import {
   getNodeByExecutionId,
@@ -111,8 +112,10 @@ interface ErrorSearchItem {
 type CataloguedErrorItem = ErrorItem & ResolvedCatalogErrorMessage
 
 /** Resolve display info for a node by its execution ID. */
-function resolveNodeInfo(nodeId: NodeExecutionId) {
-  const rootGraph = useApp().rootGraphOrUndefined
+function resolveNodeInfo(
+  rootGraph: LGraph | undefined,
+  nodeId: NodeExecutionId
+) {
   const graphNode = rootGraph ? getNodeByExecutionId(rootGraph, nodeId) : null
 
   return {
@@ -180,11 +183,12 @@ function getOrCreateGroup(
 }
 
 function createErrorCard(
+  rootGraph: LGraph | undefined,
   nodeId: NodeExecutionId,
   classType: string,
   idPrefix: string
 ): ErrorCardData {
-  const nodeInfo = resolveNodeInfo(nodeId)
+  const nodeInfo = resolveNodeInfo(rootGraph, nodeId)
   return {
     id: `${idPrefix}-${nodeId}`,
     title: classType,
@@ -310,11 +314,53 @@ export function useErrorGroups(
   const collapseState = reactive<Record<string, boolean>>({})
 
   const errorClassification = useErrorClassification()
+  const workflowStore = useWorkflowStore()
+  const viewedRootGraph = computed(
+    () => workflowStore.activeWorkflow?.graph ?? undefined
+  )
+  const viewedRootGraphId = computed(() =>
+    viewedRootGraph.value === undefined
+      ? undefined
+      : toRootGraphId(viewedRootGraph.value.id)
+  )
+
+  function missingNodesError() {
+    const rootGraphId = viewedRootGraphId.value
+    return rootGraphId === undefined
+      ? null
+      : missingNodesStore.missingNodesErrorFor(rootGraphId)
+  }
+
+  function visibleMissingNodesError() {
+    const rootGraphId = viewedRootGraphId.value
+    return rootGraphId === undefined
+      ? null
+      : missingNodesStore.visibleMissingNodesErrorFor(rootGraphId)
+  }
+
+  function visibleMissingNodeTypes() {
+    return visibleMissingNodesError()?.nodeTypes ?? []
+  }
+
+  function visibleMissingModelCandidates() {
+    const rootGraphId = viewedRootGraphId.value
+    return rootGraphId === undefined
+      ? null
+      : missingModelStore.visibleMissingModelCandidatesFor(rootGraphId)
+  }
+
+  function visibleMissingMediaCandidates() {
+    const rootGraphId = viewedRootGraphId.value
+    return rootGraphId === undefined
+      ? null
+      : missingMediaStore.visibleMissingMediaCandidatesFor(rootGraphId)
+  }
+
   const deploymentLabel = isCloud ? useBootDeploymentLabel() : undefined
   const buildLabel = isCloud ? useBootBuildName() : undefined
 
   const selectedNodeInfo = computed(() => {
-    const rootGraph = useApp().rootGraphOrUndefined
+    const rootGraph = viewedRootGraph.value
     const items = toValue(selectedItems)
     const nodeIds = new Set<string>()
     const containerExecutionIds = new Set<NodeExecutionId>()
@@ -354,9 +400,10 @@ export function useErrorGroups(
 
   const errorNodeCache = computed(() => {
     const map = new Map<string, LGraphNode>()
-    const rootGraph = useApp().rootGraphOrUndefined
+    const rootGraph = viewedRootGraph.value
     if (!rootGraph) return map
-    for (const execId of executionErrorStore.allErrorExecutionIds) {
+    for (const execId of executionErrorStore.diagnosticsFor(rootGraph)
+      .allErrorExecutionIds) {
       const node = getNodeByExecutionId(rootGraph, execId)
       if (node) map.set(execId, node)
     }
@@ -365,10 +412,9 @@ export function useErrorGroups(
 
   const missingNodeCache = computed(() => {
     const map = new Map<string, LGraphNode>()
-    const rootGraph = useApp().rootGraphOrUndefined
+    const rootGraph = viewedRootGraph.value
     if (!rootGraph) return map
-    const nodeTypes =
-      missingNodesStore.visibleMissingNodesError?.nodeTypes ?? []
+    const nodeTypes = visibleMissingNodeTypes()
     for (const nodeType of nodeTypes) {
       if (typeof nodeType === 'string') continue
       if (nodeType.nodeId == null) continue
@@ -411,7 +457,10 @@ export function useErrorGroups(
       error.displayMessage
     )
     if (!cards.has(nodeId)) {
-      cards.set(nodeId, createErrorCard(nodeId, classType, idPrefix))
+      cards.set(
+        nodeId,
+        createErrorCard(viewedRootGraph.value, nodeId, classType, idPrefix)
+      )
     }
     const card = cards.get(nodeId)
     if (!card) return
@@ -498,7 +547,8 @@ export function useErrorGroups(
       const { rawNodeId, nodeId, nodeError } = classifiedNodeError
       if (filterBySelection && !nodeId) continue
       const nodeDisplayName = nodeId
-        ? resolveNodeInfo(nodeId).title || nodeError.class_type
+        ? resolveNodeInfo(viewedRootGraph.value, nodeId).title ||
+          nodeError.class_type
         : nodeError.class_type
 
       for (const { error, absorption } of classifiedNodeError.errors) {
@@ -559,7 +609,8 @@ export function useErrorGroups(
         kind: 'execution',
         error,
         nodeDisplayName: nodeId
-          ? resolveNodeInfo(nodeId).title || error.node_type
+          ? resolveNodeInfo(viewedRootGraph.value, nodeId).title ||
+            error.node_type
           : error.node_type
       })
     }
@@ -587,7 +638,7 @@ export function useErrorGroups(
   const asyncResolvedIds = ref<Map<string, string | null>>(new Map())
 
   const pendingTypes = computed(() =>
-    (missingNodesStore.missingNodesError?.nodeTypes ?? []).filter(
+    (missingNodesError()?.nodeTypes ?? []).filter(
       (n): n is Exclude<MissingNodeType, string> =>
         typeof n !== 'string' && !n.cnrId
     )
@@ -642,18 +693,14 @@ export function useErrorGroups(
   )
 
   // Evict stale entries when missing nodes are cleared
-  watch(
-    () => missingNodesStore.missingNodesError,
-    (error) => {
-      if (!error && asyncResolvedIds.value.size > 0) {
-        asyncResolvedIds.value = new Map()
-      }
+  watch(missingNodesError, (error) => {
+    if (!error && asyncResolvedIds.value.size > 0) {
+      asyncResolvedIds.value = new Map()
     }
-  )
+  })
 
   const missingPackGroups = computed<MissingPackGroup[]>(() => {
-    const nodeTypes =
-      missingNodesStore.visibleMissingNodesError?.nodeTypes ?? []
+    const nodeTypes = visibleMissingNodeTypes()
     const map = new Map<
       string | null,
       { nodeTypes: MissingNodeType[]; isResolving: boolean }
@@ -715,7 +762,7 @@ export function useErrorGroups(
   })
 
   const swapNodeGroups = computed(() =>
-    groupSwapNodes(missingNodesStore.visibleMissingNodesError?.nodeTypes ?? [])
+    groupSwapNodes(visibleMissingNodeTypes())
   )
 
   const deprecatedNodeGroups = computed(() => {
@@ -736,7 +783,7 @@ export function useErrorGroups(
     blockedLastRun: boolean,
     includeGroup: (nodeTypes: MissingNodeType[]) => boolean = () => true
   ): ErrorGroup[] {
-    const error = missingNodesStore.visibleMissingNodesError
+    const error = visibleMissingNodesError()
     if (!error) return []
 
     const groups: ErrorGroup[] = []
@@ -787,10 +834,7 @@ export function useErrorGroups(
   }
 
   const missingModelGroups = computed<MissingModelGroup[]>(() => {
-    return groupMissingModelCandidates(
-      missingModelStore.visibleMissingModelCandidates,
-      isCloud
-    )
+    return groupMissingModelCandidates(visibleMissingModelCandidates(), isCloud)
   })
 
   function buildMissingModelGroups(blockedLastRun: boolean): ErrorGroup[] {
@@ -817,7 +861,7 @@ export function useErrorGroups(
   }
 
   const missingMediaGroups = computed<MissingMediaGroup[]>(() => {
-    const candidates = missingMediaStore.visibleMissingMediaCandidates
+    const candidates = visibleMissingMediaCandidates()
     if (!candidates?.length) return []
     return groupCandidatesByMediaType(candidates)
   })
@@ -852,7 +896,7 @@ export function useErrorGroups(
     if (cachedNode && nodeIds.has(String(cachedNode.id))) return true
 
     // Resolve from graph for model/media candidates
-    const rootGraph = useApp().rootGraphOrUndefined
+    const rootGraph = viewedRootGraph.value
     const graphNode = rootGraph
       ? getNodeByExecutionId(rootGraph, executionNodeId)
       : null
@@ -873,7 +917,7 @@ export function useErrorGroups(
 
   const missingModelCandidatesForSelection = computed(() => {
     if (!hasSelection.value) return []
-    const candidates = missingModelStore.visibleMissingModelCandidates
+    const candidates = visibleMissingModelCandidates()
     if (!candidates?.length) return []
     return candidates.filter(
       (c) =>
@@ -897,7 +941,7 @@ export function useErrorGroups(
   /** Media groups narrowed to the selection, for emphasis derivation only. */
   const missingMediaGroupsForSelection = computed(() => {
     if (!hasSelection.value) return []
-    const candidates = missingMediaStore.visibleMissingMediaCandidates
+    const candidates = visibleMissingMediaCandidates()
     if (!candidates?.length) return []
     const matched = candidates.filter((c) =>
       isAssetCandidateInSelection(c.nodeId)
@@ -1004,12 +1048,12 @@ export function useErrorGroups(
    */
   const assetNodeIdsWithError = computed<string[]>(() => {
     const candidateIds = [
-      ...(missingModelStore.visibleMissingModelCandidates ?? []),
-      ...(missingMediaStore.visibleMissingMediaCandidates ?? [])
+      ...(visibleMissingModelCandidates() ?? []),
+      ...(visibleMissingMediaCandidates() ?? [])
     ].map((candidate) => candidate.nodeId)
     return [
       ...candidateIds.filter((nodeId) => nodeId != null).map(String),
-      ...nodeIdsOf(missingNodesStore.visibleMissingNodesError?.nodeTypes ?? [])
+      ...nodeIdsOf(visibleMissingNodeTypes())
     ]
   })
 

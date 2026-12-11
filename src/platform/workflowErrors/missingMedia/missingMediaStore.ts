@@ -1,172 +1,161 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 
-// oxlint-disable-next-line comfy/no-restricted-paths
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useApp } from '@/scripts/appInstance'
+import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { isMissingWarningVisible } from '@/platform/settings/missingWarningVisibility'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { getAncestorExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
-import type {
-  NodeExecutionId,
-  NodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import { getActiveGraphNodeIds } from '@/utils/graphTraversalUtil'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
-/**
- * Missing media error state.
- * Separated from executionErrorStore to keep domain boundaries clean.
- * The executionErrorStore composes from this store for aggregate error flags.
- */
+/** Missing media candidates of each live root graph. */
 export const useMissingMediaStore = defineStore('missingMedia', () => {
-  const canvasStore = useCanvasStore()
   const templateInputDownloadStore = useTemplateInputDownloadStore()
 
-  const missingMediaCandidates = ref<MissingMediaCandidate[] | null>(null)
+  const candidatesByRoot = ref(new Map<RootGraphId, MissingMediaCandidate[]>())
+  const verificationControllers = new Map<RootGraphId, AbortController>()
+
+  onScopeDispose(
+    onRootGraphReleased((rootGraphId) => {
+      abortVerification(rootGraphId)
+      candidatesByRoot.value.delete(rootGraphId)
+    })
+  )
+
+  /** Every candidate recorded for the root graph, or `null` when none are. */
+  function missingMediaCandidatesFor(
+    rootGraphId: RootGraphId
+  ): MissingMediaCandidate[] | null {
+    return candidatesByRoot.value.get(rootGraphId) ?? null
+  }
 
   /** Candidates to display; `null` while the missing media warning is off. */
-  const visibleMissingMediaCandidates = computed(() =>
-    isMissingWarningVisible('media') ? missingMediaCandidates.value : null
-  )
+  function visibleMissingMediaCandidatesFor(
+    rootGraphId: RootGraphId
+  ): MissingMediaCandidate[] | null {
+    return isMissingWarningVisible('media')
+      ? missingMediaCandidatesFor(rootGraphId)
+      : null
+  }
 
   /** Visible candidates the user can still act on, excluding in-flight template input downloads. */
-  const actionableMissingMediaCandidates = computed(() =>
-    (visibleMissingMediaCandidates.value ?? []).filter(
+  function actionableMissingMediaCandidates(
+    rootGraphId: RootGraphId
+  ): MissingMediaCandidate[] {
+    return (visibleMissingMediaCandidatesFor(rootGraphId) ?? []).filter(
       ({ name }) => !templateInputDownloadStore.blockingFilenames.has(name)
     )
-  )
+  }
 
-  const hasMissingMedia = computed(
-    () => actionableMissingMediaCandidates.value.length > 0
-  )
+  function hasMissingMedia(rootGraphId: RootGraphId): boolean {
+    return actionableMissingMediaCandidates(rootGraphId).length > 0
+  }
 
-  const missingMediaCount = computed(
-    () => actionableMissingMediaCandidates.value.length
-  )
+  function missingMediaCount(rootGraphId: RootGraphId): number {
+    return actionableMissingMediaCandidates(rootGraphId).length
+  }
 
-  const missingMediaNodeIds = computed(
-    () =>
-      new Set(
-        actionableMissingMediaCandidates.value.map((m) => String(m.nodeId))
-      )
-  )
-
-  /** `nodeId::widgetName` keys, so per-widget render lookups stay O(1). */
-  const missingMediaWidgetKeys = computed<Set<string>>(() => {
-    const keys = new Set<string>()
-    for (const candidate of actionableMissingMediaCandidates.value) {
-      keys.add(`${String(candidate.nodeId)}::${candidate.widgetName}`)
-    }
-    return keys
-  })
-
-  /**
-   * Set of all execution ID prefixes derived from missing media node IDs,
-   * including the missing media nodes themselves.
-   */
-  const missingMediaAncestorExecutionIds = computed<Set<NodeExecutionId>>(
-    () => {
-      const ids = new Set<NodeExecutionId>()
-      for (const nodeId of missingMediaNodeIds.value) {
-        for (const id of getAncestorExecutionIds(nodeId)) {
-          ids.add(id)
-        }
-      }
-      return ids
-    }
-  )
-
-  const activeMissingMediaGraphIds = computed<Set<string>>(() => {
-    const rootGraph = useApp().rootGraphOrUndefined
-    if (!rootGraph) return new Set()
-    return getActiveGraphNodeIds(
-      rootGraph,
-      canvasStore.currentGraph ?? rootGraph,
-      missingMediaAncestorExecutionIds.value
+  function missingMediaNodeIds(rootGraphId: RootGraphId): Set<string> {
+    return new Set(
+      actionableMissingMediaCandidates(rootGraphId).map((m) => String(m.nodeId))
     )
-  })
-
-  let _verificationAbortController: AbortController | null = null
-
-  function createVerificationAbortController(): AbortController {
-    _verificationAbortController?.abort()
-    _verificationAbortController = new AbortController()
-    return _verificationAbortController
   }
 
-  function setMissingMedia(media: MissingMediaCandidate[]) {
-    missingMediaCandidates.value = media.length ? media : null
-  }
-
-  function hasMissingMediaOnNode(nodeLocatorId: NodeLocatorId): boolean {
-    const executionId =
-      useWorkflowStore().nodeLocatorIdToNodeExecutionId(nodeLocatorId)
-    return executionId ? missingMediaNodeIds.value.has(executionId) : false
-  }
-
-  function isContainerWithMissingMedia(node: LGraphNode): boolean {
-    return activeMissingMediaGraphIds.value.has(String(node.id))
+  /** Missing media execution ids together with every ancestor container id. */
+  function missingMediaAncestorExecutionIds(
+    rootGraphId: RootGraphId
+  ): Set<NodeExecutionId> {
+    const ids = new Set<NodeExecutionId>()
+    for (const nodeId of missingMediaNodeIds(rootGraphId)) {
+      for (const id of getAncestorExecutionIds(nodeId)) ids.add(id)
+    }
+    return ids
   }
 
   function isWidgetMissingMedia(
+    rootGraphId: RootGraphId,
     nodeId: NodeExecutionId,
     widgetName: string
   ): boolean {
-    return missingMediaWidgetKeys.value.has(`${String(nodeId)}::${widgetName}`)
+    return actionableMissingMediaCandidates(rootGraphId).some(
+      (m) => String(m.nodeId) === String(nodeId) && m.widgetName === widgetName
+    )
   }
 
-  function removeMissingMediaByWidget(nodeId: string, widgetName: string) {
-    if (!missingMediaCandidates.value) return
-    const remaining = missingMediaCandidates.value.filter(
+  /** Aborts the root graph's previous verification and returns a controller for the next. */
+  function createVerificationAbortController(
+    rootGraphId: RootGraphId
+  ): AbortController {
+    verificationControllers.get(rootGraphId)?.abort()
+    const controller = new AbortController()
+    verificationControllers.set(rootGraphId, controller)
+    return controller
+  }
+
+  function abortVerification(rootGraphId: RootGraphId) {
+    verificationControllers.get(rootGraphId)?.abort()
+    verificationControllers.delete(rootGraphId)
+  }
+
+  function writeCandidates(
+    rootGraphId: RootGraphId,
+    candidates: MissingMediaCandidate[]
+  ) {
+    if (candidates.length) candidatesByRoot.value.set(rootGraphId, candidates)
+    else candidatesByRoot.value.delete(rootGraphId)
+  }
+
+  function retainCandidates(
+    rootGraphId: RootGraphId,
+    keep: (candidate: MissingMediaCandidate) => boolean
+  ) {
+    const current = candidatesByRoot.value.get(rootGraphId)
+    if (!current) return
+    const remaining = current.filter(keep)
+    if (remaining.length !== current.length)
+      writeCandidates(rootGraphId, remaining)
+  }
+
+  function setMissingMedia(
+    rootGraphId: RootGraphId,
+    media: MissingMediaCandidate[]
+  ) {
+    writeCandidates(rootGraphId, media)
+  }
+
+  function removeMissingMediaByWidget(
+    rootGraphId: RootGraphId,
+    nodeId: string,
+    widgetName: string
+  ) {
+    retainCandidates(
+      rootGraphId,
       (m) => !(String(m.nodeId) === nodeId && m.widgetName === widgetName)
     )
-    if (remaining.length === missingMediaCandidates.value.length) return
-    missingMediaCandidates.value = remaining.length ? remaining : null
   }
 
-  function removeMissingMediaByNodeId(nodeId: string) {
-    if (!missingMediaCandidates.value) return
-    const remaining = missingMediaCandidates.value.filter(
-      (m) => String(m.nodeId) !== nodeId
-    )
-    if (remaining.length === missingMediaCandidates.value.length) return
-    missingMediaCandidates.value = remaining.length ? remaining : null
+  function removeMissingMediaByNodeId(
+    rootGraphId: RootGraphId,
+    nodeId: string
+  ) {
+    retainCandidates(rootGraphId, (m) => String(m.nodeId) !== nodeId)
   }
 
-  /**
-   * Remove all candidates whose nodeId starts with `prefix`.
-   *
-   * Intended for clearing all interior errors when a subgraph container is
-   * removed. Callers are expected to pass `${execId}:` (with trailing
-   * colon) so that sibling IDs sharing a numeric prefix (e.g. `"705"` vs
-   * `"70"`) are not matched.
-   */
-  function removeMissingMediaByPrefix(prefix: string) {
-    if (!missingMediaCandidates.value) return
-    const remaining: MissingMediaCandidate[] = []
-    for (const m of missingMediaCandidates.value) {
-      // Preserve candidates without a nodeId; they cannot belong to any
-      // subgraph scope. The type marks nodeId as required, but defensive
-      // handling matches the rest of the missing-media code.
-      const nodeId: unknown = m.nodeId
-      if (nodeId == null) {
-        remaining.push(m)
-        continue
-      }
-      if (!String(nodeId).startsWith(prefix)) {
-        remaining.push(m)
-      }
-    }
-    if (remaining.length === missingMediaCandidates.value.length) return
-    missingMediaCandidates.value = remaining.length ? remaining : null
+  /** Removes candidates whose node id starts with `prefix`, such as `${execId}:`. */
+  function removeMissingMediaByPrefix(
+    rootGraphId: RootGraphId,
+    prefix: string
+  ) {
+    retainCandidates(rootGraphId, (m) => !String(m.nodeId).startsWith(prefix))
   }
 
-  function addMissingMedia(media: MissingMediaCandidate[]) {
+  function addMissingMedia(
+    rootGraphId: RootGraphId,
+    media: MissingMediaCandidate[]
+  ) {
     if (!media.length) return
-    const existing = missingMediaCandidates.value ?? []
+    const existing = candidatesByRoot.value.get(rootGraphId) ?? []
     const existingKeys = new Set(
       existing.map((m) => `${String(m.nodeId)}::${m.widgetName}::${m.name}`)
     )
@@ -174,26 +163,24 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
       (m) =>
         !existingKeys.has(`${String(m.nodeId)}::${m.widgetName}::${m.name}`)
     )
-    if (!newMedia.length) return
-    missingMediaCandidates.value = [...existing, ...newMedia]
+    if (newMedia.length)
+      writeCandidates(rootGraphId, [...existing, ...newMedia])
   }
 
-  function clearMissingMedia() {
-    _verificationAbortController?.abort()
-    _verificationAbortController = null
-    missingMediaCandidates.value = null
+  function clearMissingMedia(rootGraphId: RootGraphId) {
+    abortVerification(rootGraphId)
+    candidatesByRoot.value.delete(rootGraphId)
   }
 
   return {
-    missingMediaCandidates,
-    visibleMissingMediaCandidates,
+    missingMediaCandidatesFor,
+    visibleMissingMediaCandidatesFor,
     hasMissingMedia,
     missingMediaCount,
     missingMediaNodeIds,
     missingMediaAncestorExecutionIds,
-    activeMissingMediaGraphIds,
+    isWidgetMissingMedia,
 
-    hasMissingMediaOnNode,
     setMissingMedia,
     addMissingMedia,
     removeMissingMediaByWidget,
@@ -201,8 +188,6 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
     removeMissingMediaByPrefix,
     clearMissingMedia,
     createVerificationAbortController,
-
-    isContainerWithMissingMedia,
-    isWidgetMissingMedia
+    abortVerification
   }
 })

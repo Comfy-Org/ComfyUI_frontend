@@ -16,6 +16,7 @@ import {
 } from '@/utils/graphTraversalUtil'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { getCoreEquivalent } from './coreEquivalentAllowlist'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 function replacementFieldsFor(replacement: NodeReplacement | null) {
   return {
@@ -80,18 +81,25 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 /** Re-scan the graph for missing nodes and update the error store. */
 export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
-  if (useMissingNodesErrorStore().surfaceMissingNodes(types)) {
-    useExecutionErrorStore().showErrorOverlay()
+  const rootGraphId = toRootGraphId(rootGraph.id)
+  if (useMissingNodesErrorStore().surfaceMissingNodes(rootGraphId, types)) {
+    useExecutionErrorStore().showErrorOverlay(rootGraphId)
   }
 }
 
 /** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */
 export function refreshMissingNodeReplacements(): void {
   const store = useMissingNodesErrorStore()
-  const surfaced = store.missingNodesError?.nodeTypes
-  if (surfaced) store.setMissingNodeTypes(surfaced.map(withCurrentReplacement))
-
   for (const workflow of useWorkflowStore().openWorkflows) {
+    if (workflow.graph) {
+      const rootGraphId = toRootGraphId(workflow.graph.id)
+      const surfaced = store.missingNodesErrorFor(rootGraphId)?.nodeTypes
+      if (surfaced)
+        store.setMissingNodeTypes(
+          rootGraphId,
+          surfaced.map(withCurrentReplacement)
+        )
+    }
     const pending = workflow.pendingWarnings?.missingNodeTypes
     if (!pending) continue
     updatePendingWarnings(workflow, {

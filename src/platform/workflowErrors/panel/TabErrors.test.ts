@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -21,7 +22,9 @@ import { useErrorsTabRequestStore } from './errorsTabRequestStore'
 import type { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
@@ -85,11 +88,18 @@ vi.mock(
   })
 )
 
+const ROOT = toRootGraphId('c0ffee00-1234-4abc-8def-0123456789ab')
+
 describe('TabErrors.vue', () => {
   let i18n: ReturnType<typeof createI18n>
   const selectedItems = ref<Positionable[]>([])
 
   beforeEach(() => {
+    const root = new LGraph()
+    root.id = ROOT
+    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
+      graph: markRaw(root)
+    })
     askAgentMock.canAskAgent.value = true
     selectedItems.value = []
     i18n = createI18n({
@@ -220,7 +230,7 @@ describe('TabErrors.vue', () => {
 
   it('renders prompt-level errors with resolved display message', async () => {
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordPromptError({
+      useExecutionErrorStore(pinia).recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'Server Error: No outputs',
         details: 'Error details'
@@ -240,7 +250,7 @@ describe('TabErrors.vue', () => {
 
   it('passes raw details through to the card for agent prompt errors only', () => {
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordPromptError({
+      useExecutionErrorStore(pinia).recordPromptError(ROOT, {
         type: 'agent_api_failed',
         message: 'Comfy Agent hit a server error.',
         details: 'HTTP 500 from /api/agent/threads'
@@ -263,7 +273,7 @@ describe('TabErrors.vue', () => {
     })
 
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '2': nodeError(
           [
             validationError(
@@ -373,7 +383,7 @@ describe('TabErrors.vue', () => {
     )
 
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordExecutionError({
+      useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
         prompt_id: 'abc',
         node_id: '10',
         node_type: 'KSampler',
@@ -417,7 +427,7 @@ describe('TabErrors.vue', () => {
     )
 
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [validationError('unknown', undefined, {}, 'Out of memory', '')],
           'KSampler'
@@ -451,7 +461,7 @@ describe('TabErrors.vue', () => {
   it('omits the agent actions when the agent is unavailable', () => {
     askAgentMock.canAskAgent.value = false
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordExecutionError({
+      useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
         prompt_id: 'abc',
         node_id: '10',
         node_type: 'KSampler',
@@ -472,7 +482,7 @@ describe('TabErrors.vue', () => {
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
 
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordExecutionError({
+      useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
         prompt_id: 'abc',
         node_id: '10',
         node_type: 'KSampler',
@@ -502,7 +512,7 @@ describe('TabErrors.vue', () => {
     vi.mocked(getNodeByExecutionId).mockReturnValue(null)
 
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [validationError('unknown', undefined, {}, 'Missing text input', '')],
           'CLIPTextEncode'
@@ -542,7 +552,7 @@ describe('TabErrors.vue', () => {
     vi.mocked(useCopyToClipboard).mockReturnValue({ copyToClipboard: mockCopy })
 
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordExecutionError({
+      useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
         prompt_id: 'abc',
         node_id: '1',
         node_type: 'TestNode',
@@ -574,7 +584,7 @@ describe('TabErrors.vue', () => {
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
 
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordExecutionError({
+      useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
         prompt_id: 'abc',
         node_id: '10',
         node_type: 'KSampler',
@@ -608,7 +618,7 @@ describe('TabErrors.vue', () => {
     } satisfies MissingModelCandidate
 
     const { user } = renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([missingModel])
+      useMissingModelStore(pinia).setMissingModels(ROOT, [missingModel])
     })
 
     expect(screen.getByText('Missing Models')).toBeInTheDocument()
@@ -623,7 +633,7 @@ describe('TabErrors.vue', () => {
 
   it('counts missing models per file when several share one directory', () => {
     renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([
+      useMissingModelStore(pinia).setMissingModels(ROOT, [
         {
           nodeId: '1',
           nodeType: 'CheckpointLoaderSimple',
@@ -666,11 +676,11 @@ describe('TabErrors.vue', () => {
 
   it('omits the node count from setup context with no known node ids', () => {
     renderComponent((pinia) => {
-      useMissingNodesErrorStore(pinia).setMissingNodeTypes([
+      useMissingNodesErrorStore(pinia).setMissingNodeTypes(ROOT, [
         'MissingNodeA',
         'MissingNodeB'
       ])
-      useMissingModelStore(pinia).setMissingModels([
+      useMissingModelStore(pinia).setMissingModels(ROOT, [
         {
           nodeType: 'CheckpointLoaderSimple',
           widgetName: 'ckpt_name',
@@ -688,7 +698,7 @@ describe('TabErrors.vue', () => {
 
   it('uses an error count for mixed context with no known node ids', () => {
     renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([
+      useMissingModelStore(pinia).setMissingModels(ROOT, [
         {
           nodeType: 'CheckpointLoaderSimple',
           widgetName: 'ckpt_name',
@@ -697,7 +707,7 @@ describe('TabErrors.vue', () => {
           isAssetSupported: false
         }
       ])
-      useExecutionErrorStore(pinia).recordPromptError({
+      useExecutionErrorStore(pinia).recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
         details: ''
@@ -721,7 +731,7 @@ describe('TabErrors.vue', () => {
     } satisfies MissingModelCandidate
 
     renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([missingModel])
+      useMissingModelStore(pinia).setMissingModels(ROOT, [missingModel])
     })
 
     expect(screen.getByText('Missing Models')).toBeInTheDocument()
@@ -742,8 +752,8 @@ describe('TabErrors.vue', () => {
     } satisfies MissingModelCandidate
 
     renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([missingModel])
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useMissingModelStore(pinia).setMissingModels(ROOT, [missingModel])
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError('value_not_in_list', 'ckpt_name', {
@@ -770,7 +780,7 @@ describe('TabErrors.vue', () => {
 
   it('keeps absorbed missing-node markers visible when sections collapse', async () => {
     const { user } = renderComponent((pinia) => {
-      useMissingNodesErrorStore(pinia).setMissingNodeTypes([
+      useMissingNodesErrorStore(pinia).setMissingNodeTypes(ROOT, [
         {
           type: 'OldNode',
           nodeId: '1',
@@ -790,7 +800,7 @@ describe('TabErrors.vue', () => {
           isReplaceable: false
         }
       ])
-      useExecutionErrorStore(pinia).recordPromptError({
+      useExecutionErrorStore(pinia).recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'Node types are unavailable',
         details: ''
@@ -834,7 +844,7 @@ describe('TabErrors.vue', () => {
     } satisfies MissingMediaCandidate
 
     renderComponent((pinia) => {
-      useMissingMediaStore(pinia).setMissingMedia([missingMedia])
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [missingMedia])
     })
 
     expect(screen.getByText('Missing Inputs')).toBeInTheDocument()
@@ -854,7 +864,7 @@ describe('TabErrors.vue', () => {
     })
 
     const { user } = renderComponent((pinia) => {
-      useMissingMediaStore(pinia).setMissingMedia([
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -894,7 +904,7 @@ describe('TabErrors.vue', () => {
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -927,7 +937,7 @@ describe('TabErrors.vue', () => {
           'CLIPTextEncode'
         )
       })
-      useMissingMediaStore(pinia).setMissingMedia([
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -972,7 +982,7 @@ describe('TabErrors.vue', () => {
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
     renderComponent((pinia) => {
       executionErrorStore = useExecutionErrorStore(pinia)
-      executionErrorStore.recordNodeErrors({
+      executionErrorStore.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -986,7 +996,7 @@ describe('TabErrors.vue', () => {
           'KSampler'
         )
       })
-      useMissingMediaStore(pinia).setMissingMedia([
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -1006,7 +1016,7 @@ describe('TabErrors.vue', () => {
       screen.queryByTestId('error-group-execution')
     ).not.toBeInTheDocument()
 
-    executionErrorStore.recordNodeErrors({
+    executionErrorStore.recordNodeErrors(ROOT, {
       '5': nodeError(
         [
           validationError(
@@ -1035,7 +1045,7 @@ describe('TabErrors.vue', () => {
 
     let mediaStore!: ReturnType<typeof useMissingMediaStore>
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1050,7 +1060,7 @@ describe('TabErrors.vue', () => {
         )
       })
       mediaStore = useMissingMediaStore(pinia)
-      mediaStore.setMissingMedia([
+      mediaStore.setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -1069,7 +1079,7 @@ describe('TabErrors.vue', () => {
       screen.queryByTestId('error-group-missing-media')
     ).not.toBeInTheDocument()
 
-    mediaStore.setMissingMedia([
+    mediaStore.setMissingMedia(ROOT, [
       {
         nodeId: '3',
         nodeType: 'LoadImage',
@@ -1098,7 +1108,7 @@ describe('TabErrors.vue', () => {
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1112,7 +1122,7 @@ describe('TabErrors.vue', () => {
           'KSampler'
         )
       })
-      useMissingMediaStore(pinia).setMissingMedia([
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -1153,7 +1163,7 @@ describe('TabErrors.vue', () => {
 
     let mediaStore!: ReturnType<typeof useMissingMediaStore>
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1168,7 +1178,7 @@ describe('TabErrors.vue', () => {
         )
       })
       mediaStore = useMissingMediaStore(pinia)
-      mediaStore.setMissingMedia([
+      mediaStore.setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -1187,7 +1197,7 @@ describe('TabErrors.vue', () => {
       screen.queryByTestId('error-group-missing-media')
     ).not.toBeInTheDocument()
 
-    mediaStore.setMissingMedia([
+    mediaStore.setMissingMedia(ROOT, [
       {
         nodeId: '3',
         nodeType: 'LoadImage',
@@ -1222,7 +1232,7 @@ describe('TabErrors.vue', () => {
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
     renderComponent((pinia) => {
       executionErrorStore = useExecutionErrorStore(pinia)
-      executionErrorStore.recordNodeErrors({
+      executionErrorStore.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1236,7 +1246,7 @@ describe('TabErrors.vue', () => {
           'KSampler'
         )
       })
-      useMissingMediaStore(pinia).setMissingMedia([
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -1283,7 +1293,7 @@ describe('TabErrors.vue', () => {
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
     renderComponent((pinia) => {
       executionErrorStore = useExecutionErrorStore(pinia)
-      executionErrorStore.recordNodeErrors({
+      executionErrorStore.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1297,7 +1307,7 @@ describe('TabErrors.vue', () => {
           'KSampler'
         )
       })
-      useMissingMediaStore(pinia).setMissingMedia([
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -1319,7 +1329,7 @@ describe('TabErrors.vue', () => {
     await user.click(errorChip)
     expect(errorChip).toHaveAttribute('aria-pressed', 'true')
 
-    executionErrorStore.recordNodeErrors({
+    executionErrorStore.recordNodeErrors(ROOT, {
       '1': nodeError(
         [
           validationError(
@@ -1360,7 +1370,7 @@ describe('TabErrors.vue', () => {
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
     renderComponent((pinia) => {
       executionErrorStore = useExecutionErrorStore(pinia)
-      executionErrorStore.recordNodeErrors({
+      executionErrorStore.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1374,7 +1384,7 @@ describe('TabErrors.vue', () => {
           'KSampler'
         )
       })
-      useMissingMediaStore(pinia).setMissingMedia([
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -1389,11 +1399,11 @@ describe('TabErrors.vue', () => {
     const user = userEvent.setup()
     await user.click(screen.getByTestId('errors-summary-filter-error'))
 
-    executionErrorStore.recordNodeErrors(null)
+    executionErrorStore.recordNodeErrors(ROOT, null)
     await nextTick()
 
     expect(screen.getByTestId('error-group-missing-media')).toBeInTheDocument()
-    executionErrorStore.recordNodeErrors({
+    executionErrorStore.recordNodeErrors(ROOT, {
       '1': nodeError(
         [
           validationError(
@@ -1421,7 +1431,7 @@ describe('TabErrors.vue', () => {
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1435,7 +1445,7 @@ describe('TabErrors.vue', () => {
           'KSampler'
         )
       })
-      useMissingMediaStore(pinia).setMissingMedia([
+      useMissingMediaStore(pinia).setMissingMedia(ROOT, [
         {
           nodeId: '3',
           nodeType: 'LoadImage',
@@ -1486,7 +1496,7 @@ describe('TabErrors.vue', () => {
     } satisfies MissingNodeType
 
     renderComponent((pinia) => {
-      useMissingNodesErrorStore(pinia).setMissingNodeTypes([swapNode])
+      useMissingNodesErrorStore(pinia).setMissingNodeTypes(ROOT, [swapNode])
     })
 
     expect(screen.getByText('Swap Nodes')).toBeInTheDocument()
@@ -1515,7 +1525,7 @@ describe('TabErrors.vue', () => {
     } satisfies MissingModelCandidate
 
     renderComponent((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([missingModel])
+      useMissingModelStore(pinia).setMissingModels(ROOT, [missingModel])
     })
 
     expect(screen.getByTestId('missing-model-header-refresh')).toBeVisible()
@@ -1528,7 +1538,7 @@ describe('TabErrors.vue', () => {
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
 
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordExecutionError({
+      useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
         prompt_id: 'abc',
         node_id: '10',
         node_type: 'KSampler',
@@ -1566,7 +1576,7 @@ describe('TabErrors.vue', () => {
     )
 
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1605,7 +1615,7 @@ describe('TabErrors.vue', () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
     const { user } = renderComponent((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
+      useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(

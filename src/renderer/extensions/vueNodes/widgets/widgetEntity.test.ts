@@ -25,6 +25,7 @@ import {
   createNodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 vi.mock(import('@/scripts/app'))
@@ -102,7 +103,8 @@ describe('widgetEntity', () => {
     const interior = nodeWithNumberWidget(subgraph, 'Interior')
     const executionId = createNodeExecutionId([subgraphNode.id, interior.id])
     const errors = useExecutionErrorStore()
-    errors.recordNodeErrors({
+    const rootId = toRootGraphId(rootGraph.id)
+    errors.recordNodeErrors(rootId, {
       [executionId]: {
         errors: [
           {
@@ -116,11 +118,11 @@ describe('widgetEntity', () => {
         dependent_outputs: []
       }
     })
-    expect(errors.lastNodeErrors?.[executionId]).toBeDefined()
+    expect(errors.nodeErrorsFor(rootId)?.[executionId]).toBeDefined()
 
     setWidgetValue(widgetId(rootGraph.id, interior.id, 'steps'), 50)
 
-    expect(errors.lastNodeErrors?.[executionId]).toBeUndefined()
+    expect(errors.nodeErrorsFor(rootId)?.[executionId]).toBeUndefined()
   })
 
   it('follows the upstream node when the widget input is relinked', () => {

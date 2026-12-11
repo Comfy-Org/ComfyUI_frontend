@@ -58,7 +58,11 @@ export function useProcessedWidgets(
       isSelectInputsMode.value &&
       nodeData.mode === LGraphEventMode.ALWAYS &&
       nodeTypeValidForApp(nodeData.type) &&
-      !nodeHasError(nodeData, canvasStore.rootGraphId, getHostNode(nodeData))
+      !nodeHasError(
+        nodeData,
+        canvasStore.currentGraph?.rootGraph,
+        getHostNode(nodeData)
+      )
     )
   })
 

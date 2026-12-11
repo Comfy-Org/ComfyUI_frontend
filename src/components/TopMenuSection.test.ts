@@ -41,6 +41,8 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useExecutionStore } from '@/stores/executionStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
@@ -349,7 +351,18 @@ describe('TopMenuSection', () => {
       vi.mocked(useSettingStore(pinia).get).mockImplementation(
         (key) => key === 'Comfy.RightSidePanel.ShowErrorsTab' || undefined
       )
-      Object.assign(useExecutionErrorStore(pinia), { hasAnyError })
+      const graph = createTestRootGraph()
+      useCanvasStore(pinia).currentGraph = graph
+      if (hasAnyError) {
+        useExecutionErrorStore(pinia).recordPromptError(
+          toRootGraphId(graph.id),
+          {
+            type: 'prompt_outputs_failed_validation',
+            message: 'Prompt outputs failed validation',
+            details: ''
+          }
+        )
+      }
       const propertiesPanelStore = usePropertiesPanelStore(pinia)
       propertiesPanelStore.activeTab = 'settings'
       const { user } = createWrapper({ pinia })

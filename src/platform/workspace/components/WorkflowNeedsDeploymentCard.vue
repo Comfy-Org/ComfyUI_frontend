@@ -22,6 +22,7 @@ import type {
   CustomDeploymentEntry,
   CustomDeploymentOfferKind
 } from '@comfyorg/telemetry/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -69,18 +70,32 @@ const { entry = 'workflow_dialog' } = defineProps<{
 const { t } = useI18n()
 const { markFor, failedCheckNodeTypes } = useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
-
+const workflowStore = useWorkflowStore()
+const openedRootGraphId = workflowStore.activeWorkflow?.graph?.id
 const missingNodes = nodesNeedingDeployment(
-  useMissingNodesErrorStore().missingNodesError?.nodeTypes ?? []
+  openedRootGraphId === undefined
+    ? []
+    : (useMissingNodesErrorStore().missingNodesErrorFor(
+        toRootGraphId(openedRootGraphId)
+      )?.nodeTypes ?? [])
 )
 const packs = missingPacksOf(missingNodes)
-const workflowStore = useWorkflowStore()
 const openedWorkflow = workflowStore.activeWorkflow
 const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
   modelsWhenLastActive && workflowStore.activeWorkflow !== openedWorkflow
     ? modelsWhenLastActive
-    : missingModelsOf(missingModelStore.visibleMissingModelCandidates ?? [])
+    : missingModelsOf(viewedMissingModelCandidates())
 )
+
+function viewedMissingModelCandidates() {
+  const rootGraphId = workflowStore.activeWorkflow?.graph?.id
+  if (rootGraphId === undefined) return []
+  return (
+    missingModelStore.visibleMissingModelCandidatesFor(
+      toRootGraphId(rootGraphId)
+    ) ?? []
+  )
+}
 
 const deploymentPickStore = useDeploymentPickStore()
 const checkedWorkflow = openWorkflowForCheck(missingNodes)

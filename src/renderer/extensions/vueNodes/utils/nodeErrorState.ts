@@ -1,53 +1,63 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import type { GraphDiagnostics } from '@/stores/executionErrorStore'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { locatorIdFromState } from '@/utils/graphTraversalUtil'
-import type { UUID } from '@/utils/uuid'
 
-/** Reads the error stores directly; `node.has_errors` is untracked and would latch. */
-export function nodeHasError(
+function diagnosticsForNode(
+  rootGraph: LGraph | undefined,
+  node: LGraphNode | null
+): GraphDiagnostics | undefined {
+  const root = node?.graph?.rootGraph ?? rootGraph
+  return root ? useExecutionErrorStore().diagnosticsFor(root) : undefined
+}
+
+function hasNodeErrorIn(
+  diagnostics: GraphDiagnostics,
   state: NodeState,
-  rootGraphId: UUID | undefined,
   node: LGraphNode | null
 ): boolean {
-  const executionErrorStore = useExecutionErrorStore()
-  const missingModelStore = useMissingModelStore()
-  const missingMediaStore = useMissingMediaStore()
-
-  const locatorId = locatorIdFromState(state, rootGraphId)
+  const locatorId = locatorIdFromState(state, diagnostics.rootGraphId)
   const hasNodeScopedError =
     locatorId !== null &&
     !!(
-      executionErrorStore.lastExecutionErrorNodeLocatorId === locatorId ||
-      executionErrorStore.getNodeErrors(locatorId) ||
-      missingModelStore.hasMissingModelOnNode(locatorId) ||
-      missingMediaStore.hasMissingMediaOnNode(locatorId)
+      diagnostics.executionErrorNodeLocatorId === locatorId ||
+      diagnostics.getNodeErrors(locatorId) ||
+      diagnostics.hasMissingModelOnNode(locatorId) ||
+      diagnostics.hasMissingMediaOnNode(locatorId)
     )
   if (hasNodeScopedError) return true
 
   return (
     node !== null &&
-    (executionErrorStore.isContainerWithInternalError(node) ||
-      useMissingNodesErrorStore().isContainerWithMissingNode(node) ||
-      missingModelStore.isContainerWithMissingModel(node) ||
-      missingMediaStore.isContainerWithMissingMedia(node))
+    (diagnostics.isContainerWithInternalError(node) ||
+      diagnostics.isContainerWithMissingResource(node))
   )
+}
+
+/**
+ * Reads diagnostics of the node's root graph, or `rootGraph` without a live
+ * node; `node.has_errors` is untracked and would latch.
+ */
+export function nodeHasError(
+  state: NodeState,
+  rootGraph: LGraph | undefined,
+  node: LGraphNode | null
+): boolean {
+  const diagnostics = diagnosticsForNode(rootGraph, node)
+  return !!diagnostics && hasNodeErrorIn(diagnostics, state, node)
 }
 
 export function getNodeErrorSeverity(
   state: NodeState,
-  rootGraphId: UUID | undefined,
+  rootGraph: LGraph | undefined,
   node: LGraphNode | null
 ): 'none' | 'missing' | 'error' {
-  const locator = locatorIdFromState(state, rootGraphId)
-  if (
-    locator &&
-    useExecutionErrorStore().blockingErrorNodeLocatorIds.has(locator)
-  ) {
+  const diagnostics = diagnosticsForNode(rootGraph, node)
+  if (!diagnostics) return 'none'
+  const locator = locatorIdFromState(state, diagnostics.rootGraphId)
+  if (locator && diagnostics.blockingErrorNodeLocatorIds.has(locator)) {
     return 'error'
   }
-  return nodeHasError(state, rootGraphId, node) ? 'missing' : 'none'
+  return hasNodeErrorIn(diagnostics, state, node) ? 'missing' : 'none'
 }

@@ -37,6 +37,9 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 function mockNode(
   id: number,
@@ -51,14 +54,16 @@ function mockNode(
   })
 }
 
+const ROOT_GRAPH_ID = toRootGraphId('8b3e6d1a-4f2c-4a9e-b7d0-1c5e9a3f6b2d')
+
 function mockGraph(): LGraph {
-  return fromAny<LGraph, unknown>({})
+  return fromAny<LGraph, unknown>({ id: ROOT_GRAPH_ID })
 }
 
 function getMissingNodesError(
   store: ReturnType<typeof useMissingNodesErrorStore>
 ) {
-  const error = store.missingNodesError
+  const error = store.missingNodesErrorFor(ROOT_GRAPH_ID)
   if (!error) throw new Error('Expected missingNodesError to be defined')
   return error
 }
@@ -88,21 +93,29 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
         }
       })
     ])
-    rescanAndSurfaceMissingNodes(mockGraph())
+    const graph = mockGraph()
+    Object.assign(useWorkflowStore(), {
+      openWorkflows: [fromPartial<ComfyWorkflow>({ graph })]
+    })
+    rescanAndSurfaceMissingNodes(graph)
     const warnings = useMissingNodesErrorStore()
-    expect(warnings.missingNodesError?.nodeTypes).toMatchObject([
-      { type: 'BooleanBasic', isReplaceable: false }
-    ])
+    expect(
+      warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
+    ).toMatchObject([{ type: 'BooleanBasic', isReplaceable: false }])
 
     settings.settingValues[settingId] = true
     await setting.onChange?.(true, false)
-    expect(warnings.missingNodesError?.nodeTypes).toMatchObject([
+    expect(
+      warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
+    ).toMatchObject([
       { type: 'BooleanBasic', replacement: { new_node_id: 'PrimitiveBoolean' } }
     ])
 
     settings.settingValues[settingId] = false
     await setting.onChange?.(false, true)
-    expect(warnings.missingNodesError?.nodeTypes).toMatchObject([
+    expect(
+      warnings.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes
+    ).toMatchObject([
       { type: 'BooleanBasic', isReplaceable: false, replacement: undefined }
     ])
   })
@@ -117,12 +130,12 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
     rescanAndSurfaceMissingNodes(mockGraph())
 
     const store = useMissingNodesErrorStore()
-    expect(store.missingNodesError).toBeNull()
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)).toBeNull()
   })
 
   it('clears an absorbed missing-node prompt when a rescan finds none', () => {
     const missingNodesStore = useMissingNodesErrorStore()
-    missingNodesStore.surfaceMissingNodes([
+    missingNodesStore.surfaceMissingNodes(ROOT_GRAPH_ID, [
       {
         type: 'MissingNode',
         nodeId: '1',
@@ -130,7 +143,7 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
       }
     ])
     const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.recordPromptError({
+    executionErrorStore.recordPromptError(ROOT_GRAPH_ID, {
       type: 'missing_node_type',
       message: 'MissingNode is unavailable',
       details: ''
@@ -139,8 +152,8 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
 
     rescanAndSurfaceMissingNodes(mockGraph())
 
-    expect(missingNodesStore.missingNodesError).toBeNull()
-    expect(executionErrorStore.lastPromptError).toBeNull()
+    expect(missingNodesStore.missingNodesErrorFor(ROOT_GRAPH_ID)).toBeNull()
+    expect(executionErrorStore.promptErrorFor(ROOT_GRAPH_ID)).toBeNull()
   })
 
   it('detects unregistered nodes as missing', () => {
@@ -266,7 +279,7 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
     rescanAndSurfaceMissingNodes(mockGraph())
 
     const store = useMissingNodesErrorStore()
-    expect(store.missingNodesError).toBeNull()
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)).toBeNull()
   })
 
   it('skips bypassed nodes (mode BYPASS = 4)', () => {
@@ -278,7 +291,7 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
     rescanAndSurfaceMissingNodes(mockGraph())
 
     const store = useMissingNodesErrorStore()
-    expect(store.missingNodesError).toBeNull()
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)).toBeNull()
   })
 
   it('detects active nodes (mode ALWAYS = 0) as missing', () => {

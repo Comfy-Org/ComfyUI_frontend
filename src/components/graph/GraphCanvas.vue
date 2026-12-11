@@ -591,12 +591,29 @@ watch(
 
 onUnmounted(nodeProgressCanvasSync.dispose)
 
-// Repaint canvas when node errors change.
-// Slot error flags are reconciled by reconcileNodeErrorFlags in executionErrorStore.
 watch(
-  () => executionErrorStore.lastNodeErrors,
+  () => {
+    const root = canvasStore.currentGraph?.rootGraph
+    return root ? executionErrorStore.diagnosticsFor(root).nodeErrors : null
+  },
   () => {
     comfyApp.canvas?.setDirty(true, true)
+  }
+)
+
+watch(
+  () => canvasStore.currentGraph?.rootGraph,
+  (root) => {
+    if (root) executionErrorStore.syncLegacyErrorFlags(root)
+  },
+  { immediate: true }
+)
+
+watch(
+  () => canvasStore.rootGraphId,
+  (rootGraphId) => {
+    if (executionErrorStore.errorOverlayRootGraphId !== rootGraphId)
+      executionErrorStore.dismissErrorOverlay()
   }
 )
 

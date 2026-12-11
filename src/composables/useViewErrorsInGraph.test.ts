@@ -9,6 +9,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { useViewErrorsInGraph } from './useViewErrorsInGraph'
 
@@ -33,7 +34,7 @@ function createSelectedCanvas() {
   graph.add(node)
   canvas.select(node)
 
-  return { canvas, node }
+  return { canvas, node, rootGraphId: toRootGraphId(graph.id) }
 }
 
 describe('useViewErrorsInGraph', () => {
@@ -42,14 +43,14 @@ describe('useViewErrorsInGraph', () => {
     const executionErrorStore = useExecutionErrorStore()
     const propertiesPanelStore = usePropertiesPanelStore()
     const workflowStore = useWorkflowStore()
-    const { canvas, node } = createSelectedCanvas()
+    const { canvas, node, rootGraphId } = createSelectedCanvas()
     workflowStore.activeWorkflow = {
       activeMode: 'app'
     } as typeof workflowStore.activeWorkflow
     canvasStore.canvas = canvas
     await nextTick()
     expect(canvasStore.selectedItems).toEqual([node])
-    executionErrorStore.showErrorOverlay()
+    executionErrorStore.showErrorOverlay(rootGraphId)
 
     useViewErrorsInGraph().viewErrorsInGraph(['execution:out_of_memory'])
 
@@ -61,22 +62,23 @@ describe('useViewErrorsInGraph', () => {
     expect(useErrorsTabRequestStore().detailsRequest).toEqual([
       'execution:out_of_memory'
     ])
-    expect(executionErrorStore.isErrorOverlayOpen).toBe(false)
+    expect(executionErrorStore.isErrorOverlayOpenFor(rootGraphId)).toBe(false)
   })
 
   it('opens graph errors when the canvas is not initialized', () => {
     const canvasStore = useCanvasStore()
     const executionErrorStore = useExecutionErrorStore()
     const propertiesPanelStore = usePropertiesPanelStore()
+    const rootGraphId = toRootGraphId(new LGraph().id)
     canvasStore.canvas = null
-    executionErrorStore.showErrorOverlay()
+    executionErrorStore.showErrorOverlay(rootGraphId)
 
     expect(() => useViewErrorsInGraph().viewErrorsInGraph([])).not.toThrow()
 
     expect(propertiesPanelStore.activeTab).toBe('errors')
     expect(propertiesPanelStore.isOpen).toBe(true)
     expect(useErrorsTabRequestStore().detailsRequest).toEqual([])
-    expect(executionErrorStore.isErrorOverlayOpen).toBe(false)
+    expect(executionErrorStore.isErrorOverlayOpenFor(rootGraphId)).toBe(false)
   })
 
   it('drops a details request when the user leaves the errors tab before it opens', async () => {

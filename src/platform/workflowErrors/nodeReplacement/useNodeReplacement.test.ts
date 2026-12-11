@@ -287,9 +287,20 @@ function getActiveWorkflowMock() {
   return activeWorkflow
 }
 
-function seedMissingNodeTypes(types: MissingNodeType[]): void {
-  getActiveWorkflowMock().pendingWarnings = { missingNodeTypes: types }
-  useMissingNodesErrorStore().setMissingNodeTypes(types)
+function seedMissingNodeTypes(
+  rootGraph: LGraph,
+  types: MissingNodeType[]
+): void {
+  const workflow = getActiveWorkflowMock()
+  Object.assign(workflow, {
+    graph: rootGraph,
+    pendingWarnings: { missingNodeTypes: types }
+  })
+  Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
+  useMissingNodesErrorStore().setMissingNodeTypes(
+    toRootGraphId(rootGraph.id),
+    types
+  )
 }
 
 function registerStringFixture(type: string, module: string, widget: string) {
@@ -443,7 +454,7 @@ describe('useNodeReplacement', () => {
       nodeId: String(other.id),
       cnrId: 'other-pack'
     }
-    seedMissingNodeTypes([otherWarning, knownWarning])
+    seedMissingNodeTypes(graph, [otherWarning, knownWarning])
     vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
 
     useNodeReplacement().replaceAllGroups([
@@ -459,7 +470,9 @@ describe('useNodeReplacement', () => {
       otherWarning
     ])
     expect(
-      useMissingNodesErrorStore().visibleMissingNodesError?.nodeTypes
+      useMissingNodesErrorStore().visibleMissingNodesErrorFor(
+        toRootGraphId(graph.id)
+      )?.nodeTypes
     ).toEqual([otherWarning])
   })
 
@@ -1766,7 +1779,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      seedMissingNodeTypes([oldNodeType, 'OtherNode'])
+      seedMissingNodeTypes(graph, [oldNodeType, 'OtherNode'])
 
       const { replaceGroup } = useNodeReplacement()
       replaceGroup({
@@ -1778,7 +1791,9 @@ describe('useNodeReplacement', () => {
         getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
       ).toStrictEqual(['OtherNode'])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual(['OtherNode'])
     })
 
@@ -1799,7 +1814,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       const { replaceGroup } = useNodeReplacement()
       replaceGroup({
@@ -1808,7 +1823,11 @@ describe('useNodeReplacement', () => {
       })
 
       expect(getActiveWorkflowMock().pendingWarnings).toBeNull()
-      expect(useMissingNodesErrorStore().missingNodesError).toBeNull()
+      expect(
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )
+      ).toBeNull()
     })
 
     it('keeps missing node state when only some nodes of a type are replaced', () => {
@@ -1839,7 +1858,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       useNodeReplacement().replaceGroup({
         type: 'OldNode',
@@ -1851,7 +1870,9 @@ describe('useNodeReplacement', () => {
         getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
       ).toStrictEqual([oldNodeType])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual([oldNodeType])
       expect(graph.updateExecutionOrder).toHaveBeenCalledOnce()
       expect(graph.setDirtyCanvas).toHaveBeenCalledWith(true, true)
@@ -1885,7 +1906,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       useNodeReplacement().replaceGroup({
         type: 'OldNode',
@@ -1897,7 +1918,9 @@ describe('useNodeReplacement', () => {
         getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
       ).toStrictEqual([oldNodeType])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual([oldNodeType])
     })
 
@@ -1926,7 +1949,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       useNodeReplacement().replaceGroup({
         type: 'OldNode',
@@ -1938,7 +1961,9 @@ describe('useNodeReplacement', () => {
         getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
       ).toStrictEqual([oldNodeType])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual([oldNodeType])
     })
 
@@ -1961,7 +1986,7 @@ describe('useNodeReplacement', () => {
       })
       // Surfaced by a rescan (e.g. missing_node_type prompt failure): the
       // rendered store has both types but the workflow cache saw neither.
-      useMissingNodesErrorStore().setMissingNodeTypes([
+      useMissingNodesErrorStore().setMissingNodeTypes(GRAPH_SCOPE.rootGraphId, [
         oldNodeType,
         'RescanOnly'
       ])
@@ -1973,7 +1998,9 @@ describe('useNodeReplacement', () => {
       })
 
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual(['RescanOnly'])
       expect(getActiveWorkflowMock().pendingWarnings).toBeNull()
     })
@@ -1990,7 +2017,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       const { replaceGroup } = useNodeReplacement()
       replaceGroup({
@@ -2002,7 +2029,9 @@ describe('useNodeReplacement', () => {
         getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
       ).toStrictEqual([oldNodeType])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual([oldNodeType])
     })
 
@@ -2023,7 +2052,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      useMissingNodesErrorStore().setMissingNodeTypes([
+      useMissingNodesErrorStore().setMissingNodeTypes(GRAPH_SCOPE.rootGraphId, [
         oldNodeType,
         'OtherNode'
       ])
@@ -2036,7 +2065,9 @@ describe('useNodeReplacement', () => {
       })
 
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual(['OtherNode'])
     })
   })
@@ -2069,7 +2100,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      seedMissingNodeTypes([typeA, typeB, 'OtherNode'])
+      seedMissingNodeTypes(graph, [typeA, typeB, 'OtherNode'])
 
       const { replaceAllGroups } = useNodeReplacement()
       replaceAllGroups([
@@ -2087,7 +2118,9 @@ describe('useNodeReplacement', () => {
         getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
       ).toStrictEqual(['OtherNode'])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual(['OtherNode'])
     })
 
@@ -2114,7 +2147,7 @@ describe('useNodeReplacement', () => {
         input_mapping: null,
         output_mapping: null
       })
-      seedMissingNodeTypes([typeA, typeB])
+      seedMissingNodeTypes(graph, [typeA, typeB])
 
       const { replaceAllGroups } = useNodeReplacement()
       replaceAllGroups([
@@ -2132,7 +2165,9 @@ describe('useNodeReplacement', () => {
         getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
       ).toStrictEqual([typeB])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId
+        )?.nodeTypes
       ).toStrictEqual([typeB])
     })
   })

@@ -7,6 +7,7 @@ import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { MissingModelViewModel } from '@/platform/workflowErrors/missingModel/types'
 
 export function getModelStateKey(
@@ -103,7 +104,11 @@ export function useMissingModelInteractions() {
     workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
 
     const nodeIdSet = new Set(referencingNodes.map((ref) => String(ref.nodeId)))
-    store.removeMissingModelByNameOnNodes(modelName, nodeIdSet)
+    store.removeMissingModelByNameOnNodes(
+      toRootGraphId(graph.id),
+      modelName,
+      nodeIdSet
+    )
   }
 
   function getDownloadStatus(key: string) {

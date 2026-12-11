@@ -9,7 +9,7 @@ import {
 } from 'vitest'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
-import { nextTick, reactive, toRaw } from 'vue'
+import { computed, nextTick, reactive, toRaw } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -1255,6 +1255,18 @@ describe('useWorkflowStore', () => {
       expect(clearFirst).toHaveBeenCalledOnce()
       expect(clearSecond).not.toHaveBeenCalled()
       expect(previous.onRemoved).toHaveBeenCalledOnce()
+    })
+
+    it('updates the active workflow graph when the raw instance adopts one', async () => {
+      const workflow = store.createTemporary('adopted.json')
+      await store.openWorkflow(workflow)
+      const activeGraph = computed(() => store.activeWorkflow?.graph ?? null)
+      expect(activeGraph.value).toBeNull()
+      const graph = new LGraph()
+
+      toRaw(workflow).adoptGraph(graph)
+
+      expect(activeGraph.value).toBe(graph)
     })
   })
 

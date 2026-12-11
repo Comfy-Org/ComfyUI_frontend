@@ -2,6 +2,7 @@
 import { useTimeout } from '@vueuse/core'
 import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { cn } from '@comfyorg/tailwind-utils'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toValue, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -32,6 +33,7 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 import { useAppMode } from '@/composables/useAppMode'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 
@@ -48,7 +50,12 @@ const workflowStore = useWorkflowStore()
 const { isBuilderMode } = useAppMode()
 const appModeStore = useAppModeStore()
 const { hasOutputs } = storeToRefs(appModeStore)
-const { hasAnyError, hasMissingError } = storeToRefs(useExecutionErrorStore())
+const executionErrorStore = useExecutionErrorStore()
+const canvasStore = useCanvasStore()
+const viewedDiagnostics = computed(() => {
+  const root = canvasStore.currentGraph?.rootGraph
+  return root ? executionErrorStore.diagnosticsFor(root) : null
+})
 const missingMediaStore = useMissingMediaStore()
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const { overlayMessage } = useErrorOverlayState()
@@ -71,7 +78,12 @@ const linearRunButtonTestId = 'linear-run-button'
 const linearInputDownloadStatusId = 'linear-input-download-status'
 const requiredInputDownloads = computed(() => {
   const requiredFilenames = new Set(
-    (missingMediaStore.missingMediaCandidates ?? []).map(({ name }) => name)
+    (canvasStore.rootGraphId === undefined
+      ? []
+      : (missingMediaStore.missingMediaCandidatesFor(
+          toRootGraphId(canvasStore.rootGraphId)
+        ) ?? [])
+    ).map(({ name }) => name)
   )
   return templateInputDownloadStore.downloads.filter(({ filename }) =>
     requiredFilenames.has(filename)
@@ -106,13 +118,13 @@ const inputDownloadLabel = computed(() =>
 const runButtonIconClass = computed(() =>
   isPreparingInputDownloads.value
     ? 'icon-[lucide--loader-circle] animate-spin'
-    : hasMissingError.value
+    : viewedDiagnostics.value?.hasMissingError
       ? 'icon-[lucide--triangle-alert]'
       : 'icon-[lucide--play]'
 )
 const showRunErrorWarning = computed(
   () =>
-    hasAnyError.value &&
+    !!viewedDiagnostics.value?.hasAnyError &&
     toValue(canRunWorkflows) &&
     toValue(overlayMessage).trim().length > 0
 )

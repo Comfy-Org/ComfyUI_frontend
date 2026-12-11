@@ -16,6 +16,8 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
@@ -28,10 +30,12 @@ import { getNodeErrorSeverity } from './nodeErrorState'
 
 describe('Vue node error severity', () => {
   let rootGraph: LGraph
+  let rootId: RootGraphId
   let node: LGraphNode
 
   beforeEach(() => {
     rootGraph = createTestRootGraph()
+    rootId = toRootGraphId(rootGraph.id)
     node = new LGraphNode('Loader')
     node.id = toNodeId(1)
     rootGraph.add(node)
@@ -49,14 +53,14 @@ describe('Vue node error severity', () => {
     {
       kind: 'node',
       seed: () =>
-        useMissingNodesErrorStore().setMissingNodeTypes([
+        useMissingNodesErrorStore().setMissingNodeTypes(rootId, [
           { type: 'MissingNode', nodeId: 1 }
         ])
     },
     {
       kind: 'model',
       seed: () =>
-        useMissingModelStore().setMissingModels([
+        useMissingModelStore().setMissingModels(rootId, [
           {
             nodeId: createNodeExecutionId([1]),
             nodeType: 'Loader',
@@ -71,15 +75,29 @@ describe('Vue node error severity', () => {
     {
       kind: 'media',
       seed: () =>
-        useMissingMediaStore().setMissingMedia([
+        useMissingMediaStore().setMissingMedia(rootId, [
           createMissingMediaCandidate([toNodeId(1)], { isMissing: true })
         ])
     }
   ])('shows a missing $kind as a warning', ({ seed }) => {
     seed()
-    expect(getNodeErrorSeverity(node._state, rootGraph.id, node)).toBe(
-      'missing'
-    )
+    expect(getNodeErrorSeverity(node._state, rootGraph, node)).toBe('missing')
+  })
+
+  it('flags only the node in the root graph that recorded the error', () => {
+    const otherRoot = createTestRootGraph()
+    const otherNode = new LGraphNode('Loader')
+    otherNode.id = toNodeId(1)
+    otherRoot.add(otherNode)
+    useExecutionErrorStore().recordNodeErrors(rootId, {
+      '1': nodeError([validationError('required_input_missing', 'positive')])
+    })
+
+    expect([
+      getNodeErrorSeverity(node._state, rootGraph, node),
+      getNodeErrorSeverity(otherNode._state, otherRoot, otherNode),
+      getNodeErrorSeverity(otherNode._state, rootGraph, otherNode)
+    ]).toEqual(['error', 'none', 'none'])
   })
 
   it('keeps an absorbed model error amber, prioritizes unrelated errors, and clears after resolution', async () => {
@@ -94,21 +112,21 @@ describe('Vue node error severity', () => {
       isAssetSupported: false,
       isMissing: true
     }
-    models.setMissingModels([candidate])
+    models.setMissingModels(rootId, [candidate])
     const absorbed = validationError('value_not_in_list', 'ckpt_name')
-    errors.recordNodeErrors({ '1': nodeError([absorbed]) })
+    errors.recordNodeErrors(rootId, { '1': nodeError([absorbed]) })
     const severity = computed(() =>
-      getNodeErrorSeverity(node._state, rootGraph.id, node)
+      getNodeErrorSeverity(node._state, rootGraph, node)
     )
     expect(severity.value).toBe('missing')
 
-    errors.recordNodeErrors({
+    errors.recordNodeErrors(rootId, {
       '1': nodeError([absorbed]),
       '2': nodeError([validationError('required_input_missing', 'positive')])
     })
     expect(severity.value).toBe('missing')
 
-    errors.recordNodeErrors({
+    errors.recordNodeErrors(rootId, {
       '1': nodeError([
         absorbed,
         validationError('required_input_missing', 'positive')
@@ -116,9 +134,9 @@ describe('Vue node error severity', () => {
     })
     expect(severity.value).toBe('error')
 
-    errors.recordNodeErrors({ '1': nodeError([absorbed]) })
+    errors.recordNodeErrors(rootId, { '1': nodeError([absorbed]) })
     expect(severity.value).toBe('missing')
-    models.setMissingModels([])
+    models.setMissingModels(rootId, [])
     await nextTick()
     expect(severity.value).toBe('none')
   })
@@ -131,7 +149,7 @@ describe('Vue node error severity', () => {
     ({ isMissing, visible }) => {
       useSettingStore().settingValues['Comfy.ErrorSystem.ShowMissingModels'] =
         visible
-      useMissingModelStore().setMissingModels([
+      useMissingModelStore().setMissingModels(rootId, [
         {
           nodeId: createNodeExecutionId([1]),
           nodeType: 'Loader',
@@ -142,12 +160,10 @@ describe('Vue node error severity', () => {
           isMissing
         }
       ])
-      useExecutionErrorStore().recordNodeErrors({
+      useExecutionErrorStore().recordNodeErrors(rootId, {
         '1': nodeError([validationError('value_not_in_list', 'ckpt_name')])
       })
-      expect(getNodeErrorSeverity(node._state, rootGraph.id, node)).toBe(
-        'error'
-      )
+      expect(getNodeErrorSeverity(node._state, rootGraph, node)).toBe('error')
     }
   )
 
@@ -165,21 +181,19 @@ describe('Vue node error severity', () => {
       id: 100
     })
     rootGraph.add(other)
-    useMissingNodesErrorStore().setMissingNodeTypes([
+    useMissingNodesErrorStore().setMissingNodeTypes(rootId, [
       { type: 'MissingNode', nodeId: '10:20:30' }
     ])
-    expect(getNodeErrorSeverity(host._state, rootGraph.id, host)).toBe(
-      'missing'
-    )
-    useExecutionErrorStore().recordNodeErrors({
+    expect(getNodeErrorSeverity(host._state, rootGraph, host)).toBe('missing')
+    useExecutionErrorStore().recordNodeErrors(rootId, {
       '10:20:30': nodeError([
         validationError('required_input_missing', 'positive')
       ])
     })
     expect([
-      getNodeErrorSeverity(host._state, rootGraph.id, host),
-      getNodeErrorSeverity(nestedHost._state, rootGraph.id, nestedHost),
-      getNodeErrorSeverity(other._state, rootGraph.id, other)
+      getNodeErrorSeverity(host._state, rootGraph, host),
+      getNodeErrorSeverity(nestedHost._state, rootGraph, nestedHost),
+      getNodeErrorSeverity(other._state, rootGraph, other)
     ]).toEqual(['error', 'error', 'none'])
   })
 
@@ -191,23 +205,21 @@ describe('Vue node error severity', () => {
       inputName: 'image',
       boundaryName: 'renamed_image'
     })
-    useMissingMediaStore().setMissingMedia([
+    useMissingMediaStore().setMissingMedia(rootId, [
       createMissingMediaCandidate([toNodeId(12), toNodeId(5)], {
         isMissing: true
       })
     ])
     const errors = useExecutionErrorStore()
-    errors.recordNodeErrors({
+    errors.recordNodeErrors(rootId, {
       '12:5': nodeError([validationError('value_not_in_list', 'image')])
     })
-    expect(getNodeErrorSeverity(host._state, rootGraph.id, host)).toBe(
-      'missing'
-    )
-    errors.recordExecutionError(runtimeError('12:5'))
-    expect(getNodeErrorSeverity(host._state, rootGraph.id, host)).toBe('error')
-    expect(getNodeErrorSeverity(interior._state, rootGraph.id, interior)).toBe(
+    expect(getNodeErrorSeverity(host._state, rootGraph, host)).toBe('missing')
+    errors.recordExecutionError(rootId, runtimeError('12:5'))
+    expect(getNodeErrorSeverity(host._state, rootGraph, host)).toBe('error')
+    expect(getNodeErrorSeverity(interior._state, rootGraph, interior)).toBe(
       'error'
     )
-    expect(getNodeErrorSeverity(node._state, rootGraph.id, node)).toBe('none')
+    expect(getNodeErrorSeverity(node._state, rootGraph, node)).toBe('none')
   })
 })

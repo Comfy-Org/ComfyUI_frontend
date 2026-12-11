@@ -148,7 +148,8 @@ if (isCloud) {
   }
   onBeforeUnmount(
     setMissingNodesNotice(
-      (nodeTypes, opening) => void noticeMissingNodes(nodeTypes, check, opening)
+      (rootGraphId, nodeTypes, opening) =>
+        void noticeMissingNodes(rootGraphId, nodeTypes, check, opening)
     )
   )
 }

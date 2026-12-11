@@ -18,6 +18,8 @@ import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionErrorStore } from './executionErrorStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useBottomPanelStore } from './workspace/bottomPanelStore'
@@ -128,6 +130,7 @@ function workspaceStoreSetup() {
   }
 
   const executionErrorStore = useExecutionErrorStore()
+  const canvasStore = useCanvasStore()
 
   return {
     spinner,
@@ -146,8 +149,18 @@ function workspaceStoreSetup() {
     bottomPanel,
     user: partialUserStore,
 
-    lastNodeErrors: computed(() => executionErrorStore.lastNodeErrors),
-    lastExecutionError: computed(() => executionErrorStore.lastExecutionError),
+    lastNodeErrors: computed(() => {
+      const root = canvasStore.currentGraph?.rootGraph
+      return root
+        ? executionErrorStore.nodeErrorsFor(toRootGraphId(root.id))
+        : null
+    }),
+    lastExecutionError: computed(() => {
+      const root = canvasStore.currentGraph?.rootGraph
+      return root
+        ? executionErrorStore.executionErrorFor(toRootGraphId(root.id))
+        : null
+    }),
 
     registerSidebarTab,
     registerSidebarTabForExtension,

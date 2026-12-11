@@ -87,6 +87,7 @@ export function useSetWidgetValue() {
     const source = resolvePromotedWidgetSource(rootGraph, widgetNode, widget)
     if (source?.sourceExecutionId) {
       executionErrorStore.clearWidgetRelatedErrors(
+        rootGraph,
         source.sourceExecutionId,
         source.sourceWidgetName,
         source.sourceWidgetName,
@@ -99,6 +100,7 @@ export function useSetWidgetValue() {
     }
 
     executionErrorStore.clearWidgetRelatedErrors(
+      rootGraph,
       executionId,
       widget.name,
       widget.name,

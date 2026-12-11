@@ -1,8 +1,9 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, shallowRef } from 'vue'
+import { computed, markRaw, shallowRef } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -28,6 +29,7 @@ import type {
   MarkFor
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -54,6 +56,8 @@ vi.mock(import('@/platform/workspace/openWorkflowForCheck'), () => ({
 type ActiveWorkflow = NonNullable<
   ReturnType<typeof useWorkflowStore>['activeWorkflow']
 >
+
+const ROOT = toRootGraphId('8e1f6a52-3c4d-4b7a-9f10-2a6b5c7d8e90')
 
 const deployment: WorkspaceDeployment = {
   deployment_id: 'dep-1',
@@ -116,7 +120,7 @@ function listing(
 }
 
 function workflowMissing(nodeTypes: MissingNodeType[]) {
-  useMissingNodesErrorStore().setMissingNodeTypes(nodeTypes)
+  useMissingNodesErrorStore().setMissingNodeTypes(ROOT, nodeTypes)
 }
 
 function listingAnswersLater(): () => void {
@@ -135,8 +139,19 @@ function anotherWorkflowOpens() {
   })
 }
 
+function workflowOnScreen(workflow: Partial<ActiveWorkflow> = {}) {
+  const graph = new LGraph()
+  graph.id = ROOT
+  useWorkflowStore().activeWorkflow = fromPartial<ActiveWorkflow>({
+    path: 'workflows/missing.json',
+    graph: markRaw(graph),
+    ...workflow
+  })
+}
+
 describe(noticeMissingNodes, () => {
   beforeEach(() => {
+    workflowOnScreen()
     offered.value = true
     cloudMark.value = null
     deploymentMarks.value = {}
@@ -179,7 +194,7 @@ describe(noticeMissingNodes, () => {
       finds: string
       marks: Record<string, DeploymentCompatibilityMark>
     }[])('opens the dialog once the check finds $finds', async ({ marks }) => {
-      void noticeMissingNodes(UNSUPPORTED, check)
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check)
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS - 1)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
 
@@ -193,7 +208,7 @@ describe(noticeMissingNodes, () => {
       checkFailed.value = true
       retryPending.value = true
 
-      void noticeMissingNodes(UNSUPPORTED, check)
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check)
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS - 1)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
 
@@ -205,7 +220,7 @@ describe(noticeMissingNodes, () => {
       checkFailed.value = true
       retryPending.value = true
 
-      void noticeMissingNodes(UNSUPPORTED, check, 'reopened')
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check, 'reopened')
       await vi.advanceTimersByTimeAsync(5_000)
       checkFailed.value = false
       retryPending.value = false
@@ -216,7 +231,7 @@ describe(noticeMissingNodes, () => {
     })
 
     it('opens the Create dialog from the editor’s own missing list as soon as every retry has failed', async () => {
-      void noticeMissingNodes(UNSUPPORTED, check)
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check)
       await vi.advanceTimersByTimeAsync(1_000)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
 
@@ -229,15 +244,15 @@ describe(noticeMissingNodes, () => {
     it('leaves a reopened workflow to the error overlay when the check fails', async () => {
       checkFailed.value = true
 
-      void noticeMissingNodes(UNSUPPORTED, check, 'reopened')
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check, 'reopened')
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
 
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-      expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+      expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     })
 
     it('opens no dialog when the check answers only after the wait', async () => {
-      void noticeMissingNodes(UNSUPPORTED, check)
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check)
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
       checkAnswers({ 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET })
       await vi.advanceTimersByTimeAsync(0)
@@ -248,7 +263,7 @@ describe(noticeMissingNodes, () => {
     it('opens the dialog at once for an empty listing, without waiting for the check', async () => {
       listing(true, null)
 
-      void noticeMissingNodes(UNSUPPORTED, check)
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check)
       await vi.advanceTimersByTimeAsync(0)
 
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
@@ -257,14 +272,14 @@ describe(noticeMissingNodes, () => {
     it('opens no dialog when the check has not answered for this workflow within the wait', async () => {
       cloudMark.value = { kind: 'missing', nodeTypes: ['RMBG'] }
 
-      void noticeMissingNodes(UNSUPPORTED, check)
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check)
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
 
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
     })
 
     it('opens the dialog for a reopened workflow once the check finds a ready deployment that runs it', async () => {
-      void noticeMissingNodes(UNSUPPORTED, check, 'reopened')
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check, 'reopened')
       checkAnswers({ 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET })
       await vi.advanceTimersByTimeAsync(0)
 
@@ -272,30 +287,30 @@ describe(noticeMissingNodes, () => {
     })
 
     it('leaves the offer to the error overlay for a reopened workflow no deployment runs', async () => {
-      void noticeMissingNodes(UNSUPPORTED, check, 'reopened')
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check, 'reopened')
       checkAnswers({ 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET })
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
 
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-      expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+      expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     })
 
     it('opens no switch dialog for a reopened workflow once this page already showed the dialog', async () => {
-      void noticeMissingNodes(UNSUPPORTED, check)
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check)
       checkAnswers({ 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET })
       await vi.advanceTimersByTimeAsync(0)
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
 
       checkAnswers({ 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET })
-      void noticeMissingNodes(UNSUPPORTED, check, 'reopened')
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check, 'reopened')
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
 
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
-      expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+      expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     })
 
     it('opens no dialog once another workflow is active', async () => {
-      void noticeMissingNodes(UNSUPPORTED, check)
+      void noticeMissingNodes(ROOT, UNSUPPORTED, check)
       anotherWorkflowOpens()
       checkAnswers({ 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET })
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
@@ -308,10 +323,10 @@ describe(noticeMissingNodes, () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
 
-    await noticeMissingNodes(UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it.for([
@@ -353,9 +368,9 @@ describe(noticeMissingNodes, () => {
       listing(true, boot, deployments)
       workflowMissing(nodes)
 
-      await noticeMissingNodes(nodes, check)
+      await noticeMissingNodes(ROOT, nodes, check)
 
-      expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+      expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
     }
   )
@@ -365,9 +380,9 @@ describe(noticeMissingNodes, () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
 
-    void noticeMissingNodes(UNSUPPORTED, check)
+    void noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it.for([
@@ -389,7 +404,7 @@ describe(noticeMissingNodes, () => {
       const answer = listingAnswersLater()
       workflowMissing(UNSUPPORTED)
 
-      const noticed = noticeMissingNodes(UNSUPPORTED, check)
+      const noticed = noticeMissingNodes(ROOT, UNSUPPORTED, check)
       await vi.advanceTimersByTimeAsync(after)
       listing(true, null)
       answer()
@@ -405,7 +420,7 @@ describe(noticeMissingNodes, () => {
     listingAnswersLater()
     workflowMissing(UNSUPPORTED)
 
-    const noticed = noticeMissingNodes(UNSUPPORTED, check)
+    const noticed = noticeMissingNodes(ROOT, UNSUPPORTED, check)
     anotherWorkflowOpens()
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS)
     await noticed
@@ -418,7 +433,7 @@ describe(noticeMissingNodes, () => {
     const answer = listingAnswersLater()
     workflowMissing(UNSUPPORTED)
 
-    const noticed = noticeMissingNodes(UNSUPPORTED, check)
+    const noticed = noticeMissingNodes(ROOT, UNSUPPORTED, check)
     workflowMissing([])
     answer()
     await noticed
@@ -441,7 +456,7 @@ describe(noticeMissingNodes, () => {
       const answer = listingAnswersLater()
       workflowMissing(UNSUPPORTED)
 
-      const noticed = noticeMissingNodes(UNSUPPORTED, check)
+      const noticed = noticeMissingNodes(ROOT, UNSUPPORTED, check)
       meanwhile()
       answer()
       await noticed
@@ -455,22 +470,20 @@ describe(noticeMissingNodes, () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
 
-    await noticeMissingNodes(UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
   it('does not open the dialog over App mode', async () => {
-    useWorkflowStore().activeWorkflow = fromPartial<ActiveWorkflow>({
-      activeMode: 'app'
-    })
+    workflowOnScreen({ activeMode: 'app' })
     listing(true, null)
     workflowMissing(UNSUPPORTED)
 
-    await noticeMissingNodes(UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
@@ -479,12 +492,12 @@ describe(noticeMissingNodes, () => {
     const answer = listingAnswersLater()
     workflowMissing(UNSUPPORTED)
 
-    const noticed = noticeMissingNodes(UNSUPPORTED, check)
+    const noticed = noticeMissingNodes(ROOT, UNSUPPORTED, check)
     usePlatformFrameStore().session = fromPartial({ id: 1 })
     answer()
     await noticed
 
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
@@ -492,10 +505,10 @@ describe(noticeMissingNodes, () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
 
-    await noticeMissingNodes(UNSUPPORTED, check, 'reopened')
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check, 'reopened')
 
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it('still opens the dialog for nodes a reopened workflow left to the error overlay, once a workflow with them is brought in', async () => {
@@ -504,8 +517,8 @@ describe(noticeMissingNodes, () => {
     ]
     listing(true, null)
     workflowMissing(rmbg)
-    await noticeMissingNodes(rmbg, check, 'reopened')
-    await noticeMissingNodes(rmbg, check)
+    await noticeMissingNodes(ROOT, rmbg, check, 'reopened')
+    await noticeMissingNodes(ROOT, rmbg, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
   })
@@ -513,8 +526,8 @@ describe(noticeMissingNodes, () => {
   it('opens the dialog on its own once per page, and leaves a later workflow with other missing nodes to the error overlay', async () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
-    await noticeMissingNodes(UNSUPPORTED, check)
-    await noticeMissingNodes(UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
 
@@ -522,18 +535,18 @@ describe(noticeMissingNodes, () => {
       { type: 'RMBG', cnrId: 'comfyui-rmbg', isReplaceable: false }
     ]
     workflowMissing(others)
-    await noticeMissingNodes(others, check)
+    await noticeMissingNodes(ROOT, others, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useExecutionErrorStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
   })
 
   it('keeps the page offer for a later workflow when the dialog fails to open', async () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
     vi.mocked(openWorkflowNeedsDeploymentDialog).mockResolvedValueOnce(false)
-    await noticeMissingNodes(UNSUPPORTED, check)
-    await noticeMissingNodes(UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
   })
@@ -544,8 +557,8 @@ describe(noticeMissingNodes, () => {
     vi.mocked(openWorkflowNeedsDeploymentDialog).mockRejectedValueOnce(
       new Error('chunk failed')
     )
-    await noticeMissingNodes(UNSUPPORTED, check)
-    await noticeMissingNodes(UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
   })
@@ -559,9 +572,9 @@ describe(noticeMissingNodes, () => {
     }))
     listing(true, null)
     workflowMissing(UNSUPPORTED)
-    await noticeMissingNodes(UNSUPPORTED, check)
+    await noticeMissingNodes(ROOT, UNSUPPORTED, check)
     workflowMissing(twoNodes)
-    await noticeMissingNodes(twoNodes, check)
+    await noticeMissingNodes(ROOT, twoNodes, check)
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
   })

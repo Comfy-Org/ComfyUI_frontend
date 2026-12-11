@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, markRaw, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
@@ -18,6 +18,7 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
@@ -25,6 +26,7 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import type { useComfyRegistryService } from '@/services/comfyRegistryService'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -33,6 +35,7 @@ import {
   runtimeError,
   validationError
 } from '@/utils/__tests__/nodeErrorHelpers'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import {
   getExecutionIdByNode,
   getNodeByExecutionId
@@ -216,6 +219,8 @@ function makeMedia(
   }
 }
 
+const ROOT = toRootGraphId('d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6')
+
 const selectedItems = ref<Positionable[]>([])
 
 function createErrorGroups() {
@@ -242,6 +247,10 @@ function addSubgraphHost(hostId: number) {
 
 describe('useErrorGroups', () => {
   beforeEach(() => {
+    app.rootGraph.id = ROOT
+    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
+      graph: markRaw(app.rootGraph)
+    })
     selectedItems.value = []
     mockIsCloud.value = false
     return () => app.rootGraph.clear()
@@ -256,7 +265,7 @@ describe('useErrorGroups', () => {
     it('groups non-replaceable nodes by cnrId', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeA', { cnrId: 'pack-1' }),
         makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' }),
         makeMissingNodeType('NodeC', { cnrId: 'pack-2', nodeId: '3' })
@@ -277,7 +286,7 @@ describe('useErrorGroups', () => {
     it('excludes replaceable nodes from missingPackGroups', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
           replacement: { new_node_id: 'NewNode' }
@@ -296,7 +305,7 @@ describe('useErrorGroups', () => {
     it('groups nodes without cnrId under null packId', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('UnknownNode', { nodeId: '1' }),
         makeMissingNodeType('AnotherUnknown', { nodeId: '2' })
       ])
@@ -310,7 +319,7 @@ describe('useErrorGroups', () => {
     it('sorts groups alphabetically with null packId last', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeA', { cnrId: 'zebra-pack' }),
         makeMissingNodeType('NodeB', { nodeId: '2' }),
         makeMissingNodeType('NodeC', { cnrId: 'alpha-pack', nodeId: '3' })
@@ -324,7 +333,7 @@ describe('useErrorGroups', () => {
     it('sorts nodeTypes within each group alphabetically by type then nodeId', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' }),
         makeMissingNodeType('NodeA', { cnrId: 'pack-1', nodeId: '3' }),
         makeMissingNodeType('NodeA', { cnrId: 'pack-1', nodeId: '1' })
@@ -341,7 +350,7 @@ describe('useErrorGroups', () => {
     it('handles string nodeType entries', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         fromAny<MissingNodeType, unknown>('StringGroupNode')
       ])
       await nextTick()
@@ -360,7 +369,7 @@ describe('useErrorGroups', () => {
     it('includes missing_node group when missing nodes exist', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeA', { cnrId: 'pack-1' })
       ])
       await nextTick()
@@ -380,7 +389,7 @@ describe('useErrorGroups', () => {
       mockIsCloud.value = true
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeA', { cnrId: 'pack-1' })
       ])
       await nextTick()
@@ -407,7 +416,7 @@ describe('useErrorGroups', () => {
       })
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeA', { cnrId: 'pack-1' })
       ])
       await nextTick()
@@ -423,7 +432,7 @@ describe('useErrorGroups', () => {
     it('includes swap_nodes group when replaceable nodes exist', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
           replacement: { new_node_id: 'NewNode' }
@@ -440,7 +449,7 @@ describe('useErrorGroups', () => {
     it('includes both swap_nodes and missing_node when both exist', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
           replacement: { new_node_id: 'NewNode' }
@@ -460,7 +469,7 @@ describe('useErrorGroups', () => {
     it('swap_nodes has lower priority than missing_node', async () => {
       const { groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
           replacement: { new_node_id: 'NewNode' }
@@ -484,19 +493,21 @@ describe('useErrorGroups', () => {
     it('places every error-severity group before missing-severity groups', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
         details: ''
       })
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': nodeError([validationError('required_input_missing', 'model')])
       })
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model.safetensors', { nodeId: '2' })
       ])
-      store.surfaceMissingMedia([makeMedia('portrait.png', { nodeId: '3' })])
-      missingNodesStore.setMissingNodeTypes([
+      store.surfaceMissingMedia(ROOT, [
+        makeMedia('portrait.png', { nodeId: '3' })
+      ])
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', {
           nodeId: '4',
           cnrId: 'missing-pack'
@@ -520,7 +531,7 @@ describe('useErrorGroups', () => {
 
     it('uses fallback catalog grouping for unknown node validation errors', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -545,7 +556,7 @@ describe('useErrorGroups', () => {
 
     it('resolves required_input_missing item display copy', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -601,7 +612,7 @@ describe('useErrorGroups', () => {
           ? (subgraphNode.subgraph.getNodeById(toNodeId(interiorId)) ?? null)
           : subgraphNode
       })
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '12:5': nodeError(
           [
             validationError(
@@ -632,7 +643,7 @@ describe('useErrorGroups', () => {
 
     it('groups node validation errors by catalog id across node types', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -682,7 +693,7 @@ describe('useErrorGroups', () => {
     it('uses general execution_failed display fields for unrecognized runtime execution errors', async () => {
       mockIsCloud.value = true
       const { store, groups } = createErrorGroups()
-      store.recordExecutionError({
+      store.recordExecutionError(ROOT, {
         prompt_id: 'test-prompt',
         timestamp: Date.now(),
         node_id: 5,
@@ -720,7 +731,7 @@ describe('useErrorGroups', () => {
       'renders a runtime execution error that arrives with traceback $traceback',
       async ({ traceback }) => {
         const { store, groups } = createErrorGroups()
-        store.recordExecutionError({
+        store.recordExecutionError(ROOT, {
           ...runtimeError(5),
           node_type: 'KSampler',
           exception_type: 'RuntimeError',
@@ -744,7 +755,7 @@ describe('useErrorGroups', () => {
 
     it('renders an unnormalisable execution error as a blocking unlocated card', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordExecutionError(runtimeError('not::a-node'))
+      store.recordExecutionError(ROOT, runtimeError('not::a-node'))
       await nextTick()
 
       const executionGroup = groups.allErrorGroups.value.find(
@@ -765,7 +776,7 @@ describe('useErrorGroups', () => {
 
     it('counts an unlocated node once across validation and runtime errors', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         'not::a-node': nodeError([
           validationError('required_input_missing', 'clip')
         ])
@@ -773,7 +784,7 @@ describe('useErrorGroups', () => {
       await nextTick()
       expect(groups.errorNodeCount.value).toBe(1)
 
-      store.recordExecutionError(runtimeError('not::a-node'))
+      store.recordExecutionError(ROOT, runtimeError('not::a-node'))
       await nextTick()
 
       expect(groups.errorNodeCount.value).toBe(1)
@@ -783,12 +794,12 @@ describe('useErrorGroups', () => {
       'excludes prompt and runtime errors without a node ID from affected nodes: $nodeId',
       async ({ nodeId }) => {
         const { store, groups } = createErrorGroups()
-        store.recordPromptError({
+        store.recordPromptError(ROOT, {
           type: 'prompt_no_outputs',
           message: 'No outputs',
           details: ''
         })
-        store.recordExecutionError(runtimeError(nodeId))
+        store.recordExecutionError(ROOT, runtimeError(nodeId))
         await nextTick()
 
         expect(groups.allErrorGroups.value).toHaveLength(2)
@@ -802,8 +813,8 @@ describe('useErrorGroups', () => {
       )
       const fixture = createUnnormalisableModelErrorFixture()
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels(fixture.missingModels)
-      store.recordNodeErrors(fixture.nodeErrors)
+      store.surfaceMissingModels(ROOT, fixture.missingModels)
+      store.recordNodeErrors(ROOT, fixture.nodeErrors)
       await nextTick()
 
       const executionGroup = groups.allErrorGroups.value.find(
@@ -824,7 +835,7 @@ describe('useErrorGroups', () => {
     it('adds display fields for targeted runtime execution errors', async () => {
       mockIsCloud.value = true
       const { store, groups } = createErrorGroups()
-      store.recordExecutionError({
+      store.recordExecutionError(ROOT, {
         prompt_id: 'test-prompt',
         timestamp: Date.now(),
         node_id: 5,
@@ -857,7 +868,7 @@ describe('useErrorGroups', () => {
 
     it('includes prompt error when present', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
         details: ''
@@ -881,7 +892,7 @@ describe('useErrorGroups', () => {
         details: ''
       })
       assert(promptError)
-      useExecutionErrorStore().recordPromptError(promptError)
+      useExecutionErrorStore().recordPromptError(ROOT, promptError)
       const pinia = getActivePinia()
       assert(pinia)
       render(
@@ -909,7 +920,7 @@ describe('useErrorGroups', () => {
 
     it('carries prompt error details onto the card item', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'apply_failed',
         message: 'An agent edit could not be applied to the workflow document.',
         details: 'op_rejected: unknown_widget at seed'
@@ -930,7 +941,7 @@ describe('useErrorGroups', () => {
     it('includes prompt error when a node is selected', async () => {
       const { store, groups } = createErrorGroups()
       selectedItems.value = [addNode(1)]
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
         details: ''
@@ -946,7 +957,7 @@ describe('useErrorGroups', () => {
 
     it('sorts cards within an execution group by nodeId numerically', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '10': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -974,7 +985,7 @@ describe('useErrorGroups', () => {
 
     it('sorts cards with subpath nodeIds before higher root IDs', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '2': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -1002,7 +1013,7 @@ describe('useErrorGroups', () => {
 
     it('sorts deeply nested nodeIds by each segment numerically', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '10:11:99': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -1032,7 +1043,7 @@ describe('useErrorGroups', () => {
   describe('filteredGroups', () => {
     it('returns all groups when search query is empty', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -1046,7 +1057,7 @@ describe('useErrorGroups', () => {
 
     it('filters groups based on search query', async () => {
       const { store, groups, searchQuery } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -1097,7 +1108,7 @@ describe('useErrorGroups', () => {
 
     it('groups asset-supported models by directory', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
           isAssetSupported: true
@@ -1125,7 +1136,7 @@ describe('useErrorGroups', () => {
 
     it('puts unsupported models in a separate group', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
           isAssetSupported: true
@@ -1146,7 +1157,7 @@ describe('useErrorGroups', () => {
 
     it('merges same-named models into one view model with multiple referencingNodes', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('shared_model.safetensors', {
           nodeId: '1',
           widgetName: 'ckpt_name',
@@ -1170,7 +1181,7 @@ describe('useErrorGroups', () => {
 
     it('groups non-asset-supported models by directory in OSS', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
           isAssetSupported: false
@@ -1202,7 +1213,7 @@ describe('useErrorGroups', () => {
 
     it('does not lump non-asset-supported models into UNSUPPORTED group in OSS', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
           isAssetSupported: false
@@ -1224,7 +1235,7 @@ describe('useErrorGroups', () => {
     it('drops the missing_model group while its warning is off and restores it when on', async () => {
       const { store, groups } = createErrorGroups()
       const settingStore = useSettingStore()
-      store.surfaceMissingModels([makeModel('model_a.safetensors')])
+      store.surfaceMissingModels(ROOT, [makeModel('model_a.safetensors')])
       await nextTick()
       expect(groups.missingModelGroups.value).toHaveLength(1)
 
@@ -1244,7 +1255,7 @@ describe('useErrorGroups', () => {
 
     it('includes missing_model group in allErrorGroups', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([makeModel('model_a.safetensors')])
+      store.surfaceMissingModels(ROOT, [makeModel('model_a.safetensors')])
       await nextTick()
 
       const modelGroup = groups.allErrorGroups.value.find(
@@ -1267,7 +1278,7 @@ describe('useErrorGroups', () => {
 
     it('puts unsupported models into UNSUPPORTED group in Cloud', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
           isAssetSupported: false
@@ -1287,7 +1298,7 @@ describe('useErrorGroups', () => {
 
     it('groups asset-supported models by directory in Cloud', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model_a.safetensors', {
           directory: 'checkpoints',
           isAssetSupported: true
@@ -1310,7 +1321,7 @@ describe('useErrorGroups', () => {
   describe('selection does not shrink displayed groups', () => {
     it('missingModelGroups returns total candidates regardless of selection', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('a.safetensors', { nodeId: '1', directory: 'checkpoints' }),
         makeModel('b.safetensors', { nodeId: '2', directory: 'checkpoints' })
       ])
@@ -1331,7 +1342,7 @@ describe('useErrorGroups', () => {
   describe('missing media counting', () => {
     it('counts missing media by affected node rows, not grouped filenames', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingMedia([
+      store.surfaceMissingMedia(ROOT, [
         makeMedia('shared.png', { nodeId: '1', nodeType: 'LoadImage' }),
         makeMedia('shared.png', { nodeId: '2', nodeType: 'PreviewImage' })
       ])
@@ -1360,11 +1371,13 @@ describe('useErrorGroups', () => {
         const hasBlockingError = useHasBlockingError()
         const inputName = kind === 'models' ? 'ckpt_name' : 'image'
         if (kind === 'models') {
-          store.surfaceMissingModels([makeModel('missing.safetensors')])
+          store.surfaceMissingModels(ROOT, [makeModel('missing.safetensors')])
         } else {
-          store.surfaceMissingMedia([makeMedia('missing.png', { nodeId: '1' })])
+          store.surfaceMissingMedia(ROOT, [
+            makeMedia('missing.png', { nodeId: '1' })
+          ])
         }
-        store.recordNodeErrors({
+        store.recordNodeErrors(ROOT, {
           '1': nodeError([validationError('value_not_in_list', inputName)])
         })
         await nextTick()
@@ -1377,7 +1390,7 @@ describe('useErrorGroups', () => {
         expect(groups.allErrorGroups.value).toEqual([
           expect.objectContaining({ type: 'execution', severity: 'error' })
         ])
-        expect(store.lastNodeErrors).not.toBeNull()
+        expect(store.nodeErrorsFor(ROOT)).not.toBeNull()
 
         useSettingStore().settingValues[settingId] = true
         await nextTick()
@@ -1392,7 +1405,7 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       const hasBlockingError = useHasBlockingError()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
       const promptError = {
@@ -1400,33 +1413,33 @@ describe('useErrorGroups', () => {
         message: 'MissingNode is unavailable',
         details: ''
       }
-      store.recordPromptError(promptError)
+      store.recordPromptError(ROOT, promptError)
       await nextTick()
 
       useSettingStore().settingValues['Comfy.ErrorSystem.ShowMissingNodes'] =
         false
-      store.retireResolvedMissingNodePromptError()
+      store.retireResolvedMissingNodePromptError(ROOT)
       await nextTick()
 
-      expect(store.lastPromptError).toEqual(promptError)
+      expect(store.promptErrorFor(ROOT)).toEqual(promptError)
       expect(hasBlockingError.value).toBe(true)
       expect(groups.allErrorGroups.value).toEqual([
         expect.objectContaining({ type: 'execution', severity: 'error' })
       ])
 
-      missingNodesStore.removeMissingNodesByType(['MissingNode'])
+      missingNodesStore.removeMissingNodesByType(ROOT, ['MissingNode'])
       await nextTick()
-      expect(store.lastPromptError).toBeNull()
+      expect(store.promptErrorFor(ROOT)).toBeNull()
       expect(hasBlockingError.value).toBe(false)
     })
 
     it('absorbs a tracked missing-node prompt error into its pack group', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
         details: ''
@@ -1449,13 +1462,13 @@ describe('useErrorGroups', () => {
     it('marks the swap section when all missing node types are replaceable', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
           replacement: { new_node_id: 'NewNode' }
         })
       ])
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'OldNode is unavailable',
         details: ''
@@ -1476,7 +1489,7 @@ describe('useErrorGroups', () => {
     it('marks both missing-node sections when both flavors blocked the run', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('OldNode', {
           isReplaceable: true,
           replacement: { new_node_id: 'NewNode' }
@@ -1486,7 +1499,7 @@ describe('useErrorGroups', () => {
           cnrId: 'missing-pack'
         })
       ])
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'Node types are unavailable',
         details: ''
@@ -1505,7 +1518,7 @@ describe('useErrorGroups', () => {
 
     it('keeps a missing-node prompt error when no missing nodes are tracked', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
         details: ''
@@ -1526,10 +1539,10 @@ describe('useErrorGroups', () => {
     it('keeps a different prompt error when missing nodes are tracked', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
         details: ''
@@ -1555,10 +1568,10 @@ describe('useErrorGroups', () => {
       const { store } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       const hasBlockingError = useHasBlockingError()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
         details: ''
@@ -1567,7 +1580,7 @@ describe('useErrorGroups', () => {
 
       expect(hasBlockingError.value).toBe(false)
 
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
         details: ''
@@ -1581,19 +1594,19 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
       const hasBlockingError = useHasBlockingError()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
         details: ''
       })
 
-      missingNodesStore.removeMissingNodesByType(['MissingNode'])
+      missingNodesStore.removeMissingNodesByType(ROOT, ['MissingNode'])
       await nextTick()
 
-      expect(store.lastPromptError).toBeNull()
+      expect(store.promptErrorFor(ROOT)).toBeNull()
       expect(
         groups.allErrorGroups.value.some((group) => group.type === 'execution')
       ).toBe(false)
@@ -1603,19 +1616,19 @@ describe('useErrorGroups', () => {
     it('keeps an unrelated prompt error after missing nodes are resolved', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('MissingNode', { cnrId: 'missing-pack' })
       ])
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
         details: ''
       })
 
-      missingNodesStore.removeMissingNodesByType(['MissingNode'])
+      missingNodesStore.removeMissingNodesByType(ROOT, ['MissingNode'])
       await nextTick()
 
-      expect(store.lastPromptError?.type).toBe('prompt_no_outputs')
+      expect(store.promptErrorFor(ROOT)?.type).toBe('prompt_no_outputs')
       expect(
         groups.allErrorGroups.value.find(
           (group) => group.groupKey === 'execution:prompt:prompt_no_outputs'
@@ -1626,7 +1639,7 @@ describe('useErrorGroups', () => {
     it('keeps a missing-node prompt absorbed while missing nodes remain', async () => {
       const { store, groups } = createErrorGroups()
       const missingNodesStore = useMissingNodesErrorStore()
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('ReplaceableNode', {
           isReplaceable: true,
           replacement: { new_node_id: 'ReplacementNode' }
@@ -1636,16 +1649,16 @@ describe('useErrorGroups', () => {
           nodeId: '2'
         })
       ])
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'missing_node_type',
         message: 'Node types are unavailable',
         details: ''
       })
 
-      missingNodesStore.removeMissingNodesByType(['ReplaceableNode'])
+      missingNodesStore.removeMissingNodesByType(ROOT, ['ReplaceableNode'])
       await nextTick()
 
-      expect(store.lastPromptError?.type).toBe('missing_node_type')
+      expect(store.promptErrorFor(ROOT)?.type).toBe('missing_node_type')
       expect(
         groups.allErrorGroups.value.some((group) => group.type === 'execution')
       ).toBe(false)
@@ -1658,14 +1671,14 @@ describe('useErrorGroups', () => {
 
     it('absorbs a tracked missing model error into its missing group', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model.safetensors', {
           nodeId: '1',
           widgetName: 'ckpt_name',
           directory: 'checkpoints'
         })
       ])
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError('value_not_in_list', 'ckpt_name', {
@@ -1694,13 +1707,13 @@ describe('useErrorGroups', () => {
 
     it('keeps unrelated validation errors on the same node', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingModels([
+      store.surfaceMissingModels(ROOT, [
         makeModel('model.safetensors', {
           nodeId: '1',
           widgetName: 'ckpt_name'
         })
       ])
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': nodeError(
           [validationError('value_bigger_than_max', 'ckpt_name')],
           'CheckpointLoaderSimple'
@@ -1722,7 +1735,7 @@ describe('useErrorGroups', () => {
 
     it('keeps untracked resource-shaped validation errors', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError('value_not_in_list', 'ckpt_name', {
@@ -1747,8 +1760,8 @@ describe('useErrorGroups', () => {
         ...makeMedia('portrait.png', { nodeId: '1', widgetName: 'image' }),
         isMissing: undefined
       }
-      store.surfaceMissingMedia([candidate])
-      store.recordNodeErrors({
+      store.surfaceMissingMedia(ROOT, [candidate])
+      store.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1780,7 +1793,7 @@ describe('useErrorGroups', () => {
       ).toMatchObject([{ count: 2 }])
 
       candidate.isMissing = true
-      store.surfaceMissingMedia([candidate])
+      store.surfaceMissingMedia(ROOT, [candidate])
       await nextTick()
 
       expect(
@@ -1797,13 +1810,13 @@ describe('useErrorGroups', () => {
 
     it('marks a missing media group when its run error is absorbed', async () => {
       const { store, groups } = createErrorGroups()
-      store.surfaceMissingMedia([
+      store.surfaceMissingMedia(ROOT, [
         makeMedia('portrait.png', {
           nodeId: '1',
           widgetName: 'image'
         })
       ])
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': nodeError(
           [
             validationError(
@@ -1911,7 +1924,7 @@ describe('useErrorGroups', () => {
           '99': addNode(99)
         }
         selectedItems.value = [nodesById[selectedId]]
-        store.surfaceMissingModels([
+        store.surfaceMissingModels(ROOT, [
           {
             ...makeModel('missing.safetensors', { nodeId: '65' }),
             sourceExecutionId: createNodeExecutionId([65, 42]),
@@ -1943,7 +1956,7 @@ describe('useErrorGroups', () => {
     it('never marks workflow-level prompt errors as matched by a selection', async () => {
       const { store, groups } = createErrorGroups()
       selectedItems.value = [addNode(1)]
-      store.recordPromptError({
+      store.recordPromptError(ROOT, {
         type: 'prompt_no_outputs',
         message: 'No outputs',
         details: ''
@@ -1962,7 +1975,7 @@ describe('useErrorGroups', () => {
 
     it('reports no selection state when nothing is selected', async () => {
       const { store, groups } = createErrorGroups()
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -1982,7 +1995,7 @@ describe('useErrorGroups', () => {
       const selectedNode = addNode(1)
       addNode(2)
       selectedItems.value = [selectedNode]
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '1': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -2019,7 +2032,7 @@ describe('useErrorGroups', () => {
       const selectedNode = addNode(2)
       addNode(3)
       selectedItems.value = [selectedNode]
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' }),
         makeMissingNodeType('NodeC', { cnrId: 'pack-2', nodeId: '3' })
       ])
@@ -2042,7 +2055,7 @@ describe('useErrorGroups', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       addNode(2)
       selectedItems.value = [addNode(99)]
-      missingNodesStore.setMissingNodeTypes([
+      missingNodesStore.setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeB', { cnrId: 'pack-1', nodeId: '2' })
       ])
       await nextTick()
@@ -2061,7 +2074,7 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       const { subgraph } = addSubgraphHost(2)
       selectedItems.value = [addNode(5, subgraph)]
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '2:5': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -2078,7 +2091,7 @@ describe('useErrorGroups', () => {
       const { store, groups } = createErrorGroups()
       addSubgraphHost(2)
       selectedItems.value = [addNode(5)]
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '2:5': {
           class_type: 'KSampler',
           dependent_outputs: [],
@@ -2097,7 +2110,7 @@ describe('useErrorGroups', () => {
       addNode(5, subgraph)
       addNode(9)
       selectedItems.value = [host]
-      store.recordNodeErrors({
+      store.recordNodeErrors(ROOT, {
         '2:5': {
           class_type: 'KSampler',
           dependent_outputs: [],

@@ -36,6 +36,13 @@ vi.mock(import('@/composables/useAppMode'))
 
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph as createLitegraphSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true
@@ -985,14 +992,29 @@ describe('useExecutionStore - background workflow error routing', () => {
   const makeWorkflow = (
     path: string,
     activeId?: string,
-    initialId = activeId
+    initialId = activeId,
+    graph?: LGraph
   ): Workflow =>
     ({
       path,
       filename: path.split('/').pop(),
+      graph: graph ?? null,
       ...(activeId && { activeState: { id: activeId } }),
       ...(initialId && { initialState: { id: initialId } })
     }) as Workflow
+
+  function liveGraph(id: string): LGraph {
+    const graph = new LGraph()
+    graph.id = id
+    return graph
+  }
+
+  const executionErrorOf = (graphId: string) =>
+    errorStore.executionErrorFor(toRootGraphId(graphId))
+  const promptErrorOf = (graphId: string) =>
+    errorStore.promptErrorFor(toRootGraphId(graphId))
+  const nodeErrorIdsOf = (graphId: string) =>
+    Object.keys(errorStore.nodeErrorsFor(toRootGraphId(graphId)) ?? {})
 
   const workflowA = makeWorkflow('/workflows/a.json', graphAId)
   const workflowB = makeWorkflow('/workflows/b.json', graphBId)
@@ -1073,31 +1095,57 @@ describe('useExecutionStore - background workflow error routing', () => {
     store = useExecutionStore()
     errorStore = useExecutionErrorStore()
     store.bindExecutionEvents()
-    // Workflow A is the one on screen; workflow B runs in the background.
-    errorStore.setActiveGraph(graphAId, workflowA.path)
   })
 
-  it('keeps a background run failure off the visible workflow', () => {
+  it('files a background run failure under its own root graph, not the visible one', () => {
     callStoreJob('job-b', workflowB)
     fireExecutionError('job-b')
 
-    expect(errorStore.lastExecutionError).toBeNull()
+    expect(executionErrorOf(graphAId)).toBeNull()
+    expect(executionErrorOf(graphBId)?.prompt_id).toBe('job-b')
   })
 
-  it('surfaces the background failure after switching to its workflow', () => {
-    callStoreJob('job-b', workflowB)
-    fireExecutionError('job-b')
+  it("files a loaded workflow's failure under its live graph id", () => {
+    const loadedWorkflow = makeWorkflow(
+      '/workflows/c.json',
+      graphDId,
+      graphDId,
+      liveGraph(graphCId)
+    )
+    Object.assign(useWorkflowStore(), {
+      openWorkflows: [workflowA, loadedWorkflow]
+    })
+    callStoreJob('job-c', loadedWorkflow)
 
-    errorStore.setActiveGraph(graphBId, workflowB.path)
+    fireExecutionError('job-c')
 
-    expect(errorStore.lastExecutionError?.prompt_id).toBe('job-b')
+    expect(executionErrorOf(graphDId)).toBeNull()
+    expect(executionErrorOf(graphCId)?.prompt_id).toBe('job-c')
+  })
+
+  it('records nothing for an unloaded workflow whose serialized id another live graph holds', () => {
+    const loadedA = makeWorkflow(
+      '/workflows/a.json',
+      graphAId,
+      graphAId,
+      liveGraph(graphAId)
+    )
+    const importedCopy = makeWorkflow('/workflows/a-copy.json', graphAId)
+    Object.assign(useWorkflowStore(), {
+      openWorkflows: [loadedA, importedCopy]
+    })
+    callStoreJob('job-copy', importedCopy)
+
+    fireExecutionError('job-copy')
+
+    expect(executionErrorOf(graphAId)).toBeNull()
   })
 
   it('still records a failure produced by the visible workflow', () => {
     callStoreJob('job-a', workflowA)
     fireExecutionError('job-a')
 
-    expect(errorStore.lastExecutionError?.prompt_id).toBe('job-a')
+    expect(executionErrorOf(graphAId)?.prompt_id).toBe('job-a')
   })
 
   it('records structured cloud validation node errors instead of an execution failure', () => {
@@ -1127,8 +1175,8 @@ describe('useExecutionStore - background workflow error routing', () => {
       }
     })
 
-    expect(errorStore.lastExecutionError).toBeNull()
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['72'])
+    expect(executionErrorOf(graphAId)).toBeNull()
+    expect(nodeErrorIdsOf(graphAId)).toEqual(['72'])
   })
 
   it('routes background validation node errors to their own workflow', () => {
@@ -1138,10 +1186,8 @@ describe('useExecutionStore - background workflow error routing', () => {
       exception_type: 'ValidationError'
     })
 
-    expect(errorStore.lastNodeErrors).toBeNull()
-
-    errorStore.setActiveGraph(graphBId, workflowB.path)
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['1'])
+    expect(nodeErrorIdsOf(graphAId)).toEqual([])
+    expect(nodeErrorIdsOf(graphBId)).toEqual(['1'])
   })
 
   it("keeps validation node errors that arrive before their job's empty submission response", () => {
@@ -1151,13 +1197,9 @@ describe('useExecutionStore - background workflow error routing', () => {
       exception_type: 'ValidationError'
     })
 
-    errorStore.recordSubmissionNodeErrors(
-      {},
-      errorStore.runErrorKey(graphAId, workflowA.path),
-      'job-a'
-    )
+    errorStore.recordSubmissionNodeErrors(toRootGraphId(graphAId), {}, 'job-a')
 
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['1'])
+    expect(nodeErrorIdsOf(graphAId)).toEqual(['1'])
   })
 
   it('routes a background service-level error to its own workflow', () => {
@@ -1168,22 +1210,16 @@ describe('useExecutionStore - background workflow error routing', () => {
       exception_type: 'StagnationError'
     })
 
-    expect(errorStore.lastPromptError).toBeNull()
-
-    errorStore.setActiveGraph(graphBId, workflowB.path)
-    expect(errorStore.lastPromptError?.message).toContain('Job has stagnated')
+    expect(promptErrorOf(graphAId)).toBeNull()
+    expect(promptErrorOf(graphBId)?.message).toContain('Job has stagnated')
   })
 
   it('falls back to the queue-derived workflow id for jobs from a previous page load', () => {
-    // No storeJob: the job predates this session, so only the polled
-    // queue/history mapping identifies its workflow.
     store.registerJobWorkflowIdMapping('job-b', graphBId)
     fireExecutionError('job-b')
 
-    expect(errorStore.lastExecutionError).toBeNull()
-
-    errorStore.setActiveGraph(graphBId, workflowB.path)
-    expect(errorStore.lastExecutionError?.prompt_id).toBe('job-b')
+    expect(executionErrorOf(graphAId)).toBeNull()
+    expect(executionErrorOf(graphBId)?.prompt_id).toBe('job-b')
   })
 
   it('resets the active job and flushes its buffered failure after mapping', () => {
@@ -1192,12 +1228,12 @@ describe('useExecutionStore - background workflow error routing', () => {
 
     expect(store.isIdle).toBe(true)
 
+    expect(executionErrorOf(graphBId)).toBeNull()
+
     store.registerJobWorkflowIdMapping('job-b', graphBId)
 
-    expect(errorStore.lastExecutionError).toBeNull()
-
-    errorStore.setActiveGraph(graphBId, workflowB.path)
-    expect(errorStore.lastExecutionError?.prompt_id).toBe('job-b')
+    expect(executionErrorOf(graphAId)).toBeNull()
+    expect(executionErrorOf(graphBId)?.prompt_id).toBe('job-b')
   })
 
   it('does not replay a buffered failure after execution succeeds', () => {
@@ -1208,9 +1244,8 @@ describe('useExecutionStore - background workflow error routing', () => {
     })
 
     store.registerJobWorkflowIdMapping('job-b', graphBId)
-    errorStore.setActiveGraph(graphBId, workflowB.path)
 
-    expect(errorStore.lastExecutionError).toBeNull()
+    expect(executionErrorOf(graphBId)).toBeNull()
   })
 
   it('does not replay a buffered failure after execution is interrupted', () => {
@@ -1224,31 +1259,27 @@ describe('useExecutionStore - background workflow error routing', () => {
     })
 
     store.registerJobWorkflowIdMapping('job-b', graphBId)
-    errorStore.setActiveGraph(graphBId, workflowB.path)
 
-    expect(errorStore.lastExecutionError).toBeNull()
+    expect(executionErrorOf(graphBId)).toBeNull()
   })
 
   it('clears execution-start errors only for the producing workflow', () => {
-    errorStore.recordPromptError({
+    errorStore.recordPromptError(toRootGraphId(graphAId), {
       type: 'visible-error',
       message: 'visible workflow failed',
       details: ''
     })
     callStoreJob('job-b', workflowB)
-    errorStore.setActiveGraph(graphBId, workflowB.path)
-    errorStore.recordPromptError({
+    errorStore.recordPromptError(toRootGraphId(graphBId), {
       type: 'background-error',
       message: 'background workflow failed',
       details: ''
     })
-    errorStore.setActiveGraph(graphAId, workflowA.path)
 
     fireExecutionStart('job-b')
 
-    expect(errorStore.lastPromptError?.type).toBe('visible-error')
-    errorStore.setActiveGraph(graphBId, workflowB.path)
-    expect(errorStore.lastPromptError).toBeNull()
+    expect(promptErrorOf(graphAId)?.type).toBe('visible-error')
+    expect(promptErrorOf(graphBId)).toBeNull()
   })
 
   it('buffers a mapped job with an ambiguous path until storeJob', () => {
@@ -1260,38 +1291,36 @@ describe('useExecutionStore - background workflow error routing', () => {
 
     fireExecutionError('job-ambiguous')
 
-    expect(errorStore.lastExecutionError).toBeNull()
+    expect(executionErrorOf(graphAId)).toBeNull()
+    expect(executionErrorOf(graphBId)).toBeNull()
 
     callStoreJob('job-ambiguous', workflowB)
-    errorStore.setActiveGraph(graphBId, workflowB.path)
 
-    expect(errorStore.lastExecutionError?.prompt_id).toBe('job-ambiguous')
+    expect(executionErrorOf(graphBId)?.prompt_id).toBe('job-ambiguous')
   })
 
   it('marks the skipped outputs of the visible run as node errors', () => {
     callStoreJob('job-a', workflowA)
     fireOutputsSkipped('job-a', '9')
 
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['9'])
+    expect(nodeErrorIdsOf(graphAId)).toEqual(['9'])
   })
 
   it('files the skipped outputs of a background run under its workflow', () => {
     callStoreJob('job-b', workflowB)
     fireOutputsSkipped('job-b', '9')
 
-    expect(errorStore.lastNodeErrors).toBeNull()
-
-    errorStore.setActiveGraph(graphBId, workflowB.path)
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['9'])
+    expect(nodeErrorIdsOf(graphAId)).toEqual([])
+    expect(nodeErrorIdsOf(graphBId)).toEqual(['9'])
   })
 
   it('applies skipped outputs that arrive before the job is stored', () => {
     fireOutputsSkipped('job-a', '9')
-    expect(errorStore.lastNodeErrors).toBeNull()
+    expect(nodeErrorIdsOf(graphAId)).toEqual([])
 
     callStoreJob('job-a', workflowA)
 
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['9'])
+    expect(nodeErrorIdsOf(graphAId)).toEqual(['9'])
   })
 
   it('keeps skipped outputs of an unknown job off the visible run', () => {
@@ -1299,7 +1328,7 @@ describe('useExecutionStore - background workflow error routing', () => {
     fireOutputsSkipped('job-a', '9')
     fireOutputsSkipped('job-unknown', '5')
 
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['9'])
+    expect(nodeErrorIdsOf(graphAId)).toEqual(['9'])
   })
 
   it('keeps skipped-output errors through execution_start', () => {
@@ -1307,7 +1336,7 @@ describe('useExecutionStore - background workflow error routing', () => {
     fireOutputsSkipped('job-a', '9')
     fireExecutionStart('job-a')
 
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['9'])
+    expect(nodeErrorIdsOf(graphAId)).toEqual(['9'])
   })
 
   it('shows skipped outputs whose errors include a bare string', () => {
@@ -1330,11 +1359,13 @@ describe('useExecutionStore - background workflow error routing', () => {
       })
     )
 
-    expect(errorStore.lastNodeErrors?.['9']?.errors).toEqual([
+    expect(
+      errorStore.nodeErrorsFor(toRootGraphId(graphAId))?.['9']?.errors
+    ).toEqual([
       inputError,
       { type: 'error', message: 'Image is not valid', details: '' }
     ])
-    expect(errorStore.isErrorOverlayOpen).toBe(true)
+    expect(errorStore.isErrorOverlayOpenFor(toRootGraphId(graphAId))).toBe(true)
   })
 
   it('ignores a skipped-outputs message with no error to show', () => {
@@ -1358,14 +1389,17 @@ describe('useExecutionStore - background workflow error routing', () => {
       })
     )
 
-    expect(Object.keys(errorStore.lastNodeErrors ?? {})).toEqual(['9'])
-    expect(errorStore.isErrorOverlayOpen).toBe(false)
+    expect(nodeErrorIdsOf(graphAId)).toEqual(['9'])
+    expect(errorStore.isErrorOverlayOpenFor(toRootGraphId(graphAId))).toBe(
+      false
+    )
   })
 
   it('does not route an unattributable failure to the visible workflow', () => {
     fireExecutionError('job-unknown')
 
-    expect(errorStore.lastExecutionError).toBeNull()
+    expect(executionErrorOf(graphAId)).toBeNull()
+    expect(executionErrorOf(graphBId)).toBeNull()
   })
 
   it('routes a failure under the active graph id, not the initial one', () => {
@@ -1381,11 +1415,8 @@ describe('useExecutionStore - background workflow error routing', () => {
 
     fireExecutionError('job-c')
 
-    errorStore.setActiveGraph(graphDId, reloadedWorkflow.path)
-    expect(errorStore.lastExecutionError).toBeNull()
-
-    errorStore.setActiveGraph(graphCId, reloadedWorkflow.path)
-    expect(errorStore.lastExecutionError?.prompt_id).toBe('job-c')
+    expect(executionErrorOf(graphDId)).toBeNull()
+    expect(executionErrorOf(graphCId)?.prompt_id).toBe('job-c')
   })
 
   it('falls back to the initial graph id when there is no active state', () => {
@@ -1401,8 +1432,7 @@ describe('useExecutionStore - background workflow error routing', () => {
 
     fireExecutionError('job-e')
 
-    errorStore.setActiveGraph(graphEId, unloadedWorkflow.path)
-    expect(errorStore.lastExecutionError?.prompt_id).toBe('job-e')
+    expect(executionErrorOf(graphEId)?.prompt_id).toBe('job-e')
   })
 
   it('buffers a failure from a workflow with no graph id until one arrives', () => {
@@ -1413,12 +1443,12 @@ describe('useExecutionStore - background workflow error routing', () => {
     callStoreJob('job-f', idlessWorkflow)
 
     fireExecutionError('job-f')
-    expect(errorStore.lastExecutionError).toBeNull()
+    expect(executionErrorOf(graphAId)).toBeNull()
+    expect(executionErrorOf(graphFId)).toBeNull()
 
     store.registerJobWorkflowIdMapping('job-f', graphFId)
-    errorStore.setActiveGraph(graphFId, idlessWorkflow.path)
 
-    expect(errorStore.lastExecutionError?.prompt_id).toBe('job-f')
+    expect(executionErrorOf(graphFId)?.prompt_id).toBe('job-f')
   })
 })
 
@@ -1530,21 +1560,25 @@ describe('session workflow paths on workflow rename', () => {
 
 describe('useExecutionErrorStore - Node Error Lookups', () => {
   let store: ReturnType<typeof useExecutionErrorStore>
+  let rootGraph: LGraph
+  let rootGraphId: RootGraphId
 
   beforeEach(() => {
     store = useExecutionErrorStore()
+    rootGraph = new LGraph()
+    rootGraphId = toRootGraphId(rootGraph.id)
   })
 
   describe('getNodeErrors', () => {
     it('should return undefined when no errors exist', () => {
-      const result = store.getNodeErrors(
-        createNodeLocatorId(null, toNodeId(123))
-      )
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .getNodeErrors(createNodeLocatorId(null, toNodeId(123)))
       expect(result).toBeUndefined()
     })
 
     it('should return node error by locator ID for root graph node', () => {
-      store.recordNodeErrors({
+      store.recordNodeErrors(rootGraphId, {
         '123': {
           errors: [
             {
@@ -1559,28 +1593,22 @@ describe('useExecutionErrorStore - Node Error Lookups', () => {
         }
       })
 
-      const result = store.getNodeErrors(
-        createNodeLocatorId(null, toNodeId(123))
-      )
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .getNodeErrors(createNodeLocatorId(null, toNodeId(123)))
       expect(result).toBeDefined()
       expect(result?.errors).toHaveLength(1)
       expect(result?.errors[0].message).toBe('Invalid input')
     })
 
     it('should return node error by locator ID for subgraph node', () => {
-      const subgraphUuid = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
-      const mockSubgraph = createTestSubgraph(456)
+      const subgraph = createLitegraphSubgraph({ rootGraph })
+      const innerNode = new LGraphNode('Inner')
+      subgraph.add(innerNode)
+      rootGraph.add(createTestSubgraphNode(subgraph, { id: 123 }))
 
-      const mockNode = createMockLGraphNode({
-        id: 123,
-        isSubgraphNode: () => true,
-        subgraph: mockSubgraph
-      })
-
-      vi.mocked(app.rootGraph.getNodeById).mockReturnValue(mockNode)
-
-      store.recordNodeErrors({
-        '123:456': {
+      store.recordNodeErrors(rootGraphId, {
+        [`123:${innerNode.id}`]: {
           errors: [
             {
               type: 'validation_error',
@@ -1594,8 +1622,8 @@ describe('useExecutionErrorStore - Node Error Lookups', () => {
         }
       })
 
-      const locatorId = createNodeLocatorId(subgraphUuid, toNodeId(456))
-      const result = store.getNodeErrors(locatorId)
+      const locatorId = createNodeLocatorId(subgraph.id, innerNode.id)
+      const result = store.diagnosticsFor(rootGraph).getNodeErrors(locatorId)
       expect(result).toBeDefined()
       expect(result?.errors[0].message).toBe('Invalid subgraph input')
     })
@@ -1603,15 +1631,14 @@ describe('useExecutionErrorStore - Node Error Lookups', () => {
 
   describe('slotHasError', () => {
     it('should return false when node has no errors', () => {
-      const result = store.slotHasError(
-        createNodeLocatorId(null, toNodeId(123)),
-        'width'
-      )
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
       expect(result).toBe(false)
     })
 
     it('should return false when node has errors but slot is not mentioned', () => {
-      store.recordNodeErrors({
+      store.recordNodeErrors(rootGraphId, {
         '123': {
           errors: [
             {
@@ -1626,15 +1653,14 @@ describe('useExecutionErrorStore - Node Error Lookups', () => {
         }
       })
 
-      const result = store.slotHasError(
-        createNodeLocatorId(null, toNodeId(123)),
-        'height'
-      )
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'height')
       expect(result).toBe(false)
     })
 
     it('should return true when slot has error', () => {
-      store.recordNodeErrors({
+      store.recordNodeErrors(rootGraphId, {
         '123': {
           errors: [
             {
@@ -1649,15 +1675,14 @@ describe('useExecutionErrorStore - Node Error Lookups', () => {
         }
       })
 
-      const result = store.slotHasError(
-        createNodeLocatorId(null, toNodeId(123)),
-        'width'
-      )
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
       expect(result).toBe(true)
     })
 
     it('should return true when multiple errors exist for the same slot', () => {
-      store.recordNodeErrors({
+      store.recordNodeErrors(rootGraphId, {
         '123': {
           errors: [
             {
@@ -1678,15 +1703,14 @@ describe('useExecutionErrorStore - Node Error Lookups', () => {
         }
       })
 
-      const result = store.slotHasError(
-        createNodeLocatorId(null, toNodeId(123)),
-        'width'
-      )
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
       expect(result).toBe(true)
     })
 
     it('should handle errors without extra_info', () => {
-      store.recordNodeErrors({
+      store.recordNodeErrors(rootGraphId, {
         '123': {
           errors: [
             {
@@ -1700,10 +1724,9 @@ describe('useExecutionErrorStore - Node Error Lookups', () => {
         }
       })
 
-      const result = store.slotHasError(
-        createNodeLocatorId(null, toNodeId(123)),
-        'width'
-      )
+      const result = store
+        .diagnosticsFor(rootGraph)
+        .slotHasError(createNodeLocatorId(null, toNodeId(123)), 'width')
       expect(result).toBe(false)
     })
   })
@@ -1808,6 +1831,7 @@ describe('useExecutionStore - executingNode with subgraphs', () => {
 })
 
 describe('useMissingNodesErrorStore - setMissingNodeTypes', () => {
+  const ROOT_GRAPH_ID = toRootGraphId('9c3b1a2d-4e5f-4a6b-8c7d-0e1f2a3b4c5d')
   let store: ReturnType<typeof useMissingNodesErrorStore>
 
   beforeEach(() => {
@@ -1815,90 +1839,106 @@ describe('useMissingNodesErrorStore - setMissingNodeTypes', () => {
   })
 
   it('clears missingNodesError when called with an empty array', () => {
-    store.setMissingNodeTypes([{ type: 'NodeA' }])
-    store.setMissingNodeTypes([])
-    expect(store.missingNodesError).toBeNull()
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [{ type: 'NodeA' }])
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [])
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)).toBeNull()
   })
 
   it('hasMissingNodes is false when error is null', () => {
-    store.setMissingNodeTypes([])
-    expect(store.hasMissingNodes).toBe(false)
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [])
+    expect(store.hasMissingNodes(ROOT_GRAPH_ID)).toBe(false)
   })
 
   it('hasMissingNodes is true after setting non-empty types', () => {
-    store.setMissingNodeTypes([{ type: 'NodeA' }])
-    expect(store.hasMissingNodes).toBe(true)
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [{ type: 'NodeA' }])
+    expect(store.hasMissingNodes(ROOT_GRAPH_ID)).toBe(true)
   })
 
   it('deduplicates string entries by value', () => {
-    store.setMissingNodeTypes(['GroupNode', 'GroupNode', 'OtherGroup'])
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(2)
-    expect(store.missingNodesError?.nodeTypes).toEqual([
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
+      'GroupNode',
+      'GroupNode',
+      'OtherGroup'
+    ])
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(2)
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toEqual([
       'GroupNode',
       'OtherGroup'
     ])
   })
 
   it('keeps a single string entry unchanged', () => {
-    store.setMissingNodeTypes(['GroupNode'])
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(1)
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, ['GroupNode'])
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(1)
   })
 
   it('deduplicates object entries with the same nodeId', () => {
-    store.setMissingNodeTypes([
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
       { type: 'NodeA', nodeId: toNodeId(1) },
       { type: 'NodeA', nodeId: toNodeId(1) }
     ])
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(1)
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(1)
   })
 
   it('keeps object entries with different nodeIds even if same type', () => {
-    store.setMissingNodeTypes([
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
       { type: 'NodeA', nodeId: toNodeId(1) },
       { type: 'NodeA', nodeId: toNodeId(2) }
     ])
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(2)
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(2)
   })
 
   it('deduplicates object entries by type when nodeId is absent', () => {
-    store.setMissingNodeTypes([{ type: 'NodeB' }, { type: 'NodeB' }])
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(1)
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
+      { type: 'NodeB' },
+      { type: 'NodeB' }
+    ])
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(1)
   })
 
   it('keeps distinct types when nodeId is absent', () => {
-    store.setMissingNodeTypes([{ type: 'NodeB' }, { type: 'NodeC' }])
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(2)
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
+      { type: 'NodeB' },
+      { type: 'NodeC' }
+    ])
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(2)
   })
 
   it('treats absent nodeId the same as type-only key (falls back to type)', () => {
-    store.setMissingNodeTypes([{ type: 'NodeD' }, { type: 'NodeD' }])
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(1)
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
+      { type: 'NodeD' },
+      { type: 'NodeD' }
+    ])
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(1)
   })
 
   it('handles a mix of string and object entries correctly', () => {
-    store.setMissingNodeTypes([
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [
       'GroupNode',
-      'GroupNode', // string dup
+      'GroupNode',
       { type: 'NodeA', nodeId: toNodeId(1) },
-      { type: 'NodeA', nodeId: toNodeId(1) }, // object dup by nodeId
-      { type: 'NodeA', nodeId: toNodeId(2) }, // same type, different nodeId → kept
+      { type: 'NodeA', nodeId: toNodeId(1) },
+      { type: 'NodeA', nodeId: toNodeId(2) },
       { type: 'NodeB' },
-      { type: 'NodeB' } // object dup by type
+      { type: 'NodeB' }
     ])
-    // Unique: 'GroupNode', {NodeA,1}, {NodeA,2}, {NodeB} → 4
-    expect(store.missingNodesError?.nodeTypes).toHaveLength(4)
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toHaveLength(4)
   })
 
   it('stores a non-empty message string in missingNodesError', () => {
-    store.setMissingNodeTypes([{ type: 'NodeA' }])
-    expect(typeof store.missingNodesError?.message).toBe('string')
-    expect(store.missingNodesError!.message.length).toBeGreaterThan(0)
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, [{ type: 'NodeA' }])
+    expect(typeof store.missingNodesErrorFor(ROOT_GRAPH_ID)?.message).toBe(
+      'string'
+    )
+    expect(
+      store.missingNodesErrorFor(ROOT_GRAPH_ID)!.message.length
+    ).toBeGreaterThan(0)
   })
 
   it('stores the deduplicated nodeTypes array in missingNodesError', () => {
     const input = [{ type: 'NodeA' }, { type: 'NodeB' }]
-    store.setMissingNodeTypes(input)
-    expect(store.missingNodesError?.nodeTypes).toEqual(input)
+    store.setMissingNodeTypes(ROOT_GRAPH_ID, input)
+    expect(store.missingNodesErrorFor(ROOT_GRAPH_ID)?.nodeTypes).toEqual(input)
   })
 })
 
@@ -2433,14 +2473,12 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     apiEvents.dispatchEvent(new CustomEvent(event, { detail }))
   }
 
+  const VISIBLE_ROOT = toRootGraphId('workflow-id')
+
   function storeVisibleJob(jobId: string, submissionAcceptedAt?: number) {
     const workflow = createQueuedWorkflow()
     useWorkflowStore().activeWorkflow = workflow
     Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
-    useExecutionErrorStore().setActiveGraph(
-      workflow.activeState.id!,
-      workflow.path
-    )
     store.storeJob({
       nodes: [],
       id: jobId,
@@ -2460,12 +2498,12 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     function refuseRunAt(time: number) {
       vi.spyOn(performance, 'now').mockReturnValue(time)
       const errorStore = useExecutionErrorStore()
-      errorStore.recordSubmissionRefusal({
+      errorStore.recordSubmissionRefusal(VISIBLE_ROOT, {
         type: 'budget_exceeded',
         message: "You've reached your spending limit in this workspace.",
         details: ''
       })
-      errorStore.showErrorOverlay()
+      errorStore.showErrorOverlay(VISIBLE_ROOT)
       vi.mocked(performance.now).mockRestore()
       return errorStore
     }
@@ -2481,8 +2519,10 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       if (event === 'execution_success')
         fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
 
-      expect(errorStore.lastPromptError?.type).toBe('budget_exceeded')
-      expect(errorStore.isErrorOverlayOpen).toBe(true)
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)?.type).toBe(
+        'budget_exceeded'
+      )
+      expect(errorStore.isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(true)
     })
 
     it("lets a later run clear an earlier run's runtime error that arrived after it was queued", () => {
@@ -2499,23 +2539,27 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         traceback: []
       })
       vi.mocked(performance.now).mockRestore()
-      expect(errorStore.lastPromptError?.type).toBe('StagnationError')
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)?.type).toBe(
+        'StagnationError'
+      )
 
       fire('execution_start', { prompt_id: 'job-b', timestamp: 0 })
 
-      expect(errorStore.lastPromptError).toBeNull()
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
     })
 
     it('clears when a job queued after it starts', () => {
       storeVisibleJob('job-2', 200)
       const errorStore = refuseRunAt(100)
-      expect(errorStore.lastPromptError?.type).toBe('budget_exceeded')
-      expect(errorStore.isErrorOverlayOpen).toBe(true)
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)?.type).toBe(
+        'budget_exceeded'
+      )
+      expect(errorStore.isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(true)
 
       fire('execution_start', { prompt_id: 'job-2', timestamp: 0 })
 
-      expect(errorStore.lastPromptError).toBeNull()
-      expect(errorStore.isErrorOverlayOpen).toBe(false)
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
+      expect(errorStore.isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(false)
     })
   })
 
@@ -2547,7 +2591,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
           ]
         }
       }
-      errorStore.recordExecutionError({
+      errorStore.recordExecutionError(VISIBLE_ROOT, {
         prompt_id: 'old-job',
         timestamp: 0,
         node_id: '1',
@@ -2557,20 +2601,20 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         exception_type: 'RuntimeError',
         traceback: []
       })
-      errorStore.recordPromptError({
+      errorStore.recordPromptError(VISIBLE_ROOT, {
         type: 'old-error',
         message: 'old prompt error',
         details: ''
       })
-      errorStore.recordNodeErrors(nodeErrors)
-      errorStore.showErrorOverlay()
+      errorStore.recordNodeErrors(VISIBLE_ROOT, nodeErrors)
+      errorStore.showErrorOverlay(VISIBLE_ROOT)
 
       fire('execution_start', { prompt_id: 'job-1', timestamp: 0 })
 
-      expect(errorStore.lastExecutionError).toBeNull()
-      expect(errorStore.lastPromptError).toBeNull()
-      expect(errorStore.lastNodeErrors).toEqual(nodeErrors)
-      expect(errorStore.isErrorOverlayOpen).toBe(true)
+      expect(errorStore.executionErrorFor(VISIBLE_ROOT)).toBeNull()
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
+      expect(errorStore.nodeErrorsFor(VISIBLE_ROOT)).toEqual(nodeErrors)
+      expect(errorStore.isErrorOverlayOpenFor(VISIBLE_ROOT)).toBe(true)
     })
 
     it('clears initializing state for the starting job', () => {
@@ -2983,7 +3027,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         traceback: ['line 1', 'line 2']
       })
 
-      expect(errorStore.lastPromptError).toMatchObject({
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toMatchObject({
         type: 'StagnationError',
         message: 'StagnationError: Job has stagnated',
         details: 'line 1\nline 2'
@@ -3003,7 +3047,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         traceback: []
       })
 
-      expect(errorStore.lastExecutionError).toMatchObject({
+      expect(errorStore.executionErrorFor(VISIBLE_ROOT)).toMatchObject({
         prompt_id: 'job-1',
         node_id: 'n1',
         exception_message: 'CUDA OOM'
@@ -3022,9 +3066,9 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         traceback: []
       })
 
-      expect(errorStore.lastExecutionError).toBeNull()
-      expect(errorStore.lastPromptError).toBeNull()
-      expect(errorStore.lastNodeErrors).toBeNull()
+      expect(errorStore.executionErrorFor(VISIBLE_ROOT)).toBeNull()
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
+      expect(errorStore.nodeErrorsFor(VISIBLE_ROOT)).toBeNull()
     })
 
     it('keeps a sign-in precondition out of the error panel', () => {
@@ -3039,8 +3083,8 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         traceback: []
       })
 
-      expect(errorStore.lastExecutionError).toBeNull()
-      expect(errorStore.lastPromptError).toBeNull()
+      expect(errorStore.executionErrorFor(VISIBLE_ROOT)).toBeNull()
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
     })
 
     it('keeps a runtime credit precondition at a node out of the error panel', () => {
@@ -3056,8 +3100,8 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         traceback: []
       })
 
-      expect(errorStore.lastExecutionError).toBeNull()
-      expect(errorStore.lastPromptError).toBeNull()
+      expect(errorStore.executionErrorFor(VISIBLE_ROOT)).toBeNull()
+      expect(errorStore.promptErrorFor(VISIBLE_ROOT)).toBeNull()
     })
 
     it('still routes an ordinary node runtime error to the error panel', () => {
@@ -3073,7 +3117,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         traceback: []
       })
 
-      expect(errorStore.lastExecutionError).not.toBeNull()
+      expect(errorStore.executionErrorFor(VISIBLE_ROOT)).not.toBeNull()
     })
   })
 

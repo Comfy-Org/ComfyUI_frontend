@@ -417,7 +417,11 @@ const nodeLocatorId = computed(
 )
 const { executing, progress } = useNodeExecutionState(nodeLocatorId)
 const errorSeverity = computed(() =>
-  getNodeErrorSeverity(nodeData, canvasStore.rootGraphId, lgraphNode.value)
+  getNodeErrorSeverity(
+    nodeData,
+    canvasStore.currentGraph?.rootGraph,
+    lgraphNode.value
+  )
 )
 
 const hasAnyError = computed(() => errorSeverity.value !== 'none')

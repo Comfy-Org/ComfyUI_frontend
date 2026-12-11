@@ -25,6 +25,8 @@ import {
   useWidgetValueStore
 } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -94,30 +96,40 @@ function isWidgetVisible(
 function hasWidgetError(
   widget: { name: string; errorTarget?: WidgetErrorTarget },
   nodeExecId: NodeExecutionId | null,
-  nodeErrors:
-    | { errors: { extra_info?: { input_name?: string } }[] }
-    | undefined,
+  rootGraphId: RootGraphId | undefined,
   executionErrorStore: ReturnType<typeof useExecutionErrorStore>,
   missingModelStore: ReturnType<typeof useMissingModelStore>,
   missingMediaStore: ReturnType<typeof useMissingMediaStore>
 ): boolean {
+  if (!rootGraphId) return false
+  const nodeErrors = executionErrorStore.nodeErrorsFor(rootGraphId)
+  const hostErrors = nodeExecId ? nodeErrors?.[nodeExecId] : undefined
   const hasHostError =
-    !!nodeErrors?.errors.some(
+    !!hostErrors?.errors.some(
       (e) => e.extra_info?.input_name === widget.name
     ) ||
     (nodeExecId !== null &&
-      (missingModelStore.isWidgetMissingModel(nodeExecId, widget.name) ||
-        missingMediaStore.isWidgetMissingMedia(nodeExecId, widget.name)))
+      (missingModelStore.isWidgetMissingModel(
+        rootGraphId,
+        nodeExecId,
+        widget.name
+      ) ||
+        missingMediaStore.isWidgetMissingMedia(
+          rootGraphId,
+          nodeExecId,
+          widget.name
+        )))
   const target = widget.errorTarget
   if (!target) return hasHostError
 
-  const sourceErrors = executionErrorStore.lastNodeErrors?.[target.executionId]
+  const sourceErrors = nodeErrors?.[target.executionId]
   return (
     hasHostError ||
     !!sourceErrors?.errors.some(
       (e) => e.extra_info?.input_name === target.widgetName
     ) ||
     missingModelStore.isWidgetMissingModel(
+      rootGraphId,
       target.executionId,
       target.widgetName
     )
@@ -142,7 +154,7 @@ interface WidgetProcessingContext {
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
   nodeExecId: NodeExecutionId | null
-  nodeErrors: Parameters<typeof hasWidgetError>[2]
+  rootGraphId: RootGraphId | undefined
   widgetValueStore: ReturnType<typeof useWidgetValueStore>
   executionErrorStore: ReturnType<typeof useExecutionErrorStore>
   missingModelStore: ReturnType<typeof useMissingModelStore>
@@ -205,7 +217,7 @@ function processWidget(
     hasWidgetError(
       { name, errorTarget },
       ctx.nodeExecId,
-      ctx.nodeErrors,
+      ctx.rootGraphId,
       ctx.executionErrorStore,
       ctx.missingModelStore,
       ctx.missingMediaStore
@@ -282,6 +294,7 @@ export function computeProcessedWidgets({
     widgetValueStore
   )
   const graphRef = hostNode?.graph ?? rootGraph
+  const hostRootGraph = hostNode?.graph?.rootGraph ?? rootGraph
   const slotMetadata = buildSlotMetadata(
     hostNode?.inputs,
     graphRef,
@@ -292,9 +305,7 @@ export function computeProcessedWidgets({
     showAdvanced,
     slotMetadata,
     nodeExecId,
-    nodeErrors: nodeExecId
-      ? executionErrorStore.lastNodeErrors?.[nodeExecId]
-      : undefined,
+    rootGraphId: hostRootGraph ? toRootGraphId(hostRootGraph.id) : undefined,
     widgetValueStore,
     executionErrorStore,
     missingModelStore,

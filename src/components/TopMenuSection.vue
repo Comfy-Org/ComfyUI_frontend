@@ -197,6 +197,7 @@
 
 <script setup lang="ts">
 import { useMutationObserver } from '@vueuse/core'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -359,22 +360,30 @@ const shouldShowRedDot = computed((): boolean => {
   return shouldShowConflictRedDot.value
 })
 
-const { hasAnyError, isErrorOverlayOpen } = storeToRefs(executionErrorStore)
 const { viewErrorsInGraph } = useViewErrorsInGraph()
 
 const isErrorsTabEnabled = computed(() =>
   settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
 )
 
-const hasErrorsToShow = computed(
-  () => isErrorsTabEnabled.value && hasAnyError.value
-)
+const hasErrorsToShow = computed(() => {
+  const root = canvasStore.currentGraph?.rootGraph
+  return (
+    isErrorsTabEnabled.value &&
+    !!root &&
+    executionErrorStore.diagnosticsFor(root).hasAnyError
+  )
+})
 
 const showErrorIndicatorOnPanelButton = computed(
   () =>
     hasErrorsToShow.value &&
     !isPropertiesPanelOpen.value &&
-    !isErrorOverlayOpen.value
+    !executionErrorStore.isErrorOverlayOpenFor(
+      canvasStore.rootGraphId === undefined
+        ? undefined
+        : toRootGraphId(canvasStore.rootGraphId)
+    )
 )
 
 const { isOpen: isPropertiesPanelOpen } = storeToRefs(propertiesPanelStore)

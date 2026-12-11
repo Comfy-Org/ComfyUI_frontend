@@ -24,6 +24,7 @@ import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
@@ -163,6 +164,7 @@ describe('SectionWidgets', () => {
 
     expect(clearSpy).toHaveBeenNthCalledWith(
       1,
+      host.rootGraph,
       sourceExecutionId,
       sourceWidget.name,
       sourceWidget.name,
@@ -171,6 +173,7 @@ describe('SectionWidgets', () => {
     )
     expect(clearSpy).toHaveBeenNthCalledWith(
       2,
+      host.rootGraph,
       hostExecutionId,
       promotedWidget.name,
       promotedWidget.name,
@@ -274,12 +277,15 @@ describe('SectionWidgets', () => {
           'Comfy.RightSidePanel.ShowErrorsTab': true
         }
       })
-      useExecutionErrorStore().recordNodeErrors({
-        '7': nodeError(
-          [validationError('value_not_in_list', 'ckpt_name')],
-          'CheckpointLoaderSimple'
-        )
-      })
+      useExecutionErrorStore().recordNodeErrors(
+        toRootGraphId(app.rootGraph.id),
+        {
+          '7': nodeError(
+            [validationError('value_not_in_list', 'ckpt_name')],
+            'CheckpointLoaderSimple'
+          )
+        }
+      )
       const user = userEvent.setup()
 
       render(SectionWidgets, {

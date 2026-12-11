@@ -4,6 +4,7 @@ import {
   useBreakpoints,
   useEventListener
 } from '@vueuse/core'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { delay } from 'es-toolkit'
 import { computed, readonly, ref, shallowRef, watch } from 'vue'
 
@@ -94,12 +95,22 @@ function useFirstRunTourControllerInternal() {
       engine.step.selfAdvancing === true
   )
 
+  function runWasRefused() {
+    const rootGraphId = canvasStore.rootGraphId
+    if (rootGraphId === undefined) return false
+    const id = toRootGraphId(rootGraphId)
+    return (
+      executionErrorStore.nodeErrorsFor(id) !== null ||
+      executionErrorStore.promptErrorFor(id) !== null
+    )
+  }
+
   /** Recorded, not derived: the queue clears a status as soon as it turns terminal. */
   const runState = ref<RunState>('idle')
   watch(
     () => [
       executionStore.getWorkflowStatus(tourWorkflow.value),
-      executionErrorStore.hasNodeError || executionErrorStore.hasPromptError
+      runWasRefused()
     ],
     ([status, refused], previous) => {
       if (status !== undefined) stopAcceptDeadline()

@@ -4,7 +4,11 @@ import { computed, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
 import { useWidgetSelectItems } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectItems'
@@ -672,6 +676,14 @@ describe('useWidgetSelectItems', () => {
   })
 
   describe('missing-media placeholder suppression', () => {
+    let rootId: RootGraphId
+
+    beforeEach(() => {
+      const rootGraph = new LGraph()
+      useCanvasStore().currentGraph = rootGraph
+      rootId = toRootGraphId(rootGraph.id)
+    })
+
     it.for([
       { value: 'same.png', kept: 'same.png [output]' },
       { value: 'same.png [output]', kept: 'same.png' }
@@ -687,7 +699,7 @@ describe('useWidgetSelectItems', () => {
           pagedItems(dropdownItems.value).map((item) => item.name)
         ).toEqual(['same.png', 'same.png [output]'])
 
-        useMissingMediaStore().setMissingMedia([
+        useMissingMediaStore().setMissingMedia(rootId, [
           {
             nodeId: '7',
             nodeType: 'LoadImage',
@@ -709,7 +721,7 @@ describe('useWidgetSelectItems', () => {
       const modelValue = ref<string | undefined>('gone.png [output]')
 
       const store = useMissingMediaStore()
-      store.setMissingMedia([
+      store.setMissingMedia(rootId, [
         {
           nodeId: '7',
           nodeType: 'LoadImage',
