@@ -46,6 +46,10 @@ import { z } from 'zod'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
+vi.mock(import('@vueuse/router'), async () => {
+  const { ref } = await import('vue')
+  return { useRouteHash: () => ref('') }
+})
 
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { i18n } from '@/i18n'
@@ -109,6 +113,7 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { reportError } from '@comfyorg/telemetry/reportError'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { registerTour } from '@/platform/onboarding/onboardingTours'
 import {
@@ -3480,7 +3485,10 @@ const SUBGRAPH_UUID = '12345678-1234-1234-1234-123456789abc'
 function nestSelectionCanvasInSubgraph(
   state: ReturnType<typeof setupNodeSelectionCanvas>
 ) {
-  Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID })
+  Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID, isRootGraph: false })
+  Object.assign(useSubgraphNavigationStore(), {
+    currentHostPath: [toNodeId(1)]
+  })
   for (const node of state.nodes)
     node.graph = fromPartial<Subgraph>({
       id: SUBGRAPH_UUID,
@@ -3541,6 +3549,9 @@ function setupOwnedSelectionCanvas() {
   appMock.canvas = canvas
   canvasStore.canvas = canvas
   viewGraph(canvas, subgraph)
+  Object.assign(useSubgraphNavigationStore(), {
+    currentHostPath: [toNodeId(1)]
+  })
   return { canvas, rootGraph, subgraph, rootNode, subgraphNode }
 }
 
@@ -21425,11 +21436,13 @@ describe('AgentPanelRoot workflow binding', () => {
       state.canvas.dirty_canvas = false
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.getByRole('button', { name: 'Remove KSampler #1/12 reference' })
       )
 
       expect(
-        screen.queryByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.queryByRole('button', {
+          name: 'Remove KSampler #1/12 reference'
+        })
       ).toBeNull()
       expect([...state.canvas.selectedItems]).toEqual(selected.slice(1))
       expect(state.subgraphNode.selected).toBe(false)
@@ -21487,7 +21500,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Remove Subgraph twin #shared reference'
+        name: 'Remove Subgraph twin #1/shared reference'
       })
     )
     expect(state.deselect).not.toHaveBeenCalled()
@@ -21627,7 +21640,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.getByText('KSampler')).toBeInTheDocument()
   })
 
-  it('merges an off-view subgraph reference with the current root selection', async () => {
+  it('keeps an off-view subgraph reference staged without re-selecting it at the root', async () => {
     makeTab()
     mockMessagesEndpoint('wf-42')
     const { canvas, rootGraph, rootNode, subgraphNode } =
@@ -21647,7 +21660,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await enterNodeSelectionMode()
 
-    expect(selectItems).toHaveBeenCalledWith([rootNode, subgraphNode])
+    expect(selectItems).toHaveBeenCalledWith([rootNode])
     expect([...canvas.selectedItems]).toEqual([rootNode])
     expect(subgraphNode.selected).toBeFalsy()
     expect(screen.getByText('Root node')).toBeInTheDocument()

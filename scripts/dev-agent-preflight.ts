@@ -13,7 +13,9 @@ export async function preflightAgent(
   await Promise.all(
     requiredFiles.map((path) => access(resolve(agentDir, path)))
   )
-  await assertReachable(`${options.comfyUrl.replace(/\/$/, '')}/system_stats`)
+  if (options.target === 'local') {
+    await assertReachable(`${options.comfyUrl.replace(/\/$/, '')}/system_stats`)
+  }
   if (!env.ANTHROPIC_API_KEY && !env.ANTHROPIC_BASE_URL) {
     throw new Error('Set ANTHROPIC_API_KEY or ANTHROPIC_BASE_URL')
   }
