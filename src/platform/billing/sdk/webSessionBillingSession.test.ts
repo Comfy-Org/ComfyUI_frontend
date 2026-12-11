@@ -16,8 +16,8 @@ import type {
   WebSessionRequests
 } from '@comfyorg/api-client/webSessionFetch'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { createWebSessionBillingSession } from '@/platform/billing/sdk/webSessionBillingSession'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
 
 vi.mock(import('firebase/auth'))
 

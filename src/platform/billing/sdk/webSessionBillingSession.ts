@@ -111,7 +111,7 @@ export function createWebSessionBillingSession(
       } catch (error) {
         if (signal?.aborted)
           return { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
-        throw error
+        return Promise.reject(error)
       }
     }
 
