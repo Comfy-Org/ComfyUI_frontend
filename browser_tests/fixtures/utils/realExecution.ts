@@ -1,7 +1,9 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { zTaskOutput } from '@comfyorg/api-client/executionTypes'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { zPromptResponse } from '@comfyorg/ingest-types/zod'
+import type { Response } from '@playwright/test'
 import { z } from 'zod'
 
 const zLegacyHistoryResponse = z.record(
@@ -21,6 +23,14 @@ type OutputEvidence = {
   width: number
   height: number
   rgb: [number, number, number]
+}
+
+type OutputImage = Required<Pick<ResultItem, 'filename' | 'subfolder' | 'type'>>
+
+type EndpointOptions = {
+  comfyPage: ComfyPage
+  targetId: string
+  originId: string
 }
 
 type SanitySnapshot = {
@@ -53,7 +63,7 @@ export async function getSanitySnapshot(
       .app!.graph.nodes.map((node) => ({
         id: String(node.id),
         type: node.type,
-        position: [node.pos[0], node.pos[1]] as [number, number],
+        position: [node.pos[0], node.pos[1]] satisfies [number, number],
         collapsed: node.flags.collapsed ?? false,
         widgets: (node.widgets ?? []).map((widget) => widget.value)
       }))
@@ -74,47 +84,14 @@ export async function getSanitySnapshot(
       .app!.graph.groups.map((group) => ({
         title: group.title,
         color: group.color,
-        position: [group.pos[0], group.pos[1]] as [number, number],
-        size: [group.size[0], group.size[1]] as [number, number]
+        position: [group.pos[0], group.pos[1]] satisfies [number, number],
+        size: [group.size[0], group.size[1]] satisfies [number, number]
       }))
       .sort((left, right) => left.title.localeCompare(right.title))
   }))
 }
 
-export async function marqueeNodes(comfyPage: ComfyPage, nodeIds: string[]) {
-  const { from, to } = await comfyPage.page.evaluate((ids) => {
-    const bounds = ids.map((id) => {
-      const node = window.app!.graph.nodes.find(
-        (candidate) => String(candidate.id) === id
-      )!
-      const [x, y, width, height] = node.getBounding()
-      const start = window.app!.canvasPosToClientPos([x, y])
-      const end = window.app!.canvasPosToClientPos([x + width, y + height])
-      return {
-        left: Math.min(start[0], end[0]),
-        top: Math.min(start[1], end[1]),
-        right: Math.max(start[0], end[0]),
-        bottom: Math.max(start[1], end[1])
-      }
-    })
-    return {
-      from: {
-        x: Math.min(...bounds.map(({ left }) => left)) - 20,
-        y: Math.min(...bounds.map(({ top }) => top)) - 20
-      },
-      to: {
-        x: Math.max(...bounds.map(({ right }) => right)) + 20,
-        y: Math.max(...bounds.map(({ bottom }) => bottom)) + 20
-      }
-    }
-  }, nodeIds)
-  await comfyPage.canvasOps.dragAndDrop(from, to)
-}
-
-async function readOutputImage(
-  comfyPage: ComfyPage,
-  outputImage: { filename: string; subfolder: string; type: string }
-) {
+async function readOutputImage(comfyPage: ComfyPage, outputImage: OutputImage) {
   return comfyPage.page.evaluate(async (outputImage) => {
     const query = new URLSearchParams(outputImage)
     const imageResponse = await fetch(`/api/view?${query}`)
@@ -132,7 +109,7 @@ async function readOutputImage(
       filename: outputImage.filename,
       width: view.getUint32(16),
       height: view.getUint32(20),
-      rgb: [pixel[0], pixel[1], pixel[2]] as [number, number, number]
+      rgb: [pixel[0], pixel[1], pixel[2]] satisfies [number, number, number]
     }
   }, outputImage)
 }
@@ -158,14 +135,17 @@ function findCompletedImage(body: unknown, promptId: string) {
   }
 }
 
+export function isPromptPostResponse(response: Response): boolean {
+  return (
+    response.request().method() === 'POST' &&
+    new URL(response.url()).pathname.endsWith('/prompt')
+  )
+}
+
 export async function queueAndReadPng(
   comfyPage: ComfyPage
 ): Promise<OutputEvidence> {
-  const responsePromise = comfyPage.page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      new URL(response.url()).pathname.endsWith('/prompt')
-  )
+  const responsePromise = comfyPage.page.waitForResponse(isPromptPostResponse)
   await comfyPage.command.executeCommand('Comfy.QueuePrompt')
   const response = await responsePromise
   expect(response.status(), await response.text()).toBe(200)
@@ -193,7 +173,6 @@ export async function queueAndReadPng(
       { timeout: 30_000 }
     )
     .not.toBeNull()
-  expect(completed).not.toBeNull()
   expect(completed!.rgb).toEqual([0x33, 0x66, 0x99])
   return {
     promptId,
@@ -201,7 +180,7 @@ export async function queueAndReadPng(
   }
 }
 
-export async function setMode(comfyPage: ComfyPage, mode: 0 | 2) {
+export async function setMiddleNodeMode(comfyPage: ComfyPage, mode: 0 | 2) {
   await comfyPage.page.evaluate((value) => {
     const node = window.app!.graph.nodes.find(({ id }) => String(id) === '2')!
     node.mode = value
@@ -209,11 +188,11 @@ export async function setMode(comfyPage: ComfyPage, mode: 0 | 2) {
   }, mode)
 }
 
-export async function expectEndpoint(
-  comfyPage: ComfyPage,
-  targetId: string,
-  originId: string
-) {
+export async function expectEndpoint({
+  comfyPage,
+  targetId,
+  originId
+}: EndpointOptions) {
   await expect
     .poll(() =>
       comfyPage.page.evaluate((id) => {
@@ -232,11 +211,11 @@ export async function expectEndpoint(
     .toEqual({ linkCount: 2, originId, targetId })
 }
 
-export async function expectRenderedEndpoint(
-  comfyPage: ComfyPage,
-  targetId: string,
-  originId: string
-) {
+export async function expectRenderedEndpoint({
+  comfyPage,
+  targetId,
+  originId
+}: EndpointOptions) {
   await comfyPage.nextFrame()
   await expect
     .poll(() =>
