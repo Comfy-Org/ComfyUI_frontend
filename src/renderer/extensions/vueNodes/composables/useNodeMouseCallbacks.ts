@@ -2,7 +2,7 @@ import { useEventListener } from '@vueuse/core'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
+import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import type { CanvasMouseEvent } from '@comfyorg/graph-model/events'
@@ -101,7 +101,6 @@ export function useNodeMouseCallbacks(
   ): boolean {
     const canvas = canvasStore.canvas
     if (!canvas || !node?.[callback]) return false
-    LGraphCanvas.active_canvas = canvas
     canvas.setDirty(true)
     const event = toCanvasEvent(canvas, domEvent)
     try {
