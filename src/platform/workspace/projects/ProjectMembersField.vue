@@ -18,6 +18,7 @@
         :input-class="
           cn('text-sm', pendingMembers.length > 0 && 'min-w-16 pl-0')
         "
+        :active-descendant-id="highlightedId && chipDomId(highlightedId)"
         size="lg"
         :placeholder="
           pendingMembers.length > 0
@@ -39,8 +40,10 @@
         <template #leading>
           <Tag
             v-for="member in pendingMembers"
+            :id="chipDomId(member.id)"
             :key="member.id"
             :data-pending-id="member.id"
+            data-testid="project-member-chip"
             :label="member.name"
             :aria-current="member.id === highlightedId"
             :class="
@@ -131,7 +134,7 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import type { ProjectMemberInput } from '@comfyorg/ingest-types'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -168,6 +171,11 @@ const search = useTemplateRef('search')
 const root = useTemplateRef<HTMLElement>('root')
 const pendingIds = ref<string[]>([])
 const highlightedId = ref<string>()
+const chipIdPrefix = useId()
+
+function chipDomId(memberId: string) {
+  return `${chipIdPrefix}-chip-${memberId}`
+}
 
 const roleOptions = computed(() =>
   projectRoleOptions.map(({ key, value }) => ({

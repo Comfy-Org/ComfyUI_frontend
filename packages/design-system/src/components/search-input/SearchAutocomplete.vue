@@ -71,6 +71,9 @@
         "
         :placeholder
         :aria-label="accessibleLabel"
+        v-bind="
+          activeDescendantId && { 'aria-activedescendant': activeDescendantId }
+        "
         :auto-focus="autofocus"
         @compositionstart="isComposing = true"
         @compositionend="isComposing = false"
@@ -165,6 +168,7 @@ const {
   class: className,
   anchorClass,
   inputClass,
+  activeDescendantId,
   contentStyle
 } = defineProps<{
   placeholder?: string
@@ -184,6 +188,8 @@ const {
   class?: HTMLAttributes['class']
   anchorClass?: HTMLAttributes['class']
   inputClass?: HTMLAttributes['class']
+  /** Element id that replaces the highlighted option as the input's active descendant. */
+  activeDescendantId?: string
   contentStyle?: StyleValue
 }>()
 

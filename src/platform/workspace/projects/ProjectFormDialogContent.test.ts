@@ -411,6 +411,27 @@ describe('ProjectFormDialogContent create', () => {
     expect(memberSearch()).toHaveFocus()
   })
 
+  it('points the search field at the highlighted chip for assistive technology', async () => {
+    const { user } = renderForm()
+    await pickBenAndCara(user)
+
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+
+    expect(highlightedChipName()).toBe('Ben Ortiz')
+    expect(memberSearch()).toHaveAttribute(
+      'aria-activedescendant',
+      highlightedChip()?.id
+    )
+
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+
+    expect(highlightedChip()).toBeUndefined()
+    expect(memberSearch()).not.toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('chip')
+    )
+  })
+
   it('removes the last chip when Backspace is pressed twice in an empty field', async () => {
     const { user } = renderForm()
     await pickBenAndCara(user)
