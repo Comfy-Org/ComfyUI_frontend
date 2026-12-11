@@ -6,9 +6,9 @@
     <Button
       as="a"
       :href="homeUrl"
-      variant="textonly"
+      variant="muted-textonly"
       size="unset"
-      class="no-drag h-8 w-full rounded-lg px-2 hover:bg-input/50"
+      class="no-drag h-8 w-full rounded-lg px-2 hover:text-foreground"
       :tooltip="$t('g.home')"
       tooltip-side="bottom"
       :aria-label="$t('g.home')"
