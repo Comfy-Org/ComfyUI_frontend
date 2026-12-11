@@ -25,7 +25,7 @@ export interface TextCompletionContext {
 
 type TextSuggestion =
   | string
-  | { label: string; insert: string; detail?: string }
+  | { label: string; insert: string; detail?: string; caret?: number }
 
 export interface TextCompletionProvider {
   trigger?: { open: string; close: string }

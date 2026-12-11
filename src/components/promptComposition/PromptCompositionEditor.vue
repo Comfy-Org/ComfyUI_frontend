@@ -11,6 +11,7 @@ import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
+import type { TextCompletionContext } from '@/platform/extensions/widgetAugmentation'
 import { useTextareaView } from '@/composables/useTextareaView'
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
 
@@ -28,6 +29,7 @@ import {
 import {
   promptReferenceFormats,
   promptTokens,
+  isInsideDialogue,
   referenceFormat,
   referenceSuggestions
 } from './promptReferenceFormats'
@@ -79,10 +81,11 @@ const completions = computed(() => {
         {
           key: 'model-references',
           trigger: { open: '<', close: '>' },
-          suggest: (query: string) =>
-            referenceSuggestions(formatId, query).map(({ kind, insert }) => ({
-              label: insert,
-              insert,
+          suggest: (query: string, context: TextCompletionContext) =>
+            referenceSuggestions(formatId, query, {
+              inDialogue: isInsideDialogue(context.value, context.caret)
+            }).map(({ kind, ...suggestion }) => ({
+              ...suggestion,
               detail: t(`promptComposition.tokenKind.${kind}`)
             }))
         }

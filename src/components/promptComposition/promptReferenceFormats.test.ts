@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { promptTokens, referenceSuggestions } from './promptReferenceFormats'
+import {
+  isInsideDialogue,
+  promptTokens,
+  referenceSuggestions
+} from './promptReferenceFormats'
 
 function summarize(text: string, format: string | undefined) {
   return promptTokens(text, new Set(['subject']), format).map(
@@ -139,6 +143,42 @@ describe('model reference formats', () => {
       expect(
         referenceSuggestions(format, query).map(({ insert }) => insert)
       ).toEqual(expected)
+    }
+  )
+
+  it.for([
+    {
+      name: 'filters delivery tags by letters across spaces',
+      query: 'cl',
+      expected: [{ insert: '<clears throat>' }]
+    },
+    {
+      name: 'inserts paired tags with the caret between them',
+      query: 'wh',
+      expected: [{ insert: '<whisper></whisper>', caret: 9 }]
+    },
+    {
+      name: 'offers no media references inside a dialogue',
+      query: 'pic1',
+      expected: []
+    }
+  ])('inside a MiniMax dialogue, "$query" $name', ({ query, expected }) => {
+    expect(
+      referenceSuggestions('minimax-h3', query, { inDialogue: true }).map(
+        ({ insert, caret }) => ({ insert, caret })
+      )
+    ).toEqual(expected)
+  })
+
+  it.for([
+    { text: '<d>[English] hi <', caret: 17, expected: true },
+    { text: '<d>[English] hi</d> <', caret: 21, expected: false },
+    { text: '<d>[English] <</d>', caret: 14, expected: true },
+    { text: 'before <<d>hi</d>', caret: 8, expected: false }
+  ])(
+    'treats caret $caret in "$text" as inside a dialogue: $expected',
+    ({ text, caret, expected }) => {
+      expect(isInsideDialogue(text, caret)).toBe(expected)
     }
   )
 })

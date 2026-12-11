@@ -306,5 +306,21 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
       ).toBeVisible()
     })
+
+    await test.step('Complete a paired dialogue tag inside a dialogue', async () => {
+      await prompt.press('End')
+      await prompt.pressSequentially(' <d>[English] <wh')
+      await expect(
+        comfyPage.page.getByRole('option', {
+          name: '<whisper>…</whisper> Dialogue tag',
+          exact: true
+        })
+      ).toBeVisible()
+      await prompt.press('Enter')
+      await prompt.pressSequentially('hi')
+      await expect(prompt).toHaveValue(
+        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper>'
+      )
+    })
   })
 })

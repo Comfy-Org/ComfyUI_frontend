@@ -285,16 +285,48 @@ export function promptTokens(
   return kept.sort((a, b) => a.from - b.from)
 }
 
-/** Completions for a model reference typed after `<`, such as `pic2` for `<Picture 2>`. */
-export function referenceSuggestions(formatId: string, query: string) {
+/** Whether the caret sits inside an open MiniMax `<d>` dialogue. */
+export function isInsideDialogue(text: string, caret: number) {
+  const tags = [...text.slice(0, caret).matchAll(/<\/?d>/g)]
+  return tags.at(-1)?.[0] === '<d>'
+}
+
+function letters(text: string) {
+  return text.toLowerCase().replace(/[^a-z]/g, '')
+}
+
+function dialogueTagSuggestions(word: string) {
+  const paired = [...pairedDialogueTags].map((name) => ({
+    kind: 'control' as const,
+    label: `<${name}>…</${name}>`,
+    insert: `<${name}></${name}>`,
+    caret: name.length + 2
+  }))
+  const single = [...dialogueTags, 'scenetrans', 'cutoff'].map((name) => ({
+    kind: 'control' as const,
+    label: `<${name}>`,
+    insert: `<${name}>`
+  }))
+  return [...paired, ...single].filter(({ insert }) =>
+    letters(insert).startsWith(word)
+  )
+}
+
+/** Completions typed after `<`: dialogue tags inside a MiniMax dialogue, otherwise model references such as `<Picture 2>` for `pic2`. */
+export function referenceSuggestions(
+  formatId: string,
+  query: string,
+  { inDialogue = false }: { inDialogue?: boolean } = {}
+): { kind: PromptTokenKind; label: string; insert: string; caret?: number }[] {
   const format = referenceFormat(formatId)
   const parts = /^([a-z_ |@]*?)\s*(\d*)$/i.exec(query)
   if (!format || !parts) return []
-  const word = parts[1].toLowerCase().replace(/[^a-z]/g, '')
+  const word = letters(parts[1])
   const wanted = parts[2] === '' ? undefined : Number(parts[2])
+  if (format.dialogue && inDialogue)
+    return wanted === undefined ? dialogueTagSuggestions(word) : []
   const references = format.references.flatMap((reference) => {
-    const name = reference.prefix.toLowerCase().replace(/[^a-z]/g, '')
-    if (!name.startsWith(word)) return []
+    if (!letters(reference.prefix).startsWith(word)) return []
     const count = Math.min(reference.max ?? 9, 9)
     const indexes =
       wanted === undefined
@@ -302,20 +334,20 @@ export function referenceSuggestions(formatId: string, query: string) {
         : [wanted]
     return indexes
       .filter((index) => !isOutOfRange(reference, index))
-      .map((index) => ({
-        kind: reference.kind,
-        insert: `${reference.prefix}${index}${reference.suffix}`
-      }))
+      .map((index) => {
+        const insert = `${reference.prefix}${index}${reference.suffix}`
+        return { kind: reference.kind, label: insert, insert }
+      })
   })
   const controls =
     format.dialogue && wanted === undefined
-      ? [
-          { kind: 'control' as const, insert: '<d>[English] </d>' },
-          ...dialogueControls.map((insert) => ({
+      ? ['<d>[English] </d>', ...dialogueControls]
+          .filter((insert) => letters(insert).startsWith(word))
+          .map((insert) => ({
             kind: 'control' as const,
+            label: insert,
             insert
           }))
-        ].filter(({ insert }) => insert.replace(/[^a-z]/g, '').startsWith(word))
       : []
   return [...references, ...controls]
 }

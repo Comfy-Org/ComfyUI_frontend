@@ -120,6 +120,7 @@ export function useTextareaAutocomplete({
       label: string
       insert: string
       detail?: string
+      caret?: number
       from: number
       to: number
     }[]
@@ -192,11 +193,15 @@ export function useTextareaAutocomplete({
     const current = query.value
     const match = current?.matches[index]
     if (!current || !match) return
-    edit.replace(
+    const result = edit.replace(
       { value: current.value, start: current.caret, end: current.caret },
       { from: match.from, to: match.to },
       match.insert
     )
+    if (result.ok && match.caret !== undefined) {
+      const caret = match.from + Math.min(match.caret, match.insert.length)
+      element()?.setSelectionRange(caret, caret)
+    }
     close()
   }
 
