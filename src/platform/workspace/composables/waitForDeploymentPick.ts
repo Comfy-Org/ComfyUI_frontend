@@ -7,7 +7,10 @@ import {
   hasDeploymentLink,
   readDeploymentHint
 } from '@/platform/workspace/deploymentHint'
-import { peekDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import {
+  peekDeploymentSwitchProject,
+  takeDeploymentSwitchProject
+} from '@/platform/workspace/deploymentSwitchProject'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -74,6 +77,7 @@ export async function waitForDeploymentPick(
       })
     ])
     if (confirmed) return true
+    takeDeploymentSwitchProject()
     store.bootOnComfyCloud()
     if (hint === 'deployment') return false
     void listing.then(() => {

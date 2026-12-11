@@ -1014,4 +1014,42 @@ describe('project selection persistence across deployment-switch reload', () => 
     expect(window.location.reload).not.toHaveBeenCalled()
     expect(useToast().toasts.length).toBe(toastsBefore)
   })
+
+  it('cancels pending project restoration when /projects is still pending at the boot deadline (4868725212)', async () => {
+    vi.useFakeTimers()
+    try {
+      localStorage.clear()
+      const studioProject = listProjectsByRole.owner.projects[1]
+      reloadForDeploymentSwitch(() => {}, {
+        workspaceId: 'ws-1',
+        projectId: studioProject.id
+      })
+      resetFreshSession('ws-1')
+
+      let resolveProjects: (
+        value: typeof listProjectsByRole.owner
+      ) => void = () => {}
+      vi.spyOn(projectsApi, 'list').mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveProjects = resolve
+        })
+      )
+      vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
+
+      const waiting = waitForDeploymentPick()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
+      expect(await waiting).toBe(true)
+      expect(hasPendingDeploymentSwitchProject()).toBe(false)
+      expect(useDeploymentPickStore().bootDeployment).toBeNull()
+
+      resolveProjects(listProjectsByRole.owner)
+      await Promise.resolve()
+      await Promise.resolve()
+
+      expect(currentProjectId()).toBeUndefined()
+      expect(useProjectsStore().selectedProject?.is_default).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
