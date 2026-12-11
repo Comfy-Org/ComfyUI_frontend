@@ -17,10 +17,17 @@ function emptyBookmarkIndex(): BookmarkIndexRead {
   return { ok: true, index: {}, favorites: [] }
 }
 
-function bookmarkReadFailed(cause: unknown): BookmarkIndexRead {
+function bookmarkReadFailed(
+  cause: unknown,
+  status?: number
+): BookmarkIndexRead {
   reportError(cause, {
     errorType: 'failure_loading_workflow_bookmarks',
-    surface: 'platform'
+    surface: 'platform',
+    // A 401 means the session ended (expired, revoked or signed out
+    // elsewhere): the sign-in flow handles it, so keep it out of Sentry,
+    // like the workflow listing beside it. Datadog still counts it.
+    ...(status === 401 ? { sentryMode: 'never' as const } : {})
   })
   return { ok: false }
 }
@@ -32,7 +39,8 @@ async function readBookmarkIndex(): Promise<BookmarkIndexRead> {
     if (resp.status === 404) return emptyBookmarkIndex()
     if (resp.status !== 200) {
       return bookmarkReadFailed(
-        new Error(`Bookmark index read failed: ${resp.status}`)
+        new Error(`Bookmark index read failed: ${resp.status}`),
+        resp.status
       )
     }
     index = await resp.json()
