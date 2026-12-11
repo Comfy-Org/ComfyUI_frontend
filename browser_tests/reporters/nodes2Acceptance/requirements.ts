@@ -708,6 +708,16 @@ const PACKS: Requirement[] = [
   },
   {
     group: 'comfy-mtb',
+    text: 'Curve editor handles and points',
+    notTested:
+      'Runs only with the upstream patches applied (NODES2_ACCEPTANCE_UPSTREAM_PATCHES).',
+    tests: [
+      t('Curve draws both end handles whole inside its widget'),
+      t('Curve adds a point where the plot is clicked')
+    ]
+  },
+  {
+    group: 'comfy-mtb',
     text: 'Help "?" popup',
     causes: ['NC-01'],
     priority: 'NICE',
