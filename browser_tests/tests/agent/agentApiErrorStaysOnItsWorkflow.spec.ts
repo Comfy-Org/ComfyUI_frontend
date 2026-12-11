@@ -37,6 +37,7 @@ test.describe(
       await test.step('the failure surfaces on workflow A', async () => {
         await comfyPage.nodeOps.clearGraph()
         await agentPanel.open()
+        await agentPanel.historyButton.click()
         await expect(overlay).toBeVisible()
         await expect(overlay).toContainText(agentErrorTitle)
       })
