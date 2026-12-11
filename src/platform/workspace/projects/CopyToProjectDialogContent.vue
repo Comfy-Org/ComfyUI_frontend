@@ -204,12 +204,18 @@ async function copy() {
     )
     if (!disposed) close()
   } catch (cause) {
-    if (!forked) {
-      trackWorkflowCopied({
-        outcome: 'failed',
-        destinationIsDefault: target.is_default
+    if (forked) {
+      reportError(cause, {
+        errorType: 'failure_copying_workflow',
+        surface: 'workspace'
       })
+      if (!disposed) close()
+      return
     }
+    trackWorkflowCopied({
+      outcome: 'failed',
+      destinationIsDefault: target.is_default
+    })
     handleCopyError(cause)
   } finally {
     copying.value = false

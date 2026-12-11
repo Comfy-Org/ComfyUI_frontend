@@ -40,7 +40,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 beforeEach(() => {
   useSettingStore().settingValues['Comfy.Workflow.WorkflowTabsPosition'] =
     'Sidebar'
-  vi.mocked(useWorkflowStore().syncWorkflows).mockResolvedValue(undefined)
+  vi.mocked(useWorkflowStore().syncWorkflows).mockResolvedValue(true)
   vi.mocked(useWorkflowBookmarkStore().loadBookmarks).mockResolvedValue(
     undefined
   )

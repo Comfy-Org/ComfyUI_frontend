@@ -27,7 +27,7 @@ describe('useProjectSelectionEffects', () => {
     vi.spyOn(api, 'getHistory').mockResolvedValue([])
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     vi.spyOn(api, 'reconnectSocket').mockResolvedValue(undefined)
-    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
+    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(true)
     vi.spyOn(useAssetsStore(), 'invalidateAll').mockResolvedValue(undefined)
     vi.spyOn(useQueueStore(), 'update').mockResolvedValue(undefined)
 

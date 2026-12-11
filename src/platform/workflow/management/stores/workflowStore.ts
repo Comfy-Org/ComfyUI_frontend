@@ -997,30 +997,25 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const isSyncReady = ref(false)
   const isSyncLoading = ref(false)
-  const isSyncFailed = ref(false)
   let syncGeneration = 0
 
-  async function syncWorkflows(dir: string = '') {
+  async function syncWorkflows(dir: string = ''): Promise<boolean> {
     const projectsAvailable = useProjectsStore().available
     const generation = ++syncGeneration
     const projectId = activeProjectId()
     isSyncLoading.value = true
-    isSyncFailed.value = false
     try {
       await (projectId !== undefined
         ? syncProjectWorkflows(projectId, generation)
         : syncUserDataWorkflows(dir, generation, projectsAvailable))
-      if (!projectsAvailable || generation === syncGeneration) {
-        isSyncReady.value = true
-        isSyncFailed.value = false
-      }
+      const current = !projectsAvailable || generation === syncGeneration
+      if (current) isSyncReady.value = true
+      return current
     } catch (error) {
       if (!projectsAvailable || generation === syncGeneration) {
-        if (!(error instanceof UnauthorizedError) && !isAbortError(error)) {
-          isSyncFailed.value = true
-        }
         handleSyncWorkflowsError(error, projectsAvailable)
       }
+      return false
     } finally {
       if (!projectsAvailable || generation === syncGeneration) {
         isSyncLoading.value = false
@@ -1389,7 +1384,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     getWorkflowByPath,
     syncWorkflows,
     isSyncLoading,
-    isSyncFailed,
     loadWorkflows,
 
     tabsRestored: computed(() => tabsRestored.value),

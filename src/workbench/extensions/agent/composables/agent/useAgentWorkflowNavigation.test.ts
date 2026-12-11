@@ -45,7 +45,7 @@ function setup({
     return true
   })
   vi.mocked(service.closeWorkflow).mockResolvedValue(true)
-  vi.mocked(workflows.syncWorkflows).mockResolvedValue(undefined)
+  vi.mocked(workflows.syncWorkflows).mockResolvedValue(true)
 
   const state = { threadId, bound }
   const session = {

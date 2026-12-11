@@ -430,7 +430,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         [...workflowStore.openWorkflows],
         workflowStore.activeWorkflow,
         discardedDrafts
-      ).catch(recordAbort)
+      )
       const outcome: ProjectSwitchOutcome = switched ? 'switched' : 'failed'
       outcomeRecorded = true
       trackProjectSwitched({ ...switchProps, outcome })

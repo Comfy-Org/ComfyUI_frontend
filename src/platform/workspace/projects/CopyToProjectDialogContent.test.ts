@@ -14,6 +14,7 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import CopyToProjectDialogContent from '@/platform/workspace/projects/CopyToProjectDialogContent.vue'
 import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
+import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
@@ -229,7 +230,7 @@ describe('CopyToProjectDialogContent', () => {
     projectsStore.select('proj-studio')
     const syncSpy = vi
       .spyOn(useWorkflowStore(), 'syncWorkflows')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
     vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
       ...mirror,
       id: 'wf-studio-copy',
@@ -254,16 +255,18 @@ describe('CopyToProjectDialogContent', () => {
     }
   })
 
-  it('does not track workflow_copied as failed when a post-copy step throws', async () => {
+  it('closes the dialog, reports the error, and avoids a failed toast or event when a post-copy step throws', async () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce(
       structuredClone(listProjectsByRole.owner)
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
     projectsStore.select('proj-studio')
+    const syncError = new Error('sync failed')
     vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockImplementationOnce(() => {
-      throw new Error('sync failed')
+      throw syncError
     })
+    const closeSpy = vi.spyOn(useDialogStore(), 'closeDialog')
     vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce({
       ...mirror,
       id: 'wf-studio-copy',
@@ -283,8 +286,15 @@ describe('CopyToProjectDialogContent', () => {
       await user.click(copyButton())
 
       await waitFor(() =>
-        expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledOnce()
+        expect(closeSpy).toHaveBeenCalledWith({
+          key: COPY_TO_PROJECT_DIALOG_KEY
+        })
       )
+      expect(useToast().toasts).toEqual([])
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(syncError, {
+        errorType: 'failure_copying_workflow',
+        surface: 'workspace'
+      })
       expect(
         useTelemetry()!.trackProjectsEvent
       ).toHaveBeenCalledExactlyOnceWith({

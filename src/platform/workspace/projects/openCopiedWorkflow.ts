@@ -87,11 +87,19 @@ export async function openCopiedWorkflow(
       return false
     }
 
-    const workflow = findCopiedWorkflow(copied, destination.is_default)
+    let workflow = findCopiedWorkflow(copied, destination.is_default)
     if (!workflow) {
-      useToast().error(t('g.unknownError'))
-      trackCopyOpened(useWorkflowStore().isSyncFailed ? 'failed' : 'not_found')
-      return false
+      const synced = await useWorkflowStore().syncWorkflows()
+      if (!isDestinationSelected()) {
+        trackCopyOpened('stayed')
+        return false
+      }
+      workflow = findCopiedWorkflow(copied, destination.is_default)
+      if (!workflow) {
+        useToast().error(t('g.unknownError'))
+        trackCopyOpened(synced ? 'not_found' : 'failed')
+        return false
+      }
     }
 
     const opened = await useWorkflowService().openWorkflow(workflow, {

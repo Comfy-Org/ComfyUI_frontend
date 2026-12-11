@@ -466,42 +466,32 @@ describe('project workflows panel integration', () => {
     }
   )
 
-  it('sets isSyncFailed when syncWorkflows fails and clears it on a later successful sync', async () => {
+  it('returns true when syncWorkflows applies the current generation and false on error or superseding', async () => {
     await enableProjectsAndSelect('proj-studio')
     const store = useWorkflowStore()
+
     vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
       new WorkspaceApiError('Internal Server Error', 500)
     )
+    expect(await store.syncWorkflows()).toBe(false)
 
-    await store.syncWorkflows()
-    expect(store.isSyncFailed).toBe(true)
-
-    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-1', 'recovered')
-    ])
-    await store.syncWorkflows()
-    expect(store.isSyncFailed).toBe(false)
-  })
-
-  it('resets isSyncFailed at sync start and does not set it on AbortError', async () => {
-    await enableProjectsAndSelect('proj-studio')
-    const store = useWorkflowStore()
     vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('Internal Server Error', 500)
-    )
-    await store.syncWorkflows()
-    expect(store.isSyncFailed).toBe(true)
-
-    const aborted = deferred<WorkflowResponse[]>()
-    vi.mocked(projectWorkflowsApi.list).mockReturnValueOnce(aborted.promise)
-    const nextSync = store.syncWorkflows()
-    expect(store.isSyncFailed).toBe(false)
-
-    aborted.reject(
       new DOMException('The selected project changed', 'AbortError')
     )
-    await nextSync
-    expect(store.isSyncFailed).toBe(false)
+    expect(await store.syncWorkflows()).toBe(false)
+
+    const first = deferred<WorkflowResponse[]>()
+    const second = deferred<WorkflowResponse[]>()
+    vi.mocked(projectWorkflowsApi.list)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+
+    const sync1 = store.syncWorkflows()
+    const sync2 = store.syncWorkflows()
+    second.resolve([row('wf-2', 'latest')])
+    expect(await sync2).toBe(true)
+    first.resolve([row('wf-1', 'stale')])
+    expect(await sync1).toBe(false)
   })
 
   it('applies both overlapping userdata syncs and reports an error from the first when Projects is off', async () => {
