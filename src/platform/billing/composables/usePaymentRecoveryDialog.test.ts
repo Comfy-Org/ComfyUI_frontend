@@ -317,7 +317,7 @@ describe('usePaymentRecoveryDialog', () => {
     })
   })
 
-  it('waits for a pending status read instead of reporting the renewal invoice as missing', async () => {
+  it('reports an exposure at once while status is pending, with the invoice unknown', async () => {
     const status = ref<SubscriptionInfo | null>(null)
     useBillingContext().subscription = computed(() => status.value)
     useBillingContext().renewalInvoice = computed(() =>
@@ -333,60 +333,9 @@ describe('usePaymentRecoveryDialog', () => {
     scope.run(() =>
       usePaymentRecoveryDialog().reportShownWhile('credits_flyout', true)
     )
-    const reported = useTelemetry()?.trackPaymentRecoveryShown
-    expect(reported).not.toHaveBeenCalled()
 
     status.value = pausedSubscription
     await nextTick()
-    scope.stop()
-
-    expect(reported).toHaveBeenCalledExactlyOnceWith({
-      surface: 'credits_flyout',
-      workspace_id: 'ws-paused',
-      can_manage_billing: true,
-      renewal_invoice_available: true
-    })
-  })
-
-  it('keeps waiting for the status read when only the balance read failed', async () => {
-    const status = ref<SubscriptionInfo | null>(null)
-    useBillingContext().subscription = computed(() => status.value)
-    useBillingContext().renewalInvoice = computed(() =>
-      status.value
-        ? {
-            amount_due: 2000,
-            currency: 'usd',
-            hosted_invoice_url: 'https://invoice.stripe.test/i'
-          }
-        : null
-    )
-    useBillingContext().error = ref('Failed to fetch balance')
-    useBillingContext().balanceReadFailed = computed(() => true)
-    const scope = effectScope()
-    scope.run(() =>
-      usePaymentRecoveryDialog().reportShownWhile('credits_flyout', true)
-    )
-    const reported = useTelemetry()?.trackPaymentRecoveryShown
-    expect(reported).not.toHaveBeenCalled()
-
-    status.value = pausedSubscription
-    await nextTick()
-    scope.stop()
-
-    expect(reported).toHaveBeenCalledExactlyOnceWith({
-      surface: 'credits_flyout',
-      workspace_id: 'ws-paused',
-      can_manage_billing: true,
-      renewal_invoice_available: true
-    })
-  })
-
-  it('reports the renewal invoice as unknown when the status read failed', () => {
-    useBillingContext().statusReadFailed = computed(() => true)
-    const scope = effectScope()
-    scope.run(() =>
-      usePaymentRecoveryDialog().reportShownWhile('credits_flyout', true)
-    )
     scope.stop()
 
     expect(
@@ -397,5 +346,32 @@ describe('usePaymentRecoveryDialog', () => {
       can_manage_billing: true,
       renewal_invoice_available: null
     })
+  })
+
+  it('records the exposure before a click when the surface closes before status loads', async () => {
+    const shown = ref(true)
+    const scope = effectScope()
+    const recovery = scope.run(() => {
+      const dialog = usePaymentRecoveryDialog()
+      dialog.reportShownWhile('credits_flyout', shown)
+      return dialog
+    })
+    assert(recovery)
+
+    await recovery.updatePayment('credits_flyout')
+    shown.value = false
+    await nextTick()
+    scope.stop()
+
+    const telemetry = useTelemetry()
+    assert(telemetry)
+    const shownEvent = vi.mocked(telemetry.trackPaymentRecoveryShown)
+    const clickedEvent = vi.mocked(telemetry.trackPaymentRecoveryClicked)
+    expect(shownEvent).toHaveBeenCalledOnce()
+    expect(shownEvent.mock.calls[0][0].renewal_invoice_available).toBeNull()
+    expect(clickedEvent).toHaveBeenCalledOnce()
+    expect(shownEvent.mock.invocationCallOrder[0]).toBeLessThan(
+      clickedEvent.mock.invocationCallOrder[0]
+    )
   })
 })

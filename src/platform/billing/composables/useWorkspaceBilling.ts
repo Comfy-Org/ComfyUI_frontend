@@ -939,7 +939,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     isLoading,
     error,
     balanceReadFailed: computed(() => lastBalanceReadFailed.value),
-    statusReadFailed: computed(() => !statusReadAuthoritative.value),
     canAccessSubscriptionFeatures,
     isFreeTier,
     billingStatus,

@@ -816,19 +816,6 @@ describe('useWorkspaceBilling', () => {
       expect(billing.error.value).toBe('boom')
     })
 
-    it('reports a failed status read until a later read succeeds', async () => {
-      const billing = setupBilling()
-      expect(billing.statusReadFailed.value).toBe(false)
-
-      mockWorkspaceApi.getBillingStatus.mockRejectedValueOnce(new Error('down'))
-      await expect(billing.fetchStatus()).rejects.toThrow('down')
-      expect(billing.statusReadFailed.value).toBe(true)
-
-      mockWorkspaceApi.getBillingStatus.mockResolvedValueOnce(activeStatus)
-      await billing.fetchStatus()
-      expect(billing.statusReadFailed.value).toBe(false)
-    })
-
     it('keeps the last known capacity during refresh and after failure', async () => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValueOnce(activeStatus)
       const billing = setupBilling()

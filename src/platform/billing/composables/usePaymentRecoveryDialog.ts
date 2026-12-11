@@ -26,7 +26,7 @@ export function isTopUpDeniedPastDue(denial: string | undefined): boolean {
 
 /** Opens the Update payment dialog, offering the portal only with `can_manage_billing`. */
 export function usePaymentRecoveryDialog() {
-  const { manageSubscription, renewalInvoice, subscription, statusReadFailed } =
+  const { manageSubscription, renewalInvoice, subscription } =
     useBillingContext()
   const workspaceIdentity = useWorkspaceIdentity()
   const {
@@ -85,9 +85,6 @@ export function usePaymentRecoveryDialog() {
   }
 
   const statusRead = computed(() => subscription.value !== null)
-  const statusSettled = computed(
-    () => statusRead.value || statusReadFailed.value
-  )
 
   function reportShown(surface: PaymentRecoverySurface) {
     useTelemetry()?.trackPaymentRecoveryShown({
@@ -100,14 +97,13 @@ export function usePaymentRecoveryDialog() {
     })
   }
 
-  /** Reports `surface` as shown each time `shown` turns true once capabilities and billing status have settled. */
+  /** Reports `surface` as shown each time `shown` turns true once capabilities resolve, without waiting for billing status. */
   function reportShownWhile(
     surface: PaymentRecoverySurface,
     shown: MaybeRefOrGetter<boolean>
   ) {
     watch(
-      () =>
-        toValue(shown) && hasResolvedCapabilities.value && statusSettled.value,
+      () => toValue(shown) && hasResolvedCapabilities.value,
       (visible) => {
         if (visible) reportShown(surface)
       },

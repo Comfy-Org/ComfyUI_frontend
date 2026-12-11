@@ -134,10 +134,6 @@ function useBillingContextInternal(): BillingContext {
     toValue(activeContext.value.balanceReadFailed)
   )
 
-  const statusReadFailed = computed(() =>
-    toValue(activeContext.value.statusReadFailed)
-  )
-
   const currentPlanSlug = computed(() =>
     toValue(activeContext.value.currentPlanSlug)
   )
@@ -558,7 +554,6 @@ function useBillingContextInternal(): BillingContext {
     isLoading,
     error,
     balanceReadFailed,
-    statusReadFailed,
     showsSubscribeToRunPrompt,
     canAccessSubscriptionFeatures,
     canRunWorkflows,
