@@ -42,10 +42,6 @@ function exceptionTypeFrom(value: unknown): unknown {
   }
 }
 
-/**
- * Scripts the app loads but does not own: the Customer.io in-app (Gist) SDK
- * chunk and Google Tag Manager.
- */
 const VENDOR_SCRIPT_PATHS = [
   /\/assets\/in-app-plugin-[\w-]+\.js(?:[?#]|$)/,
   /^https?:\/\/www\.googletagmanager\.com\/gtm\.js(?:[?#]|$)/
@@ -78,12 +74,6 @@ function framePathsFrom(exception: object): string[] {
 const isVendorScript = (path: string) =>
   VENDOR_SCRIPT_PATHS.some((pattern) => pattern.test(path))
 
-/**
- * True for a storage failure thrown by a vendor script: a QuotaExceededError
- * whose every located frame is vendor code, or a storage-access SecurityError
- * that passes through a vendor frame (Tag Manager inserts its tags through the
- * patched `insertBefore`). Other vendor errors are kept and tagged by origin.
- */
 function isVendorStorageError(exception: unknown): boolean {
   if (typeof exception !== 'object' || exception === null) return false
   const paths = framePathsFrom(exception)
