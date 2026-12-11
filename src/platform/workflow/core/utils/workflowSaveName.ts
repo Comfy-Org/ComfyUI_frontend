@@ -1,21 +1,23 @@
+function isEdgeChar(char: string): boolean {
+  return char === '.' || char.trim() === ''
+}
+
+function trimDotsAndSpaces(segment: string): string {
+  let start = 0
+  let end = segment.length
+  while (start < end && isEdgeChar(segment[start])) start++
+  while (end > start && isEdgeChar(segment[end - 1])) end--
+  return segment.slice(start, end)
+}
+
 /**
- * Turns a name typed for Save / Save As into one the userdata API accepts.
- *
- * Cloud rejects any path that contains `..` with a 403, and an empty path
- * segment (a leading or doubled `/`) is rejected too. Names such as
- * `Portrait.` (saved as `Portrait..json`) or `aivideo...` hit that on every
- * save. Each folder/name segment is trimmed, runs of dots collapse to one dot,
- * leading and trailing dots and spaces are dropped, and empty segments are
- * removed.
- *
+ * Cleans a Save / Save As name into a path the userdata API accepts.
  * @returns the cleaned name, or `null` when nothing usable is left.
  */
 export function normalizeWorkflowSaveName(name: string): string | null {
   const segments = name
     .split('/')
-    .map((segment) =>
-      segment.replace(/\.{2,}/g, '.').replace(/^[\s.]+|[\s.]+$/g, '')
-    )
+    .map((segment) => trimDotsAndSpaces(segment.replace(/\.{2,}/g, '.')))
     .filter((segment) => segment.length > 0)
   return segments.length > 0 ? segments.join('/') : null
 }
