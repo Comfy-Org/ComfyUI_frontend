@@ -2388,6 +2388,7 @@ export class LiveGraphApplier {
     const input = promotedInputs(node).find(
       (candidate) => candidate.name === name
     )
+    if (!input && removedFromLiveDefinition(node, name)) return
     const widget = input ? node.getWidgetFromSlot(input) : undefined
     if (!widget) {
       this.reportOnce(
@@ -2890,6 +2891,21 @@ function interiorSyncTargets(
     }
   }
   return targets
+}
+
+/**
+ * Whether the live subgraph definition has no input `name` at all, so the
+ * document's host value belongs to an input the canvas has since demoted or
+ * removed. Definition edits are not minted and the live definition wins over
+ * the document's copy (`registerDefinitions`), so the value has no slot to
+ * land in. An input the definition still declares but the host does not
+ * promote is a real loss and is still reported.
+ */
+function removedFromLiveDefinition(node: LGraphNode, name: string): boolean {
+  return (
+    node.isSubgraphNode() &&
+    !node.subgraph.inputs.some((input) => input.name === name)
+  )
 }
 
 function promotedInputs(node: LGraphNode): INodeInputSlot[] {
