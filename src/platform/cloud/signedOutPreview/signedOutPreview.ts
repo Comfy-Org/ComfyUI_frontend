@@ -48,18 +48,39 @@ function probeOutcome(response: Response): ProbeOutcome {
   return response.status === 404 ? 'unlisted' : 'failed'
 }
 
+function takeEarlyAdmission(shareId: string): Promise<Response> | undefined {
+  const served = window.__SHARE_SNAPSHOT__
+  if (!served?.admission) return undefined
+  const admission = served.shareId === shareId ? served.admission : undefined
+  served.admission = undefined
+  return admission
+}
+
+function askServer(shareId: string): Promise<ProbeOutcome> {
+  return fetch(
+    api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
+    {
+      credentials: 'omit',
+      signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS)
+    }
+  ).then(probeOutcome, (): ProbeOutcome => 'failed')
+}
+
+function admissionOutcome(shareId: string): Promise<ProbeOutcome> {
+  const early = takeEarlyAdmission(shareId)
+  if (!early) return askServer(shareId)
+  return early
+    .then(probeOutcome, (): ProbeOutcome => 'failed')
+    .then((outcome) => (outcome === 'failed' ? askServer(shareId) : outcome))
+}
+
 function probeShare(shareId: string): Promise<ProbeOutcome> {
   let probe = probes.get(shareId)
   if (!probe) {
-    probe = fetch(
-      api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
-      { credentials: 'omit', signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS) }
-    )
-      .then(probeOutcome, (): ProbeOutcome => 'failed')
-      .then((outcome) => {
-        if (outcome === 'failed') probes.delete(shareId)
-        return outcome
-      })
+    probe = admissionOutcome(shareId).then((outcome) => {
+      if (outcome === 'failed') probes.delete(shareId)
+      return outcome
+    })
     probes.set(shareId, probe)
   }
   return probe
@@ -196,8 +217,13 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
+function isGuestSettingWrite(route: string): boolean {
+  return /^\/settings(\/|$)/.test(route.split('?')[0])
+}
+
 export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
   const method = (options?.method ?? 'GET').toUpperCase()
+  if (method !== 'GET' && isGuestSettingWrite(route)) return jsonResponse({})
   if (method !== 'GET') {
     blockedHandler()
     return jsonResponse(
@@ -222,7 +248,16 @@ export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
   }).finally(() => clearTimeout(timer))
 }
 
+function guestMediaUrl(route: string): string | undefined {
+  const [path, query = ''] = route.split('?')
+  if (path !== '/view' && path !== '/viewvideo') return undefined
+  const filename = new URLSearchParams(query).get('filename')
+  return filename ? guestShareFiles.get(filename) : undefined
+}
+
 function installGuestApi() {
   api.fetchApi = guestFetchApi
+  const apiURL = api.apiURL.bind(api)
+  api.apiURL = (route) => guestMediaUrl(route) ?? apiURL(route)
   api.init = async () => {}
 }

@@ -4,7 +4,7 @@ import { assetResponseSchema } from '@comfyorg/assets-core/schema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetInfo } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { LocationQuery } from 'vue-router'
 
 const mockApi = vi.hoisted(() => ({
@@ -26,6 +26,7 @@ async function load() {
 
 beforeEach(() => {
   sessionStorage.clear()
+  mockApi.apiURL = (route: string) => `/api${route}`
   mockApi.fetchApi = vi.fn()
   mockApi.init = vi.fn()
   fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
@@ -61,6 +62,91 @@ describe('admitSignedOutPreview', () => {
       signal: expect.any(AbortSignal)
     })
     expect(mockApi.fetchApi).toBe(preview.guestFetchApi)
+  })
+
+  it('uses the answer the page loader already asked for', async () => {
+    const served = {
+      status: 'loading' as const,
+      shareId: 'abc',
+      admission: Promise.resolve(new Response('{}', { status: 200 }))
+    }
+    window.__SHARE_SNAPSHOT__ = served
+    onTestFinished(() => {
+      delete window.__SHARE_SNAPSHOT__
+    })
+    const preview = await load()
+
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(true)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(served.admission).toBeUndefined()
+  })
+
+  function earlyAnswer(admission: Promise<Response>) {
+    window.__SHARE_SNAPSHOT__ = { status: 'loading', shareId: 'abc', admission }
+    onTestFinished(() => {
+      delete window.__SHARE_SNAPSHOT__
+    })
+  }
+
+  it.for([
+    {
+      case: 'gave up',
+      answer: () => {
+        const failed = Promise.reject(new DOMException('', 'AbortError'))
+        failed.catch(() => {})
+        return failed
+      }
+    },
+    {
+      case: 'got a server error',
+      answer: () => Promise.resolve(new Response('{}', { status: 503 }))
+    }
+  ])(
+    "asks the server again when the page loader's early check $case",
+    async ({ answer }) => {
+      earlyAnswer(answer())
+      const preview = await load()
+
+      expect(
+        await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+      ).toBe(true)
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(fetchMock).toHaveBeenCalledWith('/api/signed_out/shares/abc', {
+        credentials: 'omit',
+        signal: expect.any(AbortSignal)
+      })
+    }
+  )
+
+  it("takes the page loader's early answer that the share is not listed", async () => {
+    earlyAnswer(Promise.resolve(new Response('{}', { status: 404 })))
+    const preview = await load()
+
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('asks the server itself when the page loader asked about another share', async () => {
+    window.__SHARE_SNAPSHOT__ = {
+      status: 'loading',
+      shareId: 'other',
+      admission: Promise.resolve(new Response('{}', { status: 200 }))
+    }
+    onTestFinished(() => {
+      delete window.__SHARE_SNAPSHOT__
+    })
+    const preview = await load()
+
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/signed_out/shares/abc',
+      expect.anything()
+    )
   })
 
   it('does not admit a share the server does not list', async () => {
@@ -193,6 +279,35 @@ describe('guestFetchApi', () => {
     expect(response.status).toBe(401)
     expect(blocked).toHaveBeenCalledOnce()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    { route: '/settings/Comfy.Minimap.Visible', method: 'POST' },
+    { route: '/settings', method: 'POST' },
+    { route: '/settings/Comfy.LinkRenderMode?x=1', method: 'PUT' }
+  ])(
+    'keeps a $method to $route on the page without asking the visitor to sign up',
+    async ({ route, method }) => {
+      const preview = await load()
+      const blocked = vi.fn()
+      preview.onSignedOutPreviewBlocked(blocked)
+
+      const response = await preview.guestFetchApi(route, { method })
+
+      expect(response.status).toBe(200)
+      expect(blocked).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
+
+  it('still asks the visitor to sign up for a write that only starts with settings', async () => {
+    const preview = await load()
+    const blocked = vi.fn()
+    preview.onSignedOutPreviewBlocked(blocked)
+
+    await preview.guestFetchApi('/settingsx', { method: 'POST' })
+
+    expect(blocked).toHaveBeenCalledOnce()
   })
 
   it.for([
@@ -520,5 +635,39 @@ describe('guestShareFileUrl', () => {
     preview.rememberGuestShareFiles(assets)
 
     expect(preview.guestShareFileUrl('mouse.png')).toBeUndefined()
+  })
+})
+
+describe('guest media links', () => {
+  const signed =
+    'https://storage.example.com/input/7a83ffab8.png?X-Goog-Signature=abc'
+  const assets = [
+    fromPartial<AssetInfo>({ name: 'mouse.png', preview_url: signed })
+  ]
+
+  it.for([
+    { route: '/view?filename=mouse.png&type=input&subfolder=', want: signed },
+    { route: '/view?filename=7a83ffab8.png&type=input', want: signed },
+    { route: '/viewvideo?filename=mouse.png', want: signed },
+    {
+      route: '/view?filename=other.png&type=input',
+      want: '/api/view?filename=other.png&type=input'
+    },
+    { route: '/object_info', want: '/api/object_info' }
+  ])('sends a guest $route to $want', async ({ route, want }) => {
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    preview.rememberGuestShareFiles(assets)
+
+    expect(mockApi.apiURL(route)).toBe(want)
+  })
+
+  it('leaves the links of a visitor who is not a guest alone', async () => {
+    const preview = await load()
+    preview.rememberGuestShareFiles(assets)
+
+    expect(mockApi.apiURL('/view?filename=mouse.png')).toBe(
+      '/api/view?filename=mouse.png'
+    )
   })
 })
