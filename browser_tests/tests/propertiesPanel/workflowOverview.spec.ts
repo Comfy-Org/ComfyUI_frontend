@@ -3,11 +3,23 @@ import { expect } from '@playwright/test'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { TestIds } from '@e2e/fixtures/selectors'
 
 async function classicSeedControlMode(comfyPage: ComfyPage) {
   const [sampler] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
   const control = await sampler.getWidgetByName('control_after_generate')
   return control.getValue()
+}
+
+async function classicSeedValue(comfyPage: ComfyPage) {
+  const [sampler] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+  const seed = await sampler.getWidgetByName('seed')
+  return String(await seed.getValue())
+}
+
+function vueSeedValue(comfyPage: ComfyPage) {
+  const seed = comfyPage.vueNodes.getWidgetRowByLabel('KSampler', 'seed')
+  return comfyPage.vueNodes.getInputNumberControls(seed).input.inputValue()
 }
 
 function vueSeedControlMode(comfyPage: ComfyPage) {
@@ -22,6 +34,7 @@ const RENDERERS = [
     name: 'classic',
     tag: ['@widget'],
     seedControlMode: classicSeedControlMode,
+    seedValue: classicSeedValue,
     incremented: 'increment',
     fixed: 'fixed'
   },
@@ -29,6 +42,7 @@ const RENDERERS = [
     name: 'Vue',
     tag: ['@widget', '@vue-nodes'],
     seedControlMode: vueSeedControlMode,
+    seedValue: vueSeedValue,
     incremented: 'Increment Value',
     fixed: 'Fixed Value'
   }
@@ -102,51 +116,59 @@ test.describe('Properties panel - Workflow Overview', () => {
 test.describe('Properties panel - Value controls', () => {
   for (const renderer of RENDERERS) {
     test(
-      `sets control modes from Workflow Overview with ${renderer.name} nodes`,
+      `edits controlled values and their modes from Workflow Overview with ${renderer.name} nodes`,
       { tag: renderer.tag },
       async ({ comfyPage }) => {
         const panel = new PropertiesPanel(comfyPage.page)
-        const seedMode = panel.root.getByRole('combobox', {
-          name: 'Control mode for seed (KSampler)'
-        })
-        const noiseSeedMode = panel.root.getByRole('combobox', {
-          name: 'Control mode for noise_seed (RandomNoise)'
-        })
-        const setAllFixed = panel.root.getByRole('button', {
-          name: 'Set all to fixed'
-        })
+        const seed = panel.valueControlRow('seed (KSampler)')
+        const noiseSeed = panel.valueControlRow('noise_seed (RandomNoise)')
+        const seedMode = seed.getByTestId(TestIds.widgets.valueControl)
+        const noiseSeedMode = noiseSeed.getByTestId(
+          TestIds.widgets.valueControl
+        )
+        const setAll = panel.root.getByRole('button', { name: 'Set all to…' })
         await comfyPage.workflow.loadWorkflow('widgets/value_controls')
 
         await test.step('Open the properties panel', async () => {
           await panel.open(comfyPage.actionbar.propertiesButton)
-          await expect(seedMode).toHaveText('Randomize Value')
-          await expect(noiseSeedMode).toHaveText('Increment Value')
+          await expect(seedMode).toHaveAccessibleName('Randomize Value')
+          await expect(noiseSeedMode).toHaveAccessibleName('Increment Value')
         })
 
-        await test.step('Set Control mode for seed (KSampler) to Increment Value', async () => {
+        await test.step('Type 42 into seed (KSampler)', async () => {
+          const seedInput = seed.getByRole('spinbutton')
+          await seedInput.fill('42')
+          await seedInput.press('Enter')
+          await expect.poll(() => renderer.seedValue(comfyPage)).toBe('42')
+        })
+
+        await test.step('Set the mode of seed (KSampler) to Increment Value', async () => {
           await seedMode.click()
-          await comfyPage.page
-            .getByRole('option', { name: 'Increment Value' })
-            .click()
+          await panel.valueControlMode('Increment Value').click()
+          await expect(seedMode).toHaveAccessibleName('Increment Value')
           await expect
             .poll(() => renderer.seedControlMode(comfyPage))
             .toBe(renderer.incremented)
+          await comfyPage.page.keyboard.press('Escape')
+          await expect(panel.valueControlMode('Increment Value')).toBeHidden()
         })
 
-        await test.step('Click Set all to fixed', async () => {
-          await setAllFixed.click()
-          await expect(seedMode).toHaveText('Fixed Value')
-          await expect(noiseSeedMode).toHaveText('Fixed Value')
-          await expect(setAllFixed).toBeDisabled()
+        await test.step('Set all to Fixed Value', async () => {
+          await setAll.click()
+          await panel.valueControlMode('Fixed Value').click()
+          await expect(seedMode).toHaveAccessibleName('Fixed Value')
+          await expect(noiseSeedMode).toHaveAccessibleName('Fixed Value')
           await expect
             .poll(() => renderer.seedControlMode(comfyPage))
             .toBe(renderer.fixed)
+          await comfyPage.page.keyboard.press('Escape')
+          await expect(panel.valueControlMode('Fixed Value')).toBeHidden()
         })
 
         await test.step('Press Undo', async () => {
           await comfyPage.keyboard.undo()
-          await expect(seedMode).toHaveText('Increment Value')
-          await expect(noiseSeedMode).toHaveText('Increment Value')
+          await expect(seedMode).toHaveAccessibleName('Increment Value')
+          await expect(noiseSeedMode).toHaveAccessibleName('Increment Value')
           await expect
             .poll(() => renderer.seedControlMode(comfyPage))
             .toBe(renderer.incremented)

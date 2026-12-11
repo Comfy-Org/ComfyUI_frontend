@@ -76,6 +76,16 @@ export class PropertiesPanel {
     return this.sectionWidgetsList.locator('.widget-item')
   }
 
+  /** The Value Controls row named by its widget and node, such as `seed (KSampler)`. */
+  valueControlRow(name: string): Locator {
+    return this.root.getByRole('listitem', { name, exact: true })
+  }
+
+  /** A mode offered by an open value control picker. */
+  valueControlMode(name: string): Locator {
+    return this.page.getByRole('radio', { name })
+  }
+
   get widgetActionsButtons(): Locator {
     return this.root.getByTestId(TestIds.subgraphEditor.widgetActionsMenuButton)
   }
