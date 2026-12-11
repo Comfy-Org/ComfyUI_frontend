@@ -55,6 +55,8 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
       const visibleJob = await queuedExecution.capture(() => runButton.click())
       await topbar.newWorkflowButton.click()
       await comfyPage.workflow.waitForWorkflowIdle()
+      const backgroundNodeId =
+        await comfyPage.searchBoxV2.addNodeAndGetId('Preview Image')
       const backgroundJob = await queuedExecution.capture(() =>
         runButton.click()
       )
@@ -67,7 +69,7 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
       await comfyPage.actionbar.expectInlineProgressFilledFraction(0.25)
 
       visibleJob.progress('3', 15, 20)
-      backgroundJob.progress('3', 18, 20)
+      backgroundJob.progress(backgroundNodeId, 18, 20)
       await comfyPage.actionbar.expectInlineProgressFilledFraction(0.75)
 
       visibleJob.progress('3', 10, 20)
