@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import {
+  emitGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -109,17 +117,74 @@ describe('retainDocOpMinterForPage', () => {
     expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
-  it('drops a widget write from a background tab only, never from the visible graph', async () => {
+  function tab(path: string, root: LGraph): ComfyWorkflow {
+    return fromPartial<ComfyWorkflow>({ path, graph: root })
+  }
+
+  /** Mirrors `useAgentWorkflowContext().openWorkflowsHoldingNode`. */
+  function openTabs(...tabs: ComfyWorkflow[]) {
+    return {
+      openWorkflowsHoldingNode: (graphId: string, nodeId: NodeId) =>
+        tabs.filter(({ graph: root }) => {
+          const owning =
+            root?.id === graphId ? root : root?.subgraphs.get(graphId)
+          return owning?.getNodeById(nodeId) != null
+        })
+    }
+  }
+
+  function reportedGraphIds(): unknown[] {
+    return vi
+      .mocked(reportError)
+      .mock.calls.map(([, options]) => options.context?.graphId)
+  }
+
+  /**
+   * A node inside subgraph definition `definitionId` on `root`, with its widget
+   * keyed by that subgraph id so a write naming it reaches the owner lookup.
+   */
+  function subgraphNode(root: LGraph, definitionId?: string) {
+    const subgraph = createTestSubgraph({ rootGraph: root })
+    const id = definitionId ?? subgraph.id
+    root.subgraphs.set(id, subgraph)
+    const node = new TestSource()
+    withGraphIntentSource('load', () => subgraph.add(node))
+    useWidgetValueStore().registerWidget(widgetId(id, node.id, 'steps'), {
+      name: 'steps',
+      type: 'number',
+      value: 20,
+      options: {},
+      serialize: true
+    })
+    return { graphId: id, node }
+  }
+
+  function writeSteps(graphId: string, nodeId: NodeId) {
+    emitGraphIntent({
+      type: 'set_widget',
+      graphId,
+      nodeId,
+      name: 'steps',
+      value: 21,
+      previous: 20
+    })
+  }
+
+  it('drops a widget write from a background tab, but reports one from no open tab', async () => {
     const backgroundGraph = new LGraph()
     const hidden = new TestSource()
     backgroundGraph.add(hidden)
     const unknownGraph = new LGraph()
     const orphan = new TestSource()
     unknownGraph.add(orphan)
-    const openRoots = new Set([backgroundGraph.id, graph.id])
     retainDocOpMinterForPage(
       transport,
-      panelInputs({ isOpenWorkflowGraph: (graphId) => openRoots.has(graphId) })
+      panelInputs(
+        openTabs(
+          tab('workflows/background.json', backgroundGraph),
+          tab('workflows/visible.json', graph)
+        )
+      )
     )
 
     hidden.widgets![0].value = 21
@@ -127,9 +192,74 @@ describe('retainDocOpMinterForPage', () => {
     await afterFlush()
 
     expect(minted).toEqual([])
-    expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options.context)
-    ).toEqual([expect.objectContaining({ graphId: unknownGraph.id })])
+    expect(reportedGraphIds()).toEqual([unknownGraph.id])
+  })
+
+  it('reports a late write in the bound workflow subgraph after the canvas switched tabs', async () => {
+    const boundGraph = new LGraph()
+    rootGraphId = toRootGraphId(boundGraph.id)
+    boundWorkflow = tab('workflows/bound.json', boundGraph)
+    const { graphId, node } = subgraphNode(boundGraph)
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs(openTabs(boundWorkflow, tab('workflows/visible.json', graph)))
+    )
+
+    writeSteps(graphId, node.id)
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedGraphIds()).toEqual([graphId])
+  })
+
+  it('reports a write whose subgraph id a background tab shares with the bound workflow', async () => {
+    const boundGraph = new LGraph()
+    rootGraphId = toRootGraphId(boundGraph.id)
+    boundWorkflow = tab('workflows/bound.json', boundGraph)
+    const { graphId, node } = subgraphNode(boundGraph)
+    const copyGraph = new LGraph()
+    const copied = new TestSource()
+    const copy = createTestSubgraph({ rootGraph: copyGraph })
+    copyGraph.subgraphs.set(graphId, copy)
+    withGraphIntentSource('load', () => copy.add(copied))
+    expect(copied.id).toBe(node.id)
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs(
+        openTabs(
+          tab('workflows/copy.json', copyGraph),
+          boundWorkflow,
+          tab('workflows/visible.json', graph)
+        )
+      )
+    )
+
+    writeSteps(graphId, node.id)
+    await afterFlush()
+
+    expect(reportedGraphIds()).toEqual([graphId])
+  })
+
+  it('reports an unresolved write on the visible graph even when a background tab holds the node', async () => {
+    const { graphId, node } = subgraphNode(new LGraph())
+    const visibleDefinition = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(graphId, visibleDefinition)
+    const backgroundGraph = node.graph!.rootGraph
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs(
+        openTabs(
+          tab('workflows/background.json', backgroundGraph),
+          tab('workflows/visible.json', graph)
+        )
+      )
+    )
+
+    writeSteps(graphId, node.id)
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedGraphIds()).toEqual([graphId])
   })
 
   it('resolves the page-held session per call, so a rebind redirects the mint', async () => {

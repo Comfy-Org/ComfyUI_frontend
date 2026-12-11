@@ -93,8 +93,12 @@ export interface DocOpMinterDeps {
    * switch is loading another workflow into the shared canvas graph.
    */
   boundRootGraphId(): RootGraphId | null
-  /** Whether `graphId` belongs to an open workflow tab that is not on the canvas. */
-  isBackgroundWorkflowRoot?(graphId: string): boolean
+  /**
+   * Whether the node a widget write names lives only in open workflow tabs
+   * that are neither on the canvas nor the bound workflow, so dropping the
+   * write loses nothing the document tracks.
+   */
+  isBackgroundWorkflowWrite?(graphId: string, nodeId: NodeId): boolean
   /**
    * The bound document's input slot names for a node, in document order, or
    * null when the document holds no such node (its `add_node` is still in
@@ -1040,7 +1044,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (rootGraphId === null) return
     const routed = routedWidgetOperation(graph, rootGraphId, event, owner, deps)
     if ('unresolvedGraphId' in routed) {
-      if (owner === null && deps.isBackgroundWorkflowRoot?.(event.graphId))
+      if (
+        owner === null &&
+        deps.isBackgroundWorkflowWrite?.(event.graphId, event.nodeId)
+      )
         return
       reportUnresolvedWidgetOwner(routed.unresolvedGraphId, event, {
         boundRootGraphId: deps.boundRootGraphId(),

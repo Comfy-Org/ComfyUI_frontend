@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -142,11 +143,15 @@ export function useAgentWorkflowContext({
     return id === undefined ? null : toRootGraphId(id)
   }
 
-  function isOpenWorkflowGraph(graphId: string): boolean {
-    return workflowStore.openWorkflows.some(
-      ({ graph }) =>
-        graph !== null && (graph.id === graphId || graph.subgraphs.has(graphId))
-    )
+  function openWorkflowsHoldingNode(
+    graphId: string,
+    nodeId: NodeId
+  ): ComfyWorkflow[] {
+    return workflowStore.openWorkflows.filter(({ graph }) => {
+      const owning =
+        graph?.id === graphId ? graph : graph?.subgraphs.get(graphId)
+      return owning?.getNodeById(nodeId) != null
+    })
   }
 
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
@@ -206,7 +211,7 @@ export function useAgentWorkflowContext({
     canvasMissedDocumentFrames,
     boundRootGraphId,
     visibleWorkflowIdFor,
-    isOpenWorkflowGraph,
+    openWorkflowsHoldingNode,
     turnTab,
     turnTabFor
   }
