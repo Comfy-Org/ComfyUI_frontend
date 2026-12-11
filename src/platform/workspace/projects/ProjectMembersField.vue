@@ -39,6 +39,9 @@
               :remove-label="
                 $t('projects.members.remove', { name: member.name })
               "
+              :remove-tooltip="
+                $t('projects.members.remove', { name: member.name })
+              "
               @remove="removePending(member.id, $event)"
             />
           </div>
