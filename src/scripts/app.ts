@@ -1855,6 +1855,7 @@ export class ComfyApp implements IComfyApp {
             missingModelStore: useMissingModelStore(),
             missingNodeTypes: activeMissingNodeTypes,
             silent: silentAssetErrors,
+            replacementMode: options.restoreHistory ? 'Never' : undefined,
             onVerified: (candidates) => {
               models = candidates
               reconcile()
