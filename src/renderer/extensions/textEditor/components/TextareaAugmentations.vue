@@ -131,14 +131,9 @@ function suggest(
     if (augmentation.kind !== 'text-completion') return []
     if (trigger === 'click' && !augmentation.openOnClick) return []
     return (
-      evaluate(item, () => ({
-        ok: true as const,
-        value: textCompletions(augmentation, {
-          text,
-          caret,
-          widget: widgetTarget
-        })
-      })) ?? []
+      evaluate(item, () =>
+        textCompletions(augmentation, { text, caret, widget: widgetTarget })
+      ) ?? []
     )
   })
   return uniqWith(suggestions, isEqual).slice(0, 8)
