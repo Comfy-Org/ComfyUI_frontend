@@ -1,8 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { useDocumentVisibility } from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -13,16 +12,7 @@ import { useTopupCheckoutBanner } from './useTopupCheckoutBanner'
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock(import('@/platform/workspace/ports/workspaceIdentity'))
-vi.mock(import('@vueuse/core'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  useDocumentVisibility: vi.fn()
-}))
-
-const visibility = ref<DocumentVisibilityState>('visible')
-
 beforeEach(() => {
-  visibility.value = 'visible'
-  vi.mocked(useDocumentVisibility).mockReturnValue(visibility)
   vi.mocked(useWorkspaceIdentity).mockReturnValue(
     fromPartial({ workspaceTransitionGeneration: 0, activeWorkspaceId: 'w-1' })
   )
@@ -32,14 +22,15 @@ async function readTwice(first: unknown, second: unknown) {
   vi.mocked(billingApi.listTopupCheckouts)
     .mockRejectedValueOnce(first)
     .mockRejectedValueOnce(second)
+  const enabled = ref(true)
   const scope = effectScope()
-  scope.run(() => useTopupCheckoutBanner(true))
+  scope.run(() => useTopupCheckoutBanner(enabled))
   await vi.waitFor(() =>
     expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce()
   )
-  visibility.value = 'hidden'
-  await Promise.resolve()
-  visibility.value = 'visible'
+  enabled.value = false
+  await nextTick()
+  enabled.value = true
   await vi.waitFor(() =>
     expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2)
   )
