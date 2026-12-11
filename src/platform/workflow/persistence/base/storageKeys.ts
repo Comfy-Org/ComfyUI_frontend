@@ -1,3 +1,5 @@
+import { shallowRef } from 'vue'
+
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { isCloud } from '@/platform/distribution/types'
@@ -30,25 +32,21 @@ export function getWorkspaceId(): string {
   }
 }
 
-let accountSubject: string | null | undefined
+const accountSubject = shallowRef<string | null | undefined>(undefined)
 
 /** Records the signed-in account that Cloud browser storage is scoped to. */
 export function setStorageAccountSubject(
   subject: string | null | undefined
 ): void {
-  accountSubject = subject
+  accountSubject.value = subject
 }
 
-/**
- * Scopes agent storage to the workspace and, on Cloud, the signed-in account.
- * Every Cloud personal workspace is `personal`, so a workspace-only key let the
- * next account on the same browser inherit the previous account's thread, tab
- * bindings and drafts, and then subscribe to a workflow it may not read.
- */
+/** The workspace and, on Cloud, the signed-in account; reactive to account changes. */
 export function getAccountStorageScope(): string {
   const workspaceId = getWorkspaceId()
-  if (!isCloud || accountSubject === undefined) return workspaceId
-  return `${encodeURIComponent(accountSubject ?? 'unauthenticated')}:${workspaceId}`
+  const subject = accountSubject.value
+  if (!isCloud || subject === undefined) return workspaceId
+  return `${encodeURIComponent(subject ?? 'unauthenticated')}:${workspaceId}`
 }
 
 /** Scopes workflow drafts and tab pointers to the workspace and, outside the default project, to the selected project. */

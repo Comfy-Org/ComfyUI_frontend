@@ -87,29 +87,41 @@ describe('agentWorkflowTabBindingStore', () => {
 
   it("does not hand one Cloud account's binding to the next account on the browser", async () => {
     onTestFinished(() => setStorageAccountSubject(undefined))
+    const binding = (tabPath: string, graphId: string) => ({
+      tabPath,
+      graphId,
+      confirmedAt: Date.now()
+    })
+    // Before account scoping, every Cloud account read this shared key.
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('account-a:personal'),
+      StorageKeys.agentWorkflowTabBindings('personal'),
       JSON.stringify({
-        'wf-account-a': {
-          tabPath: DEFAULT_PATH,
-          graphId: DRAFT_GRAPH_ID,
-          confirmedAt: Date.now()
-        }
+        'wf-account-a': binding('workflows/A draft.json', DRAFT_GRAPH_ID)
+      })
+    )
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings('account-b:personal'),
+      JSON.stringify({
+        'wf-account-b': binding('workflows/B draft.json', OTHER_GRAPH_ID)
       })
     )
     setStorageAccountSubject('account-b')
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
-    const restored = workflows.createTemporary('Unsaved Workflow.json', {
+    const inherited = workflows.createTemporary('A draft.json', {
       ...blankGraph,
       id: DRAFT_GRAPH_ID
     })
-    workflows.openWorkflowsInBackground({ right: [restored.path] })
+    const own = workflows.createTemporary('B draft.json', {
+      ...blankGraph,
+      id: OTHER_GRAPH_ID
+    })
+    workflows.openWorkflowsInBackground({ right: [inherited.path, own.path] })
     await nextTick()
 
+    expect(bindings.matchesWorkflow('wf-account-a', inherited)).toBe(false)
     expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
-    expect(bindings.workflowIdFor(restored.path)).toBeUndefined()
-    expect(bindings.matchesWorkflow('wf-account-a', restored)).toBe(false)
+    expect(bindings.matchesWorkflow('wf-account-b', own)).toBe(true)
   })
 
   it('resolves a binding by document identity, not by path', async () => {

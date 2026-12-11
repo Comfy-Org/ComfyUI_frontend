@@ -290,6 +290,22 @@ describe('useAuthStore', () => {
       await nextTick()
       expect(getAccountStorageScope()).toBe('next-user-id:personal')
     })
+
+    it('keeps two API-key accounts apart when nobody is signed in', async () => {
+      authStateCallback(null)
+      const keys = useApiKeyAuthStore()
+      keys.currentUser = fromPartial<NonNullable<typeof keys.currentUser>>({
+        id: 'key-account-a'
+      })
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('key-account-a:personal')
+
+      keys.currentUser = fromPartial<NonNullable<typeof keys.currentUser>>({
+        id: 'key-account-b'
+      })
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('key-account-b:personal')
+    })
   })
 
   describe('customer provisioning with API-key sessions', () => {

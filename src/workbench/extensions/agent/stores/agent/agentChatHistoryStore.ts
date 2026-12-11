@@ -66,7 +66,6 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   const pendingServerSessions = ref<ChatSession[]>([])
   const activeId = ref<string | null>(null)
   const now = useTimestamp({ interval: 60_000 })
-  const storageScope = getAccountStorageScope()
 
   clearLegacyAgentStorage()
 
@@ -75,11 +74,11 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   // go to the server; the local tombstone set only hides chats the server
   // could not delete for this browser (no endpoint yet, or already gone).
   const customTitles = useSafeLocalStorage<Partial<Record<string, string>>>(
-    StorageKeys.agentChatTitles(storageScope),
+    () => StorageKeys.agentChatTitles(getAccountStorageScope()),
     {}
   )
   const deletedIds = useSafeLocalStorage<string[]>(
-    StorageKeys.agentDeletedThreads(storageScope),
+    () => StorageKeys.agentDeletedThreads(getAccountStorageScope()),
     [],
     { flush: 'sync' }
   )

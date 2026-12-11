@@ -165,10 +165,11 @@ export const useAuthStore = defineStore('auth', () => {
       ? desktopHostUser.value?.id
       : (sessionUser.value?.id ?? currentUser.value?.uid)
   )
-  watch(userId, (id) => setStorageAccountSubject(id ?? null), {
-    immediate: true,
-    flush: 'sync'
-  })
+  watch(
+    () => userId.value ?? useApiKeyAuthStore().currentUser?.id ?? null,
+    (id) => setStorageAccountSubject(id),
+    { immediate: true, flush: 'sync' }
+  )
   /** False only when SSO is on and the session says there is no personal workspace. */
   const hasPersonalWorkspace = computed(
     () =>

@@ -1232,12 +1232,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   const savedDraft = useSafeLocalStorage<unknown>(
-    StorageKeys.agentComposerDraft(getAccountStorageScope()),
+    () => StorageKeys.agentComposerDraft(getAccountStorageScope()),
     null,
     { serializer: StorageSerializers.object }
   )
   const savedPendingBackups = useSafeLocalStorage<unknown>(
-    StorageKeys.agentPendingSendDraft(getAccountStorageScope()),
+    () => StorageKeys.agentPendingSendDraft(getAccountStorageScope()),
     null,
     {
       serializer: StorageSerializers.object,

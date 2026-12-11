@@ -658,7 +658,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workspaceId,
     workflow
   } = deps
-  const threadStorageKey = StorageKeys.agentThread(getAccountStorageScope())
+  const threadStorageKey = (): string =>
+    StorageKeys.agentThread(getAccountStorageScope())
   clearLegacyAgentStorage()
 
   const conversationStore = useAgentConversationStore()
@@ -1037,7 +1038,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     // with no surviving thread has no resumed turn the binding could serve.
     if (
       conversationStore.threadId === null &&
-      safeLocalStorage.getItem(threadStorageKey) === null
+      safeLocalStorage.getItem(threadStorageKey()) === null
     ) {
       rememberedWorkflowId = null
       boundWorkflowId.value = null
@@ -1086,7 +1087,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const surviving = conversationStore.threadId
     const stored =
       conversationStore.messages.length === 0
-        ? safeLocalStorage.getItem(threadStorageKey)
+        ? safeLocalStorage.getItem(threadStorageKey())
         : null
     const initialThreadId = surviving ?? stored
     if (surviving !== null) drainPendingAskNotices(surviving)
@@ -1616,8 +1617,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function forgetMissingThread(threadId: string, clearActive: boolean): void {
     invalidateChat(threadId)
     deletedThreads.add(threadId)
-    if (safeLocalStorage.getItem(threadStorageKey) === threadId)
-      safeLocalStorage.removeItem(threadStorageKey)
+    if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
+      safeLocalStorage.removeItem(threadStorageKey())
     if (clearActive && conversationStore.threadId === threadId) {
       resetToBlankChat()
       onThreadActivated?.(null)
@@ -1885,8 +1886,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       deletedThreads.add(threadId)
       if (conversationStore.threadId === threadId)
         conversationStore.setThreadId(null)
-      if (safeLocalStorage.getItem(threadStorageKey) === threadId)
-        safeLocalStorage.removeItem(threadStorageKey)
+      if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
+        safeLocalStorage.removeItem(threadStorageKey())
       return false
     }
     const diagnostics = describeAgentRequestFailure(error)
@@ -2389,7 +2390,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       'agent_thread_activated_callback_failed'
     )
     const threadPersistence = safeLocalStorage.write(
-      threadStorageKey,
+      threadStorageKey(),
       ack.thread_id
     )
     if (threadPersistence.result !== 'ok')
@@ -4176,7 +4177,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function resetToBlankChat(blankChatId?: string): void {
     clearUnactivatedThread(blankChatId)
     onThreadActivated?.(null)
-    safeLocalStorage.removeItem(threadStorageKey)
+    safeLocalStorage.removeItem(threadStorageKey())
   }
 
   function newChat(
@@ -4197,7 +4198,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function activateLoadedThread(threadId: string): void {
     drainPendingAskNotices(threadId)
-    safeLocalStorage.setItem(threadStorageKey, threadId)
+    safeLocalStorage.setItem(threadStorageKey(), threadId)
     onThreadActivated?.(threadId)
   }
 
@@ -5897,7 +5898,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pruneSkillTurns()
     onThreadActivated?.(null)
     forgetBinding()
-    safeLocalStorage.removeItem(threadStorageKey)
+    safeLocalStorage.removeItem(threadStorageKey())
   }
 
   const isSending = computed(() => conversationStore.hasSendingPendingSend)
