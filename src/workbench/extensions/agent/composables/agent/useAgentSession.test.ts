@@ -8243,13 +8243,62 @@ describe('useAgentSession (v1 composition root)', () => {
           '00000000-0000-0000-0000-000000000001',
           toNodeId('6')
         ),
+        address: '70/6',
         title: 'Decode'
       }
     ]
     session.start()
     await session.sendMessage('explain', undefined, tags)
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
-    expect(body.selection).toEqual({ node_ids: ['5', '6'] })
+    expect(body.selection).toEqual({ node_ids: ['5', '70/6'] })
+  })
+
+  it('(h2b) sends each copy of a repeated subgraph node by its instance address', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const locatorId = createNodeLocatorId(
+      '00000000-0000-0000-0000-000000000002',
+      toNodeId('1')
+    )
+    const tags: SelectedNode[] = [
+      { id: '1', locatorId, address: '70/1', title: 'KSampler' },
+      { id: '1', locatorId, address: '71/1', title: 'KSampler' },
+      { id: '7', address: '10/3/7', title: 'Nested' }
+    ]
+    session.start()
+    await session.sendMessage('explain', undefined, tags)
+    const body = vi.mocked(rest.postMessage).mock.calls[0][1]
+    expect(body.selection).toEqual({ node_ids: ['70/1', '71/1', '10/3/7'] })
+  })
+
+  it('(h2b) sends root nodes by their raw id and omits subgraph nodes without an instance address', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const remappedId = 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
+    const tags: SelectedNode[] = [
+      {
+        id: '3',
+        locatorId: createNodeLocatorId(null, toNodeId('3')),
+        title: 'Root node'
+      },
+      {
+        id: '3',
+        locatorId: createNodeLocatorId(
+          '00000000-0000-0000-0000-000000000002',
+          toNodeId('3')
+        ),
+        title: 'Subgraph node'
+      },
+      {
+        id: remappedId,
+        locatorId: createNodeLocatorId(null, toNodeId(remappedId)),
+        title: 'Inserted node'
+      }
+    ]
+    session.start()
+    await session.sendMessage('explain', undefined, tags)
+    const body = vi.mocked(rest.postMessage).mock.calls[0][1]
+    expect(body.selection).toEqual({ node_ids: ['3', remappedId] })
   })
 
   it('(h2b) identifies the workflow that owns the selected nodes', async () => {
@@ -8331,6 +8380,26 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(body.canvasSelection).toEqual(expected)
     }
   )
+
+  it('excludes only the tagged instance from canvas context', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({
+      rest,
+      events: fakeEvents().source,
+      workflow: {
+        current: () => undefined,
+        adopted: () => {},
+        canvasSelection: () => ['70/1', '71/1']
+      }
+    })
+    session.start()
+    await session.sendMessage('compare', undefined, [
+      { id: '1', address: '70/1', title: 'KSampler' }
+    ])
+
+    const body = vi.mocked(rest.postMessage).mock.calls[0][1]
+    expect(body.canvasSelection).toEqual({ node_ids: ['71/1'] })
+  })
 
   it('caps a large plain canvas selection and reports the total', async () => {
     const rest = fakeRest()
