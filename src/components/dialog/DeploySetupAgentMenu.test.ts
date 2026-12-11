@@ -351,6 +351,9 @@ describe('DeploySetupAgentMenu', () => {
       name: 'Deploy on Platform'
     })
     link.addEventListener('click', (event) => event.preventDefault())
+    const correlationId = new URL(link.getAttribute('href')!).searchParams.get(
+      'correlation_id'
+    )
 
     await user.pointer({ keys, target: link })
 
@@ -358,7 +361,8 @@ describe('DeploySetupAgentMenu', () => {
       useTelemetry()?.trackUiButtonClicked
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'run_on_cloud_platform_clicked',
-      element_group: 'run_on_cloud'
+      element_group: 'run_on_cloud',
+      correlation_id: correlationId
     })
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
       !closes

@@ -1,10 +1,18 @@
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { render } from '@testing-library/vue'
 
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
@@ -308,5 +316,41 @@ describe('useWorkflowAutoSave', () => {
     expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalledWith(
       useWorkflowStore().activeWorkflow
     )
+  })
+
+  it('skips autosave when canWriteWorkflow is false for the workflow project', async () => {
+    onTestFinished(() => {
+      clearProjectWorkflowMeta()
+      setSelectedProjectId(undefined)
+    })
+    vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+      listProjectsByRole.viewer
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+
+    useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
+    useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 1000
+    Object.assign(useWorkflowStore(), {
+      activeWorkflow: { ...modifiedWorkflow, instanceId: 'wf-readonly' }
+    })
+    setProjectWorkflowMeta('wf-readonly', {
+      id: 'remote-1',
+      projectId: 'proj-studio',
+      latestVersion: 1
+    })
+
+    render({
+      template: `<div></div>`,
+      setup() {
+        useWorkflowAutoSave()
+        return {}
+      }
+    })
+
+    vi.advanceTimersByTime(1000)
+
+    expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalled()
   })
 })

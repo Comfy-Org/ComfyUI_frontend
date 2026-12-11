@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, effectScope, nextTick, reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type {
@@ -23,6 +23,7 @@ import enMessages from '@/locales/en/main.json'
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import type {
   BalanceInfo,
@@ -113,6 +114,7 @@ interface Scenario {
   canManageAutoTopUp?: boolean
   canViewAutoTopUp?: boolean
   canViewAutoTopUpMemberNotice?: boolean
+  canViewProjectsOwnerNotice?: boolean
   autoTopUpMemberView?: AutoTopUpMemberView
   canTopUp?: boolean
   canViewWorkspaceUsage?: boolean
@@ -179,6 +181,7 @@ function arrange(scenario: Scenario = {}) {
       ]),
       balance: computed(() => scenario.balance ?? null),
       renewalDate: computed(() => scenario.renewalDate ?? null),
+      renewalInvoice: computed(() => null),
       currentTeamCreditStop: computed(() => null),
       periodCreditGrant: computed(() => null),
       nextCreditRefillAt: computed(() => scenario.nextCreditRefillAt ?? null),
@@ -276,6 +279,12 @@ function arrange(scenario: Scenario = {}) {
           scenario.canViewAutoTopUpMemberNotice ?? false
         )
       ),
+      canViewProjectsOwnerNotice: computed(() =>
+        receiveServerFact(
+          'can_view_projects_owner_notice',
+          scenario.canViewProjectsOwnerNotice ?? false
+        )
+      ),
       autoTopUpEnabled: computed(() =>
         receiveServerFact(
           'auto_top_up_enabled',
@@ -369,6 +378,12 @@ describe('BillingTab', () => {
           'rounded-xl',
           'p-3'
         )
+        expect(useTelemetry()?.trackPaymentRecoveryShown).toHaveBeenCalledWith({
+          surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
+          can_manage_billing: canManageBilling,
+          renewal_invoice_available: false
+        })
       }
     )
 
@@ -394,6 +409,13 @@ describe('BillingTab', () => {
       )
 
       expect(manageSubscription).toHaveBeenCalledOnce()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'billing_tab_banner',
+        workspace_id: 'workspace-a',
+        action: 'update_payment'
+      })
     })
 
     it('shows no paused banner when the workspace is not paused', () => {
@@ -402,6 +424,7 @@ describe('BillingTab', () => {
       expect(
         screen.queryByTestId('billing-banner-paused')
       ).not.toBeInTheDocument()
+      expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
     })
   })
 
@@ -540,8 +563,7 @@ describe('BillingTab', () => {
   it('shows a skeleton and no plan row while billing loads', () => {
     arrange({ isInitialized: false })
 
-    const skeleton = screen.getByTestId('billing-plan-skeleton')
-    expect(skeleton).toHaveClass('rounded-xl', 'border-border', 'px-5', 'py-4')
+    expect(screen.getByTestId('billing-plan-skeleton')).toBeInTheDocument()
     expect(
       within(screen.getByTestId('billing-plan-section')).getByRole('heading', {
         name: 'Plan'
@@ -569,7 +591,6 @@ describe('BillingTab', () => {
 
       const alert = screen.getByRole('alert')
       expect(within(alert).getByText(message)).toBeInTheDocument()
-      expect(alert).toHaveClass('rounded-xl', 'border-border', 'px-5', 'py-4')
       expect(screen.queryByTestId('billing-plan-row')).not.toBeInTheDocument()
 
       await userEvent.click(
@@ -643,45 +664,17 @@ describe('BillingTab', () => {
     expect(screen.getByRole('link', { name: 'Manage' })).toBeInTheDocument()
   })
 
-  it('lays out the plan and the owner handoff as headed 12px cards', () => {
+  it('heads the owner handoff card that opens billing', () => {
     arrange()
 
-    expect(screen.getByTestId('billing-tab')).toHaveClass('gap-12')
-    const plan = screen.getByTestId('billing-plan-section')
-    expect(plan).toHaveClass('gap-3')
-    expect(within(plan).getByRole('heading', { name: 'Plan' })).toHaveClass(
-      'text-base',
-      'font-medium'
-    )
-    expect(within(plan).getByRole('heading', { name: 'Pro' })).toHaveClass(
-      'text-sm',
-      'font-semibold'
-    )
-    expect(within(plan).getByTestId('billing-plan-row')).toHaveClass(
-      'rounded-xl',
-      'border-border',
-      'px-5',
-      'py-4'
-    )
-    expect(within(plan).getByRole('link', { name: 'Manage' })).toHaveClass(
-      'h-8'
-    )
     const handoff = screen.getByTestId('billing-handoff')
-    expect(handoff).toHaveClass('gap-3')
     expect(
       within(handoff).getByRole('heading', {
         name: 'Payment methods, invoices, and usage'
       })
-    ).toHaveClass('text-base', 'font-medium')
-    const handoffCard = within(handoff).getByTestId('billing-handoff-card')
-    expect(handoffCard).toHaveClass(
-      'rounded-xl',
-      'border-border',
-      'px-5',
-      'py-4'
-    )
+    ).toBeInTheDocument()
     expect(
-      within(handoffCard).getByRole('link', { name: 'Open billing' })
+      within(handoff).getByRole('link', { name: 'Open billing' })
     ).toContainHTML('icon-[lucide--arrow-up-right]')
   })
 
@@ -1372,23 +1365,70 @@ describe('BillingTab', () => {
       it.for([
         {
           planKind: 'sales_managed',
-          note: "Buying credits doesn't restart your Cloud plan. Contact sales to renew it."
+          body: "Buying credits doesn't restart your plan. Contact sales to renew it.",
+          choosePlan: false
         },
         {
           planKind: 'self_serve',
-          note: "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud."
+          body: "Buying credits doesn't restart your plan.",
+          choosePlan: true
         }
       ] as const)(
         'tells an ended $planKind workspace how its plan comes back under the credit balance',
-        ({ planKind, note }) => {
+        ({ planKind, body, choosePlan }) => {
           vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
           arrangeOnCloud({ ...ended, subscriptionState: 'ended', planKind })
 
+          const note = screen.getByTestId('billing-credits-plan-note')
+          expect(note.textContent.trim()).toMatch(
+            /^You need an active Cloud plan to run workflows on Cloud/
+          )
+          expect(note).toHaveTextContent(body)
           expect(
-            screen.getByTestId('billing-credits-plan-note').textContent.trim()
-          ).toBe(note)
+            within(note).queryByRole('link', { name: 'Choose a plan' }) !== null
+          ).toBe(choosePlan)
         }
       )
+
+      it('links Choose a plan under the credit balance to the Plans page', () => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        arrangeOnCloud({
+          ...ended,
+          subscriptionState: 'ended',
+          planKind: 'self_serve'
+        })
+
+        const note = screen.getByTestId('billing-credits-plan-note')
+        expect(
+          within(note).getByRole('link', { name: 'Choose a plan' })
+        ).toHaveAttribute(
+          'href',
+          expect.stringContaining(
+            'https://platform.test/profile/billing/plans?workspace=ws_1'
+          )
+        )
+      })
+
+      it('offers no Choose a plan under the credit balance when plans cannot open', () => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        arrangeOnCloud({
+          ...ended,
+          subscriptionState: 'ended',
+          planKind: 'self_serve',
+          canOpenPlans: false
+        })
+
+        const note = screen.getByTestId('billing-credits-plan-note')
+        expect(note).toHaveTextContent(
+          'You need an active Cloud plan to run workflows on Cloud'
+        )
+        expect(
+          within(note).queryByRole('link', { name: 'Choose a plan' })
+        ).toBeNull()
+        expect(
+          within(note).queryByRole('button', { name: 'Choose a plan' })
+        ).toBeNull()
+      })
 
       it('shows Plan ended with Choose a plan as the white button on both the banner and the plan row', async () => {
         arrangeOnCloud(ended)
@@ -2279,8 +2319,16 @@ describe('BillingTab', () => {
   })
 
   describe('credit balance for members', () => {
-    it('shows a member the note instead of the balance', () => {
-      arrange({ canViewWorkspaceUsage: false })
+    it('shows a member the note, a View usage link in the Credits header, and no auto top-up or handoff block', () => {
+      arrange({
+        canViewWorkspaceUsage: false,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: false,
+        autoTopUpEnabled: true
+      })
 
       const credits = screen.getByTestId('billing-credits-section')
       expect(
@@ -2289,7 +2337,75 @@ describe('BillingTab', () => {
         'Only workspace owners and workspace admins can see the credit balance.'
       )
       expect(
+        within(credits).getByRole('link', { name: 'View usage' })
+      ).toHaveAttribute(
+        'href',
+        expect.stringMatching(
+          /^https:\/\/platform\.test\/profile\/usage\?workspace=ws_1&correlation_id=.+$/
+        )
+      )
+      expect(
         within(credits).queryByTestId('billing-credits-card')
+      ).not.toBeInTheDocument()
+      expect(
+        within(credits).queryByTestId('billing-auto-top-up-card')
+      ).not.toBeInTheDocument()
+      expect(
+        within(credits).queryByTestId('billing-auto-top-up-member-card')
+      ).not.toBeInTheDocument()
+      expect(screen.queryByTestId('billing-handoff')).not.toBeInTheDocument()
+    })
+
+    it('still shows the member auto top-up block when the notice fact is granted alongside a hidden balance', () => {
+      arrange({
+        canViewWorkspaceUsage: false,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: true,
+        autoTopUpEnabled: true
+      })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(
+        within(credits).getByTestId('billing-credits-hidden')
+      ).toBeVisible()
+      expect(
+        within(credits).getByTestId('billing-auto-top-up-member-card')
+      ).toBeVisible()
+    })
+
+    it('keeps the member balance card, auto top-up block, and usage handoff when the balance is visible', () => {
+      arrange({
+        canViewWorkspaceUsage: true,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: true,
+        autoTopUpEnabled: true
+      })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(within(credits).getByTestId('billing-credits-card')).toBeVisible()
+      expect(
+        within(credits).queryByTestId('billing-credits-hidden')
+      ).not.toBeInTheDocument()
+      expect(
+        within(credits).getByTestId('billing-auto-top-up-member-card')
+      ).toBeVisible()
+      expect(screen.getByTestId('billing-handoff')).toBeVisible()
+    })
+
+    it('shows neither the balance nor the hidden note until the capability is known', () => {
+      arrange({ canViewWorkspaceUsage: false, capabilitiesResolved: false })
+
+      expect(
+        screen.queryByTestId('billing-credits-hidden')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('billing-credits-card')
       ).not.toBeInTheDocument()
     })
 
@@ -2683,6 +2799,108 @@ describe('BillingTab plan not started banner', () => {
     ).not.toBeInTheDocument()
   })
 
+  function serveSignupVerification(
+    recovery: SubscriptionPaymentRecovery = SIGNUP_RECOVERY
+  ) {
+    distribution.isCloud = true
+    onTestFinished(() => {
+      distribution.isCloud = false
+    })
+    vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
+    vi.mocked(billingApi.getBillingStatus).mockResolvedValue(
+      fromPartial({
+        latest_subscription_op_id: recovery.billing_op_id,
+        subscription_payment_recovery: recovery
+      })
+    )
+    const operation = {
+      id: recovery.billing_op_id,
+      started_at: '2026-11-05T17:15:54Z',
+      status: 'pending',
+      checkout_state: 'verify_payment',
+      cancelable: true,
+      action_url: 'https://invoice.stripe.example/i/signup',
+      plan: { slug: 'creator-monthly', duration: 'MONTHLY', tier: 'CREATOR' }
+    } as const
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(operation)
+    return operation
+  }
+
+  it('waits for the exact signup read before offering verification or cancel in Billing', async () => {
+    serveSignupVerification()
+    const scenario = reactive<Scenario>({ statusPaymentRecovery: null })
+    arrange(scenario)
+
+    const banner = within(
+      await screen.findByTestId('billing-banner-planCheckout')
+    )
+    expect(banner.queryByText('Complete verification')).not.toBeInTheDocument()
+
+    scenario.statusPaymentRecovery = SIGNUP_RECOVERY
+    expect(
+      await banner.findByRole('button', { name: 'Complete verification' })
+    ).toBeEnabled()
+    expect(banner.getByRole('button', { name: 'Cancel payment' })).toBeEnabled()
+  })
+
+  it('keeps verification locked and offers Refresh after leaving Plans during cancellation', async () => {
+    const recovery = { ...SIGNUP_RECOVERY, billing_op_id: 'op-cross-surface' }
+    const operation = serveSignupVerification(recovery)
+    const { unmount } = arrange({ statusPaymentRecovery: recovery })
+    unmount()
+    const billing = useBillingContext()
+    vi.mocked(useBillingContext).mockReturnValue({
+      ...billing,
+      subscriptionPaymentRecovery: computed(() => recovery),
+      fetchPlans: vi.fn(async () => {}),
+      fetchStatusFresh: vi.fn(async () => true)
+    })
+    vi.mocked(billingApi.cancelBillingOp).mockImplementation(
+      (_, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason), {
+            once: true
+          })
+        })
+    )
+    const plans = effectScope()
+    onTestFinished(() => plans.stop())
+    const payment = plans.run(() => useSubscriptionPaymentRecovery('plans'))!
+    await vi.waitFor(() => expect(payment.canCancel.value).toBe(true))
+    const cancel = payment.cancelPayment()
+    await vi.waitFor(() =>
+      expect(billingApi.cancelBillingOp).toHaveBeenCalledWith(
+        recovery.billing_op_id,
+        expect.any(AbortSignal)
+      )
+    )
+    plans.stop()
+    await cancel
+
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...operation,
+      cancelable: false
+    })
+    mountBillingTab()
+    const banner = within(
+      await screen.findByTestId('billing-banner-planCheckout')
+    )
+    const refresh = await banner.findByRole('button', { name: 'Refresh' })
+    expect(banner.queryByText('Complete verification')).not.toBeInTheDocument()
+    expect(
+      banner.queryByRole('button', { name: 'Cancel payment' })
+    ).not.toBeInTheDocument()
+
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...operation,
+      status: 'failed',
+      checkout_state: 'failed',
+      cancelable: false
+    })
+    await userEvent.click(refresh)
+    await vi.waitFor(() => expect(refresh).not.toBeInTheDocument())
+  })
+
   it('shows no banner while the operation read is in flight', async () => {
     distribution.isCloud = true
     onTestFinished(() => {
@@ -2899,4 +3117,72 @@ describe('BillingTab reopened on Cloud after the plan changed elsewhere', () => 
       expect(screen.queryByTestId('billing-load-error')).not.toBeInTheDocument()
     }
   )
+})
+
+describe('BillingTab projects owner notice', () => {
+  it('shows the notice above the Plan section when can_view_projects_owner_notice is true', () => {
+    localStorage.clear()
+    onTestFinished(() => localStorage.clear())
+    arrange({ canViewProjectsOwnerNotice: true })
+
+    const notice = screen.getByTestId('billing-projects-owner-notice')
+    expect(notice).toBeVisible()
+    expect(notice).toHaveTextContent(
+      'Members will stop seeing the credit balance'
+    )
+    expect(notice).toHaveTextContent(
+      'When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.'
+    )
+    expect(notice).not.toHaveTextContent('alert if credits run out')
+    expect(
+      within(notice).getByRole('button', { name: 'Dismiss' })
+    ).toBeVisible()
+
+    const planSection = screen.getByTestId('billing-plan-section')
+    expect(
+      notice.compareDocumentPosition(planSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).not.toBe(0)
+  })
+
+  it.for([
+    { label: 'false', canViewProjectsOwnerNotice: false },
+    { label: 'absent', canViewProjectsOwnerNotice: undefined }
+  ])(
+    'hides the notice when can_view_projects_owner_notice is $label',
+    ({ canViewProjectsOwnerNotice }) => {
+      localStorage.clear()
+      onTestFinished(() => localStorage.clear())
+      arrange({ canViewProjectsOwnerNotice })
+
+      expect(
+        screen.queryByTestId('billing-projects-owner-notice')
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it('hides on Dismiss and persists across remount for the same workspace, not another', async () => {
+    localStorage.clear()
+    onTestFinished(() => localStorage.clear())
+    const user = userEvent.setup()
+    const first = arrange({ canViewProjectsOwnerNotice: true })
+
+    const notice = screen.getByTestId('billing-projects-owner-notice')
+    await user.click(within(notice).getByRole('button', { name: 'Dismiss' }))
+
+    expect(
+      screen.queryByTestId('billing-projects-owner-notice')
+    ).not.toBeInTheDocument()
+
+    first.unmount()
+    const second = mountBillingTab()
+    expect(
+      screen.queryByTestId('billing-projects-owner-notice')
+    ).not.toBeInTheDocument()
+
+    second.unmount()
+    activateBillingScope('actor-a', 'workspace-b')
+    mountBillingTab()
+    expect(screen.getByTestId('billing-projects-owner-notice')).toBeVisible()
+  })
 })

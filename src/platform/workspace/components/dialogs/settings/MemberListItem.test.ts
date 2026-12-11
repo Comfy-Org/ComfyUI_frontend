@@ -1,14 +1,11 @@
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { WorkspaceMember } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import MemberListItem from './MemberListItem.vue'
-
-vi.mock(import('@/composables/useFeatureFlags'))
 
 const i18n = createI18n({
   legacy: false,
@@ -124,24 +121,23 @@ describe('MemberListItem credits column', () => {
 })
 
 describe('MemberListItem role label', () => {
-  function renderRole(overrides: Partial<WorkspaceMember>, enabled: boolean) {
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = enabled
+  function renderRole(overrides: Partial<WorkspaceMember>) {
     renderRow({ member: member(overrides), showRoleColumn: true })
   }
 
-  it('shows Workspace admin for an admin when Projects is on', () => {
-    renderRole({ workspaceAdmin: true }, true)
+  it('shows Workspace admin when the server marks the member an admin', () => {
+    renderRole({ workspaceAdmin: true })
     expect(screen.getByText('Workspace admin')).toBeInTheDocument()
   })
 
-  it('shows Member for an admin when Projects is off', () => {
-    renderRole({ workspaceAdmin: true }, false)
+  it('shows Member when the server sends no admin fact', () => {
+    renderRole({ workspaceAdmin: undefined })
     expect(screen.getByText('Member')).toBeInTheDocument()
     expect(screen.queryByText('Workspace admin')).not.toBeInTheDocument()
   })
 
   it('shows Owner for an owner even when flagged', () => {
-    renderRole({ role: 'owner', workspaceAdmin: true }, true)
+    renderRole({ role: 'owner', workspaceAdmin: true })
     expect(screen.getByText('Owner')).toBeInTheDocument()
   })
 })

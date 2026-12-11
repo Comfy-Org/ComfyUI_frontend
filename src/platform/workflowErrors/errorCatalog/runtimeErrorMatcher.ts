@@ -1,5 +1,10 @@
 import {
   ACCESS_REQUIRED_CATALOG_ID,
+  BUDGET_EXCEEDED_CATALOG_ID,
+  BUDGET_EXCEEDED_API_KEY_CATALOG_ID,
+  BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID,
+  BUDGET_EXCEEDED_USER_CATALOG_ID,
+  BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID,
   CONTENT_BLOCKED_CATALOG_ID,
   GENERATION_STALLED_CATALOG_ID,
   IMAGE_NOT_LOADED_CATALOG_ID,
@@ -29,6 +34,8 @@ import {
 } from './catalogIds'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
+import { resolveLocalRuntimeCatalogId } from './localRuntimeErrorRules'
+
 import type { CatalogParams } from './catalogI18n'
 
 // Runtime errors can share generic exception labels, so targeted cataloging
@@ -48,6 +55,25 @@ const WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES = new Set([
   // with the subscription-required rejection, so it can only be told apart by
   // message.
   'Insufficient credits to queue workflows'
+])
+const BUDGET_EXCEEDED_CATALOG_ID_BY_MESSAGE = new Map([
+  [
+    'Payment Required: a workspace budget has been reached.',
+    BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID
+  ],
+  ['A workspace budget has been reached.', BUDGET_EXCEEDED_CATALOG_ID],
+  [
+    'Payment Required: your member budget has been reached.',
+    BUDGET_EXCEEDED_USER_CATALOG_ID
+  ],
+  [
+    "Payment Required: this API key's budget has been reached.",
+    BUDGET_EXCEEDED_API_KEY_CATALOG_ID
+  ],
+  [
+    "Payment Required: this deployment's budget has been reached.",
+    BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID
+  ]
 ])
 const SUBSCRIPTION_REQUIRED_MESSAGES = new Set([
   'Workspace has no active subscription. Please subscribe to a plan to continue.',
@@ -468,9 +494,20 @@ export function resolveRuntimeCatalogMatch(
   }
   if (info.exceptionType === 'FREE_TIER_UNAVAILABLE') return undefined
 
+  const budgetExceededCatalogId =
+    BUDGET_EXCEEDED_CATALOG_ID_BY_MESSAGE.get(message)
+  if (budgetExceededCatalogId) return catalogMatch(budgetExceededCatalogId)
+
   for (const rule of RUNTIME_MATCH_RULES) {
     if (rule.matches(info, message)) return rule.resolve(info, message)
   }
+
+  const localCatalogId = resolveLocalRuntimeCatalogId(
+    info.exceptionType,
+    message
+  )
+  if (localCatalogId)
+    return catalogMatchWithMessageFallback(localCatalogId, message)
 
   return undefined
 }

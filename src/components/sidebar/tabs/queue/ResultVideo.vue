@@ -22,6 +22,7 @@ import { computed, onActivated, ref, useTemplateRef, watch } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
+import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
@@ -56,6 +57,7 @@ const vhsPreviewFailed = ref(false)
 
 const vhsAdvancedPreviews = computed(() => {
   return (
+    !isCloud &&
     !playsResolvedUrl.value &&
     !vhsPreviewFailed.value &&
     isExtensionInstalled('VideoHelperSuite.Core') &&

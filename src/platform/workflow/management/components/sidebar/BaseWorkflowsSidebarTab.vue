@@ -170,8 +170,10 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
 import WorkflowTreeLeaf from '@/platform/workflow/management/components/sidebar/WorkflowTreeLeaf.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
 import { useAppMode } from '@/composables/useAppMode'
+import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
@@ -180,6 +182,13 @@ import {
   ComfyWorkflow,
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { formatProjectWorkflowError } from '@/platform/workspace/projects/projectWorkflowsApi'
+import { mirrorNameOf } from '@/platform/workspace/projects/workflowCopyApi'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
 import {
@@ -188,6 +197,7 @@ import {
   getWorkflowSuffix
 } from '@/utils/formatUtil'
 import { buildTree, sortedTree } from '@/utils/treeUtil'
+import { isAbortError } from '@/utils/typeGuardUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { title, filter, searchSubject, dataTestid, hideLeafIcon } = defineProps<{
@@ -236,6 +246,7 @@ const handleSearch = async (query: string) => {
 const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
 const workspaceStore = useWorkspaceStore()
+const { toastErrorHandler } = useErrorHandling()
 const expandedKeys = ref<Record<string, boolean>>({})
 const { expandNode, toggleNodeOnEvent } = useTreeExpansion(expandedKeys)
 const dummyExpandedKeys = ref<Record<string, boolean>>({})
@@ -303,6 +314,7 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
   const duplicate: MenuItem = {
     label: t('g.duplicate'),
     icon: 'icon-[lucide--file-output]',
+    visible: () => canDuplicateWorkflow(workflow),
     command: () =>
       workflowService.duplicateWorkflow(workflow, { initiator: 'user' })
   }
@@ -313,7 +325,35 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
     icon: 'icon-[lucide--file-output]',
     command: () => workflowService.insertWorkflow(workflow)
   }
-  return [insert, duplicate]
+  const copyToProject = copyToProjectItem(workflow)
+  return copyToProject
+    ? [insert, duplicate, copyToProject]
+    : [insert, duplicate]
+}
+
+const projectsStore = useProjectsStore()
+const { canWriteWorkflow, canDuplicateWorkflow } = useProjectPermissions()
+const { showCopyToProjectDialog } = useProjectDialogs()
+
+function copyToProjectItem(workflow: ComfyWorkflow): MenuItem | undefined {
+  if (!isCloud || !projectsStore.available) return undefined
+  if (workflow.isTemporary || !workflow.isPersisted || workflow.isModified)
+    return undefined
+  const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
+  const mirrorName = mirrorNameOf(workflow.key)
+  if (!projectMeta && !mirrorName) return undefined
+  const workflowName = workflow.filename
+  return {
+    label: t('projects.copy.menuItem'),
+    icon: 'icon-[lucide--folder-input]',
+    command: () =>
+      projectMeta
+        ? showCopyToProjectDialog(workflowName, mirrorName ?? workflowName, {
+            id: projectMeta.id,
+            latestVersion: projectMeta.latestVersion
+          })
+        : showCopyToProjectDialog(workflowName, mirrorName!)
+  }
 }
 
 function workflowLeafActions(
@@ -322,20 +362,50 @@ function workflowLeafActions(
 ): Partial<TreeExplorerNode<ComfyWorkflow>> {
   const actions: Partial<TreeExplorerNode<ComfyWorkflow>> = {
     contextMenuItems: () => workflowContextMenuItems(workflow),
-    draggable: true,
-    handleRename: async (newName: string) => {
+    draggable: true
+  }
+  if (canWriteWorkflow(workflow)) {
+    actions.handleRename = async (newName: string) => {
       await workflowService.renameWorkflow(
         workflow,
         renamedWorkflowPath(workflow, type, newName)
       )
     }
-  }
-  if (!workflow.isTemporary) {
-    actions.handleDelete = async () => {
-      await workflowService.deleteWorkflow(workflow)
+    if (!workflow.isTemporary) {
+      actions.handleDelete = async () => {
+        await workflowService.deleteWorkflow(workflow)
+      }
     }
   }
   return actions
+}
+
+const openSidebarWorkflow = async (
+  workflow: ComfyWorkflow,
+  type: WorkflowTreeType
+) => {
+  const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
+  if (!projectMeta) {
+    await workflowService.openWorkflow(workflow, { initiator: 'user' })
+    return
+  }
+  const isAlreadyOpen =
+    type === WorkflowTreeType.Open ||
+    workflowStore.isOpen(workflow) ||
+    workflowStore.openWorkflows.some((open) => open.path === workflow.path)
+  const expectedProjectId = isAlreadyOpen
+    ? currentProjectId()
+    : projectMeta.projectId
+  try {
+    await workflowService.openWorkflow(workflow, {
+      initiator: 'user',
+      isCurrent: () => currentProjectId() === expectedProjectId
+    })
+  } catch (error) {
+    if (!isAbortError(error)) {
+      toastErrorHandler(formatProjectWorkflowError(error))
+    }
+  }
 }
 
 const renderTreeNode = (
@@ -349,7 +419,7 @@ const renderTreeNode = (
     e: MouseEvent
   ) {
     if (this.leaf && workflow) {
-      await workflowService.openWorkflow(workflow, { initiator: 'user' })
+      await openSidebarWorkflow(workflow, type)
     } else {
       toggleNodeOnEvent(e, this)
     }
@@ -374,6 +444,7 @@ const selectionKeys = computed(() => ({
 const workflowBookmarkStore = useWorkflowBookmarkStore()
 onMounted(async () => {
   searchBoxRef.value?.focus()
+  if (isCloud) void projectsStore.load()
   await workflowBookmarkStore.loadBookmarks()
 })
 </script>
