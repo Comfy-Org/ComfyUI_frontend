@@ -63,6 +63,12 @@ export class ComfyNodeSearchBoxV2 {
     return this.dialog.getByTestId(searchBoxV2.typeFilter(key))
   }
 
+  async getOptionCount(): Promise<number> {
+    return this.results.evaluateAll((mountedOptions) =>
+      Number(mountedOptions[0]?.getAttribute('aria-setsize') ?? 0)
+    )
+  }
+
   async applyTypeFilter(
     key: 'input' | 'output',
     typeName: string

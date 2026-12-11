@@ -1,4 +1,3 @@
-import type { MenuOption } from '@/composables/graph/menuOption'
 import { t } from '@/i18n'
 import type {
   IContextMenuValue,
@@ -69,15 +68,4 @@ export function toLitegraphRepairSection(
     { content: t('contextMenu.Repair'), disabled: true },
     ...items.map((item) => ({ content: item.label, callback: item.action }))
   ]
-}
-
-/** Repair items for the Nodes 2.0 menu, grouped under the Repair heading by its menu builder. */
-export function toRepairMenuOptions(
-  items: readonly RepairMenuItem[]
-): MenuOption[] {
-  return items.map((item) => ({
-    id: `repair:${item.id}`,
-    label: item.label,
-    action: item.action
-  }))
 }

@@ -17,7 +17,6 @@ import {
 } from '@/platform/queue/components/job/useAskAgentAboutJob'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import { api } from '@/scripts/api'
 import { downloadBlob } from '@/scripts/utils'
 import { useDialogService } from '@/services/dialogService'
 import { getJobWorkflow } from '@/platform/queue/services/jobOutputCache'
@@ -25,6 +24,7 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
@@ -42,6 +42,7 @@ export function useJobMenu(
   onInspectAsset?: (item: JobListItem) => void
 ) {
   const queueStore = useQueueStore()
+  const { canCancelJob, canDeleteJob } = useProjectPermissions()
   const executionStore = useExecutionStore()
   const { copyToClipboard } = useCopyToClipboard()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
@@ -84,9 +85,9 @@ export function useJobMenu(
   const cancelJob = async (item?: JobListItem | null) => {
     const target = resolveItem(item)
     if (!target) return
-    if (isActiveJobState(target.state)) await api.cancelJob(target.id)
+    if (isActiveJobState(target.state)) await queueStore.cancelJob(target.id)
     if (target.state === 'held') {
-      const response = await api.cancelJob(target.id)
+      const response = await queueStore.cancelJob(target.id)
       if (response?.cancelled) {
         trackHeldJobsEvent({
           operation: 'held_jobs',
@@ -272,6 +273,35 @@ export function useJobMenu(
         }
       ])
     }
+    if (state === 'cancelled') {
+      return handleErrors([
+        {
+          key: 'open-workflow',
+          label: jobMenuOpenWorkflowFailedLabel.value,
+          icon: 'icon-[comfy--workflow]',
+          command: () => openJobWorkflow()
+        },
+        { separator: true, key: 'd1' },
+        {
+          key: 'copy-id',
+          label: jobMenuCopyJobIdLabel.value,
+          icon: 'icon-[lucide--copy]',
+          command: () => copyJobId()
+        },
+        {
+          separator: true,
+          key: 'd2',
+          visible: canDeleteJob(item.taskRef?.job)
+        },
+        {
+          key: 'delete',
+          label: st('queue.jobMenu.removeJob', 'Remove job'),
+          icon: 'icon-[lucide--circle-minus]',
+          visible: canDeleteJob(item.taskRef?.job),
+          command: () => removeFailedJob()
+        }
+      ])
+    }
     if (state === 'failed') {
       return handleErrors([
         {
@@ -312,11 +342,16 @@ export function useJobMenu(
               }
             ]
           : []),
-        { separator: true, key: 'd2' },
+        {
+          separator: true,
+          key: 'd2',
+          visible: canDeleteJob(item.taskRef?.job)
+        },
         {
           key: 'delete',
           label: st('queue.jobMenu.removeJob', 'Remove job'),
           icon: 'icon-[lucide--circle-minus]',
+          visible: canDeleteJob(item.taskRef?.job),
           command: () => removeFailedJob()
         }
       ])
@@ -335,11 +370,16 @@ export function useJobMenu(
         icon: 'icon-[lucide--copy]',
         command: () => copyJobId()
       },
-      { separator: true, key: 'd2' },
+      {
+        separator: true,
+        key: 'd2',
+        visible: canCancelJob(item.taskRef?.job)
+      },
       {
         key: 'cancel-job',
         label: jobMenuCancelLabel.value,
         icon: 'icon-[lucide--x]',
+        visible: canCancelJob(item.taskRef?.job),
         command: () => cancelJob()
       }
     ])

@@ -2,12 +2,11 @@ import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__m
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type {
@@ -76,8 +75,6 @@ vi.mock(import('@/platform/billing/composables/useAddCreditsAutoTopUpOffer'))
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
-
-vi.mock(import('@/platform/billing/composables/usePaymentRecoveryDialog'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -269,13 +266,6 @@ describe('CreditsTile', () => {
     state.telemetryUnavailable = false
     mockIsCloud.value = true
     useBillingCapabilities().topUpDenial = computed(() => 'not_workspace_owner')
-    vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
-      showPaymentRecoveryDialog: vi.fn(),
-      updatePayment: vi.fn(),
-      isUpdatingPayment: computed(() => false),
-      paymentRecoveryLock: computed(() => null),
-      refreshCapabilities: vi.fn(async () => undefined)
-    })
   })
 
   it('renders the total balance (cents converted to credits) with the remaining suffix', () => {
@@ -653,8 +643,37 @@ describe('CreditsTile', () => {
       screen.getByRole('button', { name: 'Update payment' })
     )
 
-    expect(usePaymentRecoveryDialog().updatePayment).toHaveBeenCalledOnce()
+    expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryClicked
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'credits_tile' })
+    )
     expect(useBillingDialogs().showTopUpCreditsDialog).not.toHaveBeenCalled()
+  })
+
+  it('reports the payment recovery offer as shown once it is available', async () => {
+    activeProSubscription()
+    useBillingCapabilities().canTopUp = computed(() => false)
+    useBillingCapabilities().topUpDenial = computed(() => 'payment_past_due')
+    const available = ref(false)
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(available)
+    renderTile()
+
+    expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+
+    available.value = true
+    await nextTick()
+
+    expect(
+      screen.getByRole('button', { name: 'Update payment' })
+    ).toBeInTheDocument()
+    expect(
+      useTelemetry()?.trackPaymentRecoveryShown
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ surface: 'credits_tile' })
+    )
   })
 
   it('gives an inactive sales-managed plan the disabled shape with account-manager copy', () => {
@@ -871,6 +890,26 @@ describe('CreditsTile', () => {
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('holds the balance behind a skeleton until the capability is known', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      ),
+      hasResolvedCapabilities: computed(() => false)
+    })
+    activeProSubscription()
+    renderTile()
+
+    expect(
+      screen.queryByTestId('credits-total-unavailable')
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
     ).not.toBeInTheDocument()
   })
 

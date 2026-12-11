@@ -903,9 +903,53 @@ describe('useMembersPanel', () => {
   })
 
   describe('memberMenuItems', () => {
+    const actionable = (overrides: Partial<WorkspaceMember> = {}) =>
+      createMember({ canChangeRole: true, canRemove: true, ...overrides })
+
+    it('keeps Workspace admin and credit limit actions without role or removal', async () => {
+      const panel = await setup()
+      const items = panel.memberMenuItems(
+        createMember({
+          role: 'member',
+          canChangeRole: false,
+          canRemove: false,
+          canGrantWorkspaceAdmin: true
+        })
+      )
+
+      expect(items.map((item) => item.label)).toEqual([
+        'workspacePanel.members.actions.makeWorkspaceAdmin',
+        'workspacePanel.members.actions.setCreditLimit'
+      ])
+    })
+
+    it.for([
+      {
+        case: 'refused both',
+        caps: { canChangeRole: false, canRemove: false },
+        expected: []
+      },
+      {
+        case: 'allowed only removal',
+        caps: { canChangeRole: false, canRemove: true },
+        expected: ['workspacePanel.members.actions.removeMember']
+      },
+      { case: 'sent no capabilities', caps: {}, expected: [] }
+    ])(
+      'offers only what the server allows when it $case',
+      async ({ caps, expected }) => {
+        const panel = await setup()
+        const items = panel.memberMenuItems(
+          createMember({ role: 'owner', ...caps })
+        )
+
+        expect(items.map((item) => item.label)).toEqual(expected)
+      }
+    )
+
     it('builds a Change role radio group with the current role selected', async () => {
       const panel = await setup()
-      const items = panel.memberMenuItems(createMember({ role: 'member' }))
+      const items = panel.memberMenuItems(actionable({ role: 'member' }))
 
       expect(items.map((i) => i.label)).toEqual([
         'workspacePanel.members.actions.changeRole',
@@ -923,7 +967,7 @@ describe('useMembersPanel', () => {
 
     it('omits Set credit limit for owner rows', async () => {
       const panel = await setup()
-      const items = panel.memberMenuItems(createMember({ role: 'owner' }))
+      const items = panel.memberMenuItems(actionable({ role: 'owner' }))
       const roleGroup = items[0].radioGroup
 
       expect(items.map((item) => item.label)).toEqual([
@@ -935,7 +979,7 @@ describe('useMembersPanel', () => {
 
     it('routes submenu selection to the change-role dialog', async () => {
       const panel = await setup()
-      const member = createMember({ id: 'mem-9', role: 'member' })
+      const member = actionable({ id: 'mem-9', role: 'member' })
       const ownerItem = panel.memberMenuItems(member)[0].radioGroup?.options[0]
 
       ownerItem?.command()
@@ -949,7 +993,7 @@ describe('useMembersPanel', () => {
 
     it('routes Remove member to the remove dialog', async () => {
       const panel = await setup()
-      const member = createMember({ id: 'mem-9' })
+      const member = actionable({ id: 'mem-9' })
       const removeItem = panel.memberMenuItems(member)[2]
 
       removeItem.command?.({
@@ -964,7 +1008,7 @@ describe('useMembersPanel', () => {
 
     it('opens the credit-limit dialog with the member usage and cap', async () => {
       const panel = await setup()
-      const member = createMember({
+      const member = actionable({
         id: 'mem-9',
         name: 'Jane',
         creditsUsedThisMonth: 645,
@@ -989,7 +1033,7 @@ describe('useMembersPanel', () => {
 
     it('preserves unavailable usage and limit values for the dialog', async () => {
       const panel = await setup()
-      const member = createMember({ id: 'mem-9', name: 'Jane' })
+      const member = actionable({ id: 'mem-9', name: 'Jane' })
       const limitItem = panel.memberMenuItems(member)[1]
 
       limitItem.command?.({
@@ -1014,14 +1058,14 @@ describe('useMembersPanel', () => {
       )
       const panel = await setup()
 
-      expect(panel.memberMenuItems(createMember())).toEqual([])
+      expect(panel.memberMenuItems(actionable())).toEqual([])
     })
 
     it('returns no actions for the workspace creator', async () => {
       setOriginalOwner()
       const panel = await setup()
       const items = panel.memberMenuItems(
-        createMember({ id: 'creator-1', role: 'owner' })
+        actionable({ id: 'creator-1', role: 'owner' })
       )
 
       expect(items).toEqual([])
@@ -1031,12 +1075,10 @@ describe('useMembersPanel', () => {
       vi.mocked(useFeatureFlags().flags).memberCreditLimitsEnabled = false
       const panel = await setup()
 
-      expect(panel.memberMenuItems(createMember()).map((i) => i.label)).toEqual(
-        [
-          'workspacePanel.members.actions.changeRole',
-          'workspacePanel.members.actions.removeMember'
-        ]
-      )
+      expect(panel.memberMenuItems(actionable()).map((i) => i.label)).toEqual([
+        'workspacePanel.members.actions.changeRole',
+        'workspacePanel.members.actions.removeMember'
+      ])
     })
 
     it('omits the credit-limit action under billing controls alone', async () => {
@@ -1044,12 +1086,10 @@ describe('useMembersPanel', () => {
       vi.mocked(useFeatureFlags().flags).billingControlEnabled = true
       const panel = await setup()
 
-      expect(panel.memberMenuItems(createMember()).map((i) => i.label)).toEqual(
-        [
-          'workspacePanel.members.actions.changeRole',
-          'workspacePanel.members.actions.removeMember'
-        ]
-      )
+      expect(panel.memberMenuItems(actionable()).map((i) => i.label)).toEqual([
+        'workspacePanel.members.actions.changeRole',
+        'workspacePanel.members.actions.removeMember'
+      ])
     })
 
     it('keeps the creator menu hidden when the flag is disabled', async () => {
@@ -1058,7 +1098,7 @@ describe('useMembersPanel', () => {
       const panel = await setup()
 
       expect(
-        panel.memberMenuItems(createMember({ id: 'creator-1', role: 'owner' }))
+        panel.memberMenuItems(actionable({ id: 'creator-1', role: 'owner' }))
       ).toEqual([])
     })
   })

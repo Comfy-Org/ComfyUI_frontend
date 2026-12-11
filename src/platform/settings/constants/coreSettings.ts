@@ -588,18 +588,29 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'Comfy.DisableFloatRounding',
     category: ['LiteGraph', 'Node Widget', 'DisableFloatRounding'],
-    name: 'Disable default float widget rounding (deprecated).',
+    name: 'Disable default float widget rounding (deprecated)',
     tooltip:
-      '(requires page reload) Deprecated and on by default. Turning it off rounds edited float values to the decimal places of the widget step. Rounding declared by the node always applies.',
+      'Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node.',
+    deprecated: true,
     type: 'boolean',
     defaultValue: true,
     versionModified: '1.61.5'
   },
   {
+    id: 'Comfy.TrimFloatTrailingZeros',
+    category: ['LiteGraph', 'Node Widget', 'TrimFloatTrailingZeros'],
+    name: 'Hide trailing zeros in float widgets',
+    tooltip: 'Shows 1.50 as 1.5 and 2.00 as 2.',
+    type: 'boolean',
+    defaultValue: false
+  },
+  {
     id: 'Comfy.FloatRoundingPrecision',
     category: ['LiteGraph', 'Node Widget', 'FloatRoundingPrecision'],
-    name: 'Float widget rounding decimal places [0 = auto].',
-    tooltip: '(requires page reload)',
+    name: 'Float widget decimal places override (deprecated)',
+    tooltip:
+      'Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node.',
+    deprecated: true,
     type: 'slider',
     attrs: {
       min: 0,
@@ -682,6 +693,13 @@ export const CORE_SETTINGS: SettingParams[] = [
       }
       return value
     }
+  },
+  {
+    id: 'Comfy.Workflow.DefaultGraph',
+    name: 'Graph loaded when no workflow is open',
+    type: 'combo',
+    options: ['Default', 'Empty', 'Stable Diffusion 1.5', 'Z-Image Turbo'],
+    defaultValue: 'Default'
   },
   {
     id: 'Comfy.Workflow.WorkflowTabsPosition',
@@ -1414,6 +1432,18 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true,
     versionAdded: '1.55.0'
+  },
+  {
+    id: 'Comfy.ErrorSystem.AutoReplaceMissingModels',
+    category: ['Comfy', 'Error System', 'AutoReplaceMissingModels'],
+    sortOrder: -2.5,
+    name: 'Replace missing models automatically',
+    tooltip:
+      'When a workflow references a model that is not found and exactly one available model matches, use it and list the change in a notification. "Exact name" matches the same file name moved into or out of a subfolder. "Alternative quantization" also matches the same model at a different quantization.',
+    type: 'combo',
+    options: ['Never', 'Exact name', 'Alternative quantization'],
+    defaultValue: 'Never',
+    versionAdded: '1.63.0'
   },
   {
     id: 'Comfy.Workflow.ShowMissingMediaWarning',

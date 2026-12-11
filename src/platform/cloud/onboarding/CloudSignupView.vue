@@ -22,6 +22,14 @@
       {{ t('auth.login.insecureContextWarning') }}
     </Message>
 
+    <Message
+      v-if="authMode !== 'email' && authError"
+      severity="error"
+      class="mt-4"
+    >
+      {{ authError }}
+    </Message>
+
     <CloudSsoRequiredNotice
       v-if="ssoRequiredNotice"
       v-bind="ssoRequiredNotice"
@@ -143,14 +151,13 @@ const signUpForm = ref<InstanceType<typeof SignUpForm> | null>(null)
 const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
   authError.value = ''
   if (flags.ssoEnabled && (await trySso(values.email, 'email-sign-in'))) return
-  if (
-    await authActions.signUpWithEmail(
-      values.email,
-      values.password,
-      turnstileToken
-    )
-  ) {
-    await onAuthSuccess()
+  const credential = await authActions.signUpWithEmail(
+    values.email,
+    values.password,
+    turnstileToken
+  )
+  if (credential) {
+    await onAuthSuccess(credential)
   } else {
     // Signup failed while the form is still mounted: re-arm the single-use
     // Turnstile token so the next attempt sends a fresh one.

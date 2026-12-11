@@ -1,10 +1,14 @@
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { partition } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
+import { computed, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { formatCredits } from '@/base/credits/comfyCredits'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { ownerBudgetRefusalKey } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import type { DeploymentRowLabels } from '@/platform/workspace/composables/useDeploymentLabels'
@@ -17,7 +21,8 @@ import type {
   DeploymentRowAction,
   DeploymentRowReason,
   DeploymentStart,
-  DeploymentStartRefusal
+  DeploymentStartRefusal,
+  DeploymentStartRefused
 } from '@/platform/workspace/deploymentStartState'
 import {
   deploymentRowAction,
@@ -156,7 +161,9 @@ export function sectionRows<Row extends MarkedRow>(
  * the Developer Platform when it is off. Any row but the current one that
  * cannot be picked says why.
  */
-export function useDeploymentRows() {
+export function useDeploymentRows(
+  canSetBudgets: MaybeRefOrGetter<boolean> = false
+) {
   const { t, locale } = useI18n()
   const { flags } = useFeatureFlags()
   const { deployments, pickedDeployment, pickedDeploymentId } = storeToRefs(
@@ -226,8 +233,38 @@ export function useDeploymentRows() {
     return {
       summary: text('deploymentSwitcher.startFailed', label),
       message: start.message,
-      fix: t(FIX_KEYS[start.reason])
+      fix: fixFor(start)
     }
+  }
+
+  function credits(value: number): string {
+    return formatCredits({
+      value,
+      locale: locale.value,
+      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    })
+  }
+
+  function fixFor(refused: DeploymentStartRefused): string {
+    if (refused.reason !== 'budget') return t(FIX_KEYS[refused.reason])
+    const line = refused.budgetLine
+    if ('owner' in line) {
+      const { owner } = line
+      return t(
+        ownerBudgetRefusalKey(owner.cap, {
+          canSetBudgets: toValue(canSetBudgets)
+        }),
+        {
+          spent: credits(owner.spentCredits),
+          limit: credits(owner.limitCredits),
+          resetDate: formatResetDate(owner.resetsAt)
+        }
+      )
+    }
+    return t(line.key, {
+      resetDate:
+        line.resetsAt === undefined ? undefined : formatResetDate(line.resetsAt)
+    })
   }
 
   function actionFor(

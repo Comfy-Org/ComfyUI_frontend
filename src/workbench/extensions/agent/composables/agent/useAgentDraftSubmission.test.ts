@@ -165,6 +165,35 @@ function setup() {
 }
 
 describe('Agent draft submission', () => {
+  it.for(['composer', 'toolbox'] as const)(
+    'keeps the instance address on pending and failed %s messages',
+    async (source) => {
+      const { selection, conversation, submit, submitDirect, send } = setup()
+      const nodes = [
+        { id: '12', title: 'KSampler', address: '71/12', hostPath: ['71'] }
+      ]
+      selection.replace(nodes)
+      send.mockImplementation(
+        async (_text, _attachments, _nodes, _refs, meta) => {
+          expect(conversation.entries).toMatchObject([
+            { tags: ['KSampler #71/12'], pending: { status: 'sending' } }
+          ])
+          conversation.failPendingSend(meta.clientMessageId, {
+            kind: 'network',
+            message: 'offline'
+          })
+          return 'failed'
+        }
+      )
+
+      await (source === 'composer' ? submit() : submitDirect('Explain', nodes))
+
+      expect(conversation.entries).toMatchObject([
+        { tags: ['KSampler #71/12'], pending: { status: 'failed' } }
+      ])
+    }
+  )
+
   it('restores an untouched skill draft with its references when a gate withdraws it', async () => {
     const { composer, conversation, submit, pending } = setup()
     composer.setSkillScope('workspace-a')

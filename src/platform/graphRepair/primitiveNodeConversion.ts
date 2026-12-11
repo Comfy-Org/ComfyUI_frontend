@@ -24,11 +24,15 @@ export type PrimitiveNodeSkipReason =
   | 'textReplacement'
   | 'dynamicPrompts'
   | 'controlMode'
+  | 'rounding'
   | 'valueChanged'
+
+type RangeProperties = Record<string, number>
 
 interface PrimitiveNodeConversion {
   node: LGraphNode
   replacement: NodeReplacement
+  properties: RangeProperties
 }
 
 export interface PrimitiveNodeConversionPlan {
@@ -37,7 +41,7 @@ export interface PrimitiveNodeConversionPlan {
 }
 
 type Planned =
-  | { ok: true; replacement: NodeReplacement }
+  | { ok: true; replacement: NodeReplacement; properties: RangeProperties }
   | { ok: false; reason: PrimitiveNodeSkipReason }
 
 interface DrivenWidget {
@@ -47,6 +51,11 @@ interface DrivenWidget {
 }
 
 const textReplacementProperty = 'Run widget replace on values'
+
+const rangePropertiesByType: Record<string, readonly string[]> = {
+  PrimitiveInt: ['min', 'max', 'step'],
+  PrimitiveFloat: ['min', 'max', 'step', 'precision', 'round']
+}
 
 export function isPrimitiveNode(node: LGraphNode): boolean {
   return node.type === 'PrimitiveNode'
@@ -117,6 +126,30 @@ function sameControlRange(a: IBaseWidget, b: IBaseWidget): boolean {
   )
 }
 
+function legacyRange(type: string, source: IBaseWidget): RangeProperties {
+  const { min, max, step2, precision, round } = source.options
+  const limits: Record<string, unknown> = {
+    min,
+    max,
+    step: step2,
+    precision,
+    round
+  }
+  return Object.fromEntries(
+    (rangePropertiesByType[type] ?? []).flatMap((key) => {
+      const value = limits[key]
+      return typeof value === 'number' && Number.isFinite(value)
+        ? [[key, value]]
+        : []
+    })
+  )
+}
+
+function rounding(widget: IBaseWidget): number | undefined {
+  const { round } = widget.options
+  return typeof round === 'number' && round > 0 ? round : undefined
+}
+
 function keepsValue(widget: IBaseWidget, value: IBaseWidget['value']) {
   try {
     widget.value = value
@@ -138,12 +171,15 @@ function planTarget(
 ): Planned {
   const probe = LiteGraph.createNode(type)
   const valueWidget = probe?.widgets?.at(0)
-  if (!valueWidget || valueWidget.type !== source.type)
+  if (!probe || !valueWidget || valueWidget.type !== source.type)
     return skip('unsupportedTarget')
-  const control = probe?.widgets?.slice(1).find(isValueControlWidget)
+  const properties = legacyRange(type, source)
+  Object.assign(probe.properties, properties)
+  const control = probe.widgets?.slice(1).find(isValueControlWidget)
   const mode = sourceControl?.value ?? 'fixed'
   if (mode !== 'fixed' && (!control || !sameControlRange(valueWidget, source)))
     return skip('controlMode')
+  if (rounding(valueWidget) !== rounding(source)) return skip('rounding')
   if (!keepsValue(valueWidget, source.value)) return skip('valueChanged')
 
   const inputMapping: NonNullable<NodeReplacement['input_mapping']> = [
@@ -164,7 +200,8 @@ function planTarget(
       input_mapping: inputMapping,
       output_mapping: null,
       editorOnly: true
-    }
+    },
+    properties
   }
 }
 
@@ -209,7 +246,11 @@ export function planPrimitiveNodeConversion(
     if (!isPrimitiveNode(node) || node.graph !== graph) continue
     const planned = planConversion(graph, node)
     if (planned.ok)
-      plan.convertible.push({ node, replacement: planned.replacement })
+      plan.convertible.push({
+        node,
+        replacement: planned.replacement,
+        properties: planned.properties
+      })
     else plan.skipped.push({ node, reason: planned.reason })
   }
   return plan
@@ -220,12 +261,13 @@ export function convertPrimitiveNodes(
   graph: LGraph,
   conversions: readonly PrimitiveNodeConversion[]
 ): LGraphNode[] {
-  const converted = conversions.flatMap(({ node, replacement }) => {
+  const converted = conversions.flatMap(({ node, replacement, properties }) => {
     if (node.graph !== graph || !replacePlaceholder(node, replacement))
       return []
     const replaced = graph.getNodeById(node.id)
     if (!replaced) return []
     delete replaced.properties[textReplacementProperty]
+    Object.assign(replaced.properties, properties)
     return [replaced]
   })
   if (converted.length) {
