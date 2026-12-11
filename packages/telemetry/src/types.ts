@@ -463,6 +463,7 @@ export type RunImageOutputOutcome =
   | 'submission_failed'
   | 'execution_failed'
   | 'cancelled'
+  | 'queue_status_unknown'
   | 'timed_out'
 
 export type RunImageOutputMetadata = {
@@ -782,6 +783,8 @@ export interface TemplateFilterMetadata {
 export interface UiButtonClickMetadata {
   button_id: string
   element_group: string
+  /** Set on a click that opens Platform: the same id rides the link as `correlation_id`, so Platform's arrival joins this click. */
+  correlation_id?: string
 }
 
 export type RunOnCloudHandoffAction =
@@ -867,6 +870,27 @@ export type RunOnCloudTelemetryEvent =
       readonly properties: {
         readonly action: RunOnCloudHandoffAction
         readonly reason: 'unsaved' | 'modified'
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_CLOSED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** The last screen the dialog showed before it closed; `consent` is the ask before the check. */
+        readonly state:
+          | 'consent'
+          | 'checking'
+          | 'ready'
+          | 'deploy_setup'
+          | 'missing_models'
+        /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
+        readonly outcome: 'done' | 'dismissed' | 'closed'
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED
+      readonly properties: {
+        readonly correlation_id: string
       }
     }
 
@@ -1247,6 +1271,19 @@ export type AgentSendGatedMetadata = AgentSendGateOutcome & {
   thread_id: string | null
   /** Page load id, also sent on the agent feedback form. */
   client_session_id: string
+}
+export type FirstRunScreenDismissMethod =
+  | 'start_blank'
+  | 'escape'
+  | 'template_selected'
+  | 'user_changed'
+/** Emitted once when the Getting Started screen transitions from visible to hidden. */
+export interface FirstRunScreenDismissedMetadata extends Record<
+  string,
+  unknown
+> {
+  method: FirstRunScreenDismissMethod
+  visible_duration_ms: number | null
 }
 export interface AgentPanelClosedMetadata extends Record<string, unknown> {
   source: AgentPanelCloseSource
@@ -2380,6 +2417,8 @@ export interface TelemetryProvider {
   trackAgentOnboardingNotShown?(metadata: AgentOnboardingNotShownMetadata): void
   trackAgentSendGated?(metadata: AgentSendGatedMetadata): void
 
+  trackFirstRunScreenDismissed?(metadata: FirstRunScreenDismissedMetadata): void
+
   // Right side panel widget favorite events
   trackWidgetFavoriteToggled?(metadata: WidgetFavoriteToggledMetadata): void
 
@@ -2497,6 +2536,8 @@ export const TelemetryEvents = {
   ONBOARDING_TOUR_NUDGE_SHOWN: 'app:onboarding_tour_nudge_shown',
   ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED:
     'app:onboarding_tour_explore_templates_clicked',
+
+  FIRST_RUN_SCREEN_DISMISSED: 'app:first_run_screen_dismissed',
 
   // Email Verification
   USER_EMAIL_VERIFY_OPENED: 'app:user_email_verify_opened',
@@ -2632,6 +2673,8 @@ export const TelemetryEvents = {
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
+  RUN_ON_CLOUD_DIALOG_CLOSED: 'app:run_on_cloud_dialog_closed',
+  RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED: 'app:run_on_cloud_platform_tab_blocked',
 
   LOCAL_MCP_EXPOSED: 'app:local_mcp_exposed',
   LOCAL_MCP_OPENED: 'app:local_mcp_opened',

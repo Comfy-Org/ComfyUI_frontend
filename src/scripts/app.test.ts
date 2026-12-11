@@ -3387,6 +3387,17 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
+    beforeEach(() => {
+      const store = useRemoteConfigStore()
+      const previousConfig = store.config
+      const wasAuthenticated = store.isAuthenticatedConfigLoaded
+      store.acceptConfig(
+        { ...previousConfig, workflow_run_image_output_enabled: true },
+        wasAuthenticated
+      )
+      onTestFinished(() => store.acceptConfig(previousConfig, wasAuthenticated))
+    })
+
     function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
@@ -3406,20 +3417,30 @@ describe('ComfyApp', () => {
     }
 
     it.for([
-      { platform: 'browser', host: undefined, eligible: true },
+      {
+        platform: 'browser',
+        host: undefined,
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'submission_failed' }
+        ]
+      },
       {
         platform: 'Desktop without the dedicated relay',
         host: { Telemetry: { capture: vi.fn() } },
-        eligible: false
+        events: []
       },
       {
         platform: 'Desktop with the dedicated relay',
         host: { Telemetry: { captureRunImageOutput: vi.fn() } },
-        eligible: true
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'submission_failed' }
+        ]
       }
     ])(
       'checks visible-image cohort eligibility before a Run refusal on $platform',
-      async ({ host, eligible }) => {
+      async ({ host, events }) => {
         vi.stubGlobal('__comfyDesktop2', host)
         const graph = new LGraph()
         const node = new LGraphNode('SaveImage')
@@ -3439,25 +3460,25 @@ describe('ComfyApp', () => {
           app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
         ).resolves.toBe(false)
         expect(post).not.toHaveBeenCalled()
-        expect(trackRunImageOutput).toHaveBeenCalledTimes(eligible ? 2 : 0)
-        if (!eligible) return
-        expect(trackRunImageOutput).toHaveBeenNthCalledWith(
-          1,
-          expect.objectContaining({ phase: 'started' })
-        )
-        expect(trackRunImageOutput).toHaveBeenNthCalledWith(
-          2,
-          expect.objectContaining({
-            phase: 'resolved',
-            outcome: 'submission_failed'
-          })
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
+          events.map((event) => expect.objectContaining(event))
         )
       }
     )
 
-    it.for([true, false])(
-      'honors the Run image timing flag when a top-level SaveImage is cached (%s)',
-      async (enabled) => {
+    it.for([
+      {
+        enabled: true,
+        events: [
+          { phase: 'started' },
+          { phase: 'resolved', outcome: 'cache_only' }
+        ]
+      },
+      { enabled: false, events: [] },
+      { enabled: undefined, events: [] }
+    ])(
+      'honors the Run image timing flag when a top-level SaveImage is cached ($enabled)',
+      async ({ enabled, events }) => {
         const configStore = useRemoteConfigStore()
         const previousConfig = configStore.config
         const wasAuthenticated = configStore.isAuthenticatedConfigLoaded
@@ -3496,72 +3517,96 @@ describe('ComfyApp', () => {
         runImageOutput.recordCachedNodes(promptId, [topLevel.id])
         runImageOutput.observeExecutionCompleted(promptId)
 
-        if (enabled) {
-          expect(trackRunImageOutput).toHaveBeenLastCalledWith(
-            expect.objectContaining({ outcome: 'cache_only' })
-          )
-        } else {
-          expect(trackRunImageOutput).not.toHaveBeenCalled()
-        }
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
+          events.map((event) => expect.objectContaining(event))
+        )
       }
     )
 
-    it.for(['response', 'early socket', 'late socket'] as const)(
-      'does not track a Run when the %s skips its only SaveImage target',
-      async (skipSource) => {
-        vi.stubGlobal('__comfyDesktop2', undefined)
-        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
-        const graph = new LGraph()
-        const topLevel = new LGraphNode('SaveImage')
-        topLevel.comfyClass = 'SaveImage'
-        graph.add(topLevel)
-        prepareEmptyPromptQueue(app, graph)
-        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-        vi.mocked(app.graphToPrompt).mockResolvedValue({
-          workflow: createWorkflowGraphData(),
-          output: {
-            [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
-            '8': { class_type: 'PreviewImage', inputs: {} }
-          }
-        })
-        const promptId = 'skipped-save-image'
-        const nodeErrors = {
-          '7': {
-            ...nodeError([validationError('required_input_missing', 'image')]),
-            dependent_outputs: [String(topLevel.id)]
-          }
+    function prepareSkippedSaveImage() {
+      vi.stubGlobal('__comfyDesktop2', undefined)
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      const graph = new LGraph()
+      const topLevel = new LGraphNode('SaveImage')
+      topLevel.comfyClass = 'SaveImage'
+      graph.add(topLevel)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+          '8': { class_type: 'PreviewImage', inputs: {} }
         }
-        const executionStore = useExecutionStore()
-        executionStore.bindExecutionEvents()
-        onTestFinished(() => executionStore.unbindExecutionEvents())
-        const socket: EventTarget = api
-        function dispatchSkips() {
-          socket.dispatchEvent(
-            new CustomEvent('prompt_outputs_skipped', {
-              detail: { prompt_id: promptId, node_errors: nodeErrors }
-            })
-          )
+      })
+      const promptId = 'skipped-save-image'
+      const nodeErrors = {
+        '7': {
+          ...nodeError([validationError('required_input_missing', 'image')]),
+          dependent_outputs: [String(topLevel.id)]
         }
-        vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
-          if (skipSource === 'early socket') dispatchSkips()
-          return {
-            prompt_id: promptId,
-            node_errors: skipSource === 'response' ? nodeErrors : {}
-          }
-        })
-        const trackRunImageOutput = vi.fn()
-        const registry = new TelemetryRegistry()
-        registry.registerProvider({ trackRunImageOutput })
-        setTelemetryRegistry(registry)
-        onTestFinished(() => setTelemetryRegistry(null))
-
-        await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
-        if (skipSource === 'late socket') dispatchSkips()
-        runImageOutput.observeExecutionCompleted(promptId)
-
-        expect(trackRunImageOutput).not.toHaveBeenCalled()
       }
-    )
+      const executionStore = useExecutionStore()
+      executionStore.bindExecutionEvents()
+      onTestFinished(() => executionStore.unbindExecutionEvents())
+      const socket: EventTarget = api
+      function dispatchSkips() {
+        socket.dispatchEvent(
+          new CustomEvent('prompt_outputs_skipped', {
+            detail: { prompt_id: promptId, node_errors: nodeErrors }
+          })
+        )
+      }
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+      return { promptId, nodeErrors, dispatchSkips, trackRunImageOutput }
+    }
+
+    it('does not track a Run when the response skips its only SaveImage target', async () => {
+      const { promptId, nodeErrors, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: promptId,
+        node_errors: nodeErrors
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track a Run when a socket frame skips its only SaveImage before acknowledgement', async () => {
+      const { promptId, dispatchSkips, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
+        dispatchSkips()
+        return { prompt_id: promptId, node_errors: {} }
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track a Run when a socket frame skips its only SaveImage after acknowledgement', async () => {
+      const { promptId, dispatchSkips, trackRunImageOutput } =
+        prepareSkippedSaveImage()
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: promptId,
+        node_errors: {}
+      })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      dispatchSkips()
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
 
     it('does not track an accepted Run when Chat pruning removes every SaveImage', async () => {
       const graph = new LGraph()

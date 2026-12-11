@@ -62,7 +62,7 @@ describe('NodeDragPreview', () => {
     await nextTick()
 
     expect(screen.getByTestId('node-preview')).toHaveAttribute(
-      'data-node-drag-preview'
+      'data-translucent'
     )
     expect(ghostElement()?.style.transform).toBe('translate(112px, 212px)')
 

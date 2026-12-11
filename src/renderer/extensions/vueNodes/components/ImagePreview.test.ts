@@ -4,7 +4,15 @@ import { render, screen, fireEvent } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -178,10 +186,7 @@ describe('ImagePreview', () => {
     const coveringNode = document.createElement('div')
     document.body.append(coveringNode)
     onTestFinished(() => coveringNode.remove())
-    let covered = true
-    vi.spyOn(document, 'elementFromPoint').mockImplementation(() =>
-      covered ? coveringNode : image.parentElement
-    )
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(coveringNode)
 
     await fireEvent.load(image)
     expect(emit).toHaveBeenCalledTimes(1)
@@ -193,7 +198,9 @@ describe('ImagePreview', () => {
         boundingClientRect: new DOMRect(0, 0, 32, 32),
         intersectionRect: new DOMRect(0, 0, 32, 32)
       })
-      for (const callback of observers) callback([entry], observer)
+      const callback = observers.at(-1)
+      assert.exists(callback)
+      callback([entry], observer)
     }
     notify(false)
     expect(emit).toHaveBeenCalledTimes(1)
@@ -235,15 +242,40 @@ describe('ImagePreview', () => {
     await vi.advanceTimersByTimeAsync(48)
     expect(observe).not.toHaveBeenCalled()
 
-    coveringNode.classList.add('lg-node')
-    coveringNode.setAttribute('data-ghost', 'true')
-    covered = false
+    coveringNode.dispatchEvent(new Event('scroll'))
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     expect(emit).toHaveBeenCalledTimes(1)
 
     observe.mockClear()
-    coveringNode.removeAttribute('data-ghost')
+    const preview = image.parentElement
+    assert.exists(preview)
+    const opaqueCover = document.createElement('div')
+    coveringNode.classList.add('lg-node')
+    coveringNode.setAttribute('data-translucent', 'true')
+    const hits = vi.fn(() => [coveringNode, opaqueCover, preview])
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: hits
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'elementsFromPoint')
+    })
+    coveringNode.setAttribute('data-ghost', 'true')
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    const clickCatcher = document.createElement('div')
+    clickCatcher.setAttribute('data-preview-passthrough', '')
+    vi.mocked(document.elementFromPoint).mockReturnValue(clickCatcher)
+    hits.mockReturnValue([clickCatcher, opaqueCover, preview])
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    hits.mockReturnValue([clickCatcher, coveringNode, preview])
+    window.dispatchEvent(new Event('resize'))
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)

@@ -5,6 +5,7 @@
     "domains": null
   },
   "events": {
+    "TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED": "app:first_run_screen_dismissed",
     "TelemetryEvents.USER_SIGN_UP_OPENED": "app:user_sign_up_opened",
     "TelemetryEvents.USER_AUTH_COMPLETED": "app:user_auth_completed",
     "TelemetryEvents.USER_AUTH_FAILED": "app:user_auth_failed",
@@ -198,6 +199,8 @@
     "TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN": "app:run_on_cloud_dialog_shown",
     "TelemetryEvents.RUN_ON_CLOUD_CHECK_FAILED": "app:run_on_cloud_check_failed",
     "TelemetryEvents.RUN_ON_CLOUD_SAVE_FIRST_BLOCKED": "app:run_on_cloud_save_first_blocked",
+    "TelemetryEvents.RUN_ON_CLOUD_DIALOG_CLOSED": "app:run_on_cloud_dialog_closed",
+    "TelemetryEvents.RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED": "app:run_on_cloud_platform_tab_blocked",
     "TelemetryEvents.LOCAL_MCP_EXPOSED": "app:local_mcp_exposed",
     "TelemetryEvents.LOCAL_MCP_OPENED": "app:local_mcp_opened",
     "TelemetryEvents.LOCAL_MCP_PATH_SELECTED": "app:local_mcp_path_selected",

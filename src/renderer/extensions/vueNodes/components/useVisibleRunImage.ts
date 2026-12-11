@@ -16,7 +16,8 @@ type PendingImage = {
 
 const blockedRechecks = new Set<() => void>()
 const scheduledRechecks = new Set<() => void>()
-const motionEvents = [
+const visibilityEvents = [
+  'scroll',
   'transitionrun',
   'transitionend',
   'transitioncancel',
@@ -24,6 +25,24 @@ const motionEvents = [
   'animationend',
   'animationcancel'
 ] as const
+const visibilityMutationOptions: MutationObserverInit = {
+  subtree: true,
+  childList: true,
+  attributes: true,
+  attributeFilter: [
+    'aria-hidden',
+    'aria-modal',
+    'class',
+    'data-ghost',
+    'data-preview-cover',
+    'data-state',
+    'data-translucent',
+    'hidden',
+    'inert',
+    'open',
+    'style'
+  ]
+}
 let recheckFrame: number | undefined
 let visibilityChanges: MutationObserver | undefined
 
@@ -35,23 +54,9 @@ function watchBlockedRechecks(recheck: () => void) {
   blockedRechecks.add(recheck)
   if (visibilityChanges) return
   visibilityChanges = new MutationObserver(scheduleBlockedRechecks)
-  visibilityChanges.observe(document.body, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: [
-      'aria-hidden',
-      'aria-modal',
-      'class',
-      'data-ghost',
-      'data-state',
-      'hidden',
-      'inert',
-      'open',
-      'style'
-    ]
-  })
-  for (const event of motionEvents)
+  visibilityChanges.observe(document.body, visibilityMutationOptions)
+  window.addEventListener('resize', scheduleBlockedRechecks)
+  for (const event of visibilityEvents)
     document.addEventListener(event, scheduleBlockedRechecks, true)
 }
 
@@ -61,7 +66,8 @@ function unwatchBlockedRechecks(recheck: () => void) {
   if (blockedRechecks.size) return
   visibilityChanges?.disconnect()
   visibilityChanges = undefined
-  for (const event of motionEvents)
+  window.removeEventListener('resize', scheduleBlockedRechecks)
+  for (const event of visibilityEvents)
     document.removeEventListener(event, scheduleBlockedRechecks, true)
 }
 
@@ -111,6 +117,30 @@ function reachesPreview(image: HTMLImageElement, hit: Element | null): boolean {
   return hit !== null && (hit === image || hit === image.parentElement)
 }
 
+const transparentPreviewHitSelector =
+  '.lg-node[data-translucent], [data-preview-passthrough]'
+
+function previewHitAt(image: HTMLImageElement, x: number, y: number) {
+  const document = image.ownerDocument
+  const topHit = document.elementFromPoint(x, y)
+  if (
+    !topHit ||
+    reachesPreview(image, topHit) ||
+    !topHit.closest(transparentPreviewHitSelector)
+  )
+    return topHit
+
+  return (
+    document
+      .elementsFromPoint(x, y)
+      .find(
+        (hit) =>
+          reachesPreview(image, hit) ||
+          !hit.closest(transparentPreviewHitSelector)
+      ) ?? null
+  )
+}
+
 function hasExposedCorner(image: HTMLImageElement, area: PreviewBounds) {
   for (const inset of [0.5, 2]) {
     const xInset = Math.min(inset, (area.right - area.left) / 2)
@@ -119,9 +149,7 @@ function hasExposedCorner(image: HTMLImageElement, area: PreviewBounds) {
     const ys = [area.top + yInset, area.bottom - yInset]
     if (
       xs.some((x) =>
-        ys.some((y) =>
-          reachesPreview(image, image.ownerDocument.elementFromPoint(x, y))
-        )
+        ys.some((y) => reachesPreview(image, previewHitAt(image, x, y)))
       )
     )
       return true
@@ -157,7 +185,7 @@ function hasExposedSample(
     if (!area) break
     const x = (area.left + area.right) / 2
     const y = (area.top + area.bottom) / 2
-    const hit = image.ownerDocument.elementFromPoint(x, y)
+    const hit = previewHitAt(image, x, y)
     if (reachesPreview(image, hit)) return true
     if (probe === 0 && hasExposedCorner(image, area)) return true
     if (hit) areas.push(...uncoveredAreas(area, hit.getBoundingClientRect()))
@@ -165,31 +193,103 @@ function hasExposedSample(
   return false
 }
 
-let nodeHitTestStyles: CSSStyleSheet | undefined
+const paintedCoverSelector =
+  '[data-preview-cover], [style*="pointer-events"], .pointer-events-none[class*="bg-"]'
+const interactionProbeSelector = '.lg-node[inert], .lg-node.pointer-events-none'
+
+function hasOpaqueBackground(element: Element) {
+  const style = getComputedStyle(element)
+  const color = style.backgroundColor
+  if (
+    style.pointerEvents !== 'none' ||
+    style.visibility !== 'visible' ||
+    style.backgroundClip !== 'border-box' ||
+    !color.endsWith(')') ||
+    color.startsWith('rgba(') ||
+    color.includes('/')
+  )
+    return false
+
+  return (
+    element.checkVisibility({
+      opacityProperty: true,
+      visibilityProperty: true
+    }) && hasOpaqueAncestors(element)
+  )
+}
+
+function hasOpaqueAncestors(element: Element) {
+  for (
+    let layer: Element | null = element;
+    layer;
+    layer = layer.parentElement
+  ) {
+    const { opacity, filter, maskImage } = getComputedStyle(layer)
+    if (opacity !== '1' || filter !== 'none' || maskImage !== 'none')
+      return false
+  }
+  return true
+}
+
+function overlaps(element: Element, clip: DOMRectReadOnly) {
+  const rect = element.getBoundingClientRect()
+  return (
+    rect.left < clip.right &&
+    rect.right > clip.left &&
+    rect.top < clip.bottom &&
+    rect.bottom > clip.top
+  )
+}
 
 function probeImageExposure(
   image: HTMLImageElement,
   entry: IntersectionObserverEntry
 ) {
   const document = image.ownerDocument
-  if (
-    !image.closest('.lg-node.pointer-events-none') &&
-    !document.querySelector('[data-node-drag-preview]')
-  )
+  const clip = entry.intersectionRect
+  const covers = Array.from(document.querySelectorAll(paintedCoverSelector))
+    .filter((element) => !element.contains(image) && overlaps(element, clip))
+    .filter(hasOpaqueBackground)
+  const graphNodes = Array.from(
+    document.querySelectorAll<HTMLElement>(interactionProbeSelector)
+  ).filter((node) => node.contains(image) || overlaps(node, clip))
+  if (!covers.length && !graphNodes.length)
     return hasExposedSample(image, entry)
 
-  if (!nodeHitTestStyles) {
-    nodeHitTestStyles = new CSSStyleSheet()
-    nodeHitTestStyles.replaceSync(
-      '.lg-node.pointer-events-none, [data-node-drag-preview] { pointer-events: auto }'
-    )
-  }
-  const originalStyles = [...document.adoptedStyleSheets]
-  document.adoptedStyleSheets = [...originalStyles, nodeHitTestStyles]
+  const pointerOverrides = new Map(
+    [
+      ...covers,
+      ...graphNodes.filter((node) => node.matches('.pointer-events-none'))
+    ]
+      .filter(
+        (element) =>
+          element instanceof HTMLElement || element instanceof SVGElement
+      )
+      .map((element) => [element, element.getAttribute('style')] as const)
+  )
+  const inertOverrides = graphNodes.flatMap((node) => {
+    const inert = node.getAttribute('inert')
+    return inert === null ? [] : [[node, inert] as const]
+  })
+
+  const observer = visibilityChanges
+  if (observer?.takeRecords().length) scheduleBlockedRechecks()
+  observer?.disconnect()
   try {
+    for (const [element, style] of pointerOverrides) {
+      if (style === null) element.setAttribute('style', 'pointer-events: auto')
+      else element.style.pointerEvents = 'auto'
+    }
+    for (const [node] of inertOverrides) node.inert = false
     return hasExposedSample(image, entry)
   } finally {
-    document.adoptedStyleSheets = originalStyles
+    for (const [element, style] of pointerOverrides) {
+      if (style === null) element.removeAttribute('style')
+      else element.setAttribute('style', style)
+    }
+    for (const [node, inert] of inertOverrides)
+      node.setAttribute('inert', inert)
+    observer?.observe(document.body, visibilityMutationOptions)
   }
 }
 
@@ -208,13 +308,7 @@ function hasOverlappingMotion(
     const target = effect.target
     if (!target) return false
     if (target.contains(image)) return true
-    const moving = target.getBoundingClientRect()
-    return (
-      moving.left < bounds.right &&
-      moving.right > bounds.left &&
-      moving.top < bounds.bottom &&
-      moving.bottom > bounds.top
-    )
+    return overlaps(target, bounds)
   })
 }
 
@@ -258,10 +352,7 @@ export function useVisibleRunImage() {
     candidate: PendingImage,
     entry: IntersectionObserverEntry
   ) {
-    const ghostPlacing =
-      document.querySelector('.lg-node[data-ghost], .lg-node[inert]') !== null
-    const hitTestBlocked =
-      ghostPlacing || isModalOpen(dialogs.dialogStack.length)
+    const hitTestBlocked = isModalOpen(dialogs.dialogStack.length)
     if (
       hitTestBlocked ||
       !element.checkVisibility({
