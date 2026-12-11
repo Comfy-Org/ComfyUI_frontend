@@ -21,7 +21,7 @@
     />
     <Message v-else-if="failureMessage" :id="ERROR_ID" severity="error">
       <template #icon>
-        <i class="icon-[comfy--circle-alert-filled]" />
+        <i class="icon-[lucide--circle-alert]" />
       </template>
       {{ failureMessage }}
     </Message>
