@@ -61,6 +61,12 @@ const scenarios: Scenario[] = [
     requested: MEMBERS_URL
   },
   {
+    name: 'an org membership lookup whose transfer fails after a 204',
+    fake: { status: '204', exit: '18' },
+    allowed: 'false',
+    requested: MEMBERS_URL
+  },
+  {
     name: 'the App configured without a minted token',
     env: { MEMBERSHIP_TOKEN: '' },
     allowed: 'false'
@@ -89,6 +95,17 @@ const scenarios: Scenario[] = [
     name: 'a permission lookup with an unreadable body',
     env: { GATE_MODE: 'repo-writer' },
     fake: { status: '200', body: '<html>' },
+    allowed: 'false',
+    requested: PERMISSION_URL
+  },
+  {
+    name: 'a permission lookup whose transfer fails after a 200 write',
+    env: { GATE_MODE: 'repo-writer' },
+    fake: {
+      status: '200',
+      body: JSON.stringify({ permission: 'write' }),
+      exit: '18'
+    },
     allowed: 'false',
     requested: PERMISSION_URL
   },
@@ -126,15 +143,22 @@ const scenarios: Scenario[] = [
     env: { SENDER_LOGIN: 'machine-user', SENDER_TYPE: 'Bot' },
     allowed: 'false'
   },
-  {
-    name: 'a bot in the allowlist',
+  ...[
+    { mode: 'org-member', allowed: 'true' as const },
+    { mode: 'repo-writer', allowed: 'true' as const },
+    { mode: 'misconfigured', allowed: 'false' as const },
+    { mode: '', allowed: 'false' as const },
+    { mode: 'something-else', allowed: 'false' as const }
+  ].map(({ mode, allowed }): Scenario => ({
+    name: `a bot in the allowlist with gate mode '${mode}'`,
     env: {
       SENDER_LOGIN: 'trusted[bot]',
       SENDER_TYPE: 'Bot',
-      BOT_ALLOWLIST: 'other[bot], trusted[bot]'
+      BOT_ALLOWLIST: 'other[bot], trusted[bot]',
+      GATE_MODE: mode
     },
-    allowed: 'true'
-  },
+    allowed
+  })),
   {
     name: 'a login that could escape the API path',
     env: { SENDER_LOGIN: '../../x' },
