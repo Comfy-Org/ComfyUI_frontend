@@ -50,7 +50,7 @@ jobs:
       - name: Generate Manager API types
         run: |
           echo "Generating TypeScript types from ComfyUI-Manager@${{ steps.manager-info.outputs.commit }}..."
-          pnpm dlx openapi-typescript ./ComfyUI-Manager/openapi.yaml --output ./packages/api-client/src/generatedManagerTypes.ts
+          pnpm dlx openapi-typescript@7.13.0 ./ComfyUI-Manager/openapi.yaml --output ./packages/api-client/src/generatedManagerTypes.ts
 
       - name: Validate generated types
         run: |

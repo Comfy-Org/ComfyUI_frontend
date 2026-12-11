@@ -71,7 +71,7 @@ jobs:
           node-version-file: '.nvmrc'
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@latest
+        run: npm install --global vercel@69.0.0
 
       - name: Pull Vercel environment information
         run: vercel pull --yes --environment=preview
