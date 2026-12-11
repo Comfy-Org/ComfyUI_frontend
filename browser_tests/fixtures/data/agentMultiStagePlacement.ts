@@ -3,6 +3,7 @@ import type {
   WidgetCatalog,
   WorkflowJSON
 } from '@comfyorg/comfy-multi-player'
+import type { PointTuple } from '@comfyorg/shared-frontend-utils/geometry'
 
 export const WORKFLOW_ID = 'c4f8e0d2-0000-4000-8000-000000000050'
 export const TURN_IDS = {
@@ -14,6 +15,8 @@ export const TURN_IDS = {
 export const SOURCE = 1
 export const USER_NOTE = 2
 export const FAR_USER_NOTE = 3
+export const MAX_DRIFT = 400
+export const MAX_NEIGHBOUR_GAP = 1000
 
 export const catalog: WidgetCatalog = {
   types: {
@@ -69,8 +72,8 @@ export const seed: WorkflowJSON = {
 interface PlannedNode {
   id: number
   type: keyof typeof catalog.types
-  pos: [number, number]
-  size: [number, number]
+  pos: PointTuple
+  size: PointTuple
   input: string
   from: number
   widgets: unknown[]
@@ -81,7 +84,9 @@ export interface Turn {
   nodes: PlannedNode[]
 }
 
-function flux(id: number, pos: [number, number], from: number): PlannedNode {
+type PlannedNodeInput = Pick<PlannedNode, 'id' | 'pos' | 'from'>
+
+function flux({ id, pos, from }: PlannedNodeInput): PlannedNode {
   return {
     id,
     type: 'FluxKontextProImageNode',
@@ -93,7 +98,7 @@ function flux(id: number, pos: [number, number], from: number): PlannedNode {
   }
 }
 
-function preview(id: number, pos: [number, number], from: number): PlannedNode {
+function preview({ id, pos, from }: PlannedNodeInput): PlannedNode {
   return {
     id,
     type: 'PreviewImage',
@@ -131,69 +136,79 @@ export const TURNS: Turn[] = [
   },
   {
     label: 'turn 2: Partner restyle',
-    nodes: [flux(20, [400, 420], SOURCE), preview(21, [900, 420], 20)]
+    nodes: [
+      flux({ id: 20, pos: [400, 420], from: SOURCE }),
+      preview({ id: 21, pos: [900, 420], from: 20 })
+    ]
   },
   {
     label: 'turn 3: second Partner restyle',
-    nodes: [flux(30, [400, 660], SOURCE), preview(31, [900, 660], 30)]
+    nodes: [
+      flux({ id: 30, pos: [400, 660], from: SOURCE }),
+      preview({ id: 31, pos: [900, 660], from: 30 })
+    ]
   },
   {
     label: 'turn 4: Partner restyle of the resized image',
-    nodes: [flux(40, [1200, 200], 10), preview(41, [1700, 200], 40)]
+    nodes: [
+      flux({ id: 40, pos: [1200, 200], from: 10 }),
+      preview({ id: 41, pos: [1700, 200], from: 40 })
+    ]
   },
   {
     label: 'turn 5: two Partner variants stacked in one batch',
     nodes: [
-      flux(50, [1200, 500], 10),
-      flux(51, [1200, 740], 10),
-      preview(52, [1700, 500], 50),
-      preview(53, [1700, 740], 51)
+      flux({ id: 50, pos: [1200, 500], from: 10 }),
+      flux({ id: 51, pos: [1200, 740], from: 10 }),
+      preview({ id: 52, pos: [1700, 500], from: 50 }),
+      preview({ id: 53, pos: [1700, 740], from: 51 })
     ]
   }
 ]
 
 const ACTOR = 'agent:e2e:multi-stage'
 
-export function turnOps(turn: Turn) {
-  return turn.nodes.flatMap((node) => {
-    const stamp = node.id * 2
-    return [
-      {
-        op_id: String(node.id).padStart(32, '0'),
-        actor: ACTOR,
-        base_version: stamp,
-        stamp: [stamp, ACTOR],
-        op: 'add_node',
-        node_id: node.id,
-        class_type: node.type,
+function nodeOps(node: PlannedNode) {
+  const stamp = node.id * 2
+  return [
+    {
+      op_id: String(node.id).padStart(32, '0'),
+      actor: ACTOR,
+      base_version: stamp,
+      stamp: [stamp, ACTOR],
+      op: 'add_node',
+      node_id: node.id,
+      class_type: node.type,
+      pos: node.pos,
+      node: {
+        id: node.id,
+        type: node.type,
         pos: node.pos,
-        node: {
-          id: node.id,
-          type: node.type,
-          pos: node.pos,
-          size: node.size,
-          inputs: [{ name: node.input, type: 'IMAGE', link: null }],
-          outputs:
-            node.type === 'ImageScale' ||
-            node.type === 'FluxKontextProImageNode'
-              ? [{ name: 'IMAGE', type: 'IMAGE', links: [] }]
-              : [],
-          widgets_values: node.widgets
-        }
-      },
-      {
-        op_id: String(node.id + 1000).padStart(32, '0'),
-        actor: ACTOR,
-        base_version: stamp + 1,
-        stamp: [stamp + 1, ACTOR],
-        op: 'connect',
-        link_id: node.id,
-        from_node: node.from,
-        from_slot: 0,
-        to_node: node.id,
-        to_slot: 0,
-        link_type: 'IMAGE'
+        size: node.size,
+        inputs: [{ name: node.input, type: 'IMAGE', link: null }],
+        outputs:
+          node.type === 'ImageScale' || node.type === 'FluxKontextProImageNode'
+            ? [{ name: 'IMAGE', type: 'IMAGE', links: [] }]
+            : [],
+        widgets_values: node.widgets
       }
-    ] satisfies Op[]
-  })
+    },
+    {
+      op_id: String(node.id + 1000).padStart(32, '0'),
+      actor: ACTOR,
+      base_version: stamp + 1,
+      stamp: [stamp + 1, ACTOR],
+      op: 'connect',
+      link_id: node.id,
+      from_node: node.from,
+      from_slot: 0,
+      to_node: node.id,
+      to_slot: 0,
+      link_type: 'IMAGE'
+    }
+  ] satisfies Op[]
+}
+
+export function turnOps(turn: Turn) {
+  return turn.nodes.flatMap(nodeOps)
 }
