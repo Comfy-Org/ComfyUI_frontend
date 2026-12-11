@@ -158,12 +158,15 @@ function installCloudAuthGuards(router: Router): void {
     'cloud-signup',
     'cloud-forgot-password'
   ])
-  const PUBLIC_ROUTE_NAMES = new Set([
-    ...WORKSPACE_ACCOUNT_AUTH_ROUTES,
-    'cloud-workspace-account',
-    'cloud-oauth-consent',
+  const STATIC_PUBLIC_ROUTE_NAMES = new Set([
     'cloud-sorry-contact-support',
     'cloud-account-deleted'
+  ])
+  const PUBLIC_ROUTE_NAMES = new Set([
+    ...WORKSPACE_ACCOUNT_AUTH_ROUTES,
+    ...STATIC_PUBLIC_ROUTE_NAMES,
+    'cloud-workspace-account',
+    'cloud-oauth-consent'
   ])
   const PUBLIC_ROUTE_PATHS = new Set([
     '/cloud/login',
@@ -341,7 +344,10 @@ function installCloudAuthGuards(router: Router): void {
       const isInteractiveAccountRoute =
         WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name)) &&
         to.query.switchAccount === 'true'
-      if (isInteractiveAccountRoute || to.name === 'cloud-account-deleted')
+      if (
+        isInteractiveAccountRoute ||
+        STATIC_PUBLIC_ROUTE_NAMES.has(String(to.name))
+      )
         return
 
       try {

@@ -210,20 +210,29 @@ describe('cloud sign-in guard', () => {
     }
   )
 
-  it('shows the account-deletion confirmation while auth initializes', async () => {
-    vi.useFakeTimers()
-    try {
-      useAuthStore().isInitialized = false
-      const router = await createAppRouter()
-      const navigation = router.push('/cloud/account-deleted')
-      await vi.advanceTimersByTimeAsync(17_000)
-      await navigation
-
-      expect(router.currentRoute.value.name).toBe('cloud-account-deleted')
-    } finally {
-      vi.useRealTimers()
+  it.for([
+    { path: '/cloud/account-deleted', name: 'cloud-account-deleted' },
+    {
+      path: '/cloud/sorry-contact-support',
+      name: 'cloud-sorry-contact-support'
     }
-  })
+  ])(
+    'shows the static public route $path while auth initializes',
+    async ({ path, name }) => {
+      vi.useFakeTimers()
+      try {
+        useAuthStore().isInitialized = false
+        const router = await createAppRouter()
+        const navigation = router.push(path)
+        await vi.advanceTimersByTimeAsync(17_000)
+        await navigation
+
+        expect(router.currentRoute.value.name).toBe(name)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
 
   it('lets a still signed-in user through when the sign-in check throws', async () => {
     failSignInCheck(true)
