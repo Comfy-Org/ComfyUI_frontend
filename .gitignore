@@ -36,6 +36,9 @@ CLAUDE.local.md
 # Glary agent artifacts
 .glary/
 
+# Local git worktrees nested under the repo root (contaminate knip/lint scans)
+.worktrees
+
 # Editor directories and files
 .vscode/*
 *.code-workspace
@@ -133,3 +136,5 @@ browser_tests/fixtures/data/agent/conversations/recordings/
 # Nodes 2.0 acceptance suite report and data
 /nodes2-acceptance-report/
 __pycache__/
+
+/dev-share-snapshots/

@@ -31,6 +31,7 @@ import { createAppRouter } from '@/router'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { isDesktop, isNightly } from '@/platform/distribution/types'
 import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
+import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { createToastId } from '@/types/toastId'
 import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
@@ -40,6 +41,7 @@ import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
 import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import App from './App.vue'
 // Intentionally relative import to ensure the CSS is loaded in the right order (after litegraph.css)
 import './assets/css/style.css'
@@ -194,8 +196,13 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   api.captureLaunchContext()
   captureSafeExtensionBoot()
 
+  const workspaceLaunchUrl =
+    isCloud && !hasHostTelemetryBridge
+      ? new URL(window.location.href)
+      : undefined
   if (isCloud) {
     stripPaymentReturnParams()
+    captureSignInHandoff()
     installCloudApiAuth()
   }
   installWorkspaceApiAuth()
@@ -211,6 +218,8 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   initFirebaseIdentity()
 
   const router = await bootstrapTracer.settle('startup/router', createAppRouter)
+  if (workspaceLaunchUrl)
+    workspaceRunEntry.capture(workspaceLaunchUrl, window.history)
   installTranslationSafeDomOps()
   syncDocumentLanguage()
   const app = createApp(App)

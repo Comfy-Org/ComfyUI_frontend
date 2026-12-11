@@ -91,6 +91,7 @@
   />
   <DeploymentSwitcherBuildAction
     :has-deployments="deployments.length > 0"
+    :can-create="can('project.deployments', 'write')"
     @create-custom-deployment="emit('createCustomDeployment')"
   />
   <template v-if="deployments.length > 0">
@@ -128,6 +129,7 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { buildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import {
   platformSurfaceLink,
@@ -140,9 +142,10 @@ const STOPPED_PICK_ACTIONS = new Set<DeploymentRowAction>([
   'open'
 ])
 
-const { switchingTo, onTeamPlan } = defineProps<{
+const { switchingTo, onTeamPlan, canSetBudgets } = defineProps<{
   switchingTo: string | null
   onTeamPlan: boolean
+  canSetBudgets: boolean
 }>()
 
 const emit = defineEmits<{
@@ -155,6 +158,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { can } = useProjectPermissions()
 const {
   deployments,
   pickedDeploymentId,
@@ -167,7 +171,7 @@ const {
 } = storeToRefs(useDeploymentPickStore())
 const { currentLabel, changeSinceBootMessage } = useDeploymentLabels()
 const { sections, pickedValue, pickedRow, buildingValue, listsDeployments } =
-  useDeploymentRows()
+  useDeploymentRows(() => canSetBudgets)
 const startStore = useDeploymentStartStore()
 const sectionLabelId = useId()
 const frames = usePlatformFrameStore()
@@ -215,7 +219,12 @@ function buildParts(row: DeploymentRow) {
 }
 
 function updateLabel(row: DeploymentRow): string | null {
-  if (!updatesInEditor.value || !row.updatable) return null
+  if (
+    !updatesInEditor.value ||
+    !row.updatable ||
+    !can('project.deployments', 'write')
+  )
+    return null
   return t(
     'platformFrame.updateDeployment',
     { deployment: row.title },

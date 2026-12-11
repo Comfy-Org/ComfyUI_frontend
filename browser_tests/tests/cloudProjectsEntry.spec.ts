@@ -28,12 +28,15 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     await page.goto(APP_URL)
     await waitForCloudApp(page)
 
+    await expect(page.getByTestId('assets-tab-button')).toBeVisible()
+    await expect(page.getByTestId('projects-tab-button')).toHaveCount(0)
+
     await page.getByRole('button', { name: 'Current user' }).click()
 
     await expect(
       page
         .getByTestId('current-user-popover')
-        .getByRole('button', { name: 'Project', exact: true })
+        .getByRole('button', { name: 'New project', exact: true })
     ).toBeVisible()
   })
 
@@ -50,13 +53,16 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     const refusal = page.waitForResponse('**/api/projects')
     await page.goto(APP_URL)
     await waitForCloudApp(page)
+    await (await refusal).finished()
+
+    await expect(page.getByTestId('assets-tab-button')).toBeVisible()
+    await expect(page.getByTestId('projects-tab-button')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Current user' }).click()
-    await (await refusal).finished()
 
     await expect(page.getByTestId('current-user-popover')).toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Project', exact: true })
+      page.getByRole('button', { name: 'New project', exact: true })
     ).toHaveCount(0)
     await expect(page.getByTestId(TestIds.toast.panel)).toHaveCount(0)
   })
