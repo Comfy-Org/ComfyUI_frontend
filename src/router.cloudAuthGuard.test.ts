@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { User } from 'firebase/auth'
 import { computed } from 'vue'
+import type { Router } from 'vue-router'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
@@ -43,6 +44,26 @@ function failSignInCheck(isLoggedIn: boolean): DOMException {
   return error
 }
 
+function launchRouterForDesktopAccount(desktopAccount: string) {
+  vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
+  useAuthStore().isInitialized = true
+  useAuthStore().currentUser = fromPartial<User>({ uid: 'cloud-user' })
+  vi.stubGlobal('__comfyDesktop2', {
+    Auth: { getCloudLaunchAccount: async () => desktopAccount }
+  })
+  return createAppRouter()
+}
+
+function interceptEditorNavigation(router: Router) {
+  const openEditor = vi.fn()
+  router.beforeEach((to) => {
+    if (to.name !== 'GraphView') return
+    openEditor(to.query)
+    return false
+  })
+  return openEditor
+}
+
 describe('cloud sign-in guard', () => {
   afterEach(() => {
     resolveWorkspaceAccountChoice()
@@ -54,42 +75,29 @@ describe('cloud sign-in guard', () => {
   const desktopLaunch =
     '/cloud/user-check?workspace=team-a&desktop_open_cloud=1'
 
-  it.for([
-    { desktopAccount: 'desktop-user', route: 'cloud-workspace-account' },
-    { desktopAccount: 'cloud-user', route: 'GraphView' }
-  ])(
-    'routes an explicit launch from $desktopAccount to $route',
-    async ({ desktopAccount, route }) => {
-      vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
-      useAuthStore().isInitialized = true
-      useAuthStore().currentUser = fromPartial<User>({ uid: 'cloud-user' })
-      vi.stubGlobal('__comfyDesktop2', {
-        Auth: { getCloudLaunchAccount: async () => desktopAccount }
-      })
-      const router = await createAppRouter()
-      const openEditor = vi.fn()
-      router.beforeEach((to) => {
-        if (to.name !== 'GraphView') return
-        openEditor(to.query)
-        return false
-      })
+  it('keeps the workspace destination when the Desktop account differs', async () => {
+    const router = await launchRouterForDesktopAccount('desktop-user')
 
-      await router.push(desktopLaunch)
+    await router.push(desktopLaunch)
 
-      if (route === 'cloud-workspace-account') {
-        expect(router.currentRoute.value.name).toBe(route)
-        expect(router.currentRoute.value.query).toEqual({
-          desktopLaunch: '1',
-          previousFullPath: workspaceDestination
-        })
-      } else {
-        expect(openEditor).toHaveBeenCalledExactlyOnceWith({
-          workspace: 'team-a',
-          workspace_open: '1'
-        })
-      }
-    }
-  )
+    expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
+    expect(router.currentRoute.value.query).toEqual({
+      desktopLaunch: '1',
+      previousFullPath: workspaceDestination
+    })
+  })
+
+  it('opens the requested workspace when the Desktop account matches', async () => {
+    const router = await launchRouterForDesktopAccount('cloud-user')
+    const openEditor = interceptEditorNavigation(router)
+
+    await router.push(desktopLaunch)
+
+    expect(openEditor).toHaveBeenCalledExactlyOnceWith({
+      workspace: 'team-a',
+      workspace_open: '1'
+    })
+  })
 
   it.for(['/', '/cloud/login'])(
     'lands %s on sign-in when the sign-in check throws',
