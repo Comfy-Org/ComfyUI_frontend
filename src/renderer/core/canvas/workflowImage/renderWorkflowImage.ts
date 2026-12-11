@@ -13,6 +13,8 @@ import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForL
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import { createElementRasterizer } from '@/renderer/core/canvas/workflowImage/rasterizeElement'
 import type { PositionedElement } from '@/renderer/core/canvas/workflowImage/rasterizeElement'
+import { guardAgainstTaint } from '@/renderer/core/canvas/workflowImage/taintGuard'
+import type { TaintGuard } from '@/renderer/core/canvas/workflowImage/taintGuard'
 import { isDOMWidget } from '@/scripts/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { anyItemOverlapsRect } from '@/utils/mathUtil'
@@ -306,13 +308,17 @@ function drawMedia(
 }
 
 async function encodePng(
-  canvas: HTMLCanvasElement
+  canvas: HTMLCanvasElement,
+  guard: TaintGuard
 ): Promise<WorkflowImageRender> {
   try {
     const image = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/png')
     )
-    return image ? { ok: true, image } : { ok: false }
+    if (!image) return { ok: false }
+    return guard.omitted
+      ? { ok: true, image, omittedMedia: guard.omitted }
+      : { ok: true, image }
   } catch (cause) {
     return { ok: false, cause }
   }
@@ -330,6 +336,7 @@ export async function renderWorkflowImage(
   output.height = Math.ceil(height * pixelRatio)
   const ctx = output.getContext('2d')
   if (!ctx) return { ok: false }
+  const guard = guardAgainstTaint(ctx)
   const area: ReadOnlyRect = [
     left,
     top,
@@ -341,7 +348,7 @@ export async function renderWorkflowImage(
   const positioned = positionedElements(canvas)
   if (!positioned) return { ok: false }
   const batches = batchBelowMedia(positioned)
-  if (batches.length === 0) return encodePng(output)
+  if (batches.length === 0) return encodePng(output, guard)
   const rasterizer = createElementRasterizer()
   const captures = batches.map((batch) => ({
     rasterized: rasterizer.rasterize(batch, {
@@ -367,5 +374,5 @@ export async function renderWorkflowImage(
       drawMedia(ctx, result.media)
     }
   }
-  return encodePng(output)
+  return encodePng(output, guard)
 }
