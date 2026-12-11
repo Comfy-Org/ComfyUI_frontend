@@ -23,6 +23,8 @@ export interface AgentPanelOpMinterInputs {
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
+  /** The bound workflow tab's own live root graph, on the canvas or not. */
+  boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
   /** Open tabs whose live graph `graphId` (root or subgraph) holds `nodeId`. */
   openWorkflowsHoldingNode?(
@@ -98,6 +100,11 @@ export function retainDocOpMinterForPage(
     },
     getGraph: () => owner.inputs.getGraph(),
     boundRootGraphId: () => owner.inputs.boundRootGraphId(),
+    boundGraph: () => owner.inputs.boundGraph?.() ?? null,
+    isHeldByUnboundTab: (graphId: string, nodeId: NodeId) =>
+      (owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []).some(
+        (workflow) => !owner.inputs.isBoundWorkflow(workflow)
+      ),
     isBackgroundWorkflowWrite: (graphId: string, nodeId: NodeId) => {
       const visible = owner.inputs.getGraph()?.rootGraph
       if (visible?.id === graphId || visible?.subgraphs.has(graphId))
