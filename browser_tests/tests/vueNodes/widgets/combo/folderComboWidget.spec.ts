@@ -247,6 +247,59 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
     })
   })
 
+  test('ArrowRight opens the highlighted folder and ArrowLeft returns to it', async ({
+    comfyPage,
+    modelCombo
+  }) => {
+    const widget = await (
+      await comfyPage.nodeOps.getNodeRefById(4)
+    ).getWidgetByName('ckpt_name')
+    const option = (name: string) =>
+      modelCombo.menu.getByRole('option', { name, exact: true })
+
+    await test.step('ArrowRight opens folders down to studio / models', async () => {
+      await modelCombo.open()
+      await modelCombo.searchInput.press('Home')
+      await expect(option('Folder: archive')).toHaveAttribute(
+        'data-highlighted'
+      )
+      await modelCombo.searchInput.press('ArrowDown')
+      await expect(option('Folder: studio')).toHaveAttribute('data-highlighted')
+      await modelCombo.searchInput.press('ArrowRight')
+      await expect(modelCombo.folderBack).toHaveAccessibleName('Back: studio')
+      await expect(option('Folder: models')).toHaveAttribute('data-highlighted')
+      await modelCombo.searchInput.press('ArrowRight')
+      await expect(modelCombo.folderBack).toHaveAccessibleName(
+        'Back: studio / models'
+      )
+      await expect(option('Folder: sdxl')).toHaveAttribute('data-highlighted')
+    })
+
+    await test.step('ArrowRight on a file row keeps the menu open without selecting', async () => {
+      await modelCombo.searchInput.press('ArrowDown')
+      await expect(option('landscape.safetensors')).toHaveAttribute(
+        'data-highlighted'
+      )
+      await modelCombo.searchInput.press('ArrowRight')
+      await expect(modelCombo.menu).toBeVisible()
+      await expect(modelCombo.folderBack).toHaveAccessibleName(
+        'Back: studio / models'
+      )
+      await expect
+        .poll(() => widget.getValue())
+        .toBe('v1-5-pruned-emaonly-fp16.safetensors')
+    })
+
+    await test.step('ArrowLeft climbs back, highlighting each folder it left', async () => {
+      await modelCombo.searchInput.press('ArrowLeft')
+      await expect(modelCombo.folderBack).toHaveAccessibleName('Back: studio')
+      await expect(option('Folder: models')).toHaveAttribute('data-highlighted')
+      await modelCombo.searchInput.press('ArrowLeft')
+      await expect(modelCombo.folderBack).toBeHidden()
+      await expect(option('Folder: studio')).toHaveAttribute('data-highlighted')
+    })
+  })
+
   test('keyboard folder navigation and an empty search never commit a model', async ({
     comfyPage,
     modelCombo
