@@ -811,8 +811,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const reconnectWaiters = new Set<(back: boolean) => void>()
   const restartSendControllers = new Set<AbortController>()
   let receivedStatusSnapshot = false
-  // A send is held for a restart only once the socket has been live: a
-  // socket that never connected is not restarting.
   let socketWasLive = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
@@ -3154,7 +3152,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
   function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
-    return !isCloud && socketWasLive && connection === 'dropped'
+    const holdForRestart =
+      !isCloud &&
+      connection === 'dropped' &&
+      (socketWasLive || params.threadAtSend !== 'new')
+    return holdForRestart
       ? postLocalTurnAfterReconnect(params)
       : dispatchPreparedTurn(params)
   }
