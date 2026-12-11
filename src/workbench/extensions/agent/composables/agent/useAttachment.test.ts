@@ -1308,9 +1308,11 @@ describe('useAttachment', () => {
 
     await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
 
-    const tags = vi.mocked(reportError).mock.calls[0][1].tags
-    expect(tags.upload_error_detail).toMatch(/^bad !+$/)
-    expect(String(tags.upload_error_detail).length).toBeLessThanOrEqual(120)
+    const detail = String(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    )
+    expect(detail).toMatch(/^bad !+$/)
+    expect(detail.length).toBeLessThanOrEqual(120)
   })
 
   it.for([
