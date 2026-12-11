@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
@@ -158,24 +159,86 @@ const seed: WorkflowJSON = {
   version: 0.4
 }
 
-const ADD_PAD_IMAGE: RecordedGraphOperation = {
-  op: 'add_node',
-  node_id: NODE_ID,
-  class_type: NODE_TYPE,
-  pos: [0, 0],
-  node: {
-    id: NODE_ID,
-    type: NODE_TYPE,
+function addPadImage(
+  size: [number, number],
+  widgetsValues: unknown[]
+): RecordedGraphOperation {
+  return {
+    op: 'add_node',
+    node_id: NODE_ID,
+    class_type: NODE_TYPE,
     pos: [0, 0],
-    size: [300, 200],
-    mode: 0,
-    flags: {},
-    order: 0,
-    inputs: [],
-    outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
-    properties: {},
-    widgets_values: [PAD_BY, 1.5, 'color', '#000000', 0]
+    node: {
+      id: NODE_ID,
+      type: NODE_TYPE,
+      pos: [0, 0],
+      size,
+      mode: 0,
+      flags: {},
+      order: 0,
+      inputs: [],
+      outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
+      properties: {},
+      widgets_values: widgetsValues
+    }
   }
+}
+
+async function bootWithAgentHost(page: Page) {
+  await page.route('**/api/object_info', (route) =>
+    route.fulfill(jsonRoute({ [NODE_TYPE]: nodeDef }))
+  )
+
+  const host = new HostDoc(WORKFLOW_ID, seed, catalog)
+  const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
+  await hostSocket.install()
+
+  const threadList = emptyAgentThreadList()
+  await page.route('**/api/agent/threads?*', (route) =>
+    route.fulfill(jsonRoute(threadList))
+  )
+  const runModePreference: AgentRunModePreference = {
+    mode: 'ask_approval',
+    credit_limit: null
+  }
+  await page.route('**/api/agent/run-mode', (route) =>
+    route.fulfill(jsonRoute(runModePreference))
+  )
+  await page.route('**/api/agent/threads/*/messages', (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill(jsonRoute([]))
+    return route.fulfill({
+      status: 202,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        thread_id: THREAD_ID,
+        message_id: MESSAGE_ID,
+        workflow_id: WORKFLOW_ID
+      })
+    })
+  })
+
+  await bootAgentApp(page, true, {
+    objectInfo: 'server',
+    settings: {
+      'Comfy.VueNodes.Enabled': true,
+      'Comfy.Graph.CanvasInfo': false
+    }
+  })
+
+  await mockWorkflowPersistence(page, WORKFLOW_ID)
+
+  const vueNodes = new VueNodeHelpers(page)
+  const agentPanel = new AgentPanel(page)
+  const panel = agentPanel.root
+
+  await test.step('send a turn so the session binds the workflow', async () => {
+    await agentPanel.open()
+    await agentPanel.composer.fill('pad this image with an orange border')
+    await panel.getByRole('button', { name: enMessages.agent.send }).click()
+    await hostSocket.waitForSubscribe()
+  })
+
+  return { host, hostSocket, vueNodes }
 }
 
 test.describe(
@@ -184,65 +247,12 @@ test.describe(
   () => {
     test('shows the fill color the Agent set', async ({ page }) => {
       test.setTimeout(60_000)
-
-      await page.route('**/api/object_info', (route) =>
-        route.fulfill(jsonRoute({ [NODE_TYPE]: nodeDef }))
-      )
-
-      const host = new HostDoc(WORKFLOW_ID, seed, catalog)
-      const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
-      await hostSocket.install()
-
-      const threadList = emptyAgentThreadList()
-      await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(threadList))
-      )
-      const runModePreference: AgentRunModePreference = {
-        mode: 'ask_approval',
-        credit_limit: null
-      }
-      await page.route('**/api/agent/run-mode', (route) =>
-        route.fulfill(jsonRoute(runModePreference))
-      )
-      await page.route('**/api/agent/threads/*/messages', (route) => {
-        if (route.request().method() !== 'POST')
-          return route.fulfill(jsonRoute([]))
-        return route.fulfill({
-          status: 202,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            thread_id: THREAD_ID,
-            message_id: MESSAGE_ID,
-            workflow_id: WORKFLOW_ID
-          })
-        })
-      })
-
-      await bootAgentApp(page, true, {
-        objectInfo: 'server',
-        settings: {
-          'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
-        }
-      })
-
-      await mockWorkflowPersistence(page, WORKFLOW_ID)
-
-      const vueNodes = new VueNodeHelpers(page)
-      const agentPanel = new AgentPanel(page)
-      const panel = agentPanel.root
-
-      await test.step('send a turn so the session binds the workflow', async () => {
-        await agentPanel.open()
-        await agentPanel.composer.fill('pad this image with an orange border')
-        await panel.getByRole('button', { name: enMessages.agent.send }).click()
-        await hostSocket.waitForSubscribe()
-      })
+      const { host, hostSocket, vueNodes } = await bootWithAgentHost(page)
 
       await test.step('the Agent adds Pad Image and sets the fill color', async () => {
         hostSocket.send(
           host.apply([
-            ADD_PAD_IMAGE,
+            addPadImage([300, 200], [PAD_BY, 1.5, 'color', '#000000', 0]),
             {
               op: 'set_widget',
               node_id: NODE_ID,
@@ -267,6 +277,27 @@ test.describe(
       await expect(
         node.getByRole('button', { name: 'color', exact: true })
       ).toContainText(FILL)
+    })
+
+    test('keeps the height the Agent gave a node created on a non-default padding style', async ({
+      page
+    }) => {
+      test.setTimeout(60_000)
+      const { host, hostSocket, vueNodes } = await bootWithAgentHost(page)
+
+      await test.step('the Agent adds a tall Pad Image set to mirror image', async () => {
+        hostSocket.send(
+          host.apply([addPadImage([300, 600], [PAD_BY, 1.5, 'mirror image'])])
+        )
+      })
+
+      const node = vueNodes.getNodeLocator(String(NODE_ID))
+      await expect(
+        node.getByRole('combobox', { name: 'padding_style' })
+      ).toContainText('mirror image')
+      await expect
+        .poll(async () => (await node.boundingBox())?.height ?? 0)
+        .toBeGreaterThan(500)
     })
   }
 )

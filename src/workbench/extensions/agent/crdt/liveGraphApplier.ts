@@ -1777,11 +1777,13 @@ export class LiveGraphApplier {
       deferred,
       selectors
     )
-    if (mounted)
-      this.applyWidgets(node, mounted, mode, {
-        documentWidgets: docNode.widgets,
-        reportMissing: false
-      })
+    if (!mounted) return
+    const [width, height] = node.size
+    this.applyWidgets(node, mounted, mode, {
+      documentWidgets: docNode.widgets,
+      reportMissing: false
+    })
+    if (selectors.size > 0) node.setSize([width, height])
   }
 
   private applyFields(

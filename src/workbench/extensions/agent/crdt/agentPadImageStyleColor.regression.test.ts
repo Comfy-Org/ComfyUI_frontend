@@ -240,7 +240,8 @@ function addPadImage(nodeId: NodeId, widgetsValues: unknown[]): Op {
 function addNode(
   classType: string,
   nodeId: NodeId,
-  widgetsValues: unknown[]
+  widgetsValues: unknown[],
+  size: [number, number] = [300, 200]
 ): Op {
   return {
     ...envelope('add'),
@@ -252,7 +253,7 @@ function addNode(
       id: nodeId,
       type: classType,
       pos: [10, 10],
-      size: [300, 200],
+      size,
       inputs: [],
       outputs: [],
       widgets_values: widgetsValues
@@ -405,6 +406,19 @@ describe('an Agent turn that sets Pad Image fill color (FRONT-5195)', () => {
     s.hostApplies([setWidget(id, 'padding_style.color', FILL)])
 
     expect(widgetOf(added, 'padding_style.color').value).toBe(FILL)
+  })
+})
+
+describe('add_node with a non-default DynamicCombo option (PR #25351 review)', () => {
+  it('keeps the document height taller than the content', () => {
+    const s = setup(MIRROR)
+    const id = toNodeId(80)
+
+    s.hostApplies([addNode(CLASS, id, [PAD_BY, 1.5, MIRROR], [300, 600])])
+
+    const added = s.graph.getNodeById(id)!
+    expect(widgetOf(added, 'padding_style').value).toBe(MIRROR)
+    expect(added.size[1]).toBe(600)
   })
 })
 
