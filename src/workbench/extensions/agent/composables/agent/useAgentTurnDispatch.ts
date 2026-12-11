@@ -157,19 +157,14 @@ export function useAgentTurnDispatch({
   )
   onScopeDispose(
     onGraphIntent((event) => {
-      if (
-        event.type === 'clear'
-          ? event.nodeIds.length === 0
-          : event.type !== 'remove_node'
-      )
-        return
       const active = workflowStore.activeWorkflow
       const root = useApp().rootGraphOrUndefined
       if (!active || !root) return
-      const onScreenRoot =
-        event.type === 'clear'
-          ? event.graphId === root.id
-          : toRaw(event.graph) === toRaw(root)
+      let onScreenRoot = false
+      if (event.type === 'clear')
+        onScreenRoot = event.nodeIds.length > 0 && event.graphId === root.id
+      else if (event.type === 'remove_node')
+        onScreenRoot = toRaw(event.graph) === toRaw(root)
       if (!onScreenRoot) return
       lastRemovalByTabIds.set(
         active.instanceId,
