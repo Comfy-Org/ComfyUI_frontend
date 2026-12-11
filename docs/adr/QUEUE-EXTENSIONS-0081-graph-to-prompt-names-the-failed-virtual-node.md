@@ -49,7 +49,7 @@ workflow is still on screen:
 
 The node error ring, the errors overlay and the errors panel then work on
 both renderers, as they do for backend validation errors. Callers that pass no
-options keep the old behaviour.
+options keep the old behavior.
 
 The failure is reported once. When the errors overlay shows it, queue
 submission resolves `false` instead of rejecting, as it does for backend
