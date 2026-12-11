@@ -654,10 +654,35 @@ describe('useFeatureFlags', () => {
       { served: true, enabled: true },
       { served: false, enabled: false }
     ])('reads the Core socket flag $served', ({ served, enabled }) => {
-      vi.mocked(api.getServerFeature).mockReturnValue(served)
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (path, defaultValue) => (path === 'assets' ? served : defaultValue)
+      )
 
       expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+      expect(api.getServerFeature).toHaveBeenCalledWith('assets', false)
     })
+
+    it.for([
+      { override: true, served: false, enabled: true },
+      { override: false, served: true, enabled: false },
+      { override: 'true', served: true, enabled: false }
+    ])(
+      'uses the strict Core development override $override over $served',
+      ({ override, served, enabled }) => {
+        vi.stubEnv('DEV', true)
+        const previous = localStorage.getItem('ff:assets')
+        onTestFinished(() => {
+          if (previous === null) localStorage.removeItem('ff:assets')
+          else localStorage.setItem('ff:assets', previous)
+        })
+        localStorage.setItem('ff:assets', JSON.stringify(override))
+        vi.mocked(api.getServerFeature).mockImplementation(
+          (path, defaultValue) => (path === 'assets' ? served : defaultValue)
+        )
+
+        expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+      }
+    )
 
     it.for([
       { served: undefined, enabled: true },
