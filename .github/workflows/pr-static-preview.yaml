@@ -24,128 +24,52 @@ jobs:
     permissions:
       contents: read
     outputs:
-      allowed: ${{ steps.decide.outputs.allowed }}
+      allowed: ${{ steps.author.outputs.allowed == 'true' && steps.pusher.outputs.allowed == 'true' }}
     steps:
-      - name: Mint org membership token
-        id: app-token
-        if: vars.PREVIEW_GATE_APP_ID != ''
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      - name: Check out the preview gate from the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/actions/preview-gate
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check the PR author
+        id: author
+        uses: ./.github/actions/preview-gate
+        with:
+          sender-login: ${{ github.event.pull_request.user.login }}
+          sender-type: ${{ github.event.pull_request.user.type }}
+          head-repo: ${{ github.event.pull_request.head.repo.full_name }}
           app-id: ${{ vars.PREVIEW_GATE_APP_ID }}
-          private-key: ${{ secrets.PREVIEW_GATE_APP_PRIVATE_KEY }}
-          owner: Comfy-Org
-          permission-members: read
+          app-private-key: ${{ secrets.PREVIEW_GATE_APP_PRIVATE_KEY }}
+          bot-allowlist: ${{ vars.PREVIEW_GATE_BOT_ALLOWLIST }}
 
-      - name: Check PR author and pusher
-        id: decide
+      - name: Check the pusher
+        id: pusher
+        uses: ./.github/actions/preview-gate
+        with:
+          sender-login: ${{ github.event.sender.login }}
+          sender-type: ${{ github.event.sender.type }}
+          head-repo: ${{ github.event.pull_request.head.repo.full_name }}
+          app-id: ${{ vars.PREVIEW_GATE_APP_ID }}
+          app-private-key: ${{ secrets.PREVIEW_GATE_APP_PRIVATE_KEY }}
+          bot-allowlist: ${{ vars.PREVIEW_GATE_BOT_ALLOWLIST }}
+
+      - name: Summarize the gate decision
+        if: ${{ !cancelled() }}
         env:
-          ORG: Comfy-Org
-          REPOSITORY: ${{ github.repository }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
-          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
-          SENDER_LOGIN: ${{ github.event.sender.login }}
-          SENDER_TYPE: ${{ github.event.sender.type }}
-          BOT_ALLOWLIST: ''
-          GATE_MODE: ${{ vars.PREVIEW_GATE_APP_ID != '' && 'org-member' || 'repo-writer' }}
-          MEMBERSHIP_TOKEN: ${{ steps.app-token.outputs.token }}
-          REPO_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR_REASON: ${{ steps.author.outputs.reason }}
+          PUSHER: ${{ github.event.sender.login }}
+          PUSHER_REASON: ${{ steps.pusher.outputs.reason }}
         run: |
-          set -euo pipefail
-
-          API_URL="${GITHUB_API_URL:-https://api.github.com}"
-          body="$(mktemp)"
-          trap 'rm -f "${body}"' EXIT
-
-          deny() {
-            printf 'allowed=false\n' >> "${GITHUB_OUTPUT}"
-            echo "Static preview skipped: $1" | tee -a "${GITHUB_STEP_SUMMARY}"
-            exit 0
-          }
-
-          lookup_failed() {
-            echo "::error::Static preview gate failed closed: $1"
-            exit 1
-          }
-
-          github_get() {
-            curl --silent --show-error --max-time 20 \
-              --output "${body}" --write-out '%{http_code}' \
-              --config <(printf 'header = "Authorization: Bearer %s"\n' "$1") \
-              --header 'Accept: application/vnd.github+json' \
-              --header 'X-GitHub-Api-Version: 2022-11-28' \
-              "${API_URL}/$2" || true
-          }
-
-          is_allowlisted_bot() {
-            local candidate
-            for candidate in ${BOT_ALLOWLIST//,/ }; do
-              [ "${candidate}" = "$1" ] && return 0
-            done
-            return 1
-          }
-
-          is_org_member() {
-            local status
-            status="$(github_get "${MEMBERSHIP_TOKEN}" "orgs/${ORG}/members/$1")"
-            case "${status}" in
-              204) return 0 ;;
-              404) return 1 ;;
-              *) lookup_failed "org membership lookup for $1 returned HTTP ${status:-none}" ;;
-            esac
-          }
-
-          is_repo_writer() {
-            local status permission
-            status="$(github_get "${REPO_TOKEN}" "repos/${REPOSITORY}/collaborators/$1/permission")"
-            case "${status}" in
-              200) ;;
-              404) return 1 ;;
-              *) lookup_failed "collaborator permission lookup for $1 returned HTTP ${status:-none}" ;;
-            esac
-            permission="$(jq -r '.permission // empty' "${body}")" ||
-              lookup_failed "collaborator permission response for $1 is not JSON"
-            case "${permission}" in
-              admin | write) return 0 ;;
-              *) return 1 ;;
-            esac
-          }
-
-          check_identity() {
-            local role="$1" login="$2" type="$3"
-            [ -n "${login}" ] || deny "the ${role} is unknown"
-            if [ "${type}" = 'Bot' ] || [[ "${login}" == *'[bot]' ]]; then
-              is_allowlisted_bot "${login}" ||
-                deny "the ${role} ${login} is a bot outside the preview allowlist"
-              return 0
-            fi
-            [[ "${login}" =~ ^[A-Za-z0-9-]+$ ]] ||
-              deny "the ${role} login has unexpected characters"
-            case "${GATE_MODE}" in
-              org-member)
-                [ -n "${MEMBERSHIP_TOKEN}" ] ||
-                  lookup_failed 'the GitHub App token is missing'
-                is_org_member "${login}" ||
-                  deny "the ${role} ${login} is not a member of ${ORG}"
-                ;;
-              repo-writer)
-                is_repo_writer "${login}" ||
-                  deny "the ${role} ${login} lacks write access to ${REPOSITORY}"
-                ;;
-              *) lookup_failed "unknown gate mode '${GATE_MODE}'" ;;
-            esac
-          }
-
-          [ -n "${HEAD_REPO}" ] || deny 'the head repository is unknown'
-          [ "${HEAD_REPO}" = "${REPOSITORY}" ] ||
-            deny "the head repository ${HEAD_REPO} is not ${REPOSITORY}"
-
-          check_identity author "${AUTHOR_LOGIN}" "${AUTHOR_TYPE}"
-          check_identity pusher "${SENDER_LOGIN}" "${SENDER_TYPE}"
-
-          printf 'allowed=true\n' >> "${GITHUB_OUTPUT}"
-          echo "Static preview allowed for ${AUTHOR_LOGIN} (pushed by ${SENDER_LOGIN}, ${GATE_MODE})" |
-            tee -a "${GITHUB_STEP_SUMMARY}"
+          {
+            echo "### Static preview gate"
+            echo
+            echo "- author \`${AUTHOR}\`: ${AUTHOR_REASON:-not checked}"
+            echo "- pusher \`${PUSHER}\`: ${PUSHER_REASON:-not checked}"
+          } >> "${GITHUB_STEP_SUMMARY}"
 
   dispatch:
     name: Dispatch static preview build
