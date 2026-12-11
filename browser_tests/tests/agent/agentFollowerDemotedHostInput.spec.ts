@@ -1,6 +1,4 @@
 import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -13,72 +11,24 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
+  declaredHostSeed,
+  demotedHostCatalog,
+  demotedHostDocSeed,
+  demotedHostDocText,
+  demotedHostEditedText,
+  demotedHostMessageId,
+  demotedHostThreadId,
+  demotedHostWorkflowId
+} from '@e2e/fixtures/data/agent/agentFollowerDemotedHostInput'
+import {
   AGENT_SUBGRAPH_HOST_ID,
-  AGENT_SUBGRAPH_INITIAL_TEXT,
   agentSubgraphNodeDefs
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
-
-const WORKFLOW_ID = 'c2827000-0000-4000-8000-000000000001'
-const MESSAGE_ID = 'c2827000-0000-4000-8000-000000000002'
-const THREAD_ID = 'c2827000-0000-4000-8000-000000000003'
-const EDITED_TEXT = 'a photo of a lighthouse'
-
-const catalog: WidgetCatalog = {
-  types: {
-    AgentClipSource: { widget_order: [] },
-    CLIPTextEncode: { widget_order: ['text'] },
-    KSampler: {
-      widget_order: [
-        'seed',
-        'control_after_generate',
-        'steps',
-        'cfg',
-        'sampler_name',
-        'scheduler',
-        'denoise'
-      ]
-    }
-  }
-}
-
-/**
- * The saved workflow as the cloud doc host mints it: the subgraph host is
- * uncatalogued, so the host declares its promoted values by name (schema A24),
- * keyed `text` and `seed`.
- */
-function declaredHostSeed(): WorkflowJSON {
-  const seed = structuredClone(subgraphWorkflow) as WorkflowJSON
-  for (const node of seed.nodes) {
-    if (String(node.id) === String(AGENT_SUBGRAPH_HOST_ID))
-      Object.assign(node, { widgets_values_form: { order: ['text', 'seed'] } })
-  }
-  return seed
-}
-
-/** The person removes the `seed` input from the subgraph after the save. */
-function demoteSeed(page: Page): Promise<void> {
-  return page.evaluate((hostId) => {
-    const host = window.app!.graph.nodes.find(
-      ({ id }) => String(id) === String(hostId)
-    )
-    if (!host?.isSubgraphNode()) throw new Error('no subgraph host')
-    const seed = host.subgraph.inputs.find(({ name }) => name === 'seed')
-    if (!seed) throw new Error('subgraph has no seed input')
-    host.subgraph.removeInput(seed)
-  }, AGENT_SUBGRAPH_HOST_ID)
-}
-
-function hostWidgets(page: Page): Promise<[string, unknown][]> {
-  return page.evaluate(
-    (hostId) =>
-      (
-        window.app!.graph.nodes.find(({ id }) => String(id) === String(hostId))
-          ?.widgets ?? []
-      ).map((widget): [string, unknown] => [widget.name, widget.value]),
-    AGENT_SUBGRAPH_HOST_ID
-  )
-}
+import {
+  removeSubgraphInput,
+  subgraphHostWidgets
+} from '@e2e/fixtures/utils/subgraphHostInputs'
 
 test.describe(
   'PM-2827: Agent follower on a subgraph host whose seed input was removed',
@@ -90,29 +40,45 @@ test.describe(
     }
   },
   () => {
-    test('a stale seed value is dropped quietly and the next turn still sends the canvas', async ({
-      page,
-      agentFlagEnabled
-    }) => {
-      test.setTimeout(90_000)
-      const host = new HostDoc(WORKFLOW_ID, declaredHostSeed(), catalog)
-      const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
-      await hostSocket.install()
+    let host: HostDoc
+    let hostSocket: AgentFollowerHostSocket
 
+    test.beforeEach(async ({ page, agentFlagEnabled }) => {
+      host = new HostDoc(
+        demotedHostWorkflowId,
+        declaredHostSeed(),
+        demotedHostCatalog
+      )
+      hostSocket = new AgentFollowerHostSocket(
+        page,
+        demotedHostWorkflowId,
+        host
+      )
+      await hostSocket.install()
       await bootAgentApp(page, agentFlagEnabled, {
         objectInfo: agentSubgraphNodeDefs,
         beforeNavigate: async (page) => {
           await mockAgentTurnApi(page, {
-            message_id: MESSAGE_ID,
-            thread_id: THREAD_ID,
-            workflow_id: WORKFLOW_ID
+            message_id: demotedHostMessageId,
+            thread_id: demotedHostThreadId,
+            workflow_id: demotedHostWorkflowId
           })
-          await mockWorkflowPersistence(page, WORKFLOW_ID)
+          await mockWorkflowPersistence(page, demotedHostWorkflowId)
         }
       })
       await loadSeedIntoActiveTab(page, subgraphWorkflow)
-      await demoteSeed(page)
-      expect((await hostWidgets(page)).map(([name]) => name)).toEqual(['text'])
+    })
+
+    test('a stale seed value is dropped quietly and the next turn still sends the canvas', async ({
+      page
+    }) => {
+      test.setTimeout(90_000)
+      await removeSubgraphInput(page, AGENT_SUBGRAPH_HOST_ID, 'seed')
+      expect(
+        (await subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID)).map(
+          ([name]) => name
+        )
+      ).toEqual(['text'])
 
       const missingWidgetReports: string[] = []
       page.on('console', (message) => {
@@ -138,18 +104,25 @@ test.describe(
         ).toBeVisible()
         hostSocket.send({
           type: 'agent_message_done',
-          data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+          data: {
+            message_id: demotedHostMessageId,
+            thread_id: demotedHostThreadId
+          }
         })
         await hostSocket.waitForSubscribe()
       })
 
       await test.step('a later write to the remaining promoted widget lands', async () => {
         hostSocket.send(
-          host.setDocumentWidget(AGENT_SUBGRAPH_HOST_ID, 'text', EDITED_TEXT)
+          host.setDocumentWidget(
+            AGENT_SUBGRAPH_HOST_ID,
+            'text',
+            demotedHostEditedText
+          )
         )
         await expect
-          .poll(() => hostWidgets(page))
-          .toEqual([['text', EDITED_TEXT]])
+          .poll(() => subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID))
+          .toEqual([['text', demotedHostEditedText]])
       })
 
       await test.step('the removed seed is not reported as a missing widget', () => {
@@ -164,35 +137,19 @@ test.describe(
       })
     })
 
-    test('positive control: the initial text still applies and stays intact', async ({
-      page,
-      agentFlagEnabled
+    test('positive control: the document values land on an intact host', async ({
+      page
     }) => {
       test.setTimeout(60_000)
-      const host = new HostDoc(WORKFLOW_ID, declaredHostSeed(), catalog)
-      const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
-      await hostSocket.install()
-      await bootAgentApp(page, agentFlagEnabled, {
-        objectInfo: agentSubgraphNodeDefs,
-        beforeNavigate: async (page) => {
-          await mockAgentTurnApi(page, {
-            message_id: MESSAGE_ID,
-            thread_id: THREAD_ID,
-            workflow_id: WORKFLOW_ID
-          })
-          await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
-      })
-      await loadSeedIntoActiveTab(page, subgraphWorkflow)
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
       await agentPanel.sendMessage('Have a look at this workflow')
       await hostSocket.waitForSubscribe()
       await expect
-        .poll(() => hostWidgets(page))
+        .poll(() => subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID))
         .toEqual([
-          ['text', AGENT_SUBGRAPH_INITIAL_TEXT],
-          ['seed', 0]
+          ['text', demotedHostDocText],
+          ['seed', demotedHostDocSeed]
         ])
     })
   }
