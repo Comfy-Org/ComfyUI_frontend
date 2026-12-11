@@ -52,7 +52,7 @@ describe('useProjectsStore load', () => {
     const store = useProjectsStore()
     expect(store.available).toBe(false)
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('loaded')
 
     expect(store.available).toBe(true)
   })
@@ -64,7 +64,7 @@ describe('useProjectsStore load', () => {
       new WorkspaceApiError('refused', 403, 'projects_not_available')
     )
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('not_available')
 
     expect(store.available).toBe(false)
     expect(store.projects).toEqual([])
@@ -77,7 +77,7 @@ describe('useProjectsStore load', () => {
     await store.load()
     vi.mocked(projectsApi.list).mockRejectedValueOnce(new Error('offline'))
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('failed')
 
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
@@ -98,9 +98,9 @@ describe('useProjectsStore across requests and workspaces', () => {
     const store = useProjectsStore()
     const older = store.load()
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('loaded')
     finishOlder(listProjectsAtLimit)
-    await older
+    await expect(older).resolves.toBe('failed')
 
     expect(store.quota).toEqual(listProjectsByRole.owner.quota)
   })
@@ -156,7 +156,7 @@ describe('useProjectsStore across requests and workspaces', () => {
     await store.load()
     vi.mocked(projectsApi.list).mockClear()
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('not_available')
     expect(projectsApi.list).not.toHaveBeenCalled()
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })

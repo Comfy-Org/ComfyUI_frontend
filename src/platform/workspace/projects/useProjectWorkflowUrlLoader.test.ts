@@ -30,6 +30,7 @@ import {
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectWorkflowUrlLoader } from '@/platform/workspace/projects/useProjectWorkflowUrlLoader'
+import { api } from '@/scripts/api'
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -257,6 +258,49 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(router.currentRoute.value.query).toEqual({
       workflowId: STUDIO_WORKFLOW_ID
     })
+  })
+
+  it('handles the link with an error toast when loading projects fails transiently', async () => {
+    const fetchApiSpy = vi.spyOn(api, 'fetchApi')
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('service unavailable', 503, 'service_unavailable')
+    )
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.PROJECT,
+      { project: 'proj-studio' },
+      ['project']
+    )
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+      { workflowId: STUDIO_WORKFLOW_ID },
+      ['workflowId']
+    )
+
+    const handled =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(handled).toBe(true)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(fetchApiSpy).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'error',
+        title: t('projects.errors.unknown')
+      })
+    ])
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project')
+    ).toBeUndefined()
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBeUndefined()
   })
 
   it('shows the linked-workflow-not-opened toast when the workflow is not in the project list', async () => {

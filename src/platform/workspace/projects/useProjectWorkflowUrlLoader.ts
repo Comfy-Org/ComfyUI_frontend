@@ -145,15 +145,31 @@ export function useProjectWorkflowUrlLoader() {
     }
   }
 
+  const isProjectsAvailable = () => projectsStore.available
+
+  async function ensureProjectsAvailable(): Promise<
+    'ready' | 'not_available' | 'failed'
+  > {
+    if (isProjectsAvailable()) return 'ready'
+    const result = await projectsStore.load()
+    if (result === 'not_available') return 'not_available'
+    return isProjectsAvailable() ? 'ready' : 'failed'
+  }
+
   async function loadProjectWorkflowFromUrl(): Promise<boolean> {
     if (!isCloud) return false
     const link = readLinkParams()
     if (!link) return false
 
-    if (!projectsStore.available) await projectsStore.load()
-    if (!projectsStore.available) {
+    const availability = await ensureProjectsAvailable()
+    if (availability === 'not_available') {
       await stripParams(['project'], [PROJECT_NAMESPACE])
       return false
+    }
+    if (availability === 'failed') {
+      await clearLinkParams()
+      toast.error(t('projects.errors.unknown'))
+      return true
     }
 
     const destination = link.projectId
