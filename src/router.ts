@@ -1,6 +1,6 @@
 import { until } from '@vueuse/core'
 import { delay, omit } from 'es-toolkit'
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   createRouter,
   createWebHashHistory,
@@ -25,7 +25,11 @@ import {
   settleWorkspaceSsoReturn,
   WORKSPACE_SSO_RETURN_PARAM
 } from '@/platform/auth/session/workspaceSignInHandoff'
-import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import {
+  readsSignedInWebSession,
+  useCloudWebSessionStore
+} from '@/platform/auth/session/cloudWebSessionStore'
+import { hasPendingInteractiveSignIn } from '@/platform/auth/session/interactiveSignInMarker'
 import {
   hasRecentSsoReentry,
   markSsoReentry,
@@ -357,20 +361,29 @@ function installCloudAuthGuards(router: Router): void {
         return
 
       try {
-        if (useFeatureFlags().flags.ssoEnabled) webSession.start()
+        const ssoCookieReady = ref(false)
+        if (useFeatureFlags().flags.ssoEnabled) {
+          void readsSignedInWebSession({ requireSso: true }).then(
+            (signedIn) => {
+              ssoCookieReady.value = signedIn && !hasPendingInteractiveSignIn()
+            },
+            () => undefined
+          )
+        }
         await until(
-          () => authStore.isInitialized || authStore.signedInWithSso
+          () =>
+            authStore.isInitialized ||
+            authStore.signedInWithSso ||
+            ssoCookieReady.value
         ).toBe(true, {
           timeout: 16_000,
           throwOnTimeout: to.name !== 'cloud-oauth-consent'
         })
       } catch (error) {
         console.error('Auth initialization failed:', error)
-        const destination =
-          getSafePreviousFullPath(to.query) ??
-          (WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
-            ? undefined
-            : to.fullPath)
+        const destination = WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+          ? getSafePreviousFullPath(to.query)
+          : to.fullPath
         return {
           name: 'cloud-auth-timeout',
           query: destination

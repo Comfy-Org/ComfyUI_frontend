@@ -3508,6 +3508,33 @@ describe('booting the cloud identity from the session', () => {
       expect(router.currentRoute.value.fullPath).toBe(destination)
     })
 
+    it.for([
+      { session: 'revoked' as const },
+      { session: { userId: 'user-b', provider: 'saml.workos' } }
+    ])(
+      'retries pending sign-in after Firebase restores on a reload with session=$session',
+      async ({ session }, { router }) => {
+        const { server } = await install(session, { sso_enabled: true })
+        vi.stubGlobal('opener', null)
+        globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+        captureSignInHandoff()
+        markInteractiveSignIn('user-a')
+
+        const destination = '/user-select?source=workspace#account'
+        const navigation = router.push({
+          path: '/cloud/workspace-account',
+          query: { previousFullPath: encodeURIComponent(destination) }
+        })
+        await vi.advanceTimersByTimeAsync(1_000)
+        identity.resolve(USER_A)
+        await vi.advanceTimersByTimeAsync(5_000)
+        await navigation
+
+        expect(methodsOfServer(server)).toContain('POST')
+        expect(router.currentRoute.value.fullPath).toBe(destination)
+      }
+    )
+
     it('lets a public route through while the session read never answers', async ({
       router
     }) => {

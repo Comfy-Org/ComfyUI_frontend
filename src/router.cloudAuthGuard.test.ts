@@ -151,6 +151,10 @@ describe('cloud sign-in guard', () => {
     {
       path: `/cloud/login?previousFullPath=${encodeURIComponent(workspaceDestination)}`,
       previousFullPath: workspaceDestination
+    },
+    {
+      path: `/cloud/user-check?previousFullPath=${encodeURIComponent(workspaceDestination)}`,
+      previousFullPath: userCheckDestination
     }
   ])(
     'keeps the downstream destination when Cloud auth times out on $path',
