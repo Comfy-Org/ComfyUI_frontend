@@ -54,7 +54,10 @@
     <template v-else-if="sharedWorkflow">
       <main
         :class="
-          cn('flex flex-col gap-8 px-8 pt-4 pb-6', hasAssets && 'md:flex-row')
+          cn(
+            'flex min-h-0 flex-col gap-8 overflow-y-auto px-8 pt-4 pb-6',
+            hasAssets && 'md:flex-row'
+          )
         "
       >
         <div class="flex min-w-0 flex-1 flex-col gap-12 py-4">
@@ -123,7 +126,7 @@
       </main>
 
       <footer
-        class="flex flex-wrap items-center justify-end gap-2.5 border-t px-8 py-4"
+        class="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t px-8 py-4"
       >
         <Button
           data-testid="open-shared-workflow-cancel"

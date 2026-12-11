@@ -99,6 +99,7 @@ const assetsWorkflowResponse: SharedWorkflowResponse = {
 
 const viewports = {
   mobile: { width: 393, height: 851 },
+  'short mobile': { width: 375, height: 667 },
   desktop: { width: 1280, height: 800 }
 } as const
 
@@ -148,7 +149,7 @@ for (const [label, viewport] of Object.entries(viewports)) {
           dialogBox.x + dialogBox.width + 1
         )
 
-        if (label === 'mobile') {
+        if (label !== 'desktop') {
           expect(assetsBox.y).toBeGreaterThanOrEqual(
             headingBox.y + headingBox.height
           )
@@ -175,6 +176,9 @@ for (const [label, viewport] of Object.entries(viewports)) {
           expect(buttonBox.x).toBeGreaterThanOrEqual(dialogBox.x - 1)
           expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(
             dialogBox.x + dialogBox.width + 1
+          )
+          expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(
+            dialogBox.y + dialogBox.height + 1
           )
         }
       })
