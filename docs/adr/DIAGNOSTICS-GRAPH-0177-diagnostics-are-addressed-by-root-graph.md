@@ -59,10 +59,12 @@ state by `RootGraphId` and resolve owner-local membership with
 
 6. The error overlay records which root graph it was opened for. Views show
    it only for the root they render and dismiss it when the viewed root
-   changes. Results for a background graph are recorded but never open the
-   overlay or the execution-error dialog, so they cannot take the one
-   overlay slot from the graph on screen. Opening is the only store decision
-   that compares against the viewed root.
+   changes. Run errors from a background job and background resource
+   verification are recorded but open neither the overlay nor the
+   execution-error dialog, so they cannot take the one overlay slot from
+   the graph on screen. A submission response still opens the overlay for
+   the graph that queued it, so the overlay shows when the user returns to
+   that tab.
 
 ## Consequences
 
