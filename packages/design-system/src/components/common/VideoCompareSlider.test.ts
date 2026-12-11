@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import VideoCompareSlider from './VideoCompareSlider.vue'
@@ -14,28 +14,10 @@ function renderSlider(startPosition?: number) {
   })
 }
 
-function stubTrackWidth(trackWidth: number) {
-  const track = screen.getByRole('group')
-  track.getBoundingClientRect = () =>
-    ({ left: 0, width: trackWidth }) as DOMRect
-  return track
-}
-
-function dispatchPointer(type: string, clientX: number) {
-  screen
-    .getByRole('group')
-    .dispatchEvent(new MouseEvent(type, { clientX, bubbles: true, buttons: 1 }))
-}
-
-function dragPointer(clientX: number, trackWidth: number) {
-  stubTrackWidth(trackWidth)
-  dispatchPointer('pointerdown', clientX)
-}
-
 describe('VideoCompareSlider', () => {
-  it('exposes the handle position via an accessible slider', () => {
+  it('exposes the handle position via an accessible slider', async () => {
     renderSlider(30)
-    const slider = screen.getByRole('slider')
+    const slider = await screen.findByRole('slider', { name: 'Compare' })
     expect(slider).toHaveAttribute('aria-valuenow', '30')
     expect(slider).toHaveAttribute('aria-valuemin', '0')
     expect(slider).toHaveAttribute('aria-valuemax', '100')
@@ -43,7 +25,7 @@ describe('VideoCompareSlider', () => {
 
   it('moves the handle with the keyboard', async () => {
     renderSlider(50)
-    const slider = screen.getByRole('slider')
+    const slider = await screen.findByRole('slider')
     slider.focus()
 
     await userEvent.keyboard('{ArrowRight}')
@@ -55,7 +37,7 @@ describe('VideoCompareSlider', () => {
 
   it('clamps keyboard movement to the [0, 100] range', async () => {
     renderSlider(50)
-    const slider = screen.getByRole('slider')
+    const slider = await screen.findByRole('slider')
     slider.focus()
 
     await userEvent.keyboard('{Home}')
@@ -71,20 +53,30 @@ describe('VideoCompareSlider', () => {
 
   it('tracks the pointer as a percentage of the track width while dragging', async () => {
     renderSlider(50)
+    const slider = await screen.findByRole('slider')
+    const track = screen.getByTestId('video-compare-divider')
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 20, width: 200, height: 100 })
+    )
 
-    await waitFor(() => {
-      dragPointer(50, 200)
-      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '25')
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target: slider, coords: { clientX: 120 } },
+      { target: slider, coords: { clientX: 70 } },
+      { keys: '[/MouseLeft]', target: slider, coords: { clientX: 70 } }
+    ])
+
+    expect(slider).toHaveAttribute('aria-valuenow', '25')
+    expect(screen.getAllByTestId('compare-clip')[1]).toHaveStyle({
+      clipPath: 'inset(0 75% 0 0)'
     })
   })
 
-  it('ignores pointer movement that is not an active drag', () => {
+  it('does not move the divider when the background is clicked', async () => {
     renderSlider(50)
-    stubTrackWidth(200)
+    const slider = await screen.findByRole('slider')
+    await userEvent.click(screen.getByRole('group', { name: 'Compare' }))
 
-    dispatchPointer('pointermove', 50)
-
-    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50')
+    expect(slider).toHaveAttribute('aria-valuenow', '50')
   })
 
   describe('reduced motion', () => {

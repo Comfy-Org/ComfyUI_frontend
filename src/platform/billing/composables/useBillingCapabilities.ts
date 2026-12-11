@@ -16,6 +16,7 @@ import { localBillingWebEnabled } from '@/platform/billing/localBillingWebEnable
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { sessionEndedReporting } from '@/platform/billing/composables/sessionEndedReporting'
+import { isUnansweredRead } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { reportWorkspaceScopeMismatch } from '@/platform/billing/telemetry/workspaceTelemetryContext'
@@ -86,14 +87,6 @@ function readCapabilitiesResponse(
   return readOnRail(
     () => rail.readCapabilities({ signal, forceRefresh: revalidating }),
     'getBillingCapabilities'
-  )
-}
-
-function isUnansweredRead(error: unknown): boolean {
-  return (
-    error instanceof WorkspaceApiError &&
-    error.status === undefined &&
-    (error.code === undefined || error.code === 'REQUEST_FAILED')
   )
 }
 
@@ -243,6 +236,12 @@ function useBillingCapabilitiesInternal() {
     receiveServerFact(
       'can_view_auto_top_up_member_notice',
       capabilities.value?.can_view_auto_top_up_member_notice ?? false
+    )
+  )
+  const canViewProjectsOwnerNotice = computed(() =>
+    receiveServerFact(
+      'can_view_projects_owner_notice',
+      capabilities.value?.can_view_projects_owner_notice === true
     )
   )
   const autoTopUpEnabled = computed(() =>
@@ -683,6 +682,7 @@ function useBillingCapabilitiesInternal() {
     canManageAutoTopUp,
     canViewAutoTopUpCard,
     canViewAutoTopUpMemberNotice,
+    canViewProjectsOwnerNotice,
     autoTopUpEnabled,
     autoTopUpSetup,
     autoTopUpMemberView,

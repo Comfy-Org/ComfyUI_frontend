@@ -350,6 +350,9 @@ export class LiteGraphGlobal {
   /** [true!] allows to create and connect a node clicking with the third button (wheel) */
   middle_click_slot_add_default_node = false
 
+  /** Reroute shortcuts create link reroutes instead of the default node for the slot */
+  prefer_link_reroutes = false
+
   /** [true!] dragging a link to empty space will open a menu, add from list, search or defaults */
   release_link_on_empty_shows_menu = false
 
@@ -468,7 +471,7 @@ export class LiteGraphGlobal {
   LGraphGroup = LGraphGroup
   DragAndScale = DragAndScale
   LGraphCanvas = LGraphCanvas
-  ContextMenu = ContextMenu
+  ContextMenu = allowCallWithoutNew(ContextMenu)
   CurveEditor = CurveEditor
   Reroute = Reroute
 
@@ -1066,4 +1069,13 @@ type RegisteredLiteGraphGlobal = LiteGraphGlobal
 declare module '@comfyorg/graph-model/entityRegistry' {
   interface SlotTypeDefaultNodeOpts extends RegisteredSlotTypeDefaultNodeOpts {}
   interface LiteGraphGlobal extends RegisteredLiteGraphGlobal {}
+}
+
+function allowCallWithoutNew<T extends new (...args: never[]) => object>(
+  constructor: T
+): T {
+  return new Proxy(constructor, {
+    apply: (target, _thisArg, args: ConstructorParameters<T>) =>
+      new target(...args)
+  })
 }

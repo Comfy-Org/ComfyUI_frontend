@@ -1,10 +1,13 @@
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { partition } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
+import { computed, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { formatCredits } from '@/base/credits/comfyCredits'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { ownerBudgetRefusalKey } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
@@ -158,12 +161,18 @@ export function sectionRows<Row extends MarkedRow>(
  * the Developer Platform when it is off. Any row but the current one that
  * cannot be picked says why.
  */
-export function useDeploymentRows() {
+export function useDeploymentRows(
+  canSetBudgets: MaybeRefOrGetter<boolean> = false
+) {
   const { t, locale } = useI18n()
   const { flags } = useFeatureFlags()
-  const { deployments, pickedDeployment, pickedDeploymentId } = storeToRefs(
-    useDeploymentPickStore()
-  )
+  const {
+    deployments,
+    pickedDeployment,
+    pickedDeploymentId,
+    sharedCloudAllowed,
+    noPickReason
+  } = storeToRefs(useDeploymentPickStore())
   const { starts } = storeToRefs(useDeploymentStartStore())
   const { deploymentRowLabels, deploymentFullLabel } = useDeploymentLabels()
   const { markFor } = useDeploymentCompatibility()
@@ -232,11 +241,33 @@ export function useDeploymentRows() {
     }
   }
 
+  function credits(value: number): string {
+    return formatCredits({
+      value,
+      locale: locale.value,
+      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    })
+  }
+
   function fixFor(refused: DeploymentStartRefused): string {
     if (refused.reason !== 'budget') return t(FIX_KEYS[refused.reason])
-    const { key, resetsAt } = refused.budgetLine
-    return t(key, {
-      resetDate: resetsAt === undefined ? undefined : formatResetDate(resetsAt)
+    const line = refused.budgetLine
+    if ('owner' in line) {
+      const { owner } = line
+      return t(
+        ownerBudgetRefusalKey(owner.cap, {
+          canSetBudgets: toValue(canSetBudgets)
+        }),
+        {
+          spent: credits(owner.spentCredits),
+          limit: credits(owner.limitCredits),
+          resetDate: formatResetDate(owner.resetsAt)
+        }
+      )
+    }
+    return t(line.key, {
+      resetDate:
+        line.resetsAt === undefined ? undefined : formatResetDate(line.resetsAt)
     })
   }
 
@@ -272,7 +303,7 @@ export function useDeploymentRows() {
         deployments.value,
         markFor,
         picked.deployment_id
-      ) ?? COMFY_CLOUD_ROW
+      ) ?? (sharedCloudAllowed.value ? COMFY_CLOUD_ROW : null)
     )
   })
 
@@ -459,13 +490,15 @@ export function useDeploymentRows() {
   })
 
   const rows = computed(() => [
-    cloudRow(),
+    ...(sharedCloudAllowed.value ? [cloudRow()] : []),
     ...deployments.value.map(deploymentRow),
     ...unlistedBuildRows.value
   ])
 
-  const pickedValue = computed(
-    () => pickedDeploymentId.value ?? COMFY_CLOUD_ROW
+  const pickedValue = computed(() =>
+    noPickReason.value !== null
+      ? ''
+      : (pickedDeploymentId.value ?? COMFY_CLOUD_ROW)
   )
 
   const sections = computed(() =>
@@ -476,7 +509,9 @@ export function useDeploymentRows() {
   )
 
   const pickedRow = computed(() =>
-    pickedDeployment.value ? deploymentRow(pickedDeployment.value) : null
+    noPickReason.value === null && pickedDeployment.value
+      ? deploymentRow(pickedDeployment.value)
+      : null
   )
   const isAnyStarting = computed(
     () =>
@@ -484,7 +519,9 @@ export function useDeploymentRows() {
       rows.value.some((row) => row.tone === 'pending')
   )
 
-  const listsDeployments = computed(() => rows.value.length > 1)
+  const listsDeployments = computed(
+    () => deployments.value.length > 0 || unlistedBuildRows.value.length > 0
+  )
 
   return {
     sections,

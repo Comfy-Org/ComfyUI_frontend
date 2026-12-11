@@ -1139,6 +1139,15 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.10.5'
   },
   {
+    id: 'LiteGraph.Reroute.PreferLinkReroutes',
+    name: 'Use link reroutes instead of Reroute nodes',
+    tooltip:
+      'Converts supported Reroute nodes to link reroutes when a workflow loads, hides the Reroute node from node search, and makes reroute shortcuts create link reroutes.',
+    type: 'boolean',
+    defaultValue: false,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'LiteGraph.Reroute.SplineOffset',
     name: 'Reroute spline offset',
     tooltip: 'The bezier control point offset from the reroute centre point',
@@ -1371,7 +1380,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: true,
     experimental: false,
     versionAdded: '1.40.0',
-    versionModified: '1.44.5'
+    versionModified: '1.44.5',
+    onChange: async (_value, oldValue) => {
+      if (oldValue === undefined) return
+      const { reloadMissingNodeReplacements } =
+        await import('@/platform/workflowErrors/nodeReplacement/missingNodeScan')
+      await reloadMissingNodeReplacements()
+    }
   },
   {
     id: 'Comfy.Graph.DeduplicateSubgraphNodeIds',
@@ -1417,6 +1432,18 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true,
     versionAdded: '1.55.0'
+  },
+  {
+    id: 'Comfy.ErrorSystem.AutoReplaceMissingModels',
+    category: ['Comfy', 'Error System', 'AutoReplaceMissingModels'],
+    sortOrder: -2.5,
+    name: 'Replace missing models automatically',
+    tooltip:
+      'When a workflow references a model that is not found and exactly one available model matches, use it and list the change in a notification. "Exact name" matches the same file name moved into or out of a subfolder. "Alternative quantization" also matches the same model at a different quantization.',
+    type: 'combo',
+    options: ['Never', 'Exact name', 'Alternative quantization'],
+    defaultValue: 'Never',
+    versionAdded: '1.63.0'
   },
   {
     id: 'Comfy.Workflow.ShowMissingMediaWarning',
