@@ -19,7 +19,7 @@ import type {
 } from './services/agent/agentIdentity'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
-vi.mock('@/platform/distribution/types', () => ({
+vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
   }
