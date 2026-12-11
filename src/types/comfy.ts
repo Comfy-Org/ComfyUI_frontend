@@ -80,6 +80,7 @@ type Widgets = Record<string, CustomComfyWidgetConstructor>
 export interface QueuePromptOptions {
   queueNodeIds?: NodeExecutionId[]
   intent?: WorkflowQueueIntent
+  runImageClickedAt?: number
   submission?: {
     promptId: string
     prepare: (output: ComfyApiWorkflow) => ComfyApiWorkflow | undefined

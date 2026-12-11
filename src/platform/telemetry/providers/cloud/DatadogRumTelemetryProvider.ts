@@ -17,6 +17,7 @@ import { datadogRum } from '@datadog/browser-rum'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
+import { isDesktopRunImageOutputHost } from '@/platform/telemetry/desktopRunImageOutput'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
 import type {
@@ -26,6 +27,7 @@ import type {
   AuthMetadata,
   BootstrapCompleteMetadata,
   ExecutionOutcomeMetadata,
+  RunImageOutputMetadata,
   FetchStatusRetryMetadata,
   FetchTimeoutMetadata,
   ImageLoadFailureMetadata,
@@ -183,6 +185,17 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(
       getCheckoutJourneyTelemetryEventName(event),
       getCloudAppCheckoutJourneyTelemetryEventPayload(event)
+    )
+  }
+
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    if (isDesktopRunImageOutputHost()) return
+    const { started_at_unix_ms, duration_ms, phase, ...context } = metadata
+    datadogRum.addDurationVital(
+      phase === 'started'
+        ? TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_STARTED
+        : TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED,
+      { startTime: started_at_unix_ms, duration: duration_ms, context }
     )
   }
 
