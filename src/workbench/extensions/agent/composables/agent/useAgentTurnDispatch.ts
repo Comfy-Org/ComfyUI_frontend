@@ -165,7 +165,7 @@ export function useAgentTurnDispatch({
           ? 'local'
           : event.source === 'agent-remote'
             ? 'agent'
-            : active.changeTracker._restoringState === true
+            : active.changeTracker._restoringState
               ? 'undo_redo'
               : 'load'
       )
