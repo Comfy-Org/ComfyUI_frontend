@@ -610,7 +610,7 @@ describe('project workflow delete confirmation dialog', () => {
   it('does not track projects:workflow_deleted for silent deletes', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-overwrite', 'overwrite-banner', 'u-bob')
+      row('wf-overwrite', 'overwrite-banner', true)
     ])
 
     const workflowStore = useWorkflowStore()
