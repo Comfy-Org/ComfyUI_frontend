@@ -163,21 +163,31 @@ function addNodes(graph: LGraph, nodes: readonly LGraphNode[]): boolean {
   }
 }
 
+function removePastThrowingCallbacks(
+  graph: LGraph,
+  node: LGraphNode,
+  options: GraphRemoveOptions
+) {
+  const linksBefore = graph.links.size
+  try {
+    graph.remove(node, options)
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_removing_graph_rewrite_node'
+    })
+  }
+  const severedLink = graph.links.size < linksBefore
+  if (node.graph === graph && severedLink)
+    removePastThrowingCallbacks(graph, node, options)
+}
+
 function removeNodes(
   graph: LGraph,
   nodes: readonly LGraphNode[],
   options: GraphRemoveOptions = {}
 ) {
-  for (const node of nodes) {
-    try {
-      graph.remove(node, options)
-    } catch (error) {
-      reportError(error, {
-        surface: 'graph',
-        errorType: 'failure_removing_graph_rewrite_node'
-      })
-    }
-  }
+  for (const node of nodes) removePastThrowingCallbacks(graph, node, options)
 }
 
 function moveLinks(graph: LGraph, placed: readonly PlacedLink[]): boolean {
