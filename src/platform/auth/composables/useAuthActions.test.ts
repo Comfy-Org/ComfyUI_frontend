@@ -204,6 +204,22 @@ describe('useAuthActions.logout', () => {
     expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
   })
 
+  it('opens the recovery sign-in after a failed Cloud sign-out', async () => {
+    const navigation = vi
+      .spyOn(window.location, 'href', 'set')
+      .mockImplementation(() => {})
+    const error = new Error('network failed')
+    vi.mocked(mockAuthStore.logout).mockRejectedValueOnce(error)
+    const { logout } = useAuthActions()
+    const signInPathOnSignOutError = '/cloud/login?switchAccount=true'
+
+    await logout({ signInPathOnSignOutError })
+
+    expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(error)
+    expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
+    expect(navigation).toHaveBeenCalledExactlyOnceWith(signInPathOnSignOutError)
+  })
+
   it('cancels sign-out when the dialog is dismissed (null)', async () => {
     Object.assign(mockWorkflowStore, {
       modifiedWorkflows: [makeWorkflow('a.json')]
@@ -211,7 +227,15 @@ describe('useAuthActions.logout', () => {
     vi.mocked(useDialogService().confirm).mockResolvedValueOnce(null)
     const { logout } = useAuthActions()
 
-    await logout()
+    const navigation = vi
+      .spyOn(window.location, 'href', 'set')
+      .mockImplementation(() => {})
+
+    await logout({
+      signInPathOnSignOutError: '/cloud/login?switchAccount=true'
+    })
+
+    expect(navigation).not.toHaveBeenCalled()
 
     expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
     expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalled()
@@ -256,7 +280,15 @@ describe('useAuthActions.logout', () => {
     )
     const { logout } = useAuthActions()
 
-    await logout()
+    const navigation = vi
+      .spyOn(window.location, 'href', 'set')
+      .mockImplementation(() => {})
+
+    await logout({
+      signInPathOnSignOutError: '/cloud/login?switchAccount=true'
+    })
+
+    expect(navigation).not.toHaveBeenCalled()
 
     expect(useWorkflowService().saveWorkflow).toHaveBeenCalledTimes(1)
     expect(mockAuthStore.logout).not.toHaveBeenCalled()

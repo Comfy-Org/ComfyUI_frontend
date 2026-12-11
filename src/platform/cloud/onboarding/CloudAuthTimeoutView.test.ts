@@ -56,6 +56,10 @@ describe('CloudAuthTimeoutView', () => {
       signInPath: router.resolve({
         name: 'cloud-login',
         query: { previousFullPath }
+      }).href,
+      signInPathOnSignOutError: router.resolve({
+        name: 'cloud-login',
+        query: { previousFullPath, switchAccount: 'true' }
       }).href
     })
   })

@@ -118,15 +118,25 @@ export const useAuthActions = () => {
     }
   }
 
+  function navigateToCloudSignIn(path: string) {
+    try {
+      window.location.href = path
+    } catch {
+      window.location.reload()
+    }
+  }
+
   /** `beforeSignOut` runs once unsaved work is settled; false keeps the user signed in. */
   const logout = wrapWithErrorHandlingAsync(
     async ({
       beforeSignOut,
-      signInPath = '/cloud/login'
+      signInPath = '/cloud/login',
+      signInPathOnSignOutError
     }: {
       beforeSignOut?: () => Promise<boolean>
       signInPath?: string
-    } = {}): Promise<boolean> => {
+      signInPathOnSignOutError?: string
+    } = {}): Promise<boolean | undefined> => {
       if (isCloud) {
         const workflowStore = useWorkflowStore()
         const modifiedWorkflows = workflowStore.modifiedWorkflows
@@ -147,9 +157,12 @@ export const useAuthActions = () => {
                 const saved = await workflowService.saveWorkflow(workflow)
                 if (!saved) return false
               } catch {
-                throw new Error(
-                  t('auth.signOut.saveFailed', { workflow: workflow.path })
+                reportError(
+                  new Error(
+                    t('auth.signOut.saveFailed', { workflow: workflow.path })
+                  )
                 )
+                return
               }
             }
           }
@@ -158,7 +171,15 @@ export const useAuthActions = () => {
 
       if (beforeSignOut && !(await beforeSignOut())) return false
 
-      await authStore.logout()
+      try {
+        await authStore.logout()
+      } catch (error) {
+        reportError(error)
+        if (isCloud && signInPathOnSignOutError) {
+          navigateToCloudSignIn(signInPathOnSignOutError)
+        }
+        return
+      }
       if (isCloud) clearAllWorkspaceStorage()
 
       toast.success(t('auth.signOut.success'), {
@@ -166,14 +187,7 @@ export const useAuthActions = () => {
         duration: 5000
       })
 
-      if (isCloud) {
-        try {
-          window.location.href = signInPath
-        } catch {
-          // needed for local development until we bring in cloud login pages.
-          window.location.reload()
-        }
-      }
+      if (isCloud) navigateToCloudSignIn(signInPath)
       return true
     },
     reportError

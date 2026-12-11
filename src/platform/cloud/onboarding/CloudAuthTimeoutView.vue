@@ -92,12 +92,15 @@ const showTechnicalDetails = ref(false)
 
 const handleRestart = async () => {
   const destination = getSafePreviousFullPath(route.query)
-  const signInPath = router.resolve({
-    name: 'cloud-login',
-    query: destination
-      ? { previousFullPath: encodeURIComponent(destination) }
-      : {}
-  }).href
-  await logout({ signInPath })
+  const query = destination
+    ? { previousFullPath: encodeURIComponent(destination) }
+    : {}
+  await logout({
+    signInPath: router.resolve({ name: 'cloud-login', query }).href,
+    signInPathOnSignOutError: router.resolve({
+      name: 'cloud-login',
+      query: { ...query, switchAccount: 'true' }
+    }).href
+  })
 }
 </script>
