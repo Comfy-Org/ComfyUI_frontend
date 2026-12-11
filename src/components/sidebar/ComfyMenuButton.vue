@@ -59,6 +59,7 @@ import type { AppMenuItem } from '@/stores/menuItemStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
+import { backHomeAction } from '@/platform/distribution/backHome'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 
 const { t } = useI18n()
@@ -83,6 +84,7 @@ function onLogoMenuClick() {
 }
 
 const EXTRA_ITEM_BUTTON_IDS: Partial<Record<string, string>> = {
+  'back-home': 'comfy_menu_back_home_clicked',
   'browse-templates': 'comfy_menu_browse_templates_clicked',
   'manage-extensions': 'comfy_menu_manage_extensions_clicked'
 }
@@ -189,6 +191,21 @@ const extraMenuItems = computed<MenuItem[]>(() => [
 
 const menuSeparator: MenuItem = { separator: true }
 
+const goBackHome = backHomeAction()
+
+const backHomeItems: MenuItem[] = goBackHome
+  ? [
+      {
+        key: 'back-home',
+        label: t('menu.backHome'),
+        icon: 'icon-[lucide--house]',
+        badge: t('g.new'),
+        command: goBackHome
+      },
+      menuSeparator
+    ]
+  : []
+
 const translatedItems = computed<AppMenuItem[]>(() => {
   const items = menuItemStore.menuItems.map(translateMenuItem)
   let helpIndex = items.findIndex((item) => item.key === 'Help')
@@ -212,7 +229,7 @@ const translatedItems = computed<AppMenuItem[]>(() => {
     ...(helpItem ? [menuSeparator, helpItem] : [])
   )
 
-  return items
+  return [...backHomeItems, ...items]
 })
 
 const onNodes2ToggleChange = async (value: boolean) => {

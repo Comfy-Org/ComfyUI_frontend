@@ -273,6 +273,8 @@ declare global {
       listModelDownloads?: () => Promise<ComfyDownloadProgress[]>
       /** Desktop flashes the taskbar or bounces the dock while this is `true` and its window is unfocused. Absent on Desktop builds predating it. */
       setAttentionNeeded?: (needed: boolean) => void
+      /** Focuses the Desktop window showing Home, or opens one. Absent on Desktop builds predating it. */
+      showHome?: () => void
     }
   }
 }
