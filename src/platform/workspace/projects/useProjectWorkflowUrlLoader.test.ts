@@ -273,8 +273,8 @@ describe('useProjectWorkflowUrlLoader', () => {
     })
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.PROJECT,
-      { project: 'proj-studio' },
-      ['project']
+      { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID },
+      ['project', 'workflowId']
     )
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
@@ -621,5 +621,116 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(router.currentRoute.value.query).toEqual({
       workflowId: STUDIO_WORKFLOW_ID
     })
+  })
+
+  it('does not open or clear when a newer project link is captured in the stash while navigation is still pending', async () => {
+    const SECOND_WORKFLOW_ID = '22222222-2222-4222-8222-222222222222'
+    let finishSwitch: () => void = () => {}
+    vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockImplementation(
+      (projectId) =>
+        new Promise((resolve) => {
+          finishSwitch = () => {
+            useProjectsStore().select(projectId)
+            resolve('switched')
+          }
+        })
+    )
+    registerStudioWorkflow(STUDIO_WORKFLOW_ID)
+    const secondWorkflow = registerStudioWorkflow(SECOND_WORKFLOW_ID)
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+    const replaceSpy = vi.spyOn(router, 'replace')
+
+    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+    await vi.waitFor(() => {
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledOnce()
+    })
+
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.PROJECT,
+      { project: 'proj-studio', workflowId: SECOND_WORKFLOW_ID },
+      ['project', 'workflowId']
+    )
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+      { workflowId: SECOND_WORKFLOW_ID },
+      ['workflowId']
+    )
+    finishSwitch()
+
+    await expect(pending).resolves.toBe('superseded')
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(replaceSpy).not.toHaveBeenCalled()
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'workflowId')
+    ).toBe(SECOND_WORKFLOW_ID)
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBe(SECOND_WORKFLOW_ID)
+
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: SECOND_WORKFLOW_ID }
+    })
+    const nextOutcome =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(nextOutcome).toBe('handled')
+    expect(openWorkflowMock).toHaveBeenCalledExactlyOnceWith(secondWorkflow, {
+      initiator: 'user',
+      isCurrent: expect.any(Function)
+    })
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'workflowId')
+    ).toBeUndefined()
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBeUndefined()
+  })
+
+  it('does not open or clear when a newer bare workflowId is captured in the stash while navigation is pending', async () => {
+    const SECOND_WORKFLOW_ID = '22222222-2222-4222-8222-222222222222'
+    let finishSwitch: () => void = () => {}
+    vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockImplementation(
+      (projectId) =>
+        new Promise((resolve) => {
+          finishSwitch = () => {
+            useProjectsStore().select(projectId)
+            resolve('switched')
+          }
+        })
+    )
+    registerStudioWorkflow(STUDIO_WORKFLOW_ID)
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+    await vi.waitFor(() => {
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledOnce()
+    })
+
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+      { workflowId: SECOND_WORKFLOW_ID },
+      ['workflowId']
+    )
+    finishSwitch()
+
+    await expect(pending).resolves.toBe('superseded')
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBe(SECOND_WORKFLOW_ID)
   })
 })
