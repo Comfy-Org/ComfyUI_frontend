@@ -330,7 +330,7 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
   return undefined
 }
 
-/** Reports a UI write to a live widget; an unchanged value only re-fires its callback. */
+/** Reports a UI write; an unchanged value only re-fires the callback. */
 export function reportWidgetWrite(
   node: LGraphNode,
   widget: IBaseWidget,

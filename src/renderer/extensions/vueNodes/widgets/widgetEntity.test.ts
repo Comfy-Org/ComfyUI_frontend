@@ -290,6 +290,37 @@ describe('widgetEntity', () => {
     expect(graph._version).toBe(versionBefore)
   })
 
+  it('reports an object value only when its contents change', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Boxes')
+    const box = {
+      x: 0,
+      y: 0,
+      width: 8,
+      height: 8,
+      metadata: { type: 'obj' as const, text: '', desc: '', palette: [] }
+    }
+    const callback = vi.fn()
+    node.addWidget('boundingboxes', 'bboxes', [box], callback)
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'bboxes')
+
+    setWidgetValue(id, [{ ...box }])
+    expect(callback).toHaveBeenCalledOnce()
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+
+    setWidgetValue(id, [{ ...box, width: 16 }])
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'bboxes',
+      [{ ...box, width: 16 }],
+      [box],
+      expect.anything()
+    )
+  })
+
   it('shows combo options a sibling widget callback replaced in place', async () => {
     const graph = new LGraph()
     vi.mocked(app).rootGraph = graph

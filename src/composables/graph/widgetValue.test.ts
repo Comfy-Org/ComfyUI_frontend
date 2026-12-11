@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { useSetWidgetValue } from '@/composables/graph/widgetValue'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { app } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'))
 
@@ -10,7 +11,8 @@ describe('useSetWidgetValue', () => {
     const graph = new LGraph()
     const node = new LGraphNode('Target')
     node.properties.bound = 20
-    const steps = node.addWidget('number', 'steps', 20, () => {}, {
+    const callback = vi.fn()
+    const steps = node.addWidget('number', 'steps', 20, callback, {
       property: 'bound'
     })
     const onWidgetChanged = vi.fn()
@@ -21,6 +23,13 @@ describe('useSetWidgetValue', () => {
     useSetWidgetValue()(node, steps, 30)
 
     expect(steps.value).toBe(30)
+    expect(callback).toHaveBeenCalledExactlyOnceWith(
+      30,
+      app.canvas,
+      node,
+      undefined,
+      undefined
+    )
     expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
       'steps',
       30,
@@ -29,5 +38,18 @@ describe('useSetWidgetValue', () => {
     )
     expect(graph._version).toBeGreaterThan(versionBefore)
     expect(node.properties.bound).toBe(30)
+  })
+
+  it('leaves a bound property the node never set unset', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Target')
+    const steps = node.addWidget('number', 'steps', 20, () => {}, {
+      property: 'bound'
+    })
+    graph.add(node)
+
+    useSetWidgetValue()(node, steps, 30)
+
+    expect(node.properties).not.toHaveProperty('bound')
   })
 })
