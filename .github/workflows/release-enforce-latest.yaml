@@ -27,7 +27,7 @@ jobs:
       contents: write
     steps:
       # workflow_call inherits the caller's refs/pull/N/merge, gone once it closes.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           sparse-checkout: tools/ci/src/cicd/reconcile-latest-release.sh

@@ -8,23 +8,10 @@ files:
   - pattern: .github/actions/**/*.yaml
   - pattern: .github/actions/**/*.yml
 
-# Actions that don't need SHA pinning (official GitHub actions are trusted)
+# Every action, actions/* included, is pinned by full commit SHA.
+# The one entry below covers the single tag ref left in
+# ci-tests-storybook-forks.yaml, which FRONT-5208 rewrites; delete it once
+# that file is pinned.
 ignore_actions:
-  - name: actions/cache
-    ref: 'v\d+'
-  - name: actions/cache/restore
-    ref: 'v\d+'
-  - name: actions/cache/save
-    ref: 'v\d+'
   - name: actions/checkout
-    ref: 'v\d+'
-  - name: actions/setup-node
-    ref: 'v\d+'
-  - name: actions/setup-python
-    ref: 'v\d+'
-  - name: actions/upload-artifact
-    ref: 'v\d+'
-  - name: actions/download-artifact
-    ref: 'v\d+'
-  - name: actions/github-script
-    ref: 'v\d+'
+    ref: '^v7$'
