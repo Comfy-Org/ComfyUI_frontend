@@ -1184,7 +1184,7 @@ function widgetAcceptedValue(widget: IBaseWidget, value: WidgetValue): boolean {
 export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
-  private readonly interiorIds = new Map<string, Map<string, NodeId>>()
+  private readonly interiorIds = new Map<string, InteriorLinks>()
   private readonly failureCounts: number[] = []
   private readonly rebuiltHostArrays = new WeakMap<
     LGraphNode,
@@ -1853,10 +1853,12 @@ export class LiveGraphApplier {
     definitionId: string,
     nodeId: string
   ): LGraphNode | null {
+    const type = this.interiorIds.get(definitionId)?.get(nodeId)?.type
     const liveId = this.liveInteriorId(definitionId, nodeId)
     this.interiorIds.get(definitionId)?.delete(nodeId)
     if (!subgraph || liveId === undefined) return null
-    return subgraph.getNodeById(liveId) ?? null
+    const live = subgraph.getNodeById(liveId)
+    return live && sameType(type, live) ? live : null
   }
 
   private applyInteriors(
@@ -1912,7 +1914,10 @@ export class LiveGraphApplier {
       const liveId = this.liveInteriorId(definitionId, nodeId)
       const live =
         liveId === undefined ? undefined : subgraph.getNodeById(liveId)
-      if (!live) continue
+      if (!live) {
+        this.reportUnresolvedInterior(definitionId, nodeId)
+        continue
+      }
       const docType = docTypes?.get(nodeId)
       if (docType !== undefined && docType !== live.type) {
         this.reportInteriorTypeMismatch(definitionId, nodeId, docType, live)
@@ -1937,12 +1942,7 @@ export class LiveGraphApplier {
     docTypes
   }: RefreshInteriorIdsInput): void {
     const cached = this.interiorIds.get(definitionId)
-    if (
-      cached &&
-      coversAll(cached, docIds) &&
-      isCurrentMapping(cached, subgraph, docTypes)
-    )
-      return
+    if (cached && resolvesAll(cached, docIds)) return
     this.interiorIds.set(
       definitionId,
       resolveInteriorIds({
@@ -1958,10 +1958,19 @@ export class LiveGraphApplier {
     nodeId: string
   ): NodeId | undefined {
     const mapping = this.interiorIds.get(definitionId)
-    const mapped = mapping?.get(nodeId)
+    const mapped = mapping?.get(nodeId)?.liveId
     if (mapped !== undefined) return mapped
     const liveId = toNodeId(nodeId)
     return mapping && claimsLiveNode(mapping, liveId) ? undefined : liveId
+  }
+
+  private reportUnresolvedInterior(definitionId: string, nodeId: string): void {
+    this.reportOnce(
+      `interior-unresolved:${definitionId}:${nodeId}`,
+      `Subgraph interior node ${nodeId} has no matching node on the canvas`,
+      'agent_graph_interior_unresolved',
+      { definitionId, documentNodeId: nodeId }
+    )
   }
 
   private reportInteriorTypeMismatch(
@@ -3008,30 +3017,43 @@ function withNamedValuesRestore<T>(fn: () => T): T {
   }
 }
 
-interface DocInterior {
+type DocInterior = {
   id: string
   type: string | undefined
   index: number
 }
 
-interface InteriorPairing {
-  readonly mapping: Map<string, NodeId>
+type InteriorLink = {
+  liveId?: NodeId
+  type: string | undefined
+}
+
+type InteriorLinks = Map<string, InteriorLink>
+
+type InteriorPairing = {
+  readonly mapping: InteriorLinks
   readonly claimed: Set<NodeId>
   readonly docInteriors: readonly DocInterior[]
   readonly liveNodes: readonly LGraphNode[]
 }
 
-interface RefreshInteriorIdsInput {
+type RefreshInteriorIdsInput = {
   definitionId: string
   subgraph: LGraph
   docIds: readonly string[]
   docTypes: ReadonlyMap<string, string | undefined> | undefined
 }
 
-interface ResolveInteriorIdsInput {
+type ResolveInteriorIdsInput = {
   docInteriors: readonly Omit<DocInterior, 'index'>[]
   liveNodes: readonly LGraphNode[]
-  kept?: ReadonlyMap<string, NodeId>
+  kept?: InteriorLinks
+}
+
+type PairInteriorInput = {
+  pairing: InteriorPairing
+  interior: DocInterior
+  live: LGraphNode
 }
 
 function toDocInterior(node: NonNullable<ExportedSubgraph['nodes']>[number]) {
@@ -3048,12 +3070,20 @@ function withIndex(
   return { ...interior, index }
 }
 
-function pairInterior(
-  pairing: InteriorPairing,
-  docId: string,
-  live: LGraphNode
-): void {
-  pairing.mapping.set(docId, live.id)
+function liveEntry(node: LGraphNode) {
+  return [node.id, node] as const
+}
+
+function liveStringIdEntry(node: LGraphNode) {
+  return [String(node.id), node] as const
+}
+
+function docInteriorType(interior: DocInterior) {
+  return interior.type
+}
+
+function pairInterior({ pairing, interior, live }: PairInteriorInput): void {
+  pairing.mapping.set(interior.id, { liveId: live.id, type: interior.type })
   pairing.claimed.add(live.id)
 }
 
@@ -3061,30 +3091,29 @@ function sameType(docType: string | undefined, live: LGraphNode): boolean {
   return docType === undefined || docType === live.type
 }
 
-function keepValidPairs(
+function keepEstablishedLinks(
   pairing: InteriorPairing,
-  kept: ReadonlyMap<string, NodeId>
+  kept: InteriorLinks
 ): void {
-  const liveById = new Map(pairing.liveNodes.map((node) => [node.id, node]))
+  const liveById = new Map(pairing.liveNodes.map(liveEntry))
   for (const interior of pairing.docInteriors) {
-    const liveId = kept.get(interior.id)
-    const live = liveId === undefined ? undefined : liveById.get(liveId)
-    if (!live || pairing.claimed.has(live.id)) continue
-    if (sameType(interior.type, live)) pairInterior(pairing, interior.id, live)
+    const link = kept.get(interior.id)
+    if (link?.liveId === undefined) continue
+    pairing.mapping.set(interior.id, link)
+    const live = liveById.get(link.liveId)
+    if (live && sameType(link.type, live)) pairing.claimed.add(live.id)
   }
 }
 
 function pairById(pairing: InteriorPairing): DocInterior[] {
-  const liveById = new Map(
-    pairing.liveNodes.map((node) => [String(node.id), node])
-  )
+  const liveById = new Map(pairing.liveNodes.map(liveStringIdEntry))
   const missing: DocInterior[] = []
   for (const interior of pairing.docInteriors) {
     if (pairing.mapping.has(interior.id)) continue
     const live = liveById.get(interior.id)
     if (!live) missing.push(interior)
     else if (sameType(interior.type, live) && !pairing.claimed.has(live.id))
-      pairInterior(pairing, interior.id, live)
+      pairInterior({ pairing, interior, live })
   }
   return missing
 }
@@ -3099,7 +3128,7 @@ function pairByPosition(
     const live = liveNodes[interior.index]
     if (!sameType(interior.type, live) || pairing.claimed.has(live.id))
       return true
-    pairInterior(pairing, interior.id, live)
+    pairInterior({ pairing, interior, live })
     return false
   })
 }
@@ -3113,64 +3142,54 @@ function countBy<T>(items: readonly T[], key: (item: T) => string | undefined) {
   return counts
 }
 
+function soleNodeByType(nodes: readonly LGraphNode[]) {
+  const sole = new Map<string | undefined, LGraphNode | null>()
+  for (const node of nodes)
+    sole.set(node.type, sole.has(node.type) ? null : node)
+  return sole
+}
+
 function pairByUniqueType(
   pairing: InteriorPairing,
   unresolved: readonly DocInterior[]
-): void {
+): DocInterior[] {
   const unclaimed = pairing.liveNodes.filter(
     (node) => !pairing.claimed.has(node.id)
   )
-  const candidates = countBy(unclaimed, (node) => node.type)
-  const rivals = countBy(unresolved, (interior) => interior.type)
-  for (const interior of unresolved) {
-    const { type } = interior
-    if (type === undefined) continue
-    if (candidates.get(type) !== 1 || rivals.get(type) !== 1) continue
-    const match = unclaimed.find((node) => node.type === type)
-    if (match) pairInterior(pairing, interior.id, match)
-  }
+  const candidates = soleNodeByType(unclaimed)
+  const rivals = countBy(unresolved, docInteriorType)
+  return unresolved.filter((interior) => {
+    const live =
+      interior.type === undefined ? undefined : candidates.get(interior.type)
+    if (!live || rivals.get(interior.type) !== 1) return true
+    pairInterior({ pairing, interior, live })
+    return false
+  })
 }
 
 function resolveInteriorIds({
   docInteriors,
   liveNodes,
   kept
-}: ResolveInteriorIdsInput): Map<string, NodeId> {
+}: ResolveInteriorIdsInput): InteriorLinks {
   const pairing: InteriorPairing = {
     mapping: new Map(),
     claimed: new Set(),
     docInteriors: docInteriors.map(withIndex),
     liveNodes
   }
-  if (kept) keepValidPairs(pairing, kept)
+  if (kept) keepEstablishedLinks(pairing, kept)
   const unresolved = pairByPosition(pairing, pairById(pairing))
-  pairByUniqueType(pairing, unresolved)
+  for (const { id, type } of pairByUniqueType(pairing, unresolved))
+    pairing.mapping.set(id, { type })
   return pairing.mapping
 }
 
-function isCurrentMapping(
-  mapping: ReadonlyMap<string, NodeId>,
-  subgraph: LGraph,
-  docTypes: ReadonlyMap<string, string | undefined> | undefined
-): boolean {
-  for (const [docId, liveId] of mapping) {
-    const live = subgraph.getNodeById(liveId)
-    if (!live || !sameType(docTypes?.get(docId), live)) return false
-  }
-  return true
+function resolvesAll(mapping: InteriorLinks, docIds: readonly string[]) {
+  return docIds.every((id) => mapping.get(id)?.liveId !== undefined)
 }
 
-function coversAll(
-  mapping: ReadonlyMap<string, NodeId>,
-  docIds: readonly string[]
-): boolean {
-  return docIds.every((id) => mapping.has(id))
-}
-
-function claimsLiveNode(
-  mapping: ReadonlyMap<string, NodeId>,
-  liveId: NodeId
-): boolean {
-  for (const claimed of mapping.values()) if (claimed === liveId) return true
+function claimsLiveNode(mapping: InteriorLinks, liveId: NodeId): boolean {
+  for (const link of mapping.values()) if (link.liveId === liveId) return true
   return false
 }

@@ -51,7 +51,7 @@ interface InteriorSpec {
   type: InteriorType
 }
 
-const noop = () => {}
+function noop() {}
 
 function registerInteriorTypes() {
   for (const { type, widget, value } of INTERIOR_TYPES) {
@@ -91,15 +91,15 @@ function interiorGraph(interiors: readonly InteriorSpec[]): LGraph {
   return graph
 }
 
+type SerializedNode = ReturnType<LGraph['serialize']>['nodes'][number]
+
+function withCopiedFlags(node: SerializedNode) {
+  return { ...node, flags: { ...node.flags } }
+}
+
 function toWorkflow(graph: LGraph): WorkflowJSON {
   const serialized = graph.serialize()
-  return {
-    ...serialized,
-    nodes: serialized.nodes.map((node) => ({
-      ...node,
-      flags: { ...node.flags }
-    }))
-  }
+  return { ...serialized, nodes: serialized.nodes.map(withCopiedFlags) }
 }
 
 function widgetEntry(widget: IBaseWidget) {
@@ -115,8 +115,8 @@ function liveInterior(subgraph: LGraph, id: number) {
   return widgetsOf(subgraph.getNodeById(toNodeId(id)))
 }
 
-function interiorTypes(subgraph: LGraph) {
-  return subgraph.nodes.map((node) => node.type)
+function nodeType(node: LGraphNode) {
+  return node.type
 }
 
 function addLiveInterior(subgraph: LGraph, { id, type }: InteriorSpec) {
@@ -184,7 +184,17 @@ function followerSession(
       projection.applyFrame({ workflowId: 'workflow', seq, update })
     ).toMatchObject({ applied: true })
   }
-  return { subgraph, apply }
+  return { subgraph, apply, projection }
+}
+
+interface LiveChange {
+  removed: readonly number[]
+  added: readonly InteriorSpec[]
+}
+
+function changeLive(subgraph: LGraph, { removed, added }: LiveChange) {
+  for (const id of removed) removeLiveInterior(subgraph, id)
+  for (const spec of added) addLiveInterior(subgraph, spec)
 }
 
 function steps(subgraph: LGraph, id: number) {
@@ -223,7 +233,7 @@ describe('PM-2809 subgraph interior identity', () => {
     subgraph._nodes.sort(
       (a, b) => order.indexOf(Number(a.id)) - order.indexOf(Number(b.id))
     )
-    expect(interiorTypes(subgraph)).toEqual([
+    expect(subgraph.nodes.map(nodeType)).toEqual([
       'MiniMaxH3SigmaShift',
       'VAELoader',
       'CLIPLoader'
@@ -343,105 +353,204 @@ describe('PM-2809 subgraph interior identity', () => {
     expect(steps(subgraph, 12)).toBe(5)
   })
 
-  describe('repairs a populated mapping', () => {
-    it('when the cached target is gone', () => {
-      const { subgraph, apply } = followerSession(
-        [{ id: 11, type: SAMPLER }],
-        [{ id: 101, type: SAMPLER }]
-      )
+  it('edits an interior that appears after an empty mapping was cached', () => {
+    const { subgraph, apply } = followerSession([{ id: 11, type: SAMPLER }], [])
+    apply(setSteps(11, 5))
+    addLiveInterior(subgraph, { id: 101, type: SAMPLER })
+
+    apply(setSteps(11, 7))
+
+    expect(steps(subgraph, 101)).toBe(7)
+  })
+
+  it('reports a refused interior write and applies it on retry', () => {
+    const { subgraph, apply, projection } = followerSession(
+      [{ id: 11, type: SAMPLER }],
+      [{ id: 101, type: 'VAELoader' }]
+    )
+
+    apply(setSteps(11, 10))
+
+    expect(projection.hasPendingFailure('workflow')).toBe(true)
+    changeLive(subgraph, {
+      removed: [101],
+      added: [{ id: 102, type: SAMPLER }]
+    })
+    projection.retryFailed('workflow')
+    expect(steps(subgraph, 102)).toBe(10)
+    expect(projection.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  describe('leaves an established interior unresolved after its target is gone', () => {
+    it.for([
+      {
+        name: 'and a same-type node is added',
+        document: [{ id: 11, type: SAMPLER }],
+        change: { removed: [101], added: [{ id: 201, type: SAMPLER }] },
+        untouched: [{ id: 201, widgets: { steps: 20 } }]
+      },
+      {
+        name: 'while an unresolved sibling rebuilds the mapping',
+        document: [
+          { id: 11, type: SAMPLER },
+          { id: 12, type: 'VAELoader' }
+        ],
+        change: { removed: [101], added: [{ id: 201, type: SAMPLER }] },
+        untouched: [{ id: 201, widgets: { steps: 20 } }]
+      },
+      {
+        name: 'and its id is reused by another type',
+        document: [{ id: 11, type: SAMPLER }],
+        change: {
+          removed: [101],
+          added: [
+            { id: 101, type: 'VAELoader' },
+            { id: 102, type: SAMPLER }
+          ]
+        },
+        untouched: [
+          { id: 101, widgets: { vae_name: 'vae.safetensors' } },
+          { id: 102, widgets: { steps: 20 } }
+        ]
+      }
+    ] satisfies {
+      name: string
+      document: InteriorSpec[]
+      change: LiveChange
+      untouched: { id: number; widgets: Record<string, unknown> }[]
+    }[])('$name', ({ document, change, untouched }) => {
+      const { subgraph, apply, projection } = followerSession(document, [
+        { id: 101, type: SAMPLER }
+      ])
       apply(setSteps(11, 5))
       expect(steps(subgraph, 101)).toBe(5)
+      changeLive(subgraph, change)
 
-      removeLiveInterior(subgraph, 101)
-      addLiveInterior(subgraph, { id: 102, type: SAMPLER })
-      apply(setSteps(11, 6))
+      apply(setSteps(11, 77))
 
-      expect(steps(subgraph, 102)).toBe(6)
+      for (const { id, widgets } of untouched)
+        expect(liveInterior(subgraph, id)).toEqual(widgets)
+      expect(projection.hasPendingFailure('workflow')).toBe(true)
     })
+  })
 
-    it('when the cached target now has another type', () => {
-      const { subgraph, apply } = followerSession(
-        [{ id: 11, type: SAMPLER }],
-        [{ id: 101, type: SAMPLER }]
-      )
+  describe('does not delete an unrelated node for a lost interior', () => {
+    it.for([
+      {
+        name: 'that reuses the interior id with another type',
+        document: [
+          { id: 11, type: SAMPLER },
+          { id: 12, type: 'VAELoader' }
+        ],
+        live: [
+          { id: 101, type: SAMPLER },
+          { id: 102, type: 'VAELoader' }
+        ],
+        change: { removed: [102], added: [{ id: 12, type: SAMPLER }] },
+        deleted: 12,
+        survivor: 12
+      },
+      {
+        name: 'that reuses the lost target id with another type',
+        document: [
+          { id: 11, type: SAMPLER },
+          { id: 12, type: 'VAELoader' }
+        ],
+        live: [
+          { id: 101, type: SAMPLER },
+          { id: 102, type: 'VAELoader' }
+        ],
+        change: { removed: [102], added: [{ id: 102, type: SAMPLER }] },
+        deleted: 12,
+        survivor: 102
+      }
+    ] satisfies {
+      name: string
+      document: InteriorSpec[]
+      live: InteriorSpec[]
+      change: LiveChange
+      deleted: number
+      survivor: number
+    }[])('$name', ({ document, live, change, deleted, survivor }) => {
+      const { subgraph, apply } = followerSession(document, live)
       apply(setSteps(11, 5))
-
-      removeLiveInterior(subgraph, 101)
-      addLiveInterior(subgraph, { id: 101, type: 'VAELoader' })
-      addLiveInterior(subgraph, { id: 102, type: SAMPLER })
+      changeLive(subgraph, change)
       apply(setSteps(11, 6))
 
-      expect(steps(subgraph, 102)).toBe(6)
-      expect(liveInterior(subgraph, 101)).toEqual({
-        vae_name: 'vae.safetensors'
-      })
+      apply(deleteInterior(deleted))
+
+      expect(steps(subgraph, survivor)).toBe(20)
     })
   })
 
   describe('unique-type fallback', () => {
-    it('pairs a reminted interior whose positional peer has another type', () => {
-      const { subgraph, apply } = followerSession(
-        [
+    it.for([
+      {
+        name: 'pairs a reminted interior whose positional peer has another type',
+        document: [
           { id: 11, type: SAMPLER },
           { id: 12, type: 'VAELoader' }
         ],
-        [
+        live: [
           { id: 102, type: 'VAELoader' },
           { id: 101, type: SAMPLER }
-        ]
-      )
-
-      apply(setSteps(11, 9))
-
-      expect(steps(subgraph, 101)).toBe(9)
-    })
-
-    it('refuses two matching live candidates', () => {
-      const { subgraph, apply } = followerSession(
-        [{ id: 11, type: SAMPLER }],
-        [
+        ],
+        edited: 11,
+        expected: [{ id: 101, steps: 9 }]
+      },
+      {
+        name: 'refuses two matching live candidates',
+        document: [{ id: 11, type: SAMPLER }],
+        live: [
           { id: 101, type: SAMPLER },
           { id: 102, type: SAMPLER }
+        ],
+        edited: 11,
+        expected: [
+          { id: 101, steps: 20 },
+          { id: 102, steps: 20 }
         ]
-      )
-
-      apply(setSteps(11, 9))
-
-      expect(steps(subgraph, 101)).toBe(20)
-      expect(steps(subgraph, 102)).toBe(20)
-    })
-
-    it('refuses two document interiors competing for one live candidate', () => {
-      const { subgraph, apply } = followerSession(
-        [
+      },
+      {
+        name: 'refuses two document interiors competing for one live candidate',
+        document: [
           { id: 11, type: SAMPLER },
           { id: 12, type: SAMPLER }
         ],
-        [{ id: 101, type: SAMPLER }]
-      )
-
-      apply(setSteps(11, 9))
-
-      expect(steps(subgraph, 101)).toBe(20)
-    })
-
-    it('leaves an id-claimed peer out of the candidates', () => {
-      const { subgraph, apply } = followerSession(
-        [
+        live: [{ id: 101, type: SAMPLER }],
+        edited: 11,
+        expected: [{ id: 101, steps: 20 }]
+      },
+      {
+        name: 'leaves an id-claimed peer out of the candidates',
+        document: [
           { id: 11, type: SAMPLER },
           { id: 12, type: SAMPLER }
         ],
-        [
+        live: [
           { id: 11, type: SAMPLER },
           { id: 102, type: SAMPLER },
           { id: 200, type: 'VAELoader' }
+        ],
+        edited: 12,
+        expected: [
+          { id: 102, steps: 9 },
+          { id: 11, steps: 20 }
         ]
-      )
+      }
+    ] satisfies {
+      name: string
+      document: InteriorSpec[]
+      live: InteriorSpec[]
+      edited: number
+      expected: { id: number; steps: number }[]
+    }[])('$name', ({ document, live, edited, expected }) => {
+      const { subgraph, apply } = followerSession(document, live)
 
-      apply(setSteps(12, 9))
+      apply(setSteps(edited, 9))
 
-      expect(steps(subgraph, 102)).toBe(9)
-      expect(steps(subgraph, 11)).toBe(20)
+      for (const { id, steps: value } of expected)
+        expect(steps(subgraph, id)).toBe(value)
     })
   })
 })
