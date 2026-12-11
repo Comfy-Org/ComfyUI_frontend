@@ -872,9 +872,18 @@ describe('installErrorClearingHooks lifecycle', () => {
       }
     ])
     vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+    let settleVerification: () => void = () => undefined
+    const verificationSettled = new Promise<void>((resolve) => {
+      settleVerification = resolve
+    })
     const verifySpy = vi
       .spyOn(missingModelScan, 'verifyAssetSupportedCandidates')
-      .mockImplementation(() => new Promise<void>(() => undefined))
+      .mockImplementation((_candidates, signal) => {
+        signal?.addEventListener('abort', () => settleVerification(), {
+          once: true
+        })
+        return verificationSettled
+      })
     const cleanup = installErrorClearingHooks(graph)
     graph.add(node)
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
@@ -884,6 +893,7 @@ describe('installErrorClearingHooks lifecycle', () => {
     releaseRootGraph(rootIdOf(graph))
 
     expect(verifySpy.mock.calls[0][1]?.aborted).toBe(true)
+    await verificationSettled
   })
 
   it('does not scan a disposed workflow after its root graph is released', async () => {
