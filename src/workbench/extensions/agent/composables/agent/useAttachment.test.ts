@@ -1333,6 +1333,23 @@ describe('useAttachment', () => {
     expect(detail).not.toContain('patient')
   })
 
+  it('redacts a file name that sits past the detail length cap', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `${'a'.repeat(460)}.png patient confidential.png`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('patient confidential.png', 2048, 'image/png')])
+
+    expect(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    ).toBe('<redacted> <file>')
+  })
+
   it.for([
     {
       label: 'a network failure',
