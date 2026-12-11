@@ -136,51 +136,64 @@ for (const [label, viewport] of Object.entries(viewports)) {
         await expect(heading).toHaveText(assetsWorkflowResponse.name)
         await expect(assets).toBeVisible()
 
-        const dialogBox = await dialog.boundingBox()
-        const headingBox = await heading.boundingBox()
-        const assetsBox = await assets.boundingBox()
-        if (!dialogBox || !headingBox || !assetsBox)
-          throw new Error('Expected dialog, heading and assets to be laid out')
+        await expect(async () => {
+          const dialogBox = await dialog.boundingBox()
+          const headingBox = await heading.boundingBox()
+          const assetsBox = await assets.boundingBox()
+          if (!dialogBox || !headingBox || !assetsBox)
+            throw new Error(
+              'Expected dialog, heading and assets to be laid out'
+            )
 
-        // The name gets a usable column instead of one character per line.
-        expect(headingBox.width).toBeGreaterThan(200)
-        // The asset panel stays inside the dialog.
-        expect(assetsBox.x + assetsBox.width).toBeLessThanOrEqual(
-          dialogBox.x + dialogBox.width + 1
-        )
+          expect(
+            headingBox.width,
+            'workflow name column width'
+          ).toBeGreaterThan(200)
+          expect(
+            assetsBox.x + assetsBox.width,
+            'asset panel right edge'
+          ).toBeLessThanOrEqual(dialogBox.x + dialogBox.width + 1)
 
-        if (label !== 'desktop') {
-          expect(assetsBox.y).toBeGreaterThanOrEqual(
-            headingBox.y + headingBox.height
-          )
-        } else {
-          expect(assetsBox.x).toBeGreaterThanOrEqual(
-            headingBox.x + headingBox.width
-          )
-        }
+          if (label !== 'desktop') {
+            expect(
+              assetsBox.y,
+              'asset panel below the name'
+            ).toBeGreaterThanOrEqual(headingBox.y + headingBox.height)
+          } else {
+            expect(
+              assetsBox.x,
+              'asset panel beside the name'
+            ).toBeGreaterThanOrEqual(headingBox.x + headingBox.width)
+          }
 
-        const { scrollWidth, clientWidth } = await dialog.evaluate((el) => ({
-          scrollWidth: el.scrollWidth,
-          clientWidth: el.clientWidth
-        }))
-        expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
+          const { scrollWidth, clientWidth } = await dialog.evaluate((el) => ({
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth
+          }))
+          expect(scrollWidth, 'dialog horizontal overflow').toBeLessThanOrEqual(
+            clientWidth + 1
+          )
 
-        // Every footer action stays reachable inside the dialog.
-        for (const testId of [
-          TestIds.dialogs.openSharedWorkflowCancel,
-          TestIds.dialogs.openSharedWorkflowOpenWithoutImporting,
-          TestIds.dialogs.openSharedWorkflowConfirm
-        ]) {
-          const buttonBox = await dialog.getByTestId(testId).boundingBox()
-          if (!buttonBox) throw new Error(`Expected ${testId} to be laid out`)
-          expect(buttonBox.x).toBeGreaterThanOrEqual(dialogBox.x - 1)
-          expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(
-            dialogBox.x + dialogBox.width + 1
-          )
-          expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(
-            dialogBox.y + dialogBox.height + 1
-          )
-        }
+          for (const testId of [
+            TestIds.dialogs.openSharedWorkflowCancel,
+            TestIds.dialogs.openSharedWorkflowOpenWithoutImporting,
+            TestIds.dialogs.openSharedWorkflowConfirm
+          ]) {
+            const buttonBox = await dialog.getByTestId(testId).boundingBox()
+            if (!buttonBox) throw new Error(`Expected ${testId} to be laid out`)
+            expect(buttonBox.x, `${testId} left edge`).toBeGreaterThanOrEqual(
+              dialogBox.x - 1
+            )
+            expect(
+              buttonBox.x + buttonBox.width,
+              `${testId} right edge`
+            ).toBeLessThanOrEqual(dialogBox.x + dialogBox.width + 1)
+            expect(
+              buttonBox.y + buttonBox.height,
+              `${testId} bottom edge`
+            ).toBeLessThanOrEqual(dialogBox.y + dialogBox.height + 1)
+          }
+        }).toPass({ timeout: 5000 })
       })
     }
   )
