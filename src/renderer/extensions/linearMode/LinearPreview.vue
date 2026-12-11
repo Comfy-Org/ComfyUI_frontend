@@ -19,6 +19,7 @@ import LinearArrange from '@/renderer/extensions/linearMode/LinearArrange.vue'
 import MediaOutputPreview from '@/renderer/extensions/linearMode/MediaOutputPreview.vue'
 import OutputHistory from '@/renderer/extensions/linearMode/OutputHistory.vue'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { OutputSelection } from '@/renderer/extensions/linearMode/linearModeTypes'
 import { useApp } from '@/scripts/appInstance'
@@ -27,7 +28,8 @@ import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
-const { can, canCancelQueue, canDeleteJob } = useProjectPermissions()
+const projectsStore = useProjectsStore()
+const { can, canCancelQueue } = useProjectPermissions()
 const mediaActions = useMediaAssetActions()
 const { isBuilderMode, isArrangeMode } = useAppMode()
 const { outputs, allOutputs, isWorkflowActive, cancelActiveWorkflowJobs } =
@@ -48,8 +50,11 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
   const item = selectedItem.value
   if (!item) return []
 
-  const metadata = getOutputAssetMetadata(item.user_metadata)
-  const canDelete = canDeleteJob({ can_delete: metadata?.can_delete })
+  let canDelete = true
+  if (projectsStore.available) {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    canDelete = metadata?.can_delete === true
+  }
   return [
     ...(allOutputs(item).length > 1
       ? [
