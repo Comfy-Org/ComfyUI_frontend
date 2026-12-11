@@ -540,6 +540,22 @@ function useIfCloud<T>(create: () => T): T | null {
   return isCloud ? create() : null
 }
 
+function instantiateCloudLoaders(): UrlActionLoaders {
+  return {
+    workflowLinkUrlLoader: useIfCloud(useWorkflowLinkUrlLoader),
+    deploymentUrlLoader: useIfCloud(useDeploymentUrlLoader),
+    workspaceUrlLoader: useIfCloud(useWorkspaceUrlLoader),
+    projectWorkflowUrlLoader: useIfCloud(useProjectWorkflowUrlLoader),
+    inviteUrlLoader: useIfCloud(useInviteUrlLoader),
+    createWorkspaceUrlLoader: useIfCloud(useCreateWorkspaceUrlLoader),
+    pricingTableUrlLoader: useIfCloud(usePricingTableUrlLoader),
+    topUpUrlLoader: useIfCloud(useTopUpUrlLoader),
+    settingsUrlLoader: useIfCloud(useSettingsUrlLoader),
+    assetsUrlLoader: useIfCloud(useAssetsUrlLoader),
+    localHandoffUrlLoader: useIfCloud(useLocalHandoffUrlLoader)
+  }
+}
+
 /**
  * Aggregates the query-param "deep link" loaders the cloud app checks on mount
  * (`?deployment`, `?workspace`, `?workflowId`, `?invite`, `?create_workspace`, `?pricing`,
@@ -555,17 +571,8 @@ export function useUrlActionLoaders() {
     ? readStartupActionQuery(startupRoute.query)
     : startupRoute.query
 
-  const workflowLinkUrlLoader = useIfCloud(useWorkflowLinkUrlLoader)
-  const deploymentUrlLoader = useIfCloud(useDeploymentUrlLoader)
-  const workspaceUrlLoader = useIfCloud(useWorkspaceUrlLoader)
-  const projectWorkflowUrlLoader = useIfCloud(useProjectWorkflowUrlLoader)
-  const inviteUrlLoader = useIfCloud(useInviteUrlLoader)
-  const createWorkspaceUrlLoader = useIfCloud(useCreateWorkspaceUrlLoader)
-  const pricingTableUrlLoader = useIfCloud(usePricingTableUrlLoader)
-  const topUpUrlLoader = useIfCloud(useTopUpUrlLoader)
-  const settingsUrlLoader = useIfCloud(useSettingsUrlLoader)
-  const assetsUrlLoader = useIfCloud(useAssetsUrlLoader)
-  const localHandoffUrlLoader = useIfCloud(useLocalHandoffUrlLoader)
+  const loaders = instantiateCloudLoaders()
+  const { workflowLinkUrlLoader, deploymentUrlLoader } = loaders
   const subscriptionDialog = useIfCloud(useSubscriptionDialog)
   const workspaceStore = useIfCloud(useTeamWorkspaceStore)
 
@@ -574,19 +581,7 @@ export function useUrlActionLoaders() {
 
   const { targetSteps, remainingSteps } = isCloud
     ? buildUrlActionSteps(
-        {
-          workflowLinkUrlLoader,
-          deploymentUrlLoader,
-          workspaceUrlLoader,
-          projectWorkflowUrlLoader,
-          inviteUrlLoader,
-          createWorkspaceUrlLoader,
-          pricingTableUrlLoader,
-          topUpUrlLoader,
-          settingsUrlLoader,
-          assetsUrlLoader,
-          localHandoffUrlLoader
-        },
+        loaders,
         router,
         () => workspaceStore?.activeWorkspace?.id,
         hasRetryableDeploymentLink,
