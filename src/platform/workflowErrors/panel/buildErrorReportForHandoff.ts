@@ -21,11 +21,10 @@ export async function buildErrorReportForHandoff(
 
   const inputs = await collectReportInputs()
 
-  const sections = runtime.map(({ card, error }) => {
+  const sections = runtime.flatMap(({ card, error }) => {
     try {
-      return {
-        built: true,
-        text: generateErrorReport({
+      return [
+        generateErrorReport({
           exceptionType: error.exceptionType ?? FALLBACK_EXCEPTION_TYPE,
           exceptionMessage: error.message,
           displayMessage: error.displayMessage,
@@ -36,33 +35,27 @@ export async function buildErrorReportForHandoff(
           serverLogs: SERVER_LOGS_NOT_SHARED,
           workflow: inputs.workflow
         })
-      }
-    } catch (e) {
-      return { built: false, text: unavailableSection(card, e) }
+      ]
+    } catch {
+      return []
     }
   })
 
-  const failed = sections.filter((section) => !section.built).length
+  const failed = runtime.length - sections.length
   if (failed > 0) {
     reportError(new Error('Error report sections unavailable'), {
       surface: 'agent',
       errorType:
-        failed === sections.length
+        sections.length === 0
           ? 'agent_error_report_unavailable'
           : 'agent_error_report_partial',
       level: 'warning',
-      context: { failed, total: sections.length }
+      context: { failed, total: runtime.length }
     })
+    return { status: 'unavailable' }
   }
-  if (failed === sections.length) return { status: 'unavailable' }
   return {
     status: 'ready',
-    text: sections.map((section) => section.text).join('\n\n---\n\n')
+    text: sections.join('\n\n---\n\n')
   }
-}
-
-function unavailableSection(card: ErrorCardData, cause: unknown): string {
-  const node = card.nodeId === undefined ? '' : ` (node ${card.nodeId})`
-  const reason = cause instanceof Error ? cause.name : 'unknown error'
-  return `## Report unavailable\n\nThe report for ${card.title}${node} could not be generated: ${reason}.`
 }

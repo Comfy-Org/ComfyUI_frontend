@@ -528,9 +528,10 @@ describe('a billing handoff tab', () => {
       error: undefined
     },
     {
-      query: 'intent=checkout&plan=team_monthly&team_credit_stop_id=stop-2',
+      query:
+        'intent=checkout&plan=team_monthly&team_credit_stop_id=stop-2&operation=op-signup',
       fullPath:
-        '/v1/checkout?product=comfyui&return_to=platform_billing&plan=team_monthly&team_credit_stop_id=stop-2',
+        '/v1/checkout?product=comfyui&return_to=platform_billing&plan=team_monthly&team_credit_stop_id=stop-2&operation=op-signup',
       error: undefined
     },
     {

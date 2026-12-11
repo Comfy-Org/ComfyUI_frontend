@@ -8,6 +8,7 @@
 
 import {
   zJobBudgetHold,
+  zJobDetailResponse,
   zJobEntry,
   zJobExecutionMetaEntry
 } from '@comfyorg/ingest-types/zod'
@@ -86,7 +87,9 @@ const zRawJobListItem = z
     execution_error: zExecutionError.nullable().optional(),
     workflow_id: z.string().nullable().optional(),
     priority: z.number().optional(),
-    budget_hold: zJobBudgetHold.optional()
+    budget_hold: zJobBudgetHold.optional(),
+    can_cancel: zJobEntry.shape.can_cancel,
+    can_delete: zJobEntry.shape.can_delete
   })
   .passthrough()
 
@@ -99,6 +102,9 @@ export const zJobDetail = zRawJobListItem
     workflow: z.unknown().optional(),
     outputs: zTaskOutput.optional(),
     update_time: z.number().optional(),
+    queue_reason: zJobDetailResponse.shape.queue_reason
+      .nullable()
+      .catch(undefined),
     execution_status: z.unknown().optional(),
     execution_meta: z.unknown().optional()
   })

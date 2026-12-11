@@ -14,8 +14,10 @@ import type {
 } from '@comfyorg/billing-contract'
 import {
   BILLING_INTENTS,
+  ENTRY_PARAM_OPERATION,
   billingIntentPath,
   buildReturnUrl,
+  isContractIdentifier,
   parseBillingEntry,
   resolveReturnTarget
 } from '@comfyorg/billing-contract'
@@ -157,7 +159,11 @@ function handoffLanding(query: LocationQuery): string {
   if (intent === 'subscription') return handoffEntryPath('subscription')
   if (intent === 'checkout') {
     const choice = handoffPlanChoice(query.plan, query.team_credit_stop_id)
-    return choice ? handoffEntryPath('checkout', choice) : APP_ENTRY_PATH
+    if (!choice) return APP_ENTRY_PATH
+    const operationId = query[ENTRY_PARAM_OPERATION]
+    if (typeof operationId === 'string' && isContractIdentifier(operationId))
+      choice[ENTRY_PARAM_OPERATION] = operationId
+    return handoffEntryPath('checkout', choice)
   }
   if (intent !== 'top-up') return APP_ENTRY_PATH
   return handoffEntryPath('top-up', {

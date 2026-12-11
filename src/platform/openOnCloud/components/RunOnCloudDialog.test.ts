@@ -1,10 +1,11 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { RunOnCloudTelemetryEvent } from '@comfyorg/telemetry/types'
-import { render } from '@testing-library/vue'
+import { render, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { computed, nextTick } from 'vue'
+import { computed, defineComponent, h, nextTick } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { checkCloudCompatibility } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type { CloudWorkflowVerdict } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import RunOnCloudDialog from '@/platform/openOnCloud/components/RunOnCloudDialog.vue'
@@ -14,7 +15,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { testI18n } from '@/utils/__tests__/testI18n'
 
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/platform/openOnCloud/cloudCompatibilityApi'))
@@ -141,4 +142,131 @@ describe('Run on Cloud dialog', () => {
       })
     }
   )
+
+  describe('when it closes', () => {
+    const CardThatOpens = defineComponent({
+      emits: ['done', 'dismiss'],
+      setup:
+        (_, { emit }) =>
+        () => [
+          h('button', { onClick: () => emit('done') }, 'Open'),
+          h('button', { onClick: () => emit('dismiss') }, 'Close')
+        ]
+    })
+
+    function closedEvent() {
+      return vi
+        .mocked(useTelemetry()!.trackRunOnCloudEvent)
+        .mock.calls.map(([event]) => event)
+        .filter(({ name }) => name === 'app:run_on_cloud_dialog_closed')
+    }
+
+    async function renderAnswered() {
+      useCurrentUser().isLoggedIn = computed(() => true)
+      vi.mocked(checkCloudCompatibility).mockResolvedValue({ kind: 'canOpen' })
+      await useCloudWorkflowCheckStore().check()
+      return render(RunOnCloudDialog, {
+        global: {
+          plugins: [testI18n],
+          stubs: { RunOnCloudCard: CardThatOpens }
+        }
+      })
+    }
+
+    it('reports the state it showed and that a card opened something', async () => {
+      const view = await renderAnswered()
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Open' }))
+
+      view.unmount()
+
+      expect(closedEvent()).toEqual([
+        {
+          name: 'app:run_on_cloud_dialog_closed',
+          properties: {
+            source: 'cloud_button',
+            state: 'ready',
+            outcome: 'done'
+          }
+        }
+      ])
+    })
+
+    it('reports a close with no action', async () => {
+      const view = await renderAnswered()
+
+      view.unmount()
+
+      expect(closedEvent()).toEqual([
+        {
+          name: 'app:run_on_cloud_dialog_closed',
+          properties: {
+            source: 'cloud_button',
+            state: 'ready',
+            outcome: 'closed'
+          }
+        }
+      ])
+    })
+
+    it('reports that the user closed it from the card', async () => {
+      const view = await renderAnswered()
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Close' }))
+
+      view.unmount()
+
+      expect(closedEvent()).toEqual([
+        {
+          name: 'app:run_on_cloud_dialog_closed',
+          properties: {
+            source: 'cloud_button',
+            state: 'ready',
+            outcome: 'dismissed'
+          }
+        }
+      ])
+    })
+
+    it('reports the screen it showed when the check resets before it closes', async () => {
+      const view = await renderAnswered()
+      useCloudWorkflowCheckStore().invalidate()
+      await nextTick()
+
+      view.unmount()
+
+      expect(closedEvent()).toEqual([
+        {
+          name: 'app:run_on_cloud_dialog_closed',
+          properties: {
+            source: 'cloud_button',
+            state: 'ready',
+            outcome: 'closed'
+          }
+        }
+      ])
+    })
+
+    it('reports a close on the question before the check', () => {
+      const view = render(RunOnCloudDialog, {
+        props: { requestCheck: () => false },
+        global: { plugins: [testI18n], stubs: { RunOnCloudCard: true } }
+      })
+
+      view.unmount()
+
+      expect(closedEvent()).toEqual([
+        {
+          name: 'app:run_on_cloud_dialog_closed',
+          properties: {
+            source: 'cloud_button',
+            state: 'consent',
+            outcome: 'closed'
+          }
+        }
+      ])
+    })
+  })
 })
