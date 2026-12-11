@@ -494,15 +494,18 @@ export const useExecutionStore = defineStore('execution', () => {
       .map(([nodeId, _]) => nodeId)
   })
 
+  function primaryRunningNodeId(
+    nodes: Record<string, NodeProgressState>,
+    jobId: JobId | null
+  ): string | null {
+    const startOrder = jobId ? runningStartOrderByJob.get(jobId) : undefined
+    return findPrimaryRunningNode(nodes, startOrder)?.[0] ?? null
+  }
+
   // @deprecated For backward compatibility - stores the primary executing node ID
-  const executingNodeId = computed<string | null>(() => {
-    const startOrder = activeJobId.value
-      ? runningStartOrderByJob.get(activeJobId.value)
-      : undefined
-    return (
-      findPrimaryRunningNode(nodeProgressStates.value, startOrder)?.[0] ?? null
-    )
-  })
+  const executingNodeId = computed<string | null>(() =>
+    primaryRunningNodeId(nodeProgressStates.value, activeJobId.value)
+  )
 
   const uniqueExecutingNodeIdStrings = computed(
     () => new Set(executingNodeIds.value.map(String))
@@ -924,6 +927,20 @@ export const useExecutionStore = defineStore('execution', () => {
     pendingProgressStatesByJob.clear()
     for (const detail of updates) applyProgressState(detail)
   }, 'raf:progress_state')
+
+  /** The executing node, counting a progress_state waiting for its frame. */
+  function pendingExecutingNodeId(): string | null {
+    const jobId = activeJobId.value
+    const pending = jobId ? pendingProgressStatesByJob.get(jobId) : undefined
+    const activeWorkflow = workflowStore.activeWorkflow
+    if (
+      !pending ||
+      !activeWorkflow ||
+      !isJobOwnedBy(pending.prompt_id, activeWorkflow, pending.workflow_id)
+    )
+      return executingNodeId.value
+    return primaryRunningNodeId(pending.nodes, pending.prompt_id)
+  }
 
   function handleProgressState(e: CustomEvent<ProgressStateWsMessage>) {
     const jobId = e.detail.prompt_id
@@ -1571,6 +1588,7 @@ export const useExecutionStore = defineStore('execution', () => {
     activeJobId,
     queuedJobs,
     executingNodeId,
+    pendingExecutingNodeId,
     executingNodeIds,
     activeJob,
     executionProgress,
