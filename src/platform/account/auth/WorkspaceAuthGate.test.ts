@@ -194,61 +194,67 @@ describe('WorkspaceAuthGate', () => {
     ).toBeUndefined()
   })
 
-  it('keeps the billing workspace when a failed reload opens the picker', async () => {
-    onTestFinished(forgetPaymentLinkWorkspace)
-    Object.assign(useAuthStore(), {
-      isInitialized: true,
-      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
-    })
-    const workspaceStore = useTeamWorkspaceStore()
-    Object.assign(workspaceStore, {
-      workspaces: [{ id: 'fallback', name: 'Fallback workspace' }]
-    })
-    const switchWorkspace = vi.mocked(useTeamWorkspaceStore().switchWorkspace)
-    switchWorkspace.mockResolvedValue(true)
-    const router = createTestRouter()
-    await router.push('/?workspace=other&workspace_open=1&pricing=1#graph')
-    const firstLoad = mountComponent(router)
-    await vi.waitFor(() =>
-      expect(switchWorkspace.mock.calls[0]?.[0]).toBe('other')
-    )
-    const reloadPath = router.currentRoute.value.fullPath
-    firstLoad.unmount()
+  it.for([false, true])(
+    'keeps the billing workspace when a failed reload opens the picker (fresh tab: %s)',
+    async (freshTab) => {
+      onTestFinished(forgetPaymentLinkWorkspace)
+      Object.assign(useAuthStore(), {
+        isInitialized: true,
+        currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+      })
+      const workspaceStore = useTeamWorkspaceStore()
+      Object.assign(workspaceStore, {
+        workspaces: [{ id: 'fallback', name: 'Fallback workspace' }]
+      })
+      const switchWorkspace = vi.mocked(useTeamWorkspaceStore().switchWorkspace)
+      switchWorkspace.mockResolvedValue(true)
+      const router = createTestRouter()
+      await router.push('/?workspace=other&workspace_open=1&pricing=1#graph')
+      const firstLoad = mountComponent(router)
+      await vi.waitFor(() =>
+        expect(switchWorkspace.mock.calls[0]?.[0]).toBe('other')
+      )
+      const reloadPath = router.currentRoute.value.fullPath
+      firstLoad.unmount()
+      if (freshTab) forgetPaymentLinkWorkspace()
 
-    const reloadedRouter = createTestRouter()
-    installPreservedQueryTracker(reloadedRouter, PRESERVED_QUERY_DEFINITIONS)
-    await reloadedRouter.push(reloadPath)
-    const failedLoad = mountComponent(reloadedRouter)
+      const reloadedRouter = createTestRouter()
+      installPreservedQueryTracker(reloadedRouter, PRESERVED_QUERY_DEFINITIONS)
+      await reloadedRouter.push(reloadPath)
+      const failedLoad = mountComponent(reloadedRouter)
 
-    expect(
-      await screen.findByRole('heading', { name: 'Choose a workspace' })
-    ).toBeVisible()
-    expect(switchWorkspace).toHaveBeenCalledOnce()
-    expect(screen.queryByTestId('slot-content')).toBeNull()
+      expect(
+        await screen.findByRole('heading', { name: 'Choose a workspace' })
+      ).toBeVisible()
+      expect(switchWorkspace).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('slot-content')).toBeNull()
 
-    await userEvent.click(
-      screen.getByRole('button', { name: /Fallback workspace/ })
-    )
-    await vi.waitFor(() =>
-      expect(switchWorkspace.mock.calls[1]?.[0]).toBe('fallback')
-    )
-    const fallbackPath = reloadedRouter.currentRoute.value.fullPath
-    failedLoad.unmount()
+      await userEvent.click(
+        screen.getByRole('button', { name: /Fallback workspace/ })
+      )
+      await vi.waitFor(() =>
+        expect(switchWorkspace.mock.calls[1]?.[0]).toBe('fallback')
+      )
+      const fallbackPath = reloadedRouter.currentRoute.value.fullPath
+      failedLoad.unmount()
 
-    Object.assign(workspaceStore, { activeWorkspaceId: 'fallback' })
-    const fallbackRouter = createTestRouter()
-    installPreservedQueryTracker(fallbackRouter, PRESERVED_QUERY_DEFINITIONS)
-    await fallbackRouter.push(fallbackPath)
-    mountComponent(fallbackRouter)
+      Object.assign(workspaceStore, { activeWorkspaceId: 'fallback' })
+      const fallbackRouter = createTestRouter()
+      installPreservedQueryTracker(fallbackRouter, PRESERVED_QUERY_DEFINITIONS)
+      await fallbackRouter.push(fallbackPath)
+      mountComponent(fallbackRouter)
 
-    expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
-    expect(fallbackRouter.currentRoute.value.fullPath).toBe('/?pricing=1#graph')
-    expect(
-      mergePreservedQueryIntoQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
-    ).toBeUndefined()
-    expect(isPaymentLinkWorkspaceRefused('fallback')).toBe(true)
-    expect(isPaymentLinkWorkspaceRefused('other')).toBe(false)
-  })
+      expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
+      expect(fallbackRouter.currentRoute.value.fullPath).toBe(
+        '/?pricing=1#graph'
+      )
+      expect(
+        mergePreservedQueryIntoQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
+      ).toBeUndefined()
+      expect(isPaymentLinkWorkspaceRefused('fallback')).toBe(true)
+      expect(isPaymentLinkWorkspaceRefused('other')).toBe(false)
+    }
+  )
 
   it('explains a failed selection and lets the user retry from the picker', async () => {
     Object.assign(useAuthStore(), {

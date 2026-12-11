@@ -8,7 +8,15 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -451,36 +459,51 @@ describe('useTeamWorkspaceStore', () => {
       expect(store.activeWorkspaceId).toBe(mockTeamWorkspace.id)
     })
 
-    it('opens an available workspace when a listed switch target is refused on reload', async () => {
-      mockLocalStorage.getItem.mockReturnValue(mockTeamWorkspace.id)
-      sessionStorage.setItem(
-        WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
-        mockTeamWorkspace.id
-      )
-      Object.assign(useWorkspaceAuthStore(), {
-        bootTabWorkspaceId: mockTeamWorkspace.id
-      })
-      mockWorkspaceApi.list.mockResolvedValue({
-        workspaces: [mockPersonalWorkspace, mockTeamWorkspace],
-        default_workspace_id: mockTeamWorkspace.id
-      })
-      const switchWorkspace = vi.mocked(useWorkspaceAuthStore().switchWorkspace)
-      switchWorkspace.mockRejectedValueOnce(
-        new WorkspaceAuthError('Workspace is unavailable', 'ACCESS_DENIED')
-      )
+    it.for([true, false])(
+      'recovers a refused switch target only for Open Cloud (Open Cloud: %s)',
+      async (openCloud) => {
+        if (openCloud) {
+          const originalUrl = mockLocation.href
+          mockLocation.href = `http://localhost/?workspace_open=switching&workspace_open_target=${mockTeamWorkspace.id}`
+          onTestFinished(() => {
+            mockLocation.href = originalUrl
+          })
+        }
+        mockLocalStorage.getItem.mockReturnValue(mockTeamWorkspace.id)
+        sessionStorage.setItem(
+          WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+          mockTeamWorkspace.id
+        )
+        Object.assign(useWorkspaceAuthStore(), {
+          bootTabWorkspaceId: mockTeamWorkspace.id
+        })
+        mockWorkspaceApi.list.mockResolvedValue({
+          workspaces: [mockPersonalWorkspace, mockTeamWorkspace],
+          default_workspace_id: mockTeamWorkspace.id
+        })
+        const switchWorkspace = vi.mocked(
+          useWorkspaceAuthStore().switchWorkspace
+        )
+        switchWorkspace.mockRejectedValueOnce(
+          new WorkspaceAuthError('Workspace is unavailable', 'ACCESS_DENIED')
+        )
 
-      const store = useTeamWorkspaceStore()
-      const initialized = store.initialize()
-      await vi.runAllTimersAsync()
-      await initialized
+        const store = useTeamWorkspaceStore()
+        const initialized = store.initialize()
+        await vi.runAllTimersAsync()
+        await initialized
 
-      expect(switchWorkspace.mock.calls).toEqual([
-        [mockTeamWorkspace.id],
-        [mockPersonalWorkspace.id]
-      ])
-      expect(store.activeWorkspaceId).toBe(mockPersonalWorkspace.id)
-      expect(store.initState).toBe('ready')
-    })
+        const expectedWorkspaceId = openCloud
+          ? mockPersonalWorkspace.id
+          : mockTeamWorkspace.id
+        expect(switchWorkspace.mock.calls).toEqual([
+          [mockTeamWorkspace.id],
+          [expectedWorkspaceId]
+        ])
+        expect(store.activeWorkspaceId).toBe(expectedWorkspaceId)
+        expect(store.initState).toBe('ready')
+      }
+    )
 
     it.for([
       {

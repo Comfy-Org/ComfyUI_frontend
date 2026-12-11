@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
+import { WORKSPACE_LINK_PARAM } from '@comfyorg/account-core/workspaceLink'
 
 import { useCurrentUserAccess } from '@/platform/auth/currentUserAccess'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -17,7 +18,12 @@ import {
   safeLocalStorage,
   safeSessionStorage
 } from '@/base/storage/safeStorage'
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import {
+  OPEN_CLOUD_PARAM,
+  OPEN_CLOUD_SWITCH_STARTED,
+  OPEN_CLOUD_SWITCH_TARGET_PARAM,
+  WORKSPACE_STORAGE_KEYS
+} from '@/platform/workspace/workspaceConstants'
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -191,6 +197,15 @@ function takeSwitchTargetId(): string | null {
   if (!safeSessionStorage.remove(WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID).ok)
     return null
   return id
+}
+
+function isOpenCloudSwitch(targetId: string): boolean {
+  const query = new URL(globalThis.location.href).searchParams
+  return (
+    query.get(OPEN_CLOUD_PARAM) === OPEN_CLOUD_SWITCH_STARTED &&
+    (query.get(OPEN_CLOUD_SWITCH_TARGET_PARAM) ??
+      query.get(WORKSPACE_LINK_PARAM)) === targetId
+  )
 }
 
 function clearLastWorkspaceId(): void {
@@ -386,7 +401,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
   async function selectBootWorkspace(
     preferredIds: readonly (string | null | undefined)[],
-    switchTargetId: string | null,
+    recoverableSwitchTargetId: string | null,
     refusedIds: Set<string>,
     generation: number
   ): Promise<BootWorkspaceSelection> {
@@ -400,7 +415,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         await workspaceAuthStore.switchWorkspace(id)
         return { ok: true, workspaceId: id }
       } catch (error) {
-        const recoveringSwitch = id === switchTargetId || refusedIds.size > 0
+        const recoveringSwitch =
+          id === recoverableSwitchTargetId || refusedIds.size > 0
         if (
           !recoveringSwitch ||
           !(error instanceof WorkspaceAuthError) ||
@@ -433,6 +449,10 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const workspaceAuthStore = useWorkspaceAuthStore()
     const isApiKeySession = useCurrentUserAccess().isApiKeyLogin.value
     const switchTargetId = takeSwitchTargetId()
+    const recoverableSwitchTargetId =
+      isCloud && switchTargetId && isOpenCloudSwitch(switchTargetId)
+        ? switchTargetId
+        : null
     const tabWorkspaceId = workspaceAuthStore.bootTabWorkspaceId
     const refusedSwitchIds = new Set<string>()
 
@@ -527,7 +547,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
             response.default_workspace_id,
             getLastWorkspaceId()
           ],
-          switchTargetId,
+          recoverableSwitchTargetId,
           refusedSwitchIds,
           generation
         )
