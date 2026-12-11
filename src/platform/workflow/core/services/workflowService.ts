@@ -21,9 +21,7 @@ import {
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import {
   getProjectWorkflowMeta,
   projectWorkflowDraftKey
@@ -1204,17 +1202,6 @@ export const useWorkflowService = () => {
     currentProjectId() !== undefined &&
     Boolean(getProjectWorkflowMeta(workflow.instanceId))
 
-  const hasDifferentProjectWorkflowCreator = (
-    workflow: ComfyWorkflow
-  ): boolean => {
-    const creatorId = getProjectWorkflowMeta(workflow.instanceId)?.createdBy
-    const currentUserId = useCurrentUser().resolvedUserInfo.value?.id
-    return pendingServerFact(
-      'BE-28869',
-      Boolean(creatorId && currentUserId && creatorId !== currentUserId)
-    )
-  }
-
   const confirmProjectWorkflowDelete = (
     workflowName: string,
     showRestoreNotice: boolean
@@ -1281,7 +1268,7 @@ export const useWorkflowService = () => {
     let confirmed: boolean | null = bypassConfirm || silent
     const projectDelete = isProjectWorkflowDelete(workflow)
     const restorable = projectDelete
-      ? hasDifferentProjectWorkflowCreator(workflow)
+      ? getProjectWorkflowMeta(workflow.instanceId)?.delete_restorable === true
       : false
 
     if (!confirmed) {
