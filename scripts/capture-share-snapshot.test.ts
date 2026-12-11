@@ -5,8 +5,12 @@ import {
   captureOptions,
   isSharedGraph,
   removalCommand,
-  shadowCss
+  removeSnapshots,
+  shadowCss,
+  stripActiveContent,
+  uploadSnapshots
 } from './capture-share-snapshot'
+import type { BucketAccess } from './capture-share-snapshot'
 
 type CapturedDocument = Parameters<typeof buildSnapshotHtml>[0]
 
@@ -82,7 +86,7 @@ describe('removalCommand', () => {
     return String(stderr.mock.calls[0]?.[0])
   }
 
-  it('deletes both saved copies of the share from the bucket', () => {
+  it('reads the share and the bucket to delete from', () => {
     expect(
       removalCommand([
         '--share',
@@ -90,12 +94,7 @@ describe('removalCommand', () => {
         '--remove',
         'gs://example-bucket'
       ])
-    ).toEqual([
-      'storage',
-      'rm',
-      'gs://example-bucket/snapshots/abcdef123456/desktop.html',
-      'gs://example-bucket/snapshots/abcdef123456/phone.html'
-    ])
+    ).toEqual({ shareId: 'abcdef123456', bucket: 'gs://example-bucket' })
   })
 
   it('leaves a capture run alone', () => {
@@ -234,5 +233,126 @@ describe('captureOptions', () => {
     expect(refusalOf([...capture, '--profile='])).toContain(
       '--profile must be a folder'
     )
+  })
+})
+
+describe('the bucket', () => {
+  function recordedAccess(status = 200) {
+    const calls: { url: string; init: RequestInit | undefined }[] = []
+    const access: BucketAccess = {
+      token: () => Promise.resolve('token'),
+      fetch: (input, init) => {
+        calls.push({ url: String(input), init })
+        return Promise.resolve(new Response(null, { status }))
+      }
+    }
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    return { access, calls }
+  }
+
+  it('is only written to when the copies are uploaded', async () => {
+    const { access, calls } = recordedAccess()
+
+    await uploadSnapshots(
+      'gs://example-bucket',
+      'abcdef123456',
+      [
+        { variant: 'desktop', html: '<div>desktop</div>' },
+        { variant: 'phone', html: '<div>phone</div>' }
+      ],
+      access
+    )
+
+    expect(
+      calls.map(({ url, init }) => [init?.method, url, init?.body])
+    ).toEqual([
+      [
+        'POST',
+        'https://storage.googleapis.com/upload/storage/v1/b/example-bucket/o?uploadType=media&name=snapshots%2Fabcdef123456%2Fdesktop.html',
+        '<div>desktop</div>'
+      ],
+      [
+        'POST',
+        'https://storage.googleapis.com/upload/storage/v1/b/example-bucket/o?uploadType=media&name=snapshots%2Fabcdef123456%2Fphone.html',
+        '<div>phone</div>'
+      ]
+    ])
+    expect(calls[0].init?.headers).toMatchObject({
+      'Content-Type': 'text/html; charset=utf-8',
+      Authorization: 'Bearer token'
+    })
+  })
+
+  it('only gets delete calls when the copies are removed', async () => {
+    const { access, calls } = recordedAccess(204)
+
+    await removeSnapshots(
+      { shareId: 'abcdef123456', bucket: 'gs://example-bucket' },
+      access
+    )
+
+    expect(calls.map(({ url, init }) => [init?.method, url])).toEqual([
+      [
+        'DELETE',
+        'https://storage.googleapis.com/storage/v1/b/example-bucket/o/snapshots%2Fabcdef123456%2Fdesktop.html'
+      ],
+      [
+        'DELETE',
+        'https://storage.googleapis.com/storage/v1/b/example-bucket/o/snapshots%2Fabcdef123456%2Fphone.html'
+      ]
+    ])
+  })
+
+  it('treats a copy that is already gone as removed', async () => {
+    const { access } = recordedAccess(404)
+
+    await expect(
+      removeSnapshots(
+        { shareId: 'abcdef123456', bucket: 'gs://example-bucket' },
+        access
+      )
+    ).resolves.toBeUndefined()
+  })
+
+  it('stops when an upload is refused', async () => {
+    const { access, calls } = recordedAccess(403)
+
+    await expect(
+      uploadSnapshots(
+        'gs://example-bucket',
+        'abcdef123456',
+        [
+          { variant: 'desktop', html: 'a' },
+          { variant: 'phone', html: 'b' }
+        ],
+        access
+      )
+    ).rejects.toThrow('uploading desktop.html failed: HTTP 403')
+    expect(calls).toHaveLength(1)
+  })
+})
+
+describe('stripActiveContent', () => {
+  it('drops event handler attributes and javascript: links from the copy', () => {
+    const root = document.createElement('div')
+    root.innerHTML = [
+      '<img src="data:image/png;base64,AA" onerror="alert(1)" alt="cover">',
+      '<a href=" java\tscript:alert(1)">bad</a>',
+      '<a href="https://www.comfy.org/">good</a>',
+      '<button onclick="alert(1)" ONMOUSEOVER="alert(2)">Run</button>',
+      '<svg><a href="JavaScript:alert(1)"><text>x</text></a></svg>'
+    ].join('')
+
+    stripActiveContent(root)
+
+    const image = root.querySelector('img')
+    expect(image?.hasAttribute('onerror')).toBe(false)
+    expect(image?.getAttribute('alt')).toBe('cover')
+    const links = root.querySelectorAll('a')
+    expect(links[0].hasAttribute('href')).toBe(false)
+    expect(links[1].getAttribute('href')).toBe('https://www.comfy.org/')
+    expect(links[2].hasAttribute('href')).toBe(false)
+    const button = root.querySelector('button')
+    expect(button?.getAttributeNames()).toEqual([])
   })
 })

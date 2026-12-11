@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { gzipSync } from 'node:zlib'
 
@@ -10,25 +10,28 @@ import { chromium } from '@playwright/test'
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 
 const USAGE = `Usage:
-  pnpm capture:share-snapshot --share <share id> --base-url <Cloud URL> --out <folder> [--upload gs://<frontend bucket>] [--profile <Chrome profile folder>]
-  pnpm capture:share-snapshot --share <share id> --remove gs://<frontend bucket>
+  pnpm capture:share-snapshot --share <share id> --base-url <Cloud URL> --out <folder> [--upload gs://<private asset bucket>] [--profile <Chrome profile folder>]
+  pnpm capture:share-snapshot --share <share id> --remove gs://<private asset bucket>
 
 Opens <Cloud URL>/?share=<share id>&preview=1 as a signed-out visitor, once at
 1440x900 and once on a 390x844 phone, waits until the graph and its pictures are
 drawn, and writes <folder>/desktop.html and <folder>/phone.html. It writes
-nothing when either page did not load the share's own graph. The Cloud frontend
-serves them at /snapshots/<share id>/desktop.html and phone.html from
-snapshots/<share id>/ in its bucket.
+nothing when either page did not load the share's own graph. Event handler
+attributes and javascript: links are left out of the copy.
 
---upload copies both files to gs://<frontend bucket>/snapshots/<share id>/ with
-gcloud storage, as text/html.
+Cloud's API serves the copies at /api/signed_out/shares/<share id>/snapshot/desktop
+and /phone from snapshots/<share id>/ in the private asset bucket, only while the
+share is on the signed-out list.
+
+--upload writes both files to snapshots/<share id>/desktop.html and phone.html
+in that bucket, as text/html. It only writes: it never reads or lists the bucket.
 
 --profile starts each browser from a copy of that Chrome profile folder, with
 its cookies and site data for <Cloud URL> cleared.
 
---remove deletes both files from gs://<frontend bucket>/snapshots/<share id>/.
-Run it when the share is unlisted, deleted or taken off the signed-out list:
-the bucket keeps serving both files at their address until they are removed.
+--remove deletes both files from snapshots/<share id>/ in that bucket, again
+without reading or listing it. Run it when the share is unlisted, deleted or
+taken off the signed-out list.
 `
 
 const SHARE_ID = /^[0-9a-f]{12}$/
@@ -466,6 +469,18 @@ export function shadowCss(css: string): string {
   )
 }
 
+export function stripActiveContent(root: ParentNode = document): void {
+  for (const element of Array.from(root.querySelectorAll('*'))) {
+    for (const { name, value } of Array.from(element.attributes)) {
+      const url = Array.from(value)
+        .filter((character) => character > ' ')
+        .join('')
+      if (/^on/i.test(name) || /^javascript:/i.test(url))
+        element.removeAttribute(name)
+    }
+  }
+}
+
 export function buildSnapshotHtml(captured: CapturedDocument): string {
   const meta = escapeAttribute(
     JSON.stringify({ view: captured.view, viewport: captured.viewport })
@@ -647,8 +662,9 @@ async function captureSize(
 ): Promise<string> {
   const { context, done } = await openContext(options, size, browser)
   try {
-    await context.route(/\/snapshots\//, (route) =>
-      route.fulfill({ status: 404, body: '' })
+    await context.route(
+      /\/api\/signed_out\/shares\/[^/]+\/snapshot\//,
+      (route) => route.fulfill({ status: 404, body: '' })
     )
     const page = context.pages()[0] ?? (await context.newPage())
     const shareReads = recordShareReads(page, options.shareId)
@@ -668,6 +684,10 @@ async function captureSize(
         `${size.name}: pictures or videos were still loading after ${SETTLE_TIMEOUT_MS / 1000} s, so nothing was saved`
       )
     await page.evaluate('globalThis.__name ??= (target) => target')
+    await page.evaluate(
+      stripActiveContent,
+      await page.evaluateHandle(() => document)
+    )
     const captured = await page.evaluate(captureDocument)
     return buildSnapshotHtml(await withShots(page, captured))
   } finally {
@@ -677,33 +697,97 @@ async function captureSize(
 
 const execFileAsync = promisify(execFile)
 
-async function upload(path: string, bucket: string, shareId: string) {
-  const target = `${bucket}/snapshots/${shareId}/${basename(path)}`
-  await execFileAsync('gcloud', [
-    'storage',
-    'cp',
-    '--content-type=text/html; charset=utf-8',
-    path,
-    target
-  ])
-  process.stdout.write(`uploaded ${target}\n`)
+export interface BucketAccess {
+  token: () => Promise<string>
+  fetch: typeof fetch
+}
+
+const gcloudAccess: BucketAccess = {
+  token: async () =>
+    (
+      await execFileAsync('gcloud', ['auth', 'print-access-token'])
+    ).stdout.trim(),
+  fetch: (input, init) => fetch(input, init)
+}
+
+const STORAGE_API = 'https://storage.googleapis.com'
+
+function snapshotObject(bucket: string, shareId: string, variant: SizeName) {
+  return {
+    bucket: encodeURIComponent(bucket.slice('gs://'.length)),
+    name: encodeURIComponent(`snapshots/${shareId}/${variant}.html`)
+  }
+}
+
+async function bucketRequest(
+  access: BucketAccess,
+  url: string,
+  init: {
+    method: 'POST' | 'DELETE'
+    headers?: Record<string, string>
+    body?: string
+  },
+  action: string
+) {
+  const response = await access.fetch(url, {
+    ...init,
+    headers: {
+      ...init.headers,
+      Authorization: `Bearer ${await access.token()}`
+    }
+  })
+  if (!response.ok && !(init.method === 'DELETE' && response.status === 404))
+    throw new Error(`${action} failed: HTTP ${response.status}`)
+}
+
+export async function uploadSnapshots(
+  bucket: string,
+  shareId: string,
+  pages: readonly { variant: SizeName; html: string }[],
+  access: BucketAccess = gcloudAccess
+) {
+  for (const { variant, html } of pages) {
+    const object = snapshotObject(bucket, shareId, variant)
+    await bucketRequest(
+      access,
+      `${STORAGE_API}/upload/storage/v1/b/${object.bucket}/o?uploadType=media&name=${object.name}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        body: html
+      },
+      `uploading ${variant}.html`
+    )
+    process.stdout.write(`uploaded snapshots/${shareId}/${variant}.html\n`)
+  }
+}
+
+export async function removeSnapshots(
+  { shareId, bucket }: Removal,
+  access: BucketAccess = gcloudAccess
+) {
+  for (const { name: variant } of SIZES) {
+    const object = snapshotObject(bucket, shareId, variant)
+    await bucketRequest(
+      access,
+      `${STORAGE_API}/storage/v1/b/${object.bucket}/o/${object.name}`,
+      { method: 'DELETE' },
+      `deleting ${variant}.html`
+    )
+  }
+  process.stdout.write(
+    `removed snapshots/${shareId}/desktop.html and phone.html\n`
+  )
 }
 
 const CAPTURE_FLAGS = ['base-url', 'out', 'upload', 'profile'] as const
 
-export function removalCommand(argv: string[]): string[] | undefined {
+export function removalCommand(argv: string[]): Removal | undefined {
   const flags = readFlags(argv)
   if (flags.remove === undefined) return undefined
   const mixed = CAPTURE_FLAGS.find((flag) => flags[flag] !== undefined)
   if (mixed) refuse(`--remove cannot be used with --${mixed}`)
-  const { shareId, bucket } = parseRemoval({ ...flags, remove: flags.remove })
-  const folder = `${bucket}/snapshots/${shareId}`
-  return ['storage', 'rm', `${folder}/desktop.html`, `${folder}/phone.html`]
-}
-
-async function removeSnapshots(command: string[]) {
-  await execFileAsync('gcloud', command)
-  process.stdout.write(`removed ${command.slice(2).join(' and ')}\n`)
+  return parseRemoval({ ...flags, remove: flags.remove })
 }
 
 async function main() {
@@ -715,26 +799,25 @@ async function main() {
   const browser = options.profile
     ? undefined
     : await chromium.launch({ headless: true })
-  const pages: { path: string; html: string }[] = []
+  const pages: { variant: SizeName; html: string }[] = []
   try {
     for (const size of SIZES)
       pages.push({
-        path: join(options.outDir, `${size.name}.html`),
+        variant: size.name,
         html: await captureSize(options, size, browser)
       })
   } finally {
     await browser?.close()
   }
-  const paths: string[] = []
-  for (const { path, html } of pages) {
+  for (const { variant, html } of pages) {
+    const path = join(options.outDir, `${variant}.html`)
     await writeFile(path, html)
-    paths.push(path)
     process.stdout.write(
       `${path}: ${Buffer.byteLength(html)} bytes, ${gzipSync(html).length} gzipped\n`
     )
   }
-  if (!options.upload) return
-  for (const path of paths) await upload(path, options.upload, options.shareId)
+  if (options.upload)
+    await uploadSnapshots(options.upload, options.shareId, pages)
 }
 
 if (isMainModule(import.meta.url)) {
