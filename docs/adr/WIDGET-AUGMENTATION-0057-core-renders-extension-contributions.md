@@ -55,8 +55,10 @@ global widget discovery or rich dropdown.
 [plot editor](https://github.com/TinyTerra/ComfyUI_tinyterraNodes/blob/15411635b1d49794372e730091654521e3155dce/js/ttNxyPlotAdv.js)
 opens a menu of node ids, widget names and values when a plot box is clicked
 or typed in. A provider limited to the node's plot widgets, with
-`openOnClick` and a zero `minQueryLength`, offers the same entries on a click
-in an empty box and while typing.
+`openOnClick` and a zero `minQueryLength`, offers the first eight of those
+entries as a flat list on a click in an empty box and while typing. The nested
+menu over every upstream node, and insertions that rewrite the whole box, stay
+in the pack.
 
 **Impact Pack could offer prompt help without mutating prompt widgets.** Its
 [wildcard integration](https://github.com/ltdrdata/ComfyUI-Impact-Pack/blob/9e2d41da75c185bf7638f860d5d004035f378e9b/js/impact-pack.js)
