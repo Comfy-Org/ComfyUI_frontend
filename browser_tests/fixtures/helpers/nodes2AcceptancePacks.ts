@@ -445,3 +445,45 @@ export async function tetrisPiecePixels(comfyPage: ComfyPage, field: Bounds) {
   return matchingPixels(await decodePng(comfyPage, png), isTetrisPieceColour)
     .length
 }
+
+/** The centre of the falling piece's pixels inside the white board border; the node's own colour around the board is not counted. */
+export async function tetrisPieceCentre(
+  comfyPage: ComfyPage,
+  field: Bounds
+): Promise<{ x: number; y: number } | null> {
+  await redrawCanvas(comfyPage)
+  const image = await decodePng(
+    comfyPage,
+    await comfyPage.page.screenshot({ clip: field })
+  )
+  const border = matchingPixels(image, nearColour([255, 255, 255], 8))
+  if (border.length === 0) return null
+  const xs = border.map((point) => point.x)
+  const ys = border.map((point) => point.y)
+  const [left, right] = [Math.min(...xs), Math.max(...xs)]
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
+  const pieces = matchingPixels(image, isTetrisPieceColour).filter(
+    (point) =>
+      point.x > left && point.x < right && point.y > top && point.y < bottom
+  )
+  if (pieces.length === 0) return null
+  const sum = pieces.reduce(
+    (total, point) => ({ x: total.x + point.x, y: total.y + point.y }),
+    { x: 0, y: 0 }
+  )
+  return {
+    x: field.x + sum.x / pieces.length,
+    y: field.y + sum.y / pieces.length
+  }
+}
+
+/** The on-screen width of one Tetris cell: a tenth of the white board border's width. */
+export async function tetrisCellSize(comfyPage: ComfyPage, field: Bounds) {
+  await redrawCanvas(comfyPage)
+  const png = await comfyPage.page.screenshot({ clip: field })
+  const border = matchingPixels(
+    await decodePng(comfyPage, png),
+    nearColour([255, 255, 255], 8)
+  ).map((point) => point.x)
+  return (Math.max(...border) - Math.min(...border) + 1) / 10
+}
