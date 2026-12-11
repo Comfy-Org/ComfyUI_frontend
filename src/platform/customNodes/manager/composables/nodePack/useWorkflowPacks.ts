@@ -115,7 +115,7 @@ const _useWorkflowPacks = () => {
 
   const isUnresolvedNode = (node: LGraphNode) =>
     getWorkflowNodePackId(node) !== CORE_NODES_PACK_NAME &&
-    !(node.type in LiteGraph.registered_node_types)
+    !Object.hasOwn(LiteGraph.registered_node_types, node.type)
 
   /**
    * Get the node packs for all nodes in the workflow (including subgraphs).

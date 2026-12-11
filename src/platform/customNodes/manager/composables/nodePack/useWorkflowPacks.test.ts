@@ -287,12 +287,13 @@ describe('useWorkflowPacks', () => {
         type: 'RetiredCoreNode',
         properties: { cnr_id: 'comfy-core' }
       }),
-      createMockLGraphNode({ type: 'Note', properties: {} })
+      createMockLGraphNode({ type: 'Note', properties: {} }),
+      createMockLGraphNode({ type: 'constructor', properties: {} })
     )
 
     const { startFetchWorkflowPacks, unresolvedNodeNames } = useWorkflowPacks()
     await startFetchWorkflowPacks()
 
-    expect(unresolvedNodeNames.value).toEqual(['MysteryNode'])
+    expect(unresolvedNodeNames.value).toEqual(['MysteryNode', 'constructor'])
   })
 })
