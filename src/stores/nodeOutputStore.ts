@@ -9,6 +9,7 @@ import type {
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   ExecutedWsMessage,
@@ -241,7 +242,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           node.comfyClass === 'LoadImageOutput' ? item.filename : filepath,
         type: rootFolder
       }
-      return {
+      const projected = {
         ...result,
         url: result.url ?? resultItemUrl(result) + rand,
         previewUrl: resultItemPreviewUrl(result, {
@@ -249,6 +250,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           rand
         })
       }
+      runImageOutput.projectImage(outputs.images, item, projected)
+      return projected
     })
   }
 
@@ -331,6 +334,19 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return buildImageUrls(node, getNodeOutputByExecutionId(executionId))
   }
 
+  function cloneOutput(output: ExecutedWsMessage['output']) {
+    const copied = clone(output)
+    runImageOutput.mirrorImageOrigins(output.images, copied.images)
+    return copied
+  }
+
+  function mirrorOutput(
+    nodeLocatorId: NodeLocatorId,
+    output: ExecutedWsMessage['output']
+  ) {
+    useApp().nodeOutputs[nodeLocatorId] = cloneOutput(output)
+  }
+
   function setOutputsByLocatorId(
     nodeLocatorId: NodeLocatorId,
     outputs: ExecutedWsMessage['output'] | ResultItem | null | undefined,
@@ -348,7 +364,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     output: ExecutedWsMessage['output']
   ) {
     nodeOutputs.value[nodeLocatorId] = output
-    useApp().nodeOutputs[nodeLocatorId] = clone(output)
+    mirrorOutput(nodeLocatorId, output)
   }
 
   function setNodeOutputs(
@@ -675,7 +691,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function snapshotOutputs(): Record<string, ExecutedWsMessage['output']> {
     return Object.fromEntries(
       Object.entries(nodeOutputs.value).flatMap(([id, output]) =>
-        output ? [[id, clone(output)]] : []
+        output ? [[id, cloneOutput(output)]] : []
       )
     )
   }

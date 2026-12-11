@@ -10,6 +10,7 @@ import {
   requestAuth
 } from '@/platform/remote/ingest/ingestApi'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
+import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
 
 const defaultProjectAuth = () => requestAuth({ inSelectedProject: false })
 
@@ -21,6 +22,15 @@ export function mirrorNameOf(sidebarKey: string): string | undefined {
   const name = sidebarKey.slice(0, -'.json'.length)
   const base = name.slice(name.lastIndexOf('/') + 1)
   return base === '' || base === '.' || base === '..' ? undefined : name
+}
+
+function handleCopyApiError(err: unknown, operation: string): Promise<never> {
+  try {
+    handleAxiosError(err, operation)
+  } catch (handled) {
+    trackProjectActionRefusedFromError(handled, 'workflow_copy')
+    return Promise.reject(handled)
+  }
 }
 
 export const workflowCopyApi = {
@@ -40,7 +50,7 @@ export const workflowCopyApi = {
         if (!pagination.has_more || data.length === 0) break
       }
     } catch (err) {
-      handleAxiosError(err, 'findMirror')
+      return handleCopyApiError(err, 'findMirror')
     }
     return exact.length === 1 ? exact[0] : undefined
   },
@@ -61,7 +71,7 @@ export const workflowCopyApi = {
       )
       return response.data
     } catch (err) {
-      handleAxiosError(err, 'fork')
+      return handleCopyApiError(err, 'fork')
     }
   }
 }

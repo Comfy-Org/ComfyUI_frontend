@@ -19,6 +19,7 @@ import {
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -43,6 +44,7 @@ export function useQueueCommands(
   const { getSelectedNodes } = useSelectedLiteGraphItems()
   const settingStore = useSettingStore()
   const workflowStore = useWorkflowStore()
+  const { can, canCancelQueue } = useProjectPermissions()
   const { openSwitcherInsteadOfRun } = useUnreadyDeploymentRun()
 
   function activeWorkflowTarget(): readonly unknown[] {
@@ -89,6 +91,29 @@ export function useQueueCommands(
     return true
   }
 
+  async function queueWorkflow(
+    number: number,
+    metadata?: {
+      subscribe_to_run?: boolean
+      trigger_source?: ExecutionTriggerSource
+    }
+  ) {
+    if (!can('project.queue', 'write_own')) return
+    const runImageClickedAt =
+      metadata?.trigger_source === 'button' ? performance.now() : undefined
+    if (await deploymentStopsRun(activeWorkflowTarget)) return
+    trackRunButton(metadata)
+    if (await blockRunWithoutSubscription()) return
+
+    const batchCount = useQueueSettingsStore().batchCount
+    useTelemetry()?.trackWorkflowExecution()
+
+    await useApp().queuePrompt(number, batchCount, {
+      intent: metadata,
+      ...(runImageClickedAt !== undefined && { runImageClickedAt })
+    })
+  }
+
   const commands: ComfyCommand[] = [
     {
       id: 'Comfy.Interrupt',
@@ -96,6 +121,7 @@ export function useQueueCommands(
       label: 'Interrupt',
       category: 'essentials',
       function: async (metadata?: Record<string, unknown>) => {
+        if (!canCancelQueue()) return
         const requestedJobId = metadata?.jobId
         const jobId =
           typeof requestedJobId === 'string' && requestedJobId.length > 0
@@ -114,6 +140,7 @@ export function useQueueCommands(
       label: 'Clear Pending Tasks',
       category: 'essentials',
       function: async () => {
+        if (!canCancelQueue()) return
         if (!(await useQueueStore().clear(['queue']))) {
           toast.error(t('queue.failedToClearJobs'))
           return
@@ -142,20 +169,7 @@ export function useQueueCommands(
       label: 'Queue Prompt',
       versionAdded: '1.3.7',
       category: 'essentials',
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        if (await deploymentStopsRun(activeWorkflowTarget)) return
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-
-        useTelemetry()?.trackWorkflowExecution()
-
-        await useApp().queuePrompt(0, batchCount, { intent: metadata })
-      }
+      function: (metadata) => queueWorkflow(0, metadata)
     },
     {
       id: 'Comfy.QueuePromptFront',
@@ -163,20 +177,7 @@ export function useQueueCommands(
       label: 'Queue Prompt (Front)',
       versionAdded: '1.3.7',
       category: 'essentials',
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        if (await deploymentStopsRun(activeWorkflowTarget)) return
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-
-        useTelemetry()?.trackWorkflowExecution()
-
-        await useApp().queuePrompt(-1, batchCount, { intent: metadata })
-      }
+      function: (metadata) => queueWorkflow(-1, metadata)
     },
     {
       id: 'Comfy.QueueSelectedOutputNodes',
@@ -187,6 +188,7 @@ export function useQueueCommands(
         subscribe_to_run?: boolean
         trigger_source?: ExecutionTriggerSource
       }) => {
+        if (!can('project.queue', 'write_own')) return
         if (await deploymentStopsRun(selectedNodesTarget)) return
         trackRunButton(metadata)
         if (await blockRunWithoutSubscription()) return

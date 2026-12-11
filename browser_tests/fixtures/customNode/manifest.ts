@@ -916,3 +916,19 @@ export function loadApplicableAutogrowCases() {
       : []
   })
 }
+
+function sliceHasPack(...names: string[]): boolean {
+  const wanted = new Set(names.map((name) => name.toLowerCase()))
+  return loadManifest().some(({ pack }) => wanted.has(pack.toLowerCase()))
+}
+
+export function sliceHasVideoHelperSuite(): boolean {
+  return sliceHasPack('ComfyUI-VideoHelperSuite')
+}
+
+export function sliceHasPromptCombinator(): boolean {
+  return (
+    customNodesManifest() === 'cloud' &&
+    sliceHasPack('ComfyUI-Prompt-Combinator')
+  )
+}

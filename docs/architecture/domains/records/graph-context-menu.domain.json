@@ -10,7 +10,7 @@
   "publicEntryPoints": [
     "src/renderer/extensions/graphContextMenu/NodeContextMenu.vue",
     "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.ts",
-    "src/renderer/extensions/graphContextMenu/useGroupContextMenu.ts",
+    "src/renderer/extensions/graphContextMenu/useCanvasContextMenus.ts",
     "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.ts",
     "src/renderer/extensions/graphContextMenu/nodeMenu.ts"
   ],
@@ -32,7 +32,7 @@
         "src/renderer/extensions/graphContextMenu/useImageMenuOptions.test.ts",
         "src/renderer/extensions/graphContextMenu/useSelectionMenuOptions.test.ts",
         "src/renderer/extensions/graphContextMenu/contextMenuConverter.test.ts",
-        "src/renderer/extensions/graphContextMenu/useGroupContextMenu.test.ts",
+        "src/renderer/extensions/graphContextMenu/useCanvasContextMenus.test.ts",
         "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.test.ts"
       ]
     },
