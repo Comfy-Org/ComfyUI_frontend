@@ -1,26 +1,27 @@
 # Static PR previews
 
 A static PR preview is a cloud build of one commit of a ComfyUI_frontend PR,
-served at `https://pr-<N>.<preview domain>` against shared **testcloud**. Use it
+served at `https://pr-<N>.fe.engcomfy.com` against shared **testcloud**. Use it
 to click through a frontend change without running anything locally.
 
-> The preview domain is not decided yet (FRONT-5207). Until it is, every
-> config holds the placeholder `PREVIEW_DOMAIN_TBD.example` and no preview is
-> served. It will never be `comfy.org` or a subdomain of it.
+> Previews live at `https://pr-<N>.fe.engcomfy.com`, behind Cloudflare Access
+> (FRONT-5207). The preview domain value is the sub-zone `fe.engcomfy.com`,
+> never the bare `engcomfy.com`: `pr-<N>.engcomfy.com` and
+> `fe-pr-<N>.engcomfy.com` already belong to the ephemeral environments.
 
 ## Decisions
 
 Agreed by Luke, December 10, 2026. Where the earlier design report differs,
 these win.
 
-| Decision                             | Choice                                                                                                   |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Who gets a preview                   | Same-repo PRs opened by anyone in the Comfy-Org org. Fork PRs never get one, staff forks included.       |
-| Draft PRs                            | Get previews.                                                                                            |
-| The full-environment `preview` label | Kept as is; not renamed (yet).                                                                           |
-| Preview domain                       | Undecided (FRONT-5207). One variable per repository, placeholder `PREVIEW_DOMAIN_TBD.example`.           |
-| Build                                | Static, test leg only, uploaded to `gs://comfy-cloud-frontend-assets-test/versions/preview-<PR>-<sha>/`. |
-| Serving                              | testcloud nginx wildcard vhost `pr-<N>.<domain>`, behind Cloudflare Access.                              |
+| Decision                             | Choice                                                                                                     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Who gets a preview                   | Same-repo PRs opened by anyone in the Comfy-Org org. Fork PRs never get one, staff forks included.         |
+| Draft PRs                            | Get previews.                                                                                              |
+| The full-environment `preview` label | Kept as is; not renamed (yet).                                                                             |
+| Preview domain                       | `fe.engcomfy.com`, hosts `pr-<N>.fe.engcomfy.com` (FRONT-5207, Dec 10, 2026). One variable per repository. |
+| Build                                | Static, test leg only, uploaded to `gs://comfy-cloud-frontend-assets-test/versions/preview-<PR>-<sha>/`.   |
+| Serving                              | testcloud nginx wildcard vhost `pr-<N>.fe.engcomfy.com`, behind Cloudflare Access.                         |
 
 The gate never uses `author_association`, `pull_request_target` or
 `workflow_run`. Most org members have private membership, so
@@ -47,7 +48,7 @@ and open the PR from there.
 Once the upload finishes, the PR shows it in two places:
 
 - the **Static preview** section of the PR report comment:
-  `Preview: https://pr-<N>.<domain> @ <sha7>`;
+  `Preview: https://pr-<N>.fe.engcomfy.com @ <sha7>`;
 - a `preview/static` commit status on the head commit, whose **Details** link
   is the preview.
 
@@ -88,7 +89,7 @@ and the badge tells you which one.
 |               | Static preview                                            | `preview` / `preview-cpu` / `preview-gpu` label         |
 | ------------- | --------------------------------------------------------- | ------------------------------------------------------- |
 | What you get  | This PR's frontend build, served against shared testcloud | A whole isolated cloud environment in its own namespace |
-| URL           | `https://pr-<N>.<preview domain>`                         | `https://fe-pr-<N>.testenvs.comfy.org`                  |
+| URL           | `https://pr-<N>.fe.engcomfy.com`                          | `https://fe-pr-<N>.testenvs.comfy.org`                  |
 | Start         | Automatic for eligible PRs                                | Add the label                                           |
 | Data          | Shared testcloud                                          | Its own                                                 |
 | Cost and time | One static build, minutes                                 | Full deploy, much longer                                |
@@ -114,18 +115,18 @@ flowchart LR
 
 ### Where each piece lives
 
-| Piece                                                                        | Repository       | Location                                                                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gate and dispatch                                                            | ComfyUI_frontend | .github/workflows/pr-static-preview.yaml and .github/actions/preview-gate (#25382, #25383)                                                                                                                                                                           |
-| Teardown dispatch on close                                                   | ComfyUI_frontend | `.github/workflows/cloud-dispatch-cleanup.yaml`, job `static-preview`                                                                                                                                                                                                |
-| PR report section                                                            | ComfyUI_frontend | `.github/workflows/pr-static-preview-report.yaml`                                                                                                                                                                                                                    |
-| Dispatch guard, static build, upload, status                                 | cloud            | [`frontend-asset-predeploy.yml`](https://github.com/Comfy-Org/cloud/blob/main/.github/workflows/frontend-asset-predeploy.yml), jobs `guard` and `static-preview-*`                                                                                                   |
-| Teardown and reconcile                                                       | cloud            | [`preview-reconcile.yml`](https://github.com/Comfy-Org/cloud/blob/main/.github/workflows/preview-reconcile.yml), job `static-previews`; [`static_preview_reconciler.py`](https://github.com/Comfy-Org/cloud/blob/main/scripts/testenvs/static_preview_reconciler.py) |
-| nginx vhost and banner                                                       | cloud            | `infrastructure/argocd/apps/comfy-apps/charts/nginx-frontend/base/templates/_preview_vhost.tpl`, `previewVhost` in the test-v2 overlay                                                                                                                               |
-| Gateway listener and route                                                   | cloud            | `infrastructure/argocd/apps/comfy-apps/charts/cloud-ingress`, `previewGateway` in the test-v2 overlay                                                                                                                                                                |
-| Upload service account and WIF provider                                      | comfy-infra      | `terraform/gcp/comfy-cloud-dev/cicd/frontend_preview_upload_wif.tf` (`frontend-preview-uploader`)                                                                                                                                                                    |
-| Bucket lifecycle rule (`versions/preview-`)                                  | comfy-infra      | `terraform/gcp/comfy-cloud-dev/gcs/main.tf`; runbook [`frontend-asset-retention.md`](https://github.com/Comfy-Org/comfy-infra/blob/main/docs/runbooks/frontend-asset-retention.md)                                                                                   |
-| DNS, wildcard certificate, Cloudflare Access app, Firebase authorized domain | comfy-infra      | the preview domain's Terraform (FRONT-5215)                                                                                                                                                                                                                          |
+| Piece                                                                  | Repository       | Location                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gate and dispatch                                                      | ComfyUI_frontend | .github/workflows/pr-static-preview.yaml and .github/actions/preview-gate (#25382, #25383)                                                                                                                                                                           |
+| Teardown dispatch on close                                             | ComfyUI_frontend | `.github/workflows/cloud-dispatch-cleanup.yaml`, job `static-preview`                                                                                                                                                                                                |
+| PR report section                                                      | ComfyUI_frontend | `.github/workflows/pr-static-preview-report.yaml`                                                                                                                                                                                                                    |
+| Dispatch guard, static build, upload, status                           | cloud            | [`frontend-asset-predeploy.yml`](https://github.com/Comfy-Org/cloud/blob/main/.github/workflows/frontend-asset-predeploy.yml), jobs `guard` and `static-preview-*`                                                                                                   |
+| Teardown and reconcile                                                 | cloud            | [`preview-reconcile.yml`](https://github.com/Comfy-Org/cloud/blob/main/.github/workflows/preview-reconcile.yml), job `static-previews`; [`static_preview_reconciler.py`](https://github.com/Comfy-Org/cloud/blob/main/scripts/testenvs/static_preview_reconciler.py) |
+| nginx vhost and banner                                                 | cloud            | `infrastructure/argocd/apps/comfy-apps/charts/nginx-frontend/base/templates/_preview_vhost.tpl`, `previewVhost` in the test-v2 overlay                                                                                                                               |
+| Gateway listener and route                                             | cloud            | `infrastructure/argocd/apps/comfy-apps/charts/cloud-ingress`, `previewGateway` in the test-v2 overlay                                                                                                                                                                |
+| Upload service account and WIF provider                                | comfy-infra      | `terraform/gcp/comfy-cloud-dev/cicd/frontend_preview_upload_wif.tf` (`frontend-preview-uploader`)                                                                                                                                                                    |
+| Bucket lifecycle rule (`versions/preview-`)                            | comfy-infra      | `terraform/gcp/comfy-cloud-dev/gcs/main.tf`; runbook [`frontend-asset-retention.md`](https://github.com/Comfy-Org/comfy-infra/blob/main/docs/runbooks/frontend-asset-retention.md)                                                                                   |
+| DNS (`*.fe.engcomfy.com`), wildcard certificate, Cloudflare Access app | comfy-infra      | `zones/engcomfy-com`, certificate manager and zero-trust Terraform (FRONT-5215). Firebase already authorizes `engcomfy.com`                                                                                                                                          |
 
 The upload service account can only write and delete under
 `versions/preview-` in the test bucket, and only from the cloud repository's
@@ -137,12 +138,12 @@ buckets.
 | Repository       | Name                                                  | Kind                                | Purpose                                                                                 |
 | ---------------- | ----------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
 | ComfyUI_frontend | `PR_STATIC_PREVIEW_ENABLED`                           | variable                            | `true` turns dispatch on. The switch.                                                   |
-| ComfyUI_frontend | `PR_STATIC_PREVIEW_DOMAIN`                            | variable                            | Preview domain for the report section. Unset or the placeholder means no section.       |
+| ComfyUI_frontend | `PR_STATIC_PREVIEW_DOMAIN`                            | variable                            | `fe.engcomfy.com`, for the report section. Unset means no section.                      |
 | ComfyUI_frontend | `PR_STATIC_PREVIEW_STATUS_SENDER`                     | variable                            | The only login whose `preview/static` status is trusted, `cloud-code-bot[bot]`.         |
 | ComfyUI_frontend | `PREVIEW_GATE_APP_ID`, `PREVIEW_GATE_APP_PRIVATE_KEY` | variable, secret                    | Optional org-membership check (`members:read`). Setting only one fails the gate closed. |
 | ComfyUI_frontend | `PREVIEW_GATE_BOT_ALLOWLIST`                          | variable                            | Bot logins that may get previews. Unset means none.                                     |
 | ComfyUI_frontend | `CLOUD_DISPATCH_TOKEN`                                | secret, `pr-preview` environment    | Sends the dispatches to cloud.                                                          |
-| cloud            | `PREVIEW_DOMAIN`                                      | variable                            | Preview domain for the status.                                                          |
+| cloud            | `PREVIEW_DOMAIN`                                      | variable                            | `fe.engcomfy.com`, for the status.                                                      |
 | cloud            | `PREVIEW_UPLOAD_SA`, `PREVIEW_WIF_PROVIDER`           | variables, `pr-preview` environment | The upload service account and its provider.                                            |
 
 ### Turning previews off
@@ -184,8 +185,8 @@ Work down the chain and stop at the first step that is wrong.
    ```bash
    gh api "repos/Comfy-Org/ComfyUI_frontend/commits/<sha>/statuses" --jq '.[] | select(.context=="preview/static")'
    ```
-   No status means cloud's `static-preview-status` job was skipped (domain
-   still the placeholder) or failed. A status without a report section means
+   No status means cloud's `static-preview-status` job was skipped (cloud
+   `PREVIEW_DOMAIN` unset) or failed. A status without a report section means
    `PR: Static Preview Report` skipped. Its notice says why: domain unset,
    sender mismatch, or the URL did not match the PR.
 5. **Does the host answer?** A redirect to Cloudflare Access is expected. A
@@ -199,10 +200,15 @@ cannot report is kept and fails the run rather than being deleted.
 
 ## Security notes
 
-- **A separate site.** Previews live on their own registrable domain, never
+- **Cross-site from comfy.org.** Previews live under `fe.engcomfy.com`, never
   under `comfy.org`. Their cookies and storage cannot reach `comfy.org`, and
   testcloud does not list them in CORS or trusted session origins. Each
   preview host gets its own testcloud session.
+- **Same site as other engcomfy.com hosts.** `engcomfy.com` is not a public
+  suffix, so a preview's JavaScript is same-site with every other
+  `*.engcomfy.com` tool and environment. It can send them credentialed
+  same-site requests and set `Domain=engcomfy.com` cookies. Services on
+  engcomfy.com should refuse `Sec-Fetch-Site: same-site` writes.
 - **Cloudflare Access** in front of every preview host limits it to Comfy
   accounts. The objects are in a private bucket, and nginx reads them with
   its own credentials.
