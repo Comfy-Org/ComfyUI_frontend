@@ -568,6 +568,16 @@ describe('PrimitiveNode', () => {
     }
   )
 
+  it('does not warn when it feeds a forceInput without a widget', async () => {
+    const { graph, primitive, target } = stringTargetFixture()
+    primitive.connect(0, target, 0)
+    primitive.widgets![0].value = 'a photo of cat'
+
+    await graphToPrompt(graph)
+
+    expect(console.warn).not.toHaveBeenCalled()
+  })
+
   it("keeps the target widget's serialized value on a widget input", async () => {
     const { graph, primitive, target } = stringTargetFixture()
     target.inputs[0].widget = {
