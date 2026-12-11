@@ -196,7 +196,6 @@
     "coachBody": "描述您的想法，請它建立並執行工作流程。它可以看到您的畫布和檔案。",
     "coachHistoryBody": "先前的對話會儲存在這裡。開啟其中一個以檢視，或繼續與 Agent 協作。",
     "coachHistoryTitle": "從上次中斷處繼續",
-    "coachHoldNotice": "當您完成或略過導覽後，系統將傳送您的訊息。",
     "coachProgress": "{current} / {total}",
     "coachTitle": "認識您的 Comfy Agent",
     "coachWorkflowBody": "每個工作流程分頁各有自己的聊天。切換分頁時，也會切換至該分頁的聊天。",
@@ -313,6 +312,7 @@
       "noOriginWorkflow": "這些錯誤並非來自目前開啟的工作流程，因此未附加任何內容。",
       "problemCount": "{count} 個問題 | {count} 個問題",
       "remove": "移除附加的問題",
+      "reportUnavailable": "無法附加完整的錯誤報告。代理程式將只能取得錯誤摘要。",
       "workflowChanged": "含有這些錯誤的工作流程已不再開啟，因此未附加任何內容。"
     },
     "extensionChange": {
@@ -2192,6 +2192,13 @@
         "toastMessage": "此請求已被內容審查系統封鎖。請嘗試更改提示詞或輸入內容。",
         "toastTitle": "內容已封鎖"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "您的磁碟空間已滿。請釋放一些空間後再執行。",
+        "title": "磁碟空間已滿",
+        "toastMessage": "您的磁碟空間已滿。請釋放一些空間後再執行。",
+        "toastTitle": "磁碟空間已滿"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "節點在執行時發生錯誤。",
@@ -2199,12 +2206,26 @@
         "toastMessage": "此節點在執行時發生錯誤。請檢查其輸入或嘗試不同的設定。",
         "toastTitle": "{nodeName} 執行失敗"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "找不到此次執行所需的檔案。請檢查檔案路徑，或再次選取該檔案。",
+        "title": "找不到檔案",
+        "toastMessage": "找不到此次執行所需的檔案。請檢查檔案路徑，或再次選取該檔案。",
+        "toastTitle": "找不到檔案"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "此工作流程已停止進行。請重新執行。",
         "title": "生成停滯",
         "toastMessage": "此工作流程已停止進行。請重新執行。",
         "toastTitle": "生成停滯"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "顯示卡或其驅動程式回報錯誤。請更新您的 GPU 驅動程式，重新啟動 ComfyUI 後再執行一次。",
+        "title": "GPU 錯誤",
+        "toastMessage": "顯示卡或其驅動程式回報錯誤。請更新您的 GPU 驅動程式，重新啟動 ComfyUI 後再執行一次。",
+        "toastTitle": "GPU 錯誤"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2234,12 +2255,33 @@
         "toastMessage": "請在執行此工作流程前輸入提示詞。",
         "toastTitle": "提示詞為空"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "缺少 VAE 輸入。此 checkpoint 不含 VAE：請使用 VAE 載入器載入一個，並將其連接。",
+        "title": "無效的 VAE 輸入",
+        "toastMessage": "{nodeName} 缺少 VAE 輸入。",
+        "toastTitle": "無效的 VAE 輸入"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "工作流程請求無效。請檢查工作流程後再試一次。",
         "title": "工作流程請求無效",
         "toastMessage": "工作流程請求無效。請檢查工作流程後再試一次。",
         "toastTitle": "工作流程請求無效"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 找不到所需的模型。請將模型下載到正確的 models 資料夾，然後再執行一次。",
+        "title": "找不到模型",
+        "toastMessage": "{nodeName} 找不到所需的模型。請將模型下載到正確的 models 資料夾，然後再執行一次。",
+        "toastTitle": "找不到模型"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 需要尚未安裝的 Python 套件。請安裝自訂節點套件的相依需求，然後重新啟動 ComfyUI。",
+        "title": "缺少 Python 套件",
+        "toastMessage": "{nodeName} 需要尚未安裝的 Python 套件。",
+        "toastTitle": "缺少 Python 套件"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2248,12 +2290,47 @@
         "toastMessage": "一個或多個必要模型無法存取。",
         "toastTitle": "需要模型存取權限"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI 的模型編譯器在此次執行時失敗。請使用 --disable-comfy-compiler 選項啟動 ComfyUI，然後再執行一次。",
+        "title": "模型編譯器失敗",
+        "toastMessage": "ComfyUI 的模型編譯器在此次執行時失敗。請使用 --disable-comfy-compiler 選項啟動 ComfyUI，然後再執行一次。",
+        "toastTitle": "模型編譯器失敗"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "模型無法下載。請再試一次。",
         "title": "模型下載失敗",
         "toastMessage": "模型無法下載。請再試一次。",
         "toastTitle": "模型下載失敗"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "模型檔案已損毀或只下載了一部分。請刪除後重新下載。",
+        "title": "模型檔案損毀",
+        "toastMessage": "模型檔案已損毀或只下載了一部分。請刪除後重新下載。",
+        "toastTitle": "模型檔案損毀"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "此模型檔案已載入，但其類型不適用於此節點，或者此版本的 ComfyUI 不支援它。請檢查模型類型，或更新 ComfyUI 與節點套件。",
+        "title": "不支援此模型",
+        "toastMessage": "此模型檔案已載入，但其類型不適用於此節點，或者此版本的 ComfyUI 不支援它。請檢查模型類型，或更新 ComfyUI 與節點套件。",
+        "toastTitle": "不支援此模型"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI 無法透過網路連線到伺服器。請檢查您的連線後再執行。",
+        "title": "網路錯誤",
+        "toastMessage": "ComfyUI 無法透過網路連線到伺服器。請檢查您的連線後再執行。",
+        "toastTitle": "網路錯誤"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 的程式碼發生錯誤。請更新該節點的自訂節點套件，或向其作者回報此錯誤。",
+        "title": "節點錯誤",
+        "toastMessage": "{nodeName} 的程式碼發生錯誤。請更新其自訂節點套件，或向其作者回報此錯誤。",
+        "toastTitle": "節點錯誤"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2297,6 +2374,13 @@
         "toastMessage": "請求在執行前失敗。請再試一次。",
         "toastTitle": "請求失敗"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "此次執行在完成前已取消。",
+        "title": "執行已取消",
+        "toastMessage": "此次執行在完成前已取消。",
+        "toastTitle": "執行已取消"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "執行意外結束。請再試一次。",
@@ -2310,6 +2394,13 @@
         "title": "無法開始執行",
         "toastMessage": "無法開始執行。請再試一次。",
         "toastTitle": "無法開始執行"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 已主動停止此次執行，例如因為批次已完成。",
+        "title": "執行已被節點停止",
+        "toastMessage": "{nodeName} 已主動停止此次執行，例如因為批次已完成。",
+        "toastTitle": "執行已被節點停止"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2353,6 +2444,13 @@
         "title": "需要升級訂閱",
         "toastMessage": "請升級您的訂閱以使用這些私人模型：{modelNames}。",
         "toastTitle": "需要升級訂閱"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "此工作流程的兩個部分無法搭配，通常是來自不同模型家族的模型、LoRA 或文字編碼器。請確認它們全都與 checkpoint 相符。",
+        "title": "模型不相符",
+        "toastMessage": "此工作流程的兩個部分無法搭配，通常是來自不同模型家族的模型、LoRA 或文字編碼器。請確認它們全都與 checkpoint 相符。",
+        "toastTitle": "模型不相符"
       },
       "timeout": {
         "itemLabel": "{nodeName}",

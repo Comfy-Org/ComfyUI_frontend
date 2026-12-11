@@ -196,7 +196,6 @@
     "coachBody": "描述你的想法，让它构建并运行工作流。它可以查看你的画布和文件。",
     "coachHistoryBody": "之前的聊天记录会保存在这里。打开一条记录以查看，或继续与智能体协作。",
     "coachHistoryTitle": "从上次中断处继续",
-    "coachHoldNotice": "完成或跳过引导教程后，你的消息将会发送。",
     "coachProgress": "{current} / {total}",
     "coachTitle": "认识你的 Comfy Agent",
     "coachWorkflowBody": "每个工作流标签页都有各自的聊天记录。切换标签页会切换到该标签页的聊天。",
@@ -313,6 +312,7 @@
       "noOriginWorkflow": "这些错误并非来自已打开的工作流，因此未附加任何内容。",
       "problemCount": "{count} 个问题 | {count} 个问题",
       "remove": "移除已附加的问题",
+      "reportUnavailable": "无法附加完整的错误报告。代理将仅获取错误摘要。",
       "workflowChanged": "包含这些错误的工作流已不再打开，因此未附加任何内容。"
     },
     "extensionChange": {
@@ -2192,6 +2192,13 @@
         "toastMessage": "该请求被内容审核系统拦截。请尝试更改提示词或输入内容。",
         "toastTitle": "内容被拦截"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "你的磁盘已满。请释放一些空间，然后再次运行。",
+        "title": "磁盘已满",
+        "toastMessage": "你的磁盘已满。请释放一些空间，然后再次运行。",
+        "toastTitle": "磁盘已满"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "节点在执行过程中发生错误。",
@@ -2199,12 +2206,26 @@
         "toastMessage": "该节点在执行过程中发生错误。请检查其输入或尝试其他配置。",
         "toastTitle": "{nodeName} 执行失败"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "未找到本次运行所需的文件。请检查文件路径，或重新选择该文件。",
+        "title": "未找到文件",
+        "toastMessage": "未找到本次运行所需的文件。请检查文件路径，或重新选择该文件。",
+        "toastTitle": "未找到文件"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "此工作流停止进展。请重新运行。",
         "title": "生成停滞",
         "toastMessage": "此工作流停止进展。请重新运行。",
         "toastTitle": "生成停滞"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "显卡或其驱动程序报告了错误。请更新 GPU 驱动程序，重启 ComfyUI 后再次运行。",
+        "title": "GPU 错误",
+        "toastMessage": "显卡或其驱动程序报告了错误。请更新 GPU 驱动程序，重启 ComfyUI 后再次运行。",
+        "toastTitle": "GPU 错误"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2234,12 +2255,33 @@
         "toastMessage": "请在运行此工作流前输入提示词。",
         "toastTitle": "提示词为空"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "缺少 VAE 输入。此检查点没有 VAE：请使用 VAE 加载器加载一个并将其连接。",
+        "title": "无效的 VAE 输入",
+        "toastMessage": "{nodeName} 缺少 VAE 输入。",
+        "toastTitle": "无效的 VAE 输入"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "工作流请求无效。请检查工作流后重试。",
         "title": "无效的工作流请求",
         "toastMessage": "工作流请求无效。请检查工作流后重试。",
         "toastTitle": "无效的工作流请求"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 找不到所需的模型。请将模型下载到正确的 models 文件夹中，然后再次运行。",
+        "title": "未找到模型",
+        "toastMessage": "{nodeName} 找不到所需的模型。请将模型下载到正确的 models 文件夹中，然后再次运行。",
+        "toastTitle": "未找到模型"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 需要一个尚未安装的 Python 包。请安装自定义节点包的依赖项，然后重启 ComfyUI。",
+        "title": "缺少 Python 包",
+        "toastMessage": "{nodeName} 需要一个尚未安装的 Python 包。",
+        "toastTitle": "缺少 Python 包"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2248,12 +2290,47 @@
         "toastMessage": "一个或多个所需模型无法访问。",
         "toastTitle": "需要模型访问权限"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI 的模型编译器在此次运行中失败。请使用 --disable-comfy-compiler 选项启动 ComfyUI，然后再次运行。",
+        "title": "模型编译器失败",
+        "toastMessage": "ComfyUI 的模型编译器在此次运行中失败。请使用 --disable-comfy-compiler 选项启动 ComfyUI，然后再次运行。",
+        "toastTitle": "模型编译器失败"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "模型无法下载。请重试。",
         "title": "模型下载失败",
         "toastMessage": "模型无法下载。请重试。",
         "toastTitle": "模型下载失败"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "模型文件已损坏或仅下载了一部分。请将其删除后重新下载。",
+        "title": "模型文件已损坏",
+        "toastMessage": "模型文件已损坏或仅下载了一部分。请将其删除后重新下载。",
+        "toastTitle": "模型文件已损坏"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "此模型文件已加载，但类型不适用于此节点，或者此版本的 ComfyUI 不支持它。请检查模型类型，或更新 ComfyUI 和节点包。",
+        "title": "不支持的模型",
+        "toastMessage": "此模型文件已加载，但类型不适用于此节点，或者此版本的 ComfyUI 不支持它。请检查模型类型，或更新 ComfyUI 和节点包。",
+        "toastTitle": "不支持的模型"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI 无法通过网络连接到服务器。请检查你的网络连接，然后再次运行。",
+        "title": "网络错误",
+        "toastMessage": "ComfyUI 无法通过网络连接到服务器。请检查你的网络连接，然后再次运行。",
+        "toastTitle": "网络错误"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 自身的代码中出现了错误。请更新该节点的自定义节点包，或向其作者报告此错误。",
+        "title": "节点错误",
+        "toastMessage": "{nodeName} 自身的代码中出现了错误。请更新其自定义节点包，或向其作者报告此错误。",
+        "toastTitle": "节点错误"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2297,6 +2374,13 @@
         "toastMessage": "请求在运行完成前失败。请重试。",
         "toastTitle": "请求失败"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "运行在完成前已取消。",
+        "title": "运行已取消",
+        "toastMessage": "运行在完成前已取消。",
+        "toastTitle": "运行已取消"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "运行意外结束。请重试。",
@@ -2310,6 +2394,13 @@
         "title": "无法启动运行",
         "toastMessage": "无法启动运行。请重试。",
         "toastTitle": "无法启动运行"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 有意停止了运行，例如因为一个批次已完成。",
+        "title": "运行被节点停止",
+        "toastMessage": "{nodeName} 有意停止了运行，例如因为一个批次已完成。",
+        "toastTitle": "运行被节点停止"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2353,6 +2444,13 @@
         "title": "需要升级订阅",
         "toastMessage": "请升级您的订阅以使用这些私有模型：{modelNames}。",
         "toastTitle": "需要升级订阅"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "此工作流中的两个部分不兼容，通常是来自不同模型系列的模型、LoRA 或文本编码器。请检查它们是否都与检查点匹配。",
+        "title": "模型不匹配",
+        "toastMessage": "此工作流中的两个部分不兼容，通常是来自不同模型系列的模型、LoRA 或文本编码器。请检查它们是否都与检查点匹配。",
+        "toastTitle": "模型不匹配"
       },
       "timeout": {
         "itemLabel": "{nodeName}",

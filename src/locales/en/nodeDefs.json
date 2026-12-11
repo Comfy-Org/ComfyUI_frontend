@@ -6910,6 +6910,148 @@
       }
     }
   },
+  "Flux31ImageToVideoNode": {
+    "display_name": "Flux 3.1 Image to Video",
+    "description": "Animates an image with FLUX 3.1: it becomes the opening frame of a clip with synchronized audio.",
+    "inputs": {
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "The opening frame of the clip."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "How the scene should move and sound; the prompt is interpreted and expanded before generation."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "'quality' gives the best result, especially with references; 'fast' returns sooner and costs less per second."
+      },
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Output aspect ratio. 'auto' is chosen from the prompt and any inputs."
+      },
+      "duration": {
+        "name": "duration",
+        "tooltip": "Clip length in seconds."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Output resolution. Sizes are multiples of 32, so 720p at 16:9 is 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderation tolerance, 0 is the strictest."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed to determine if node should re-run; FLUX picks its own seed, so actual results are nondeterministic regardless of this value."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "display_name": "Flux 3.1 Reference to Video",
+    "description": "Generates a video with synchronized audio from 1 to 8 references via FLUX 3.1: images carry subjects and settings, a clip lends its motion or is edited in place, and audio becomes the score or the voice. Refer to them in the prompt as {'@'}Image1, {'@'}Video1 and {'@'}Audio1.",
+    "inputs": {
+      "images": {
+        "name": "images",
+        "tooltip": "Reference images, addressed in the prompt as @Image1, @Image2 and so on."
+      },
+      "videos": {
+        "name": "videos",
+        "tooltip": "Reference clips, addressed as @Video1, @Video2 and so on. Only the first 20 seconds of each are used."
+      },
+      "audios": {
+        "name": "audios",
+        "tooltip": "Reference audio of up to 60 seconds each, addressed as @Audio1, @Audio2 and so on."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "What the clip should show and sound like, and what each reference is for; address them as @Image1, @Video1 and @Audio1. To edit a clip, connect it as a video and say what changes and what stays."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "'quality' gives the best result, especially with references; 'fast' returns sooner and costs less per second."
+      },
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Output aspect ratio. 'auto' is chosen from the prompt and any inputs."
+      },
+      "duration": {
+        "name": "duration",
+        "tooltip": "Clip length in seconds."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Output resolution. Sizes are multiples of 32, so 720p at 16:9 is 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderation tolerance, 0 is the strictest."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed to determine if node should re-run; FLUX picks its own seed, so actual results are nondeterministic regardless of this value."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "display_name": "Flux 3.1 Text to Video",
+    "description": "Generates a video with synchronized audio from a text prompt via FLUX 3.1.",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "What you want, in plain language; the prompt is interpreted and expanded before generation. Describe ambient sound, music and speech separately for layered audio."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "'quality' gives the best result, especially with references; 'fast' returns sooner and costs less per second."
+      },
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Output aspect ratio. 'auto' is chosen from the prompt and any inputs."
+      },
+      "duration": {
+        "name": "duration",
+        "tooltip": "Clip length in seconds."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Output resolution. Sizes are multiples of 32, so 720p at 16:9 is 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderation tolerance, 0 is the strictest."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed to determine if node should re-run; FLUX picks its own seed, so actual results are nondeterministic regardless of this value."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Flux3ImageNode": {
     "display_name": "FLUX 3 Image",
     "description": "Generates an image with FLUX 3 Image from a prompt, or edits and combines up to 10 reference images. Refer to the references in the prompt as image 1, image 2, and so on.",
@@ -16307,6 +16449,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "display_name": "Meshy: Edit Model",
+    "description": "Reshape an untextured Meshy model from a one-sentence prompt. The result is a new untextured high-poly GLB.",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "One sentence describing a change of shape: add, remove, enlarge or reshape a part. The whole model may change. For colour or material use Texture Model."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Not sent to Meshy. Change it to run the edit again with the same inputs."
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "Task id of an untextured Meshy model: Text to Model, Image or Multi-Image to Model with texture off, or an earlier edit. Textured, Smart Topology and low-poly models are refused. Link either this or model_3d."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "An untextured, watertight GLB file to edit instead of a task id; Meshy refuses textured files and files with holes. Link either this or meshy_task_id."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Up to 5 images showing what the change should look like."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "Untextured high-poly GLB. Texture Model takes it as is; it is above the rigging limit, so Rig Model refuses it."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: Image to Model",
     "inputs": {
@@ -16638,6 +16819,34 @@
       }
     }
   },
+  "MeshyRiggingCheckNode": {
+    "display_name": "Meshy: Rigging Check",
+    "description": "Ask Meshy whether a finished model can be rigged and animated, and which animation type fits, before running Rig Model.",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "Task id of a finished Meshy model: Text, Image or Multi-Image to Model, Texture Model or Edit Model output."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggable",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animatable",
+        "tooltip": "Whether Animate Model can animate the model once it is rigged."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped, quadruped or other. Set animation_type on Rig Model to quadruped when it says so."
+      },
+      "3": {
+        "name": "reasons",
+        "tooltip": "Why the model cannot be rigged or animated, one reason per line. Empty when it can."
+      }
+    }
+  },
   "MeshyRigModelNode": {
     "display_name": "Meshy: Rig Model",
     "description": "Provides a rigged character in standard formats. Auto-rigging is currently not suitable for untextured meshes, non-humanoid assets, or humanoid assets with unclear limb and body structure.",
@@ -16652,6 +16861,10 @@
       "texture_image": {
         "name": "texture_image",
         "tooltip": "The model's UV-unwrapped base color texture image."
+      },
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped for a humanoid, quadruped for a four-legged animal. Rigging Check tells which one fits."
       }
     },
     "outputs": {

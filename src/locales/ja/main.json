@@ -196,7 +196,6 @@
     "coachBody": "アイデアを説明し、ワークフローの作成と実行を依頼できます。エージェントはキャンバスとファイルを確認できます。",
     "coachHistoryBody": "以前のチャットはここに保存されます。開いて確認するか、エージェントとの作業を続けられます。",
     "coachHistoryTitle": "前回の続きから再開",
-    "coachHoldNotice": "ツアーを完了するかスキップすると、メッセージが送信されます。",
     "coachProgress": "{total}件中{current}件",
     "coachTitle": "Comfy Agentの紹介",
     "coachWorkflowBody": "各ワークフロータブにはそれぞれ専用のチャットがあります。タブを切り替えると、そのタブのチャットに切り替わります。",
@@ -313,6 +312,7 @@
       "noOriginWorkflow": "これらのエラーは開いているワークフローから発生したものではないため、何も添付されませんでした。",
       "problemCount": "{count} 件の問題 | {count} 件の問題",
       "remove": "添付した問題を削除",
+      "reportUnavailable": "完全なエラーレポートを添付できませんでした。エージェントにはエラーの概要のみが送られます。",
       "workflowChanged": "これらのエラーがあるワークフローはすでに開かれていないため、何も添付されませんでした。"
     },
     "extensionChange": {
@@ -2192,6 +2192,13 @@
         "toastMessage": "このリクエストはコンテンツモデレーションシステムによってブロックされました。プロンプトや入力内容を変更してお試しください。",
         "toastTitle": "コンテンツがブロックされました"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ディスク容量が不足しています。空き容量を確保してから、もう一度実行してください。",
+        "title": "ディスク容量不足",
+        "toastMessage": "ディスク容量が不足しています。空き容量を確保してから、もう一度実行してください。",
+        "toastTitle": "ディスク容量不足"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "ノードの実行中にエラーが発生しました。",
@@ -2199,12 +2206,26 @@
         "toastMessage": "このノードの実行中にエラーが発生しました。入力内容を確認するか、別の設定をお試しください。",
         "toastTitle": "{nodeName} の実行に失敗しました"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "この実行に必要なファイルが見つかりませんでした。ファイルパスを確認するか、ファイルをもう一度選択してください。",
+        "title": "ファイルが見つかりません",
+        "toastMessage": "この実行に必要なファイルが見つかりませんでした。ファイルパスを確認するか、ファイルをもう一度選択してください。",
+        "toastTitle": "ファイルが見つかりません"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "このワークフローの進行が止まりました。再度実行してください。",
         "title": "生成が停止しました",
         "toastMessage": "このワークフローの進行が止まりました。再度実行してください。",
         "toastTitle": "生成が停止しました"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "グラフィックスカードまたはそのドライバーからエラーが報告されました。GPUドライバーを更新し、ComfyUIを再起動してから再度実行してください。",
+        "title": "GPUエラー",
+        "toastMessage": "グラフィックスカードまたはそのドライバーからエラーが報告されました。GPUドライバーを更新し、ComfyUIを再起動してから再度実行してください。",
+        "toastTitle": "GPUエラー"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2234,12 +2255,33 @@
         "toastMessage": "このワークフローを実行する前にプロンプトを入力してください。",
         "toastTitle": "プロンプトが空です"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "VAE入力がありません。このチェックポイントにはVAEがありません。VAEローダーでVAEを読み込み、接続してください。",
+        "title": "無効なVAE入力",
+        "toastMessage": "{nodeName} のVAE入力がありません。",
+        "toastTitle": "無効なVAE入力"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "ワークフローリクエストが無効です。ワークフローを確認して再度お試しください。",
         "title": "無効なワークフローリクエスト",
         "toastMessage": "ワークフローリクエストが無効です。ワークフローを確認して再度お試しください。",
         "toastTitle": "無効なワークフローリクエスト"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} は必要なモデルを見つけられませんでした。モデルを正しいmodelsフォルダーにダウンロードしてから、再度実行してください。",
+        "title": "モデルが見つかりません",
+        "toastMessage": "{nodeName} は必要なモデルを見つけられませんでした。モデルを正しいmodelsフォルダーにダウンロードしてから、再度実行してください。",
+        "toastTitle": "モデルが見つかりません"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} には、インストールされていない Python パッケージが必要です。カスタムノードパックの要件をインストールしてから、ComfyUI を再起動してください。",
+        "title": "Python パッケージがありません",
+        "toastMessage": "{nodeName} には、インストールされていない Python パッケージが必要です。",
+        "toastTitle": "Python パッケージがありません"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2248,12 +2290,47 @@
         "toastMessage": "必要なモデルの一部にアクセスできませんでした。",
         "toastTitle": "モデルへのアクセスが必要です"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "今回の実行でComfyUIのモデルコンパイラが失敗しました。--disable-comfy-compiler オプションを付けてComfyUIを起動し、再度実行してください。",
+        "title": "モデルコンパイラに失敗しました",
+        "toastMessage": "今回の実行でComfyUIのモデルコンパイラが失敗しました。--disable-comfy-compiler オプションを付けてComfyUIを起動し、再度実行してください。",
+        "toastTitle": "モデルコンパイラに失敗しました"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "モデルをダウンロードできませんでした。再度お試しください。",
         "title": "モデルのダウンロードに失敗しました",
         "toastMessage": "モデルをダウンロードできませんでした。再度お試しください。",
         "toastTitle": "モデルのダウンロードに失敗しました"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "モデルファイルが破損しているか、ダウンロードが途中までしか完了していません。削除して、もう一度ダウンロードしてください。",
+        "title": "モデルファイルが破損しています",
+        "toastMessage": "モデルファイルが破損しているか、ダウンロードが途中までしか完了していません。削除して、もう一度ダウンロードしてください。",
+        "toastTitle": "モデルファイルが破損しています"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "このモデルファイルは読み込まれましたが、このノードに対して種類が正しくないか、このバージョンのComfyUIではサポートされていません。モデルの種類を確認するか、ComfyUIとノードパックを更新してください。",
+        "title": "モデルはサポートされていません",
+        "toastMessage": "このモデルファイルは読み込まれましたが、このノードに対して種類が正しくないか、このバージョンのComfyUIではサポートされていません。モデルの種類を確認するか、ComfyUIとノードパックを更新してください。",
+        "toastTitle": "モデルはサポートされていません"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI はネットワーク経由でサーバーに接続できませんでした。接続を確認してから、もう一度実行してください。",
+        "title": "ネットワークエラー",
+        "toastMessage": "ComfyUI はネットワーク経由でサーバーに接続できませんでした。接続を確認してから、もう一度実行してください。",
+        "toastTitle": "ネットワークエラー"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} のコード内でバグが発生しました。ノードのカスタムノードパックを更新するか、作成者にエラーを報告してください。",
+        "title": "ノードエラー",
+        "toastMessage": "{nodeName} のコード内でバグが発生しました。カスタムノードパックを更新するか、作成者にエラーを報告してください。",
+        "toastTitle": "ノードエラー"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2297,6 +2374,13 @@
         "toastMessage": "実行が完了する前にリクエストが失敗しました。再度お試しください。",
         "toastTitle": "リクエストに失敗しました"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "実行は完了前にキャンセルされました。",
+        "title": "実行がキャンセルされました",
+        "toastMessage": "実行は完了前にキャンセルされました。",
+        "toastTitle": "実行がキャンセルされました"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "実行が予期せず終了しました。再度お試しください。",
@@ -2310,6 +2394,13 @@
         "title": "実行を開始できませんでした",
         "toastMessage": "実行を開始できませんでした。再度お試しください。",
         "toastTitle": "実行を開始できませんでした"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} は、たとえばバッチが完了したため、意図的に実行を停止しました。",
+        "title": "ノードによって実行が停止されました",
+        "toastMessage": "{nodeName} は、たとえばバッチが完了したため、意図的に実行を停止しました。",
+        "toastTitle": "ノードによって実行が停止されました"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2353,6 +2444,13 @@
         "title": "サブスクリプションのアップグレードが必要です",
         "toastMessage": "これらのプライベートモデルを使用するにはサブスクリプションのアップグレードが必要です: {modelNames}。",
         "toastTitle": "サブスクリプションのアップグレードが必要です"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "このワークフロー内の2つの部分に互換性がありません。通常は、異なるモデルファミリーのモデル、LoRA、またはテキストエンコーダーが原因です。すべてがチェックポイントと一致していることを確認してください。",
+        "title": "モデルが一致しません",
+        "toastMessage": "このワークフロー内の2つの部分に互換性がありません。通常は、異なるモデルファミリーのモデル、LoRA、またはテキストエンコーダーが原因です。すべてがチェックポイントと一致していることを確認してください。",
+        "toastTitle": "モデルが一致しません"
       },
       "timeout": {
         "itemLabel": "{nodeName}",

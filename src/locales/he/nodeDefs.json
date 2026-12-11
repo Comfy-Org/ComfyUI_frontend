@@ -6910,6 +6910,148 @@
       }
     }
   },
+  "Flux31ImageToVideoNode": {
+    "description": "מנפיש תמונה באמצעות FLUX 3.1: היא הופכת לפריים הפותח של קליפ עם שמע מסונכרן.",
+    "display_name": "Flux 3.1 מתמונה לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "יחס הממדים של הפלט. האפשרות 'auto' נבחרת על סמך הפרומפט וכל קלט."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "duration",
+        "tooltip": "אורך הקליפ בשניות."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "'quality' מספק את התוצאה הטובה ביותר, במיוחד עם הפניות; 'fast' מחזיר תוצאה מוקדם יותר ועולה פחות לשנייה."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "האופן שבו הסצנה צריכה לנוע ולהישמע; הפרומפט מפורש ומורחב לפני היצירה."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "רזולוציית הפלט. הממדים הם כפולות של 32, לכן 720p ביחס 16:9 הוא 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "סבילות המיתון; 0 הוא הערך המחמיר ביותר."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed לקביעה אם הצומת צריך לפעול מחדש; FLUX בוחר seed משלו, ולכן התוצאות בפועל אינן דטרמיניסטיות ללא קשר לערך זה."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "הפריים הפותח של הקליפ."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "יוצר וידאו עם שמע מסונכרן מ-1 עד 8 הפניות באמצעות FLUX 3.1: תמונות נושאות נושאים וסביבות, קליפ תורם את התנועה שלו או נערך במקומו, ושמע הופך לפסקול או לקול. יש להפנות אליהם בפרומפט כ-{'@'}Image1, {'@'}Video1 ו-{'@'}Audio1.",
+    "display_name": "Flux 3.1 מהפניה לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "יחס הממדים של הפלט. האפשרות 'auto' נבחרת על סמך הפרומפט וכל קלט."
+      },
+      "audios": {
+        "name": "audios",
+        "tooltip": "שמע להפניה באורך של עד 60 שניות לכל אחד, שאליו מפנים כ-@Audio1, @Audio2 וכן הלאה."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "duration",
+        "tooltip": "אורך הקליפ בשניות."
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "תמונות הפניה, שאליהן מפנים בפרומפט כ-@Image1, @Image2 וכן הלאה."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "'quality' מספק את התוצאה הטובה ביותר, במיוחד עם הפניות; 'fast' מחזיר תוצאה מוקדם יותר ועולה פחות לשנייה."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "מה הקליפ צריך להציג ולהשמיע, ולמה מיועדת כל הפניה; יש להפנות אליהן כ-@Image1, @Video1 ו-@Audio1. כדי לערוך קליפ, חברו אותו כווידאו וציינו מה משתנה ומה נשאר."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "רזולוציית הפלט. הממדים הם כפולות של 32, לכן 720p ביחס 16:9 הוא 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "סבילות המיתון; 0 הוא הערך המחמיר ביותר."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed לקביעה אם הצומת יופעל מחדש; FLUX בוחר Seed משלו, לכן התוצאות בפועל אינן דטרמיניסטיות ללא קשר לערך זה."
+      },
+      "videos": {
+        "name": "videos",
+        "tooltip": "קליפים להפניה, שאליהם מפנים כ-@Video1, @Video2 וכן הלאה. נעשה שימוש רק ב-20 השניות הראשונות של כל אחד."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "יוצר וידאו עם שמע מסונכרן מהנחיית טקסט באמצעות FLUX 3.1.",
+    "display_name": "Flux 3.1 טקסט לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "יחס התצוגה של הפלט. ‎'auto'‎ נבחר לפי ההנחיה וכל קלט."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך",
+        "tooltip": "אורך הקליפ בשניות."
+      },
+      "mode": {
+        "name": "מצב",
+        "tooltip": "‎'quality'‎ נותן את התוצאה הטובה ביותר, במיוחד עם הפניות; ‎'fast'‎ מחזיר תוצאה מהר יותר ועולה פחות לשנייה."
+      },
+      "prompt": {
+        "name": "הנחיה",
+        "tooltip": "מה שאתם רוצים, בשפה פשוטה; ההנחיה מפורשת ומורחבת לפני היצירה. תארו בנפרד צלילי סביבה, מוזיקה ודיבור לקבלת שמע בשכבות."
+      },
+      "resolution": {
+        "name": "רזולוציה",
+        "tooltip": "רזולוציית הפלט. הגדלים הם כפולות של 32, לכן 720p ביחס 16:9 הוא 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "סבילות המיתון; 0 הוא הערך המחמיר ביותר."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Seed לקביעה אם הצומת יופעל מחדש; FLUX בוחר Seed משלו, לכן התוצאות בפועל אינן דטרמיניסטיות ללא קשר לערך זה."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Flux3ImageNode": {
     "description": "יצירת תמונה באמצעות FLUX 3 Image מפרומפט, או עריכה ושילוב של עד 10 תמונות עזר. יש להתייחס לתמונות העזר בפרומפט כאל תמונה 1, תמונה 2 וכן הלאה.",
     "display_name": "FLUX 3 Image",
@@ -16384,6 +16526,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "עיצוב מחדש של מודל Meshy ללא טקסטורה באמצעות הנחיה בת משפט אחד. התוצאה היא GLB חדש עתיר־פוליגונים ללא טקסטורה.",
+    "display_name": "Meshy: עריכת מודל",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "מזהה משימה של מודל Meshy ללא טקסטורה: טקסט למודל, תמונה או ריבוי־תמונות למודל כשהטקסטורה כבויה, או עריכה קודמת. מודלים עם טקסטורה, Smart Topology ומודלים דלי־פוליגונים נדחים. חברו את זה או את model_3d."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "קובץ GLB אטום למים וללא טקסטורה לעריכה במקום מזהה משימה; Meshy דוחה קבצים עם טקסטורה וקבצים עם חורים. חברו את זה או את meshy_task_id."
+      },
+      "prompt": {
+        "name": "הנחיה",
+        "tooltip": "משפט אחד המתאר שינוי צורה: הוספה, הסרה, הגדלה או עיצוב מחדש של חלק. המודל כולו עשוי להשתנות. לצבע או לחומר, השתמשו ב-Texture Model."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "עד 5 תמונות המציגות כיצד השינוי אמור להיראות."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "לא נשלח אל Meshy. שנו אותו כדי להפעיל שוב את העריכה עם אותם קלטים."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "GLB עתיר־פוליגונים ללא טקסטורה. Texture Model מקבל אותו כפי שהוא; הוא מעל למגבלת ה-rigging, לכן Rig Model דוחה אותו."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: תמונה למודל",
     "inputs": {
@@ -16719,6 +16900,10 @@
     "description": "מספק דמות מרושתת בפורמטים סטנדרטיים. ריג אוטומטי אינו מתאים כרגע לרשתות ללא טקסטורה, נכסים שאינם דמויות אדם, או דמויות אדם עם מבנה גפיים וגוף לא ברור.",
     "display_name": "Meshy: Rig Model",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped עבור דמוי-אדם, quadruped עבור בעל חיים בעל ארבע רגליים. Rigging Check מציין איזה מהם מתאים."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "הגובה המשוער של דגם הדמות במטרים. מסייע בדיוק הסקיילינג והריג."
@@ -16747,6 +16932,34 @@
       "3": {
         "name": "FBX",
         "tooltip": null
+      }
+    }
+  },
+  "MeshyRiggingCheckNode": {
+    "description": "שאלו את Meshy אם ניתן לבצע rigging ולהנפיש מודל מוגמר, ואיזה סוג הנפשה מתאים, לפני הפעלת Rig Model.",
+    "display_name": "Meshy: בדיקת rigging",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "מזהה משימה של מודל Meshy מוגמר: פלט של טקסט, תמונה או ריבוי־תמונות למודל, Texture Model או Edit Model."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggable",
+        "tooltip": null
+      },
+      "1": {
+        "name": "ניתן להנפשה",
+        "tooltip": "האם Animate Model יכול להנפיש את המודל לאחר שבוצע לו ריגינג."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped, quadruped או אחר. הגדירו את animation_type ב-Rig Model כ-quadruped כאשר כך מצוין."
+      },
+      "3": {
+        "name": "סיבות",
+        "tooltip": "מדוע לא ניתן לבצע ריגינג או הנפשה למודל, סיבה אחת בכל שורה. ריק כאשר ניתן לבצע זאת."
       }
     }
   },
