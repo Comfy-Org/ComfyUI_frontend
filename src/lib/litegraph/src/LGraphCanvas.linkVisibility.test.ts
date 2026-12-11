@@ -4,6 +4,7 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { i18n, loadLocale } from '@/i18n'
 import type {
   CanvasPointerEvent,
+  IContextMenuValue,
   LGraphCanvas
 } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -15,10 +16,13 @@ import {
   queryLinkBadgeAtPoint,
   queryLinkBadgeHitAtPoint
 } from '@/lib/litegraph/src/canvas/linkBadges'
+import { getAddNodeMenuContext } from '@/lib/litegraph/src/canvas/addNodeMenu'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { LLink } from '@/lib/litegraph/src/LLink'
 import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -55,6 +59,18 @@ function createFixture() {
   return { graph, canvas, link }
 }
 
+type ShowMenu = NonNullable<typeof graphMenuHooks.showMenu>
+
+function addNodeItemOf(showMenu: ReturnType<typeof vi.fn<ShowMenu>>) {
+  const [values] = showMenu.mock.calls[0]
+  const item = values.find(
+    (value): value is IContextMenuValue =>
+      typeof value === 'object' && value?.content === 'Add Node'
+  )
+  assert(item)
+  return item
+}
+
 describe('LGraphCanvas link visibility interactions', () => {
   const event = fromPartial<CanvasPointerEvent>({ canvasX: 10, canvasY: 20 })
 
@@ -68,7 +84,7 @@ describe('LGraphCanvas link visibility interactions', () => {
     expect(menu.mock.calls[0][0]).toEqual([
       { content: 'Hide Link', value: 'Hide Link' },
       null,
-      'Add Node',
+      expect.objectContaining({ content: 'Add Node', has_submenu: true }),
       'Add Reroute',
       null,
       'Delete',
@@ -89,7 +105,7 @@ describe('LGraphCanvas link visibility interactions', () => {
       { content: 'Rename', value: 'Rename' },
       { content: 'Show Link', value: 'Show Link' },
       null,
-      'Add Node',
+      expect.objectContaining({ content: 'Add Node', has_submenu: true }),
       null,
       'Delete',
       null
@@ -102,6 +118,118 @@ describe('LGraphCanvas link visibility interactions', () => {
       useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
         ?.hidden
     ).toBeFalsy()
+  })
+
+  describe('slot context menu', () => {
+    function createFanOut() {
+      const { graph, canvas, link } = createFixture()
+      const source = graph.getNodeById(link.origin_id)
+      const target = graph.getNodeById(link.target_id)
+      assert.exists(source)
+      assert.exists(target)
+      const otherTarget = new LGraphNode('Other target')
+      otherTarget.addInput('in', 'MODEL')
+      graph.add(otherTarget)
+      const sibling = createTestLink(graph, source, 0, otherTarget, 0)
+      const menu = vi
+        .spyOn(LiteGraph, 'ContextMenu')
+        .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+      const hiddenIds = () =>
+        [link.id, sibling.id].filter(
+          (id) =>
+            useLinkPresentationStore().getPresentation(graphScopeOf(graph), id)
+              ?.hidden
+        )
+      return { graph, canvas, source, target, link, sibling, menu, hiddenIds }
+    }
+
+    function clickSlotMenuItem(
+      canvas: LGraphCanvas,
+      node: LGraphNode,
+      menu: ReturnType<typeof vi.spyOn<typeof LiteGraph, 'ContextMenu'>>,
+      slot: IFoundSlot,
+      content: string
+    ) {
+      vi.spyOn(node, 'getSlotInPosition').mockReturnValue(slot)
+      canvas.processContextMenu(node, event)
+      const item = menu.mock.lastCall?.[0].find(
+        (option) => typeof option === 'object' && option?.content === content
+      )
+      assert(typeof item === 'object' && item)
+      void item.callback?.call(fromPartial({}))
+    }
+
+    it('hides every link leaving an output slot', () => {
+      const { canvas, source, link, sibling, menu, hiddenIds } = createFanOut()
+
+      clickSlotMenuItem(
+        canvas,
+        source,
+        menu,
+        { slot: 0, output: source.outputs[0], link_pos: [0, 0] },
+        'Hide Links'
+      )
+
+      expect(hiddenIds()).toEqual([link.id, sibling.id])
+    })
+
+    it('hides only the link satisfying an input slot', () => {
+      const { canvas, target, link, menu, hiddenIds } = createFanOut()
+
+      clickSlotMenuItem(
+        canvas,
+        target,
+        menu,
+        { slot: 0, input: target.inputs[0], link_pos: [0, 0] },
+        'Hide Link'
+      )
+
+      expect(hiddenIds()).toEqual([link.id])
+    })
+
+    it('hides the links a slot has when the item is clicked, not when the menu opened', () => {
+      const { graph, canvas, source, menu } = createFanOut()
+      vi.spyOn(source, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        output: source.outputs[0],
+        link_pos: [0, 0]
+      })
+      canvas.processContextMenu(source, event)
+      const late = new LGraphNode('Late target')
+      late.addInput('in', 'MODEL')
+      graph.add(late)
+      const lateLink = createTestLink(graph, source, 0, late, 0)
+
+      const item = menu.mock.lastCall?.[0].find(
+        (option) =>
+          typeof option === 'object' && option?.content === 'Hide Links'
+      )
+      assert(typeof item === 'object' && item)
+      void item.callback?.call(fromPartial({}))
+
+      expect(
+        useLinkPresentationStore().getPresentation(
+          graphScopeOf(graph),
+          lateLink.id
+        )?.hidden
+      ).toBe(true)
+    })
+
+    it('omits the hide action once every slot link is hidden', () => {
+      const { canvas, target, menu } = createFanOut()
+      const slot: IFoundSlot = {
+        slot: 0,
+        input: target.inputs[0],
+        link_pos: [0, 0]
+      }
+      clickSlotMenuItem(canvas, target, menu, slot, 'Hide Link')
+
+      canvas.processContextMenu(target, event)
+
+      expect(menu.mock.lastCall?.[0]).not.toContainEqual(
+        expect.objectContaining({ content: 'Hide Link' })
+      )
+    })
   })
 
   it('does not add visibility actions for a floating link', () => {
@@ -122,7 +250,7 @@ describe('LGraphCanvas link visibility interactions', () => {
     canvas.showLinkMenu(floating, event)
 
     expect(menu.mock.calls[0][0]).toEqual([
-      'Add Node',
+      expect.objectContaining({ content: 'Add Node', has_submenu: true }),
       'Add Reroute',
       null,
       'Delete',
@@ -167,6 +295,73 @@ describe('LGraphCanvas link visibility interactions', () => {
     } finally {
       i18n.global.locale.value = originalLocale
     }
+  })
+
+  it.for(['canvas', 'link'] as const)(
+    'shows the %s menu through the app hook with a declarative Add Node item',
+    (target) => {
+      const { canvas, link } = createFixture()
+      const showMenu = vi.fn<ShowMenu>(() => true)
+      graphMenuHooks.showMenu = showMenu
+      onTestFinished(() => {
+        graphMenuHooks.showMenu = undefined
+      })
+      const nativeMenu = vi.spyOn(LiteGraph, 'ContextMenu')
+      vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
+
+      if (target === 'link') canvas.showLinkMenu(link, event)
+      else canvas.processContextMenu(undefined, event)
+
+      expect(nativeMenu).not.toHaveBeenCalled()
+      const addNode = addNodeItemOf(showMenu)
+      expect(addNode).toMatchObject({ content: 'Add Node', has_submenu: true })
+      expect(getAddNodeMenuContext(addNode)?.connectsNewNode).toBe(
+        target === 'link'
+      )
+    }
+  )
+
+  it('falls back to the native menu when the app cannot show it', () => {
+    const { canvas } = createFixture()
+    graphMenuHooks.showMenu = vi.fn(() => false)
+    onTestFinished(() => {
+      graphMenuHooks.showMenu = undefined
+    })
+    const nativeMenu = vi
+      .spyOn(LiteGraph, 'ContextMenu')
+      .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+    vi.spyOn(layoutStore, 'queryRerouteAtPoint').mockReturnValue(null)
+
+    canvas.processContextMenu(undefined, event)
+
+    expect(nativeMenu).toHaveBeenCalledOnce()
+  })
+
+  it('connects a node added from the link menu to the link origin', () => {
+    const { graph, canvas, link } = createFixture()
+    class Added extends LGraphNode {
+      constructor() {
+        super('Added')
+        this.addInput('in', 'MODEL')
+        this.addOutput('out', 'MODEL')
+      }
+    }
+    LiteGraph.registerNodeType('test/Added', Added)
+    onTestFinished(() => {
+      delete LiteGraph.registered_node_types['test/Added']
+    })
+    const showMenu = vi.fn<ShowMenu>(() => true)
+    graphMenuHooks.showMenu = showMenu
+    onTestFinished(() => {
+      graphMenuHooks.showMenu = undefined
+    })
+
+    canvas.showLinkMenu(link, event)
+    getAddNodeMenuContext(addNodeItemOf(showMenu))?.addNode('test/Added')
+
+    const added = graph.nodes.find((node) => node.type === 'test/Added')
+    assert(added)
+    expect(graph.getLink(added.inputs[0].link)?.origin_id).toBe(link.origin_id)
   })
 
   it('routes a right-click on a visible centre marker to the link menu', () => {

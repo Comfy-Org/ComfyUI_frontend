@@ -91,8 +91,8 @@
     "name": "Abilita opzioni modalità sviluppatore (salvataggio API, ecc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Disabilita l'arrotondamento predefinito del widget float (deprecato).",
-    "tooltip": "(richiede il ricaricamento della pagina) Deprecato e attivo per impostazione predefinita. Disattivandolo, i valori float modificati vengono arrotondati al numero di cifre decimali del passo del widget. L'arrotondamento dichiarato dal nodo si applica sempre."
+    "name": "Disattiva l'arrotondamento predefinito dei widget a virgola mobile (deprecato)",
+    "tooltip": "Deprecato: non ha più alcun effetto. I widget a virgola mobile ricevono dal nodo il numero di cifre decimali e l'arrotondamento."
   },
   "Comfy_DisableSliders": {
     "name": "Disattiva gli slider dei widget dei nodi"
@@ -126,8 +126,8 @@
     "tooltip": "Metodo di anteprima live durante la generazione dell'immagine. \"predefinito\" utilizza l'impostazione CLI del server."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Cifre decimali di arrotondamento per i widget float [0 = auto].",
-    "tooltip": "(richiede il ricaricamento della pagina)"
+    "name": "Sovrascrittura del numero di cifre decimali dei widget a virgola mobile (deprecato)",
+    "tooltip": "Deprecato: non ha più alcun effetto. I widget a virgola mobile ricevono dal nodo il numero di cifre decimali e l'arrotondamento."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Velocità auto-pan",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Spaziatura elementi esploratore ad albero"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Nascondi gli zeri finali nei widget a virgola mobile",
+    "tooltip": "Visualizza 1.50 come 1.5 e 2.00 come 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Layout barra delle schede",
     "options": {
@@ -456,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "Valida workflow"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Ordinamento senza distinzione tra maiuscole e minuscole",
+    "tooltip": "Solo Nodes 2.0. Ordina alfabeticamente gli elenchi di file, come i modelli, indipendentemente da maiuscole e minuscole, anche per i controlli dopo la generazione. Gli elenchi che il server invia in un ordine prestabilito mantengono tale ordine."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Design moderno dei nodi (Nodes 2.0)",
     "tooltip": "Moderno: rendering basato su DOM con interattività avanzata, funzionalità native del browser e design visivo aggiornato. Classico: rendering tradizionale su canvas."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Nascondi le estensioni .safetensors e .sft",
+    "tooltip": "Solo Nodes 2.0. Nasconde queste estensioni nei widget dei modelli chiusi. Le altre estensioni restano visibili; le opzioni del menu a discesa e i valori salvati mantengono i nomi file completi."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Mostra il percorso contenitore dei valori annidati",
+    "options": {
+      "Always": "Sempre",
+      "Never": "Mai",
+      "When Locked": "Quando bloccato"
+    },
+    "tooltip": "Solo Nodes 2.0. Mostra il percorso della cartella prima del nome file nei widget dei modelli chiusi. \"Quando bloccato\" lo mostra solo mentre il widget è bloccato su una cartella. Quando è bloccato, i valori all'interno della cartella bloccata mostrano il percorso relativo a essa; gli altri valori mostrano il percorso completo."
   },
   "Comfy_WidgetControlMode": {
     "name": "Modalità controllo widget",
@@ -484,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Mostra conferma all'eliminazione dei workflow"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Grafico caricato quando non è aperto alcun flusso di lavoro",
+    "options": {
+      "Default": "Predefinito",
+      "Empty": "Vuoto",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Ripristina valori dei widget per nome"

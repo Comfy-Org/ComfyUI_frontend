@@ -91,8 +91,8 @@
     "name": "啟用開發者模式選項（API 儲存等）"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "停用預設浮點數元件四捨五入（已淘汰）。",
-    "tooltip": "（需要重新載入頁面）此功能已淘汰且預設為啟用。將其關閉後，編輯過的浮點數值會四捨五入至元件步進值的小數位數。節點宣告的四捨五入規則一律會套用。"
+    "name": "停用預設浮點數元件捨入（已棄用）",
+    "tooltip": "已棄用：不再有任何作用。浮點數元件的小數位數與捨入方式由節點決定。"
   },
   "Comfy_DisableSliders": {
     "name": "停用節點元件滑桿"
@@ -126,8 +126,8 @@
     "tooltip": "在圖像生成過程中使用的即時預覽方式。「default」會使用伺服器 CLI 設定。"
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "浮點元件小數點位數 [0 = 自動]。",
-    "tooltip": "（需重新載入頁面）"
+    "name": "覆寫浮點數元件的小數位數（已棄用）",
+    "tooltip": "已棄用：不再有任何作用。浮點數元件的小數位數與捨入方式由節點決定。"
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "自動平移速度",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "樹狀瀏覽器項目間距"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "隱藏浮點數元件中的尾隨零",
+    "tooltip": "將 1.50 顯示為 1.5，並將 2.00 顯示為 2。"
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "分頁列佈局",
     "options": {
@@ -456,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "驗證工作流程"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "不區分大小寫排序",
+    "tooltip": "僅適用於節點 2.0。依字母順序排序檔案清單（例如模型），不論字母大小寫；也套用於生成後的控制項。伺服器以特定順序傳送的清單會保留該順序。"
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "現代節點設計 (Nodes 2.0)",
     "tooltip": "現代：基於 DOM 的渲染，具備增強的互動性、原生瀏覽器功能和更新的視覺設計。經典：傳統畫布渲染。"
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "隱藏 .safetensors 與 .sft 副檔名",
+    "tooltip": "僅適用於 Nodes 2.0。在封閉式模型小工具中隱藏這些副檔名。其他副檔名仍會顯示；下拉式選單選項與已儲存的值會保留完整檔名。"
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "顯示巢狀值的所在路徑",
+    "options": {
+      "Always": "一律",
+      "Never": "從不",
+      "When Locked": "鎖定時"
+    },
+    "tooltip": "僅適用於節點 2.0。在已關閉的模型元件中，於檔名之前顯示資料夾路徑。「鎖定時」只會在元件鎖定至資料夾時顯示。鎖定期間，鎖定資料夾內的值會顯示相對於該資料夾的路徑；其他值則顯示完整路徑。"
   },
   "Comfy_WidgetControlMode": {
     "name": "元件控制模式",
@@ -484,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "刪除工作流程時顯示確認視窗"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "未開啟工作流程時載入的圖表",
+    "options": {
+      "Default": "預設",
+      "Empty": "空白",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "依名稱還原元件數值"

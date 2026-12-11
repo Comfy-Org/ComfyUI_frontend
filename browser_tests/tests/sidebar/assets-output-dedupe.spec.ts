@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import type { Asset } from '@comfyorg/ingest-types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { AssetsHelper, createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
-import type { JobDetail } from '@comfyorg/api-client/jobTypes'
+import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
 
 /**
  * Expanded folder view must drop output records that resolve to the same
@@ -42,6 +42,7 @@ const CLOUD_ASSETS: Asset[] = [
   job_id: STACK_JOB_ID,
   mime_type: 'image/png',
   tags: ['output'],
+  can_modify: true,
   preview_url: `/api/view?filename=${filename}&type=output`,
   created_at: new Date(5000 + i).toISOString(),
   updated_at: new Date(5000 + i).toISOString()

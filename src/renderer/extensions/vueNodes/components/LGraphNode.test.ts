@@ -85,16 +85,26 @@ vi.mock(
   })
 )
 
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: {
-    rootGraph: { id: 'graph-test', getNodeById: vi.fn() },
-    canvas: { setDirty: vi.fn() },
-    nodeOutputs: {},
-    nodePreviewImages: {},
-    getPreviewFormatParam: () => '',
-    getRandParam: () => ''
+vi.mock<unknown>(import('@/scripts/app'), () => {
+  const rootGraph: Record<string, unknown> = {
+    id: 'graph-test',
+    getNodeById: vi.fn(),
+    nodes: [],
+    subgraphs: new Map()
   }
-}))
+  rootGraph.rootGraph = rootGraph
+  return {
+    app: {
+      rootGraph,
+      rootGraphOrUndefined: rootGraph,
+      canvas: { setDirty: vi.fn() },
+      nodeOutputs: {},
+      nodePreviewImages: {},
+      getPreviewFormatParam: () => '',
+      getRandParam: () => ''
+    }
+  }
+})
 
 vi.mock(import('@/composables/useErrorHandling'))
 
@@ -899,12 +909,19 @@ describe('LGraphNode', () => {
         nodeData: { ...mockNodeData, mode }
       })
 
-      expect(getNodeRoot(container).style.opacity).toBe(expectedOpacity)
-      expect(getNodeRoot(container).getAttribute('data-mode')).toBe(
-        expectedModeAttribute
-      )
+      const root = getNodeRoot(container)
+      expect(root.style.opacity).toBe(expectedOpacity)
+      expect(root.getAttribute('data-mode')).toBe(expectedModeAttribute)
+      expect(root).toHaveAttribute('data-translucent', 'true')
     }
   )
+
+  it('treats default node opacity as opaque despite the compositing cap', () => {
+    const { container } = renderLGraphNode({ nodeData: mockNodeData })
+    const root = getNodeRoot(container)
+    expect(root.style.opacity).toBe('0.999')
+    expect(root).not.toHaveAttribute('data-translucent')
+  })
 
   it('drops the height var while collapsed and restores the size on expand', async () => {
     const { container, rerender } = renderLGraphNode({

@@ -1,3 +1,4 @@
+import { parseUrl } from '@/utils/urlSafety'
 import {
   configValueOrDefault,
   useRemoteConfigStore
@@ -11,6 +12,8 @@ const STAGING_CLOUD_BASE_URL = 'https://testcloud.comfy.org'
 
 const PROD_PLATFORM_BASE_URL = 'https://platform.comfy.org'
 const STAGING_PLATFORM_BASE_URL = 'https://stagingplatform.comfy.org'
+
+const PROD_WORKSPACE_ORIGIN = 'https://app.comfy.org'
 
 const BUILD_TIME_API_BASE_URL = __USE_PROD_CONFIG__
   ? PROD_API_BASE_URL
@@ -65,4 +68,13 @@ export function getComfyCloudBaseUrl(): string {
 
 export function getComfyPlatformBaseUrl(): string {
   return resolveBaseUrl('comfy_platform_base_url', BUILD_TIME_PLATFORM_BASE_URL)
+}
+
+/** The Comfy Workspace origin allowed to sign Cloud in, or null where none is configured. */
+export function getComfyWorkspaceOrigin(): string | null {
+  const workspaceUrl = __USE_PROD_CONFIG__
+    ? PROD_WORKSPACE_ORIGIN
+    : import.meta.env.VITE_STAGING_WORKSPACE_ORIGIN
+  const url = parseUrl(workspaceUrl ?? '')
+  return url?.protocol === 'https:' ? url.origin : null
 }

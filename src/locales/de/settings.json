@@ -91,8 +91,8 @@
     "name": "Optionen für den Entwicklermodus aktivieren (API-Speichern usw.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Standardmäßige Rundung des Float-Widgets deaktivieren (veraltet).",
-    "tooltip": "(erfordert ein Neuladen der Seite) Veraltet und standardmäßig aktiviert. Wenn Sie dies deaktivieren, werden bearbeitete Float-Werte auf die Dezimalstellen der Widget-Schrittweite gerundet. Die vom Node deklarierte Rundung wird immer angewendet."
+    "name": "Standardmäßige Rundung von Float-Widgets deaktivieren (veraltet)",
+    "tooltip": "Veraltet: Hat keine Wirkung mehr. Float-Widgets übernehmen ihre Dezimalstellen und Rundung vom Node."
   },
   "Comfy_DisableSliders": {
     "name": "Slider für Node-Widgets deaktivieren"
@@ -126,8 +126,8 @@
     "tooltip": "Methode für die Live-Vorschau während der Bildgenerierung. „default“ verwendet die CLI-Einstellung des Servers."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Dezimalstellen für Rundung des Float-Widgets [0 = automatisch].",
-    "tooltip": "(Neuladen der Seite erforderlich)"
+    "name": "Überschreibung der Dezimalstellen für Float-Widgets (veraltet)",
+    "tooltip": "Veraltet: Hat keine Wirkung mehr. Float-Widgets übernehmen ihre Dezimalstellen und Rundung vom Node."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Geschwindigkeit für automatisches Verschieben",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Innenabstand von Elementen im Baum-Explorer"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Nachgestellte Nullen in Float-Widgets ausblenden",
+    "tooltip": "Zeigt 1.50 als 1.5 und 2.00 als 2 an."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Layout der Tab-Leiste",
     "options": {
@@ -456,9 +460,26 @@
   "Comfy_Validation_Workflows": {
     "name": "Workflows validieren"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Groß-/Kleinschreibungsunabhängige Sortierung",
+    "tooltip": "Nur Nodes 2.0. Sortiert Dateilisten, beispielsweise Modelle, alphabetisch unabhängig von der Groß-/Kleinschreibung, auch für die Steuerung nach der Generierung. Listen, die der Server in einer absichtlich festgelegten Reihenfolge sendet, behalten diese Reihenfolge bei."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Modernes Node-Design (Nodes 2.0)",
     "tooltip": "Modern: DOM-basiertes Rendering mit verbesserter Interaktivität, nativen Browserfunktionen und aktualisiertem visuellen Design. Klassisch: Herkömmliches Canvas-Rendering."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Erweiterungen .safetensors und .sft ausblenden",
+    "tooltip": "Nur Nodes 2.0. Blenden Sie diese Erweiterungen in geschlossenen Modell-Widgets aus. Andere Erweiterungen bleiben sichtbar; Dropdown-Optionen und gespeicherte Werte behalten vollständige Dateinamen."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Enthaltenen Pfad für verschachtelte Werte anzeigen",
+    "options": {
+      "Always": "Immer",
+      "Never": "Nie",
+      "When Locked": "Bei Sperrung"
+    },
+    "tooltip": "Nur Nodes 2.0. Zeigt den Ordnerpfad vor dem Dateinamen in geschlossenen Modell-Widgets an. „Bei Sperrung“ zeigt ihn nur an, während das Widget an einen Ordner gesperrt ist. Während der Sperrung zeigen Werte innerhalb des gesperrten Ordners den relativen Pfad dazu an; andere Werte zeigen den vollständigen Pfad an."
   },
   "Comfy_WidgetControlMode": {
     "name": "Widget-Steuerungsmodus",
@@ -484,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Bestätigung beim Löschen von Workflows anzeigen"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Geladener Graph, wenn kein Workflow geöffnet ist",
+    "options": {
+      "Default": "Standard",
+      "Empty": "Leer",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Widget-Werte anhand des Namens wiederherstellen"

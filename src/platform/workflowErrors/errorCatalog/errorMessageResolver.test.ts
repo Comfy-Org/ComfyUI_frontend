@@ -1124,6 +1124,26 @@ describe('errorMessageResolver', () => {
       }
     },
     {
+      type: 'Exception',
+      message: "Payment Required: this API key's budget has been reached.",
+      expected: {
+        catalogId: 'budget_exceeded_apiKey',
+        displayTitle: 'Budget used up',
+        displayMessage:
+          "The API key you're using has used its budget for this month. Contact a workspace owner to raise it."
+      }
+    },
+    {
+      type: 'Exception',
+      message: 'A workspace budget has been reached.',
+      expected: {
+        catalogId: 'budget_exceeded',
+        displayTitle: 'Budget used up',
+        displayMessage:
+          'A budget in this workspace has been used up for this month. Contact a workspace owner to raise it.'
+      }
+    },
+    {
       type: 'InactiveSubscriptionError',
       message:
         'User has no active subscription. Please subscribe to a plan to continue.',
@@ -1749,10 +1769,7 @@ describe('errorMessageResolver', () => {
       resolveRunErrorMessage({
         kind: 'execution',
         nodeDisplayName: 'KSampler',
-        error: executionError(
-          'RuntimeError',
-          'mat1 and mat2 shapes cannot be multiplied'
-        )
+        error: executionError('RuntimeError', 'Seed must be odd')
       })
     ).toEqual({
       catalogId: 'execution_failed',
@@ -1762,6 +1779,22 @@ describe('errorMessageResolver', () => {
       toastTitle: 'KSampler failed',
       toastMessage:
         'This node threw an error during execution. Check its inputs or try a different configuration.'
+    })
+  })
+
+  it('resolves a local ComfyUI error to its catalog copy and keeps the raw text', () => {
+    const message =
+      'mat1 and mat2 shapes cannot be multiplied (512x2560 and 7680x3072)'
+    expect(
+      resolveRunErrorMessage({
+        kind: 'execution',
+        nodeDisplayName: 'KSampler',
+        error: executionError('RuntimeError', message)
+      })
+    ).toMatchObject({
+      catalogId: 'tensor_shape_mismatch',
+      displayTitle: "Models don't match",
+      displayDetails: message
     })
   })
 
@@ -1792,7 +1825,7 @@ describe('errorMessageResolver', () => {
       })
     ).toEqual({
       catalogId: 'missing_node',
-      displayTitle: 'Unsupported Node Packs',
+      displayTitle: 'Missing node packs',
       displayMessage:
         "Required custom nodes aren't supported on Cloud. Replace them with supported nodes.",
       toastTitle: "FooNode isn't available on Cloud",
@@ -1955,6 +1988,40 @@ describe('errorMessageResolver', () => {
     ).toMatchObject({
       toastTitle: "Nodes aren't on Studio Build v2",
       toastMessage: 'Replace these nodes, or pick a deployment that has them.'
+    })
+  })
+
+  it('names the Build the deployment runs in missing node and model copy', () => {
+    const onBuild = {
+      isCloud: true,
+      deploymentLabel: 'deployment-2',
+      buildLabel: 'face-rig-workflow'
+    }
+    expect(
+      resolveMissingErrorMessage({
+        kind: 'missing_node',
+        nodeTypes: [missingNodeType('FooNode', '7', 'foo-pack')],
+        count: 1,
+        ...onBuild
+      })
+    ).toMatchObject({
+      displayMessage:
+        "These nodes aren't on face-rig-workflow. Add their packs to it, or replace them.",
+      toastTitle: "FooNode isn't on face-rig-workflow",
+      toastMessage: 'Replace this node, or pick a deployment that has it.'
+    })
+
+    expect(
+      resolveMissingErrorMessage({
+        kind: 'missing_model',
+        groups: missingModelGroups('sdxl.safetensors', 'vae.safetensors'),
+        count: 2,
+        ...onBuild
+      })
+    ).toMatchObject({
+      displayMessage:
+        "These models aren't on face-rig-workflow. Add them to it, or open the node to choose one it has.",
+      toastTitle: "Models aren't on face-rig-workflow"
     })
   })
 
