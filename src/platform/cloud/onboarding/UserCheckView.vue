@@ -34,6 +34,7 @@ import {
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { hasPendingDesktopLoginCode } from '@/platform/cloud/onboarding/desktopLoginRedemption'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { withSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 
 import CloudLoginViewSkeleton from './skeletons/CloudLoginViewSkeleton.vue'
 import CloudSurveyViewSkeleton from './skeletons/CloudSurveyViewSkeleton.vue'
@@ -100,7 +101,7 @@ const {
     }
 
     // User is fully onboarded (active or whitelist check disabled)
-    globalThis.location.href = destination()
+    globalThis.location.href = withSafeExtensionBoot(destination())
   }),
   null,
   { resetOnExecute: false }
