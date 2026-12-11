@@ -17,6 +17,7 @@ import {
   clearProjectWorkflowMeta,
   setProjectWorkflowMeta
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -25,6 +26,7 @@ const loadBlankWorkflowMock = vi.fn()
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workflow/core/services/workflowService'), () =>
   fromPartial({
@@ -343,6 +345,28 @@ describe('openCopiedWorkflow', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({ kind: 'error' })
     ])
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:copy_opened',
+      properties: { outcome: 'not_found' }
+    })
+  })
+
+  it('tracks projects:copy_opened as failed when syncing the destination workflow list fails', async () => {
+    await loadProjects()
+    useProjectsStore().select('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500)
+    )
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(false)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:copy_opened',
+      properties: { outcome: 'failed' }
+    })
   })
 
   it('does not open a different workflow occupying the same path in a non-default project', async () => {

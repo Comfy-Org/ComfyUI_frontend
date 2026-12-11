@@ -999,6 +999,18 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards Projects events with their name and properties to the host bridge', () => {
+    new HostTelemetrySink().trackProjectsEvent({
+      name: 'projects:switcher_opened',
+      properties: { project_count_bucket: '2-5' }
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      'projects:switcher_opened',
+      withBuild({ project_count_bucket: '2-5' })
+    )
+  })
+
   it('overwrites caller-supplied build properties with the running build', () => {
     const properties = {
       action: 'open_in_codex',
