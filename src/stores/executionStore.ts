@@ -1053,11 +1053,6 @@ export const useExecutionStore = defineStore('execution', () => {
     return workflow.activeState?.id ?? workflow.initialState?.id
   }
 
-  /**
-   * Queue and history polling supply a serialized workflow id only. An open
-   * imported copy can carry the same id, so an ambiguous match resolves to
-   * nothing rather than the wrong workflow.
-   */
   function openWorkflowCarryingGraph(
     graphId: WorkflowId
   ): ComfyWorkflow | undefined {
@@ -1080,17 +1075,11 @@ export const useExecutionStore = defineStore('execution', () => {
     return graphId ? openWorkflowCarryingGraph(graphId) : undefined
   }
 
-  /**
-   * Root graph that owns `jobId`'s diagnostics, so its errors are filed against
-   * that graph rather than whichever one is on screen. A workflow whose graph
-   * is not loaded files them under its serialized id, which its graph adopts
-   * on load, unless another live graph already holds that id. `null` means the
-   * job cannot be attributed and its errors are not recorded.
-   */
   function rootGraphIdForJob(jobId: string): RootGraphId | null {
     const workflow = workflowOwningJob(jobId)
     if (!workflow) return null
     if (workflow.graph) return toRootGraphId(workflow.graph.id)
+    if (!workflowStore.isOpen(workflow)) return null
     const graphId =
       serializedGraphId(workflow) ?? jobIdToWorkflowId.value.get(jobId)
     if (!graphId || liveRootGraphIds().has(graphId)) return null

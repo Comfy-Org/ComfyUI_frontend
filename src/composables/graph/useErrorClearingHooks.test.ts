@@ -856,6 +856,36 @@ describe('installErrorClearingHooks lifecycle', () => {
     ).toEqual([candidate])
   })
 
+  it('aborts pending verification when its root graph is released after the hooks are disposed', async () => {
+    const graph = new LGraph()
+    stubAppRootGraph(graph)
+    const node = new LGraphNode('CheckpointLoaderSimple')
+    node.id = toNodeId(1)
+    vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
+      {
+        nodeId: '1',
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'pending.safetensors',
+        isAssetSupported: true,
+        isMissing: undefined
+      }
+    ])
+    vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+    const verifySpy = vi
+      .spyOn(missingModelScan, 'verifyAssetSupportedCandidates')
+      .mockImplementation(() => new Promise<void>(() => undefined))
+    const cleanup = installErrorClearingHooks(graph)
+    graph.add(node)
+    await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
+
+    cleanup()
+    expect(verifySpy.mock.calls[0][1]?.aborted).toBe(false)
+    releaseRootGraph(rootIdOf(graph))
+
+    expect(verifySpy.mock.calls[0][1]?.aborted).toBe(true)
+  })
+
   it('does not scan a disposed workflow after its root graph is released', async () => {
     const graphA = new LGraph()
     const graphB = new LGraph()

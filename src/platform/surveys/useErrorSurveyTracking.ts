@@ -20,10 +20,17 @@ export function useErrorSurveyTracking() {
   watch(
     () => {
       const root = workflowStore.activeWorkflow?.graph ?? undefined
-      return root ? executionErrorStore.diagnosticsFor(root).hasAnyError : false
+      return {
+        rootGraphId: root?.id,
+        hasAnyError: root
+          ? executionErrorStore.diagnosticsFor(root).hasAnyError
+          : false
+      }
     },
     (next, prev) => {
-      if (!prev && next) trackFeatureUsed()
+      const enteredError =
+        !prev?.hasAnyError || prev.rootGraphId !== next.rootGraphId
+      if (next.hasAnyError && enteredError) trackFeatureUsed()
     },
     { immediate: true }
   )

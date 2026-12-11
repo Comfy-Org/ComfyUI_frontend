@@ -143,4 +143,17 @@ describe('useErrorSurveyTracking', () => {
 
     expect(trackFeatureUsed).toHaveBeenCalledTimes(1)
   })
+
+  it('counts switching between two graphs that both have errors', async () => {
+    const first = createTestRootGraph()
+    const second = createTestRootGraph()
+    fail(first)
+    fail(second)
+    view(first)
+    setup()
+    view(second)
+    await nextTick()
+
+    expect(trackFeatureUsed).toHaveBeenCalledTimes(2)
+  })
 })

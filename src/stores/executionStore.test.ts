@@ -17,6 +17,7 @@ import { defaultGraph } from '@/scripts/defaultGraph'
 import { MAX_PROGRESS_JOBS, useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import {
   createNodeExecutionId,
@@ -1141,6 +1142,15 @@ describe('useExecutionStore - background workflow error routing', () => {
     expect(executionErrorOf(graphAId)).toBeNull()
   })
 
+  it('records nothing for a workflow closed before its failure arrives', () => {
+    const closedA = makeWorkflow('/workflows/closed-a.json', graphCId)
+    callStoreJob('job-closed', closedA)
+
+    fireExecutionError('job-closed')
+
+    expect(executionErrorOf(graphCId)).toBeNull()
+  })
+
   it('still records a failure produced by the visible workflow', () => {
     callStoreJob('job-a', workflowA)
     fireExecutionError('job-a')
@@ -1341,6 +1351,7 @@ describe('useExecutionStore - background workflow error routing', () => {
 
   it('shows skipped outputs whose errors include a bare string', () => {
     useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
+    useCanvasStore().currentGraph = liveGraph(graphAId)
     const inputError = validationError('required_input_missing', 'images')
     callStoreJob('job-a', workflowA)
 

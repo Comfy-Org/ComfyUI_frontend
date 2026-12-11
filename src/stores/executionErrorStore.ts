@@ -190,14 +190,20 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  onScopeDispose(
-    onRootGraphReleased((rootGraphId) => {
-      runErrorsByRoot.value.delete(rootGraphId)
-      if (errorOverlayRootGraphId.value === rootGraphId) dismissErrorOverlay()
-      disposeGraphEffects(projections, rootGraphId)
-      disposeGraphEffects(legacyFlagSyncs, rootGraphId)
-    })
-  )
+  const stopReleaseListener = onRootGraphReleased((rootGraphId) => {
+    runErrorsByRoot.value.delete(rootGraphId)
+    if (errorOverlayRootGraphId.value === rootGraphId) dismissErrorOverlay()
+    disposeGraphEffects(projections, rootGraphId)
+    disposeGraphEffects(legacyFlagSyncs, rootGraphId)
+  })
+
+  onScopeDispose(() => {
+    stopReleaseListener()
+    for (const effects of [projections, legacyFlagSyncs]) {
+      for (const { scope } of effects.values()) scope.stop()
+      effects.clear()
+    }
+  })
 
   const pendingAddedNodeScans = new WeakMap<
     LGraph,
@@ -523,14 +529,22 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
   }
 
-  /** Records job `jobId`'s node errors and opens the root graph's error overlay. */
+  function isViewedRootGraph(rootGraphId: RootGraphId): boolean {
+    return useCanvasStore().rootGraphId === rootGraphId
+  }
+
+  /** Records job `jobId`'s node errors and opens the error overlay while that root graph is on screen. */
   function surfaceNodeErrors(
     rootGraphId: RootGraphId,
     nodeErrors: Record<string, NodeError>,
     jobId: string
   ) {
     recordNodeErrors(rootGraphId, nodeErrors, jobId)
-    if (nodeErrorsFor(rootGraphId) && showsErrorsTab()) {
+    if (
+      nodeErrorsFor(rootGraphId) &&
+      showsErrorsTab() &&
+      isViewedRootGraph(rootGraphId)
+    ) {
       showErrorOverlay(rootGraphId)
     }
   }
@@ -542,14 +556,15 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     updateRunErrors(rootGraphId, { executionError: detail })
   }
 
-  /** Opens the root graph's error overlay, or the error dialog while that graph is on screen. */
+  /** Opens the root graph's error overlay or error dialog while that graph is on screen. */
   function showExecutionError(
     rootGraphId: RootGraphId,
     detail: ExecutionErrorWsMessage
   ) {
+    if (!isViewedRootGraph(rootGraphId)) return
     if (showsErrorsTab()) {
       showErrorOverlay(rootGraphId)
-    } else if (useCanvasStore().rootGraphId === rootGraphId) {
+    } else {
       useDialogService().showExecutionErrorDialog(detail)
     }
   }
@@ -843,7 +858,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     )
   }
 
-  /** Sets the root graph's missing models and optionally opens its error overlay. */
+  /** Sets the root graph's missing models and, unless silent, opens its error overlay while it is on screen. */
   function surfaceMissingModels(
     rootGraphId: RootGraphId,
     models: MissingModelCandidate[],
@@ -853,13 +868,14 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     if (
       !options?.silent &&
       missingModelStore.hasMissingModels(rootGraphId) &&
-      showsErrorsTab()
+      showsErrorsTab() &&
+      isViewedRootGraph(rootGraphId)
     ) {
       showErrorOverlay(rootGraphId)
     }
   }
 
-  /** Sets the root graph's missing media and optionally opens its error overlay. */
+  /** Sets the root graph's missing media and, unless silent, opens its error overlay while it is on screen. */
   function surfaceMissingMedia(
     rootGraphId: RootGraphId,
     media: MissingMediaCandidate[],
@@ -869,7 +885,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     if (
       !options?.silent &&
       missingMediaStore.hasMissingMedia(rootGraphId) &&
-      showsErrorsTab()
+      showsErrorsTab() &&
+      isViewedRootGraph(rootGraphId)
     ) {
       showErrorOverlay(rootGraphId)
     }

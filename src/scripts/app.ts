@@ -2181,10 +2181,11 @@ export class ComfyApp implements IComfyApp {
                 useWorkflowService().beforeLoadNewGraph(false)
               replaceCanvas()
             } finally {
-              useMissingNodesErrorStore().setMissingNodeTypes(
-                toRootGraphId(graph.id),
-                []
-              )
+              if (!isOwnedByWorkflow(graph))
+                useMissingNodesErrorStore().setMissingNodeTypes(
+                  toRootGraphId(graph.id),
+                  []
+                )
             }
             releaseCaptureSuppression = beginChangeCaptureSuppression()
             graph = this.rootGraphForLoad(null, true)
@@ -2777,6 +2778,8 @@ export class ComfyApp implements IComfyApp {
     useMissingNodesErrorStore().setMissingNodeTypes(rootGraphId, [])
 
     if (!this.canvas.subgraph) {
+      useMissingModelStore().abortVerification(rootGraphId)
+      useMissingMediaStore().abortVerification(rootGraphId)
       if (!isOwnedByWorkflow(this.rootGraph)) {
         useExecutionErrorStore().clearRunErrors(rootGraphId)
         useMissingModelStore().clearMissingModels(rootGraphId)

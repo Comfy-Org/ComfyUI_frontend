@@ -754,7 +754,8 @@ describe.for([
     'opens the graph error overlay: $opens when $label',
     ({ options, opens }) => {
       const store = useExecutionErrorStore()
-      const { id } = createRoot()
+      const { graph, id } = createRoot()
+      useCanvasStore().currentGraph = graph
 
       surface(store, id, false, options)
 
@@ -833,7 +834,8 @@ describe('surfaceNodeErrors', () => {
 
   it('records the errors and opens the overlay for the run graph', () => {
     const store = useExecutionErrorStore()
-    const { id } = createRoot()
+    const { graph, id } = createRoot()
+    useCanvasStore().currentGraph = graph
 
     store.surfaceNodeErrors(id, nodeErrors, 'job-1')
 
@@ -841,17 +843,18 @@ describe('surfaceNodeErrors', () => {
     expect(store.isErrorOverlayOpenFor(id)).toBe(true)
   })
 
-  it('reports the overlay open only for the graph it was opened for', () => {
+  it("records a background graph's errors without taking the viewed graph's overlay", () => {
     const store = useExecutionErrorStore()
     const a = createRoot()
     const b = createRoot()
+    useCanvasStore().currentGraph = a.graph
+    store.surfaceNodeErrors(a.id, nodeErrors, 'job-a')
 
-    store.surfaceNodeErrors(b.id, nodeErrors, 'job-1')
+    store.surfaceNodeErrors(b.id, nodeErrors, 'job-b')
 
-    expect(store.isErrorOverlayOpenFor(b.id)).toBe(true)
-    expect(store.isErrorOverlayOpenFor(a.id)).toBe(false)
+    expect(store.isErrorOverlayOpenFor(a.id)).toBe(true)
+    expect(store.isErrorOverlayOpenFor(b.id)).toBe(false)
     expect(store.isErrorOverlayOpenFor(undefined)).toBe(false)
-    expect(store.nodeErrorsFor(a.id)).toBeNull()
     expect(store.nodeErrorsFor(b.id)).toEqual(nodeErrors)
   })
 })
@@ -1560,6 +1563,7 @@ describe('graph-addressed diagnostics', () => {
     expect(store.nodeErrorsFor(a.id)).toBeNull()
     expect(store.nodeErrorsFor(b.id)).toEqual(errorsB)
 
+    useCanvasStore().currentGraph = a.graph
     store.surfaceNodeErrors(a.id, errorsA, 'job-a')
     expect(store.isErrorOverlayOpenFor(a.id)).toBe(true)
     expect(store.isErrorOverlayOpenFor(b.id)).toBe(false)

@@ -4003,6 +4003,54 @@ describe('ComfyApp', () => {
       expect(settle).toHaveBeenCalledExactlyOnceWith('accepted')
     })
 
+    it("records a drained submission's node errors on the graph that queued it", async () => {
+      const graphA = new LGraph()
+      prepareEmptyPromptQueue(app, graphA)
+      const nodeErrors: Record<string, NodeError> = {
+        '1': {
+          class_type: 'PreviewAny',
+          dependent_outputs: ['1'],
+          errors: [
+            {
+              type: 'required_input_missing',
+              message: 'Required input is missing: source',
+              details: '',
+              extra_info: { input_name: 'source' }
+            }
+          ]
+        }
+      }
+      let resolveFirst!: (value: { prompt_id: string }) => void
+      const firstResponse = new Promise<{ prompt_id: string }>((resolve) => {
+        resolveFirst = resolve
+      })
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockReturnValueOnce(firstResponse)
+        .mockResolvedValueOnce({ prompt_id: 'job-b', node_errors: nodeErrors })
+      const submissionA = app.queuePrompt(0)
+      await vi.waitFor(() => expect(queuePrompt).toHaveBeenCalledOnce())
+      const graphB = new LGraph()
+      const workflowB = new ComfyWorkflow({
+        path: 'workflows/b.json',
+        modified: 0,
+        size: 0
+      })
+      workflowB.adoptGraph(graphB)
+      Reflect.set(app, 'rootGraphInternal', graphB)
+      useWorkflowStore().activeWorkflow = markLoaded(workflowB)
+      await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+      resolveFirst({ prompt_id: 'job-a' })
+      await submissionA
+
+      const errorStore = useExecutionErrorStore()
+      expect(errorStore.nodeErrorsFor(toRootGraphId(graphB.id))).toEqual(
+        nodeErrors
+      )
+      expect(errorStore.nodeErrorsFor(toRootGraphId(graphA.id))).toBeNull()
+    })
+
     it('submits concurrent requests in LIFO order while enqueueing callers return false', async () => {
       prepareEmptyPromptQueue()
       let resolveFirst!: (value: { prompt_id: string }) => void
@@ -7029,6 +7077,38 @@ describe('ComfyApp', () => {
       ).toBeNull()
     })
 
+    it('keeps the missing node packs of a workflow that retains its graph', async () => {
+      const graph = new LGraph()
+      const owner = new ComfyWorkflow({
+        path: 'workflows/retained.json',
+        modified: 0,
+        size: 0
+      })
+      owner.adoptGraph(graph)
+      useWorkflowStore().attachWorkflow(owner)
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const missingNodesStore = useMissingNodesErrorStore()
+      const retainedRootGraphId = toRootGraphId(graph.id)
+      missingNodesStore.setMissingNodeTypes(retainedRootGraphId, [
+        'RetainedMissingNode'
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+      })
+      mockImportA1111.mockImplementation(
+        async (_graph, _parameters, beforeGraphClear) => {
+          await beforeGraphClear?.()
+          return 'imported'
+        }
+      )
+
+      await app.handleFile(createTestFile('a1111.png', 'image/png'))
+
+      expect(
+        missingNodesStore.missingNodesErrorFor(retainedRootGraphId)?.nodeTypes
+      ).toEqual(['RetainedMissingNode'])
+    })
+
     it.for(['not-a1111', 'core-nodes-unavailable'] as const)(
       'keeps missing node packs when the import fails with %s',
       async (outcome) => {
@@ -7383,6 +7463,34 @@ describe('ComfyApp', () => {
       expect(
         executionErrorStore.executionErrorFor(discardedRootGraphId)
       ).toBeNull()
+    })
+
+    it('aborts pending resource verification before an owned root graph changes id', () => {
+      const graph = new LGraph()
+      const owner = new ComfyWorkflow({
+        path: 'workflows/cleared.json',
+        modified: 0,
+        size: 0
+      })
+      owner.adoptGraph(graph)
+      useWorkflowStore().attachWorkflow(owner)
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const clearedRootGraphId = toRootGraphId(graph.id)
+      const models =
+        useMissingModelStore().createVerificationAbortController(
+          clearedRootGraphId
+        )
+      const media =
+        useMissingMediaStore().createVerificationAbortController(
+          clearedRootGraphId
+        )
+
+      app.clean()
+
+      expect([models.signal.aborted, media.signal.aborted]).toEqual([
+        true,
+        true
+      ])
     })
 
     it('keeps flagging node errors on the root graph it clears for reuse', async () => {

@@ -54,6 +54,8 @@ import {
 } from '@/utils/graphTraversalUtil'
 import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
 
 const hookedNodes = new WeakSet<LGraphNode>()
 
@@ -335,12 +337,36 @@ function hasSameNodeOwner(
   )
 }
 
+function abortOnRootGraphRelease(
+  rootGraphId: RootGraphId,
+  scanSignal: AbortSignal | undefined
+): { signal: AbortSignal; stop: () => void } {
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  if (scanSignal?.aborted) abort()
+  scanSignal?.addEventListener('abort', abort, { once: true })
+  const stopWatchingRelease = onRootGraphReleased((releasedId) => {
+    if (releasedId === rootGraphId) abort()
+  })
+  return {
+    signal: controller.signal,
+    stop: () => {
+      stopWatchingRelease()
+      scanSignal?.removeEventListener('abort', abort)
+    }
+  }
+}
+
 async function verifyAndAddPendingModels(
   rootGraphAtScan: LGraph,
   pending: MissingModelCandidate[],
-  signal?: AbortSignal
+  scanSignal?: AbortSignal
 ): Promise<void> {
   const rootGraphIdAtScan = toRootGraphId(rootGraphAtScan.id)
+  const { signal, stop } = abortOnRootGraphRelease(
+    rootGraphIdAtScan,
+    scanSignal
+  )
   const ownersAtScan = new Map(
     pending.map((candidate) => [
       candidate,
@@ -351,7 +377,7 @@ async function verifyAndAddPendingModels(
   )
   try {
     await verifyAssetSupportedCandidates(pending, signal)
-    if (signal?.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
+    if (signal.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
     const verified = pending.filter(
       (candidate) =>
         hasSameNodeOwner(
@@ -364,15 +390,21 @@ async function verifyAndAddPendingModels(
       useMissingModelStore().addMissingModels(rootGraphIdAtScan, verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] model verification failed:', error)
+  } finally {
+    stop()
   }
 }
 
 async function verifyAndAddPendingMedia(
   rootGraphAtScan: LGraph,
   pending: MissingMediaCandidate[],
-  signal?: AbortSignal
+  scanSignal?: AbortSignal
 ): Promise<void> {
   const rootGraphIdAtScan = toRootGraphId(rootGraphAtScan.id)
+  const { signal, stop } = abortOnRootGraphRelease(
+    rootGraphIdAtScan,
+    scanSignal
+  )
   const ownersAtScan = new Map(
     pending.map((candidate) => [
       candidate,
@@ -381,7 +413,7 @@ async function verifyAndAddPendingMedia(
   )
   try {
     await verifyMediaCandidates(pending, { signal })
-    if (signal?.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
+    if (signal.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
     const verified = pending.filter(
       (candidate) =>
         hasSameNodeOwner(
@@ -394,6 +426,8 @@ async function verifyAndAddPendingMedia(
       useMissingMediaStore().addMissingMedia(rootGraphIdAtScan, verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] media verification failed:', error)
+  } finally {
+    stop()
   }
 }
 

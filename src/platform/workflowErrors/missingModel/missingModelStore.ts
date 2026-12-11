@@ -153,12 +153,9 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     const remaining = current.filter(keep)
     if (remaining.length === current.length) return
     writeCandidates(rootGraphId, remaining)
-    const removedNames = new Set(
-      current.filter((m) => !remaining.includes(m)).map((m) => m.name)
-    )
-    for (const name of removedNames) {
-      if (!remaining.some((m) => m.name === name))
-        clearInteractionStateForName(name)
+    const remainingNames = new Set(remaining.map((m) => m.name))
+    for (const { name } of current) {
+      if (!remainingNames.has(name)) clearInteractionStateForName(name)
     }
   }
 
