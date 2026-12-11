@@ -26,17 +26,9 @@ jobs:
     outputs:
       allowed: ${{ steps.author.outputs.allowed == 'true' && steps.pusher.outputs.allowed == 'true' }}
     steps:
-      - name: Check out the preview gate from the default branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: .github/actions/preview-gate
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
       - name: Check the PR author
         id: author
-        uses: ./.github/actions/preview-gate
+        uses: Comfy-Org/ComfyUI_frontend/.github/actions/preview-gate@acc036ea4a95fa8bc2636481ad56b2e5fe3db787 # FRONT-5209 #25383
         with:
           sender-login: ${{ github.event.pull_request.user.login }}
           sender-type: ${{ github.event.pull_request.user.type }}
@@ -47,7 +39,7 @@ jobs:
 
       - name: Check the pusher
         id: pusher
-        uses: ./.github/actions/preview-gate
+        uses: Comfy-Org/ComfyUI_frontend/.github/actions/preview-gate@acc036ea4a95fa8bc2636481ad56b2e5fe3db787 # FRONT-5209 #25383
         with:
           sender-login: ${{ github.event.sender.login }}
           sender-type: ${{ github.event.sender.type }}
@@ -63,9 +55,10 @@ jobs:
           AUTHOR_REASON: ${{ steps.author.outputs.reason }}
           PUSHER: ${{ github.event.sender.login }}
           PUSHER_REASON: ${{ steps.pusher.outputs.reason }}
+          OUTCOME: ${{ steps.author.outputs.allowed == 'true' && steps.pusher.outputs.allowed == 'true' && 'allowed' || 'denied, static preview dispatch skipped' }}
         run: |
           {
-            echo "### Static preview gate"
+            echo "### Static preview gate: ${OUTCOME}"
             echo
             echo "- author \`${AUTHOR}\`: ${AUTHOR_REASON:-not checked}"
             echo "- pusher \`${PUSHER}\`: ${PUSHER_REASON:-not checked}"
