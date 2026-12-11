@@ -141,15 +141,19 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     return reads.length === 1 ? reader : undefined
   }
 
+  const rootByNode = new Map<LGraphNode, LGraphNode>()
+
   function rootOf(node: LGraphNode): LGraphNode {
-    const visited = new Set([node])
+    const walked = new Set([node])
     let root = node
     for (;;) {
-      const next = soleReader(root)
-      if (!next || visited.has(next)) return root
-      visited.add(next)
+      const next = rootByNode.get(root) ?? soleReader(root)
+      if (!next || walked.has(next)) break
+      walked.add(next)
       root = next
     }
+    for (const member of walked) rootByNode.set(member, root)
+    return root
   }
 
   function foldInput(
