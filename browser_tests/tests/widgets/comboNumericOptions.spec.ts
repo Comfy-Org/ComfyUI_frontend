@@ -3,9 +3,6 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 
-// Sentry https://comfy-org.sentry.io/issues/7895054528/ : clicking a combo
-// whose options are numbers threw "Invalid value used in weak set" and the
-// dropdown never opened.
 test.describe('Combo widget with numeric options', { tag: '@widget' }, () => {
   test('opens the dropdown and lists every numeric option', async ({
     comfyPage
