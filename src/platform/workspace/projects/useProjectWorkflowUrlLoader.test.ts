@@ -1,3 +1,4 @@
+import type { ListProjectsResponse } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -30,6 +31,7 @@ import {
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectWorkflowUrlLoader } from '@/platform/workspace/projects/useProjectWorkflowUrlLoader'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
@@ -57,12 +59,15 @@ const router = createRouter({
 
 const STUDIO_WORKFLOW_ID = '11111111-1111-4111-8111-111111111111'
 
-function registerStudioWorkflow(id = STUDIO_WORKFLOW_ID) {
+function registerStudioWorkflow(
+  id = STUDIO_WORKFLOW_ID,
+  projectId = 'proj-studio'
+) {
   const workflowStore = useWorkflowStore()
   const workflow = workflowStore.createNewTemporary('studio-campaign.json')
   setProjectWorkflowMeta(workflow.instanceId, {
     id,
-    projectId: 'proj-studio',
+    projectId,
     latestVersion: 1
   })
   return workflow
@@ -70,10 +75,10 @@ function registerStudioWorkflow(id = STUDIO_WORKFLOW_ID) {
 
 function mockSwitchToSelectsProject() {
   return vi
-    .spyOn(useProjectSwitchStore(), 'switchTo')
+    .spyOn(useProjectSwitchStore(), 'switchToOutcome')
     .mockImplementation(async (projectId) => {
       useProjectsStore().select(projectId)
-      return true
+      return 'switched'
     })
 }
 
@@ -136,7 +141,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     await useProjectsStore().load()
     useProjectsStore().select('proj-studio')
     const workflow = registerStudioWorkflow()
-    const switchSpy = vi.spyOn(useProjectSwitchStore(), 'switchTo')
+    const switchSpy = vi.spyOn(useProjectSwitchStore(), 'switchToOutcome')
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
     })
@@ -227,7 +232,9 @@ describe('useProjectWorkflowUrlLoader', () => {
   })
 
   it('stops without opening or showing a toast when the project switch is cancelled', async () => {
-    vi.spyOn(useProjectSwitchStore(), 'switchTo').mockResolvedValue(false)
+    vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockResolvedValue(
+      'stayed'
+    )
     await router.replace({
       query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
     })
@@ -340,8 +347,8 @@ describe('useProjectWorkflowUrlLoader', () => {
   it('reads project and workflowId from preserved query stashes after a redirect', async () => {
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.PROJECT,
-      { project: 'proj-studio' },
-      ['project']
+      { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID },
+      ['project', 'workflowId']
     )
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
@@ -368,5 +375,214 @@ describe('useProjectWorkflowUrlLoader', () => {
         'workflowId'
       )
     ).toBeUndefined()
+  })
+
+  it('retries when a concurrent load supersedes the loader request and opens the workflow', async () => {
+    let finishFirst: (response: ListProjectsResponse) => void = () => {}
+    vi.mocked(projectsApi.list)
+      .mockReturnValueOnce(
+        new Promise<ListProjectsResponse>((resolve) => {
+          finishFirst = resolve
+        })
+      )
+      .mockResolvedValueOnce(structuredClone(listProjectsByRole.owner))
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+    const workflow = registerStudioWorkflow()
+    mockSwitchToSelectsProject()
+
+    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+    await useProjectsStore().load()
+    finishFirst(structuredClone(listProjectsByRole.owner))
+
+    await expect(pending).resolves.toBe(true)
+    expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
+      initiator: 'user',
+      isCurrent: expect.any(Function)
+    })
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('falls back to the default loader when a superseded load is followed by not_available', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    let finishFirst: (response: ListProjectsResponse) => void = () => {}
+    vi.mocked(projectsApi.list)
+      .mockReturnValueOnce(
+        new Promise<ListProjectsResponse>((resolve) => {
+          finishFirst = resolve
+        })
+      )
+      .mockRejectedValueOnce(
+        new WorkspaceApiError('refused', 403, 'projects_not_available')
+      )
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+    await useProjectsStore().load()
+    finishFirst(structuredClone(listProjectsByRole.owner))
+
+    await expect(pending).resolves.toBe(false)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
+    expect(router.currentRoute.value.query).toEqual({
+      workflowId: STUDIO_WORKFLOW_ID
+    })
+  })
+
+  it('does not open a workflow with the same id retained from another project', async () => {
+    registerStudioWorkflow(STUDIO_WORKFLOW_ID, 'proj-other')
+    mockSwitchToSelectsProject()
+    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const handled =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(handled).toBe(true)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'error',
+        title: t('toastMessages.linkedWorkflowNotOpened')
+      })
+    ])
+  })
+
+  it('does not clear or open when a newer link arrives while switching projects', async () => {
+    let finishSwitch: () => void = () => {}
+    vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockImplementation(
+      (projectId) =>
+        new Promise((resolve) => {
+          finishSwitch = () => {
+            useProjectsStore().select(projectId)
+            resolve('switched')
+          }
+        })
+    )
+    registerStudioWorkflow(STUDIO_WORKFLOW_ID)
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+    })
+
+    const pending = useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+    await vi.waitFor(() => {
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledOnce()
+    })
+
+    await router.replace({
+      query: {
+        project: 'proj-studio',
+        workflowId: '22222222-2222-4222-8222-222222222222'
+      }
+    })
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.PROJECT,
+      {
+        project: 'proj-studio',
+        workflowId: '22222222-2222-4222-8222-222222222222'
+      },
+      ['project', 'workflowId']
+    )
+    finishSwitch()
+
+    await expect(pending).resolves.toBe(true)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({
+      project: 'proj-studio',
+      workflowId: '22222222-2222-4222-8222-222222222222'
+    })
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'workflowId')
+    ).toBe('22222222-2222-4222-8222-222222222222')
+  })
+
+  it.for([
+    {
+      name: 'switchToOutcome returns failed',
+      setup: () => {
+        vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockResolvedValue(
+          'failed'
+        )
+      }
+    },
+    {
+      name: 'switchToOutcome throws a non-abort error',
+      setup: () => {
+        vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockRejectedValue(
+          new Error('boom')
+        )
+      }
+    },
+    {
+      name: 'another project switch is already in progress',
+      setup: () => {
+        useProjectSwitchStore().isSwitching = true
+      }
+    }
+  ])(
+    'clears the link and shows an error toast when $name',
+    async ({ setup }) => {
+      setup()
+      await router.replace({
+        query: { project: 'proj-studio', workflowId: STUDIO_WORKFLOW_ID }
+      })
+
+      const handled =
+        await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+      expect(handled).toBe(true)
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'error',
+          title: t('projects.errors.unknown')
+        })
+      ])
+      expect(router.currentRoute.value.query).toEqual({})
+    }
+  )
+
+  it('does not pair a leftover WORKFLOW_ID stash with a fresh project-only link', async () => {
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+      { workflowId: STUDIO_WORKFLOW_ID },
+      ['workflowId']
+    )
+    registerStudioWorkflow()
+    const switchSpy = mockSwitchToSelectsProject()
+    await router.replace({ query: { project: 'proj-studio' } })
+
+    const handled =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(handled).toBe(true)
+    expect(switchSpy).toHaveBeenCalledWith('proj-studio')
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it('does not switch projects when a leftover PROJECT stash exists alongside a fresh workflowId link', async () => {
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.PROJECT,
+      { project: 'proj-studio', workflowId: 'stale-wf-id' },
+      ['project', 'workflowId']
+    )
+    const switchSpy = mockSwitchToSelectsProject()
+    await router.replace({ query: { workflowId: STUDIO_WORKFLOW_ID } })
+
+    const handled =
+      await useProjectWorkflowUrlLoader().loadProjectWorkflowFromUrl()
+
+    expect(handled).toBe(false)
+    expect(switchSpy).not.toHaveBeenCalled()
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({
+      workflowId: STUDIO_WORKFLOW_ID
+    })
   })
 })

@@ -1,13 +1,14 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useRoute, useRouter } from 'vue-router'
+import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
+import { useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import {
   clearPreservedQuery,
-  hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  getPreservedQueryParam,
+  hydratePreservedQuery
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -20,6 +21,15 @@ import { isAbortError } from '@/utils/typeGuardUtil'
 
 const PROJECT_NAMESPACE = PRESERVED_QUERY_NAMESPACES.PROJECT
 const WORKFLOW_ID_NAMESPACE = PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID
+const MAX_PROJECTS_LOAD_ATTEMPTS = 3
+
+interface ProjectLink {
+  readonly rawProject: unknown
+  readonly rawWorkflowId: unknown
+  readonly projectId: string | undefined
+  readonly hasWorkflowId: boolean
+  readonly workflowId: string | undefined
+}
 
 function readParam(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
@@ -27,9 +37,37 @@ function readParam(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined
 }
 
+function paramIdentity(value: unknown): unknown {
+  if (value === null || value === '') return ','
+  if (!Array.isArray(value)) return value
+  if (value.length === 1) return paramIdentity(value[0])
+  return value.map((entry: unknown) => entry ?? '').join(',')
+}
+
+function isSameLink(
+  expected: ProjectLink,
+  current: ProjectLink | null
+): boolean {
+  return (
+    current !== null &&
+    paramIdentity(expected.rawProject) === paramIdentity(current.rawProject) &&
+    paramIdentity(expected.rawWorkflowId) ===
+      paramIdentity(current.rawWorkflowId)
+  )
+}
+
+function buildLink(rawProject: unknown, rawWorkflowId: unknown): ProjectLink {
+  return {
+    rawProject,
+    rawWorkflowId,
+    projectId: readParam(rawProject),
+    hasWorkflowId: rawWorkflowId !== undefined,
+    workflowId: readParam(rawWorkflowId)
+  }
+}
+
 /** Switches to the project named by `?project=` and opens `?workflowId=` from that project's list. */
 export function useProjectWorkflowUrlLoader() {
-  const route = useRoute()
   const router = useRouter()
   const projectsStore = useProjectsStore()
   const projectSwitchStore = useProjectSwitchStore()
@@ -37,7 +75,7 @@ export function useProjectWorkflowUrlLoader() {
   const toast = useToast()
 
   async function stripParams(params: string[], namespaces: string[]) {
-    const query = { ...route.query }
+    const query = { ...router.currentRoute.value.query }
     let changed = false
     for (const param of params) {
       if (param in query) {
@@ -60,22 +98,50 @@ export function useProjectWorkflowUrlLoader() {
     }
   }
 
-  function findProjectWorkflow(workflowId: string) {
-    return workflowStore.workflows.find(
-      (workflow) =>
-        getProjectWorkflowMeta(workflow.instanceId)?.id === workflowId
+  function clearLinkParams(link: ProjectLink) {
+    return link.hasWorkflowId
+      ? stripParams(
+          ['project', 'workflowId'],
+          [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
+        )
+      : stripParams(['project'], [PROJECT_NAMESPACE])
+  }
+
+  function readLinkParams(): ProjectLink | null {
+    const query = router.currentRoute.value.query
+    if ('project' in query) {
+      return buildLink(query.project, query.workflowId)
+    }
+    if ('workflowId' in query) return null
+
+    hydratePreservedQuery(PROJECT_NAMESPACE)
+    const stashedProject = getPreservedQueryParam(PROJECT_NAMESPACE, 'project')
+    if (stashedProject === undefined) return null
+
+    const stashedWorkflowId = getPreservedQueryParam(
+      PROJECT_NAMESPACE,
+      'workflowId'
     )
+    return buildLink(stashedProject, stashedWorkflowId)
+  }
+
+  function findProjectWorkflow(projectId: string, workflowId: string) {
+    return workflowStore.workflows.find((workflow) => {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      return meta?.id === workflowId && meta.projectId === projectId
+    })
   }
 
   async function openProjectWorkflow(
+    projectId: string,
     workflowId: string,
-    isDestinationSelected: () => boolean
+    isCurrent: () => boolean
   ): Promise<void> {
-    let workflow = findProjectWorkflow(workflowId)
+    let workflow = findProjectWorkflow(projectId, workflowId)
     if (!workflow) {
       await workflowStore.syncWorkflows()
-      if (!isDestinationSelected()) return
-      workflow = findProjectWorkflow(workflowId)
+      if (!isCurrent()) return
+      workflow = findProjectWorkflow(projectId, workflowId)
     }
     if (!workflow) {
       toast.error(t('toastMessages.linkedWorkflowNotOpened'))
@@ -84,64 +150,19 @@ export function useProjectWorkflowUrlLoader() {
     try {
       const opened = await useWorkflowService().openWorkflow(workflow, {
         initiator: 'user',
-        isCurrent: isDestinationSelected
+        isCurrent
       })
-      if (!opened && isDestinationSelected()) {
+      if (!opened && isCurrent()) {
         toast.error(t('toastMessages.linkedWorkflowLoadFailed'))
       }
     } catch (cause) {
-      if (isDestinationSelected() && !isAbortError(cause)) {
+      if (isCurrent() && !isAbortError(cause)) {
         reportError(cause, {
           surface: 'graph',
           errorType: 'error_opening_project_workflow_link'
         })
         toast.error(t('toastMessages.linkedWorkflowLoadFailed'))
       }
-    }
-  }
-
-  function clearLinkParams() {
-    return stripParams(
-      ['project', 'workflowId'],
-      [PROJECT_NAMESPACE, WORKFLOW_ID_NAMESPACE]
-    )
-  }
-
-  function readLinkParams() {
-    hydratePreservedQuery(PROJECT_NAMESPACE)
-    const withProject =
-      mergePreservedQueryIntoQuery(PROJECT_NAMESPACE, route.query) ??
-      route.query
-    if (withProject.project === undefined) return null
-
-    hydratePreservedQuery(WORKFLOW_ID_NAMESPACE)
-    const merged =
-      mergePreservedQueryIntoQuery(WORKFLOW_ID_NAMESPACE, withProject) ??
-      withProject
-
-    return {
-      projectId: readParam(merged.project),
-      hasWorkflowId: merged.workflowId !== undefined,
-      workflowId: readParam(merged.workflowId)
-    }
-  }
-
-  async function ensureProjectSelected(
-    projectId: string,
-    isDestinationSelected: () => boolean
-  ): Promise<boolean> {
-    if (isDestinationSelected()) return true
-    try {
-      const switched = await projectSwitchStore.switchTo(projectId)
-      return switched && isDestinationSelected()
-    } catch (cause) {
-      if (!isAbortError(cause)) {
-        reportError(cause, {
-          surface: 'graph',
-          errorType: 'error_opening_project_workflow_link'
-        })
-      }
-      return false
     }
   }
 
@@ -151,23 +172,69 @@ export function useProjectWorkflowUrlLoader() {
     'ready' | 'not_available' | 'failed'
   > {
     if (isProjectsAvailable()) return 'ready'
-    const result = await projectsStore.load()
+    let result: Awaited<ReturnType<typeof projectsStore.load>> = 'failed'
+    for (let attempt = 0; attempt < MAX_PROJECTS_LOAD_ATTEMPTS; attempt++) {
+      result = await projectsStore.load()
+      if (result !== 'superseded' || isProjectsAvailable()) break
+    }
     if (result === 'not_available') return 'not_available'
     return isProjectsAvailable() ? 'ready' : 'failed'
+  }
+
+  async function ensureProjectSelected(
+    projectId: string,
+    isDestinationSelected: () => boolean
+  ): Promise<ProjectSwitchOutcome> {
+    if (isDestinationSelected()) return 'switched'
+    if (projectSwitchStore.isSwitching) return 'failed'
+    try {
+      const outcome = await projectSwitchStore.switchToOutcome(projectId)
+      if (outcome !== 'switched') return outcome
+      return isDestinationSelected() ? 'switched' : 'failed'
+    } catch (cause) {
+      if (isAbortError(cause)) return 'stayed'
+      reportError(cause, {
+        surface: 'graph',
+        errorType: 'error_opening_project_workflow_link'
+      })
+      return 'failed'
+    }
+  }
+
+  async function openInNonDefaultProject(
+    projectId: string,
+    link: ProjectLink,
+    isDestinationSelected: () => boolean,
+    isStillCurrent: () => boolean
+  ): Promise<void> {
+    if (!link.hasWorkflowId) {
+      await clearLinkParams(link)
+      return
+    }
+    if (!link.workflowId) {
+      await clearLinkParams(link)
+      toast.error(t('toastMessages.linkedWorkflowNotOpened'))
+      return
+    }
+    const isCurrent = () => isDestinationSelected() && isStillCurrent()
+    await openProjectWorkflow(projectId, link.workflowId, isCurrent)
+    if (isStillCurrent()) await clearLinkParams(link)
   }
 
   async function loadProjectWorkflowFromUrl(): Promise<boolean> {
     if (!isCloud) return false
     const link = readLinkParams()
     if (!link) return false
+    const isStillCurrent = () => isSameLink(link, readLinkParams())
 
     const availability = await ensureProjectsAvailable()
+    if (!isStillCurrent()) return true
     if (availability === 'not_available') {
       await stripParams(['project'], [PROJECT_NAMESPACE])
       return false
     }
     if (availability === 'failed') {
-      await clearLinkParams()
+      await clearLinkParams(link)
       toast.error(t('projects.errors.unknown'))
       return true
     }
@@ -176,7 +243,7 @@ export function useProjectWorkflowUrlLoader() {
       ? projectsStore.projects.find(({ id }) => id === link.projectId)
       : undefined
     if (!destination) {
-      await clearLinkParams()
+      await clearLinkParams(link)
       toast.error(t('projects.errors.notFound'))
       return true
     }
@@ -185,10 +252,16 @@ export function useProjectWorkflowUrlLoader() {
       ? undefined
       : destination.id
     const isDestinationSelected = () =>
-      projectsStore.available && currentProjectId() === expectedProjectId
+      isProjectsAvailable() && currentProjectId() === expectedProjectId
 
-    if (!(await ensureProjectSelected(destination.id, isDestinationSelected))) {
-      await clearLinkParams()
+    const switchOutcome = await ensureProjectSelected(
+      destination.id,
+      isDestinationSelected
+    )
+    if (!isStillCurrent()) return true
+    if (switchOutcome !== 'switched') {
+      await clearLinkParams(link)
+      if (switchOutcome === 'failed') toast.error(t('projects.errors.unknown'))
       return true
     }
 
@@ -197,14 +270,12 @@ export function useProjectWorkflowUrlLoader() {
       return false
     }
 
-    await clearLinkParams()
-    if (!link.hasWorkflowId) return true
-    if (!link.workflowId) {
-      toast.error(t('toastMessages.linkedWorkflowNotOpened'))
-      return true
-    }
-
-    await openProjectWorkflow(link.workflowId, isDestinationSelected)
+    await openInNonDefaultProject(
+      destination.id,
+      link,
+      isDestinationSelected,
+      isStillCurrent
+    )
     return true
   }
 

@@ -85,13 +85,15 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   })
 
-  async function load(): Promise<'loaded' | 'not_available' | 'failed'> {
+  async function load(): Promise<
+    'loaded' | 'not_available' | 'failed' | 'superseded'
+  > {
     const workspaceId = workspaceStore.activeWorkspaceId
     if (workspaceId && workspaceId === unavailableFor) return 'not_available'
     const request = ++latestRequest
     try {
       const response = await projectsApi.list()
-      if (request !== latestRequest) return 'failed'
+      if (request !== latestRequest) return 'superseded'
       projects.value = response.projects
       projectsInUse.value = response.projects_in_use
       quota.value = response.quota
@@ -102,7 +104,7 @@ export const useProjectsStore = defineStore('projects', () => {
       return 'loaded'
     } catch (cause) {
       if (projectFailureFrom(cause).kind === 'not_available') {
-        if (request !== latestRequest) return 'failed'
+        if (request !== latestRequest) return 'superseded'
         reset()
         unavailableFor = workspaceId
         return 'not_available'

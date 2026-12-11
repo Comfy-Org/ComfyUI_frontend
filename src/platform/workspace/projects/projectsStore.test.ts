@@ -100,7 +100,7 @@ describe('useProjectsStore across requests and workspaces', () => {
 
     await expect(store.load()).resolves.toBe('loaded')
     finishOlder(listProjectsAtLimit)
-    await expect(older).resolves.toBe('failed')
+    await expect(older).resolves.toBe('superseded')
 
     expect(store.quota).toEqual(listProjectsByRole.owner.quota)
   })
@@ -142,7 +142,7 @@ describe('useProjectsStore across requests and workspaces', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
     await store.load()
     refuseLate(new WorkspaceApiError('refused', 403, 'projects_not_available'))
-    await late
+    await expect(late).resolves.toBe('superseded')
 
     expect(store.available).toBe(true)
   })

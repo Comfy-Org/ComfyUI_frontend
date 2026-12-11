@@ -64,7 +64,8 @@ export const PRESERVED_QUERY_DEFINITIONS: PreservedQueryDefinition[] = [
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.PROJECT,
-    keys: ['project'],
+    keys: ['project', 'workflowId'],
+    requiredKey: 'project',
     rejectRepeated: true
   },
   {
