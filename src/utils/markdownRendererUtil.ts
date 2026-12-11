@@ -29,12 +29,6 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;')
 }
 
-// Matches relative src attributes in img, source, and video HTML tags
-// Captures: 1) opening tag with src=, 2) optional quote, 3) relative path
-// Excludes absolute paths (starting with /) and URLs (http:// or https://)
-const MEDIA_SRC_REGEX =
-  /(<(?:img|source|video)(?:[^>"']|"[^"]*"|'[^']*')*?\ssrc=)(['"]?)(?!(?:[/#?]|[a-z][a-z0-9+.-]*:))([^'"\s>]+)\2/gi
-
 // Rooted paths, fragments, queries, and anything carrying a scheme (http,
 // javascript, data, ...) must keep their original form for sanitizing.
 const NON_REBASEABLE_HREF = /^(?:[/#?]|[a-z][a-z0-9+.-]*:)/i
@@ -54,6 +48,17 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   }
 
   return href
+}
+
+function rebaseMediaSources(html: string, baseUrl: string): string {
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  for (const media of body.querySelectorAll('img, source, video')) {
+    const src = media.getAttribute('src')
+    if (src && !NON_REBASEABLE_HREF.test(src.trim())) {
+      media.setAttribute('src', `${baseUrl}/${src}`)
+    }
+  }
+  return body.innerHTML
 }
 
 interface MarkdownOverrides {
@@ -101,10 +106,7 @@ export function renderMarkdownToHtml(
   }) as string
 
   if (baseUrl) {
-    html = html.replace(
-      MEDIA_SRC_REGEX,
-      `$1$2${baseUrl.replace(/\/+$/, '')}/$3$2`
-    )
+    html = rebaseMediaSources(html, baseUrl.replace(/\/+$/, ''))
   }
 
   return DOMPurify.sanitize(html, {

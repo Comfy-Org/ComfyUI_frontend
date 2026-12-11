@@ -57,6 +57,25 @@ describe('markdownRendererUtil', () => {
       expect(html).toContain('src="/keep"')
     })
 
+    it('does not rewrite a media tag written inside an attribute value', () => {
+      const html = renderMarkdownToHtml(
+        '<div>\n<img alt="x> <img src=a.png>" src=/keep>\n</div>',
+        '/api'
+      )
+
+      expect(html).not.toContain('/api/a.png')
+      expect(html).toContain('src="/keep"')
+    })
+
+    it('keeps an unquoted src whole when the base URL contains spaces', () => {
+      const html = renderMarkdownToHtml(
+        '<video src=out.mp4></video>',
+        '/docs/Some Node/'
+      )
+
+      expect(html).toContain('<video src="/docs/Some Node/out.mp4"></video>')
+    })
+
     it('leaves absolute and rooted link hrefs alone', () => {
       const html = renderMarkdownToHtml(
         '[a](https://example.com/x) [b](/api/view?f=1)',
