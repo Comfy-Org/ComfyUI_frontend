@@ -871,4 +871,45 @@ describe('useUrlActionLoaders', () => {
       )
     ).toBeUndefined()
   })
+
+  it('opens and preserves a replacement workflowId that arrives while the project loader handles an earlier link', async () => {
+    await router.replace({
+      query: { project: 'proj-studio', workflowId: 'wf-1', keep: 'yes' }
+    })
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+      { workflowId: 'wf-1' },
+      ['workflowId']
+    )
+    mocks.loadProjectWorkflow.mockImplementationOnce(async () => {
+      await router.replace({
+        query: { workflowId: 'wf-2', keep: 'yes' }
+      })
+      capturePreservedQuery(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        { workflowId: 'wf-2' },
+        ['workflowId']
+      )
+      return true
+    })
+    workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockResolvedValueOnce(
+      'pending'
+    )
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(
+      workflowLinkUrlLoader.openWorkflowLinkFromUrl
+    ).toHaveBeenCalledExactlyOnceWith(true)
+    expect(router.currentRoute.value.query).toEqual({
+      workflowId: 'wf-2',
+      keep: 'yes'
+    })
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
+        'workflowId'
+      )
+    ).toBe('wf-2')
+  })
 })
