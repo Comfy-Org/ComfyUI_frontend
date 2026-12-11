@@ -83,6 +83,7 @@ export function useTextareaAutocomplete({
     value: string
     to: number
     matches: TextareaCompletion[]
+    trigger: CompletionTrigger
   }>()
   const active = ref(0)
   let composing = false
@@ -118,7 +119,7 @@ export function useTextareaAutocomplete({
     }
     const rectangle = caretRectangle(input)
     anchor.value = { getBoundingClientRect: () => rectangle }
-    query.value = { value: input.value, to, matches: found }
+    query.value = { value: input.value, to, matches: found, trigger }
     active.value = 0
     update()
   }
@@ -155,12 +156,12 @@ export function useTextareaAutocomplete({
   }
 
   function followCaret() {
-    if (query.value) sync()
+    if (query.value) sync(query.value.trigger)
   }
 
   useEventListener(element, 'input', () => sync())
   useEventListener(element, 'click', () =>
-    query.value ? sync() : sync('click')
+    sync(query.value?.trigger ?? 'click')
   )
   useEventListener(element, 'select', () => {
     const input = element()
