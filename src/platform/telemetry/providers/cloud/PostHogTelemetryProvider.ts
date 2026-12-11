@@ -88,6 +88,7 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
@@ -919,6 +920,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
+    this.trackEvent(event.name, event.properties)
+  }
+
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
     this.trackEvent(event.name, event.properties)
   }
 

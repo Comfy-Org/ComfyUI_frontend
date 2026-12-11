@@ -17,7 +17,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import enMessages from '@/locales/en/main.json'
-import type { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import type {
   SubscriptionPaymentRecovery,
   SubscriptionTier
@@ -92,18 +92,27 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(
   import('@/platform/billing/composables/useSubscriptionPaymentRecovery'),
   () => ({
-    useSubscriptionPaymentRecovery: (): ReturnType<
-      typeof useSubscriptionPaymentRecovery
-    > => ({
-      subscriptionPaymentRecovery: computed(
-        () => mockSignupPaymentRecovery.value
-      ),
-      recoveryPlanTier: computed(() => mockRecoveryPlanTier.value),
-      recoveryPaymentPage: computed(() => ({ kind: 'loading' })),
-      isOpeningPayment: ref(false),
-      finishPayment: mockFinishPayment,
-      refreshOnVerificationReturn: vi.fn()
-    })
+    useSubscriptionPaymentRecovery: vi.fn(
+      (): ReturnType<typeof useSubscriptionPaymentRecovery> => ({
+        subscriptionPaymentRecovery: computed(
+          () => mockSignupPaymentRecovery.value
+        ),
+        recoveryPlanTier: computed(() => mockRecoveryPlanTier.value),
+        recoveryPaymentPage: computed(() => ({ kind: 'hostedPage' })),
+        supportUrl: computed(
+          () => 'mailto:support@comfy.org?body=Operation%3A%20op-signup'
+        ),
+        retryUrl: computed(() => undefined),
+        canCancel: computed(() => false),
+        isCanceling: computed(() => false),
+        canRecheckCancellation: computed(() => false),
+        recheckCancellation: vi.fn(async () => {}),
+        cancelPayment: vi.fn(),
+        isOpeningPayment: ref(false),
+        finishPayment: mockFinishPayment,
+        refreshOnVerificationReturn: vi.fn()
+      })
+    )
   })
 )
 
@@ -1386,8 +1395,46 @@ describe('UnifiedPricingTable unpaid signup invoice notice', () => {
       screen.getByRole('link', { name: 'Contact support' })
     ).toHaveAttribute(
       'href',
-      'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=pricing_table'
+      'mailto:support@comfy.org?body=Operation%3A%20op-signup'
     )
+  })
+
+  it('links a terminal signup decline to checkout for a different method', () => {
+    mockSignupPaymentRecovery.value = RECOVERY
+    const href = 'https://billing.comfy.org/v1/checkout?operation=op-signup'
+    const recovery = useSubscriptionPaymentRecovery()
+    vi.mocked(useSubscriptionPaymentRecovery).mockReturnValueOnce({
+      ...recovery,
+      retryUrl: computed(() => href)
+    })
+    renderComponent()
+
+    expect(
+      screen.getByRole('link', { name: 'Try another payment method' })
+    ).toHaveAttribute('href', href)
+  })
+
+  it('calls Cancel payment and keeps the control disabled while settling', async () => {
+    mockSignupPaymentRecovery.value = RECOVERY
+    const cancelPayment = vi.fn()
+    const isCanceling = ref(false)
+    const recovery = useSubscriptionPaymentRecovery()
+    vi.mocked(useSubscriptionPaymentRecovery).mockReturnValueOnce({
+      ...recovery,
+      cancelPayment,
+      canCancel: computed(() => true),
+      isCanceling: computed(() => isCanceling.value)
+    })
+    renderComponent()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Cancel payment' })
+    )
+    expect(cancelPayment).toHaveBeenCalledOnce()
+    isCanceling.value = true
+    expect(
+      await screen.findByRole('button', { name: 'Canceling payment…' })
+    ).toBeDisabled()
   })
 
   it('pre-fills the questions form with the signed-in email', () => {

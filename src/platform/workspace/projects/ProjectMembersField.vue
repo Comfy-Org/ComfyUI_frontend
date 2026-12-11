@@ -5,7 +5,15 @@
         ref="search"
         v-model="query"
         class="min-w-0 flex-1"
-        anchor-class="h-auto min-h-10 flex-wrap gap-1 [&_input]:text-sm"
+        :anchor-class="
+          cn(
+            'h-auto min-h-10 flex-wrap gap-1',
+            pendingMembers.length > 0 && 'pl-9'
+          )
+        "
+        :input-class="
+          cn('text-sm', pendingMembers.length > 0 && 'min-w-16 pl-0')
+        "
         size="lg"
         :placeholder="
           pendingMembers.length > 0
@@ -22,22 +30,15 @@
         @select="pick"
       >
         <template #leading>
-          <div
-            v-if="pendingMembers.length > 0"
-            class="ml-7 flex flex-wrap items-center gap-1"
-          >
-            <Tag
-              v-for="member in pendingMembers"
-              :key="member.id"
-              :data-pending-id="member.id"
-              :label="member.name"
-              removable
-              :remove-label="
-                $t('projects.members.remove', { name: member.name })
-              "
-              @remove="removePending(member.id, $event)"
-            />
-          </div>
+          <Tag
+            v-for="member in pendingMembers"
+            :key="member.id"
+            :data-pending-id="member.id"
+            :label="member.name"
+            removable
+            :remove-label="$t('projects.members.remove', { name: member.name })"
+            @remove="removePending(member.id, $event)"
+          />
         </template>
         <template #suggestion="{ suggestion }">
           <MemberIdentity :name="suggestion.name" :email="suggestion.email" />
@@ -113,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ProjectMemberInput } from '@comfyorg/ingest-types'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
