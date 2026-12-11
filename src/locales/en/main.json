@@ -675,6 +675,8 @@
     "notAvailable": "Not Available",
     "status": {
       "active": "Active",
+      "verified": "Verified",
+      "verifiedTooltip": "Verified: active in the registry and no conflicts in this environment",
       "pending": "Pending",
       "flagged": "Flagged",
       "deleted": "Deleted",
