@@ -85,6 +85,33 @@ beforeEach(() => {
   selectionFlags.value = { collapsed: false, pinned: false }
 })
 
+describe('useMoreOptionsMenu duplicate option', () => {
+  function node(clonable?: boolean) {
+    const created = new LGraphNode('Node')
+    if (clonable !== undefined) created.clonable = clonable
+    return created
+  }
+
+  it.for([
+    ['a clonable node', [node()], true],
+    ['a non-clonable node', [node(false)], false],
+    ['only non-clonable nodes', [node(false), node(false)], false],
+    ['a mix of clonable and non-clonable nodes', [node(false), node()], true]
+  ] as const)(
+    'decides whether to offer Duplicate for %s',
+    ([, items, expected]) => {
+      selectedItemsRef.value = [...items]
+
+      const { menuOptions } = mountMoreOptionsMenu()
+      const hasDuplicate = menuOptions.value.some(
+        (option) => 'id' in option && option.id === 'duplicate'
+      )
+
+      expect(hasDuplicate).toBe(expected)
+    }
+  )
+})
+
 describe('useMoreOptionsMenu project permissions', () => {
   it.for([
     ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
