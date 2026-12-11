@@ -31,6 +31,9 @@ vi.mock(
       fallBackToStatic: () => {
         sourceMocks.source = 'static'
       },
+      resumeCatalog: () => sourceMocks.source === 'catalog',
+      retryCatalog: () => {},
+      attempt: () => 0,
       endpointUrl: '/api/v1/catalog/templates',
       usageSource: 'comfy-cloud'
     })
@@ -47,14 +50,19 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function renderPicker(askAgentPort?: AskAgentPort, initialCategory?: string) {
+function renderPicker(
+  askAgentPort?: AskAgentPort,
+  initialCategory?: string,
+  { initialTemplate }: { initialTemplate?: string } = {}
+) {
   const pinia = getActivePinia()
   assert.exists(pinia)
   const dialogStore = useDialogStore()
   const afterClose = vi.fn()
   useWorkflowTemplateSelectorDialog().show('appbuilder', {
     afterClose,
-    initialCategory
+    initialCategory,
+    initialTemplate
   })
   render(
     defineComponent({
@@ -225,6 +233,32 @@ describe('template picker close lifecycle', () => {
     )
   })
 
+  it('opens the initial template as if it had been picked', async () => {
+    vi.mocked(app.loadGraphData).mockResolvedValue(true)
+    const { afterClose } = renderPicker(undefined, undefined, {
+      initialTemplate: 'example'
+    })
+
+    await waitFor(() => expect(afterClose).toHaveBeenCalledOnce())
+    expect(app.loadGraphData).toHaveBeenCalledOnce()
+  })
+
+  it('does not open the initial template once the dialog was closed while the catalog loaded', async () => {
+    const store = useWorkflowTemplatesStore()
+    store.isLoaded = false
+    renderPicker(undefined, undefined, { initialTemplate: 'example' })
+    await screen.findByRole('button', { name: 'Basics' })
+
+    useWorkflowTemplateSelectorDialog().hide()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
+    )
+    store.isLoaded = true
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(app.loadGraphData).not.toHaveBeenCalled()
+  })
+
   it('keeps the picker open after a fetch failure', async () => {
     const { afterClose } = renderPicker()
     const template = await screen.findByTestId('template-workflow-example')
@@ -318,18 +352,20 @@ describe('template tags', () => {
     Object.assign(store, {
       enhancedTemplates: store.enhancedTemplates.map((template) => ({
         ...template,
-        tags: ['Image', 'Upscale', 'Video', 'Audio']
+        tags: ['Image', 'Upscale', 'Video', 'R&D']
       }))
     })
     renderPicker()
 
     await userEvent.pointer({
       keys: '[TouchA]',
-      target: await screen.findByRole('button', { name: 'Video, Audio' })
+      target: await screen.findByRole('button', {
+        name: '+2 more: Video, R&D'
+      })
     })
 
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Video, Audio'
+      'Video, R&D'
     )
     expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull()
   })

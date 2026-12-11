@@ -23,7 +23,10 @@
       <div class="text-sm text-muted-foreground">
         {{ $t('subscription.totalCredits') }}
       </div>
-      <Skeleton v-if="isLoadingBalance" class="h-8 w-32" />
+      <Skeleton
+        v-if="isLoadingBalance || !hasResolvedCapabilities"
+        class="h-8 w-32"
+      />
       <template v-else-if="balanceMissingReason">
         <span
           class="text-2xl leading-none font-bold text-muted-foreground"
@@ -232,7 +235,7 @@
         size="lg"
         class="w-full font-normal"
         :loading="isUpdatingPayment"
-        @click="updatePayment"
+        @click="updatePaymentFromTile"
       >
         {{ $t('workspacePanel.billingStatus.updatePayment') }}
       </Button>
@@ -308,7 +311,12 @@ const {
   canViewWorkspaceUsage,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile('credits_tile', paymentRecoveryAvailable)
+function updatePaymentFromTile() {
+  void updatePayment('credits_tile')
+}
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,

@@ -91,8 +91,8 @@
     "name": "启用开发模式选项（API保存等）"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "禁用默认浮点数控件舍入（已弃用）。",
-    "tooltip": "（需要重新加载页面）已弃用，且默认开启。将其关闭会把编辑后的浮点值舍入到控件步长的小数位数。节点声明的舍入始终适用。"
+    "name": "禁用默认浮点控件舍入（已弃用）",
+    "tooltip": "已弃用：不再产生任何效果。浮点控件的小数位数和舍入方式由节点决定。"
   },
   "Comfy_DisableSliders": {
     "name": "禁用节点组件滑块"
@@ -126,8 +126,8 @@
     "tooltip": "图像生成过程中实时预览。 \"默认\" 使用服务器 CLI 设置。"
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "浮点组件四舍五入的小数位数 [0 = 自动]。",
-    "tooltip": "(需要重新加载页面)"
+    "name": "浮点控件小数位数覆盖设置（已弃用）",
+    "tooltip": "已弃用：不再产生任何效果。浮点控件的小数位数和舍入方式由节点决定。"
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "自动平移速度",
@@ -437,6 +437,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "树形浏览器项目内边距"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "隐藏浮点控件中的尾随零",
+    "tooltip": "将 1.50 显示为 1.5，将 2.00 显示为 2。"
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "标签栏布局",
     "options": {
@@ -456,6 +460,10 @@
   "Comfy_Validation_Workflows": {
     "name": "校验工作流"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "不区分大小写排序",
+    "tooltip": "仅适用于节点 2.0。按字母顺序对文件列表（如模型）进行排序，不区分字母大小写，也适用于生成后控制。服务器以特定顺序发送的列表将保持该顺序。"
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "现代节点设计（Nodes 2.0）",
     "tooltip": "现代：基于DOM的渲染，具有增强的交互性、原生浏览器功能和更新的视觉设计。经典：传统的画布渲染。"
@@ -463,6 +471,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "隐藏 .safetensors 和 .sft 扩展名",
     "tooltip": "仅适用于节点 2.0。在封闭式模型控件中隐藏这些扩展名。其他扩展名仍会显示；下拉选项和已保存的值将保留完整文件名。"
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "显示嵌套值的所在路径",
+    "options": {
+      "Always": "始终",
+      "Never": "从不",
+      "When Locked": "锁定时"
+    },
+    "tooltip": "仅适用于节点 2.0。在已关闭的模型控件中，于文件名前显示文件夹路径。“锁定时”仅在控件锁定到某个文件夹时显示该路径。锁定后，锁定文件夹内的值显示相对于该文件夹的路径；其他值显示完整路径。"
   },
   "Comfy_WidgetControlMode": {
     "name": "组件控制模式",
@@ -488,6 +505,15 @@
   },
   "Comfy_Workflow_ConfirmDelete": {
     "name": "删除工作流时显示确认"
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "未打开工作流时加载的图表",
+    "options": {
+      "Default": "默认",
+      "Empty": "空",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
   },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "按名称还原控件数值"
