@@ -10,7 +10,7 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getWorkspaceId,
+  getAccountStorageScope,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 
@@ -105,7 +105,9 @@ export const useAgentWorkflowTabBindingStore = defineStore(
   'agentWorkflowTabBinding',
   () => {
     clearLegacyAgentStorage()
-    const storageKey = StorageKeys.agentWorkflowTabBindings(getWorkspaceId())
+    const storageKey = StorageKeys.agentWorkflowTabBindings(
+      getAccountStorageScope()
+    )
     const bindingsStorage = safeLocalStorage.asStorage()
     const tabByWorkflow = useSafeLocalStorage<PersistedBindings>(
       storageKey,
@@ -264,7 +266,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       }
       boundInstances.set(workflowId, toRaw(tab))
       if (restamp)
-        tabByWorkflow.value[workflowId] = { ...record, confirmedAt: Date.now() }
+        tabByWorkflow.value[workflowId] = {
+          ...record,
+          confirmedAt: Date.now()
+        }
     }
 
     function followRenamedTabs(open: OpenTab[], previous: OpenTab[]): void {

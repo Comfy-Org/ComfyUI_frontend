@@ -30,6 +30,27 @@ export function getWorkspaceId(): string {
   }
 }
 
+let accountSubject: string | null | undefined
+
+/** Records the signed-in account that Cloud browser storage is scoped to. */
+export function setStorageAccountSubject(
+  subject: string | null | undefined
+): void {
+  accountSubject = subject
+}
+
+/**
+ * Scopes agent storage to the workspace and, on Cloud, the signed-in account.
+ * Every Cloud personal workspace is `personal`, so a workspace-only key let the
+ * next account on the same browser inherit the previous account's thread, tab
+ * bindings and drafts, and then subscribe to a workflow it may not read.
+ */
+export function getAccountStorageScope(): string {
+  const workspaceId = getWorkspaceId()
+  if (!isCloud || accountSubject === undefined) return workspaceId
+  return `${encodeURIComponent(accountSubject ?? 'unauthenticated')}:${workspaceId}`
+}
+
 /** Scopes workflow drafts and tab pointers to the workspace and, outside the default project, to the selected project. */
 export function getWorkflowPersistenceScope(): string {
   const projectId = currentProjectId()

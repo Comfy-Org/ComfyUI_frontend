@@ -13,7 +13,7 @@ import { z } from 'zod'
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import {
-  getWorkspaceId,
+  getAccountStorageScope,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
@@ -983,7 +983,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   ): number {
     holdPendingSendDraft(clientMessageId, backup)
     const id = ++nextGateHoldId
-    gateHold.value = { id, clientMessageId, revision: revision.value, snapshot }
+    gateHold.value = {
+      id,
+      clientMessageId,
+      revision: revision.value,
+      snapshot
+    }
     return id
   }
 
@@ -1002,7 +1007,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     holdPendingSendDraft(clientMessageId, backup)
     clearDraft()
     const id = ++nextGateHoldId
-    gateHold.value = { id, clientMessageId, revision: revision.value, snapshot }
+    gateHold.value = {
+      id,
+      clientMessageId,
+      revision: revision.value,
+      snapshot
+    }
     return id
   }
 
@@ -1222,12 +1232,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   const savedDraft = useSafeLocalStorage<unknown>(
-    StorageKeys.agentComposerDraft(getWorkspaceId()),
+    StorageKeys.agentComposerDraft(getAccountStorageScope()),
     null,
     { serializer: StorageSerializers.object }
   )
   const savedPendingBackups = useSafeLocalStorage<unknown>(
-    StorageKeys.agentPendingSendDraft(getWorkspaceId()),
+    StorageKeys.agentPendingSendDraft(getAccountStorageScope()),
     null,
     {
       serializer: StorageSerializers.object,

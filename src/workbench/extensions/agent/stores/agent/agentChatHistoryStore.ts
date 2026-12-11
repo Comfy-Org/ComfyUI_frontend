@@ -6,7 +6,7 @@ import { computed, ref, shallowReactive } from 'vue'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getWorkspaceId,
+  getAccountStorageScope,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 
@@ -66,7 +66,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   const pendingServerSessions = ref<ChatSession[]>([])
   const activeId = ref<string | null>(null)
   const now = useTimestamp({ interval: 60_000 })
-  const workspaceId = getWorkspaceId()
+  const storageScope = getAccountStorageScope()
 
   clearLegacyAgentStorage()
 
@@ -75,11 +75,11 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   // go to the server; the local tombstone set only hides chats the server
   // could not delete for this browser (no endpoint yet, or already gone).
   const customTitles = useSafeLocalStorage<Partial<Record<string, string>>>(
-    StorageKeys.agentChatTitles(workspaceId),
+    StorageKeys.agentChatTitles(storageScope),
     {}
   )
   const deletedIds = useSafeLocalStorage<string[]>(
-    StorageKeys.agentDeletedThreads(workspaceId),
+    StorageKeys.agentDeletedThreads(storageScope),
     [],
     { flush: 'sync' }
   )

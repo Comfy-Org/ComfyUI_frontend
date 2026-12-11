@@ -28,7 +28,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getWorkspaceId,
+  getAccountStorageScope,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
@@ -658,7 +658,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workspaceId,
     workflow
   } = deps
-  const threadStorageKey = StorageKeys.agentThread(getWorkspaceId())
+  const threadStorageKey = StorageKeys.agentThread(getAccountStorageScope())
   clearLegacyAgentStorage()
 
   const conversationStore = useAgentConversationStore()

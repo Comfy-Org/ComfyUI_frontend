@@ -62,6 +62,7 @@ import {
   fenceWorkflowStorageForAuthState,
   prepareWorkflowLogoutTransition
 } from '@/platform/workflow/persistence/base/storageIO'
+import { setStorageAccountSubject } from '@/platform/workflow/persistence/base/storageKeys'
 
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
@@ -164,6 +165,10 @@ export const useAuthStore = defineStore('auth', () => {
       ? desktopHostUser.value?.id
       : (sessionUser.value?.id ?? currentUser.value?.uid)
   )
+  watch(userId, (id) => setStorageAccountSubject(id ?? null), {
+    immediate: true,
+    flush: 'sync'
+  })
   /** False only when SSO is on and the session says there is no personal workspace. */
   const hasPersonalWorkspace = computed(
     () =>
