@@ -3015,6 +3015,18 @@ describe('swapping a node with a combo', () => {
     }
   )
 
+  it('leaves the stand-in’s combo list alone when the swap is refused', () => {
+    const { graph, source, target, file } = setUpComboSwap(comboPackSwap)
+    addToComboValues(file, 'uploaded.mp4')
+    file.value = 'uploaded.mp4'
+    vi.mocked(transferReplacementOwnership).mockReturnValueOnce(false)
+
+    swapInstalled(source)
+
+    expect(graph.getNodeById(source.id)).toBe(source)
+    expect(target.widgets?.[0].options.values).toEqual(['a.mp4'])
+  })
+
   it('lists a value in the stand-in’s combo of the same name', () => {
     const { graph, source, target } = setUpComboSwap(comboPackSwap)
     const other = source.addWidget('combo', 'other', 'b.mp4', () => {}, {

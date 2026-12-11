@@ -531,9 +531,13 @@ function swapPack(
     type: newNode.type,
     properties: omit(serialized.properties ?? {}, ['cnr_id', 'aux_id', 'ver'])
   }
-  for (const widget of newNode.widgets ?? []) keepComboEntry(node, widget)
+  const keptEntries = (newNode.widgets ?? []).map((widget) =>
+    comboEntryToKeep(node, widget)
+  )
   if (!takePlace(node, newNode, nodeGraph, idx, { updates: [], removals: [] }))
     return false
+  for (const entry of keptEntries)
+    if (entry) addToComboValues(entry.widget, entry.value)
 
   try {
     newNode.onAdded?.(nodeGraph)
@@ -556,7 +560,7 @@ function swapPack(
   return true
 }
 
-function keepComboEntry(source: LGraphNode, target: IBaseWidget) {
+function comboEntryToKeep(source: LGraphNode, target: IBaseWidget) {
   const from = source.widgets?.find((widget) => widget.name === target.name)
   const listed = from && isComboWidget(from) ? from.options.values : undefined
   const value = from?.value
@@ -566,7 +570,7 @@ function keepComboEntry(source: LGraphNode, target: IBaseWidget) {
     Array.isArray(listed) &&
     listed.includes(value)
   )
-    addToComboValues(target, value)
+    return { widget: target, value }
 }
 
 function removeReplacedServerTypes(
