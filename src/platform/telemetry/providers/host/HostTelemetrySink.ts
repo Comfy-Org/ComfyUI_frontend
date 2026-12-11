@@ -79,6 +79,7 @@ import type {
   RunButtonProperties,
   RunImageOutputMetadata,
   LocalMcpTelemetryEvent,
+  ProjectsTelemetryEvent,
   RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
   SettingChangedMetadata,
@@ -428,6 +429,10 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackLocalMcpEvent(event: LocalMcpTelemetryEvent): void {
+    this.capture(event.name, event.properties)
+  }
+
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
     this.capture(event.name, event.properties)
   }
 
