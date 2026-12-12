@@ -2,6 +2,7 @@ import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import type {
+  AgentErrorCategory,
   AgentErrorContext,
   AgentErrorContextScope,
   AgentErrorContextSeverity,
@@ -9,7 +10,7 @@ import type {
 } from '@/platform/workflowErrors/agentErrorContext'
 
 import type { MissingPackGroup, SwapNodeGroup } from './useErrorGroups'
-import type { ErrorCardData, ErrorGroup, ErrorItem } from './types'
+import type { ErrorGroup, ErrorItem } from './types'
 
 export interface MissingGroupContext {
   missingPackGroups: MissingPackGroup[]
@@ -29,13 +30,21 @@ function problemMessage(error: ErrorItem): string {
   return base.trim()
 }
 
-function executionProblems(cards: ErrorCardData[]): AgentErrorProblem[] {
-  return cards.flatMap((card) => {
+function executionCategory(
+  group: ErrorGroup,
+  error: ErrorItem
+): AgentErrorCategory {
+  if (group.severity === 'warning') return 'execution_warning'
+  return error.isRuntimeError ? 'execution_failure' : 'validation'
+}
+
+function executionProblems(
+  group: Extract<ErrorGroup, { type: 'execution' }>
+): AgentErrorProblem[] {
+  return group.cards.flatMap((card) => {
     const nodeId = card.nodeId ?? card.graphNodeId ?? card.rawNodeId
     return card.errors.map((error) => ({
-      category: error.isRuntimeError
-        ? ('execution_failure' as const)
-        : ('validation' as const),
+      category: executionCategory(group, error),
       catalogId: error.catalogId,
       jobId: error.jobId,
       message: problemMessage(error),
@@ -150,7 +159,7 @@ function problemsForGroup(
   group: ErrorGroup,
   context: MissingGroupContext
 ): AgentErrorProblem[] {
-  if (group.type === 'execution') return executionProblems(group.cards)
+  if (group.type === 'execution') return executionProblems(group)
   return withGroupCatalogId(
     missingProblemsForGroup(group, context),
     group.catalogId
