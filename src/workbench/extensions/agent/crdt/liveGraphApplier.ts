@@ -1558,6 +1558,8 @@ export class LiveGraphApplier {
     if (!docNode) return 'skipped'
     const live = graph.getNodeById(toNodeId(id))
     if (!live) {
+      if (this.isHeldBySubgraphInterior(graph, docNode, context))
+        return 'skipped'
       this.createNode(graph, docNode, mode, context)
       return 'created'
     }
@@ -1596,6 +1598,51 @@ export class LiveGraphApplier {
       this.createNode(graph, docNode, mode, context)
     }
     return 'recreated'
+  }
+
+  /**
+   * A document root node whose id and type a live subgraph interior holds is
+   * that same node, moved into a subgraph while the document did not see it
+   * (e.g. converted while no agent chat was bound). Outside a live agent turn
+   * the document is the stale side, so the node is left where the canvas has
+   * it rather than added again at root under a new id.
+   */
+  private isHeldBySubgraphInterior(
+    graph: LGraph,
+    docNode: DocNode,
+    context: RemoteApplyContext
+  ): boolean {
+    if (context.liveAgentTurn === true) return false
+    const nodeId = toNodeId(docNode.id)
+    const holder = [...graph.rootGraph.subgraphs.values()].find(
+      (subgraph) => subgraph.getNodeById(nodeId)?.type === docNode.type
+    )
+    if (!holder) return false
+    const key = `held-by-subgraph:${docNode.id}`
+    if (!this.reported.has(key)) {
+      this.reported.add(key)
+      reportError(
+        new Error(
+          `Live subgraph interior holds document root node ${docNode.id}`
+        ),
+        {
+          surface: 'agent',
+          errorType: 'agent_graph_node_held_by_subgraph',
+          level: 'warning',
+          sentryMode: 'never',
+          tags: { ...AGENT_APPLY_TAGS, outcome: 'skipped' },
+          context: boundedContext({
+            nodeId: docNode.id,
+            nodeType: docNode.type,
+            existingOwnerKind: 'subgraph',
+            existingOwnerGraphId: holder.id,
+            ...diagnosticApplyContext(context),
+            liveAgentTurn: false
+          })
+        }
+      )
+    }
+    return true
   }
 
   private createPlaceholderReplacement(

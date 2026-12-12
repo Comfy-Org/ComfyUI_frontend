@@ -3539,6 +3539,89 @@ describe('LiveGraphApplier', () => {
     )
   })
 
+  describe('a stale document root node that a live subgraph interior now holds', () => {
+    function convertedGraph() {
+      const graph = new LGraph()
+      const subgraph = createTestSubgraph({ rootGraph: graph, inputs: [] })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const interiorSource = LiteGraph.createNode('TestSource')
+      const interiorSink = LiteGraph.createNode('TestSink')
+      assert.exists(interiorSource)
+      assert.exists(interiorSink)
+      interiorSource.id = toNodeId(1)
+      interiorSink.id = toNodeId(2)
+      subgraph.add(interiorSource)
+      subgraph.add(interiorSink)
+      interiorSource.connect(0, interiorSink, 0)
+      graph.add(createTestSubgraphNode(subgraph, { id: 501 }))
+      const { doc, collector } = followedDoc(
+        {
+          nodes: [sourceNode(1), sinkNode(2)],
+          links: [[1, 1, 0, 2, 0, 'IMAGE']]
+        },
+        CATALOG
+      )
+      return { graph, subgraph, interiorSource, interiorSink, doc, collector }
+    }
+
+    it('leaves the interior nodes alone instead of adding root duplicates on a catch-up merge', () => {
+      const { graph, subgraph, interiorSource, interiorSink, doc, collector } =
+        convertedGraph()
+
+      const result = new LiveGraphApplier({
+        getGraph: () => graph
+      }).applyChanges(doc, collector.take(), {
+        actor: 'agent-remote',
+        opIds: [],
+        liveAgentTurn: false
+      })
+
+      expect(graph._nodes.map((node) => node.type)).not.toContain('TestSource')
+      expect(graph._nodes.map((node) => node.type)).not.toContain('TestSink')
+      expect(graph._nodes).toHaveLength(1)
+      expect(subgraph.getNodeById(toNodeId(1))).toBe(interiorSource)
+      expect(subgraph.getNodeById(toNodeId(2))).toBe(interiorSink)
+      expect(result).toEqual({ createdNodeIds: [], failureCount: 0 })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' })
+      )
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Live subgraph interior holds document root node 1'
+        }),
+        expect.objectContaining({
+          errorType: 'agent_graph_node_held_by_subgraph',
+          level: 'warning',
+          sentryMode: 'never',
+          context: expect.objectContaining({
+            nodeId: '1',
+            nodeType: 'TestSource',
+            existingOwnerKind: 'subgraph',
+            existingOwnerGraphId: subgraph.id,
+            liveAgentTurn: false
+          })
+        })
+      )
+    })
+
+    it('still remints a root node the agent creates during a live turn', () => {
+      const { graph, doc, collector } = convertedGraph()
+
+      new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+        doc,
+        collector.take(),
+        { actor: 'agent-remote', opIds: [], liveAgentTurn: true }
+      )
+
+      expect(graph._nodes.map((node) => node.type)).toContain('TestSource')
+      expect(reportError).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' })
+      )
+    })
+  })
+
   it('routes a promoted host widget once and treats deferred callback writes as local', async () => {
     const graph = new LGraph()
     const subgraph = createTestSubgraph({
