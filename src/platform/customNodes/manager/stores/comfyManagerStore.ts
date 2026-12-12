@@ -75,11 +75,21 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
   const taskIdToPackId = ref(new Map<string, NodePackId>())
 
   const logStreams = new Map<string, () => Promise<void>>()
+  const releaseLogStream = async (stop: () => Promise<void>) => {
+    try {
+      await stop()
+    } catch (error) {
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'failure_stopping_task_log_stream'
+      })
+    }
+  }
   const stopLogStream = (taskId: string) => {
     const stop = logStreams.get(taskId)
     if (!stop) return
     logStreams.delete(taskId)
-    void stop()
+    void releaseLogStream(stop)
   }
   const stopFinishedLogStreams = (
     taskId: string,

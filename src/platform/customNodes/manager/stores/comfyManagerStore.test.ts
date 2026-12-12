@@ -23,6 +23,7 @@ import { useServerLogs } from '@/platform/customNodes/manager/services/useServer
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 type InstalledPacksResponse =
   ManagerComponents['schemas']['InstalledPacksResponse']
@@ -36,6 +37,8 @@ vi.mock(
     useComfyManagerService: vi.fn()
   })
 )
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(
   import('@/platform/customNodes/manager/services/useServerLogs'),
@@ -337,6 +340,28 @@ describe('useComfyManagerStore', () => {
       store.resetTaskState()
 
       expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+    })
+
+    it('reports a stream that fails to stop instead of rejecting', async () => {
+      const failure = new Error('unsubscribe failed')
+      vi.mocked(useServerLogs).mockReturnValueOnce({
+        startListening: vi.fn(),
+        stopListening: vi.fn().mockRejectedValue(failure),
+        logs: ref([])
+      })
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('test-pack'))
+
+      store.resetTaskState()
+
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(
+          failure,
+          expect.objectContaining({
+            errorType: 'failure_stopping_task_log_stream'
+          })
+        )
+      )
     })
   })
 
