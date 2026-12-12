@@ -601,16 +601,9 @@ export default defineConfig({
                 href: 'user.css'
               },
               injectTo: 'head-prepend'
-            },
-            {
-              tag: 'link',
-              attrs: {
-                rel: 'stylesheet',
-                type: 'text/css',
-                href: 'api/userdata/user.css'
-              },
-              injectTo: 'head-prepend'
             }
+            // api/userdata/user.css is loaded at runtime by loadUserStylesheet,
+            // which sends the selected Comfy-User header in multi-user mode.
           ]
         }
       }
