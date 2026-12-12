@@ -3,12 +3,9 @@ vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/scripts/api'))
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
-const partnerNode = vi.hoisted(() => ({
-  token: undefined as string | undefined
-}))
 vi.mock(import('./agentPartnerNodeToken'), () => ({
   PARTNER_NODE_TOKEN_HEADER: 'X-Comfy-Partner-Node-Token' as const,
-  agentPartnerNodeToken: async () => partnerNode.token
+  agentPartnerNodeToken: vi.fn()
 }))
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
@@ -38,10 +35,10 @@ import {
   peekLastAgentCredential,
   withAgentAuth
 } from './agentAuth'
+import { agentPartnerNodeToken } from './agentPartnerNodeToken'
 
 beforeEach(() => {
   distribution.isCloud = false
-  partnerNode.token = undefined
   localStorage.removeItem('comfy_api_key')
 })
 
@@ -297,7 +294,9 @@ describe('withAgentAuth', () => {
   it("adds Desktop's partner-node token beside the sign-in credential", async () => {
     signInPersonal()
     workspaceToken('workspace-token')
-    partnerNode.token = 'desktop-partner-node-token'
+    vi.mocked(agentPartnerNodeToken).mockResolvedValue(
+      'desktop-partner-node-token'
+    )
 
     const init = await withAgentAuth({ method: 'POST' })
 
@@ -311,7 +310,9 @@ describe('withAgentAuth', () => {
 
   it('sends no partner-node token for a signed-out user', async () => {
     workspaceToken(undefined)
-    partnerNode.token = 'desktop-partner-node-token'
+    vi.mocked(agentPartnerNodeToken).mockResolvedValue(
+      'desktop-partner-node-token'
+    )
 
     const init = await withAgentAuth({ method: 'POST' })
 

@@ -85,10 +85,20 @@ describe('agentPartnerNodeToken', () => {
         throw new Error('bridge gone')
       }
     },
-    { name: 'the Desktop build cannot mint', read: undefined }
+    { name: 'the Desktop build cannot mint', read: undefined },
+    {
+      name: 'Desktop does not answer in time',
+      read: () => new Promise<string | null>(() => {})
+    }
   ])('returns nothing when $name', async ({ read }) => {
     await startHostSession(signedIn, read)
-
-    await expect(agentPartnerNodeToken()).resolves.toBeUndefined()
+    vi.useFakeTimers()
+    try {
+      const token = agentPartnerNodeToken()
+      await vi.advanceTimersByTimeAsync(2_000)
+      await expect(token).resolves.toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
