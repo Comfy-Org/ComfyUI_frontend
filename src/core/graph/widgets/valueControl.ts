@@ -1,6 +1,7 @@
 import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
 import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
+import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -164,5 +165,8 @@ function computeNextNumberValue(
       break
   }
 
-  return Math.min(Math.max(next, min), max)
+  return Math.min(
+    Math.max(snapSteppedValue(next, step2, target.options), min),
+    max
+  )
 }

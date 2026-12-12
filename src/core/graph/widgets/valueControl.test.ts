@@ -85,6 +85,23 @@ describe('computeNextControlledValue (number)', () => {
     expect(computeNextControlledValue(widget, 'decrement')).toBe(0)
   })
 
+  it.for([
+    { value: 0.2, round: 0.01, expected: 0.3 },
+    { value: 0.123456, round: 0.05, expected: 0.2 }
+  ])(
+    'snaps a float stepped from $value to the declared round $round',
+    ({ value, round, expected }) => {
+      const widget = makeNumberWidget(value, {
+        min: 0,
+        max: 10,
+        step2: 0.1,
+        round,
+        precision: 2
+      })
+      expect(computeNextControlledValue(widget, 'increment')).toBe(expected)
+    }
+  )
+
   it('randomizes within range using a seeded random', () => {
     const widget = makeNumberWidget(0, { min: 10, max: 20, step2: 1 })
     vi.spyOn(Math, 'random').mockReturnValue(0.5)

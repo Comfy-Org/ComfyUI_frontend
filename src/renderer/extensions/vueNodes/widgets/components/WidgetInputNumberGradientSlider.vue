@@ -11,7 +11,7 @@
       "
     >
       <GradientSlider
-        v-model="modelValue"
+        :model-value="modelValue"
         :stops="gradientStops"
         :min="options.min ?? 0"
         :max="options.max ?? 100"
@@ -19,6 +19,7 @@
         :disabled="options.disabled"
         :aria-label="widgetName(widgetId)"
         class="min-w-0 flex-1"
+        @update:model-value="slideTo"
       />
       <NumberField
         v-model="modelValue"
@@ -26,8 +27,11 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="numericFormatOptions(precision, { trimZeros })"
+        :format-options="
+          numericFormatOptions(precision, { trimZeros, value: modelValue })
+        "
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
+        @keydown.capture="stepByKey"
       >
         <NumberFieldInput
           :id="inputId"
@@ -59,6 +63,7 @@ import {
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'
 import {
   widgetName,
   widgetOptions
@@ -96,4 +101,5 @@ const trimZeros = computed(() =>
 )
 
 const step = useNumberStepCalculation(options, precision, true)
+const { slideTo, stepByKey } = useSliderStepping(modelValue, options, step)
 </script>

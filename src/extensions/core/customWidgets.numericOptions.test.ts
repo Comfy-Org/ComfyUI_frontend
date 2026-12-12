@@ -4,6 +4,7 @@ import { getActivePinia } from 'pinia'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
+import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { Settings } from '@comfyorg/settings-core/types'
@@ -15,9 +16,8 @@ import { customWidgetsExtension } from './customWidgets'
 
 // Imported after `app` to break the `app` -> `scripts/widgets` -> composable
 // cycle; a static import here yields an uninitialised binding.
-const { useFloatWidget, _for_testing: floatWidgetInternals } =
+const { useFloatWidget } =
   await import('@/renderer/extensions/vueNodes/widgets/composables/useFloatWidget')
-const { onFloatValueChange } = floatWidgetInternals
 const { useIntWidget } =
   await import('@/renderer/extensions/vueNodes/widgets/composables/useIntWidget')
 
@@ -135,16 +135,20 @@ describe('Primitive numeric widget options', () => {
       expect(getWidgetStep(widget.options)).toBe(0.1)
     })
 
-    it.for([0.25, 0.00125, 0.125])(
-      'keeps an edited value of %s by default',
-      (value) => {
-        const { widget } = createFloatNode()
+    it.for<[FloatType, number]>([
+      ['primitive', 0.25],
+      ['primitive', 0.00125],
+      ['primitive', 0.125],
+      ['declaredRound', 0.12],
+      ['fineRound', 0.123456],
+      ['quarterRound', 0.8]
+    ])('keeps a %s value of %s as typed', ([type, value]) => {
+      const { widget } = createFloatNode(type)
 
-        widget.callback?.(value)
+      widget.callback?.(value)
 
-        expect(widget.value).toBe(value)
-      }
-    )
+      expect(widget.value).toBe(value)
+    })
 
     it('ignores the deprecated float rounding settings', () => {
       stubSettings({
@@ -153,11 +157,8 @@ describe('Primitive numeric widget options', () => {
       })
       const { widget } = createFloatNode()
 
-      onFloatValueChange.call(widget, 0.25)
-
       expect(widget.options.round).toBeUndefined()
       expect(widget.options.precision).toBe(1)
-      expect(widget.value).toBe(0.25)
     })
 
     it('keeps rounding off when precision is set on a node that does not round', () => {
@@ -174,38 +175,18 @@ describe('Primitive numeric widget options', () => {
 
       node.properties.precision = 3
 
-      onFloatValueChange.call(widget, 0.123456)
-      expect(widget.value).toBe(0.123456)
+      expect(widget.options.round).toBeFalsy()
     })
 
     it('honours a round declared in the node definition, refined by node precision', () => {
       const { node, widget } = createFloatNode('declaredRound')
 
       expect(widget.options.round).toBe(0.05)
-      onFloatValueChange.call(widget, 0.12)
-      expect(widget.value).toBe(0.1)
 
       node.properties.precision = 3
 
       expect(widget.options.round).toBe(0.001)
     })
-
-    it.for<[FloatType, number, number]>([
-      ['fineRound', 0.25, 0.25],
-      ['fineRound', 0.00125, 0.00125],
-      ['fineRound', 0.123456, 0.12346],
-      ['quarterRound', 0.75, 0.75],
-      ['quarterRound', 0.8, 0.75]
-    ])(
-      'rounds a %s input of %s to every decimal of the declared round',
-      ([type, value, expected]) => {
-        const { widget } = createFloatNode(type)
-
-        onFloatValueChange.call(widget, value)
-
-        expect(widget.value).toBe(expected)
-      }
-    )
 
     it('keeps stepping by the declared step when round is finer', () => {
       const { widget } = createFloatNode('fineRound')
@@ -214,7 +195,7 @@ describe('Primitive numeric widget options', () => {
     })
 
     it.for([324, Number.POSITIVE_INFINITY, Number.NaN])(
-      'keeps precision within what toFixed accepts (%s)',
+      'keeps precision usable for stepping (%s)',
       (precision) => {
         const { node, widget } = createFloatNode()
 
@@ -222,8 +203,12 @@ describe('Primitive numeric widget options', () => {
 
         expect(widget.options.precision).toBeGreaterThanOrEqual(0)
         expect(widget.options.precision).toBeLessThanOrEqual(100)
-        expect(() => onFloatValueChange.call(widget, 0.123456)).not.toThrow()
-        expect(Number.isFinite(widget.value)).toBe(true)
+        const step = getWidgetStep(widget.options)
+        expect(
+          Number.isFinite(
+            snapSteppedValue(0.123456 + step, step, widget.options)
+          )
+        ).toBe(true)
       }
     )
 

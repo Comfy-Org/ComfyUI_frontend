@@ -5,7 +5,8 @@ import { useI18n } from 'vue-i18n'
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 import {
   formatNumericWidgetValue,
-  precisionOption
+  precisionOption,
+  snapSteppedValue
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -89,6 +90,10 @@ const trimZeros = computed(() =>
 
 const step = useNumberStepCalculation(options, precision)
 
+function snapStep(value: number) {
+  return snapSteppedValue(value, step.value, options.value)
+}
+
 const useGrouping = computed(() => {
   return options.value.useGrouping === true
 })
@@ -127,6 +132,7 @@ const inputAttrs = computed(() => ({
     :display-value
     :disabled
     :parse-value
+    :snap-step
     :input-attrs
     :class="cn('cursor-ew-resize touch-pan-y', borderStyle, rootClass)"
     @pointerdown.stop
