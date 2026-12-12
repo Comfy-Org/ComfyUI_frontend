@@ -113,6 +113,7 @@ const scrollContainer = ref<HTMLElement>()
 const content = ref<HTMLElement>()
 const followIntent = shallowRef<FollowIntent>(INITIAL_FOLLOW_INTENT)
 const atBottom = ref(true)
+const withinFollowTolerance = ref(true)
 const bottomGracePx = 16
 const followIntentTolerancePx = 1
 let pendingProgrammaticScroll: { target: number; frame: number } | undefined
@@ -143,17 +144,28 @@ function isWithinBottom(element: HTMLElement, tolerancePx: number): boolean {
   return distanceFromBottom(element) <= tolerancePx
 }
 
+function syncBottomFlags(element: HTMLElement): number {
+  const distance = distanceFromBottom(element)
+  atBottom.value = distance <= bottomGracePx
+  withinFollowTolerance.value = distance <= followIntentTolerancePx
+  return distance
+}
+
 function handleUserScrollInput(event: Event): void {
   clearPendingProgrammaticScroll()
   const element = scrollContainer.value
   if (followIntent.value.kind !== 'paused' || !element) return
-  const pressedTranscriptContent =
-    (event.type === 'pointerdown' || event.type === 'keydown') &&
+  const interactedWithTranscript =
+    (event.type === 'pointerdown' ||
+      event.type === 'keydown' ||
+      event.type === 'touchstart') &&
     event.target !== element
-  if (pressedTranscriptContent) return
+  if (interactedWithTranscript) return
+  const withinTolerance = isWithinBottom(element, followIntentTolerancePx)
+  if (withinTolerance && event instanceof WheelEvent && event.deltaY < 0) return
   dispatchFollow({
     type: 'user_input',
-    atBottom: isWithinBottom(element, bottomGracePx)
+    atBottom: withinTolerance
   })
 }
 
@@ -178,7 +190,7 @@ function settleTrace(traceId: string): void {
   dispatchFollow({
     type: 'trace_settled',
     traceId,
-    atBottom: isWithinBottom(element, bottomGracePx)
+    atBottom: isWithinBottom(element, followIntentTolerancePx)
   })
 }
 
@@ -189,6 +201,7 @@ function scrollToLatest(): void {
   if (!element) return
   dispatchFollow({ type: 'reset_to_latest' })
   atBottom.value = true
+  withinFollowTolerance.value = true
   const target = Math.max(0, element.scrollHeight - element.clientHeight)
   clearPendingProgrammaticScroll()
   pendingProgrammaticScroll = {
@@ -205,8 +218,7 @@ function scrollToLatest(): void {
 useEventListener(scrollContainer, 'scroll', () => {
   const element = scrollContainer.value
   if (!element) return
-  const distance = distanceFromBottom(element)
-  atBottom.value = distance <= bottomGracePx
+  const distance = syncBottomFlags(element)
   if (
     pendingProgrammaticScroll &&
     Math.abs(element.scrollTop - pendingProgrammaticScroll.target) <=
@@ -225,7 +237,7 @@ useEventListener(scrollContainer, 'scroll', () => {
 function followLatestAfterResize(): void {
   const element = scrollContainer.value
   if (!element || element.clientHeight === 0) return
-  atBottom.value = isWithinBottom(element, bottomGracePx)
+  syncBottomFlags(element)
   if (followIntent.value.kind === 'latest') scrollToLatest()
 }
 
@@ -235,7 +247,7 @@ useResizeObserver(scrollContainer, followLatestAfterResize)
 const showLatest = computed(
   () =>
     followIntent.value.kind === 'reading' ||
-    (followIntent.value.kind === 'paused' && !atBottom.value)
+    (followIntent.value.kind === 'paused' && !withinFollowTolerance.value)
 )
 
 const latestContentSignal = computed(() => {
