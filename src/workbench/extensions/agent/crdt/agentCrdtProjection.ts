@@ -103,6 +103,12 @@ function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
   return docNodeDelta({ ...changes, nodes: frameNodes })
 }
 
+export type SettleLocalWritesOptions = {
+  operations: readonly Op[]
+  workflowId: string
+  readBack?: boolean
+}
+
 /**
  * Projects a follower document onto the live graph through the graph API.
  * One collector per bound workflow records what each delivered frame changed;
@@ -152,20 +158,15 @@ export class AgentCrdtProjection {
     this.localWrites.set(workflowId, writes)
   }
 
-  /**
-   * The host has answered for these ops, or they will never reach it. With
-   * `readBack` (an acknowledged batch on the active workflow), a register whose
-   * hold turned a frame away is replayed from the document when the document
-   * already holds the settled op: the turned-away frame carried a newer value.
-   * When the ack beats the op's own echo the document lacks the op, and the
-   * echo settles it instead.
-   * @returns the read-back projection, or null when nothing was replayed.
-   */
-  settleLocalWrites(
-    operations: readonly Op[],
-    workflowId: string,
-    { readBack = false }: { readBack?: boolean } = {}
-  ): Extract<FrameOutcome, { applied: true }> | null {
+  /** The host has answered for these ops; `readBack` replays turned-away values. */
+  settleLocalWrites({
+    operations,
+    workflowId,
+    readBack = false
+  }: SettleLocalWritesOptions): Extract<
+    FrameOutcome,
+    { applied: true }
+  > | null {
     const turnedAway = this.localWrites.get(workflowId)?.settle(operations)
     const target = this.targets.get(workflowId)
     if (!readBack || !turnedAway?.length || !target || !this.getGraph())
@@ -288,7 +289,7 @@ export class AgentCrdtProjection {
    * @returns the apply result for the rejected operations.
    */
   revertRejected(workflowId: string, ops: readonly Op[]): FrameOutcome {
-    this.settleLocalWrites(ops, workflowId)
+    this.settleLocalWrites({ operations: ops, workflowId })
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }

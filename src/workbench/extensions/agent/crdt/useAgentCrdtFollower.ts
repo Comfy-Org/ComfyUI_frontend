@@ -919,7 +919,9 @@ function startAgentCrdtFollower(
       recordDevEvent('human_ops_settled', outcome)
     }
     if (workflowId !== null) {
-      const readBack = projection.settleLocalWrites(outcome.ops, workflowId, {
+      const readBack = projection.settleLocalWrites({
+        operations: outcome.ops,
+        workflowId,
         readBack:
           outcome.state === 'acknowledged' && isCurrentWorkflow(workflowId)
       })

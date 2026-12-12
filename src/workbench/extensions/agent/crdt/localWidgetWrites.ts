@@ -28,11 +28,7 @@ export class LocalWidgetWrites {
     }
   }
 
-  /**
-   * Lifts the hold of every register whose settled op carried its latest value.
-   * @returns the settled ops whose register turned a frame away while held:
-   * the document may hold a newer value the live widget never received.
-   */
+  /** Lifts settled holds; returns the ops whose register turned a frame away. */
   settle<T extends GraphOperation>(operations: readonly T[]): T[] {
     return operations.filter(
       (op) =>
