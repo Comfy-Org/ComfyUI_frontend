@@ -268,6 +268,10 @@ describe('candidate prerequisites', () => {
     )
     expect(condition).toContain('github.event.pull_request.labels')
     expect(preview.jobs['unified-auth'].needs).toBe('wait-for-preview')
+    expect(preview.jobs['unified-auth'].steps?.at(-1)?.env).toMatchObject({
+      SMOKE_UNIFIED_AUTH_TEST_EMAIL: '${{ vars.E2E_CLOUD_EMAIL }}',
+      SMOKE_UNIFIED_AUTH_TEST_PASSWORD: '${{ secrets.E2E_CLOUD_PASSWORD }}'
+    })
     expect(preview.jobs['unified-auth'].steps?.at(-1)?.env?.HEAD_SHA).toBe(
       '${{ github.event.pull_request.head.sha }}'
     )

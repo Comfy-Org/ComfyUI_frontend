@@ -30,7 +30,7 @@ function account(): Identity {
   delete process.env.SMOKE_UNIFIED_AUTH_TEST_PASSWORD
   if (!email || !password)
     throw new Error(
-      'Configure the site smoke credentials in the preview environment'
+      'Configure the site email variable and password secret in repository Actions settings'
     )
   return { email, password }
 }

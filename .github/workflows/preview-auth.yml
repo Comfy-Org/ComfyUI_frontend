@@ -60,7 +60,6 @@ jobs:
 
   unified-auth:
     needs: wait-for-preview
-    environment: preview-auth-cloud
     permissions:
       contents: read
     concurrency:
@@ -90,6 +89,6 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          SMOKE_UNIFIED_AUTH_TEST_EMAIL: ${{ secrets.SMOKE_UNIFIED_AUTH_TEST_EMAIL }}
-          SMOKE_UNIFIED_AUTH_TEST_PASSWORD: ${{ secrets.SMOKE_UNIFIED_AUTH_TEST_PASSWORD }}
+          SMOKE_UNIFIED_AUTH_TEST_EMAIL: ${{ vars.E2E_CLOUD_EMAIL }}
+          SMOKE_UNIFIED_AUTH_TEST_PASSWORD: ${{ secrets.E2E_CLOUD_PASSWORD }}
         run: node --experimental-strip-types preview-auth.mts
