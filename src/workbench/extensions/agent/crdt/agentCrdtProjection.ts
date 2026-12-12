@@ -1,4 +1,4 @@
-import { nodesMap } from '@comfyorg/comfy-multi-player'
+import { hasAppliedOp, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
@@ -152,12 +152,24 @@ export class AgentCrdtProjection {
     this.localWrites.set(workflowId, writes)
   }
 
-  /** The host has answered for these ops, or they will never reach it. */
-  settleLocalWrites(
-    operations: readonly GraphOperation[],
-    workflowId: string
-  ): void {
-    this.localWrites.get(workflowId)?.settle(operations)
+  /**
+   * The host has answered for these ops, or they will never reach it. A frame
+   * the hold turned away is gone, so when the document already holds a
+   * settled op and the register has moved on past it, the document value is
+   * put back on the canvas. When the ack beats the op's own echo the document
+   * has not got the op yet, and the echo (or the frames after it) settles it.
+   */
+  settleLocalWrites(operations: readonly Op[], workflowId: string): void {
+    const turnedAway = this.localWrites.get(workflowId)?.settle(operations)
+    const target = this.targets.get(workflowId)
+    if (!turnedAway?.length || !target || !this.getGraph()) return
+    const doc = target.follower.doc
+    const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
+    if (missed.length === 0) return
+    this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
+      actor: 'agent:settle',
+      opIds: []
+    })
   }
 
   /** Binding the same follower again keeps its collected, unapplied changes. */

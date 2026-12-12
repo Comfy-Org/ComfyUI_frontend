@@ -46,7 +46,10 @@ const CATALOG: WidgetCatalog = {
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
+    nodes: nodes.map(({ flags, ...node }) => ({
+      ...node,
+      flags: { ...flags }
+    }))
   }
 }
 
@@ -107,7 +110,9 @@ function bindFollower(graph: LGraph, saved: ISerialisedGraph) {
   const hostApplies = (ops: Op[], applied = true): void => {
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(host, ops, CATALOG)
-    expect(outcomes.map((outcome) => outcome.outcome)).toEqual(['applied'])
+    expect(outcomes.map((outcome) => outcome.outcome)).toEqual(
+      ops.map(() => 'applied')
+    )
     deliver(Y.encodeStateAsUpdate(host, before), applied)
   }
   /** The host refuses the ops; the projection reverts what they claimed. */
@@ -501,6 +506,54 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     hostApplies([setStepsOp(other, 40, AGENT_ACTOR)])
     expect(other.widgets![0].value).toBe(40)
     expect(source.widgets![0].value).toBe(25)
+    destroy()
+  })
+  it('puts the remote value on the canvas when one frame carries the local write and a later remote one, then the ack lands', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, tabReturn, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    expect(steps.value).toBe(25)
+
+    projection.settleLocalWrites([localWrite], WORKFLOW_ID)
+    expect({
+      live: steps.value,
+      serialized: graph.serialize().nodes[0].widgets_values
+    }).toEqual({ live: 40, serialized: [40] })
+
+    tabReturn()
+    expect(steps.value).toBe(40)
+    destroy()
+  })
+
+  it('keeps the local write when an older remote frame was held and the ack lands before the echo', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, hostEchoes, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    const steps = source.widgets![0]
+    const remoteWrite = setStepsOp(source, 40, AGENT_ACTOR)
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([remoteWrite])
+    expect(steps.value).toBe(25)
+
+    projection.settleLocalWrites([localWrite], WORKFLOW_ID)
+    hostEchoes([localWrite])
+    expect({
+      live: steps.value,
+      serialized: graph.serialize().nodes[0].widgets_values
+    }).toEqual({ live: 25, serialized: [25] })
     destroy()
   })
 })
