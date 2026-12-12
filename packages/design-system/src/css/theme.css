@@ -22,6 +22,10 @@
   canvas {
     font-variant-numeric: normal;
   }
+
+  dialog {
+    margin: auto;
+  }
 }
 
 /* Safelist dynamic comfy icons for node library folders */
