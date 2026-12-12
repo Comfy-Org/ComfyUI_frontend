@@ -83,10 +83,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import {
-  beginWidgetEdit,
-  commitWidgetEdit
-} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { beginWidgetEdit } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
@@ -146,7 +143,7 @@ let closeFocusView: (() => void) | undefined
 
 function openFocusView({ node, widget }: PromptPanelTarget) {
   const state = getWidgetState(node, widget)
-  beginWidgetEdit(widget)
+  const commitEdit = beginWidgetEdit(node, widget)
   closeFocusView = showTextEditor({
     readText: () =>
       String(getWidgetState(node, widget)?.value ?? widget.value ?? ''),
@@ -163,7 +160,7 @@ function openFocusView({ node, widget }: PromptPanelTarget) {
       }
       setWidgetValue(node, widget, text)
     },
-    onClose: () => commitWidgetEdit(node, widget)
+    onClose: commitEdit
   })
 }
 

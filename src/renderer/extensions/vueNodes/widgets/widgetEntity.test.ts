@@ -10,7 +10,6 @@ import {
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import {
   beginWidgetValueEdit,
-  commitWidgetValue,
   setWidgetValue,
   widgetControl,
   widgetLinkedUpstream,
@@ -304,7 +303,7 @@ describe('widgetEntity', () => {
     const id = widgetId(graph.id, node.id, 'prompt')
     const versionBefore = graph._version
 
-    beginWidgetValueEdit(id)
+    const commitEdit = beginWidgetValueEdit(id)
     setWidgetValue(id, 'ab')
     setWidgetValue(id, 'abc')
 
@@ -313,9 +312,9 @@ describe('widgetEntity', () => {
     expect(onWidgetChanged).not.toHaveBeenCalled()
     expect(graph._version).toBe(versionBefore)
 
-    commitWidgetValue(id, { keepEditing: true })
+    commitEdit({ keepEditing: true })
     setWidgetValue(id, 'abcd')
-    commitWidgetValue(id)
+    commitEdit()
 
     expect(onWidgetChanged.mock.calls).toEqual([
       ['prompt', 'abc', 'a', prompt],
@@ -334,12 +333,41 @@ describe('widgetEntity', () => {
     graph.add(node)
     const id = widgetId(graph.id, node.id, 'prompt')
 
-    beginWidgetValueEdit(id)
+    const commitEdit = beginWidgetValueEdit(id)
     setWidgetValue(id, 'ab')
     setWidgetValue(id, 'a')
-    commitWidgetValue(id)
+    commitEdit()
 
     expect(onWidgetChanged).not.toHaveBeenCalled()
+  })
+
+  it('holds a text edit until every editor of the widget has committed', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    const prompt = node.addWidget('text', 'prompt', 'a', () => {})
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+
+    const commitInline = beginWidgetValueEdit(id)
+    const commitDialog = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    commitDialog()
+    commitDialog()
+    setWidgetValue(id, 'abc')
+
+    expect(onWidgetChanged.mock.calls).toEqual([['prompt', 'ab', 'a', prompt]])
+
+    commitInline()
+    setWidgetValue(id, 'abcd')
+
+    expect(onWidgetChanged.mock.calls).toEqual([
+      ['prompt', 'ab', 'a', prompt],
+      ['prompt', 'abc', 'ab', prompt],
+      ['prompt', 'abcd', 'abc', prompt]
+    ])
   })
 
   it('reports an object value only when its contents change', () => {

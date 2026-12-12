@@ -1,14 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { useSetWidgetValue } from '@/composables/graph/widgetValue'
+import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
-  beginWidgetEdit,
-  commitWidgetEdit
-} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { beginWidgetEdit } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'))
+vi.mock(import('@/services/litegraphService'))
 
 describe('useSetWidgetValue', () => {
   it('reports a panel write to the node as an inline edit does', () => {
@@ -53,11 +57,11 @@ describe('useSetWidgetValue', () => {
     graph.add(node)
     const setWidgetValue = useSetWidgetValue()
 
-    beginWidgetEdit(prompt)
+    const commitEdit = beginWidgetEdit(node, prompt)
     setWidgetValue(node, prompt, 'ab')
     setWidgetValue(node, prompt, 'abc')
     expect(onWidgetChanged).not.toHaveBeenCalled()
-    commitWidgetEdit(node, prompt)
+    commitEdit()
 
     expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
       'prompt',
@@ -65,6 +69,38 @@ describe('useSetWidgetValue', () => {
       'a',
       prompt
     )
+  })
+
+  it('holds an edit of a promoted subgraph input across the panel’s fresh widget objects', () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    const interior = new LGraphNode('Prompt')
+    subgraph.add(interior)
+    const input = interior.addInput('text', 'STRING')
+    const interiorWidget = interior.addWidget('text', 'text', 'a', () => {})
+    input.widget = { name: interiorWidget.name }
+    promoteValueWidgetViaSubgraphInput(host, interior, interiorWidget)
+    const onWidgetChanged = vi.fn()
+    host.onWidgetChanged = onWidgetChanged
+    const panelWidget = () => {
+      const widget = promotedInputWidget(host.inputs[0])
+      if (!widget) throw new Error('Expected a promoted widget')
+      return widget
+    }
+    const setWidgetValue = useSetWidgetValue()
+
+    const commitEdit = beginWidgetEdit(host, panelWidget())
+    setWidgetValue(host, panelWidget(), 'ab')
+    setWidgetValue(host, panelWidget(), 'abc')
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    commitEdit()
+
+    expect(onWidgetChanged).toHaveBeenCalledOnce()
+    expect(onWidgetChanged.mock.calls[0].slice(0, 3)).toEqual([
+      'text',
+      'abc',
+      'a'
+    ])
   })
 
   it('leaves a bound property the node never set unset', () => {
