@@ -8,6 +8,7 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import {
   getCanvasRepairItems,
   getNodeRepairItems,
@@ -20,6 +21,7 @@ import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nod
 import { useApp } from '@/scripts/appInstance'
 
 import { withAddNodeSearch } from './addNodeMenu'
+import { transformCanvasMenu } from './canvasMenuTransform'
 import { projectLegacyMenu } from './nodeMenuBoundary'
 import { showGraphMenuItems } from './useMoreOptionsMenu'
 
@@ -111,7 +113,7 @@ function nodeRepairSection(node: LGraphNode): (IContextMenuValue | null)[] {
   return toLitegraphRepairSection(getNodeRepairItems(canvas, node))
 }
 
-/** Installs the graph menu hooks: translation, extension menu items, and showing litegraph menus in the Vue menu. */
+/** Installs the graph menu hooks: translation, extension menu items and transforms, and showing litegraph menus in the Vue menu. */
 export const useContextMenuTranslation = () => {
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
@@ -119,6 +121,8 @@ export const useContextMenuTranslation = () => {
     ...useApp().collectCanvasMenuItems(canvas),
     ...toLitegraphRepairSection(getCanvasRepairItems(canvas))
   ]
+  graphMenuHooks.transformCanvasMenu = (canvas, values) =>
+    transformCanvasMenu(useExtensionStore().enabledExtensions, canvas, values)
   graphMenuHooks.nodeMenuItems = (node) => [
     ...coreReplacementMenuItems(node),
     ...useApp().collectNodeMenuItems(node),

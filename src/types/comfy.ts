@@ -408,6 +408,15 @@ export interface ComfyExtension {
   getCanvasMenuItems?(canvas: LGraphCanvas): (IContextMenuValue | null)[]
 
   /**
+   * Receives the canvas menu, including items other extensions patched into `getCanvasMenuOptions`, and returns the items to show; return items you keep as the same objects.
+   * Runs each time the canvas menu opens, in extension registration order; the result of a hook that throws or returns anything but menu items is ignored.
+   */
+  transformCanvasMenu?(
+    items: (IContextMenuValue | string | null)[],
+    canvas: LGraphCanvas
+  ): (IContextMenuValue | string | null)[]
+
+  /**
    * Allows the extension to add context menu items to node right-click menus
    * @param node The node being right-clicked
    * @returns An array of context menu items to add (null values represent separators)
