@@ -233,6 +233,24 @@ export class CanvasHelper {
     await nextFrame(this.page)
   }
 
+  /** Set the zoom and pan so the graph-space point sits at the canvas centre. */
+  async centerOn(scale: number, center: Position): Promise<void> {
+    await this.page.evaluate(
+      ([nextScale, { x, y }]) => {
+        const canvas = window.app!.canvas
+        const bounds = canvas.canvas.getBoundingClientRect()
+        canvas.ds.scale = nextScale
+        canvas.ds.offset = [
+          bounds.width / 2 / nextScale - x,
+          bounds.height / 2 / nextScale - y
+        ]
+        canvas.setDirty(true, true)
+      },
+      [scale, center] as const
+    )
+    await nextFrame(this.page)
+  }
+
   async getOffset(): Promise<Point> {
     return this.page.evaluate(() => [...window.app!.canvas.ds.offset] as Point)
   }
