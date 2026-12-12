@@ -4,6 +4,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { api } from '@/scripts/api'
 import { assert } from '@/base/assert'
+import { isCloud } from '@/platform/distribution/types'
 
 import { destroyAgentPageOpMinters } from './agentPageOpMinter'
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
@@ -110,14 +111,20 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
 
     const identity = computed<SocketIdentity>(() => readIdentity())
     let identityResetPending = false
+    // Cloud has no agent user to look up between a sign-out and the next sign-in
+    let signedOut = false
     watch(
       identity,
       (next, previous) => {
+        const [account] = next
+        const [wasAccount] = previous
+        if (account !== null) signedOut = false
+        else if (wasAccount !== null) signedOut = true
         if (identityResetPending || !needsReauthentication(next, previous))
           return
         identityResetPending = true
         captureOutgoingCredentialForHandoff()
-        agentIdentity.value?.reset()
+        agentIdentity.value?.reset({ lookup: !(isCloud && signedOut) })
       },
       { flush: 'sync' }
     )

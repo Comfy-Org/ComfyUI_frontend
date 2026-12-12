@@ -18,6 +18,12 @@ import type {
   ResolvedAgentIdentity
 } from './services/agent/agentIdentity'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('./services/agent/agentAuth'))
 vi.mock(import('./services/agent/agentEventSource'), { spy: true })
@@ -32,6 +38,7 @@ const identity = ref<SocketIdentity>([null, null, null])
 const readIdentity = () => identity.value
 
 beforeEach(() => {
+  distribution.isCloud = false
   identity.value = [null, null, null]
   agentSocket = createFakeAgentSocket()
   vi.mocked(createAgentEventSource).mockReturnValue(agentSocket.socket)
@@ -202,6 +209,36 @@ describe('useAgentPageSession', () => {
 
     expect(agentSocket.reconnect).toHaveBeenCalledOnce()
   })
+
+  it.for([
+    { isCloud: true, lookup: false },
+    { isCloud: false, lookup: true }
+  ])(
+    'looks the agent user up after a sign-out: $lookup (cloud: $isCloud)',
+    async ({ isCloud, lookup }) => {
+      distribution.isCloud = isCloud
+      identity.value = ['account-a', 'ws-a', null]
+      useAgentPageSession(readIdentity).retainIdentity({
+        getIdentity: vi.fn(),
+        isRetryable: vi.fn(),
+        onFailure: vi.fn()
+      })
+
+      identity.value = [null, 'ws-a', null]
+      await nextTick()
+      identity.value = [null, null, null]
+      await nextTick()
+
+      expect(vi.mocked(resolvedIdentity.reset).mock.calls).toEqual([
+        [{ lookup }],
+        [{ lookup }]
+      ])
+
+      identity.value = ['account-b', null, null]
+
+      expect(resolvedIdentity.reset).toHaveBeenLastCalledWith({ lookup: true })
+    }
+  )
 
   it('stops retained identity resolution on page teardown', () => {
     useAgentPageSession(readIdentity).retainIdentity({
