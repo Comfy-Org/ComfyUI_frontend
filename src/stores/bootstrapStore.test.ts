@@ -48,6 +48,9 @@ describe('bootstrapStore', () => {
   beforeEach(() => {
     vi.spyOn(api, 'getCustomNodesI18n').mockResolvedValue({})
     vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    vi.spyOn(api, 'getUserData').mockResolvedValue(
+      new Response('', { status: 404 })
+    )
     vi.spyOn(i18nModule, 'mergeCustomNodesI18n').mockImplementation(() => {})
     useSettingStore().isReady = false
     useAuthStore().isInitialized = false
@@ -80,6 +83,7 @@ describe('bootstrapStore', () => {
       expect(store.isI18nReady).toBe(true)
     })
     expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
+    expect(api.getUserData).toHaveBeenCalledWith('user.css')
   })
 
   it('records both store phases when their loads reject', async () => {
@@ -212,6 +216,7 @@ describe('bootstrapStore', () => {
 
       expect(useSettingStore().isReady).toBe(true)
       expect(api.prefetchNodeDefs).not.toHaveBeenCalled()
+      expect(api.getUserData).not.toHaveBeenCalled()
     })
 
     it('traces the identity boot and the sign-in wait between Firebase init and the user store', async () => {

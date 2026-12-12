@@ -14,6 +14,7 @@ import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
+import { loadUserStylesheet } from '@/platform/localUsers/userStylesheet'
 
 /**
  * Backends that vendor no custom-node locale files do not implement
@@ -139,7 +140,10 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
       until(needsLogin).toBe(false)
     )
 
-    if (!isCloud) api.prefetchNodeDefs()
+    if (!isCloud) {
+      api.prefetchNodeDefs()
+      void loadUserStylesheet()
+    }
     const storeLoads = loadAuthenticatedStores()
     void Promise.allSettled(storeLoads).then(() => {
       bootstrapTracer.milestone('stores-ready')
