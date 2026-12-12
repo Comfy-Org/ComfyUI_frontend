@@ -290,6 +290,36 @@ describe('named outputs', () => {
     expect(badgeTexts(graph)).toEqual(new Set(['trunk', 'custom']))
   })
 
+  it('renames a stack of getters to a name another output holds with one suffixed name', () => {
+    const graph = new LGraph()
+    const holder = createTestNode(graph, [], ['MODEL'])
+    const source = createTestNode(graph, [], ['MODEL'])
+    const [a, b] = [1, 2].map(() => createTestNode(graph, ['MODEL']))
+    const host = createHost()
+    const output = { node: source, slot: 0 }
+    setOutputName(host, graph, { node: holder, slot: 0 }, 'trunk')
+    setOutputName(host, graph, output, 'backbone')
+    const links = [a, b].map((node) => {
+      connectWithHiddenLink(host, graph, output, { node, slot: 0 })
+      const link = inputLink(graph, node.id, 0)
+      assert.exists(link)
+      return link
+    })
+
+    renameNamedLinks(
+      host,
+      graph,
+      links.map((link) => link.id),
+      'trunk'
+    )
+
+    expect(getOutputLabels(graph, output)).toEqual(['trunk#1'])
+    expect(links.map((link) => getterLabel(graph, link))).toEqual([
+      'trunk#1',
+      'trunk#1'
+    ])
+  })
+
   it('gives an output several names, each with its own getters, offering each to inputs and drawing a nametag for each without getters', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'], 'Loader')
