@@ -32,6 +32,7 @@ const {
 }>()
 
 const emit = defineEmits<{
+  checkPending: [clientMessageId: string]
   retryPending: [clientMessageId: string]
   deletePending: [clientMessageId: string]
   newChat: []
@@ -79,7 +80,8 @@ watch(
 
 onBeforeUnmount(clearRetryTimer)
 
-const actionKind = computed<'new_chat' | 'retry' | 'none'>(() => {
+const actionKind = computed<'new_chat' | 'check' | 'retry' | 'none'>(() => {
+  if (failure.check !== undefined) return 'check'
   if (failure.kind === 'disowned' || failure.kind === 'target_unavailable')
     return 'new_chat'
   return failure.retryable === false ? 'none' : 'retry'
@@ -120,6 +122,17 @@ const failedStatusText = computed(() => {
         @click="emit('newChat')"
       >
         {{ t('agent.newChat') }}
+      </Button>
+      <Button
+        v-else-if="actionKind === 'check'"
+        type="button"
+        variant="secondary"
+        size="sm"
+        :loading="failure.check === 'running'"
+        :disabled="retryDisabled"
+        @click="emit('checkPending', pending.clientMessageId)"
+      >
+        {{ t('agent.sendCheckAgain') }}
       </Button>
       <Button
         v-else-if="actionKind === 'retry'"

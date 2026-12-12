@@ -786,6 +786,7 @@ const {
   editableTurnId,
   isStreaming,
   sendDismissesAsk,
+  checkUnconfirmedSend,
   status,
   notices,
   threadId,
@@ -2395,6 +2396,7 @@ watch(
       @open-reference-workflow="onNavigateToReferenceWorkflow"
       @show-target="onShowTarget"
       @paywall-action="onPaywallAction"
+      @check-pending="checkUnconfirmedSend"
       @retry-pending="onRetryPendingSend"
       @delete-pending="onDeletePendingSend"
       @standing-paywall-shown="onStandingPaywallShown"

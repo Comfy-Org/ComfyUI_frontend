@@ -2625,6 +2625,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  function unconfirmedSendOverCard(): PendingSendFailure {
+    return {
+      kind: 'request',
+      message: i18n.global.t('agent.sendFailedUncertain'),
+      retryable: false,
+      uncertain: true,
+      check: 'ready'
+    }
+  }
+
   function classifySendFailure(error: unknown): PendingSendFailure {
     const admission = parseAdmissionError(error)
     if (admission) return classifyAdmissionFailure(admission)
@@ -2701,6 +2711,31 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (rememberedWorkflowId === sent.id) rememberedWorkflowId = null
   }
 
+  async function rereadOpenChat(
+    threadId: string,
+    generation: number,
+    failureNotice?: 'inline_notice'
+  ): Promise<{ loaded: boolean; current: boolean }> {
+    const rereadGeneration = ++chatRereadGeneration
+    const isCurrentReread = () =>
+      rereadGeneration === chatRereadGeneration &&
+      generation === loadGeneration &&
+      ownedGeneration === sessionGeneration &&
+      conversationStore.threadId === threadId
+    const loaded = await Promise.race([
+      hydrateFromServer(threadId, isCurrentReread, { failureNotice }),
+      new Promise<false>((resolve) =>
+        setTimeout(() => resolve(false), RECONCILE_TIMEOUT_MS)
+      )
+    ])
+    const current = isCurrentReread()
+    if (rereadGeneration === chatRereadGeneration) {
+      chatRereadGeneration++
+      hydrationRevision.value += 1
+    }
+    return { loaded: loaded && current, current }
+  }
+
   async function reattachRefusedTurn(
     error: unknown,
     threadAtSend: string,
@@ -2709,30 +2744,42 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const conflict = parseTurnInProgress(error)
     if (conflict === undefined || threadAtSend === 'new')
       return { reattached: false, loaded: false, current: false }
-    const reattachGeneration = ++refusedTurnReattachGeneration
-    const isCurrentReattachment = () =>
-      reattachGeneration === refusedTurnReattachGeneration &&
-      generation === loadGeneration &&
-      ownedGeneration === sessionGeneration &&
-      conversationStore.threadId === threadAtSend
-    const loaded = await Promise.race([
-      hydrateFromServer(threadAtSend, isCurrentReattachment),
-      new Promise<false>((resolve) =>
-        setTimeout(() => resolve(false), RECONCILE_TIMEOUT_MS)
-      )
-    ])
-    const current = isCurrentReattachment()
+    const { loaded, current } = await rereadOpenChat(threadAtSend, generation)
     const activeTurnId = conversationStore.activeTurnId
     const reattached =
       current &&
       activeTurnId !== null &&
       (conflict.active_message_id === undefined ||
         activeTurnId === conflict.active_message_id)
-    if (reattachGeneration === refusedTurnReattachGeneration) {
-      refusedTurnReattachGeneration++
-      hydrationRevision.value += 1
-    }
-    return { reattached, loaded: loaded && current, current }
+    return { reattached, loaded, current }
+  }
+
+  async function checkUnconfirmedSend(sendId: string): Promise<void> {
+    const send = conversationStore.getPendingSend(sendId)
+    if (
+      send?.failure?.check !== 'ready' ||
+      send.origin.kind !== 'thread' ||
+      !canReattachRefusal(send.origin)
+    )
+      return
+    conversationStore.failPendingSend(sendId, {
+      ...send.failure,
+      check: 'running'
+    })
+    const { loaded } = await rereadOpenChat(
+      send.origin.threadId,
+      loadGeneration,
+      'inline_notice'
+    )
+    const unmatched = conversationStore.getPendingSend(sendId)?.failure
+    if (unmatched === undefined) return
+    conversationStore.failPendingSend(sendId, {
+      ...unmatched,
+      check: 'ready',
+      message: i18n.global.t(
+        loaded ? 'agent.sendNotReceived' : 'agent.sendCheckFailed'
+      )
+    })
   }
 
   function isServer404DeletedSend(
@@ -2864,7 +2911,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
         dismissedAskIds
       })
       if (conflict === null)
-        recordFailedPendingSend(sendId, origin, classifySendFailure(error))
+        recordFailedPendingSend(
+          sendId,
+          origin,
+          dismissedAskIds.length > 0 && !refusedForCertain(error, accepted)
+            ? unconfirmedSendOverCard()
+            : classifySendFailure(error)
+        )
     }
     reportRejectedSend(error, accepted, conflict?.reattached)
     return false
@@ -4252,7 +4305,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   let loadGeneration = 0
-  let refusedTurnReattachGeneration = 0
+  let chatRereadGeneration = 0
 
   function clearUnactivatedThread(blankChatId?: string): void {
     readyThreadId.value = null
@@ -6033,6 +6086,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     start,
     stop,
     sendMessage,
+    checkUnconfirmedSend,
     stopTurn,
     answerAsk,
     answeringAskIds: computed(() => answeringAskIds.value),

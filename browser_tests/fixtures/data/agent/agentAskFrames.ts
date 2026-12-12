@@ -2,6 +2,7 @@ import type {
   AgentAskFrame,
   AgentAskResolvedData,
   AgentAskResolvedFrame,
+  AgentMessage,
   AgentPendingAskUser
 } from '@comfyorg/ingest-types'
 
@@ -10,6 +11,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 export const ASK_WORKFLOW_ID = 'b4d7e1f2-8a3c-4d5e-9f60-7a1b2c3d4e5f'
 const ASK_THREAD_ID = 'd8c7b6a5-9e1f-4a2b-8c3d-4e5f6a7b8c9d'
 const ASK_MESSAGE_ID = '1e2d3c4b-5a69-4788-9a7b-6c5d4e3f2a1b'
+const REPLACEMENT_MESSAGE_ID = '6f5e4d3c-2b1a-4c9d-8e7f-0a1b2c3d4e5f'
 export const RUN_ASK_ID = askIdFor('call-run')
 export const ASK_USER_QUESTION = 'Which styles should I try?'
 export const DELETE_APPROVAL_PROMPT = 'Delete the 2 nodes you added?'
@@ -95,6 +97,43 @@ export function toolCall(
       ...askTurnIds
     }
   }
+}
+
+export function lostSendTranscript(
+  prompt: string,
+  outcome: { ask: AgentAskFrame } | { replacement: string; reply: string }
+): AgentMessage[] {
+  const row = (
+    seq: number,
+    role: AgentMessage['role'],
+    turn: string,
+    text: string
+  ): AgentMessage => ({
+    id: role === 'assistant' ? turn : `${turn}-user`,
+    thread_id: ASK_THREAD_ID,
+    turn_id: turn,
+    seq,
+    role,
+    status: 'complete',
+    workflow_id: ASK_WORKFLOW_ID,
+    content: { text }
+  })
+  const first = row(1, 'user', ASK_MESSAGE_ID, prompt)
+  if ('ask' in outcome)
+    return [
+      first,
+      {
+        ...row(2, 'assistant', ASK_MESSAGE_ID, ''),
+        status: 'streaming',
+        pending_ask: outcome.ask.data
+      }
+    ]
+  return [
+    first,
+    row(2, 'assistant', ASK_MESSAGE_ID, ''),
+    row(3, 'user', REPLACEMENT_MESSAGE_ID, outcome.replacement),
+    row(4, 'assistant', REPLACEMENT_MESSAGE_ID, outcome.reply)
+  ]
 }
 
 export function askUserQuestionFrame(

@@ -20,6 +20,7 @@ import type {
   AgentPaywallAction,
   AgentPaywallPresentation
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+import { hidesTurnWait } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -51,6 +52,7 @@ const emit = defineEmits<{
   approvalShown: [askId: string, turnId: string, workflowId: string | null]
   openReferenceWorkflow: [workflowId: string, workflowName: string]
   paywallAction: [action: AgentPaywallAction, surface: AgentPaywallSurface]
+  checkPending: [clientMessageId: string]
   retryPending: [clientMessageId: string]
   deletePending: [clientMessageId: string]
   newChat: []
@@ -61,9 +63,19 @@ const skills = useSkillPacksStore()
 const builtinSkills = useBuiltinSkillsStore()
 const conversation = useAgentConversationStore()
 
+const replyRunning = computed(() =>
+  entries.some(
+    (entry) =>
+      entry.role === 'assistant' &&
+      entry.streaming &&
+      !entry.parts.some(hidesTurnWait)
+  )
+)
+
 function isRetryDisabled(entry: ConversationEntry): boolean {
   if (retryBlocked) return true
   if (entry.role !== 'user' || entry.pending?.status !== 'failed') return false
+  if (entry.pending.failure?.check !== undefined) return replyRunning.value
   const pending = conversation.getPendingSend(entry.pending.clientMessageId)
   return pending ? conversation.isOriginBusy(pending.origin) : false
 }
@@ -270,6 +282,7 @@ watch(
                 (workflowId: string, workflowName: string) =>
                   emit('openReferenceWorkflow', workflowId, workflowName)
               "
+              @check-pending="emit('checkPending', $event)"
               @retry-pending="emit('retryPending', $event)"
               @delete-pending="emit('deletePending', $event)"
               @new-chat="emit('newChat')"

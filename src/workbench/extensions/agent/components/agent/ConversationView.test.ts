@@ -41,6 +41,7 @@ import {
 import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { AgentChatEvent } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 import ConversationView from './ConversationView.vue'
@@ -139,6 +140,60 @@ describe('ConversationView', () => {
     intersectionCallbacks.length = 0
     resizeCallbacks.length = 0
   })
+
+  it.for<{
+    name: string
+    reply: Partial<AssistantMessage>
+    disabled: boolean
+  }>([
+    { name: 'nothing is running', reply: {}, disabled: false },
+    {
+      name: 'the turn waits behind the dismissed card',
+      reply: {
+        streaming: true,
+        parts: [{ type: 'runApproval', askId: 'ask-1', dismissed: true }]
+      },
+      disabled: false
+    },
+    {
+      name: 'another reply is streaming',
+      reply: { streaming: true },
+      disabled: true
+    }
+  ])(
+    'locks Check again only while another reply runs: $name',
+    ({ reply, disabled }) => {
+      render(ConversationView, {
+        props: {
+          conversationId: 'th',
+          entries: [
+            assistantMessage(reply),
+            fromPartial<ConversationEntry>({
+              role: 'user',
+              id: toTurnId('cm-1'),
+              text: 'do this instead',
+              pending: {
+                clientMessageId: 'cm-1',
+                status: 'failed',
+                failure: {
+                  kind: 'request',
+                  message: 'Unconfirmed',
+                  retryable: false,
+                  uncertain: true,
+                  check: 'ready'
+                }
+              }
+            })
+          ]
+        },
+        global: { plugins: [i18n] }
+      })
+
+      const check = screen.getByRole('button', { name: 'Check again' })
+      if (disabled) expect(check).toBeDisabled()
+      else expect(check).toBeEnabled()
+    }
+  )
 
   it('refreshes saved skills once each time a conversation with skills opens, and again on scope change', async () => {
     const skills = useSkillPacksStore()

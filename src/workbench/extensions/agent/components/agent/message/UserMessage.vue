@@ -50,6 +50,7 @@ const {
 const emit = defineEmits<{
   edit: [prompt: PromptSnapshot]
   openReferenceWorkflow: [workflowId: string, workflowName: string]
+  checkPending: [clientMessageId: string]
   retryPending: [clientMessageId: string]
   deletePending: [clientMessageId: string]
   newChat: []
@@ -164,6 +165,7 @@ function forwardOpenReference(workflowId: string, workflowName: string): void {
       :just-failed="justFailed"
       :retry-disabled="retryDisabled"
       :paywall-presentation="paywallPresentation"
+      @check-pending="emit('checkPending', $event)"
       @retry-pending="emit('retryPending', $event)"
       @delete-pending="emit('deletePending', $event)"
       @new-chat="emit('newChat')"

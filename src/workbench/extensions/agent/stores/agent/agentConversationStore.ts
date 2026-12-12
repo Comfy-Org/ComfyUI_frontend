@@ -103,6 +103,7 @@ export interface PendingSendFailure {
   retryAtMs?: number
   retryable?: boolean
   uncertain?: boolean
+  check?: 'ready' | 'running'
 }
 
 export interface PendingSendEntryState {

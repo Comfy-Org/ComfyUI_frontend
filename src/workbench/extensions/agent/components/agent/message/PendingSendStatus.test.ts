@@ -58,6 +58,33 @@ describe('PendingSendStatus', () => {
     }
   })
 
+  it('offers Check again and Delete instead of Retry for an unconfirmed send, and locks it while checking', async () => {
+    const pending = { clientMessageId: 'cm-check', status: 'failed' } as const
+    const failure = {
+      kind: 'request',
+      message: t('agent.sendFailedUncertain'),
+      retryable: false,
+      uncertain: true
+    } as const
+    const { emitted, rerender } = renderStatus({
+      pending,
+      failure: { ...failure, check: 'ready' }
+    })
+    const check = screen.getByRole('button', {
+      name: t('agent.sendCheckAgain')
+    })
+
+    expect(screen.queryByRole('button', { name: t('g.retry') })).toBeNull()
+    expect(screen.getByRole('button', { name: t('g.delete') })).toBeEnabled()
+    await userEvent.click(check)
+    expect(emitted().checkPending).toEqual([['cm-check']])
+
+    await rerender({ pending, failure: { ...failure, check: 'running' } })
+    expect(
+      screen.getByRole('button', { name: t('agent.sendCheckAgain') })
+    ).toBeDisabled()
+  })
+
   it('disables Retry when retryDisabled is true', () => {
     renderStatus({
       pending: { clientMessageId: 'cm-busy', status: 'failed' },

@@ -157,6 +157,7 @@ const emit = defineEmits<{
   removeWorkflowReference: [id: string]
   feedback: [turnId: string, vote: 'up' | 'down' | null]
   paywallAction: [action: AgentPaywallAction, surface: AgentPaywallSurface]
+  checkPending: [clientMessageId: string]
   retryPending: [clientMessageId: string]
   deletePending: [clientMessageId: string]
   standingPaywallShown: []
@@ -479,6 +480,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           @paywall-action="
             (action, surface) => emit('paywallAction', action, surface)
           "
+          @check-pending="emit('checkPending', $event)"
           @retry-pending="emit('retryPending', $event)"
           @delete-pending="emit('deletePending', $event)"
           @new-chat="emit('newChat', 'new_chat_button')"
