@@ -96,10 +96,6 @@ export function nodeLinkIds(
   return [...inputIds, ...outputIds]
 }
 
-/**
- * Snapshot of the links leaving an output slot, resolved in the owning
- * graph. Safe to disconnect links while iterating the result.
- */
 /** The links attached to one slot: every link leaving an output, or the one feeding an input. */
 export function slotLinks(
   graph: LGraph,
@@ -112,6 +108,10 @@ export function slotLinks(
   return link ? [link] : []
 }
 
+/**
+ * Snapshot of the links leaving an output slot, resolved in the owning
+ * graph. Safe to disconnect links while iterating the result.
+ */
 export function outputLinks(
   graph: LGraph,
   nodeId: NodeId,
