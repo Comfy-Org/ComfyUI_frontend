@@ -278,8 +278,17 @@ async function signedIn(page: Page, email: string) {
       { times: 1 }
     )
   }
+  await page.waitForFunction(() => {
+    const app = (window as Window & { app?: { extensionManager?: unknown } })
+      .app
+    return Boolean(app?.extensionManager)
+  })
   const overlay = page.getByTestId('app-loading-overlay')
+  await overlay.waitFor({ state: 'attached' })
   await overlay.waitFor({ state: 'hidden' })
+  await button.click({ trial: true })
+  await page.waitForLoadState('networkidle', { timeout: 45000 })
+  await button.click({ trial: true })
   await button.click()
   await expect(
     page.getByTestId('current-user-popover').getByText(email, { exact: true })
