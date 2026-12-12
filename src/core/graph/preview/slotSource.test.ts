@@ -409,7 +409,7 @@ describe('outputPreview', () => {
     }
   )
 
-  it('has no preview while a parameter the preview reads is linked', () => {
+  it('crops to the region a linked Primitive Bounding Box provides', () => {
     const { graph, source, filter } = filterChain('ImageCropV2')
     stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
     useWidgetValueStore().registerWidget(
@@ -426,6 +426,7 @@ describe('outputPreview', () => {
     box.type = 'PrimitiveBoundingBox'
     box.addOutput('BOUNDING_BOX', 'BOUNDING_BOX')
     graph.add(box)
+    registerNumberWidgets(graph, box, { x: 5, y: 6, width: 50, height: 40 })
 
     expect(
       outputPreview({ node: filter, hosts: [], name: 'IMAGE' })
@@ -433,9 +434,9 @@ describe('outputPreview', () => {
 
     box.connect(0, filter, 1)
 
-    expect(outputPreview({ node: filter, hosts: [], name: 'IMAGE' })).toBe(
-      undefined
-    )
+    expect(
+      outputPreview({ node: filter, hosts: [], name: 'IMAGE' })
+    ).toMatchObject({ params: { x: 5, y: 6, width: 50, height: 40 } })
   })
 
   it('derives through two chained hosts of one subgraph definition', () => {

@@ -137,7 +137,9 @@ const previewFunctions = new Map([
 The registry maps a node type to preview functions keyed by output name. A
 preview function is pure: it reads its inputs' previews by input name, its
 widget values by widget name, and the image a widget shows before its value
-reaches the backend. It cannot read the graph, a store, or another node.
+reaches the backend. A widget value is what its input receives when it is
+linked, and the promoted host widget's value when it is promoted, so a value
+edited on a SubgraphNode or linked into it reaches the preview. It cannot read the graph, a store, or another node.
 
 A widget publishes that image to `widgetPreviewStore`, keyed by `WidgetId`.
 The painter publishes its drawing after each stroke, undo, redo, and restored
@@ -151,6 +153,7 @@ once the vocabulary settles.
 ```ts
 type PreviewValue =
   | { kind: 'image'; urls: readonly string[] }
+  | { kind: 'value'; value: unknown }
   | {
       kind: 'filter'
       filter: string
@@ -206,12 +209,27 @@ while the locator entry still carries that entry's generation, so such a
 write sends every host back to the locator entry, and a later execution
 cannot revive what ran before it.
 
+A `value` preview is a widget value carried along a link. Primitive float,
+int, boolean, and bounding box nodes, the custom combo's choice and its index
+among the options, and the colour-to-RGB node register one. An output with no
+registration publishes the widget it is named after, such as the curve
+editor's `curve`, else its only widget whose type matches the output's slot
+type, where `INT` and `FLOAT` match a `number` widget, else the only widget of a node with one output, which covers most custom
+value nodes. A virtual node with no inputs, such as the legacy Primitive node,
+is the source of its own outputs. A consumer reads the value an input receives with
+`inputValue(input)`: its source's `value` preview when linked, else the widget
+of the outermost host input the input is promoted to, else its own widget.
+
 `outputPreview` is cached per output slot the same way. A consumer reads
 `outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, image
 compare, Preview Image, and the camera angle subject image read through this
-path, and `resolveInputSourceNode` is deleted. Video, GLSL, and the curve and
-range widgets still walk links themselves; each moves over with the recipe
-kind it needs.
+path, and `resolveInputSourceNode` is deleted. The GLSL preview reads its
+uniforms with `inputValue` and renders each image input's preview on a canvas
+it binds as a texture, so a shader sees unrun filters upstream and a shader
+inside a subgraph reads the host it is shown on. The curve, range, and image
+crop widgets show the value their linked input receives the same way, and
+`useUpstreamValue` is deleted. Video still walks links itself and moves over
+with a video recipe kind.
 
 ## Alternatives considered
 
@@ -257,9 +275,6 @@ kind it needs.
   locator-keyed outputs, so after a restore both hosts show whichever image
   last ran. Live sampler previews and widget values stay keyed by definition
   and by root graph and node.
-- A widget driven through a link keeps its value on the linked source. A
-  preview function reads nothing for that widget, so a filter that needs it
-  has no preview until the node runs.
 - Registrations are keyed by output name, so a backend that renames an output,
   as Blur and Sharpen did with `blurred` and `sharpened`, needs the new name
   registered beside the old one.

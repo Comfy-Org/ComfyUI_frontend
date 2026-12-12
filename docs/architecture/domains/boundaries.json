@@ -1711,8 +1711,6 @@
           "src/components/range/WidgetRange.test.ts",
           "src/composables/element/useDomClipping.ts",
           "src/composables/element/useDomClipping.test.ts",
-          "src/composables/useUpstreamValue.ts",
-          "src/composables/useUpstreamValue.test.ts",
           "src/extensions/core/uploadImage.ts",
           "src/lib/litegraph/src/widgets/BoundingBoxWidget.ts",
           "src/lib/litegraph/src/widgets/CurveWidget.ts",

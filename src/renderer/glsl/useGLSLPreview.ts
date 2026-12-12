@@ -12,8 +12,10 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { curveDataToFloatLUT } from '@/components/curve/curveUtils'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
 import { useGLSLRenderer } from '@/renderer/glsl/useGLSLRenderer'
+import { widgetInputPreview } from '@/composables/widgetInputSource'
+import { renderPreviewCanvas } from '@/core/graph/preview/previewImageUrls'
+import type { GLSLShaderView } from '@/renderer/glsl/useGLSLUniforms'
 import {
-  extractUniformSources,
   getAutogrowLimits,
   useGLSLUniforms
 } from '@/renderer/glsl/useGLSLUniforms'
@@ -26,7 +28,6 @@ import {
   clampResolution,
   DEBOUNCE_MS,
   DEFAULT_SIZE,
-  getInputNodeThroughSubgraphBoundary,
   GLSL_NODE_TYPE,
   normalizeDimension
 } from '@/renderer/glsl/glslPreviewUtils'
@@ -111,22 +112,7 @@ export function useGLSLPreview(
   }
 }
 
-/**
- * Inner tier: all expensive GLSL preview logic.
- * Runs inside its own effectScope so it can be created/destroyed
- * independently of the component lifecycle.
- * Returns a dispose function.
- */
-type InputImage = HTMLImageElement | ImageBitmap
-
-function loadImageFromUrl(url: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(null)
-    img.src = url
-  })
-}
+type InputImage = HTMLCanvasElement
 
 function createInnerPreview(
   nodeRef: ComputedRef<LGraphNode | null>,
@@ -164,20 +150,6 @@ function createInnerPreview(
     if (!node?.isSubgraphNode()) return null
     return inner.graph === node.subgraph ? inner : null
   }
-
-  const ownerSubgraphNode = (() => {
-    const node = nodeRef.value
-    const graph = node?.graph
-    if (!graph) return null
-    const rootGraph = graph.rootGraph
-    if (graph === rootGraph) return null
-
-    return (
-      rootGraph._nodes.find(
-        (n) => n.isSubgraphNode() && n.subgraph === graph
-      ) ?? null
-    )
-  })()
 
   const graphId = computed(() => nodeRef.value?.graph?.rootGraph.id)
 
@@ -252,60 +224,40 @@ function createInnerPreview(
     return getAutogrowLimits(node)
   })
 
-  const uniformSources = computed(() => {
+  const shaderView = computed((): GLSLShaderView | null => {
     const node = nodeRef.value
-    const inner = getInnerGLSLNode()
-    if (!node?.isSubgraphNode() || !inner) return null
-    return extractUniformSources(inner, node.subgraph, node)
+    if (!node) return null
+    const shader = isGLSLNode.value ? node : getInnerGLSLNode()
+    return shader ? { node: shader, renderedNodeId: node.id } : null
   })
 
   const { floatValues, intValues, boolValues, curveValues } = useGLSLUniforms(
-    graphId,
-    nodeId,
-    nodeRef,
-    uniformSources,
+    shaderView,
     rendererConfig
   )
 
-  async function resolveSlotImage(
-    node: LGraphNode,
-    slot: number
-  ): Promise<InputImage | null> {
-    const upstreamNode =
-      node.getInputNode(slot) ??
-      (ownerSubgraphNode
-        ? getInputNodeThroughSubgraphBoundary(node, slot, ownerSubgraphNode)
-        : null)
-    if (upstreamNode?.imgs?.length) return upstreamNode.imgs[0]
-
-    if (upstreamNode) {
-      const url = nodeOutputStore.getNodeImageUrls(upstreamNode)?.[0]
-      if (url) return await loadImageFromUrl(url)
-    }
-
-    return null
-  }
+  const inputImageSlots = computed(() => {
+    const view = shaderView.value
+    if (!view) return []
+    return view.node.inputs
+      .filter((input) => input.name.startsWith('images.image'))
+      .map((input) => ({
+        linked: input.link != null,
+        preview: widgetInputPreview(view.node, input.name, view.renderedNodeId)
+      }))
+  })
 
   async function resolveInputImages(): Promise<{
     images: (InputImage | null)[]
     expected: number
   }> {
-    const node = nodeRef.value
-    if (!node?.inputs) return { images: [], expected: 0 }
-
-    const images: (InputImage | null)[] = []
-    let expected = 0
-    for (let slot = 0; slot < node.inputs.length; slot++) {
-      const input = node.inputs[slot]
-      const isImageInput = isGLSLSubgraphNode.value
-        ? input.type === 'IMAGE'
-        : input.name.startsWith('images.image')
-      if (!isImageInput) continue
-      if (input.link != null) expected++
-
-      images.push(await resolveSlotImage(node, slot))
-    }
-    return { images, expected }
+    const slots = inputImageSlots.value
+    const images = await Promise.all(
+      slots.map(
+        async ({ preview }) => (await renderPreviewCanvas(preview)) ?? null
+      )
+    )
+    return { images, expected: slots.filter((slot) => slot.linked).length }
   }
 
   const customResolution = computed((): [number, number] | null => {
@@ -342,9 +294,10 @@ function createInnerPreview(
 
     const img = images.at(0)
     if (img) {
-      const w = img instanceof ImageBitmap ? img.width : img.naturalWidth
-      const h = img instanceof ImageBitmap ? img.height : img.naturalHeight
-      return clampResolution(w || DEFAULT_SIZE, h || DEFAULT_SIZE)
+      return clampResolution(
+        img.width || DEFAULT_SIZE,
+        img.height || DEFAULT_SIZE
+      )
     }
 
     return [DEFAULT_SIZE, DEFAULT_SIZE]
@@ -497,7 +450,8 @@ function createInnerPreview(
         intValues.value,
         boolValues.value,
         curveValues.value,
-        customResolution.value
+        customResolution.value,
+        inputImageSlots.value
       ] as const,
     () => {
       if (shouldRender.value) debouncedRender()
