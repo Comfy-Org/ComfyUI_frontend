@@ -10,11 +10,11 @@ import type {
   AgentWorkflowBindSource
 } from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { blankGraph } from '@/scripts/defaultGraph'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 
 import { hasUnsyncedHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
 import type {

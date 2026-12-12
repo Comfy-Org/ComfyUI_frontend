@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { serverReportsBootId } from '@/platform/customNodes/serverBootId'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { api } from '@/scripts/api'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 

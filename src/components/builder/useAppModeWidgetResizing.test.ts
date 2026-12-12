@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { InputWidgetConfig } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { InputWidgetConfig } from '@comfyorg/graph-model/appMode'
 
 import { useAppModeWidgetResizing } from './useAppModeWidgetResizing'
 

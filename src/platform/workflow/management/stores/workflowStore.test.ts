@@ -25,7 +25,7 @@ import {
   isCanvasOwner,
   resetCanvasTrackerForTest
 } from '@/platform/workflow/core/canvasTrackerOwnership'
-import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { LinearInput } from '@comfyorg/graph-model/appMode'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
@@ -44,7 +44,7 @@ import { app as comfyApp } from '@/scripts/app'
 import {
   initDefaultWorkflow,
   resetDefaultWorkflowForTesting
-} from '@/platform/workflow/core/services/defaultWorkflowService'
+} from '@/platform/workflow/management/services/defaultWorkflowService'
 import { defaultGraph, defaultGraphJSON } from '@/scripts/defaultGraph'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
@@ -54,7 +54,7 @@ import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isValidUuid } from '@/utils/formatUtil'
-import { syncEntities } from '@/utils/syncUtil'
+import { syncEntities } from '@/platform/workflow/management/utils/syncUtil'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/scripts/api'))
@@ -69,7 +69,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   }
 }))
 
-vi.mock(import('@/utils/syncUtil'), { spy: true })
+vi.mock(import('@/platform/workflow/management/utils/syncUtil'), { spy: true })
 
 const mockAssert = vi.hoisted(() => vi.fn())
 

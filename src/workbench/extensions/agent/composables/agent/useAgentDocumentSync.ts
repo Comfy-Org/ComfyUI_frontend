@@ -6,9 +6,9 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import {
   readWorkflowDraftLineage,
   writeWorkflowDraftLineage
-} from '@/platform/workflow/core/services/workflowService'
+} from '@/platform/workflow/management/services/workflowService'
 import { useApp } from '@/scripts/appInstance'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
 import type { LiveGraphApplierDeps } from '@/workbench/extensions/agent/crdt/liveGraphApplier'

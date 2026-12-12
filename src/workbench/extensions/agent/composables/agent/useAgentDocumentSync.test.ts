@@ -4,7 +4,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
-import * as workflowService from '@/platform/workflow/core/services/workflowService'
+import * as workflowService from '@/platform/workflow/management/services/workflowService'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
@@ -32,7 +32,7 @@ vi.mock(import('@/workbench/extensions/agent/agentPageOpMinter'), () => ({
   retainDocOpMinterForPage: vi.fn<typeof retainDocOpMinterForPage>()
 }))
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'), {
+vi.mock(import('@/platform/workflow/management/services/workflowService'), {
   spy: true
 })
 

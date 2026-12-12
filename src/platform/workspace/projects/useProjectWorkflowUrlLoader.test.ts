@@ -7,7 +7,7 @@ import {
   useRoute,
   useRouter
 } from 'vue-router'
-import type { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import type { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
@@ -45,7 +45,7 @@ const openWorkflowMock =
   vi.fn<ReturnType<typeof useWorkflowService>['openWorkflow']>()
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
-vi.mock(import('@/platform/workflow/core/services/workflowService'), () =>
+vi.mock(import('@/platform/workflow/management/services/workflowService'), () =>
   fromPartial({
     useWorkflowService: () => fromPartial({ openWorkflow: openWorkflowMock })
   })

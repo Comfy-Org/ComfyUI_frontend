@@ -9,7 +9,7 @@ import { createI18n } from 'vue-i18n'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useAppMode } from '@/composables/useAppMode'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
+import { extractWorkflowFromAsset } from '@/platform/assets/utils/workflowExtractionUtil'
 import { app } from '@/scripts/app'
 
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -45,7 +45,7 @@ vi.mock<unknown>(
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
-vi.mock(import('@/platform/workflow/utils/workflowExtractionUtil'), () => ({
+vi.mock(import('@/platform/assets/utils/workflowExtractionUtil'), () => ({
   extractWorkflowFromAsset: vi.fn()
 }))
 

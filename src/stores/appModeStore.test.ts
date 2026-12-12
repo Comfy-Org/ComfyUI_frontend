@@ -20,10 +20,8 @@ import {
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type {
-  InputWidgetConfig,
-  LoadedComfyWorkflow
-} from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { InputWidgetConfig } from '@comfyorg/graph-model/appMode'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { ComfyWorkflow as ComfyWorkflowClass } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'

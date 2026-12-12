@@ -1,73 +1,13 @@
 {
   "id": "workflow-management",
   "capability": "Workflow management",
-  "description": "Open workflow documents and sessions: the ComfyWorkflow model and workflow store (open tabs, active workflow, modified state, subgraph paths), workflowService open, save, save-as, close, and insert flows, workflow menu actions, workflow ids and clipboard conversion, pending load warnings, restoring dynamic group inputs from API prompts, extracting workflows from jobs and assets, and the workflows and apps sidebar tab registrations. Draft persistence, sharing, templates, deployment, the document format, and graph entity implementation are separate records.",
+  "description": "Open workflow documents and sessions: the ComfyWorkflow model over the UserFile user-data base class and workflow store (open tabs, active workflow, modified state, subgraph paths, bookmarks, tab activity), workflowService open, save, save-as, close, and insert flows, default workflow resolution, workflow menu actions and the workflow actions dropdown, workflow tabs and the workflows and apps sidebar tabs, the beforeunload prompt, saved-workflow and folder URL loaders, and pending load warnings. Undo history, draft persistence, sharing, templates, deployment, the document format, thumbnails, and graph entity implementation are separate records.",
   "modules": [
     {
-      "path": "src/components/common/WorkflowActionsDropdown.vue"
-    },
-    {
-      "path": "src/components/dialog/UnloadWindowConfirmDialog.vue"
-    },
-    {
-      "path": "src/components/sidebar/tabs/AppsSidebarTab.vue"
-    },
-    {
-      "path": "src/components/sidebar/tabs/BaseWorkflowsSidebarTab.vue"
-    },
-    {
-      "path": "src/components/sidebar/tabs/WorkflowsSidebarTab.vue"
-    },
-    {
-      "path": "src/components/sidebar/tabs/workflows/WorkflowTreeLeaf.vue"
-    },
-    {
-      "path": "src/components/topbar/**"
-    },
-    {
-      "path": "src/composables/useWorkflowActionsMenu.ts"
-    },
-    {
-      "path": "src/platform/workflow/core/canvasTrackerOwnership.ts"
-    },
-    {
-      "path": "src/platform/workflow/core/services/**"
-    },
-    {
-      "path": "src/platform/workflow/core/utils/pendingWarnings.ts"
-    },
-    {
-      "path": "src/platform/workflow/core/utils/restoreDynamicGroupInputs.ts"
-    },
-    {
-      "path": "src/platform/workflow/core/utils/workflowId.ts"
-    },
-    {
-      "path": "src/platform/workflow/management/composables/**"
-    },
-    {
-      "path": "src/platform/workflow/management/stores/**"
-    },
-    {
-      "path": "src/platform/workflow/utils/**"
-    },
-    {
-      "path": "src/scripts/changeTracker.ts"
+      "path": "src/platform/workflow/management/**"
     },
     {
       "path": "src/scripts/defaultGraph.ts"
-    },
-    {
-      "path": "src/stores/userFileStore.ts"
-    },
-    {
-      "path": "src/stores/workflowTabActivityStore.ts"
-    },
-    {
-      "path": "src/types/workflowMenuItem.ts"
-    },
-    {
-      "path": "src/utils/syncUtil.ts"
     }
   ],
   "publicEntryPoints": [],
@@ -75,69 +15,77 @@
     {
       "name": "Workflow store opens, renames, closes, and tracks modified workflows",
       "checks": [
-        "src/platform/workflow/management/stores/workflowStore.test.ts"
+        "src/platform/workflow/management/stores/workflowStore.test.ts",
+        "src/platform/workflow/management/stores/comfyWorkflow.test.ts"
       ]
     },
     {
       "name": "workflowService saves, loads, and inserts workflows with pending warnings",
       "checks": [
-        "src/platform/workflow/core/services/workflowService.test.ts",
-        "src/platform/workflow/core/services/workflowService.insertWorkflow.test.ts",
-        "src/platform/workflow/core/utils/pendingWarnings.test.ts"
+        "src/platform/workflow/management/services/workflowService.test.ts",
+        "src/platform/workflow/management/services/workflowService.insertWorkflow.test.ts",
+        "src/platform/workflow/management/utils/pendingWarnings.test.ts"
       ]
     },
     {
-      "name": "Workflow actions and ids act on the active workflow",
+      "name": "Workflow actions and the default workflow act on the active workflow",
       "checks": [
-        "src/platform/workflow/core/services/workflowActionsService.test.ts",
-        "src/platform/workflow/core/utils/workflowId.test.ts"
+        "src/platform/workflow/management/services/workflowActionsService.test.ts",
+        "src/platform/workflow/management/services/defaultWorkflowService.test.ts"
       ]
-    },
-    {
-      "name": "Workflows extracted from job outputs and asset metadata reopen as documents",
-      "checks": ["src/platform/workflow/utils/workflowExtractionUtil.test.ts"]
     },
     {
       "name": "Workflow tabs open, close, reorder, and show per-tab state and overflow actions",
       "checks": [
-        "src/components/topbar/WorkflowTabs.test.ts",
-        "src/components/topbar/WorkflowTab.test.ts",
-        "src/components/topbar/WorkflowOverflowMenu.test.ts"
+        "src/platform/workflow/management/components/tabs/WorkflowTabs.test.ts",
+        "src/platform/workflow/management/components/tabs/WorkflowTab.test.ts",
+        "src/platform/workflow/management/components/tabs/WorkflowTabStatus.test.ts",
+        "src/platform/workflow/management/components/tabs/WorkflowOverflowMenu.test.ts"
       ]
     },
     {
       "name": "Workflows and apps sidebar tabs and the workflow actions dropdown expose workflow menu actions",
       "checks": [
-        "src/components/sidebar/tabs/BaseWorkflowsSidebarTab.test.ts",
-        "src/components/sidebar/tabs/AppsSidebarTab.test.ts",
-        "src/components/common/WorkflowActionsDropdown.test.ts"
+        "src/platform/workflow/management/components/sidebar/BaseWorkflowsSidebarTab.test.ts",
+        "src/platform/workflow/management/components/sidebar/AppsSidebarTab.test.ts",
+        "src/platform/workflow/management/components/WorkflowActionsDropdown.test.ts",
+        "src/platform/workflow/management/composables/useWorkflowActionsMenu.test.ts"
       ]
     },
     {
-      "name": "User data files sync, load, save, rename, and delete through the userdata API",
-      "checks": ["src/stores/userFileStore.test.ts"]
+      "name": "Saved-workflow and folder links open the sidebar file",
+      "checks": [
+        "src/platform/workflow/management/composables/useWorkflowLinkUrlLoader.test.ts",
+        "src/platform/workflow/management/composables/useFolderWorkflowsUrlLoader.test.ts"
+      ]
+    },
+    {
+      "name": "User data files load, save, rename, and delete through the userdata API and sync against the remote listing",
+      "checks": [
+        "src/platform/workflow/management/stores/userFile.test.ts",
+        "src/platform/workflow/management/utils/syncUtil.test.ts"
+      ]
     },
     {
       "name": "Workflow tab activity tracks the editing tab and modified paths and prunes closed tabs",
-      "checks": ["src/stores/workflowTabActivityStore.test.ts"]
-    },
-    {
-      "name": "Workflow actions menu reflects workflow and settings state; entity sync reconciles user files",
       "checks": [
-        "src/composables/useWorkflowActionsMenu.test.ts",
-        "src/platform/workflow/management/stores/workflowStore.test.ts"
+        "src/platform/workflow/management/stores/workflowTabActivityStore.test.ts"
       ]
     },
     {
-      "name": "Change tracker records workflow state and drives undo and redo",
-      "checks": ["src/scripts/changeTracker.test.ts"]
+      "name": "Leaving the page prompts only for unrecoverable modified workflows",
+      "checks": [
+        "src/platform/workflow/management/components/UnloadWindowConfirmDialog.test.ts"
+      ]
     }
   ],
   "adrs": [],
   "compatibilityPromises": [
     "Unclassified callers may import these internals during inventory; imports from classified domains remain subject to cross-domain rules.",
-    "useWorkflowStore and useWorkflowService keep their names and exports because extensions, the app, persistence, sharing, templates, queue, and execution code import them.",
-    "The workflowStore and draft-store cycle with workflow persistence, workflowService reaching into the app, litegraph, dialog, toast, missing-resource, execution-error, and node-output stores, restoreDynamicGroupInputs mutating LGraphNode widgets, and workflowExtractionUtil reading asset schemas and jobOutputCache remain untracked coupling debt; classification does not grant dependency exceptions."
+    "useWorkflowStore and useWorkflowService keep their names and exports because extensions, the app, persistence, sharing, templates, queue, and execution code import them; app.extensionManager.workflow keeps every WorkflowStore member.",
+    "src/scripts/defaultGraph.ts stays in src/scripts so window.comfyAPI.defaultGraph and the legacy scripts/defaultGraph.js shim keep their exports.",
+    "Workflow command ids and Comfy.Workflow.* setting ids stay unchanged because keybindings and extensions name them.",
+    "Two-way domain dependencies with workflow-persistence, extension-runtime, subgraphs, execution, and workflow-thumbnails, and workflowService reaching into the app, litegraph, dialog, toast, missing-resource, execution-error, and node-output stores, remain untracked coupling debt; classification does not grant dependency exceptions."
   ],
   "deepImports": "inventory"
 }

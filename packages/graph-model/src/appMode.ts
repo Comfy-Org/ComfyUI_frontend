@@ -1,3 +1,7 @@
+import type { NodeLocatorId } from './nodeIdentification'
+import type { SerializedNodeId } from './nodeId'
+import type { WidgetId } from './widgetId'
+
 export type AppMode =
   | 'graph'
   | 'app'
@@ -20,4 +24,18 @@ export function getWorkflowMode(
 
 export function isAppModeValue(mode: AppMode): boolean {
   return mode === 'app' || mode === 'builder:arrange'
+}
+
+export interface InputWidgetConfig {
+  height?: number
+  description?: string
+}
+
+type LinearInputId = WidgetId | NodeLocatorId | SerializedNodeId
+type LinearOutputNodeId = SerializedNodeId
+export type LinearInput = [LinearInputId, string, InputWidgetConfig?]
+
+export interface LinearData {
+  inputs: LinearInput[]
+  outputs: LinearOutputNodeId[]
 }

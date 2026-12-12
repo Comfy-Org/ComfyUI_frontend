@@ -41,7 +41,7 @@ import {
   areWorkflowIdsEquivalent,
   ensureWorkflowId,
   getLegacyWorkflowId
-} from '@/platform/workflow/core/utils/workflowId'
+} from '@comfyorg/graph-model/workflowId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
@@ -50,7 +50,7 @@ import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumb
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
+import { getDefaultWorkflow } from '@/platform/workflow/management/services/defaultWorkflowService'
 import { useDialogService } from '@/services/dialogService'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -68,7 +68,7 @@ import {
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { generateUUID, getPathDetails } from '@/utils/formatUtil'
-import { syncEntities } from '@/utils/syncUtil'
+import { syncEntities } from '@/platform/workflow/management/utils/syncUtil'
 import { isAbortError, isSubgraph } from '@/utils/typeGuardUtil'
 import {
   ComfyWorkflow,
