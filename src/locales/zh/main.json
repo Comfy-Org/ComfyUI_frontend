@@ -4640,7 +4640,6 @@
       "loginRequired": "请登录以继续。",
       "missingRequest": "缺少此授权请求。请从客户端应用重新开始。",
       "noWorkspaces": "此请求没有可用的工作区。",
-      "notYou": "不是你？",
       "permissionsHeader": "权限",
       "redirectNotice": "您将被重定向到",
       "resourceFallback": "此应用",
@@ -6170,7 +6169,7 @@
     "maxDuration": {
       "creator": "30 分钟",
       "founder": "30 分钟",
-      "free": "30 分钟",
+      "free": "10 分钟",
       "pro": "1 小时",
       "standard": "30 分钟"
     },

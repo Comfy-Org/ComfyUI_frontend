@@ -4640,7 +4640,6 @@
       "loginRequired": "Devam etmek için oturum açın.",
       "missingRequest": "Bu yetkilendirme isteği eksik. Lütfen istemci uygulamasından tekrar başlatın.",
       "noWorkspaces": "Bu istek için uygun çalışma alanı yok.",
-      "notYou": "Siz değil misiniz?",
       "permissionsHeader": "İzinler",
       "redirectNotice": "Yönlendirileceksiniz:",
       "resourceFallback": "bu uygulama",
@@ -6170,7 +6169,7 @@
     "maxDuration": {
       "creator": "30 dk",
       "founder": "30 dk",
-      "free": "30 dk",
+      "free": "10 dk",
       "pro": "1 sa",
       "standard": "30 dk"
     },

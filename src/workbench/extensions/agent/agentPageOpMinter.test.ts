@@ -122,6 +122,44 @@ describe('retainDocOpMinterForPage', () => {
     expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
+  it('mints an interior widget write from the bound tab with its path while another tab is on the canvas', async () => {
+    const boundGraph = new LGraph()
+    rootGraphId = toRootGraphId(boundGraph.id)
+    const subgraph = createTestSubgraph({ rootGraph: boundGraph })
+    boundGraph.subgraphs.set(subgraph.id, subgraph)
+    const host = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      subgraph.add(interior)
+      boundGraph.add(host)
+    })
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({ boundGraph: () => boundGraph })
+    )
+
+    emitGraphIntent({
+      type: 'set_widget',
+      graphId: boundGraph.id,
+      nodeId: interior.id,
+      name: 'steps',
+      value: 21,
+      previous: 20
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([
+      {
+        op: 'set_widget',
+        node_id: interior.id,
+        widget: 'steps',
+        value: 21,
+        path: [String(host.id), String(interior.id)],
+        inner_widget: 'steps'
+      }
+    ])
+  })
+
   function tab(path: string, root: LGraph): ComfyWorkflow {
     return fromPartial<ComfyWorkflow>({ path, graph: root })
   }

@@ -2,12 +2,13 @@ import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
+  AgentCanvasEmptiedBy,
   AgentMessageSentMetadata,
   AgentRunApprovalDecision,
   AgentStopMethod
 } from '@comfyorg/telemetry/types'
 import { useEventListener } from '@vueuse/core'
-import { onScopeDispose } from 'vue'
+import { onScopeDispose, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
@@ -139,8 +140,8 @@ export function useAgentTurnDispatch({
     string,
     { workflowId: string | undefined; version: number }
   >()
-  const emptiedByEditTabIds = new Set<string>()
-  const localRemovalTabIds = new Set<string>()
+  const emptiedByTabIds = new Map<string, AgentCanvasEmptiedBy>()
+  const lastRemovalByTabIds = new Map<string, AgentCanvasEmptiedBy>()
 
   useEventListener(
     api,
@@ -148,18 +149,33 @@ export function useAgentTurnDispatch({
     (event: CustomEvent<ComfyWorkflowJSON>) => {
       const tabId = workflowStore.activeWorkflow?.instanceId
       if (tabId === undefined) return
-      if ((rootNodeCount(event.detail) ?? 0) > 0)
-        emptiedByEditTabIds.delete(tabId)
-      else if (localRemovalTabIds.has(tabId)) emptiedByEditTabIds.add(tabId)
+      const removal = lastRemovalByTabIds.get(tabId)
+      lastRemovalByTabIds.delete(tabId)
+      if ((rootNodeCount(event.detail) ?? 0) > 0) emptiedByTabIds.delete(tabId)
+      else if (removal !== undefined) emptiedByTabIds.set(tabId, removal)
     }
   )
   onScopeDispose(
     onGraphIntent((event) => {
-      if (event.type !== 'remove_node' && event.type !== 'clear') return
-      const tabId = workflowStore.activeWorkflow?.instanceId
-      if (tabId === undefined) return
-      if (event.source === 'local') localRemovalTabIds.add(tabId)
-      else localRemovalTabIds.delete(tabId)
+      const active = workflowStore.activeWorkflow
+      const root = useApp().rootGraphOrUndefined
+      if (!active || !root) return
+      let onScreenRoot = false
+      if (event.type === 'clear')
+        onScreenRoot = event.nodeIds.length > 0 && event.graphId === root.id
+      else if (event.type === 'remove_node')
+        onScreenRoot = toRaw(event.graph) === toRaw(root)
+      if (!onScreenRoot) return
+      lastRemovalByTabIds.set(
+        active.instanceId,
+        event.source === 'local'
+          ? 'local'
+          : event.source === 'agent-remote'
+            ? 'agent'
+            : active.changeTracker._restoringState
+              ? 'undo_redo'
+              : 'load'
+      )
     })
   )
 
@@ -183,15 +199,19 @@ export function useAgentTurnDispatch({
     pendingTelemetry.delete(clientMessageId)
     const target =
       workflowId === null ? null : resolver.boundOrOpenWorkflowFor(workflowId)
-    const cleared = !!target && emptiedByEditTabIds.has(target.instanceId)
-    emptiedByEditTabIds.clear()
+    const emptiedBy = target
+      ? emptiedByTabIds.get(target.instanceId)
+      : undefined
+    emptiedByTabIds.clear()
+    lastRemovalByTabIds.clear()
     const dispatchedMetadata = {
       ...metadata,
       workflow_id: workflowId,
       canvas_stale_cause: canvasStaleCause(workflowId),
       canvas_node_count: draft ? rootNodeCount(draft.content) : null,
       canvas_live_node_count: liveCanvasNodeCount(target),
-      canvas_cleared_since_last_send: cleared
+      canvas_cleared_since_last_send: emptiedBy === 'local',
+      ...(emptiedBy !== undefined && { canvas_emptied_by: emptiedBy })
     }
     if (!trackHostProactiveGreetingMessage(dispatchedMetadata))
       useTelemetry()?.trackAgentMessageSent(dispatchedMetadata)

@@ -168,6 +168,12 @@ export function useAgentDocumentSync({
     getGraph: () =>
       useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
     boundRootGraphId,
+    boundGraph: () => {
+      const bound = boundWorkflowId.value
+      return bound === null
+        ? null
+        : (boundOrOpenWorkflowFor(bound)?.graph ?? null)
+    },
     tabPathForWorkflow: (workflowId) => bindingStore.tabPathFor(workflowId),
     showWaitingEdits: (tabPaths) => tabActivity.setWaitingEditPaths(tabPaths)
   })
