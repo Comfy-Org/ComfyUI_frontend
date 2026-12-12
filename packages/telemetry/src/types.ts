@@ -2619,8 +2619,6 @@ export interface TelemetryProvider {
   // Network error events
   trackFetchTimeout?(metadata: FetchTimeoutMetadata): void
   trackFetchStatusRetry?(metadata: FetchStatusRetryMetadata): void
-
-  // Execution routing
   trackUnroutableJobFrame?(metadata: UnroutableJobFrameMetadata): void
 }
 
@@ -2851,8 +2849,6 @@ export const TelemetryEvents = {
   // Network
   FETCH_TIMEOUT: 'app:fetch_timeout',
   FETCH_STATUS_RETRY: 'app:fetch_status_retry',
-
-  // Execution routing
   JOB_FRAME_UNROUTED: 'app:job_frame_unrouted',
 
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',

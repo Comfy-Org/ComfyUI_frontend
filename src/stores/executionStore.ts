@@ -673,7 +673,6 @@ export const useExecutionStore = defineStore('execution', () => {
     return rememberStampAndResolveActiveOwnership(jobId, workflowId) ?? false
   }
 
-  /** `undefined` when nothing known about the job can place it in a tab. */
   function rememberStampAndResolveActiveOwnership(
     jobId: JobId | undefined,
     workflowId?: string
@@ -705,7 +704,6 @@ export const useExecutionStore = defineStore('execution', () => {
     return ownershipOf(jobId, workflow, workflowId) ?? false
   }
 
-  /** Counts, once per job, frames no tab mapping or workflow_id stamp can place. */
   function reportUnroutableFrame(jobId: JobId): void {
     if (jobIdToStampedWorkflowId.has(jobId)) return
     if (unroutableJobIdsReported.has(jobId)) return
