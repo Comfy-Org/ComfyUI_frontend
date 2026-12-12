@@ -74,7 +74,7 @@
         v-bind="
           activeDescendantId && {
             'aria-activedescendant': activeDescendantId,
-            'aria-owns': activeDescendantId
+            'aria-owns': activeDescendantOwnerId ?? activeDescendantId
           }
         "
         :auto-focus="autofocus"
@@ -172,6 +172,7 @@ const {
   anchorClass,
   inputClass,
   activeDescendantId,
+  activeDescendantOwnerId,
   contentStyle
 } = defineProps<{
   placeholder?: string
@@ -193,6 +194,8 @@ const {
   inputClass?: HTMLAttributes['class']
   /** Id of an outside element (such as a chip) to own and report as the input's active descendant instead of the highlighted option. */
   activeDescendantId?: string
+  /** Id of the element the input owns when it differs from the active descendant, such as a list that contains the active item. */
+  activeDescendantOwnerId?: string
   contentStyle?: StyleValue
 }>()
 

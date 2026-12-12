@@ -19,6 +19,7 @@
           cn('text-sm', pendingMembers.length > 0 && 'min-w-16 pl-0')
         "
         :active-descendant-id="highlightedId && chipDomId(highlightedId)"
+        :active-descendant-owner-id="highlightedId && chipListId"
         size="lg"
         :placeholder="
           pendingMembers.length > 0
@@ -38,25 +39,37 @@
         @select="query = ''"
       >
         <template #leading>
-          <Tag
-            v-for="member in pendingMembers"
-            :id="chipDomId(member.id)"
-            :key="member.id"
-            :data-pending-id="member.id"
-            data-testid="project-member-chip"
-            :label="member.name"
-            :aria-current="member.id === highlightedId"
-            :class="
-              member.id === highlightedId &&
-              'outline-1 outline-offset-1 outline-ring'
-            "
-            removable
-            :remove-label="$t('projects.members.remove', { name: member.name })"
-            :remove-tooltip="
-              $t('projects.members.remove', { name: member.name })
-            "
-            @remove="removePending(member.id, $event)"
-          />
+          <span
+            v-if="pendingMembers.length > 0"
+            :id="chipListId"
+            role="list"
+            data-testid="project-member-chip-list"
+            class="contents"
+          >
+            <Tag
+              v-for="member in pendingMembers"
+              :id="chipDomId(member.id)"
+              :key="member.id"
+              role="listitem"
+              :aria-label="member.name"
+              :data-pending-id="member.id"
+              data-testid="project-member-chip"
+              :label="member.name"
+              :aria-current="member.id === highlightedId"
+              :class="
+                member.id === highlightedId &&
+                'outline-1 outline-offset-1 outline-ring'
+              "
+              removable
+              :remove-label="
+                $t('projects.members.remove', { name: member.name })
+              "
+              :remove-tooltip="
+                $t('projects.members.remove', { name: member.name })
+              "
+              @remove="removePending(member.id, $event)"
+            />
+          </span>
         </template>
         <template #suggestion="{ suggestion }">
           <MemberIdentity :name="suggestion.name" :email="suggestion.email" />
@@ -172,6 +185,7 @@ const root = useTemplateRef<HTMLElement>('root')
 const pendingIds = ref<string[]>([])
 const highlightedId = ref<string>()
 const chipIdPrefix = useId()
+const chipListId = `${chipIdPrefix}-chips`
 
 function chipDomId(memberId: string) {
   return `${chipIdPrefix}-chip-${memberId}`

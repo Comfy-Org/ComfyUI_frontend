@@ -137,6 +137,7 @@ async function pickBenAndCara(user: ReturnType<typeof userEvent.setup>) {
 function addedMemberEmails() {
   return screen
     .getAllByRole('listitem')
+    .filter((item) => item.dataset.testid !== 'project-member-chip')
     .slice(1)
     .map((row) => within(row).getAllByText(/@/)[0].textContent.trim())
 }
@@ -411,23 +412,33 @@ describe('ProjectFormDialogContent create', () => {
     expect(memberSearch()).toHaveFocus()
   })
 
-  it('makes the search field own and point at the highlighted chip for assistive technology', async () => {
+  it('makes the search field own the chip list and point at the named highlighted chip', async () => {
     const { user } = renderForm()
     await pickBenAndCara(user)
 
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
 
     expect(highlightedChipName()).toBe('Ben Ortiz')
-    const chipId = highlightedChip()?.id
-    expect(chipId).toBeTruthy()
-    expect(memberSearch()).toHaveAttribute('aria-owns', chipId)
-    expect(memberSearch()).toHaveAttribute('aria-activedescendant', chipId)
+    const ben = screen.getByRole('listitem', { name: 'Ben Ortiz' })
+    expect(ben).toBe(highlightedChip())
+    expect(
+      screen.getByRole('listitem', { name: 'Cara Singh' })
+    ).toBeInTheDocument()
+    expect(memberSearch()).toHaveAttribute(
+      'aria-owns',
+      screen.getByTestId('project-member-chip-list').id
+    )
+    expect(memberSearch()).toHaveAttribute('aria-activedescendant', ben.id)
+    expect(ben.id).toBeTruthy()
 
     await user.keyboard('{ArrowRight}{ArrowRight}')
 
     expect(highlightedChip()).toBeUndefined()
     expect(memberSearch()).not.toHaveAttribute('aria-owns')
-    expect(memberSearch()).not.toHaveAttribute('aria-activedescendant', chipId)
+    expect(memberSearch()).not.toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('listitem', { name: 'Ben Ortiz' }).id
+    )
   })
 
   it('removes the last chip when Backspace is pressed twice in an empty field', async () => {
