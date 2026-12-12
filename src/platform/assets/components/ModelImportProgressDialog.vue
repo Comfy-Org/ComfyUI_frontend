@@ -2,7 +2,7 @@
 import { unrefElement, useEventListener, whenever } from '@vueuse/core'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, effectScope, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
@@ -29,6 +29,7 @@ const isExpanded = ref(false)
 const activeFilter = ref<'all' | 'completed' | 'failed'>('all')
 const expandButtonRef = useTemplateRef('expandButtonRef')
 const jobList = useTemplateRef('jobList')
+const cancelFocusScope = effectScope()
 const isFilterOpen = ref(false)
 const filterAnchor = useTemplateRef<InstanceType<typeof Button>>('filterAnchor')
 
@@ -143,13 +144,15 @@ async function cancelDownload(taskId: TaskId) {
   const focusedControl = document.activeElement
   const focusWasInJobList = jobList.value?.contains(focusedControl)
   let focusMoved = false
-  const stopTrackingFocus = useEventListener(
-    document,
-    'focusin',
-    (event) => {
-      focusMoved = event.target !== focusedControl
-    },
-    true
+  const stopTrackingFocus = cancelFocusScope.run(() =>
+    useEventListener(
+      document,
+      'focusin',
+      (event) => {
+        focusMoved = event.target !== focusedControl
+      },
+      true
+    )
   )
   const result = await assetDownloadStore
     .cancelDownload(taskId)
