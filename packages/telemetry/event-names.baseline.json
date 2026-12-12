@@ -1,5 +1,5 @@
 {
-  "$comment": "Frozen telemetry event names. See docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md. Add new \"Source.KEY\": \"name\" pairs to events; removing or renaming a name, adding an exception or changing rules needs the posthog-event-change label.",
+  "$comment": "Frozen telemetry event names. See docs/adr/TELEMETRY-EVENTS-posthog-event-naming.md. Add new \"Source.KEY\": \"name\" pairs to events; removing or renaming a name, adding an exception or changing rules needs the posthog-event-change label.",
   "rules": {
     "requirePastTense": true,
     "domains": null

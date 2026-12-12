@@ -3,7 +3,7 @@ import type { Rule } from 'eslint'
 type Shape = { readonly [key: string]: unknown }
 
 const POSTHOG = /posthog/i
-const ADR = 'docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md'
+const ADR = 'docs/adr/TELEMETRY-EVENTS-posthog-event-naming.md'
 const WRAPPERS = new Set([
   'ChainExpression',
   'TSAsExpression',
