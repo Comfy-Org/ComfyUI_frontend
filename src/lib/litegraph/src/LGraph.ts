@@ -459,12 +459,6 @@ function walkSegment(
   return { segment, complete: true }
 }
 
-/**
- * `idAllocation.ts` stays pure and context-free, so the mode is decided here:
- * `'crdt-disjoint'` for any mint under a root graph that shares its id space
- * with the agent's collaborative doc, interiors included, since subgraph
- * interiors reach that doc too.
- */
 function nodeIdMintModeFor(graph: {
   rootGraph: { id: string }
 }): NodeIdMintMode {
