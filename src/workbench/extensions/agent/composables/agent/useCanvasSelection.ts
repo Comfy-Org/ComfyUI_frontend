@@ -6,11 +6,16 @@ import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 export interface SelectedNode {
   id: string
   locatorId?: NodeLocatorId
+  address?: string
+  hostPath?: readonly string[]
   title: string
 }
 
 export function selectedNodeKey(node: SelectedNode): string {
-  return node.locatorId ?? node.id
+  if (node.hostPath) return JSON.stringify([node.hostPath, node.id])
+  if (node.address !== undefined && node.address !== node.id)
+    return JSON.stringify([node.locatorId ?? node.id, node.address])
+  return JSON.stringify([node.locatorId ?? node.id])
 }
 
 export interface UseCanvasSelectionOptions {

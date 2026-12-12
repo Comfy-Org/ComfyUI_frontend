@@ -303,7 +303,10 @@ describe('useDeploymentPickStore', () => {
     await boot
 
     expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledOnce()
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
   })
 
   it('boots on Comfy Cloud, quietly, when ingest has no deployment routes (404)', async () => {
@@ -366,7 +369,10 @@ describe('useDeploymentPickStore', () => {
 
     await store.load()
 
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(store.state.phase).toBe('ready')
     expect(store.isVisible).toBe(true)
     expect(store.deployments).toHaveLength(2)
@@ -1027,10 +1033,10 @@ describe('useDeploymentPickStore', () => {
     expect(store.pickedDeploymentId).toBeNull()
 
     await store.load()
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
-      'ws-2',
-      []
-    )
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith('ws-2', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(store.state.phase).toBe('hidden')
   })
 
@@ -1042,10 +1048,10 @@ describe('useDeploymentPickStore', () => {
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
     await store.loadOnce()
 
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
-      'ws-2',
-      []
-    )
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith('ws-2', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(store.pickedDeploymentId).toBe('dep-2')
   })
 
@@ -1159,6 +1165,162 @@ describe('useDeploymentPickStore', () => {
         },
         expect.any(AbortSignal)
       )
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it.for([
+      { retainsOwnership: true, outcome: 'timedOut' },
+      { retainsOwnership: false, outcome: 'superseded' }
+    ])(
+      'releases an acknowledged deployment pick when URL cleanup stalls ($outcome)',
+      async ({ retainsOwnership, outcome }) => {
+        vi.useFakeTimers({ shouldAdvanceTime: false })
+        const cleanup = deferred<void>()
+        mockWorkspaceApi.listDeployments
+          .mockResolvedValueOnce(listing)
+          .mockResolvedValueOnce({ ...listing, picked_deployment_id: 'dep-1' })
+        mockWorkspaceApi.pickDeployment.mockResolvedValue(undefined)
+        const store = useDeploymentPickStore()
+        let isCurrent = true
+        const beforeReload = vi.fn(() => cleanup.promise)
+        const settled = vi.fn()
+
+        const linked = store.pickFromLink('dep-1', {
+          isCurrent: () => isCurrent,
+          beforeReload
+        })
+        void linked.then(settled)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(beforeReload).toHaveBeenCalledOnce()
+        isCurrent = retainsOwnership
+
+        await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+
+        expect(store.isSwitching).toBe(false)
+        expect(settled).toHaveBeenCalledExactlyOnceWith({ kind: outcome })
+        expect(store.pickedDeploymentId).toBe('dep-1')
+        expect(store.changeSinceBoot).toBe('deployment')
+
+        cleanup.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(reload).not.toHaveBeenCalled()
+      }
+    )
+
+    it('refreshes the saved pick without reloading a newer workflow link', async () => {
+      const selection = deferred<void>()
+      const requested = deferred<void>()
+      const refreshStarted = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockImplementationOnce(() => {
+          refreshStarted.resolve()
+          return refreshed.promise
+        })
+      mockWorkspaceApi.pickDeployment.mockImplementationOnce(() => {
+        requested.resolve()
+        return selection.promise
+      })
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+      const beforeReload = vi.fn(async () => {})
+      const linked = store.pickFromLink('dep-1', {
+        isCurrent: () => isCurrent,
+        beforeReload
+      })
+      await requested.promise
+      isCurrent = false
+      selection.resolve()
+
+      await refreshStarted.promise
+      expect(store.isSwitching).toBe(true)
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await expect(linked).resolves.toEqual({ kind: 'superseded' })
+      expect(store.pickedDeploymentId).toBe('dep-1')
+      expect(store.changeSinceBoot).toBe('deployment')
+      expect(store.isSwitching).toBe(false)
+      expect(beforeReload).not.toHaveBeenCalled()
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('releases a superseded deployment switch when reconciliation stalls', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const selected = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockReturnValueOnce(refreshed.promise)
+      mockWorkspaceApi.pickDeployment.mockReturnValueOnce(selected.promise)
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+      const settled = vi.fn()
+
+      const linked = store.pickFromLink('dep-1', { isCurrent: () => isCurrent })
+      void linked.then(settled)
+      await vi.advanceTimersByTimeAsync(0)
+      isCurrent = false
+      selected.resolve()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS - 1)
+      expect(store.isSwitching).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(store.isSwitching).toBe(false)
+      expect(settled).toHaveBeenCalledExactlyOnceWith({ kind: 'superseded' })
+
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(store.pickedDeploymentId).toBe('dep-1')
+      expect(store.changeSinceBoot).toBe('deployment')
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('keeps the newer boot hint when a superseded pick refresh answers during reload', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const selected = deferred<void>()
+      const refreshed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments
+        .mockResolvedValueOnce(listing)
+        .mockReturnValueOnce(refreshed.promise)
+      mockWorkspaceApi.pickDeployment.mockReturnValueOnce(selected.promise)
+      mockWorkspaceApi.clearDeployment.mockResolvedValue(undefined)
+      const store = useDeploymentPickStore()
+      let isCurrent = true
+
+      const linked = store.pickFromLink('dep-1', { isCurrent: () => isCurrent })
+      await vi.advanceTimersByTimeAsync(0)
+      isCurrent = false
+      selected.resolve()
+      await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+      await expect(linked).resolves.toEqual({ kind: 'superseded' })
+
+      await store.pick(null)
+      expect(reload).toHaveBeenCalledOnce()
+      expect(readDeploymentHint('ws-1')).toBe('cloud')
+
+      refreshed.resolve({ ...listing, picked_deployment_id: 'dep-1' })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(readDeploymentHint('ws-1')).toBe('cloud')
+    })
+
+    it('reloads when a late listing finds the linked deployment already picked', async () => {
+      const listed = deferred<WorkspaceDeploymentList>()
+      mockWorkspaceApi.listDeployments.mockReturnValue(listed.promise)
+      const store = useDeploymentPickStore()
+      const listingLoad = store.loadOnce()
+      store.bootOnComfyCloud()
+
+      const linked = store.pickFromLink('dep-2')
+      listed.resolve(listing)
+      await listingLoad
+
+      await expect(linked).resolves.toEqual({ kind: 'picked' })
+      expect(store.bootDeployment).toBeNull()
+      expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
       expect(reload).toHaveBeenCalledOnce()
     })
 
@@ -1736,8 +1898,11 @@ describe('useDeploymentPickStore', () => {
         await store.load()
 
         expect(mockWorkspaceApi.listDeployments.mock.calls).toEqual([
-          ['ws-1', ['dep-1']],
-          ['ws-1', named]
+          [
+            'ws-1',
+            { startedDeploymentIds: ['dep-1'], refusedDeploymentIds: [] }
+          ],
+          ['ws-1', { startedDeploymentIds: named, refusedDeploymentIds: [] }]
         ])
       }
     )
@@ -1759,7 +1924,7 @@ describe('useDeploymentPickStore', () => {
 
       expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
         'ws-1',
-        ['dep-1']
+        { startedDeploymentIds: ['dep-1'], refusedDeploymentIds: [] }
       )
     })
   })

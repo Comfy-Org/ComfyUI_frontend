@@ -7,6 +7,10 @@ import type {
   InsertResult as ClipboardPasteResult
 } from '@/core/graph/clipboard/graphTransfer'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
+import {
+  isHiddenAutogrowGroupInput,
+  setSubgraphInputDragType
+} from '@/lib/litegraph/src/node/autogrowGroupInput'
 import type {
   ContextMenu,
   LGraph,
@@ -14,10 +18,17 @@ import type {
   Subgraph
 } from '@comfyorg/graph-model/entityRegistry'
 import { default as DOMPurify } from 'dompurify'
-import { partition } from 'es-toolkit'
 import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
+import { getNodeMenuSource } from './canvas/nodeMenuSource'
+import { addNodeMenuEntries, createAddNodeMenuItem } from './canvas/addNodeMenu'
+import {
+  graphMenuHooks,
+  showAppMenu,
+  withNodeMenuHookItems
+} from './canvas/graphMenuHooks'
+import { colorMenuEntries } from './canvas/colorMenuEntries'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
@@ -27,18 +38,10 @@ import {
   runCanvasFramePhase
 } from '@/lib/litegraph/src/canvas/canvasFrame'
 import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
-import {
-  findAutogrowGroupDropRow,
-  setHoveredAutogrowGroup,
-  setIoInputDragType
-} from '@/renderer/core/canvas/links/autogrowGroupDropState'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import {
-  getSlotLayoutAtPoint,
-  getSlotPosition
-} from '@/renderer/core/canvas/litegraph/slotCalculations'
+import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
@@ -53,6 +56,7 @@ import {
   ownsSelectable,
   releaseCanvasSelection,
   replaceCanvasSelection,
+  menuActionNodes,
   selectedCanvasNodes,
   resolveSelectable
 } from '@/renderer/core/canvas/litegraph/selectionAdapter'
@@ -66,6 +70,7 @@ import {
   applyLogicalCanvasStyle,
   applyViewport,
   measureViewport,
+  measureViewportFromElement,
   readBrowserDpr
 } from '@/renderer/core/canvas/canvasViewport'
 import { useLinkStore } from '@/stores/linkStore'
@@ -104,11 +109,14 @@ import type { AnimationOptions } from './DragAndScale'
 import { LGraphGroup } from './LGraphGroup'
 
 import { LGraphNode } from './LGraphNode'
-import { markNodeMenuCallback } from './types/nodeMenu'
-import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from './LLink'
-import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
+import {
+  inputHasLink,
+  nodeLinkIds,
+  outputLinks,
+  slotLinkIds
+} from './node/slotLinks'
 import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
@@ -132,6 +140,7 @@ import { layoutGraphLinkBadges } from './canvas/linkBadgeRenderer'
 import {
   getLinkMenuOptions,
   getLinkStackMenuOptions,
+  getSlotLinksToHide,
   getVisibleRerouteLink,
   hideLink,
   hideLinks,
@@ -170,8 +179,6 @@ import type {
   ColorOption,
   DefaultConnectionColors,
   Dictionary,
-  IColorable,
-  INodeSlot,
   ISlotType,
   LinkSegment,
   NullableProperties,
@@ -187,11 +194,9 @@ import type {
 import type {
   ConnectingLink,
   INodeInputSlot,
-  INodeOutputSlot,
-  INodeSlotContextItem
+  INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
 import type {
-  ContextMenuDivElement,
   IContextMenuOptions,
   IContextMenuValue
 } from './types/contextMenu'
@@ -240,7 +245,7 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { NeverNever, PickNevers } from './types/utility'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
-import { alignNodes, distributeNodes, getBoundaryNodes } from './utils/arrange'
+import { alignNodes, getBoundaryNodes } from './utils/arrange'
 import { findFirstNode, getDraggedItems } from './utils/collections'
 import {
   beginIncrementalDragSnap,
@@ -394,12 +399,48 @@ const cursors = {
 
 const linkBadgePresses = new WeakSet<CanvasPointerEvent>()
 
+const reportedKeyboardFailures = new WeakMap<LGraphNode, Set<string>>()
+
+function reportKeyboardCallbackFailure(
+  cause: unknown,
+  node: LGraphNode,
+  event: KeyboardEvent
+) {
+  const reportedEvents = reportedKeyboardFailures.get(node) ?? new Set<string>()
+  if (reportedEvents.has(event.type)) {
+    console.error(cause)
+    return
+  }
+  reportedEvents.add(event.type)
+  reportedKeyboardFailures.set(node, reportedEvents)
+  reportError(cause, {
+    errorType: 'error_handling_node_keyboard_event',
+    surface: 'graph',
+    context: { nodeId: node.id, eventType: event.type }
+  })
+}
+
 // Optimised buffers used during rendering
 const temp = new Rectangle()
 const temp_vec2: Point = [0, 0]
 const tmp_area = new Rectangle()
 const margin_area = new Rectangle()
 const link_bounding = new Rectangle()
+
+function addFloatingRerouteAtSlot(
+  canvas: LGraphCanvas,
+  node: LGraphNode,
+  slot: INodeInputSlot | INodeOutputSlot,
+  pos: Point
+): void {
+  canvas.emitBeforeChange()
+  try {
+    node.connectFloatingReroute(pos, slot)
+    canvas.setDirty(false, true)
+  } finally {
+    canvas.emitAfterChange()
+  }
+}
 
 function searchBoxOutputSlotIndex(
   node: LGraphNode | SubgraphInputNode,
@@ -508,13 +549,6 @@ function connectSearchBoxNodeTo(
   )
 }
 
-function compareByContent(a: { content?: string }, b: { content?: string }) {
-  return (a.content ?? '').localeCompare(b.content ?? '', undefined, {
-    numeric: true,
-    sensitivity: 'base'
-  })
-}
-
 interface DeselectAllOptions {
   keepSelected?: Positionable
   notify?: boolean
@@ -538,6 +572,13 @@ function marqueeSelectsLinks(
 interface HiddenLinkStack {
   stackKey: string
   links: LLink[]
+}
+
+function showMenu<TValue>(
+  values: (IContextMenuValue<TValue> | string | null)[],
+  options: IContextMenuOptions<TValue>
+): void {
+  if (!showAppMenu(values, options)) new LiteGraph.ContextMenu(values, options)
 }
 
 function promptRenameLinkStack(
@@ -565,6 +606,33 @@ interface SnappingLink {
 }
 
 const MAX_FAILED_FRAMES = 60
+
+const alignDirections = new Map<string, Direction>([
+  ['Top', 'top'],
+  ['Bottom', 'bottom'],
+  ['Left', 'left'],
+  ['Right', 'right']
+])
+
+function alignSelectedNodes(value: unknown): void {
+  const direction =
+    typeof value === 'string' ? alignDirections.get(value) : undefined
+  if (!direction) return
+  const canvas = LGraphCanvas.active_canvas
+  canvas.applyNodePositions(alignNodes(selectedCanvasNodes(canvas), direction))
+  canvas.setDirty(true, true)
+}
+
+function openAlignMenu(
+  event: MouseEvent,
+  parentMenu: ContextMenu<string>
+): void {
+  new LiteGraph.ContextMenu([...alignDirections.keys()], {
+    event,
+    parentMenu,
+    callback: alignSelectedNodes
+  })
+}
 
 /**
  * This class is in charge of rendering one graph inside a canvas. And provides all the interaction required.
@@ -964,7 +1032,18 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /** The viewport of this canvas.  Tightly coupled with {@link ds}. */
   readonly viewport?: Rect
   autoresize: boolean
-  static active_canvas: LGraphCanvas
+  private static _activeCanvas: LGraphCanvas
+  /** The most recently constructed canvas, which global menu and extension callbacks act on. */
+  static get active_canvas(): LGraphCanvas {
+    return LGraphCanvas._activeCanvas
+  }
+
+  /** @deprecated The canvas sets this when it is constructed; assignments are ignored. */
+  static set active_canvas(_canvas: LGraphCanvas) {
+    warnDeprecated(
+      'Assigning LGraphCanvas.active_canvas is deprecated and has no effect. The canvas sets it when it is constructed.'
+    )
+  }
   frame = 0
   last_draw_time = 0
   render_time = 0
@@ -1282,8 +1361,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     // @deprecated Workaround: Keep until connecting_links is removed.
     this.linkConnector.events.addEventListener('reset', () => {
-      setIoInputDragType(undefined)
-      // Only stop link-drag autoPan; ghost placement manages its own.
+      this._updateSubgraphInputDragType(undefined)
       if (this.state.ghostNodeId == null) {
         this._autoPan?.stop()
         this._autoPan = null
@@ -1509,73 +1587,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     LGraphCanvas.active_canvas.setDirty(true, true)
   }
 
-  static onNodeAlign(
-    _value: IContextMenuValue,
-    _options: IContextMenuOptions,
-    event: MouseEvent,
-    prev_menu: ContextMenu<string>,
-    node: LGraphNode
-  ): void {
-    new LiteGraph.ContextMenu(['Top', 'Bottom', 'Left', 'Right'], {
-      event,
-      callback: inner_clicked,
-      parentMenu: prev_menu
-    })
-
-    function inner_clicked(value: string) {
-      const newPositions = alignNodes(
-        selectedCanvasNodes(LGraphCanvas.active_canvas),
-        value.toLowerCase() as Direction,
-        node
-      )
-      LGraphCanvas.active_canvas.applyNodePositions(newPositions)
-      LGraphCanvas.active_canvas.setDirty(true, true)
-    }
-  }
-
   static onGroupAlign(
     _value: IContextMenuValue,
     _options: IContextMenuOptions,
     event: MouseEvent,
     prev_menu: ContextMenu<string>
   ): void {
-    new LiteGraph.ContextMenu(['Top', 'Bottom', 'Left', 'Right'], {
-      event,
-      callback: inner_clicked,
-      parentMenu: prev_menu
-    })
-
-    function inner_clicked(value: string) {
-      const newPositions = alignNodes(
-        selectedCanvasNodes(LGraphCanvas.active_canvas),
-        value.toLowerCase() as Direction
-      )
-      LGraphCanvas.active_canvas.applyNodePositions(newPositions)
-      LGraphCanvas.active_canvas.setDirty(true, true)
-    }
-  }
-
-  static createDistributeMenu(
-    _value: IContextMenuValue,
-    _options: IContextMenuOptions,
-    event: MouseEvent,
-    prev_menu: ContextMenu<string>
-  ): void {
-    new LiteGraph.ContextMenu(['Vertically', 'Horizontally'], {
-      event,
-      callback: inner_clicked,
-      parentMenu: prev_menu
-    })
-
-    function inner_clicked(value: string) {
-      const canvas = LGraphCanvas.active_canvas
-      const newPositions = distributeNodes(
-        selectedCanvasNodes(canvas),
-        value === 'Horizontally' ? 'x' : 'y'
-      )
-      canvas.applyNodePositions(newPositions)
-      canvas.setDirty(true, true)
-    }
+    openAlignMenu(event, prev_menu)
   }
 
   static onMenuAdd(
@@ -1586,273 +1604,48 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     callback?: (node: LGraphNode | null) => void
   ): boolean | undefined {
     const canvas = LGraphCanvas.active_canvas
-    const { graph } = canvas
-    if (!graph) return
+    if (!canvas.graph) return
 
-    const filter = canvas.filter || graph.filter
-    const listedTypes = Object.values(LiteGraph.registered_node_types).filter(
-      (type) => type.filter == filter && !type.skip_list
+    const origin = prev_menu?.getFirstEvent() ?? e
+    new LiteGraph.ContextMenu(
+      addNodeMenuEntries(
+        canvas,
+        canvas.convertEventToCanvasOffset(origin),
+        callback
+      ),
+      { event: e, parentMenu: prev_menu, autoopen: true }
     )
-    const [coreTypes, customTypes] = partition(
-      listedTypes,
-      (type) => type.nodeData?.isCoreNode === true
-    )
-    const coreEntries = buildEntries('', coreTypes)
-    const customEntries = buildEntries('', customTypes)
-    const separator = coreEntries.length && customEntries.length ? [null] : []
-    const entries = [...coreEntries, ...separator, ...customEntries]
-
-    new LiteGraph.ContextMenu(entries, {
-      event: e,
-      parentMenu: prev_menu,
-      autoopen: true
-    })
     return false
-
-    type AddNodeMenu = Omit<IContextMenuValue<string>, 'callback'> & {
-      callback: (
-        value: { value: string },
-        event: Event,
-        mouseEvent: MouseEvent,
-        contextMenu: ContextMenu<string>
-      ) => void
-    }
-
-    function buildEntries(
-      base_category: string,
-      types: (typeof LGraphNode)[]
-    ): AddNodeMenu[] {
-      const categoryEntries: AddNodeMenu[] = []
-
-      for (const type of types) {
-        if (!type.category?.startsWith(base_category)) continue
-
-        const category_name = type.category
-          .slice(base_category.length)
-          .split('/', 1)[0]
-        if (!category_name) continue
-
-        const category_path = `${base_category}${category_name}/`
-        if (categoryEntries.some((entry) => entry.value === category_path))
-          continue
-
-        categoryEntries.push({
-          value: category_path,
-          content: category_name.includes('::')
-            ? category_name.split('::', 2)[1]
-            : category_name,
-          has_submenu: true,
-          callback: function (value, _event, mouseEvent, contextMenu) {
-            new LiteGraph.ContextMenu(buildEntries(value.value, types), {
-              event: mouseEvent,
-              parentMenu: contextMenu,
-              autoopen: true
-            })
-          }
-        })
-      }
-
-      const category = base_category.slice(0, -1)
-      const nodeEntries: AddNodeMenu[] = types
-        .filter((type) =>
-          category === '' ? type.category == null : type.category === category
-        )
-        .map((node) => ({
-          value: node.type,
-          content: node.title,
-          has_submenu: false,
-          callback: function (value, _event, _mouseEvent, contextMenu) {
-            if (!canvas.graph) throw new NullGraphError()
-
-            const first_event = contextMenu.getFirstEvent()
-            canvas.graph.beforeChange()
-            const node = LiteGraph.createNode(value.value)
-            if (node) {
-              if (!first_event)
-                throw new TypeError(
-                  'Context menu event was null. This should not occur in normal usage.'
-                )
-              node.pos = canvas.convertEventToCanvasOffset(first_event)
-              canvas.graph.add(node)
-            } else {
-              console.warn('Failed to create node of type:', value.value)
-            }
-
-            callback?.(node)
-            canvas.graph.afterChange()
-          }
-        }))
-
-      return [
-        ...categoryEntries.sort(compareByContent),
-        ...nodeEntries.sort(compareByContent)
-      ]
-    }
   }
 
   static onMenuCollapseAll() {}
   static onMenuNodeEdit() {}
 
-  /** @param _options Parameter is never used */
-  static showMenuNodeOptionalOutputs(
-    _v: unknown,
-    /** Unused - immediately overwritten */
-    _options: INodeOutputSlot[],
-    e: MouseEvent,
-    prev_menu: ContextMenu<INodeSlotContextItem>,
-    node: LGraphNode
-  ): boolean | undefined {
-    const canvas = LGraphCanvas.active_canvas
+  static getPropertyPrintableValue(
+    value: unknown,
+    values: unknown[] | Record<string, unknown> | undefined
+  ): string | undefined {
+    if (!values) return String(value)
 
-    let entries: (IContextMenuValue<INodeSlotContextItem> | null)[] = []
-
-    if (
-      LiteGraph.do_add_triggers_slots &&
-      node.findOutputSlot('onExecuted') == -1
-    ) {
-      entries.push({
-        content: 'On Executed',
-        value: ['onExecuted', LiteGraph.EVENT, { nameLocked: true }],
-        className: 'event'
-      })
+    if (Array.isArray(values)) {
+      return String(value)
     }
-    // add callback for modifying the menu elements onMenuNodeOutputs
-    const retEntries = node.onMenuNodeOutputs?.(entries)
-    if (retEntries) entries = retEntries
 
-    if (!entries.length) return
+    if (typeof values === 'object') {
+      let desc_value = ''
+      for (const k in values) {
+        if (values[k] != value) continue
 
-    new LiteGraph.ContextMenu<INodeSlotContextItem>(entries, {
-      event: e,
-      callback: inner_clicked,
-      parentMenu: prev_menu,
-      node
-    })
-
-    function inner_clicked(
-      this: ContextMenuDivElement<INodeSlotContextItem>,
-      v?: string | IContextMenuValue<INodeSlotContextItem>,
-      _options?: unknown,
-      e?: MouseEvent,
-      prev?: ContextMenu<INodeSlotContextItem>
-    ) {
-      if (!v || typeof v === 'string') return
-
-      // TODO: This is a static method, so the below "that" appears broken.
-      if (v.callback) void v.callback.call(this, node, v, e, prev)
-
-      if (!v.value) return
-
-      const value = v.value[1]
-
-      if (value && (typeof value === 'object' || Array.isArray(value))) {
-        // submenu why?
-        const entries = Object.entries(value).map(([content, value]) => ({
-          content,
-          value
-        }))
-        new LiteGraph.ContextMenu(entries, {
-          event: e,
-          callback: inner_clicked,
-          parentMenu: prev_menu,
-          node
-        })
-        return false
+        desc_value = k
+        break
       }
-
-      const { graph } = node
-      if (!graph) throw new NullGraphError()
-
-      graph.beforeChange()
-      node.addOutput(v.value[0], v.value[1], v.value[2])
-
-      // a callback to the node when adding a slot
-      node.onNodeOutputAdd?.(v.value)
-      canvas.setDirty(true, true)
-      graph.afterChange()
+      return `${String(value)} (${desc_value})`
     }
-
-    return false
-  }
-
-  /** @param value Parameter is never used */
-  static onShowMenuNodeProperties(
-    value: NodeProperty | undefined,
-    _options: unknown,
-    e: MouseEvent,
-    prev_menu: ContextMenu<string>,
-    node: LGraphNode
-  ): boolean | undefined {
-    const canvas = LGraphCanvas.active_canvas
-
-    const entries: IContextMenuValue<string>[] = []
-    for (const i in node.properties) {
-      value = node.properties[i] !== undefined ? node.properties[i] : ' '
-      if (typeof value == 'object') value = JSON.stringify(value)
-      const info = node.getPropertyInfo(i)
-      if (info.type == 'enum' || info.type == 'combo')
-        value = LGraphCanvas.getPropertyPrintableValue(value, info.values)
-
-      // value could contain invalid html characters, clean that
-      value = DOMPurify.sanitize(toString(value))
-      entries.push({
-        content:
-          `<span class='property_name'>${info.label || i}</span>` +
-          `<span class='property_value'>${value}</span>`,
-        value: i
-      })
-    }
-    if (!entries.length) {
-      return
-    }
-
-    new LiteGraph.ContextMenu<string>(entries, {
-      event: e,
-      callback: inner_clicked,
-      parentMenu: prev_menu,
-      node
-    })
-
-    function inner_clicked(
-      this: ContextMenuDivElement,
-      v?: string | IContextMenuValue<string>
-    ) {
-      if (typeof v === 'string' || !v?.value) return
-
-      const rect = this.getBoundingClientRect()
-      canvas.showEditPropertyValue(node, v.value, {
-        position: [rect.left, rect.top]
-      })
-    }
-
-    return false
   }
 
   /** @deprecated */
   static decodeHTML(str: string): string {
     return DOMPurify.sanitize(str)
-  }
-
-  static onMenuResizeNode(
-    _value: IContextMenuValue,
-    _options: IContextMenuOptions,
-    _e: MouseEvent,
-    _menu: ContextMenu,
-    node: LGraphNode
-  ): void {
-    const fApplyMultiNode = function (node: LGraphNode) {
-      node.setSize(node.computeSize())
-    }
-
-    const canvas = LGraphCanvas.active_canvas
-    const selectedNodes = selectedCanvasNodes(canvas)
-    if (selectedNodes.length <= 1) {
-      fApplyMultiNode(node)
-    } else {
-      for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-    }
-
-    canvas.setDirty(true, true)
   }
 
   // TODO refactor :: this is used fot title but not for properties!
@@ -1954,141 +1747,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
   }
 
-  static getPropertyPrintableValue(
-    value: unknown,
-    values: unknown[] | Record<string, unknown> | undefined
-  ): string | undefined {
-    if (!values) return String(value)
-
-    if (Array.isArray(values)) {
-      return String(value)
-    }
-
-    if (typeof values === 'object') {
-      let desc_value = ''
-      for (const k in values) {
-        if (values[k] != value) continue
-
-        desc_value = k
-        break
-      }
-      return `${String(value)} (${desc_value})`
-    }
-  }
-
-  static onMenuNodeCollapse(
-    _value: IContextMenuValue,
-    _options: IContextMenuOptions,
-    _e: MouseEvent,
-    _menu: ContextMenu,
-    node: LGraphNode
-  ): void {
-    if (!node.graph) throw new NullGraphError()
-
-    node.graph.beforeChange()
-
-    const fApplyMultiNode = function (node: LGraphNode) {
-      node.collapse()
-    }
-
-    const selectedNodes = selectedCanvasNodes(LGraphCanvas.active_canvas)
-    if (selectedNodes.length <= 1) {
-      fApplyMultiNode(node)
-    } else {
-      for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-    }
-
-    node.graph.afterChange()
-  }
-
-  static onMenuToggleAdvanced(
-    _value: IContextMenuValue,
-    _options: IContextMenuOptions,
-    _e: MouseEvent,
-    _menu: ContextMenu,
-    node: LGraphNode
-  ): void {
-    if (!node.graph) throw new NullGraphError()
-
-    node.graph.beforeChange()
-    const fApplyMultiNode = function (node: LGraphNode) {
-      node.toggleAdvanced()
-    }
-
-    const selectedNodes = selectedCanvasNodes(LGraphCanvas.active_canvas)
-    if (selectedNodes.length <= 1) {
-      fApplyMultiNode(node)
-    } else {
-      for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-    }
-    node.graph.afterChange()
-  }
-
-  static onMenuNodeMode(
-    _value: IContextMenuValue,
-    _options: IContextMenuOptions,
-    e: MouseEvent,
-    menu: ContextMenu,
-    node: LGraphNode
-  ): boolean {
-    new LiteGraph.ContextMenu(LiteGraph.NODE_MODES, {
-      event: e,
-      callback: inner_clicked,
-      parentMenu: menu,
-      node
-    })
-
-    function inner_clicked(v: string) {
-      const kV = Object.values(LiteGraph.NODE_MODES).indexOf(v)
-      const fApplyMultiNode = function (node: LGraphNode) {
-        if (kV !== -1 && LiteGraph.NODE_MODES[kV]) {
-          node.changeMode(kV)
-        } else {
-          console.warn(`unexpected mode: ${v}`)
-          node.changeMode(LGraphEventMode.ALWAYS)
-        }
-      }
-
-      const selectedNodes = selectedCanvasNodes(LGraphCanvas.active_canvas)
-      if (selectedNodes.length <= 1) {
-        fApplyMultiNode(node)
-      } else {
-        for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-      }
-    }
-
-    return false
-  }
-
-  /** @param value Parameter is never used */
   static onMenuNodeColors(
-    value: IContextMenuValue<string | null>,
+    _value: IContextMenuValue<string | null>,
     _options: IContextMenuOptions,
     e: MouseEvent,
     menu: ContextMenu<string | null>,
     node: LGraphNode
   ): boolean {
-    const values: IContextMenuValue<
-      string | null,
-      unknown,
-      { value: string | null }
-    >[] = []
-    values.push({
-      value: null,
-      content:
-        "<span style='display: block; padding-left: 4px;'>No color</span>"
-    })
-
-    for (const i in LGraphCanvas.node_colors) {
-      const color = LGraphCanvas.node_colors[i]
-      value = {
-        value: i,
-        content:
-          `<span style='display: block; color: #999; padding-left: 4px;` +
-          ` border-left: 8px solid ${color.color}; background-color:${color.bgcolor}'>${i}</span>`
-      }
-      values.push(value)
-    }
+    const values = colorMenuEntries(LGraphCanvas.node_colors)
     new LiteGraph.ContextMenu<string | null>(values, {
       event: e,
       callback: inner_clicked,
@@ -2097,63 +1763,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     })
 
     function inner_clicked(v: IContextMenuValue<string>) {
-      const fApplyColor = function (item: IColorable) {
-        const colorOption = v.value ? LGraphCanvas.node_colors[v.value] : null
-        item.setColorOption(colorOption)
-      }
-
+      const colorOption = v.value ? LGraphCanvas.node_colors[v.value] : null
       const canvas = LGraphCanvas.active_canvas
-      const selectedNodes = selectedCanvasNodes(canvas)
-      if (selectedNodes.length <= 1) {
-        fApplyColor(node)
-      } else {
-        for (const selectedNode of selectedNodes) fApplyColor(selectedNode)
-      }
+      for (const target of menuActionNodes(canvas, node))
+        target.setColorOption(colorOption)
       canvas.setDirty(true, true)
-    }
-
-    return false
-  }
-
-  static onMenuNodeShapes(
-    _value: IContextMenuValue<(typeof LiteGraph.VALID_SHAPES)[number]>,
-    _options: IContextMenuOptions<(typeof LiteGraph.VALID_SHAPES)[number]>,
-    e: MouseEvent,
-    menu?: ContextMenu<(typeof LiteGraph.VALID_SHAPES)[number]>,
-    node?: LGraphNode
-  ): boolean {
-    if (!node) throw 'no node passed'
-
-    new LiteGraph.ContextMenu<(typeof LiteGraph.VALID_SHAPES)[number]>(
-      LiteGraph.VALID_SHAPES,
-      {
-        event: e,
-        callback: inner_clicked,
-        parentMenu: menu,
-        node
-      }
-    )
-
-    function inner_clicked(v: (typeof LiteGraph.VALID_SHAPES)[number]) {
-      if (!node) return
-      if (!node.graph) throw new NullGraphError()
-
-      node.graph.beforeChange()
-
-      const fApplyMultiNode = function (node: LGraphNode) {
-        node.shape = v
-      }
-
-      const canvas = LGraphCanvas.active_canvas
-      const selectedNodes = selectedCanvasNodes(canvas)
-      if (selectedNodes.length <= 1) {
-        fApplyMultiNode(node)
-      } else {
-        for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-      }
-
-      node.graph.afterChange()
-      canvas.setDirty(true)
     }
 
     return false
@@ -2161,18 +1775,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   static onMenuNodeRemove(): void {
     LGraphCanvas.active_canvas.deleteSelected()
-  }
-
-  static onMenuNodeClone(
-    _value: IContextMenuValue,
-    _options: IContextMenuOptions,
-    _e: MouseEvent,
-    _menu: ContextMenu,
-    node: LGraphNode
-  ): void {
-    const canvas = LGraphCanvas.active_canvas
-    const nodes = canvas.selectedItems.size ? [...canvas.selectedItems] : [node]
-    if (nodes.length) LGraphCanvas.cloneNodes(nodes)
   }
 
   static cloneNodes(nodes: Positionable[]) {
@@ -2364,6 +1966,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       throw "This browser doesn't support Canvas"
     }
     this.ctx = ctx
+    LGraphCanvas._activeCanvas = this
 
     if (!skip_events) this.bindEvents()
   }
@@ -2509,6 +2112,18 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.dirty_bgcanvas = true
   }
 
+  private _updateSubgraphInputDragType(type: ISlotType | undefined): void {
+    if (!setSubgraphInputDragType(type)) return
+
+    for (const node of this.graph?._nodes ?? []) {
+      if (!node.comfyDynamic?.autogrow) continue
+      node._widgetSlotsDirty = true
+      if (type !== undefined && !LiteGraph.vueNodesMode)
+        node.expandToFitContent()
+    }
+    this.setDirty(true, true)
+  }
+
   private _linkConnectorDrop(): void {
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
@@ -2524,12 +2139,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       canvas: this,
       maxPanSpeed: this.auto_pan_speed,
       onPan: () => {
-        const rect = this.canvas.getBoundingClientRect()
-        const { scale } = this.ds
-        this.graph_mouse[0] =
-          (this.mouse[0] - rect.left) / scale - this.ds.offset[0]
-        this.graph_mouse[1] =
-          (this.mouse[1] - rect.top) / scale - this.ds.offset[1]
+        const lastEvent = pointer.eMove ?? pointer.eDown
+        if (lastEvent) this.processMouseMove(lastEvent)
         this._dirty()
       }
     })
@@ -2690,17 +2301,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const nodes = this.graph._nodes
     for (const otherNode of nodes) {
       if (otherNode.mouseOver && node != otherNode) {
-        // mouse leave
         if (!pointer.eDown) pointer.resizeDirection = undefined
         otherNode.mouseOver = undefined
         this._highlight_input = undefined
         this._highlight_pos = undefined
         this.linkConnector.overWidget = undefined
-        this.linkConnector.overInput = undefined
 
-        // Hover transitions
-        // TODO: Implement single lerp ease factor for current progress on hover in/out.
-        // In drawNode, multiply by ease factor and differential value (e.g. bg alpha +0.5).
         otherNode.lostFocusAt = LiteGraph.getTime()
 
         this.node_over?.onMouseLeave?.(e)
@@ -2750,8 +2356,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!graph) return
 
     const ref_window = this.getCanvasWindow()
-    LGraphCanvas.active_canvas = this
-
     const x = e.clientX
     const y = e.clientY
     this.ds.viewport = this.viewport
@@ -3220,6 +2824,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
+        if (isHiddenAutogrowGroupInput(node, input)) continue
         const link_pos = node.getInputPos(i)
         const isInSlot =
           input instanceof NodeInputSlot
@@ -3463,13 +3068,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       !this.connecting_links &&
       !node.flags.collapsed
     ) {
-      // not dragging mouse to connect two slots
-      let mClikSlot: INodeSlot | false = false
+      let mClikSlot: INodeInputSlot | INodeOutputSlot | false = false
       let mClikSlot_index: number | false = false
       let mClikSlot_isOut: boolean = false
       const { inputs, outputs } = node
 
-      // search for outputs
       for (const [i, output] of outputs.entries()) {
         const link_pos = node.getOutputPos(i)
         if (
@@ -3489,8 +3092,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // search for inputs
       for (const [i, input] of inputs.entries()) {
+        if (isHiddenAutogrowGroupInput(node, input)) continue
         const link_pos = node.getInputPos(i)
         if (
           isInRectangle(
@@ -3508,15 +3111,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           break
         }
       }
-      // Middle clicked a slot
       if (mClikSlot && mClikSlot_index !== false) {
         const alphaPosY =
           0.5 -
           (mClikSlot_index + 1) /
             (mClikSlot_isOut ? outputs.length : inputs.length)
         const node_bounding = node.getBounding()
-        // estimate a position: this is a bad semi-bad-working mess .. REFACTOR with
-        // a correct autoplacement that knows about the others slots and nodes
         const posRef: Point = [
           !mClikSlot_isOut
             ? node_bounding[0]
@@ -3524,21 +3124,26 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           e.canvasY - 80
         ]
 
+        const slot = mClikSlot
         pointer.onClick = () =>
-          this.createDefaultNodeForSlot({
-            nodeFrom: !mClikSlot_isOut ? null : node,
-            slotFrom: !mClikSlot_isOut ? null : mClikSlot_index,
-            nodeTo: !mClikSlot_isOut ? node : null,
-            slotTo: !mClikSlot_isOut ? mClikSlot_index : null,
-            position: posRef,
-            nodeType: 'AUTO',
-            posAdd: [!mClikSlot_isOut ? -30 : 30, -alphaPosY * 130],
-            posSizeFix: [!mClikSlot_isOut ? -1 : 0, 0]
-          })
+          LiteGraph.prefer_link_reroutes
+            ? addFloatingRerouteAtSlot(this, node, slot, [
+                posRef[0] + (mClikSlot_isOut ? 80 : -80),
+                e.canvasY
+              ])
+            : this.createDefaultNodeForSlot({
+                nodeFrom: !mClikSlot_isOut ? null : node,
+                slotFrom: !mClikSlot_isOut ? null : mClikSlot_index,
+                nodeTo: !mClikSlot_isOut ? node : null,
+                slotTo: !mClikSlot_isOut ? mClikSlot_index : null,
+                position: posRef,
+                nodeType: 'AUTO',
+                posAdd: [!mClikSlot_isOut ? -30 : 30, -alphaPosY * 130],
+                posSizeFix: [!mClikSlot_isOut ? -1 : 0, 0]
+              })
       }
     }
 
-    // Drag canvas using middle mouse button
     if (this.allow_dragcanvas) {
       pointer.onDragStart = () => (this.dragging_canvas = true)
       pointer.finally = () => (this.dragging_canvas = false)
@@ -3592,7 +3197,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, resizingGroup, linkConnector, pointer, subgraph } = this
     if (!graph) return
 
-    LGraphCanvas.active_canvas = this
     this.adjustMouseEvent(e)
     const mouse: Readonly<Point> = [e.clientX, e.clientY]
     this.mouse[0] = mouse[0]
@@ -3632,7 +3236,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       ? [x - moveOrigin.canvasX, y - moveOrigin.canvasY]
       : panDelta
 
-    /** See {@link state}.{@link LGraphCanvasState.hoveringOver hoveringOver} */
     let underPointer = CanvasItem.Nothing
     if (subgraph) {
       underPointer |= subgraph.inputNode.onPointerMove(e)
@@ -3647,7 +3250,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     e.dragging = this.last_mouse_dragging
 
     if (this.node_widget) {
-      // Legacy widget mouse callbacks for pointermove events
       const [node, widget] = this.node_widget
 
       if (widget.mouse) {
@@ -3659,19 +3261,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const firstLink: RenderLink | undefined = linkConnector.renderLinks.at(0)
     const isSubgraphIOLink =
       linkConnector.isConnecting && firstLink?.isIoNodeLink
-    const ioInputDrag =
-      LiteGraph.vueNodesMode &&
-      !!isSubgraphIOLink &&
-      linkConnector.state.connectingTo === 'input'
-    setIoInputDragType(ioInputDrag ? firstLink.fromSlot.type : undefined)
+    this._updateSubgraphInputDragType(
+      isSubgraphIOLink && linkConnector.state.connectingTo === 'input'
+        ? firstLink.fromSlot.type
+        : undefined
+    )
 
-    // get node over
     const node =
-      LiteGraph.vueNodesMode && !isSubgraphIOLink
-        ? null
-        : hoveredBadge !== undefined
-          ? nodeAtPoint
-          : graph.getNodeOnPos(x, y, this.visible_nodes)
+      hoveredBadge !== undefined
+        ? nodeAtPoint
+        : graph.getNodeOnPos(x, y, this.visible_nodes)
 
     const dragRect = this.dragging_rectangle
     if (dragRect) {
@@ -3695,59 +3294,20 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         this.dirty_canvas = true
       }
 
-      // remove mouseover flag
       this.updateMouseOverNodes(node, e)
 
-      const autogrowDropRow = ioInputDrag
-        ? findAutogrowGroupDropRow(e.clientX, e.clientY)
-        : null
-      const autogrowGroupName =
-        node && autogrowDropRow?.nodeId === node.id
-          ? autogrowDropRow.groupName
-          : undefined
-      const autogrowGroupInput = node?.inputs.find(
-        (input) =>
-          input.name === autogrowGroupName &&
-          linkConnector.isInputValidDrop(node, input)
-      )
-      setHoveredAutogrowGroup(autogrowGroupInput ? autogrowDropRow : null)
-
-      // mouse over a node
       if (node) {
-        underPointer |= CanvasItem.Node
+        if (!LiteGraph.vueNodesMode) underPointer |= CanvasItem.Node
 
         if (node.redraw_on_mouse) this.dirty_canvas = true
 
-        // For input/output hovering
-        // to store the output of isOverNodeInput
-        const pos: Point = [0, 0]
-
-        let inputId: number = -1
-        let outputId: number = -1
-
-        if (LiteGraph.vueNodesMode) {
-          const slotLayout = getSlotLayoutAtPoint(graph, { x, y }, node)
-          if (slotLayout) {
-            if (slotLayout.type === 'input') {
-              inputId = slotLayout.index
-              pos[0] = slotLayout.position.x
-              pos[1] = slotLayout.position.y
-            } else {
-              outputId = slotLayout.index
-              pos[0] = slotLayout.position.x
-              pos[1] = slotLayout.position.y
-            }
-          }
-        } else {
-          inputId = isOverNodeInput(node, x, y, pos)
-          outputId = isOverNodeOutput(node, x, y, pos)
-        }
-        if (autogrowGroupInput)
-          inputId = node.inputs.indexOf(autogrowGroupInput)
+        const inputPos: Point = [0, 0]
+        const outputPos: Point = [0, 0]
+        const inputId = isOverNodeInput(node, x, y, inputPos)
+        const outputId = isOverNodeOutput(node, x, y, outputPos)
         const overWidget = node.getWidgetOnPos(x, y, true) ?? undefined
 
         if (!node.mouseOver) {
-          // mouse enter
           node.mouseOver = {}
           this.node_over = node
           this.dirty_canvas = true
@@ -3759,10 +3319,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           node.onMouseEnter?.(e)
         }
 
-        // in case the node wants to do something
         node.onMouseMove?.(e, [x - node.pos[0], y - node.pos[1]], this)
 
-        // The input the mouse is over has changed
         const { mouseOver } = node
         if (
           mouseOver.inputId !== inputId ||
@@ -3773,29 +3331,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           mouseOver.outputId = outputId
           mouseOver.overWidget = overWidget
 
-          // State reset
           linkConnector.overWidget = undefined
-          linkConnector.overInput = undefined
 
-          // Check if link is over anything it could connect to - record position of valid target for snap / highlight
           if (linkConnector.isConnecting) {
-            // Default: nothing highlighted
             let highlightPos: Point | undefined
             let highlightInput: INodeInputSlot | undefined
 
-            if (!firstLink || !linkConnector.isNodeValidDrop(node)) {
-              // No link, or none of the dragged links may be dropped here
-            } else if (linkConnector.state.connectingTo === 'input') {
-              if (autogrowGroupInput && autogrowDropRow) {
-                const rect = this.canvas.getBoundingClientRect()
-                const [clientX, clientY] = autogrowDropRow.dotClientPos
-                highlightPos = this.convertCanvasToOffset([
-                  clientX - rect.left,
-                  clientY - rect.top
-                ])
-                linkConnector.overInput = autogrowGroupInput
-              } else if (overWidget) {
-                // Check widgets first - inputId is only valid if over the input socket
+            const canDropOnNode =
+              firstLink && linkConnector.isNodeValidDrop(node)
+            if (canDropOnNode && linkConnector.state.connectingTo === 'input') {
+              if (overWidget) {
                 const slot = node.getSlotFromWidget(overWidget)
 
                 if (slot && linkConnector.isInputValidDrop(node, slot)) {
@@ -3813,10 +3358,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                 }
               }
 
-              // Not over a valid widget - treat drop on invalid widget same as node background
-              if (!linkConnector.overWidget && !linkConnector.overInput) {
+              if (!linkConnector.overWidget) {
                 if (inputId === -1 && outputId === -1) {
-                  // Node background / title under the pointer
                   const result = node.findInputByType(firstLink.fromSlot.type)
                   if (result) {
                     highlightInput = result.slot
@@ -3832,8 +3375,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                     node.inputs[inputId].type
                   )
                 ) {
-                  highlightPos = pos
-                  // XXX CHECK THIS
+                  highlightPos = inputPos
                   highlightInput = node.inputs[inputId]
                 } else if (inputId != -1) {
                   const result = node.findInputByType(firstLink.fromSlot.type)
@@ -3850,8 +3392,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                   if (widget) linkConnector.overWidget = widget
                 }
               }
-            } else if (linkConnector.state.connectingTo === 'output') {
-              // Connecting from an input to an output
+            } else if (
+              canDropOnNode &&
+              linkConnector.state.connectingTo === 'output'
+            ) {
               if (inputId === -1 && outputId === -1) {
                 const result = node.findOutputByType(firstLink.fromSlot.type)
                 if (result) {
@@ -3860,7 +3404,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                     : node.getOutputPos(result.index)
                 }
               } else {
-                // check if I have a slot below de mouse
                 if (
                   outputId != -1 &&
                   node.outputs[outputId] &&
@@ -3869,7 +3412,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                     node.outputs[outputId].type
                   )
                 ) {
-                  highlightPos = pos
+                  highlightPos = outputPos
                 }
               }
             }
@@ -3880,20 +3423,21 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           this.dirty_canvas = true
         }
 
-        // Resize direction - only show resize cursor if not over inputs/outputs/widgets
         if (!pointer.eDown) {
-          if (inputId === -1 && outputId === -1 && !overWidget) {
+          if (
+            !LiteGraph.vueNodesMode &&
+            inputId === -1 &&
+            outputId === -1 &&
+            !overWidget
+          ) {
             pointer.resizeDirection = node.findResizeDirection(x, y)
           } else {
-            // Clear resize direction when over inputs/outputs/widgets
             pointer.resizeDirection &&= undefined
           }
         }
       } else {
-        // Reroutes
         underPointer = this._updateReroutes(underPointer)
 
-        // Not over a node
         const segment = this._getLinkCentreOnPos(e)
         if (this.over_link_center !== segment) {
           underPointer |= CanvasItem.Link
@@ -3913,7 +3457,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // send event to node if capturing input (used with widgets that allow drag outside of the area of the node)
       if (this.node_capturing_input && this.node_capturing_input != node) {
         this.node_capturing_input.onMouseMove?.(
           e,
@@ -3925,7 +3468,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         )
       }
 
-      // Items being dragged
       if (this.isDragging) {
         this._autoPan?.updatePointer(e.clientX, e.clientY)
 
@@ -4247,8 +3789,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this._finishDragZoom()
 
-    LGraphCanvas.active_canvas = this
-
     this.adjustMouseEvent(e)
 
     const now = LiteGraph.getTime()
@@ -4416,12 +3956,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!graph) return
 
     let block_default = false
+    let keyReachedNodeHandler = false
     if (e.target instanceof Element && e.target.localName == 'input') return
 
     if (e.type == 'keydown') {
-      // TODO: Switch
       if (e.key === ' ') {
-        // space
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
           readOnly: this.read_only
@@ -4447,20 +3986,30 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // TODO
       if (!this.selectOnly) {
         for (const node of selectedCanvasNodes(this)) {
-          node.onKeyDown?.(e)
+          try {
+            const { onKeyDown } = node
+            if (!onKeyDown) continue
+            keyReachedNodeHandler = true
+            onKeyDown.call(node, e)
+          } catch (cause) {
+            keyReachedNodeHandler = true
+            reportKeyboardCallbackFailure(cause, node, e)
+          }
         }
       }
     } else if (e.type == 'keyup' && !this.selectOnly) {
       for (const node of selectedCanvasNodes(this)) {
-        node.onKeyUp?.(e)
+        try {
+          node.onKeyUp?.(e)
+        } catch (cause) {
+          reportKeyboardCallbackFailure(cause, node, e)
+        }
       }
     }
 
-    // TODO: Do we need to remeasure and recalculate everything on every key down/up?
-    graph.change()
+    if (!e.repeat || keyReachedNodeHandler) graph.change()
 
     if (block_default) {
       e.preventDefault()
@@ -5002,6 +4551,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   draw(force_canvas?: boolean, force_bgcanvas?: boolean): void {
     if (this.canvas.width == 0 || this.canvas.height == 0) return
 
+    if (readBrowserDpr() !== this.dpr) {
+      const vp = measureViewportFromElement(this.canvas)
+      if (vp.cssWidth > 0 && vp.cssHeight > 0) {
+        applyLogicalCanvasStyle(this.canvas, vp.cssWidth, vp.cssHeight)
+        applyViewport(vp, this.canvas, this.bgcanvas, this)
+        force_canvas = force_bgcanvas = true
+      }
+    }
+
     const now = LiteGraph.getTime()
     this.render_time = (now - this.last_draw_time) * 0.001
     this.last_draw_time = now
@@ -5088,7 +4646,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     clearTextMeasureCache()
     this.dirty_canvas = false
 
-    const { ctx, canvas } = this
+    const { ctx, canvas, dpr } = this
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     if (
       'start2D' in ctx &&
@@ -5129,7 +4688,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         : undefined
       this.drawBackCanvas(false, nodesInFrameOrder, nodesGraph)
     } else {
-      const { dpr } = this
       ctx.drawImage(
         this.bgcanvas,
         0,
@@ -6659,10 +6217,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     const { origin_id, origin_slot } = segment
     if (origin_id == null || origin_slot == null) {
-      new LiteGraph.ContextMenu<string>(['Link has no origin'], {
-        event: e,
-        title
-      })
+      showMenu<string>(['Link has no origin'], { event: e, title })
       return false
     }
 
@@ -6678,14 +6233,30 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         ? segment
         : (presentationLink ?? rerouteLink)
     const graphScope = graphScopeOf(graph)
-    const options = getLinkMenuOptions(graphScope, link?.id)
-    const menu = new LiteGraph.ContextMenu<string>(options, {
+    const options = getLinkMenuOptions(
+      graphScope,
+      link?.id,
+      createAddNodeMenuItem(this, [e.canvasX, e.canvasY], connectNewNode)
+    )
+    showMenu<string>(options, {
       event: e,
       title,
       callback: inner_clicked.bind(this)
     })
 
     return false
+
+    function connectNewNode(node: LGraphNode | null) {
+      if (!node?.inputs.length || !node.outputs.length || origin_slot == null)
+        return
+
+      const options = { afterRerouteId: segment.parentId }
+      if (
+        node_left?.connectByType(origin_slot, node, fromType ?? '*', options)
+      ) {
+        node.setPos(node.pos[0] - node.size[0] * 0.5, node.pos[1])
+      }
+    }
 
     function inner_clicked(
       this: LGraphCanvas,
@@ -6696,30 +6267,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (!graph) throw new NullGraphError()
 
       switch (typeof v === 'string' ? v : v.value) {
-        case 'Add Node':
-          LGraphCanvas.onMenuAdd(null, null, clickEvent, menu, (node) => {
-            if (
-              !node?.inputs.length ||
-              !node.outputs.length ||
-              origin_slot == null
-            )
-              return
-
-            // leave the connection type checking inside connectByType
-            const options = { afterRerouteId: segment.parentId }
-            if (
-              node_left?.connectByType(
-                origin_slot,
-                node,
-                fromType ?? '*',
-                options
-              )
-            ) {
-              node.setPos(node.pos[0] - node.size[0] * 0.5, node.pos[1])
-            }
-          })
-          break
-
         case 'Add Reroute': {
           try {
             this.emitBeforeChange()
@@ -6905,6 +6452,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       const nodeY = opts.position[1] + opts.posAdd[1] + ySizeFix
       const pos: [number, number] = [nodeX, nodeY]
       const newNode = LiteGraph.createNode(nodeTypeStr, nodeNewOpts?.title, {
+        targetGraph: this.graph ?? undefined,
         pos
       })
       if (newNode) {
@@ -7011,8 +6559,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
       const { name } = slotX
       iSlotConn = nodeX.slots.findIndex((s) => s.name === name)
-      // If it's not found in the main slots, it might be the empty slot from a Subgraph node.
-      // In that case, the original `slotX` object is the correct one, so don't overwrite it.
       if (iSlotConn !== -1) {
         slotX = nodeX.slots[iSlotConn]
       }
@@ -7030,7 +6576,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             return
           }
 
-          // ok slotX
           iSlotConn = isFrom
             ? nodeX.findOutputSlot(slotX.name)
             : nodeX.findInputSlot(slotX.name)
@@ -7051,7 +6596,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options.push('Search', null)
     }
 
-    // get defaults nodes for this slottype
     const fromSlotType =
       slotX.type == LiteGraph.EVENT ? '_event_' : slotTypeKey(slotX.type)
     const slotTypesDefault = isFrom
@@ -7065,11 +6609,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       for (const slotDefault of defaults) {
         const nodeType =
           typeof slotDefault === 'string' ? slotDefault : slotDefault.node
-        if (nodeType) options.push(nodeType)
+        if (!nodeType) continue
+        if (
+          LiteGraph.prefer_link_reroutes &&
+          LiteGraph.registered_node_types[nodeType]?.skip_list
+        )
+          continue
+        options.push(nodeType)
       }
     }
 
-    // build menu
     const menu = new LiteGraph.ContextMenu<string>(options, {
       event: opts.e,
       extra: slotX,
@@ -7081,7 +6630,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     return menu
 
-    // callback
     function inner_clicked(
       this: LGraphCanvas,
       v: string | undefined,
@@ -7105,7 +6653,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                 { afterRerouteId }
               )
               if (!slot) console.warn('Failed to make new connection.')
-              // }
             } else {
               if (!opts.nodeTo)
                 throw new TypeError(
@@ -7564,18 +7111,26 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           if (!graphcanvas.graph) throw new NullGraphError()
 
           graphcanvas.graph.beforeChange()
-          const node = LiteGraph.createNode(name)
+          const node = LiteGraph.createNode(name, undefined, {
+            targetGraph: graphcanvas.graph
+          })
           if (node) {
             node.pos = graphcanvas.convertEventToCanvasOffset(safeEvent)
             graphcanvas.graph.add(node, false)
           }
 
           // join node after inserting
-          if (options.node_from) {
-            connectSearchBoxNodeFrom(options.node_from, options.slot_from, node)
-          }
-          if (options.node_to) {
-            connectSearchBoxNodeTo(options.node_to, options.slot_from, node)
+          if (node) {
+            if (options.node_from) {
+              connectSearchBoxNodeFrom(
+                options.node_from,
+                options.slot_from,
+                node
+              )
+            }
+            if (options.node_to) {
+              connectSearchBoxNodeTo(options.node_to, options.slot_from, node)
+            }
           }
 
           graphcanvas.graph.afterChange()
@@ -7777,133 +7332,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
 
     if (options.show_all_on_open) refreshHelper()
-
-    return dialog
-  }
-
-  showEditPropertyValue(
-    node: LGraphNode,
-    property: string,
-    options: IDialogOptions
-  ): IDialog | undefined {
-    if (node.properties[property] === undefined) return
-
-    const info = node.getPropertyInfo(property)
-    const { type } = info
-
-    let input_html: string
-
-    if (
-      type == 'string' ||
-      type == 'number' ||
-      type == 'array' ||
-      type == 'object'
-    ) {
-      input_html = "<input autofocus type='text' class='value'/>"
-    } else if ((type == 'enum' || type == 'combo') && info.values) {
-      input_html = "<select autofocus type='text' class='value'>"
-      const optionEntries = Array.isArray(info.values)
-        ? info.values.map((v) => [v, v])
-        : Object.entries(info.values)
-      for (const [v, label] of optionEntries) {
-        const selected = v == node.properties[property] ? 'selected' : ''
-        input_html += `<option value='${v}' ${selected}>${label}</option>`
-      }
-      input_html += '</select>'
-    } else if (type == 'boolean' || type == 'toggle') {
-      const checked = node.properties[property] ? 'checked' : ''
-      input_html = `<input autofocus type='checkbox' class='value' ${checked}/>`
-    } else {
-      console.warn(`unknown type: ${type}`)
-      return
-    }
-
-    const displayName = DOMPurify.sanitize(info.label || property)
-    const dialog = this.createDialog(
-      `<span class='name'>${displayName}</span>${input_html}<button>OK</button>`,
-      options
-    )
-
-    let input: HTMLInputElement | HTMLSelectElement | null
-    if ((type == 'enum' || type == 'combo') && info.values) {
-      input = dialog.querySelector('select')
-      input?.addEventListener('change', function (e) {
-        dialog.modified()
-        if (e.target instanceof HTMLSelectElement) setValue(e.target.value)
-      })
-    } else if (type == 'boolean' || type == 'toggle') {
-      input = dialog.querySelector('input')
-      input?.addEventListener('click', function (e) {
-        dialog.modified()
-        if (e.target instanceof HTMLInputElement) setValue(e.target.checked)
-      })
-    } else {
-      input = dialog.querySelector('input')
-      if (input) {
-        input.addEventListener('blur', function () {
-          this.focus()
-        })
-
-        let v = node.properties[property]
-        if (type !== 'string') {
-          v = JSON.stringify(v)
-        }
-
-        input.value = String(v)
-        input.addEventListener('keydown', function (e) {
-          if (e.key == 'Escape') {
-            // ESC
-            dialog.close()
-          } else if (e.key == 'Enter') {
-            // ENTER
-            // save
-            inner()
-          } else {
-            dialog.modified()
-            return
-          }
-          e.preventDefault()
-          e.stopPropagation()
-        })
-      }
-    }
-    input?.focus()
-
-    const button = dialog.querySelector('button')
-    if (!button)
-      throw new TypeError('Show edit property value button was null.')
-    button.addEventListener('click', inner)
-
-    function inner() {
-      setValue(input?.value)
-    }
-    const dirty = () => this._dirty()
-
-    function setValue(value: NodeProperty | undefined) {
-      if (
-        info.values &&
-        !Array.isArray(info.values) &&
-        typeof value === 'string' &&
-        info.values[value] != undefined
-      ) {
-        value = info.values[value]
-      }
-
-      if (typeof node.properties[property] == 'number') {
-        value = Number(value)
-      }
-      if (type == 'array' || type == 'object') {
-        value = JSON.parse(String(value))
-      }
-      node.properties[property] = value
-      if (node.graph) {
-        node.graph.incrementVersion()
-      }
-      node.onPropertyChanged?.(property, value)
-      options.onclose?.()
-      dialog.close()
-      dirty()
-    }
 
     return dialog
   }
@@ -8121,16 +7549,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       const elem: PanelWidget = document.createElement('div')
       elem.className = 'property'
-      elem.innerHTML =
-        "<span class='property_name'></span><span class='property_value'></span>"
-      const nameSpan = elem.querySelector('.property_name')
-      if (!nameSpan) throw new TypeError('Property name element was null.')
-
+      const nameSpan = document.createElement('span')
+      nameSpan.className = 'property_name'
       nameSpan.textContent = options.label || name
-      const value_element: HTMLSpanElement | null =
-        elem.querySelector('.property_value')
-      if (!value_element) throw new TypeError('Property name element was null.')
+      const value_element = document.createElement('span')
+      value_element.className = 'property_value'
       value_element.textContent = str_value
+      elem.append(nameSpan, value_element)
       elem.dataset['property'] = name
       elem.dataset['type'] = options.type || type
       elem.options = options
@@ -8236,7 +7661,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     panel.style.left = '65px'
 
     const inner_refresh = () => {
-      // clear
       panel.content.innerHTML = ''
       const nodeType = DOMPurify.sanitize(node.type)
       const nodeDescription = DOMPurify.sanitize(node.constructor.desc || '')
@@ -8247,21 +7671,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       panel.addHTML('<h3>Properties</h3>')
 
       const fUpdate: PanelWidgetCallback = (name, value) => {
-        if (!this.graph) throw new NullGraphError()
-        if (!name) return
-        this.graph.beforeChange(node)
+        const { graph } = this
+        if (!graph || !name) return
+        graph.beforeChange(node)
         switch (name) {
           case 'Title':
-            if (typeof value !== 'string')
-              throw new TypeError(
-                'Attempting to set title to non-string value.'
-              )
-
-            node.title = value
+            if (typeof value === 'string') node.title = value
             break
           case 'Mode': {
-            if (typeof value !== 'string')
-              throw new TypeError('Attempting to set mode to non-string value.')
+            if (typeof value !== 'string') break
 
             const kV = Object.values(LiteGraph.NODE_MODES).indexOf(value)
             if (kV !== -1 && LiteGraph.NODE_MODES[kV]) {
@@ -8272,10 +7690,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             break
           }
           case 'Color':
-            if (typeof value !== 'string')
-              throw new TypeError(
-                'Attempting to set colour to non-string value.'
-              )
+            if (typeof value !== 'string') break
 
             node.color = LGraphCanvas.node_colors[value].color
             node.bgcolor = LGraphCanvas.node_colors[value].bgcolor
@@ -8284,7 +7699,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             node.setProperty(name, value)
             break
         }
-        this.graph.afterChange()
+        graph.afterChange()
         this.dirty_canvas = true
       }
 
@@ -8318,7 +7733,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         const value = node.properties[pName]
         const info = node.getPropertyInfo(pName)
 
-        // in case the user wants control over the side panel widget
         if (node.onAddPropertyToPanel?.(pName, panel)) continue
 
         panel.addWidget(info.widget || info.type, pName, value, info, fUpdate)
@@ -8328,12 +7742,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       node.onShowCustomPanelInfo?.(panel)
 
-      // clear
       panel.footer.innerHTML = ''
       panel
         .addButton('Delete', function () {
-          if (node.block_delete) return
-          if (!node.graph) throw new NullGraphError()
+          if (node.block_delete || !node.graph) return
 
           node.graph.remove(node)
           panel.close()
@@ -8379,9 +7791,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     inner_refresh()
 
-    if (!this.canvas.parentNode)
-      throw new TypeError('showNodePanel - this.canvas.parentNode was null')
-    this.canvas.parentNode.append(panel)
+    this.canvas.parentNode?.append(panel)
   }
 
   checkPanels(): void {
@@ -8402,11 +7812,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options = this.getMenuOptions()
     } else {
       options = [
-        {
-          content: 'Add Node',
-          has_submenu: true,
-          callback: LGraphCanvas.onMenuAdd
-        },
+        createAddNodeMenuItem(this, [this.graph_mouse[0], this.graph_mouse[1]]),
         { content: 'Add Group', callback: LGraphCanvas.onGroupAdd },
         {
           content: 'Paste',
@@ -8432,103 +7838,27 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           {
             content: 'Align',
             has_submenu: true,
-            callback: LGraphCanvas.onGroupAlign
+            submenu: {
+              options: [...alignDirections.keys()],
+              callback: alignSelectedNodes
+            }
           }
         )
       }
     }
 
     const extra = this.getExtraMenuOptions?.(this, options)
-    return Array.isArray(extra) ? options.concat(extra) : options
+    return [
+      ...options,
+      ...(Array.isArray(extra) ? extra : []),
+      ...(graphMenuHooks.canvasMenuItems?.(this) ?? [])
+    ]
   }
 
+  /** The node menu's items: the node's own menu or the app's, behind its extra items and the app's hook items. */
   getNodeMenuOptions(node: LGraphNode) {
-    let options: (
-      | IContextMenuValue<string>
-      | IContextMenuValue<string | null>
-      | IContextMenuValue<INodeSlotContextItem>
-      | IContextMenuValue<unknown, LGraphNode>
-      | IContextMenuValue<(typeof LiteGraph.VALID_SHAPES)[number]>
-      | null
-    )[]
-    if (node.getMenuOptions) {
-      options = node.getMenuOptions(this)
-    } else {
-      options = [
-        {
-          content: 'Convert to Subgraph',
-          callback: markNodeMenuCallback(
-            () => this._graph.convertToSubgraph(this.selectedItems),
-            'convertSubgraph'
-          )
-        },
-        {
-          content: 'Properties',
-          has_submenu: true,
-          callback: LGraphCanvas.onShowMenuNodeProperties
-        },
-        {
-          content: 'Properties Panel',
-          callback: markNodeMenuCallback(function (
-            _item: Positionable,
-            _options: IContextMenuOptions | undefined,
-            _e: MouseEvent | undefined,
-            _menu: ContextMenu | undefined,
-            node: LGraphNode
-          ) {
-            LGraphCanvas.active_canvas.showShowNodePanel(node)
-          }, null)
-        },
-        null,
-        {
-          content: 'Title',
-          callback: LGraphCanvas.onShowPropertyEditor
-        },
-        {
-          content: 'Mode',
-          has_submenu: true,
-          callback: LGraphCanvas.onMenuNodeMode
-        }
-      ]
-      if (node.resizable !== false) {
-        options.push({
-          content: 'Resize',
-          callback: LGraphCanvas.onMenuResizeNode
-        })
-      }
-      if (node.collapsible) {
-        options.push({
-          content: node.collapsed ? 'Expand' : 'Collapse',
-          callback: LGraphCanvas.onMenuNodeCollapse
-        })
-      }
-      if (node.hasAdvancedWidgets()) {
-        options.push({
-          content: node.showAdvanced ? 'Hide Advanced' : 'Show Advanced',
-          callback: LGraphCanvas.onMenuToggleAdvanced
-        })
-      }
-      options.push(
-        {
-          content: node.pinned ? 'Unpin' : 'Pin',
-          callback: markNodeMenuCallback(() => {
-            for (const node of selectedCanvasNodes(this)) node.pin()
-            this.setDirty(true, true)
-          }, null)
-        },
-        {
-          content: 'Colors',
-          has_submenu: true,
-          callback: LGraphCanvas.onMenuNodeColors
-        },
-        {
-          content: 'Shapes',
-          has_submenu: true,
-          callback: LGraphCanvas.onMenuNodeShapes
-        },
-        null
-      )
-    }
+    let options: (IContextMenuValue<unknown, LGraphNode> | null)[] =
+      node.getMenuOptions?.(this) ?? getNodeMenuSource(this)?.() ?? []
 
     const extra = node.getExtraMenuOptions?.(this, options)
     if (Array.isArray(extra) && extra.length > 0) {
@@ -8536,37 +7866,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options = extra.concat(options)
     }
 
-    if (node.clonable !== false) {
-      options.push({
-        content: 'Clone',
-        callback: LGraphCanvas.onMenuNodeClone
-      })
-    }
-
-    const selectedNodes = selectedCanvasNodes(this)
-    if (selectedNodes.length > 1) {
-      options.push(
-        {
-          content: 'Align Selected To',
-          has_submenu: true,
-          callback: LGraphCanvas.onNodeAlign
-        },
-        {
-          content: 'Distribute Nodes',
-          has_submenu: true,
-          disabled: selectedNodes.some((selected) => selected.pinned),
-          callback: LGraphCanvas.createDistributeMenu
-        }
-      )
-    }
-
-    options.push(null, {
-      content: 'Remove',
-      disabled: !(node.removable !== false && !node.block_delete),
-      callback: LGraphCanvas.onMenuNodeRemove
-    })
-
-    return options
+    return withNodeMenuHookItems(node, options)
   }
 
   /** @deprecated */
@@ -8581,7 +7881,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     node: LGraphNode | undefined,
     event: CanvasPointerEvent
   ): void {
-    // TODO: Remove type kludge
+    if (graphMenuHooks.openContextMenu?.(this, node, event)) return
+
     let menu_info: (IContextMenuValue | string | null)[]
     const options: IContextMenuOptions = {
       event,
@@ -8593,58 +7894,76 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options.title = node.displayType
       LGraphCanvas.active_node = node
 
-      // check if mouse is in input
       const slot = node.getSlotInPosition(event.canvasX, event.canvasY)
-      if (slot) {
-        // on slot
-        menu_info = []
-        if (node.getSlotMenuOptions) {
-          menu_info = node.getSlotMenuOptions(slot)
-        } else {
-          const slotConnected = slot.output
-            ? node.isOutputConnected(slot.slot)
-            : node.isInputConnected(slot.slot)
-          if (slotConnected) {
-            menu_info.push({ content: 'Disconnect Links', slot })
-          }
+      if (!slot) {
+        graphMenuHooks.openNodeMenu?.(this, node, event)
+        return
+      }
+      menu_info = []
+      if (node.getSlotMenuOptions) {
+        menu_info = node.getSlotMenuOptions(slot)
+      } else {
+        const slotConnected = slot.output
+          ? node.isOutputConnected(slot.slot)
+          : node.isInputConnected(slot.slot)
+        if (slotConnected) {
+          menu_info.push({ content: 'Disconnect Links', slot })
+        }
 
-          const _slot = slot.input || slot.output
-          if (!_slot)
-            throw new TypeError(
-              'Both in put and output slots were null when processing context menu.'
+        const { graph } = node
+        if (graph) {
+          const scope = graphScopeOf(graph)
+          const direction = slot.output ? 'output' : 'input'
+          const linksToHide = () =>
+            getSlotLinksToHide(
+              scope,
+              direction,
+              slotLinkIds(graph, node.id, direction, slot.slot)
             )
-
-          if (!_slot.nameLocked && !slot.input?.widget) {
-            menu_info.push({ content: 'Rename Slot', slot })
-          }
-
-          if (_slot.removable) {
-            menu_info.push(null)
-            menu_info.push(
-              _slot.locked
-                ? 'Cannot remove'
-                : { content: 'Remove Slot', slot, className: 'danger' }
-            )
-          }
-
-          if (node.getExtraSlotMenuOptions) {
-            menu_info.push(...node.getExtraSlotMenuOptions(slot))
+          const toHide = linksToHide()
+          if (toHide) {
+            menu_info.push({
+              content: toHide.label,
+              callback: () => {
+                const current = linksToHide()
+                if (current) hideLinks(this, scope, current.linkIds)
+              }
+            })
           }
         }
-        options.title = String(
-          (slot.input ? slot.input.type : slot.output?.type) || '*'
-        )
-        if (slot.input && slot.input.type == LiteGraph.ACTION)
-          options.title = 'Action'
 
-        if (slot.output && slot.output.type == LiteGraph.EVENT)
-          options.title = 'Event'
-      } else {
-        // on node
-        menu_info = this.getNodeMenuOptions(node)
+        const _slot = slot.input || slot.output
+        if (!_slot)
+          throw new TypeError(
+            'Both in put and output slots were null when processing context menu.'
+          )
+
+        if (!_slot.nameLocked && !slot.input?.widget) {
+          menu_info.push({ content: 'Rename Slot', slot })
+        }
+
+        if (_slot.removable) {
+          menu_info.push(null)
+          menu_info.push(
+            _slot.locked
+              ? 'Cannot remove'
+              : { content: 'Remove Slot', slot, className: 'danger' }
+          )
+        }
+
+        if (node.getExtraSlotMenuOptions) {
+          menu_info.push(...node.getExtraSlotMenuOptions(slot))
+        }
       }
+      options.title = String(
+        (slot.input ? slot.input.type : slot.output?.type) || '*'
+      )
+      if (slot.input && slot.input.type == LiteGraph.ACTION)
+        options.title = 'Action'
+
+      if (slot.output && slot.output.type == LiteGraph.EVENT)
+        options.title = 'Event'
     } else {
-      menu_info = this.getCanvasMenuOptions()
       if (!this.graph) throw new NullGraphError()
 
       const { reroute, linkSegment, link, stack, group } =
@@ -8653,7 +7972,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         const { graph } = this
         const graphScope = graphScopeOf(graph)
         const stackedLinkIds = stack.links.map(({ id }) => id)
-        new LiteGraph.ContextMenu<string>(getLinkStackMenuOptions(), {
+        showMenu<string>(getLinkStackMenuOptions(), {
           event,
           callback: (item) => {
             const action = typeof item === 'string' ? item : item?.value
@@ -8665,6 +7984,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         })
         return
       }
+      if (link) {
+        this.showLinkMenu(linkSegment ?? link, event, link)
+        return
+      }
+      menu_info = this.getCanvasMenuOptions()
       if (reroute) {
         menu_info.unshift(
           {
@@ -8677,10 +8001,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           },
           null
         )
-      }
-      if (link) {
-        this.showLinkMenu(linkSegment ?? link, event, link)
-        return
       }
       if (group) {
         menu_info.push(null, {
@@ -8695,8 +8015,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
     }
 
-    // show menu
-    new LiteGraph.ContextMenu(menu_info, options)
+    if (node) new LiteGraph.ContextMenu(menu_info, options)
+    else showMenu(menu_info, options)
 
     const createDialog = (options: IDialogOptions) =>
       this.createDialog(

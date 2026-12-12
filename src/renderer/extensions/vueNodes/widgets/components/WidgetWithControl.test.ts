@@ -126,6 +126,47 @@ describe('WidgetWithControl', () => {
     }
   )
 
+  it.for([
+    { type: 'combo', mode: 'increment-wrap', offered: true },
+    { type: 'number', mode: 'increment', offered: false }
+  ] as const)(
+    'offers increment-wrap only when a $type control lists it',
+    async ({ type, mode, offered }) => {
+      const { graph, widgetId, control } = addControlledWidget({
+        type,
+        value: 'a',
+        options: { values: ['a', 'b'] },
+        mode
+      })
+      vi.mocked(app).rootGraph = graph
+      render(WidgetWithControl, {
+        props: {
+          widgetId,
+          modelValue: 'a',
+          component: markRaw(WidgetSelectDefault)
+        },
+        global: {
+          plugins: [
+            createI18n({ legacy: false, locale: 'en', messages: { en } })
+          ]
+        }
+      })
+      const user = userEvent.setup()
+
+      await user.click(screen.getByTestId('value-control'))
+      const wrapRadio = screen.queryByRole('radio', {
+        name: /increment and wrap/i
+      })
+
+      expect(wrapRadio !== null).toBe(offered)
+      expect(screen.getByRole('radio', { checked: true })).toHaveAttribute(
+        'value',
+        mode
+      )
+      expect(control.value).toBe(mode)
+    }
+  )
+
   it('renders the passed component with the widgetId and modelValue', () => {
     const { widgetId } = makeControlWidget()
     mount(widgetId, 42)

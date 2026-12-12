@@ -10,7 +10,7 @@ import { safeReturnTo } from '@/auth/returnTo'
 import { recordBillingEntry, useBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
 import { createBillingRouter, TOPUP_RETURN_PATH } from '@/router'
-import type { BillingWebSessionPhase } from '@/router'
+import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import type { HandoffState } from '@/handoff/handoffTab'
 import { handoffTab } from '@/handoff/handoffTab'
 import { createFakeBillingClient } from '@/test/fakeBillingClient'
@@ -528,9 +528,10 @@ describe('a billing handoff tab', () => {
       error: undefined
     },
     {
-      query: 'intent=checkout&plan=team_monthly&team_credit_stop_id=stop-2',
+      query:
+        'intent=checkout&plan=team_monthly&team_credit_stop_id=stop-2&operation=op-signup',
       fullPath:
-        '/v1/checkout?product=comfyui&return_to=platform_billing&plan=team_monthly&team_credit_stop_id=stop-2',
+        '/v1/checkout?product=comfyui&return_to=platform_billing&plan=team_monthly&team_credit_stop_id=stop-2&operation=op-signup',
       error: undefined
     },
     {

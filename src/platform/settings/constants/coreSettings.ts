@@ -3,8 +3,9 @@ import {
   getDefaultLocale,
   SUPPORTED_LOCALE_OPTIONS
 } from '@/locales/localeConfig'
-import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
+import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { TOUR_SEEN_SETTING } from '@/platform/onboarding/onboardingTours'
+import { QUEUE_SETTINGS } from '@/platform/queue/settings/queueSettings'
 import { CANVAS_NAVIGATION_PRESETS } from '@comfyorg/settings-core/canvasNavigation'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
@@ -417,12 +418,31 @@ export const CORE_SETTINGS: SettingParams[] = [
   },
   {
     id: 'Comfy.VueNodes.HideSafeModelExtensions',
-    category: ['LiteGraph', 'Node Widget', 'HideSafeModelExtensions'],
+    category: ['LiteGraph', 'Combo Widget', 'HideSafeModelExtensions'],
     name: 'Hide .safetensors and .sft extensions',
     type: 'boolean',
     defaultValue: true,
     tooltip:
       'Nodes 2.0 only. Hide these extensions in closed model widgets. Other extensions remain visible; dropdown options and saved values keep full filenames.'
+  },
+  {
+    id: 'Comfy.VueNodes.ShowNestedValuePath',
+    category: ['LiteGraph', 'Combo Widget', 'ShowNestedValuePath'],
+    name: 'Show the containing path for nested values',
+    type: 'combo',
+    options: ['Never', 'Always', 'When Locked'],
+    defaultValue: 'When Locked',
+    tooltip:
+      'Nodes 2.0 only. Show the folder path before the filename in closed model widgets. "When Locked" shows it only while the widget is locked to a folder. While locked, values inside the locked folder show the path relative to it; other values show the full path.'
+  },
+  {
+    id: 'Comfy.VueNodes.CaseInsensitiveModelSort',
+    category: ['LiteGraph', 'Combo Widget', 'CaseInsensitiveModelSort'],
+    name: 'Case insensitive sorting',
+    type: 'boolean',
+    defaultValue: true,
+    tooltip:
+      'Nodes 2.0 only. Sort file lists, such as models, alphabetically regardless of letter case, including for control after generate. Lists the server sends in a deliberate order keep it.'
   },
   {
     id: 'Comfy.Node.DownscaleImagePreviews',
@@ -568,18 +588,29 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'Comfy.DisableFloatRounding',
     category: ['LiteGraph', 'Node Widget', 'DisableFloatRounding'],
-    name: 'Disable default float widget rounding (deprecated).',
+    name: 'Disable default float widget rounding (deprecated)',
     tooltip:
-      '(requires page reload) Deprecated and on by default. Turning it off rounds edited float values to the decimal places of the widget step. Rounding declared by the node always applies.',
+      'Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node.',
+    deprecated: true,
     type: 'boolean',
     defaultValue: true,
     versionModified: '1.61.5'
   },
   {
+    id: 'Comfy.TrimFloatTrailingZeros',
+    category: ['LiteGraph', 'Node Widget', 'TrimFloatTrailingZeros'],
+    name: 'Hide trailing zeros in float widgets',
+    tooltip: 'Shows 1.50 as 1.5 and 2.00 as 2.',
+    type: 'boolean',
+    defaultValue: false
+  },
+  {
     id: 'Comfy.FloatRoundingPrecision',
     category: ['LiteGraph', 'Node Widget', 'FloatRoundingPrecision'],
-    name: 'Float widget rounding decimal places [0 = auto].',
-    tooltip: '(requires page reload)',
+    name: 'Float widget decimal places override (deprecated)',
+    tooltip:
+      'Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node.',
+    deprecated: true,
     type: 'slider',
     attrs: {
       min: 0,
@@ -664,6 +695,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     }
   },
   {
+    id: 'Comfy.Workflow.DefaultGraph',
+    name: 'Graph loaded when no workflow is open',
+    type: 'combo',
+    options: ['Default', 'Empty', 'Stable Diffusion 1.5', 'Z-Image Turbo'],
+    defaultValue: 'Default'
+  },
+  {
     id: 'Comfy.Workflow.WorkflowTabsPosition',
     name: 'Opened workflows position',
     type: 'combo',
@@ -684,15 +722,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true
   },
-  {
-    id: 'Comfy.QueueButton.BatchCountLimit',
-    name: 'Batch count limit',
-    tooltip:
-      'The maximum number of tasks added to the queue at one button click',
-    type: 'number',
-    defaultValue: 100,
-    versionAdded: '1.3.5'
-  },
+  ...QUEUE_SETTINGS,
   {
     id: 'Comfy.Keybinding.UnsetBindings',
     name: 'Keybindings unset by the user',
@@ -878,19 +908,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.4.3'
   },
   {
-    id: 'Comfy.SnapToGrid.GridSize',
-    category: ['LiteGraph', 'Canvas', 'GridSize'],
-    name: 'Snap to grid size',
-    type: 'slider',
-    attrs: {
-      min: 1,
-      max: 500
-    },
-    tooltip:
-      'When dragging and resizing nodes while holding shift they will be aligned to the grid, this controls the size of that grid.',
-    defaultValue: LiteGraph.CANVAS_GRID_SIZE
-  },
-  {
     id: 'Comfy.Canvas.SmartGuides.Enabled',
     category: ['LiteGraph', 'Smart Guides', 'Enabled'],
     name: 'Snap to nearby nodes, groups, and wires while dragging and resizing',
@@ -946,13 +963,26 @@ export const CORE_SETTINGS: SettingParams[] = [
   // Using a new setting id can cause existing users to lose their existing settings.
   {
     id: 'pysssss.SnapToGrid',
-    category: ['LiteGraph', 'Canvas', 'AlwaysSnapToGrid'],
+    category: ['LiteGraph', 'Smart Guides', 'AlwaysSnapToGrid'],
     name: 'Always snap to grid',
     tooltip:
       'When enabled, nodes will automatically align to the grid when moved or resized.',
     type: 'boolean',
     defaultValue: false,
     versionAdded: '1.3.13'
+  },
+  {
+    id: 'Comfy.SnapToGrid.GridSize',
+    category: ['LiteGraph', 'Smart Guides', 'GridSize'],
+    name: 'Snap to grid size',
+    type: 'slider',
+    attrs: {
+      min: 1,
+      max: 500
+    },
+    tooltip:
+      'When dragging and resizing nodes while holding shift they will be aligned to the grid, this controls the size of that grid.',
+    defaultValue: LiteGraph.CANVAS_GRID_SIZE
   },
   {
     id: 'Comfy.Server.ServerConfigValues',
@@ -973,43 +1003,12 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.4.8'
   },
   {
-    id: 'Comfy.Queue.MaxHistoryItems',
-    name: 'Queue history size',
-    tooltip: 'The maximum number of tasks that show in the queue history.',
-    type: 'slider',
-    attrs: {
-      min: 2,
-      max: 256,
-      step: 2
-    },
-    defaultValue: 64,
-    versionAdded: '1.4.12'
-  },
-  {
-    id: 'Comfy.Queue.History.Expanded',
-    name: 'Queue history expanded',
-    type: 'hidden',
-    defaultValue: false,
-    versionAdded: '1.37.0'
-  },
-  {
     id: 'Comfy.WorkflowActions.SeenItems',
     name: 'Seen new workflow action items',
     type: 'hidden',
     defaultValue: [] as string[],
     versionAdded: '1.41.5',
     deprecated: true
-  },
-  {
-    id: 'Comfy.Execution.PreviewMethod',
-    category: ['Comfy', 'Execution', 'PreviewMethod'],
-    name: 'Live preview method',
-    tooltip:
-      'Live preview method during image generation. "default" uses the server CLI setting.',
-    type: 'combo',
-    options: ['default', 'none', 'auto', 'latent2rgb', 'taesd'],
-    defaultValue: 'default',
-    versionAdded: '1.36.0'
   },
   {
     id: 'LiteGraph.Canvas.MaximumFps',
@@ -1138,6 +1137,15 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true,
     versionAdded: '1.10.5'
+  },
+  {
+    id: 'LiteGraph.Reroute.PreferLinkReroutes',
+    name: 'Use link reroutes instead of Reroute nodes',
+    tooltip:
+      'Converts supported Reroute nodes to link reroutes when a workflow loads, hides the Reroute node from node search, and makes reroute shortcuts create link reroutes.',
+    type: 'boolean',
+    defaultValue: false,
+    versionAdded: '1.62.0'
   },
   {
     id: 'LiteGraph.Reroute.SplineOffset',
@@ -1353,23 +1361,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.37.0'
   },
   {
-    id: 'Comfy.Queue.QPOV2',
-    category: ['Comfy', 'Queue', 'Layout'],
-    name: 'Docked job history/queue panel',
-    type: 'boolean',
-    tooltip:
-      'Replaces the floating job queue panel with an equivalent job queue embedded in the job history side panel. You can disable this to return to the floating panel layout.',
-    defaultValue: isNightly,
-    experimental: true
-  },
-  {
-    id: 'Comfy.Queue.ShowRunProgressBar',
-    name: 'Show run progress bar',
-    type: 'hidden',
-    defaultValue: true,
-    versionAdded: '1.41.3'
-  },
-  {
     id: 'Comfy.Node.AlwaysShowAdvancedWidgets',
     category: ['LiteGraph', 'Node Widget', 'AlwaysShowAdvancedWidgets'],
     name: 'Always show advanced widgets on all nodes',
@@ -1389,7 +1380,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: true,
     experimental: false,
     versionAdded: '1.40.0',
-    versionModified: '1.44.5'
+    versionModified: '1.44.5',
+    onChange: async (_value, oldValue) => {
+      if (oldValue === undefined) return
+      const { reloadMissingNodeReplacements } =
+        await import('@/platform/workflowErrors/nodeReplacement/missingNodeScan')
+      await reloadMissingNodeReplacements()
+    }
   },
   {
     id: 'Comfy.Graph.DeduplicateSubgraphNodeIds',
@@ -1435,6 +1432,18 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true,
     versionAdded: '1.55.0'
+  },
+  {
+    id: 'Comfy.ErrorSystem.AutoReplaceMissingModels',
+    category: ['Comfy', 'Error System', 'AutoReplaceMissingModels'],
+    sortOrder: -2.5,
+    name: 'Replace missing models automatically',
+    tooltip:
+      'When a workflow references a model that is not found and exactly one available model matches, use it and list the change in a notification. "Exact name" matches the same file name moved into or out of a subfolder. "Alternative quantization" also matches the same model at a different quantization.',
+    type: 'combo',
+    options: ['Never', 'Exact name', 'Alternative quantization'],
+    defaultValue: 'Never',
+    versionAdded: '1.63.0'
   },
   {
     id: 'Comfy.Workflow.ShowMissingMediaWarning',

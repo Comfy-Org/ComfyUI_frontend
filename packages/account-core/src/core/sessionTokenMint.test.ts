@@ -840,6 +840,65 @@ describe('createSessionTokenMint', () => {
     )
   })
 
+  it.for([
+    { name: 'an hour fast', browserAheadMs: 60 * MINUTE },
+    { name: 'an hour slow', browserAheadMs: -60 * MINUTE }
+  ])(
+    'waits the HTTP-date Retry-After on the server clock when the browser runs $name',
+    async ({ browserAheadMs }) => {
+      const serverNow = T0 - browserAheadMs
+      const { mint } = setup({
+        respond: () =>
+          json(
+            429,
+            { code: 'rate_limited', message: 'x' },
+            {
+              Date: new Date(serverNow).toUTCString(),
+              'Retry-After': new Date(serverNow + 45_000).toUTCString()
+            }
+          )
+      })
+
+      const limited = await mint.mint()
+
+      expect(limited.status === 'error' && limited.retryAfterMs).toBe(45_000)
+    }
+  )
+
+  it('counts a slow 429 body against the HTTP-date Retry-After', async () => {
+    const { mint } = setup({
+      respond: () =>
+        new Response(
+          new ReadableStream<Uint8Array>(
+            {
+              pull(controller) {
+                clock.now += 10_000
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    JSON.stringify({ code: 'rate_limited', message: 'x' })
+                  )
+                )
+                controller.close()
+              }
+            },
+            { highWaterMark: 0 }
+          ),
+          {
+            status: 429,
+            headers: {
+              'Content-Type': 'application/json',
+              Date: new Date(T0).toUTCString(),
+              'Retry-After': new Date(T0 + 45_000).toUTCString()
+            }
+          }
+        )
+    })
+
+    const limited = await mint.mint()
+
+    expect(limited.status === 'error' && limited.retryAfterMs).toBe(35_000)
+  })
+
   it('rejects getWorkspaceToken with the coded failure', async () => {
     const { mint } = setup({
       respond: () => json(403, { code: 'csrf_invalid', message: 'x' })

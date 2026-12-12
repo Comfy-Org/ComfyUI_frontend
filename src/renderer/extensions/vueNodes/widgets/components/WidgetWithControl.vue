@@ -20,6 +20,8 @@ const { widgetId, displayLabel, component } = defineProps<{
 
 const modelValue = defineModel<T>()
 
+const controlModes = computed(() => widgetControl(widgetId)?.modes ?? [])
+
 const controlModel = computed({
   get: () => widgetControl(widgetId)?.value,
   set: (mode) => widgetControl(widgetId)?.update(mode)
@@ -50,7 +52,7 @@ const controlModel = computed({
           dismiss-on-viewport-change
           class="w-auto overflow-visible rounded-lg border-border/50 p-2 shadow-sm"
         >
-          <ValueControlPopover v-model="controlModel" />
+          <ValueControlPopover v-model="controlModel" :modes="controlModes" />
           <PopoverArrow class="fill-background stroke-border/50" />
         </PopoverContent>
       </PopoverRoot>

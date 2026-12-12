@@ -23,26 +23,35 @@
         {{ $t('deploymentSwitcher.reload') }}
       </Button>
     </template>
-    <template v-else>
-      <Button
-        variant="inverted"
-        size="md"
-        as="a"
-        :href="buildUrl"
-        target="_blank"
-        :rel="platformLinkRel()"
-        class="w-full no-underline"
-        data-testid="deployment-build-platform"
-        @click="openFrameOnClick"
-      >
-        {{ buildLabel }}
-        <i
-          v-if="!frameRequest"
-          class="icon-[lucide--square-arrow-out-up-right]"
-          aria-hidden="true"
-        />
-      </Button>
-    </template>
+    <RunningBuildLink
+      v-else-if="runningBuild"
+      :build="runningBuild"
+      surface="deployment-build-actions"
+    />
+    <Button
+      v-else-if="frameRequest"
+      variant="inverted"
+      size="md"
+      class="w-full"
+      data-testid="deployment-build-platform"
+      @click="openFrame(frameRequest)"
+    >
+      {{ buildLabel }}
+    </Button>
+    <Button
+      v-else
+      variant="inverted"
+      size="md"
+      as="a"
+      :href="buildUrl"
+      target="_blank"
+      :rel="platformLinkRel()"
+      class="w-full no-underline"
+      data-testid="deployment-build-platform"
+    >
+      {{ buildLabel }}
+      <i class="icon-[lucide--square-arrow-out-up-right]" aria-hidden="true" />
+    </Button>
   </div>
 </template>
 
@@ -54,22 +63,24 @@ import { useI18n } from 'vue-i18n'
 
 import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 import Button from '@comfyorg/design-system/button/Button'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { DEPLOYMENT_LISTING_FOCUS_RETRY_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import type { PlatformFrameRequest } from '@/platform/workspace/platformFrame/platformFrameUrl'
-import { openPlatformFrameOnClick } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { preinstallRequest } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   platformSurfaceLink,
-  platformLinkRel
+  platformLinkRel,
+  platformLinkWindowFeatures
 } from '@/platform/workspace/utils/platformLink'
+
+import RunningBuildLink from './RunningBuildLink.vue'
+import { useBuildInstall } from './useBuildInstall'
+import { useRunningBuild } from './useRunningBuild'
 
 const { deployment, missingPackGroups, missingModelGroups } = defineProps<{
   deployment: WorkspaceDeployment
@@ -92,19 +103,9 @@ useEventListener(window, 'focus', () => {
 })
 
 const platformFrames = usePlatformFrameStore()
-const workflows = useWorkflowStore()
-const missingNodes = useMissingNodesErrorStore()
-const workflowLacksNodes = computed(
-  () =>
-    missingPackGroups.length > 0 ||
-    missingNodes.missingNodesError !== null ||
-    !!workflows.activeWorkflow?.pendingWarnings?.missingNodeTypes?.length
-)
-const lacksOnlyModels = computed(
-  () => !workflowLacksNodes.value && missingModelGroups.length > 0
-)
-const lacksNothing = computed(
-  () => !workflowLacksNodes.value && missingModelGroups.length === 0
+const { lacksOnlyModels, lacksNothing } = useBuildInstall(
+  () => missingPackGroups,
+  () => missingModelGroups
 )
 
 const frameRequest = computed<PlatformFrameRequest | null>(() => {
@@ -128,10 +129,14 @@ const buildLabel = computed(() => {
     : t('rightSidePanel.openBuildsOnPlatform')
 })
 
-function openFrameOnClick(event: MouseEvent) {
-  if (!frameRequest.value) return
-  openPlatformFrameOnClick(event, frameRequest.value, 'errors_panel')
+function openFrame(request: PlatformFrameRequest) {
+  if (platformFrames.open(request, 'errors_panel')) return
+  window.open(buildUrl.value, '_blank', platformLinkWindowFeatures())
 }
+
+const runningBuild = useRunningBuild(
+  (build) => build.deploymentId === deployment.deployment_id
+)
 
 const buildUrl = computed(() =>
   platformSurfaceLink(

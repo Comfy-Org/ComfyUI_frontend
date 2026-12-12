@@ -3,6 +3,8 @@
     "dockToTop": "停靠到頂部",
     "feedback": "意見回饋",
     "feedbackTooltip": "意見回饋",
+    "freeTierMaxDuration": "每次最多 @:subscription.maxDuration.free",
+    "freeTierMaxDurationHint": "每次執行會在 @:subscription.maxDuration.free 後停止，且仍會計為一次執行",
     "freeTierPartner": "合作夥伴節點需付費方案",
     "freeTierRuns": "剩餘 {available} / {MAX_AVAILABLE} 次運行",
     "partnerRunGate": {
@@ -12,6 +14,10 @@
     "shareTooltip": "分享工作流程"
   },
   "addCreditsDialog": {
+    "amountAboveMax": {
+      "body": "尚未扣款。請選擇較小的金額，或聯絡支援團隊以提高你的上限。",
+      "title": "此金額超過你的工作區儲值上限。"
+    },
     "amountError": {
       "above_max": "單次加值上限為 {amount}。請另行加值以增加更多點數。",
       "below_min": "最低金額為 {amount}。",
@@ -72,6 +78,7 @@
       "body": "未收取任何費用。請再試一次。",
       "title": "無法開啟結帳頁面"
     },
+    "choosePlan": "選擇方案",
     "close": "關閉",
     "continue": "繼續",
     "credits": "{credits} 點數",
@@ -109,11 +116,18 @@
     "opening": "正在開啟…",
     "paidAtCheckout": "{amount}，於結帳時付款",
     "planLine": {
-      "ended": "購買點數不會重新啟用您的 Cloud 方案。請重新訂閱以在 Cloud 上執行工作流程。",
-      "ended_sales_managed": "購買點數不會重新啟用您的雲端方案。請聯絡業務人員以續約。",
-      "free_runs": "購買點數不會啟用 Cloud 方案。免費執行次數用完後，請訂閱以繼續執行工作流程。",
-      "no_plan": "購買點數不會啟用 Cloud 方案。請訂閱以在 Cloud 上執行工作流程。"
+      "ended": "購買點數不會重新啟用你的方案。",
+      "ended_sales_managed": "購買點數不會重新啟用你的方案。請聯絡業務人員續約。",
+      "free_runs": "購買點數不會啟用方案。免費執行次數用完後，執行工作流程需要方案。",
+      "no_plan": "購買點數不會啟用方案。"
     },
+    "planTitle": {
+      "ended": "你需要有效的 Cloud 方案才能在 Cloud 上執行工作流程",
+      "ended_sales_managed": "你需要有效的 Cloud 方案才能在 Cloud 上執行工作流程",
+      "free_runs": "你需要 Cloud 方案才能繼續在 Cloud 上執行工作流程",
+      "no_plan": "你需要 Cloud 方案才能在 Cloud 上執行工作流程"
+    },
+    "plansOpenFailed": "無法開啟方案。請再試一次。",
     "processing": {
       "body": "無需再次付款。",
       "title": "一筆 {amount} 的付款仍在處理中",
@@ -146,6 +160,7 @@
     "addToPrompt": "加入提示詞",
     "agentCostNotice": "Comfy Agent 會使用您的工作區點數。費用會依模型和請求而有所不同。",
     "agentCostNoticeLabel": "Agent 費用通知",
+    "ambiguousWorkflowTarget": "此分頁無法對應至唯一的雲端工作流程。請重新命名同名的工作流程或分頁，然後再試一次。",
     "askUnavailable": "代理程式正在等待此面板無法顯示的步驟。",
     "askUser": {
       "answerRejected": "代理程式無法接受該回答。請變更您的選項或停止此次回合。",
@@ -185,16 +200,26 @@
     "canvasIsEmptyAfterTurn": "此畫布是空的，尚未加入任何內容。目前沒有可執行、儲存或匯出的內容。",
     "canvasNotReadyForSend": "此分頁的畫布尚未準備完成，因此未傳送您的訊息。請稍後再試。",
     "chatOptions": "聊天選項",
-    "chooseWorkflow": "選擇工作流程",
     "close": "關閉",
     "coachBody": "描述您的想法，請它建立並執行工作流程。它可以看到您的畫布和檔案。",
     "coachHistoryBody": "先前的對話會儲存在這裡。開啟其中一個以檢視，或繼續與 Agent 協作。",
     "coachHistoryTitle": "從上次中斷處繼續",
-    "coachHoldNotice": "當您完成或略過導覽後，系統將傳送您的訊息。",
     "coachProgress": "{current} / {total}",
     "coachTitle": "認識您的 Comfy Agent",
     "coachWorkflowBody": "每個工作流程分頁各有自己的聊天。切換分頁時，也會切換至該分頁的聊天。",
     "coachWorkflowTitle": "Agent 一次只會編輯一個工作流程",
+    "comfySkills": "Comfy 技能",
+    "comfySkillsLoadError": "無法載入 Comfy 技能。請再試一次。",
+    "comfySkillsLoading": "正在載入 Comfy 技能…",
+    "compare": {
+      "after": "之後",
+      "before": "之前",
+      "divider": "{name} 的前後比較分隔線",
+      "inspect": "檢視前後差異",
+      "lightboxDescription": "捲動或以雙指縮放，拖曳即可平移，並拖曳分隔線進行比較。",
+      "lightboxTitle": "前後比較：{name}",
+      "openResult": "開啟結果：{name}"
+    },
     "consent": {
       "accept": "開始使用 Comfy Agent",
       "agreeAndContinue": "同意並繼續登入",
@@ -206,6 +231,7 @@
       "errorTitle": "無法啟動 Comfy Agent",
       "loadError": "無法載入您的 Agent 偏好設定。請再試一次。",
       "loadErrorTitle": "無法載入你的 Agent 設定",
+      "paidBadge": "付費功能 · 使用點數",
       "readDocs": "閱讀文件",
       "reject": "暫時略過",
       "saveError": "無法儲存您的偏好設定。請再試一次。",
@@ -217,6 +243,7 @@
     "copied": "已複製！",
     "copy": "複製",
     "copyMarkdown": "複製為 Markdown",
+    "copyTable": "複製表格",
     "copyUnavailable": "此版本僅能複製目前的對話",
     "creditTransitionNotice": "您已用完免費的代理程式點數。後續的代理程式活動會使用您的工作區點數，其中可能包含付費點數。",
     "creditsUsed": "Agent 已使用 {credits} 點額度 | Agent 已使用 {credits} 點額度",
@@ -234,6 +261,7 @@
       "retired": "此請求已不再於此處開放。",
       "unconfirmed": "我們無法確認您的回答。再次嘗試前請檢查畫布。"
     },
+    "deleteFailed": "無法刪除聊天室",
     "deleteSkillMessage": "您確定要刪除「{name}」嗎？此動作無法復原。",
     "deleteSkillTitle": "刪除技能",
     "diagnosticReport": {
@@ -272,16 +300,40 @@
     "entryButton": "代理",
     "entryFailed": "代理程式無法使用",
     "entryFailedReason": "ComfyUI 無法啟動代理程式：{reason}",
+    "entryPoints": {
+      "download_failure": {
+        "ask": "為什麼這次下載失敗？ | 為什麼這些下載失敗？"
+      },
+      "job_failure": {
+        "ask": "為什麼會失敗？",
+        "label": "失敗的工作"
+      },
+      "model_search": {
+        "ask": "尋找此模型並下載。",
+        "askCloud": "尋找我可以使用的類似模型。"
+      },
+      "node_search": {
+        "ask": "尋找適用的節點套件並安裝。",
+        "askCloud": "尋找我可以在這裡使用的替代方案。"
+      },
+      "template_search": {
+        "ask": "協助我尋找或建立適用於此用途的工作流程。"
+      },
+      "workflow_issues": {
+        "ask": "修正此問題。 | 修正這些問題。"
+      }
+    },
     "entryStarting": "代理程式正在啟動…",
     "entryStartingReason": "ComfyUI 正在啟動代理程式：{reason}",
     "errorContext": {
       "allLabel": "所有問題",
-      "draftBlocked": "請先傳送或清除目前訊息，然後再向代理詢問這些錯誤。",
       "noOriginWorkflow": "這些錯誤並非來自目前開啟的工作流程，因此未附加任何內容。",
       "problemCount": "{count} 個問題 | {count} 個問題",
       "remove": "移除附加的問題",
+      "reportUnavailable": "無法附加完整的錯誤報告。Agent 將只取得錯誤摘要。",
       "workflowChanged": "含有這些錯誤的工作流程已不再開啟，因此未附加任何內容。"
     },
+    "expandTable": "展開表格",
     "extensionChange": {
       "disabled": "已停用節點套件 {pack}",
       "enabled": "已啟用節點套件 {pack}",
@@ -290,6 +342,7 @@
     },
     "feedbackCaption": "分享意見回饋",
     "firstChatFreeNotice": "免費試用您的首次聊天！",
+    "fixIssuesPrompt": "修正此工作流程中的 {count} 個問題 | 修正此工作流程中的 {count} 個問題",
     "focusNode": "在畫布上顯示",
     "focusNodeLabel": "在畫布上顯示 {node}",
     "followedChatOpenFailed": "無法開啟 {workflowName} 的聊天。",
@@ -310,12 +363,29 @@
     "latest": "最新",
     "loadFailed": "無法載入代理程式面板。",
     "loadingWorkflowChats": "正在載入 {workflowName} 的聊天",
+    "lowAllowanceNotice": "您的免費 Agent 額度即將用盡。除非您加值點數，否則下一個請求可能會在中途停止。",
+    "lowAllowanceNoticeLabel": "免費 Agent 額度即將用盡",
+    "lowAllowanceNoticeMember": "您的免費 Agent 額度即將用盡。下一個請求可能會在中途停止。",
     "malformedEvent": "代理程式傳送了此面板無法讀取的事件",
     "manageSkills": "管理技能",
     "maximize": "最大化面板",
     "mention": "提及節點",
     "minimize": "最小化面板",
+    "model": "模型",
     "modelAuto": "自動",
+    "modelGroupModels": "模型",
+    "modelGroupRecommended": "建議使用",
+    "modelOptionDefault": "預設",
+    "modelOptionDefaultDescription": "建議使用，高智慧",
+    "modelOptionFast": "快速",
+    "modelOptionFastDescription": "便宜 90%",
+    "modelRunControlTooltip": "模型與執行權限",
+    "modelRunModeAsk": "先詢問",
+    "modelRunModeAskDescription": "核准每次工作流程執行",
+    "modelRunModeAuto": "自動執行",
+    "modelRunModeAutoDescription": "不詢問就執行工作流程",
+    "modelSaveFailed": "無法儲存模型選擇。請再試一次。",
+    "modelSelectionDisabled": "目前無法選擇模型。",
     "newChat": "新增對話",
     "newChatTitle": "未命名",
     "noNodesToMention": "此工作流程中沒有節點",
@@ -324,6 +394,38 @@
     "noSkillsHint": "新增一項，以教導代理程式您反覆使用的偏好設定。",
     "noSkillsYet": "尚無技能",
     "noWorkflowsToReference": "沒有可供參照的工作流程",
+    "nodeAsk": {
+      "busy": "Comfy Agent 仍在處理中。完成後再傳送你的問題。",
+      "button": "詢問代理",
+      "examplePrompts": "範例提示詞",
+      "examples": {
+        "animate": "讓它動起來",
+        "buildAround": "以此為核心建立工作流程",
+        "combine": "將這些合併成一個工作流程",
+        "describeResult": "描述此結果",
+        "editImage": "編輯此圖片",
+        "explainGroup": "說明這個群組",
+        "explainSettings": "說明這些設定",
+        "fixError": "修正此錯誤",
+        "howConnect": "這些要怎麼連接？",
+        "improvePrompt": "改善此提示詞",
+        "looksOff": "為什麼看起來不太對？",
+        "makeSharper": "讓它更銳利",
+        "moreCinematic": "讓它更具電影感",
+        "rightModel": "這是適合我的模型嗎？",
+        "shorten": "縮短它",
+        "suggestSettings": "建議更好的設定",
+        "upscale": "將此放大",
+        "whatCanIDo": "我可以用這個模型做什麼？",
+        "whatDoesNode": "這個節點的功能是什麼？",
+        "whatMissing": "我遺漏了什麼？",
+        "whyFailing": "為什麼會失敗？"
+      },
+      "notSent": "你的問題未傳送，因為聊天中已有草稿。",
+      "placeholder": "詢問所選節點的相關問題",
+      "send": "傳送",
+      "workflowChanged": "含有這些節點的工作流程已不再開啟，因此未傳送任何內容。"
+    },
     "nodeSelection": {
       "bannerSubtitle": "選取一個或多個節點以加入作為參照",
       "bannerTitle": "提及圖表中的節點",
@@ -436,9 +538,10 @@
     "runNoticeExpanded": "代理程式可以修改您的工作流程。請使用編排器工具列中的「執行」權限，控制是否要在執行前要求確認。",
     "runPermissions": "執行權限",
     "runPermissionsDescription": "選擇代理何時需要您的同意",
+    "savedWorkflowNotReadyForSend": "ComfyUI 無法辨識此儲存的工作流程。請稍候再試一次。",
     "savingWorkflow": "正在儲存工作流程",
+    "scrollableTable": "可捲動表格",
     "selectWorkflowForNodes": "請先選取工作流程",
-    "selectWorkflowToGenerate": "選擇要在其中生成的工作流程",
     "send": "傳送",
     "sendBlockedByInvalidAttachments": "{count} 個檔案無法傳送。請移除後再傳送。",
     "sendBlockedByInvalidVideo": "{name} 不是有效的影片。請移除後再傳送。",
@@ -509,6 +612,7 @@
       }
     },
     "switchWorkflowForNodes": "切換至 {workflowName} 以新增節點。",
+    "table": "表格",
     "takeTour": "開始導覽",
     "targetNavigationUnavailable": "此工作流程目標已無法使用。",
     "targetWorkflowOpenFailed": "無法開啟目標工作流程。",
@@ -518,6 +622,8 @@
     "title": "Comfy Agent",
     "toolDownloadedModel": "已下載 {file}",
     "toolDownloadingModel": "正在下載 {file}",
+    "toolDownloadingModelBytes": "正在下載 {file}（{size}）",
+    "toolDownloadingModelPercent": "正在下載 {file}（{percent}%）",
     "toolFailed": "{tool} 失敗",
     "toolFailedDownload": "下載 {file} 失敗",
     "toolFailedSkill": "載入 {skill} 失敗",
@@ -531,12 +637,19 @@
     "toolOutcomeUnknown": "{tool} — 結果未知",
     "toolRemovedNodePack": "已移除節點套件",
     "toolRemovingNodePack": "正在移除節點套件",
+    "toolRunApprovalBlocked": "因無法驗證核准狀態，工作流程執行已遭阻擋",
     "toolSavedPreference": "已儲存偏好設定",
     "toolSavingPreference": "正在儲存偏好設定",
     "toolSwitchedNodePack": "已切換節點套件",
     "toolSwitchedTabs": "已切換分頁",
     "toolSwitchingNodePack": "正在切換節點套件",
     "toolSwitchingTabs": "正在切換分頁",
+    "turnWaitBusy": "代理忙碌中。即將開始…",
+    "turnWaitLimitHeading": "{count} 個代理正在執行。|{count} 個代理正在執行。",
+    "turnWaitLimitHeadingFallback": "您的代理目前全都忙碌中。",
+    "turnWaitLimitNotice": "{heading} 完成後即會開始。|{heading} 其中一個完成後即會開始。",
+    "turnWaitLimitNoticeFallback": "{heading} 其中一個完成後即會開始。",
+    "turnWaitStarting": "等待開始…",
     "typeToSearch": "輸入以搜尋",
     "unavailableWorkflowReference": "{name}（無法使用）",
     "unsavedWorkflow": "未儲存",
@@ -551,7 +664,6 @@
     "workedForMinutes": "已處理 {minutes} 分 {seconds} 秒",
     "workedForSeconds": "已處理 {seconds} 秒",
     "workedNotConfirmedOnCanvas": "您的畫布上的變更尚未確認",
-    "workflowEditNotice": "代理現在可以編輯 {workflow}。一次只能處理 1 個工作流程。",
     "workflowReferenceUnavailableReason": "此參照的工作流程已無法使用，或您沒有存取權限。",
     "workflowSyncFailedDetail": "此工作流程是使用不相容的文件版本建立。您的畫布未受到變更。",
     "workflowSyncFailedDetailCatalogMismatch": "此工作流程中的節點自代理上次查看後已變更。您的畫布未受到變更。您的下一則訊息會傳送您的畫布，讓代理重新建立其工作流程副本。",
@@ -559,11 +671,13 @@
     "workflowSyncFailedDetailStaleHost": "此頁面的版本比代理服務更新，因此尚無法在這裡顯示代理所做的變更。服務更新完成後，重新載入頁面即可查看。",
     "workflowSyncFailedTitle": "此工作流程無法同步",
     "workflows": "工作流程",
-    "working": "處理中..."
+    "working": "處理中...",
+    "yourSkills": "您的技能"
   },
   "apiNodesSignInDialog": {
     "message": "合作夥伴節點在第三方服務上執行，並使用您帳戶中的點數。請登入以連結您的帳戶。",
     "partnerNodesInWorkflow": "此工作流程中的合作夥伴節點",
+    "sessionRefreshed": "您的登入狀態已更新。請再次執行工作流程。",
     "signIn": "登入",
     "title": "登入以執行合作夥伴節點",
     "tooltip": "合作夥伴節點在第三方服務上執行。它們使用點數，這是 Comfy 唯一的付費部分。",
@@ -585,6 +699,11 @@
     "ariaLabel": {
       "assetCard": "{name} - {type} 資源",
       "loadingAsset": "載入資源中"
+    },
+    "askAgent": {
+      "findAndDownload": "請代理程式尋找並下載它",
+      "findSimilar": "請代理程式尋找相似項目",
+      "orAsk": "或 {askAgent}。"
     },
     "assetCollection": "資產收藏",
     "assets": "資產",
@@ -654,24 +773,42 @@
     "fileSize": "檔案大小",
     "fileUpload": {
       "accessDenied": "您目前的工作階段無法將模型上傳至此工作區。",
+      "addToBuild": "改為新增至建置版本",
+      "addingToDeployment": "正在新增至部署...",
       "cancelled": "上傳已取消。",
+      "checkAgain": "再次檢查",
+      "checking": "正在檢查檔案...",
       "choose": "選擇檔案",
+      "deploymentModelsOff": "此工作區尚未啟用將模型新增至部署的功能。",
+      "destination": "上傳至",
       "drop": "或將 .safetensors 檔案拖放到這裡",
+      "dropAlone": "將 .safetensors 檔案拖放至此處",
       "failed": "上傳失敗。請再試一次。",
       "featureDisabled": "目前無法上傳模型。",
+      "findInLoader": "從載入器的模型清單中選取它。",
+      "mayBeListed": "上傳已取消。檔案可能仍在部署中，你可以在那裡將其移除。",
+      "notAddedToDeployment": "{name} 未新增至此部署。請再次嘗試以取代它。",
       "notSafetensors": "只能上傳 .safetensors 檔案。",
       "notStopped": "無法確認先前的上傳已停止，因此未再次傳送檔案。",
       "planUnavailable": "無法檢查你的方案。請再試一次。",
       "privateModelsDisabled": "你的方案不包含私人模型。",
       "progress": "{sent} / {total}",
+      "ready": "準備就緒",
       "reconnecting": "正在重新連線...",
+      "removingEarlier": "正在移除先前的檔案...",
       "saving": "正在儲存到你的媒體庫…",
       "sessionExpired": "此上傳已過期。請再試一次以開始新的上傳。",
+      "stillAdding": "仍在新增至部署。請在幾分鐘後再次檢查。",
+      "stillListed": "無法移除檔案。它仍列在部署中。",
       "stopping": "正在停止先前的上傳…",
+      "toDeployment": "此部署",
+      "toLibrary": "工作區資源庫",
       "transferEstimate": "{rate}/秒 · 剩餘 {time}",
       "tryAgain": "再試一次",
+      "typesNotLoaded": "無法載入模型類型。",
       "unsupportedType": "雲端尚無法儲存此模型類型。請選擇其他類型。",
       "upload": "上傳",
+      "uploadToLibrary": "上傳至工作區庫",
       "uploading": "正在上傳 {name}"
     },
     "filterBy": "篩選條件",
@@ -703,6 +840,7 @@
     "missingModelImportUnknownType": "其他模型類型",
     "missingModelImportWillReplace": "此匯入將取代下列的 {model}：",
     "modelAssociatedWithLink": "您提供的連結所對應的模型：",
+    "modelAvailableInAllProjects": "此工作區中的所有專案皆可使用",
     "modelInfo": {
       "addBaseModel": "新增基礎模型...",
       "addTag": "新增標籤...",
@@ -820,7 +958,32 @@
       "whitelistInfo": "關於未列入白名單的網站"
     },
     "deleteAccount": {
-      "contactSupport": "若要刪除你的帳號，請聯絡 {email}"
+      "blockedIntro": "您必須先完成以下事項，才能刪除帳戶：",
+      "blockers": {
+        "billing_active": "取消您的付費方案，並等待方案結束。若有待處理或失敗的付款，請先完成付款。",
+        "managed_by_organization": "您的公司透過單一登入管理此帳戶。請聯絡 support{'@'}comfy.org 以刪除帳戶。",
+        "self_serve_unavailable": "請聯絡 support{'@'}comfy.org 以完成刪除您的帳戶。",
+        "team_workspace_owner": "刪除您擁有的團隊工作區。"
+      },
+      "button": "刪除帳戶",
+      "confirmLabel": "輸入 {email} 以確認",
+      "contactSupport": "若要刪除你的帳號，請聯絡 {email}",
+      "deletedMessage": "我們已將您登出，並開始刪除您的資料。您無法再次登入此帳戶。",
+      "deletedTitle": "正在刪除您的帳戶",
+      "emailMismatch": "該電子郵件地址與您的帳戶不符。",
+      "failed": "我們無法刪除您的帳戶",
+      "irreversible": "此操作無法復原。",
+      "keptNote": "我們會保留法律要求的帳務和稅務記錄。",
+      "loadFailed": "我們無法確認您的帳戶是否可刪除。請稍後再試。",
+      "publishedNote": "您發布的工作流程會繼續保留，但不會顯示您的名稱。",
+      "removesApiKeys": "您的 API 金鑰",
+      "removesContent": "您個人工作區中的上傳內容和生成產出",
+      "removesCredits": "任何未使用的點數",
+      "removesIntro": "刪除您的 Comfy 帳戶會將其從 Comfy Cloud 和 Comfy Registry 中移除。這會移除：",
+      "removesSignIn": "您的登入資訊和個人資料",
+      "teamNote": "您在團隊工作區中建立的工作流程和檔案會保留在團隊中，但不會顯示您的名稱。",
+      "title": "要刪除您的帳戶嗎？",
+      "workflowsNote": "我們會保留您儲存的工作流程內容，但不會保留其名稱或您的名稱。"
     },
     "desktopHost": {
       "continueInBrowser": "請在瀏覽器中完成登入",
@@ -1157,6 +1320,39 @@
     },
     "zoomLabel": "景別"
   },
+  "chat": {
+    "assistant": "助理",
+    "connectGenerator": "將 Generate Text.text 連接至 Chat.text。",
+    "connectInput": "將 Chat Input.text 連接至 Generate Text.prompt。",
+    "conversation": "對話",
+    "executionFailed": "對話執行失敗。請查看工作流程錯誤以瞭解詳細資訊。",
+    "generatedImage": "生成的影像",
+    "historyFailed": "無法載入對話歷史紀錄。",
+    "image": "[影像]",
+    "keyboardHint": "按 Enter 傳送 · 按 Shift+Enter 換行",
+    "loading": "正在載入歷史紀錄…",
+    "message": "訊息",
+    "messagePlaceholder": "訊息…",
+    "oneTurn": "一次執行 = 一輪對話",
+    "queueFailed": "伺服器未接受此工作流程。",
+    "queueUnknown": "無法確認執行狀態。再次嘗試前，請使用「停止」檢查。",
+    "renderingImage": "⏳ 正在算繪影像…",
+    "reset": "重設",
+    "resetFailed": "無法重設對話。",
+    "resetMessage": "這會刪除 {filename} 的對話歷史紀錄與已儲存的模型狀態。其他使用此檔名的工作流程也會失去該狀態。",
+    "resetTitle": "要刪除已儲存的對話嗎？",
+    "resetting": "正在重設…",
+    "resumeFailed": "無法重新連線至對話。",
+    "running": "正在執行…",
+    "send": "傳送",
+    "sendFailed": "無法傳送您的訊息。請再試一次。",
+    "stop": "停止",
+    "stopFailed": "無法停止對話執行。",
+    "title": "聊天",
+    "useSend": "請在 Chat 節點中使用「傳送」來執行此對話。",
+    "you": "您",
+    "yourTurn": "輪到您了"
+  },
   "clipboard": {
     "errorMessage": "複製到剪貼簿失敗",
     "errorNotSupported": "您的瀏覽器不支援剪貼簿 API",
@@ -1420,7 +1616,6 @@
     "Add Group For Selected Nodes": "為選取的節點新增群組",
     "Add Node": "新增節點",
     "Add Subgraph to Library": "將子圖加入程式庫",
-    "Adjust Size": "調整大小",
     "Align Selected To": "對齊選取項目至",
     "Bottom": "底部",
     "Bypass": "略過",
@@ -1441,7 +1636,10 @@
     "Expand Node": "展開節點",
     "Extensions": "擴充功能",
     "FavoriteWidget": "收藏元件",
+    "Fit Height": "符合高度",
+    "Hide Advanced": "隱藏進階選項",
     "Hide Link": "隱藏連線",
+    "Hide Links": "隱藏連線",
     "Horizontal": "水平",
     "Inputs": "輸入",
     "Left": "左側",
@@ -1454,6 +1652,7 @@
     "Open in Mask Editor": "在遮罩編輯器中開啟",
     "Outputs": "輸出",
     "Paste": "貼上",
+    "Paste (Clipspace)": "貼上（Clipspace）",
     "Paste Image": "貼上圖片",
     "Pin": "釘選",
     "Properties": "屬性",
@@ -1470,8 +1669,8 @@
     "Search": "搜尋",
     "Shape": "形狀",
     "Shapes": "形狀",
-    "Show Downscaled Preview": "顯示縮小預覽",
-    "Show Full Resolution": "顯示完整解析度",
+    "Show Advanced": "顯示進階選項",
+    "Show Full Resolution": "一律顯示完整解析度",
     "Show Link": "顯示連線",
     "Show Links": "顯示連線",
     "Title": "標題",
@@ -1479,6 +1678,7 @@
     "UnfavoriteWidget": "取消收藏元件",
     "Unpack Subgraph": "解包子圖",
     "Unpin": "取消釘選",
+    "Use Automatic Preview": "使用自動預覽",
     "Vertical": "垂直",
     "deprecated": "已棄用",
     "new": "新"
@@ -1540,6 +1740,7 @@
     "topUp": {
       "addMoreCredits": "儲值點數",
       "addMoreCreditsToRun": "儲值點數以執行",
+      "amountAboveMax": "此金額超過您工作區的儲值上限。尚未扣款。請選擇較小的金額，或聯絡支援團隊以提高上限。",
       "amountToPayLabel": "需支付的美元金額",
       "autoTopUp": {
         "prompt": "點數快用完了嗎？開啟自動儲值。",
@@ -1586,6 +1787,16 @@
       "paymentProcessingFlyout": "付款處理中。您不需要再次付款。",
       "paymentProcessingTitle": "一筆 {amount} 的付款仍在處理中",
       "paymentProcessingTitleNoAmount": "一筆付款仍在處理中",
+      "planCallout": {
+        "bodyContactSales": "購買點數不會重新啟用您的方案。請聯絡業務團隊以續約。",
+        "bodyEnded": "購買點數不會重新啟用您的方案。",
+        "bodyFreeRuns": "購買點數不會啟用方案。免費執行次數用完後，執行工作流程需要方案。",
+        "bodyNoPlan": "購買點數不會啟用方案。",
+        "choosePlan": "選擇方案",
+        "titleEnded": "您需要有效的 Cloud 方案才能在 Cloud 上執行工作流程",
+        "titleFreeRuns": "您需要 Cloud 方案才能繼續在 Cloud 上執行工作流程",
+        "titleNoPlan": "您需要 Cloud 方案才能在 Cloud 上執行工作流程"
+      },
       "planRequiredContactSales": "購買點數不會重新啟用您的雲端方案。請聯絡業務人員以續約。",
       "planRequiredFreeRuns": "購買點數不會啟用 Cloud 方案。免費執行次數用完後，請訂閱以繼續執行工作流程。",
       "planRequiredResubscribe": "購買點數不會重新啟用您的 Cloud 方案。請重新訂閱以在 Cloud 上執行工作流程。",
@@ -1703,6 +1914,7 @@
     "MHR_POSE_DATA": "MHR_POSE_DATA",
     "MODEL": "模型",
     "MODEL_PATCH": "模型修補",
+    "MODEL_STATE": "MODEL_STATE",
     "MODEL_TASK_ID": "模型任務ID",
     "MOGE_GEOMETRY": "MOGE_幾何",
     "MOGE_MODEL": "MOGE_模型",
@@ -1764,7 +1976,7 @@
   },
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
-    "compatibleEnvironments": "相容的環境",
+    "compatibleEnvironments": "相容的建置",
     "createCustomDeployment": "建立自訂建置",
     "currentTooltip": "正在 {deployment} 上執行",
     "customDeployment": {
@@ -1789,7 +2001,7 @@
     "failedToSetDefault": "無法變更工作區預設部署",
     "failedToSwitch": "無法切換",
     "fullLabel": "{build} · {deployment}",
-    "incompatibleEnvironments": "不相容的環境",
+    "incompatibleEnvironments": "不相容的建置",
     "labelWithDetail": "{label} · {detail}",
     "landed": "正在 {deployment} 上執行",
     "later": "稍後",
@@ -1801,6 +2013,7 @@
     "manageBuilds": "管理 Build",
     "manageDeploymentsTooltip": "在開發者平台上管理您的建置及其部署。",
     "membersStartOn": "未自行選擇部署的成員將從此開始",
+    "minutesLeft": "約剩 {count} 分鐘",
     "missingNodes": "缺少 {count} 個節點 | 缺少 {count} 個節點",
     "missingNodesAfterReason": "它無法執行此工作流程。它缺少 {nodes}。",
     "missingNodesNamed": "{deployment} 無法執行此工作流程。它缺少 {nodes}。",
@@ -1811,6 +2024,8 @@
     "notCheckedAfterReason": "無法檢查它是否能執行此工作流程。",
     "notCheckedNamed": "無法檢查 {deployment} 是否能執行此工作流程。",
     "notReadyTooltip": "正在 {deployment} 上執行。它尚未就緒，因此工作不會執行，直到它就緒為止。",
+    "openBuildOnPlatform": "在 Platform 上開啟 {deployment}",
+    "openShortcut": "按 O 在 Platform 上開啟。",
     "pickFailed": "{deployment} 啟動失敗，因此作業不會執行。請再次啟動它，或選擇一個已就緒的部署。",
     "pickGone": "您選擇的部署已不存在。",
     "pickGoneDetail": "此瀏覽器現在在 Comfy Cloud 上執行。請再次選擇一個部署以使用。",
@@ -1851,12 +2066,14 @@
     "startOnPlatformLabel": "在開發者平台上啟動 {deployment}",
     "status": {
       "building": "建置中",
+      "deploying": "正在部署",
       "failed": "失敗",
       "notReady": "尚未就緒",
       "provisioning": "正在啟動",
       "starting": "正在啟動",
       "stopped": "已停止",
-      "stopping": "正在停止"
+      "stopping": "正在停止",
+      "updating": "正在更新"
     },
     "stoppedStartTooltip": "正在 {deployment} 上執行。它已停止，因此作業不會執行。開啟此選單以啟動它。",
     "stoppedTooltip": "正在 {deployment} 上執行。它目前已停止，因此工作不會執行，直到您在開發者平台上啟動它。",
@@ -1878,6 +2095,8 @@
       "tabsReturn": "無論如何重新載入後，您開啟的分頁都會回復。",
       "title": "要先儲存工作流程再切換嗎？"
     },
+    "updatingTo": "正在更新至 v{next}",
+    "updatingVersion": "v{version}，正在更新至 v{next}",
     "version": "v{version}",
     "versionChanged": "{deployment} 現在執行 v{version}。重新載入以使用其節點。",
     "versionChangedNoVersion": "{deployment} 現在執行不同版本。重新載入以使用其節點。",
@@ -1971,6 +2190,7 @@
         "toastTitleOne": "缺少媒體輸入"
       },
       "missing_model": {
+        "displayMessageBuild": "這些模型不在 {build} 中。請將它們加入該建置，或開啟節點以選擇該建置已有的模型。",
         "displayMessageCloud": "請匯入模型，或開啟節點進行替換。",
         "displayMessageDeployment": "這些模型不在 {deployment} 上。請將它們新增至該部署的建置，或開啟節點以選擇該部署已有的模型。",
         "displayMessageOss": "請下載模型，或開啟節點進行替換。",
@@ -1988,6 +2208,7 @@
         "toastTitleOneOss": "{modelName} 缺失"
       },
       "missing_node": {
+        "displayMessageBuild": "這些節點不在 {build} 中。請將其套件加入該建置，或將其替換。",
         "displayMessageCloud": "雲端不支援所需的自訂節點。請以支援的節點取代。",
         "displayMessageDeployment": "這些節點不在 {deployment} 上。請將其套件新增至該部署的建置，或將其替換。",
         "displayMessageOss": "請安裝缺少的套件以使用此工作流程。",
@@ -2065,6 +2286,41 @@
         "title": "需要存取權限",
         "toastMessage": "此執行需要目前帳戶無法取得的存取權限。",
         "toastTitle": "需要存取權限"
+      },
+      "budget_exceeded": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_apiKey": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_deployment": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.deployment",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.deployment",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_user": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_workspace": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
       },
       "content_blocked": {
         "itemLabel": "{nodeName}",
@@ -2394,6 +2650,7 @@
     "defaultTitle": "發生錯誤",
     "executionFailedWhileDisconnected": "即時連線無法使用時，工作失敗。",
     "extensionFileHint": "這可能是由於以下指令碼所致",
+    "jobWorkflowUnavailableForAgent": "無法開啟此工作執行的工作流程，因此代理無法查看它。",
     "loadWorkflowTitle": "由於重新載入工作流程資料時發生錯誤，已中止載入",
     "noStackTrace": "沒有可用的堆疊追蹤",
     "promptExecutionError": "提示執行失敗",
@@ -2402,6 +2659,7 @@
   },
   "errorOverlay": {
     "askAgent": "詢問代理",
+    "checkingBuilds": "正在檢查哪些建置可以執行此工作流程",
     "createCustomBuild": "建立自訂建置",
     "missingMedia": "有些節點缺少必要的輸入",
     "missingModels": "缺少 {count} 個必要模型",
@@ -2480,6 +2738,7 @@
     "addNode": "新增節點...",
     "addNodeFilterCondition": "新增節點篩選條件",
     "agentCreated": "代理建立",
+    "agentEditNotSent": "您的編輯尚未傳送至代理程式",
     "agentExtensionAdded": "您的代理已新增 {name}",
     "agentExtensionDisableFailed": "無法停用擴充功能。請再試一次。",
     "agentFinishedUnseen": "Agent 已回覆",
@@ -3013,6 +3272,7 @@
     "recentReleases": "近期版本"
   },
   "helpCenter": {
+    "askAgent": "詢問 Agent",
     "clickToLearnMore": "點擊了解更多 →",
     "desktopUserGuide": "桌面版使用指南",
     "docs": "文件",
@@ -3745,8 +4005,8 @@
     "versionLoadFailed": "無法載入版本。請關閉此選擇器後再試一次。"
   },
   "maskEditor": {
-    "activateLayer": "啟用圖層",
     "applyToWholeImage": "套用至整張圖片",
+    "applyToWholeImageHelp": "選取影像中所有相符的顏色。關閉時，選取範圍會限制在你點擊的連通區域。",
     "baseImageLayer": "基礎影像圖層",
     "baseLayerPreview": "基礎圖層預覽",
     "black": "黑色",
@@ -3759,34 +4019,52 @@
     "colorSelectSettings": "顏色選擇設定",
     "colorSelector": "顏色選擇器",
     "fillOpacity": "填充不透明度",
+    "fillOpacityHelp": "油漆桶填滿區域的強度。較低的值會讓更多原始影像保持可見。點擊已完全遮罩的區域則會改為清除遮罩。",
     "hardness": "硬度",
-    "imageLayer": "影像圖層",
-    "invert": "反轉",
+    "hardnessHelp": "筆刷邊緣的銳利程度。100% 為硬邊緣；較低的值會讓邊緣逐漸淡化。",
+    "image": "影像",
+    "invertMask": "反轉遮罩",
     "layers": "圖層",
     "livePreview": "即時預覽",
-    "maskBlendingOptions": "遮罩混合選項",
+    "livePreviewHelp": "當「容差」、「選取不透明度」或「方法」變更時，會在點擊位置重新套用上一次的選取。",
+    "maskBlending": "遮罩混合",
+    "maskBlendingHelp": "遮罩的顯示方式。黑色與白色會為遮罩區域染色。負片會反轉遮罩顯示。",
     "maskLayer": "遮罩圖層",
     "maskOpacity": "遮罩不透明度",
     "maskTolerance": "遮罩容差",
+    "maskToleranceHelp": "像素的遮罩必須多麼接近完全不透明，才會視為會阻止選取的邊緣。",
     "method": "方法",
+    "methodHelp": "比較顏色的方式。簡單會使用原始顏色。HSL 會比較色相、飽和度與亮度。LAB 會比對感知色彩。",
+    "methodHsl": "HSL",
+    "methodLab": "LAB",
+    "methodSimple": "簡單",
     "mirrorHorizontal": "水平鏡像",
     "mirrorVertical": "垂直鏡像",
     "negative": "負片",
     "opacity": "不透明度",
     "openMaskEditor": "在遮罩編輯器中開啟",
     "paintBucketSettings": "油漆桶設定",
+    "paintBucketToleranceHelp": "相鄰區域的遮罩覆蓋程度必須與點擊位置多麼相近，才會一起填滿。較高的值會填滿較大的區域。",
     "paintLayer": "繪圖圖層",
     "redo": "重做",
     "resetToDefault": "重設為預設值",
     "rotateLeft": "向左旋轉",
     "rotateRight": "向右旋轉",
     "selectionOpacity": "選取不透明度",
-    "smoothingPrecision": "平滑精度",
+    "selectionOpacityHelp": "顏色選取的塗繪強度。較低的值會讓更多原始影像保持可見。",
     "stepSize": "步進大小",
+    "stepSizeHelp": "筆刷印記之間的距離。較小的步長會產生較平滑的筆畫；較大的步長會留下間隙。",
     "stopAtMask": "於遮罩處停止",
+    "stopAtMaskHelp": "選取連通區域時，避免選取範圍跨越既有的遮罩邊緣。",
     "thickness": "粗細",
     "title": "遮罩編輯器",
     "tolerance": "容差",
+    "toleranceHelp": "相鄰顏色可相差多少仍會被納入。較高的值會填滿更多影像區域。",
+    "toolColorSelect": "顏色選取",
+    "toolEraser": "橡皮擦",
+    "toolPaintBucket": "油漆桶",
+    "toolPaintPen": "塗繪筆",
+    "toolPen": "筆工具",
     "undo": "復原",
     "white": "白色"
   },
@@ -4062,6 +4340,12 @@
       "title": "此工作流程有缺少的節點"
     }
   },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "請代理尋找並下載",
+      "findSimilar": "請代理尋找相似的模型"
+    }
+  },
   "nightly": {
     "badge": {
       "label": "預覽版本",
@@ -4126,6 +4410,7 @@
     "VEED": "VEED",
     "Veo": "Veo",
     "Vidu": "維度",
+    "Viggle": "Viggle",
     "Wan": "Wan",
     "WaveSpeed": "WaveSpeed",
     "ace": "ace",
@@ -4157,6 +4442,7 @@
     "dancer": "舞者",
     "debug": "除錯",
     "detection": "偵測",
+    "direct3d_v3": "direct3d_v3",
     "experimental": "實驗性",
     "fal": "fal",
     "fibo": "fibo",
@@ -4196,6 +4482,7 @@
     "mochi": "mochi",
     "model": "模型",
     "model specific": "模型專用",
+    "model_state": "模型狀態",
     "moss_image": "moss_image",
     "move": "move",
     "multigpu": "多GPU",
@@ -4207,6 +4494,7 @@
     "photomaker": "photomaker",
     "pixart": "pixart",
     "post-processors": "後處理器",
+    "postprocessing": "後處理",
     "pre-processors": "前處理器",
     "preprocessors": "前處理器",
     "primitive": "基礎元件",
@@ -4308,6 +4596,16 @@
     "unknownNode": "未知",
     "willBeReplacedBy": "此節點將被替換為："
   },
+  "nodeSearch": {
+    "askAgent": {
+      "badge": "代理",
+      "findAlternative": "請代理尋找替代方案",
+      "findAlternativeDescription": "尋找可執行相同工作的節點",
+      "findAndInstall": "請代理尋找並安裝",
+      "findAndInstallDescription": "尋找節點套件並安裝"
+    },
+    "noMatch": "沒有符合「{query}」的節點"
+  },
   "nodeTemplates": {
     "enterName": "輸入名稱",
     "notLoaded": "無法載入已儲存的範本，因此未儲存變更，以避免覆寫這些範本。請重新載入頁面後再試一次。",
@@ -4342,7 +4640,6 @@
       "loginRequired": "登入以繼續。",
       "missingRequest": "找不到此授權請求。請從用戶端應用程式重新啟動。",
       "noWorkspaces": "此請求沒有可用的合格工作區。",
-      "notYou": "不是您嗎？",
       "permissionsHeader": "權限",
       "redirectNotice": "您將被重新導向至",
       "resourceFallback": "此應用程式",
@@ -4517,7 +4814,8 @@
     "deploySetup": "將您的設定部署到 Comfy Cloud",
     "deploySetupDialog": {
       "body": "將您的本機設定部署至 Comfy Cloud 作為 Build，然後在 ComfyUI 中使用，或將其作為可自動擴展的 API 呼叫。",
-      "missingNodesBody": "Comfy Cloud 沒有此工作流程所使用的部分節點。請將您的本機設定部署至 Comfy Cloud 作為建置版本，然後在 ComfyUI 中使用，或將其作為可自動擴展的 API 呼叫。",
+      "missingBody": "建置會帶入您的自訂節點和模型，讓此工作流程能直接執行。",
+      "missingTitle": "部署建置以在 Comfy Cloud 上執行此項目",
       "platformTabBlocked": "工作流程已儲存。再次點擊「在平台上部署」以繼續。",
       "pointGpu": "在強大的雲端 GPU 上執行",
       "pointNodes": "帶上您的自訂節點與模型",
@@ -4646,9 +4944,24 @@
   },
   "platformFrame": {
     "buildFailed": "建置失敗。{deployment} 未部署。",
+    "buildFailure": {
+      "comfyuiStart": "ComfyUI 無法使用這些自訂節點啟動。",
+      "commitMissing": "自訂節點已釘選至其儲存庫中不存在的提交。",
+      "dependencies": "無法一併安裝自訂節點的相依套件。",
+      "download": "無法下載自訂節點或模型。",
+      "nodeTest": "自訂節點未通過測試。",
+      "packUnavailable": "無法擷取 {pack}。",
+      "packageIndex": "Python 套件索引暫時無法使用。請在幾分鐘後再試一次。",
+      "repositoryNotFound": "找不到 {repository}。請檢查網址，以及確認該儲存庫為公開。",
+      "repositoryPrivate": "自訂節點的 GitHub 儲存庫不存在或為私人。",
+      "stopped": "建置已停止。",
+      "tooLong": "建置耗時過長，已停止。",
+      "versionNotFound": "{pack} 沒有版本 {version}。"
+    },
     "buildStep": "步驟 {step}／{of}",
     "buildTakesMinutes": "這需要幾分鐘。您可以繼續工作。",
     "building": "正在建置 {deployment}",
+    "buildingBuild": "正在建置 {build}",
     "deployFailed": "部署失敗。{deployment} 已建置，但未部署。",
     "deploying": "正在部署 {deployment}",
     "finishingOnPrevious": "正在 v{version} 上完成您的工作。 | 正在 v{version} 上完成您的 {count} 項工作。",
@@ -4657,7 +4970,7 @@
     "nothingChanged": "沒有變更：{deployment} 仍執行 v{version}。",
     "nothingChangedNoVersion": "沒有變更：{deployment} 仍如先前一樣執行。",
     "openOnPlatform": "在平台上開啟",
-    "preinstallTitle": "預先安裝模型以執行此工作流程",
+    "preinstallTitle": "安裝模型以執行此工作流程",
     "readyNew": "{deployment} 已就緒",
     "readyUpdate": "{deployment} 現在執行 v{version}。",
     "readyUpdateReload": "{deployment} 現在執行 v{version}。重新載入以使用其節點。",
@@ -4672,6 +4985,7 @@
     "viewDetails": "檢視詳細資料"
   },
   "profileMenu": {
+    "balanceHiddenFromMembers": "只有工作區擁有者和工作區管理員可以查看餘額。",
     "balanceUnavailable": "無法載入您的餘額。",
     "billingSettings": "帳務設定",
     "credits": "點數",
@@ -4689,6 +5003,9 @@
   },
   "progressToast": {
     "allDownloadsCompleted": "所有下載已完成",
+    "building": "建置中",
+    "buildingStep": "正在建置第 {step}／{of} 步",
+    "deploying": "部署中",
     "downloadingModel": "正在下載模型...",
     "downloadsFailed": "{count} 個下載失敗 | {count} 個下載失敗",
     "failed": "失敗",
@@ -4699,21 +5016,159 @@
     },
     "finished": "已完成",
     "importingModels": "正在匯入模型",
+    "modelsInBuild": "{name} 已在您的建置中 | 您的建置中有 {count} 個模型",
     "noImportsInQueue": "佇列中沒有 {filter}",
     "pending": "處理中",
     "progressCount": "{completed} / {total}",
+    "ready": "就緒",
     "taskUnavailable": "下載任務已無法使用。",
     "uploadsInLibrary": "{name} 已在你的媒體庫中 | 你的媒體庫中有 {count} 個模型"
+  },
+  "projects": {
+    "assetOpenError": "無法開啟此項目",
+    "assetsVisibilityNotice": "管理員可以查看此專案中上傳及生成的檔案。",
+    "copy": {
+      "copied": "已複製到 {project}",
+      "copiedDescription": "{name} 現在位於 {project} 中。原始版本未變更。",
+      "copiedHeading": "已複製",
+      "hint": "僅列出您可新增工作流程的專案。",
+      "intro": "將「{name}」複製到專案中。原始項目將維持不變。",
+      "menuItem": "複製到專案…",
+      "noProjects": "沒有可用的專案",
+      "noProjectsMessage": "您可以將工作流程複製到您身為建置者或專案管理員的專案中。您尚未加入任何專案。",
+      "notCopiedHeading": "未複製",
+      "notSynced": "此工作流程尚未儲存至您的帳戶。請先儲存，然後再試一次。",
+      "openCopy": "開啟副本",
+      "outputs": "輸出結果",
+      "project": "專案",
+      "runs": "執行記錄",
+      "search": "搜尋專案",
+      "selectProject": "選取專案",
+      "shareLinks": "分享連結",
+      "theWorkflow": "該工作流程",
+      "title": "複製到專案"
+    },
+    "create": {
+      "created": "已建立專案",
+      "submit": "建立專案",
+      "title": "建立專案"
+    },
+    "deleteWorkflow": {
+      "confirm": "刪除工作流程",
+      "restoreNotice": "您可在 30 天內聯絡支援團隊以還原它。之後將會永久刪除。"
+    },
+    "edit": {
+      "saved": "已更新專案",
+      "submit": "儲存",
+      "title": "編輯專案"
+    },
+    "errors": {
+      "contentNotPublishable": "無法發佈專案中的內容。請切換至預設專案以發佈。",
+      "invalidRequest": "請檢查專案詳細資料後再試一次。",
+      "nameTaken": "已存在同名專案。請選擇其他名稱。",
+      "notFound": "找不到此專案。它可能已被移除，或您可能已不再擁有存取權。",
+      "notWorkspaceMember": "這些人員已不在工作區中，並已從清單中移除：{names}。請檢查成員後再試一次。",
+      "notWorkspaceMemberUnknown": "部分選取的人員已不在工作區中。請檢查成員後再試一次。",
+      "permissionDenied": "您沒有在此工作區中執行此操作的權限。",
+      "plansUnavailable": "無法開啟方案。請再試一次。",
+      "unknown": "發生問題。請再試一次。"
+    },
+    "form": {
+      "description": "說明",
+      "descriptionPlaceholder": "此專案的用途是什麼？",
+      "members": "成員",
+      "name": "名稱",
+      "namePlaceholder": "未命名",
+      "runOn": "執行於",
+      "runOnOwn": "僅限自有機器",
+      "runOnShared": "Comfy 雲端",
+      "untitledDefault": "未命名 {number}",
+      "workspace": "工作區"
+    },
+    "frozen": {
+      "manage": "管理方案",
+      "message": "您可以檢視您的工作，但此專案凍結期間無法編輯或執行。",
+      "title": "此專案為唯讀",
+      "workspaceMessage": "您的方案已不再包含專案，因此無法建立更多專案。升級後即可再次建立專案。",
+      "workspaceTitle": "專案為唯讀"
+    },
+    "limit": {
+      "message": "您的方案包含一個專案。升級即可建立更多專案。|您的方案包含 {count} 個專案。升級即可建立更多專案。",
+      "messageNoCount": "您已達到方案的專案數量上限。升級即可建立更多專案。",
+      "notNow": "現在不要",
+      "title": "您已達到專案數量上限",
+      "upgrade": "升級方案"
+    },
+    "members": {
+      "clearSearch": "清除搜尋",
+      "invite": "邀請",
+      "inviteRole": "受邀成員的角色",
+      "noMatches": "沒有相符的成員",
+      "owner": "擁有者",
+      "ownersSeeOutputs": "工作區擁有者可以查看成員的輸出結果",
+      "remove": "移除 {name}",
+      "roleFor": "{name} 的角色",
+      "roles": {
+        "admin": "專案管理員",
+        "editor": "編輯者",
+        "viewer": "檢視者"
+      },
+      "searchLabel": "搜尋工作區成員",
+      "searchPlaceholder": "以電子郵件邀請"
+    },
+    "newProject": "新增專案",
+    "notFound": {
+      "itemMessage": "此項目可能已被刪除，或您無權存取。",
+      "itemTitle": "找不到項目"
+    },
+    "switcher": {
+      "defaultBadge": "預設",
+      "defaultName": "專案",
+      "disabledReason": "正在切換專案…",
+      "escHint": "ESC",
+      "label": "切換專案，目前專案：{name}",
+      "manageProject": "管理專案",
+      "noResults": "沒有符合「{query}」的專案。",
+      "searchPlaceholder": "搜尋專案",
+      "unsaved": {
+        "message": "這些工作流程有尚未儲存的變更。",
+        "tabsStayWithProject": "開啟的分頁會保留在各自的專案中。"
+      }
+    }
   },
   "queue": {
     "completedIn": "於 {duration} 完成",
     "downloadedOfTotal": "{downloaded}／{total}",
     "downloadingModel": "正在下載 {name}",
     "downloadingModelOf": "正在下載 {name}（第 {index} 個，共 {count} 個）",
+    "failedToClearJobs": "無法清除工作。請再試一次。",
+    "held": {
+      "cardDescription": "暫停的工作不會自行啟動，即使提高預算或新月份開始後也是如此。準備好後請繼續執行。",
+      "cardDescriptionNoResume": "暫停的工作不會自行啟動。請聯絡工作區擁有者以繼續執行。",
+      "cardTitle": "{n} 項工作已暫停 | {n} 項工作已暫停",
+      "checkUnavailable": "無法檢查預算。請稍後再試。",
+      "deselectAll": "取消全選",
+      "dismiss": "關閉",
+      "noFreeSlot": "同時執行的工作過多。請在執行中的工作完成後再繼續。",
+      "notMoved": "部分工作無法繼續。請稍後再試。",
+      "resultResumed": "已恢復 {n} 個工作。 | 已恢復 {n} 個工作。",
+      "resultStillHeld": "{n} 個工作仍處於暫停狀態。 | {n} 個工作仍處於暫停狀態。",
+      "resume": "繼續",
+      "resumeAll": "全部繼續",
+      "resumeFailed": "無法繼續工作。請稍後再試。",
+      "resumeSelected": "繼續選取項目",
+      "select": "選取工作",
+      "selectedCount": "已選取 {count} 項",
+      "spendDenied": "此工作區目前無法使用點數。請檢查其點數與帳單，然後再繼續。",
+      "stillOnHold": "工作仍處於暫停狀態"
+    },
+    "heldBudgetCheckUnavailable": "因無法檢查預算而暫停",
+    "heldBudgetUsedUp": "預算已用盡",
     "inQueue": "排隊中...",
     "initializingAlmostReady": "初始化中 - 即將完成",
     "jobAddedToQueue": "工作已加入佇列",
     "jobDetails": {
+      "askAgent": "詢問代理",
       "computeHoursUsed": "運算時數",
       "errorMessage": "錯誤訊息",
       "estimatedFinishIn": "預計完成於",
@@ -4745,6 +5200,7 @@
     },
     "jobMenu": {
       "addToCurrentWorkflow": "加入目前工作流程",
+      "askAgentAboutFailure": "向代理詢問此次失敗",
       "cancelJob": "取消工作",
       "copyErrorMessage": "複製錯誤訊息",
       "copyJobId": "複製工作 ID",
@@ -4752,6 +5208,7 @@
       "download": "下載",
       "exportWorkflow": "匯出工作流程",
       "inspectAsset": "檢視資產",
+      "noWorkflowData": "無法將此工作開啟為工作流程。請稍候再試。",
       "openAsWorkflowNewTab": "以工作流程於新分頁開啟",
       "openWorkflowNewTab": "於新分頁開啟工作流程",
       "removeJob": "移除工作",
@@ -4759,6 +5216,7 @@
     },
     "jobQueueing": "任務排入佇列中",
     "onBuild": "{detail} · {build}",
+    "onHold": "已暫停",
     "toggleJobHistory": "切換工作歷史"
   },
   "releaseToast": {
@@ -4772,16 +5230,21 @@
     "addFavorite": "收藏",
     "addMissingItems": "將缺少的項目加入 Build",
     "addMissingModelsToBuild": "將缺少的模型新增至建置",
+    "addModelsToBuild": "將這些模型加入 {build}。",
+    "addModelsToDeploymentBuild": "將這些模型加入 {deployment} 的建置。",
+    "addToBuild": "將這些加入 {build}，然後部署新版本。",
     "addToDeploymentBuild": "請將這些項目加入 Platform 上 {deployment} 的 Build，然後部署新版本。",
     "advancedInputs": "進階輸入",
     "askAgent": "詢問代理程式",
     "askAgentAbout": "向代理程式詢問 {title}",
     "askAgentAboutAll": "向代理程式詢問 {count} 個問題 | 向代理程式詢問全部 {count} 個問題",
     "blockedLastRun": "上次執行被阻擋",
+    "buildingVersion": "正在建置 v{version}",
     "bypass": "繞過",
     "cloudLacksCustomNodes": "Comfy Cloud 沒有這些自訂節點",
     "collapse": "收合",
     "color": "節點顏色",
+    "deployingVersion": "正在部署 v{version}",
     "editBuildOnPlatform": "在平台上編輯建置",
     "editSubgraph": "編輯子圖",
     "editTitle": "編輯標題",
@@ -4896,7 +5359,7 @@
       "unknownPack": "未知的節點包",
       "unsupportedOnBuild": "此建置不支援：{cause}",
       "unsupportedOnBuildNoCause": "此建置不支援",
-      "unsupportedTitle": "不支援的節點包",
+      "unsupportedTitle": "缺少節點套件",
       "viewInManager": "在管理器中檢視"
     },
     "missingResourcesWarning": "缺少資源",
@@ -5169,6 +5632,7 @@
     "Canvas": "畫布",
     "Canvas Navigation": "畫布導航",
     "ColorPalette": "色彩調色盤",
+    "Combo Widget": "組合方塊小工具",
     "Comfy": "Comfy",
     "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy-Desktop",
@@ -5349,6 +5813,9 @@
     },
     "modelLibrary": "模型庫",
     "modelLibraryLoadFailed": "無法載入模型。請檢查伺服器連線，並使用重新整理重試。",
+    "modelLibraryTab": {
+      "noMatch": "沒有符合「{query}」的模型"
+    },
     "newBlankWorkflow": "建立新的空白工作流程",
     "noFilesFound": "找不到檔案",
     "noFilesFoundMessage": "上傳檔案或生成內容以在此查看",
@@ -5358,6 +5825,7 @@
     "nodeLibraryTab": {
       "allNodes": "所有節點",
       "blueprints": "藍圖",
+      "bookmarksStillSaving": "您的書籤仍在儲存中。請稍候再試。",
       "custom": "自訂",
       "essentials": "基本功能",
       "filterOptions": {
@@ -5476,6 +5944,7 @@
       "status": {
         "agentReplied": "Agent 已回覆",
         "agentWorking": "Agent 作業中",
+        "editNotSent": "尚未將編輯內容傳送給 Agent",
         "runFailed": "執行失敗",
         "runFinished": "執行完成",
         "unsavedChanges": "尚未儲存的變更",
@@ -5700,7 +6169,7 @@
     "maxDuration": {
       "creator": "30 分鐘",
       "founder": "30 分鐘",
-      "free": "30 分鐘",
+      "free": "10 分鐘",
       "pro": "1 小時",
       "standard": "30 分鐘"
     },
@@ -5783,12 +6252,57 @@
     "plansLink": {
       "blockedBody": "您的瀏覽器封鎖了新分頁。請開啟方案頁面以選擇方案。",
       "blockedTitle": "方案頁面未開啟",
+      "budgetRefused": {
+        "apiKey": "您正在使用的 API 金鑰已用完本月預算。它可於 {resetDate} 再次執行，或聯絡工作區擁有者以提高預算。",
+        "apiKeyNoDate": "您正在使用的 API 金鑰已用完本月預算。請聯絡工作區擁有者以提高預算。",
+        "batchNotRun": "{n} 未執行。",
+        "batchQueued": "{n} 個執行中有 {queued} 個已排入佇列。 | {n} 個執行中有 {queued} 個已排入佇列。",
+        "deployment": "此部署已用完本月預算，因此已暫停。請聯絡工作區擁有者以提高預算，然後再次啟動它。",
+        "owner": {
+          "apiKey": "您正在使用的 API 金鑰本月已用完預算：已使用 {spent}／共 {limit} 點數。請提高預算以立即執行，或等到 {resetDate}。",
+          "cannotRaise": {
+            "apiKey": "您正在使用的 API 金鑰本月已用完預算：已使用 {spent}／共 {limit} 點數。可於 {resetDate} 再次執行。",
+            "deployment": "此部署本月已用完預算：已使用 {spent}／共 {limit} 點數，因此已暫停。請於 {resetDate} 再次啟動。",
+            "heldApiKey": "此工作的 API 金鑰本月已用完預算：已使用 {spent}／共 {limit} 點數。可於 {resetDate} 再次執行。",
+            "user": "您本月已用完預算：已使用 {spent}／共 {limit} 點數。您可於 {resetDate} 再次執行。",
+            "workspace": "此工作區本月已用完預算：已使用 {spent}／共 {limit} 點數。可於 {resetDate} 再次執行。"
+          },
+          "creditsDontRaiseBudget": "購買點數不會提高預算。",
+          "deployment": "此部署本月已用完預算：已使用 {spent}／共 {limit} 點數，因此已暫停。請提高預算，然後再次啟動部署。",
+          "heldApiKey": "此工作的 API 金鑰本月已用完預算：已使用 {spent}／共 {limit} 點數。請提高預算以立即執行，或等到 {resetDate}。",
+          "heldJobTitle": "此工作仍處於暫停狀態",
+          "moreBudgets": "查看另外 {n} 個已達上限的預算 | 查看另外 {n} 個已達上限的預算",
+          "ofLimit": "共 {limit} 點數",
+          "raiseBudget": "提高預算",
+          "scope": {
+            "api_key": "API 金鑰",
+            "deployment": "部署",
+            "member": "成員",
+            "workspace": "工作區"
+          },
+          "user": "您本月已用完預算：已使用 {spent}／共 {limit} 點數。請提高預算以立即執行，或等到 {resetDate}。",
+          "workspace": "此工作區本月已用完預算：已使用 {spent}／共 {limit} 點數。請提高預算以立即執行，或等到 {resetDate}。"
+        },
+        "runningJobsMayStop": "已在執行的工作若需要使用更多這筆預算，也可能會停止。",
+        "unavailable": {
+          "body": "我們剛才無法檢查預算。這是我們這邊的問題，與您的預算無關。",
+          "tryAgain": "再試一次",
+          "tryAgainIn": "於 {seconds} 秒後再試一次"
+        },
+        "unscopedNoDate": "此工作區中的一筆預算已於本月用盡。請聯絡工作區擁有者以提高預算。",
+        "user": "您已用完此工作區本月分配給您的預算。您可於 {resetDate} 再次執行，或聯絡工作區擁有者以提高預算。",
+        "userNoDate": "您已用完此工作區本月分配給您的預算。請聯絡工作區擁有者以提高預算。",
+        "workspace": "此工作區已用完本月預算。您可於 {resetDate} 再次執行，或聯絡工作區擁有者以提高預算。",
+        "workspaceNoDate": "此工作區已用完本月預算。請聯絡工作區擁有者以提高預算。"
+      },
       "checkoutUnfinishedBody": "開啟「方案」頁面以再試一次。您的瀏覽器阻擋了它自行開啟。",
       "checkoutUnfinishedTitle": "您的結帳程序未完成",
       "choosePlan": "選擇方案",
       "openPlansPage": "開啟方案頁面",
       "runRefusedEnded": "您的方案已結束。重新訂閱即可繼續在雲端執行工作流程。",
       "runRefusedFreeRunsUsed": "您已用完全部 {total} 次免費執行。訂閱即可繼續在雲端執行工作流程。",
+      "runRefusedGoogleSignIn": "免費的雲端執行僅適用於使用 Google 登入的帳戶。請使用 Google 登入，或選擇方案以在雲端執行工作流程。",
+      "runRefusedGoogleSignInTitle": "免費執行需要使用 Google 登入",
       "runRefusedManualBlock": "此工作區已遭封鎖。請聯絡支援團隊。",
       "runRefusedNoPlan": "在雲端執行工作流程需要方案。",
       "runRefusedProjectCap": "此專案已達支出上限。",
@@ -5895,6 +6409,12 @@
     "pricingBlurbEnterprise": "企業洽談",
     "pricingBlurbQuestions": "問題諮詢",
     "pricingBlurbSeeDetails": "查看詳情",
+    "projectChange": {
+      "freezesIntro": "此專案將變為唯讀： | 這 {count} 個專案將變為唯讀：",
+      "freezesOutro": "您仍可檢視它們，但無法編輯或執行任何內容。不會刪除任何資料。",
+      "limitBlocked": "當您達到或超過新方案的上限時，將無法建立更多專案。目前尚無法關閉或刪除專案。每個專案都會計入上限。",
+      "limitIntro": "您的所有專案都會保持啟用狀態。不會有任何專案遭凍結或刪除。"
+    },
     "reactivatePlan": "恢復訂閱",
     "reactivateToUseCredits": "請重新啟用您的方案以使用這些點數",
     "refillsAfterPayment": "付款完成後補充",
@@ -6098,6 +6618,13 @@
   },
   "templateWorkflows": {
     "allTemplates": "所有範本",
+    "askAgentForHelp": "向 Agent 尋求協助",
+    "catalogNotice": {
+      "bundled": "無法連線至範本目錄。正在顯示 ComfyUI 隨附的範本。",
+      "cache": "無法連線至範本目錄。正在顯示 {date} 的範本。",
+      "cacheUndated": "無法連線至範本目錄。正在顯示先前儲存的範本。",
+      "retry": "重試"
+    },
     "categories": "分類",
     "category": {
       "3D": "3D",
@@ -6123,17 +6650,21 @@
     },
     "clearAllFilters": "清除所有篩選器",
     "detail": {
+      "askAgentAboutFailure": "詢問 Agent 此失敗問題",
+      "askAgentAboutFailures": "詢問 Agent 這些失敗問題",
       "backToTemplates": "返回 {category}",
       "breadcrumbLabel": "範本導覽",
+      "cancelledShort": "已取消",
       "cloudUpsellDescription": "無需在本機設定或下載，即可在雲端 GPU 上執行。",
       "cloudUpsellTitle": "在 Comfy Cloud 中執行此範本",
       "descriptionLess": "顯示較少",
       "descriptionMore": "顯示更多",
       "downloadAssetsAndOpen": "下載資產並開啟",
       "downloadAssetsAndOpenWithSize": "下載資產並開啟（{size}）",
-      "downloadCancelled": "已取消下載",
-      "downloadFailed": "下載失敗",
-      "downloadFailedHint": "無法完成下載。請使用「重試」再試一次。",
+      "downloadCancelledNamed": "已取消下載 {model}",
+      "downloadFailedNamed": "{model} 下載失敗",
+      "downloadFailedReason": "無法完成下載。",
+      "downloadFailedStatus": "下載失敗",
       "downloadModel": "下載模型",
       "downloadModelNamed": "下載 {model}",
       "downloadPaused": "已暫停",
@@ -6144,6 +6675,7 @@
       "downloaded": "已下載",
       "downloading": "正在下載",
       "downloadingModel": "正在下載 {model}",
+      "downloadsFailed": "{count} 項下載失敗 | {count} 項下載失敗",
       "getItManually": "手動取得",
       "inputAssets": "輸入素材",
       "inputMediaTypes": {
@@ -6153,12 +6685,15 @@
       },
       "installed": "已安裝",
       "justOpen": "直接開啟",
+      "modelDownloads": "模型下載",
       "models": "模型",
+      "moreFailureOptions": "{model} 的更多選項",
       "open": "開啟",
       "openInCloud": "在雲端中開啟",
       "partnerNodeDescription": "選擇要在本機或 Comfy Cloud 中執行此工作流程。",
       "partnerNodeTitle": "此工作流程使用合作夥伴節點",
       "requirements": "範本需求",
+      "retryAllDownloads": "全部重試",
       "retryDownload": "重試",
       "retryDownloadNamed": "重試下載 {model}",
       "unavailable": "無法使用",
@@ -6178,6 +6713,7 @@
     "modelFilter": "模型篩選",
     "modelsSelected": "{count} 個模型",
     "noResults": "找不到範本",
+    "noResultsAskAgent": "請嘗試其他關鍵字，或{askAgent}",
     "noResultsHint": "請嘗試調整您的搜尋或篩選條件",
     "paidTemplate": {
       "badgeLabel": "合作夥伴 API",
@@ -6219,6 +6755,7 @@
   "toastMessages": {
     "a1111CoreNodesUnavailable": "無法載入工作流程，因為此 ComfyUI 安裝缺少核心節點。請確認後端是否正確啟動。",
     "a1111EmbeddingsUnavailable": "無法從伺服器載入嵌入向量。工作流程已匯入，但嵌入向量名稱保留為純文字。",
+    "altDropHint": "提示：拖放時按住 Alt（Mac 上為 Option），即可將檔案新增為載入節點，而非開啟其工作流程。",
     "assetDropFailed": "無法載入拖放的資產",
     "batchStoppedOnWorkflowChange": "已排入佇列 {queued} 個，共要求 {requested} 個。由於您切換了工作流程而停止，否則其餘項目會執行錯誤的工作流程。",
     "cannotCreateSubgraph": "無法建立子圖",
@@ -6277,7 +6814,6 @@
     "missingMediaVerificationFailed": "無法驗證遺失的媒體。部分輸入可能不會顯示在「問題」分頁中。",
     "missingModelVerificationFailed": "無法驗證遺失的模型。部分模型可能不會顯示在「問題」分頁中。",
     "modelLoadedSuccessfully": "3D 模型載入成功",
-    "modelTooLargeToPreview": "模型過大，無法預覽（上限為 {maxSize} MB）",
     "modelsAndCacheCleared": "模型和執行快取已清除。",
     "modelsUnloaded": "模型已卸載。",
     "no3dScene": "沒有 3D 場景可套用材質",
@@ -6440,6 +6976,7 @@
     },
     "browseToLockFolder": "開啟資料夾以鎖定",
     "folderLocked": "已鎖定至資料夾：{name}",
+    "goToFolder": "前往資料夾：{name}",
     "lockFolder": "鎖定資料夾：{name}",
     "node2only": "僅限 Node 2.0",
     "precisionLimit": "已停用遞增／遞減：數值超過 JavaScript 精確度限制（±2^53）",
@@ -6459,11 +6996,6 @@
       "resizeLeftCorner": "從左側角落調整大小",
       "resizeRightCorner": "從右側角落調整大小",
       "thumbnailSize": "縮圖大小",
-      "thumbnailSizes": {
-        "compact": "精簡",
-        "large": "大型",
-        "standard": "標準"
-      },
       "topResult": "最佳結果：{result}"
     },
     "valueControl": {
@@ -6480,6 +7012,8 @@
       },
       "increment": "增加數值",
       "incrementDesc": "數值加 1 或選擇下一個選項",
+      "incrementWrap": "遞增並循環",
+      "incrementWrapDesc": "選取下一個選項，在最後一個選項後回到第一個",
       "linkToGlobal": "連結到",
       "linkToGlobalDesc": "連結至全域數值控制設定的唯一數值",
       "linkToGlobalSeed": "全域數值",
@@ -6692,8 +7226,10 @@
         "addCredits": "新增點數",
         "available": "可用",
         "availableUntil": "可使用至 {date}",
+        "hiddenFromMembers": "只有工作區擁有者和工作區管理員可以查看點數餘額。",
         "inUse": "目前使用中",
         "overdrawn": "您使用的點數比擁有的多 {count} 點。請加值點數以繼續執行。|您使用的點數比擁有的多 {count} 點。請加值點數以繼續執行。",
+        "pendingUsage": "已扣除最近執行所使用的 {count} 點數 | 已扣除最近執行所使用的 {count} 點數",
         "plan": "方案",
         "planOfPool": "{total} 中剩餘 {remaining}",
         "planTooltip": "方案點數會優先於儲值點數使用。",
@@ -6769,6 +7305,11 @@
           "title": "您的方案"
         }
       },
+      "projectsOwnerNotice": {
+        "body": "當此工作區啟用專案功能後，只有擁有者和工作區管理員能看到點數餘額及工作區支出。成員會保留各自的使用量。您無需採取任何動作。",
+        "dismiss": "關閉",
+        "title": "成員將無法再查看點數餘額"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "正在將點數加入您的帳戶。不會再次向您收費。",
@@ -6789,7 +7330,7 @@
     },
     "changeRoleDialog": {
       "demoteConfirm": "降級為成員",
-      "demoteMessage": "他們將失去管理員權限。",
+      "demoteMessage": "對方將失去擁有者存取權。",
       "demoteTitle": "要將 {name} 降級為成員嗎？",
       "error": "角色更新失敗",
       "promoteConfirm": "設為擁有者",
@@ -6871,7 +7412,9 @@
         "cancelInvite": "取消邀請",
         "changeRole": "變更角色",
         "copyInviteLink": "複製邀請連結",
+        "makeWorkspaceAdmin": "設為工作區管理員",
         "removeMember": "移除成員",
+        "removeWorkspaceAdmin": "移除工作區管理員",
         "resendInvite": "重新發送邀請",
         "setCreditLimit": "設定點數上限"
       },
@@ -7026,7 +7569,27 @@
         "message": "工作區詳細資料已儲存。",
         "title": "工作區已更新"
       }
+    },
+    "workspaceAdminDialog": {
+      "error": "無法更新工作區管理員",
+      "grantConfirm": "設為工作區管理員",
+      "grantMessage": "工作區管理員可以查看每個專案的輸出內容，也可以建立專案。他們無法變更帳務或角色，也無法對擁有者或其他工作區管理員執行操作。",
+      "grantSuccess": "已新增工作區管理員",
+      "grantTitle": "要將 {name} 設為工作區管理員嗎？",
+      "revokeConfirm": "移除工作區管理員",
+      "revokeMessage": "對方將成為成員，並保留其所在專案的存取權。",
+      "revokeSuccess": "已移除工作區管理員",
+      "revokeTitle": "要將 {name} 從工作區管理員中移除嗎？"
     }
+  },
+  "workspaceSignIn": {
+    "chooseAccount": "選擇 Cloud 帳戶",
+    "continueWithAccount": "以 {email} 身分繼續",
+    "continueWithApiKey": "使用您已儲存的 API 金鑰繼續",
+    "failedDetail": "Cloud 無法確認您的 Comfy Workspace 帳戶。",
+    "reload": "重新載入 Cloud",
+    "reloadDetail": "Workspace 登入耗時過久。請重新載入 Cloud，以安全地選擇帳戶。",
+    "signIn": "使用您的 Workspace 帳戶登入"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "您目前無法在此帳戶建立工作區。",
@@ -7041,6 +7604,7 @@
     "personal": "個人",
     "roleMember": "成員",
     "roleOwner": "擁有者",
+    "roleWorkspaceAdmin": "工作區管理員",
     "scopeCaption": "工作區只會影響您使用的額度。",
     "scopeTooltip": "使用合作夥伴節點的執行會從此工作區扣除額度。與雲端不同，每個工作區都會儲存至您慣用的輸出資料夾。",
     "searchPlaceholder": "搜尋工作區...",

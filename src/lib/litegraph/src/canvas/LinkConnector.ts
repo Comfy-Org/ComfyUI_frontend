@@ -125,7 +125,6 @@ export class LinkConnector {
   overWidget?: IBaseWidget
   /** The type (returned by downstream callback) for {@link overWidget} */
   overWidgetType?: string
-  overInput?: INodeInputSlot
 
   /** The reroute beneath the pointer, if it is a valid connection target. */
   overReroute?: Reroute
@@ -754,24 +753,18 @@ export class LinkConnector {
         return
       }
 
-      // Track the actual slot to use for all connections
       let targetSlot = output
 
       for (const link of renderLinks) {
         link.connectToSubgraphOutput(targetSlot, this.events)
 
-        // If we just connected to an EmptySubgraphOutput, check if we should reuse the slot
         if (output instanceof EmptySubgraphOutput && ioNode.slots.length > 0) {
-          // Get the last created slot (newest one)
           const createdSlot = ioNode.slots[ioNode.slots.length - 1]
 
-          // Only reuse the slot if the next link's type would be compatible
-          // Otherwise, keep using EmptySubgraphOutput to create a new slot
           const nextLink = renderLinks.at(renderLinks.indexOf(link) + 1)
           if (nextLink && link.fromSlot.type === nextLink.fromSlot.type) {
             targetSlot = createdSlot
           } else {
-            // Reset to EmptySubgraphOutput for different types
             targetSlot = output
           }
         }
@@ -786,11 +779,10 @@ export class LinkConnector {
         return
       }
 
-      // Same logic for SubgraphInputNode if needed
       let targetSlot = input
+      let createdSlot: SubgraphInput | undefined
 
       for (const link of renderLinks) {
-        // Validate the connection type before proceeding
         if (
           'canConnectToSubgraphInput' in link &&
           !link.canConnectToSubgraphInput(targetSlot)
@@ -804,20 +796,16 @@ export class LinkConnector {
           continue
         }
 
+        const existingSlots = new Set(ioNode.slots)
         link.connectToSubgraphInput(targetSlot, this.events)
+        createdSlot =
+          ioNode.slots.find((slot) => !existingSlots.has(slot)) ?? createdSlot
 
-        // If we just connected to an EmptySubgraphInput, check if we should reuse the slot
-        if (input instanceof EmptySubgraphInput && ioNode.slots.length > 0) {
-          // Get the last created slot (newest one)
-          const createdSlot = ioNode.slots[ioNode.slots.length - 1]
-
-          // Only reuse the slot if the next link's type would be compatible
-          // Otherwise, keep using EmptySubgraphInput to create a new slot
+        if (input instanceof EmptySubgraphInput && createdSlot) {
           const nextLink = renderLinks.at(renderLinks.indexOf(link) + 1)
           if (nextLink && link.fromSlot.type === nextLink.fromSlot.type) {
             targetSlot = createdSlot
           } else {
-            // Reset to EmptySubgraphInput for different types
             targetSlot = input
           }
         }
@@ -847,8 +835,7 @@ export class LinkConnector {
         this.connectToNode(node, event)
       }
     } else if (connectingTo === 'input') {
-      const hoveredInput = node.inputs.find((i) => i === this.overInput)
-      const input = hoveredInput ?? node.getInputOnPos([canvasX, canvasY])
+      const input = node.getInputOnPos([canvasX, canvasY])
       const inputOrSocket = input ?? node.getSlotFromWidget(this.overWidget)
 
       const droppedOnSlot =
@@ -1204,7 +1191,6 @@ export class LinkConnector {
     outputLinks.length = 0
     floatingLinks.length = 0
     hiddenReroutes.clear()
-    this.overInput = undefined
     state.multi = false
     state.draggingExistingLinks = false
     state.snapLinksPos = undefined

@@ -16,6 +16,7 @@ import type {
   RenderedAskKind,
   TurnId
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import { RENDERED_ASK_KINDS } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 export type PartState = 'streaming' | 'done'
@@ -33,9 +34,15 @@ export interface ToolPart {
   skill?: string
   /** The model file a bash `comfy model download` call fetches, named live. */
   download?: string
+  /** Bytes of that download received so far, while the call runs. */
+  downloadBytes?: number
+  /** The download's full size, once the server has said it. */
+  downloadTotalBytes?: number
   state: PartState
   ok?: boolean
+  runApprovalBlocked?: boolean
   durationMs?: number
+  comparePairs?: ComparePair[]
   /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */
   startedAtMs?: number
   /** Whether a successful canvas write was observed on the bound canvas. */
@@ -244,6 +251,18 @@ export function askKindOf(
   return part && ASK_KIND_BY_PART_TYPE[part.type]
 }
 
+export function askMinSelectionsOf(
+  parts: readonly MessagePart[],
+  askId: string
+): number | undefined {
+  const part = parts.find(
+    (candidate): candidate is AskPart =>
+      isAskPart(candidate) && candidate.askId === askId
+  )
+  if (!part) return undefined
+  return part.type === 'askUser' ? part.minSelections : 1
+}
+
 export function retireAskParts(
   parts: MessagePart[],
   askId: string,
@@ -258,6 +277,25 @@ export function retireAskParts(
     return [
       settled === part.resolution ? part : { ...part, resolution: settled }
     ]
+  })
+  return next.length === parts.length &&
+    next.every((part, index) => part === parts[index])
+    ? parts
+    : next
+}
+
+export function retireKnownAskParts(
+  parts: MessagePart[],
+  resolutions: ReadonlyMap<string, AskUserResolution>
+): MessagePart[] {
+  if (resolutions.size === 0) return parts
+  const next = parts.flatMap((part): MessagePart[] => {
+    const askId = askIdOf(part)
+    if (askId === undefined) return [part]
+    const resolution = resolutions.get(askId)
+    return resolution === undefined
+      ? [part]
+      : retireAskParts([part], askId, resolution)
   })
   return next.length === parts.length &&
     next.every((part, index) => part === parts[index])
@@ -441,6 +479,14 @@ export type MessagePart =
   | PausedPart
   | PaywallPart
 
+export interface TurnWaitHint {
+  messageId?: string
+  reason: string
+  position: number
+  limit?: number
+  episode: number
+}
+
 export interface AssistantMessage {
   id: TurnId
   role: 'assistant'
@@ -448,7 +494,10 @@ export interface AssistantMessage {
   streaming: boolean
   thinking: boolean
   thinkingText?: string
+  waitHint?: TurnWaitHint
   creditsUsed?: number
+  /** The turn's workflow, as recorded on the server's history row. */
+  workflowId?: string
 }
 
 export function creditsFromChargeMicroUsd(
@@ -474,5 +523,11 @@ export function createAssistantMessage(id: TurnId): AssistantMessage {
 }
 
 export function snapshotMessage(message: AssistantMessage): AssistantMessage {
-  return { ...message, parts: message.parts.map((part) => ({ ...part })) }
+  return {
+    ...message,
+    parts: message.parts.map((part) => ({ ...part })),
+    ...(message.waitHint !== undefined && {
+      waitHint: { ...message.waitHint }
+    })
+  }
 }
