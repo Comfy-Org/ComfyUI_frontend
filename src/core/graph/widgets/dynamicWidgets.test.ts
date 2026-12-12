@@ -17,10 +17,12 @@ import { liveAutogrowGroupOf } from '@/core/graph/widgets/dynamicWidgets'
 import {
   LGraph,
   LGraphCanvas,
+  LGraphEventMode,
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
+import { ExecutableNodeDTO } from '@/lib/litegraph/src/subgraph/ExecutableNodeDTO'
 import {
   createTestSubgraph,
   createTestSubgraphNode
@@ -1402,5 +1404,84 @@ describe('Sibling autogrow groups across a save and restore', () => {
       'ref_images.ref_image_2*',
       'ref_images.ref_image_3'
     ])
+  })
+})
+
+const STRING_FORMAT_NODE_TYPE = 'test/StringFormatShape'
+
+const stringFormatNodeDef: ComfyNodeDefV1 = {
+  name: STRING_FORMAT_NODE_TYPE,
+  display_name: 'String Format',
+  category: 'testing',
+  python_module: 'nodes',
+  description: '',
+  input: {
+    required: {
+      values: [
+        'COMFY_AUTOGROW_V3',
+        {
+          template: {
+            input: { required: { value: ['*', {}] } },
+            names: ['a', 'b', 'c'],
+            min: 1
+          }
+        }
+      ],
+      f_string: ['STRING', { multiline: true }]
+    }
+  },
+  output: ['STRING'],
+  output_is_list: [false],
+  output_name: ['STRING'],
+  output_node: false
+}
+
+class StringSourceNode extends LGraphNode {
+  constructor(title?: string) {
+    super(title ?? 'StringSource')
+    this.addOutput('STRING', 'STRING')
+  }
+}
+
+describe('Bypassing a node with an autogrow input', () => {
+  beforeEach(async () => {
+    LiteGraph.registerNodeType('test/StringSource', StringSourceNode)
+    await useLitegraphService().registerNodeDef(
+      STRING_FORMAT_NODE_TYPE,
+      stringFormatNodeDef
+    )
+  })
+
+  test('passes the link on the first autogrow child through', () => {
+    const graph = new LGraph()
+    const source = LiteGraph.createNode('test/StringSource')
+    const node = LiteGraph.createNode(STRING_FORMAT_NODE_TYPE)
+    assert.ok(source && node, 'nodes')
+    graph.add(source)
+    graph.add(node)
+    source.connect(
+      0,
+      node,
+      node.inputs.findIndex((input) => input.name === 'values.a')
+    )
+    node.mode = LGraphEventMode.BYPASS
+    expect(node.inputs[0].name).toBe('values')
+
+    const nodesByExecutionId = new Map<string, ExecutableNodeDTO>()
+    for (const graphNode of [source, node]) {
+      const dto = new ExecutableNodeDTO(
+        graphNode,
+        [],
+        nodesByExecutionId,
+        undefined
+      )
+      nodesByExecutionId.set(dto.id, dto)
+    }
+
+    const resolved = nodesByExecutionId
+      .get(String(node.id))
+      ?.resolveOutput(0, 'STRING', new Set())
+    expect(resolved?.node.id).toBe(source.id)
+    expect(resolved?.origin_slot).toBe(0)
   })
 })

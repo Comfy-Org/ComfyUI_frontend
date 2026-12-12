@@ -554,6 +554,49 @@ describe('Bypass node output resolution', () => {
     expect(resolved?.node).toBe(upstreamDto)
   })
 
+  it.for(['STRING', '*', ''])(
+    'skips the autogrow group entry when matching a bypassed slot (target type %j)',
+    (type) => {
+      const graph = new LGraph()
+
+      const upstreamNode = new LGraphNode('PrimitiveString')
+      upstreamNode.addOutput('STRING', 'STRING')
+      graph.add(upstreamNode)
+
+      const bypassedNode = new LGraphNode('StringFormat')
+      bypassedNode.addInput('values', 'COMFY_AUTOGROW_V3')
+      bypassedNode.addInput('values.a', '*')
+      bypassedNode.addInput('values.b', '*')
+      bypassedNode.addInput('f_string', 'STRING')
+      bypassedNode.addOutput('STRING', 'STRING')
+      bypassedNode.comfyDynamic = { autogrow: { values: {} } }
+      bypassedNode.mode = LGraphEventMode.BYPASS
+      graph.add(bypassedNode)
+
+      upstreamNode.connect(0, bypassedNode, 1)
+
+      const nodeDtoMap = new Map()
+      const upstreamDto = new ExecutableNodeDTO(
+        upstreamNode,
+        [],
+        nodeDtoMap,
+        undefined
+      )
+      nodeDtoMap.set(upstreamDto.id, upstreamDto)
+      const bypassedDto = new ExecutableNodeDTO(
+        bypassedNode,
+        [],
+        nodeDtoMap,
+        undefined
+      )
+      nodeDtoMap.set(bypassedDto.id, bypassedDto)
+
+      const resolved = bypassedDto.resolveOutput(0, type, new Set())
+      expect(resolved?.node).toBe(upstreamDto)
+      expect(resolved?.origin_slot).toBe(0)
+    }
+  )
+
   it.for(['*', ''])(
     'resolves to nothing for a bypassed node with no inputs (target type %j)',
     (type) => {
