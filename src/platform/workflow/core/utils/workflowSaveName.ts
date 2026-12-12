@@ -1,7 +1,7 @@
 // Characters Windows refuses in a file name; the local server then answers
 // 400 "Invalid filename". Replaced on every platform so a saved workflow
 // keeps the same name on Cloud, Desktop and local installs.
-// eslint-disable-next-line no-control-regex
+
 const UNSAFE_FILENAME_CHARS = /[:*?"<>|\u0000-\u001f]/g
 
 function isEdgeChar(char: string): boolean {
