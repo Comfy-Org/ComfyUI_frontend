@@ -76,7 +76,8 @@ import type {
 import { toAskResolution } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   isAttachmentKind,
-  normalizeAgentTranscript
+  normalizeAgentTranscript,
+  openPendingAsk
 } from '@/workbench/extensions/agent/services/agent/agentTranscript'
 import { latestWorkflowIdOf } from '@/workbench/extensions/agent/services/agent/agentKnownChat'
 import type { TranscriptRead } from '@/workbench/extensions/agent/services/agent/agentTranscriptCache'
@@ -326,7 +327,7 @@ function pendingApprovalFromStreamingRows(
     rows,
     (row) => isTerminalTurnStatus(row.status) || row.pending_ask !== undefined
   )
-  return row?.status === 'streaming' ? row.pending_ask : undefined
+  return row?.status === 'streaming' ? openPendingAsk(row) : undefined
 }
 
 function mergeAdjacentTextParts(
