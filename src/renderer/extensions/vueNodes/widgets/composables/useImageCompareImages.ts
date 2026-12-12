@@ -1,7 +1,8 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
-import { resolveWidgetInputSource } from '@/composables/widgetInputSource'
+import { widgetInputPreview } from '@/composables/widgetInputSource'
+import { useRenderedImageUrls } from '@/core/graph/preview/previewImageUrls'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { savedImageUrls } from '@/renderer/extensions/vueNodes/widgets/utils/savedImageUrls'
@@ -24,17 +25,13 @@ export function useImageCompareImages(
 } {
   const nodeOutputStore = useNodeOutputStore()
 
-  function upstreamImages(inputName: string): readonly string[] {
-    const target = node.value
-    if (!target) return NO_IMAGES
-
-    const slot = target.inputs.findIndex((input) => input.name === inputName)
-    if (slot < 0) return NO_IMAGES
-
-    const source = resolveWidgetInputSource(target, slot, renderedNodeId)
-    if (!source) return NO_IMAGES
-
-    return nodeOutputStore.getNodeImageUrls(source) ?? NO_IMAGES
+  function upstreamImages(inputName: string) {
+    return useRenderedImageUrls(() => {
+      const target = node.value
+      return target
+        ? widgetInputPreview(target, inputName, renderedNodeId)
+        : undefined
+    })
   }
 
   function savedImages(outputKey: string): readonly string[] {
@@ -44,11 +41,12 @@ export function useImageCompareImages(
     return savedImageUrls(nodeOutputStore.getNodeOutputs(target)?.[outputKey])
   }
 
-  const sideImages = (inputName: string, outputKey: string) =>
-    computed<readonly string[]>(() => {
-      const upstream = upstreamImages(inputName)
-      return upstream.length ? upstream : savedImages(outputKey)
-    })
+  function sideImages(inputName: string, outputKey: string) {
+    const upstream = upstreamImages(inputName)
+    return computed<readonly string[]>(() =>
+      upstream.value?.length ? upstream.value : savedImages(outputKey)
+    )
+  }
 
   return {
     beforeImages: sideImages(BEFORE_INPUT, BEFORE_OUTPUT),

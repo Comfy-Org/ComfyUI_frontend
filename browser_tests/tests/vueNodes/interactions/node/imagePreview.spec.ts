@@ -9,6 +9,7 @@ import {
   getPromotedWidgetCountByName
 } from '@e2e/fixtures/utils/promotedWidgets'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -285,3 +286,165 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
     }
   )
 })
+
+test.describe(
+  'Vue Nodes Image Preview — before running',
+  { tag: ['@vue-nodes', '@widget'] },
+  () => {
+    test('Preview Image shows an unrun filter’s result, then the executed one', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_filter'
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const preview = comfyPage.vueNodes.getNodeLocator('3').locator('img')
+      const expectInvertedPreview = () =>
+        expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, 0.5),
+                await imagePixel(preview, 0.5, 0.5)
+              ),
+            {
+              message:
+                'Preview Image shows Load Image with its colours inverted'
+            }
+          )
+          .toBe(true)
+
+      await test.step('Open the workflow without running it', async () => {
+        await expectInvertedPreview()
+      })
+
+      await test.step('Mute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.vueNodes.selectNode('2')
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(
+          preview,
+          'a muted node passes nothing through'
+        ).toHaveCount(0)
+      })
+
+      await test.step('Unmute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.page.keyboard.press('Control+m')
+        await expectInvertedPreview()
+      })
+
+      await test.step('Run the workflow', async () => {
+        await comfyPage.runButton.click()
+        await expect(
+          preview,
+          'the executed image replaces the live preview'
+        ).toHaveAttribute('src', /\/view\?.*type=temp/, { timeout: 30_000 })
+        await expectInvertedPreview()
+      })
+    })
+
+    test('Preview Image shows an unrun rotation of the loaded image', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_rotate'
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const preview = comfyPage.vueNodes.getNodeLocator('3').locator('img')
+      const naturalSize = (image: Locator) =>
+        image.evaluate(async (el: HTMLImageElement) => {
+          await el.decode()
+          return [el.naturalWidth, el.naturalHeight]
+        })
+
+      await expect(preview, 'the rotated image renders').toBeVisible()
+      const [width, height] = await naturalSize(loadedImage)
+      await expect
+        .poll(() => naturalSize(preview), {
+          message: 'a quarter turn swaps width and height'
+        })
+        .toEqual([height, width])
+      await expect
+        .poll(async () => imagePixel(preview, 0, 0), {
+          message: 'the top-left of the preview is the loaded bottom-left'
+        })
+        .toEqual(await imagePixel(loadedImage, 0, (height - 0.5) / height))
+    })
+
+    test('Preview Image shows an unrun crop of a filtered image as the crop changes', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_crop'
+      )
+      await fitToViewInstant(comfyPage, { zoom: 0.85 })
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const crop = comfyPage.vueNodes.getNodeLocator('3')
+      const preview = comfyPage.vueNodes.getNodeLocator('4').locator('img')
+      const naturalSize = (image: Locator) =>
+        image.evaluate(async (el: HTMLImageElement) => {
+          await el.decode()
+          return [el.naturalWidth, el.naturalHeight]
+        })
+      const loadedPixel = async (x: number, y: number) => {
+        const [width, height] = await naturalSize(loadedImage)
+        return imagePixel(loadedImage, (x + 0.5) / width, (y + 0.5) / height)
+      }
+      const expectCroppedPreview = (region: {
+        x: number
+        y: number
+        width: number
+        height: number
+      }) =>
+        expect
+          .poll(
+            async () => {
+              const [width, height] = await naturalSize(preview)
+              const topLeft = await imagePixel(
+                preview,
+                0.5 / width,
+                0.5 / height
+              )
+              return {
+                size: [width, height],
+                inverted: isInverted(
+                  await loadedPixel(region.x, region.y),
+                  topLeft
+                )
+              }
+            },
+            {
+              message: `Preview Image shows the inverted ${region.width}×${region.height} region at ${region.x},${region.y}`
+            }
+          )
+          .toEqual({ size: [region.width, region.height], inverted: true })
+      const setCropField = async (field: 'x' | 'width', value: number) => {
+        const input = crop.getByTestId(`bounding-box-${field}`).locator('input')
+        await input.fill(String(value))
+        await input.press('Enter')
+      }
+
+      await test.step('Open the workflow without running it', async () => {
+        await expectCroppedPreview({ x: 40, y: 30, width: 120, height: 80 })
+      })
+
+      await test.step('Type a new Width into Crop Image', async () => {
+        await setCropField('width', 60)
+        await expectCroppedPreview({ x: 40, y: 30, width: 60, height: 80 })
+      })
+
+      await test.step('Type a new X into Crop Image', async () => {
+        await setCropField('x', 150)
+        await expectCroppedPreview({ x: 150, y: 30, width: 60, height: 80 })
+      })
+
+      await test.step('Run the workflow', async () => {
+        await comfyPage.runButton.click()
+        await expect(
+          preview,
+          'the executed image replaces the live preview'
+        ).toHaveAttribute('src', /\/view\?.*type=temp/, { timeout: 30_000 })
+        await expectCroppedPreview({ x: 150, y: 30, width: 60, height: 80 })
+      })
+    })
+  }
+)

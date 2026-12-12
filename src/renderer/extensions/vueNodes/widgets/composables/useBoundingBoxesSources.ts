@@ -4,7 +4,8 @@ import type { ComputedRef } from 'vue'
 import { isBoundingBox } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import {
   isWidgetInputConnected,
-  resolveWidgetInputSource
+  resolveWidgetInputSource,
+  useWidgetInputImageUrl
 } from '@/composables/widgetInputSource'
 import type { BoundingBoxInput } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -39,11 +40,7 @@ export function useBoundingBoxesSources(
     const target = node.value
     if (!target || !backgroundConnected.value) return undefined
 
-    return resolveWidgetInputSource(
-      target,
-      target.findInputSlot(BACKGROUND_INPUT),
-      renderedNodeId
-    )
+    return resolveWidgetInputSource(target, BACKGROUND_INPUT, renderedNodeId)
   })
 
   const savedBackground = computed(() => {
@@ -62,12 +59,18 @@ export function useBoundingBoxesSources(
     { flush: 'sync' }
   )
 
-  const backgroundUrl = computed(() => {
-    const source = backgroundSource.value
-    if (!source) return undefined
+  const upstreamBackgroundUrl = useWidgetInputImageUrl(
+    () => (backgroundConnected.value ? node.value : undefined),
+    BACKGROUND_INPUT,
+    renderedNodeId
+  )
 
-    const upstream = nodeOutputStore.getNodeImageUrls(source)?.[0]
-    if (upstream) return upstream
+  const backgroundUrl = computed(() => {
+    const target = node.value
+    const source = backgroundSource.value
+    if (!target || !source) return undefined
+
+    if (upstreamBackgroundUrl.value) return upstreamBackgroundUrl.value
 
     return savedBackgroundSource.value === source
       ? savedImageUrls(savedBackground.value)[0]

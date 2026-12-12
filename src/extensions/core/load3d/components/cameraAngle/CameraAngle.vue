@@ -117,11 +117,13 @@ import { widgetNodeLocatorId } from '@/renderer/extensions/vueNodes/widgets/widg
 import { useApp } from '@/scripts/appInstance'
 import type { ComponentWidget } from '@/types/domWidget'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-const { widget, widgetId } = defineProps<{
+const { widget, widgetId, nodeId } = defineProps<{
   widget?: ComponentWidget<string | object>
   widgetId?: WidgetId
+  nodeId?: NodeId
 }>()
 
 const node = useLiveGraphNode(resolveOwnerNode)
@@ -149,6 +151,7 @@ const {
   previewVisible,
   prompt
 } = useCameraAngle(node, {
+  renderedNodeId: () => nodeId,
   faceLabels: () => ({
     back: t('cameraAngle.faces.back'),
     left: t('cameraAngle.faces.left'),
