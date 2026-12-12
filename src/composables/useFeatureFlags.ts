@@ -409,7 +409,9 @@ export function useFeatureFlags() {
     },
     get assetsEnabled() {
       const cloudAssets = isCloud ? (remoteConfig().assets ?? true) : undefined
-      return resolveFlag('assets', cloudAssets, false)
+      return isCloud
+        ? resolveFlag('assets', cloudAssets, false)
+        : resolveStrictBooleanFlag('assets', undefined)
     },
     get assetManagementEnabled(): boolean {
       return resolveStrictBooleanFlag(
