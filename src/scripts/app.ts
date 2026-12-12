@@ -543,12 +543,11 @@ export class ComfyApp implements IComfyApp {
   }
 
   /**
-   * @deprecated Use useExecutionStore().executingNodeId instead
-   * TODO: Update to support multiple executing nodes. This getter returns only the first executing node.
-   * Consider updating consumers to handle multiple nodes or use executingNodeIds array.
+   * The primary running node of the job shown on screen, not a frame behind.
+   * @deprecated Names one node while several can run.
    */
   get runningNodeId(): SerializedNodeId | null {
-    return useExecutionStore().executingNodeId
+    return useExecutionStore().pendingExecutingNodeId()
   }
 
   /**
