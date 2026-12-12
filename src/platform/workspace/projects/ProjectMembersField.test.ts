@@ -24,11 +24,15 @@ const candidate = {
 
 const SearchAutocomplete = defineComponent({
   props: { disabled: Boolean },
-  emits: ['select'],
+  emits: ['update:selectedKeys'],
   setup(_, { emit, expose }) {
     expose({ focus: () => {} })
     return () =>
-      h('button', { onClick: () => emit('select', candidate) }, 'late pick')
+      h(
+        'button',
+        { onClick: () => emit('update:selectedKeys', [candidate.id]) },
+        'late pick'
+      )
   }
 })
 
@@ -116,8 +120,9 @@ const people = [
 ]
 
 const Picker = defineComponent({
-  emits: ['select'],
-  setup(_, { emit, expose, slots }) {
+  props: { selectedKeys: { type: Array<string>, default: () => [] } },
+  emits: ['update:selectedKeys'],
+  setup(props, { emit, expose, slots }) {
     const input = ref<HTMLInputElement>()
     expose({ focus: () => input.value?.focus() })
     return () =>
@@ -127,7 +132,10 @@ const Picker = defineComponent({
         ...people.map((person) =>
           h(
             'button',
-            { onClick: () => emit('select', person) },
+            {
+              onClick: () =>
+                emit('update:selectedKeys', [...props.selectedKeys, person.id])
+            },
             `pick ${person.name}`
           )
         )

@@ -4,6 +4,7 @@ import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { QueueSubmission } from '@/platform/queue/submission/queueSubmission'
 import { useCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
 import { normalizeCameraState } from '@/renderer/core/canvas/cameraState'
@@ -52,6 +53,7 @@ import type {
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { isCloud } from '@/platform/distribution/types'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import {
   graphsAwaitingNodeTypes,
@@ -174,7 +176,10 @@ import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { refreshMissingNodeReplacements } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import {
+  missingNodeReplacementFields,
+  refreshMissingNodeReplacements
+} from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
 import {
   refreshMissingModelPipeline,
   runMissingModelPipeline
@@ -208,6 +213,7 @@ import {
   migrateLegacyRerouteNodes,
   noNativeReroutes
 } from '@/utils/migration/migrateReroute'
+import { convertRerouteNodesOnLoad } from '@/platform/graphRepair/rerouteNodeRepair'
 import { deserialiseAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 
 import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
@@ -840,11 +846,24 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(true, false)
     })
 
+    api.addEventListener('execution_cached', ({ detail }) => {
+      runImageOutput.recordCachedNodes(detail.prompt_id, detail.nodes)
+    })
+
     api.addEventListener('executing', () => {
       this.canvas.setDirty(true, false)
     })
 
+    api.addEventListener('execution_success', ({ detail }) => {
+      runImageOutput.observeExecutionCompleted(detail.prompt_id)
+    })
+
+    api.addEventListener('execution_interrupted', ({ detail }) => {
+      runImageOutput.observeFailure(detail.prompt_id, 'cancelled')
+    })
+
     api.addEventListener('executed', ({ detail }) => {
+      runImageOutput.recordOutput(detail.prompt_id, detail.node, detail.output)
       const executionStore = useExecutionStore()
       const isActive = executionStore.rememberStampAndCheckOutputOwner(
         detail.prompt_id,
@@ -883,6 +902,7 @@ export class ComfyApp implements IComfyApp {
     })
 
     api.addEventListener('execution_error', ({ detail }) => {
+      runImageOutput.observeFailure(detail.prompt_id, 'execution_failed')
       const precondition = resolveAccountPrecondition({
         exceptionType: detail.exception_type,
         exceptionMessage: detail.exception_message
@@ -1528,6 +1548,7 @@ export class ComfyApp implements IComfyApp {
         }
         if (
           checkForRerouteMigration &&
+          !useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes') &&
           graphData.version === 0.4 &&
           findLegacyRerouteNodes(graphData).length &&
           noNativeReroutes(graphData)
@@ -1584,9 +1605,6 @@ export class ComfyApp implements IComfyApp {
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
               if (!isMuted) {
-                const replacement = nodeReplacementStore.getReplacementFor(
-                  n.type
-                )
                 const cnrId = getCnrIdFromProperties(n.properties)
                 const executionId = pathPrefix
                   ? `${pathPrefix}:${n.id}`
@@ -1599,8 +1617,7 @@ export class ComfyApp implements IComfyApp {
                   ...(displayName && {
                     hint: t('g.inSubgraph', { name: displayName })
                   }),
-                  isReplaceable: replacement !== null,
-                  replacement: replacement ?? undefined
+                  ...missingNodeReplacementFields(n.type, n)
                 })
               }
 
@@ -1757,6 +1774,11 @@ export class ComfyApp implements IComfyApp {
             configureContext
           )
         )
+        if (
+          !options.restoreHistory &&
+          useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes')
+        )
+          withGraphIntentSource('load', () => convertRerouteNodesOnLoad(graph))
         if (isCurrent?.() === false) {
           await cancelReplacedLoad()
           return { loaded: false }
@@ -1792,6 +1814,7 @@ export class ComfyApp implements IComfyApp {
         useTelemetry()?.trackWorkflowOpened(telemetryPayload)
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
         try {
+          options.beforeActivate?.()
           await useWorkflowService().afterLoadNewGraph(
             workflow,
             configuredGraphData,
@@ -1810,6 +1833,8 @@ export class ComfyApp implements IComfyApp {
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
         endGraphLoad(graph)
         activatedWorkflow = useWorkflowStore().activeWorkflow ?? undefined
+        if (activatedWorkflow?.graph === graph)
+          options.onActivated?.(activatedWorkflow)
 
         const activeMissingNodeTypes = missingNodeTypes.filter(
           (n) =>
@@ -1837,6 +1862,7 @@ export class ComfyApp implements IComfyApp {
             missingModelStore: useMissingModelStore(),
             missingNodeTypes: activeMissingNodeTypes,
             silent: silentAssetErrors,
+            replacementMode: options.restoreHistory ? 'Never' : undefined,
             onVerified: (candidates) => {
               models = candidates
               reconcile()
@@ -1928,6 +1954,7 @@ export class ComfyApp implements IComfyApp {
     batchCount: number = 1,
     optionsOrQueueNodeIds: QueuePromptOptions | NodeExecutionId[] = {}
   ): Promise<boolean> {
+    if (blockForSignUp()) return false
     return this.queueSubmission.queuePrompt(
       number,
       batchCount,

@@ -55,7 +55,11 @@ import { ClipboardHelper } from '@e2e/fixtures/helpers/ClipboardHelper'
 import { CloudAuthHelper } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
-import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import {
+  FeatureFlagHelper,
+  drainPageFeatureMerges,
+  mergeContextServerFeatures
+} from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
 import { ModelLibraryHelper } from '@e2e/fixtures/helpers/ModelLibraryHelper'
 import { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
@@ -514,20 +518,22 @@ export const comfyPageFixture = base.extend<{
   firebaseLogin: [true, { option: true }],
 
   page: async ({ page, browserName }, use) => {
-    if (browserName !== 'chromium' || !COLLECT_COVERAGE) {
-      return use(page)
-    }
-
-    await page.coverage.startJSCoverage({ resetOnNavigation: false })
+    const collectCoverage = browserName === 'chromium' && COLLECT_COVERAGE
+    if (collectCoverage)
+      await page.coverage.startJSCoverage({ resetOnNavigation: false })
     await use(page)
-    if (page.isClosed()) return
-    const coverage = await page.coverage.stopJSCoverage()
-
-    const mcr = MCR({
-      outputDir: COVERAGE_OUTPUT_DIR,
-      reports: []
-    })
-    await mcr.add(coverage)
+    try {
+      if (!page.isClosed()) await drainPageFeatureMerges(page)
+    } finally {
+      if (collectCoverage && !page.isClosed()) {
+        const coverage = await page.coverage.stopJSCoverage()
+        const mcr = MCR({
+          outputDir: COVERAGE_OUTPUT_DIR,
+          reports: []
+        })
+        await mcr.add(coverage)
+      }
+    }
   },
 
   comfyPage: async (
@@ -580,15 +586,8 @@ export const comfyPageFixture = base.extend<{
       if (testInfo.tags.includes('@cloud')) {
         const context = page.context()
         const appOrigin = new URL(comfyPage.url).origin
-        await context.route(
-          (url) => url.origin === appOrigin && url.pathname === '/api/features',
-          async (route) => {
-            const response = await route.fetch()
-            await route.fulfill({
-              response,
-              json: { ...(await response.json()), assets: true }
-            })
-          }
+        cleanups.push(
+          await mergeContextServerFeatures(context, appOrigin, { assets: true })
         )
         await mockWebSessionServer(context)
         await context.route('**/api/billing/status', (route) =>

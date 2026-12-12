@@ -50,13 +50,21 @@
               </TooltipTrigger>
               <TooltipContent>{{ option.conflictMessage }}</TooltipContent>
             </Tooltip>
-            <VerifiedIcon v-else :size="20" class="relative right-0.5" />
+            <Tooltip v-else-if="option.isVerified">
+              <TooltipTrigger as-child>
+                <VerifiedIcon
+                  :size="20"
+                  class="relative right-0.5"
+                  role="img"
+                  :aria-label="$t('manager.status.verified')"
+                />
+              </TooltipTrigger>
+              <TooltipContent>{{
+                $t('manager.status.verifiedTooltip')
+              }}</TooltipContent>
+            </Tooltip>
+            <div v-else class="w-4"></div>
             <span>{{ option.label }}</span>
-            <PackStatusMessage
-              v-if="option.isFlagged"
-              status-type="NodeVersionStatusFlagged"
-              class="shrink-0"
-            />
           </div>
           <ListboxItemIndicator as-child>
             <i class="icon-[lucide--check] text-primary" />
@@ -111,11 +119,11 @@ import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { components } from '@/types/comfyRegistryTypes'
-import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import { getJoinedConflictMessages } from '@/platform/customNodes/manager/utils/conflictMessageUtil'
+import { isVerifiedVersion } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 import {
   getLatestVersion,
   versionStatusFilters
@@ -159,7 +167,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const registryService = useComfyRegistryService()
 const managerStore = useComfyManagerStore()
-const { checkNodeCompatibility } = useConflictDetection()
+const { checkNodeCompatibility, collectSystemEnvironment, systemEnvironment } =
+  useConflictDetection()
 
 const isQueueing = ref(false)
 const isLoadingVersions = ref(false)
@@ -176,10 +185,10 @@ const isInstallDisabled = computed(
     isVersionInstalled(selectedVersion.value)
 )
 onMounted(() => {
+  void collectSystemEnvironment()
   const initialVersion =
     getInitialSelectedVersion() ?? SelectedVersionValues.LATEST
   selectedVersion.value =
-    // Use NIGHTLY when version is a Git hash
     validSemver(initialVersion) ||
     initialVersion === SelectedVersionValues.LATEST
       ? initialVersion
@@ -330,18 +339,6 @@ const getVersionData = (version: string) => {
     ? (nodePack.latest_version ?? nodePack)
     : nodePack
 }
-// Main function to get version compatibility info
-const getVersionCompatibility = (version: string) => {
-  const versionData = getVersionData(version)
-  const compatibility = checkNodeCompatibility(versionData)
-  const conflictMessage = compatibility.hasConflict
-    ? getJoinedConflictMessages(compatibility.conflicts, t)
-    : ''
-  return {
-    hasConflict: compatibility.hasConflict,
-    conflictMessage
-  }
-}
 const isVersionInstalled = (version: string) => {
   const installed = nodePack.id
     ? managerStore.getInstalledPackVersion(nodePack.id)
@@ -354,15 +351,21 @@ const isVersionInstalled = (version: string) => {
 
 const processedVersionOptions = computed(() => {
   return versionOptions.value.map((option) => {
-    const compatibility = getVersionCompatibility(option.value)
+    const versionData = getVersionData(option.value)
+    const compatibility = checkNodeCompatibility(versionData)
     return {
       ...option,
-      isFlagged:
-        option.value !== 'latest' &&
-        option.value !== 'nightly' &&
-        getVersionData(option.value).status === 'NodeVersionStatusFlagged',
+      isVerified:
+        !!systemEnvironment.value?.comfyui_version &&
+        isVerifiedVersion({
+          packStatus: nodePack.status,
+          versionStatus: versionData.status,
+          hasConflict: compatibility.hasConflict
+        }),
       hasConflict: compatibility.hasConflict,
-      conflictMessage: compatibility.conflictMessage,
+      conflictMessage: compatibility.hasConflict
+        ? getJoinedConflictMessages(compatibility.conflicts, t)
+        : '',
       isDisabled:
         isVersionInstalled(option.value) ||
         (option.value === SelectedVersionValues.LATEST &&

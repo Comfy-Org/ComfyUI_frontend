@@ -46,6 +46,10 @@ import { z } from 'zod'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
+vi.mock(import('@vueuse/router'), async () => {
+  const { ref } = await import('vue')
+  return { useRouteHash: () => ref('') }
+})
 
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { i18n } from '@/i18n'
@@ -78,6 +82,7 @@ import {
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -109,6 +114,7 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { reportError } from '@comfyorg/telemetry/reportError'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { registerTour } from '@/platform/onboarding/onboardingTours'
 import {
@@ -3480,7 +3486,10 @@ const SUBGRAPH_UUID = '12345678-1234-1234-1234-123456789abc'
 function nestSelectionCanvasInSubgraph(
   state: ReturnType<typeof setupNodeSelectionCanvas>
 ) {
-  Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID })
+  Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID, isRootGraph: false })
+  Object.assign(useSubgraphNavigationStore(), {
+    currentHostPath: [toNodeId(1)]
+  })
   for (const node of state.nodes)
     node.graph = fromPartial<Subgraph>({
       id: SUBGRAPH_UUID,
@@ -3541,6 +3550,9 @@ function setupOwnedSelectionCanvas() {
   appMock.canvas = canvas
   canvasStore.canvas = canvas
   viewGraph(canvas, subgraph)
+  Object.assign(useSubgraphNavigationStore(), {
+    currentHostPath: [toNodeId(1)]
+  })
   return { canvas, rootGraph, subgraph, rootNode, subgraphNode }
 }
 
@@ -20171,12 +20183,103 @@ describe('AgentPanelRoot workflow binding', () => {
       )
     })
 
-    function clearCanvas(source: 'local' | 'agent-remote'): void {
+    function emitClear(
+      source: 'local' | 'agent-remote' | 'load',
+      {
+        restoringHistory = false,
+        graphId = 'root',
+        nodeIds = [toNodeId(1)]
+      }: {
+        restoringHistory?: boolean
+        graphId?: string
+        nodeIds?: NodeId[]
+      } = {}
+    ): void {
+      Object.assign(appMock.graph, { id: 'root' })
+      const active = workflowStore.activeWorkflow!
+      const tracker = active.changeTracker
+      Object.assign(active, {
+        changeTracker: { ...tracker, _restoringState: restoringHistory }
+      })
       withGraphIntentSource(source, () =>
-        emitGraphIntent({ type: 'clear', graphId: 'root', nodeIds: [] })
+        emitGraphIntent({ type: 'clear', graphId, nodeIds })
       )
+      Object.assign(active, { changeTracker: tracker })
+    }
+
+    function clearCanvas(
+      source: 'local' | 'agent-remote' | 'load',
+      options: { restoringHistory?: boolean } = {}
+    ): void {
+      emitClear(source, options)
       ws.emit('graphChanged', { nodes: [] })
     }
+
+    function lastSent(): unknown {
+      return vi.mocked(useTelemetry()!.trackAgentMessageSent).mock.lastCall?.[0]
+    }
+
+    it.for([
+      { source: 'local', restoringHistory: false, emptiedBy: 'local' },
+      { source: 'agent-remote', restoringHistory: false, emptiedBy: 'agent' },
+      { source: 'load', restoringHistory: true, emptiedBy: 'undo_redo' },
+      { source: 'load', restoringHistory: false, emptiedBy: 'load' }
+    ] as const)(
+      'reports what emptied the tab ($emptiedBy)',
+      async ({ source, restoringHistory, emptiedBy }) => {
+        await bindAndSettle()
+        clearCanvas(source, { restoringHistory })
+
+        await sendFromComposer('second message')
+        expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            canvas_cleared_since_last_send: emptiedBy === 'local',
+            canvas_emptied_by: emptiedBy
+          })
+        )
+      }
+    )
+
+    it('omits what emptied the tab once nodes were added back', async () => {
+      await bindAndSettle()
+      clearCanvas('load', { restoringHistory: true })
+      ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(lastSent()).not.toHaveProperty('canvas_emptied_by')
+    })
+
+    it('does not report an emptying again after a later edit on the empty tab', async () => {
+      await bindAndSettle()
+      clearCanvas('agent-remote')
+      await sendFromComposer('second message')
+      expect(lastSent()).toHaveProperty('canvas_emptied_by', 'agent')
+      ws.emit('agent_message_done', { message_id: 'm-2', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+
+      // A group-only edit commits another empty state without removing nodes.
+      ws.emit('graphChanged', { nodes: [] })
+      await sendFromComposer('third message')
+      expect(lastSent()).not.toHaveProperty('canvas_emptied_by')
+    })
+
+    it('ignores a history restore that removed no nodes', async () => {
+      await bindAndSettle()
+      emitClear('load', { restoringHistory: true, nodeIds: [] })
+      ws.emit('graphChanged', { nodes: [] })
+
+      await sendFromComposer('second message')
+      expect(lastSent()).not.toHaveProperty('canvas_emptied_by')
+    })
+
+    it('ignores a background tab releasing its graph', async () => {
+      await bindAndSettle()
+      emitClear('load', { graphId: 'closed-background-tab' })
+      ws.emit('graphChanged', { nodes: [] })
+
+      await sendFromComposer('second message')
+      expect(lastSent()).not.toHaveProperty('canvas_emptied_by')
+    })
 
     it('does not report a clear that nodes were added back after', async () => {
       await bindAndSettle()
@@ -21427,11 +21530,13 @@ describe('AgentPanelRoot workflow binding', () => {
       state.canvas.dirty_canvas = false
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.getByRole('button', { name: 'Remove KSampler #1/12 reference' })
       )
 
       expect(
-        screen.queryByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.queryByRole('button', {
+          name: 'Remove KSampler #1/12 reference'
+        })
       ).toBeNull()
       expect([...state.canvas.selectedItems]).toEqual(selected.slice(1))
       expect(state.subgraphNode.selected).toBe(false)
@@ -21489,7 +21594,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Remove Subgraph twin #shared reference'
+        name: 'Remove Subgraph twin #1/shared reference'
       })
     )
     expect(state.deselect).not.toHaveBeenCalled()
@@ -21629,7 +21734,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.getByText('KSampler')).toBeInTheDocument()
   })
 
-  it('merges an off-view subgraph reference with the current root selection', async () => {
+  it('keeps an off-view subgraph reference staged without re-selecting it at the root', async () => {
     makeTab()
     mockMessagesEndpoint('wf-42')
     const { canvas, rootGraph, rootNode, subgraphNode } =
@@ -21649,7 +21754,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await enterNodeSelectionMode()
 
-    expect(selectItems).toHaveBeenCalledWith([rootNode, subgraphNode])
+    expect(selectItems).toHaveBeenCalledWith([rootNode])
     expect([...canvas.selectedItems]).toEqual([rootNode])
     expect(subgraphNode.selected).toBeFalsy()
     expect(screen.getByText('Root node')).toBeInTheDocument()
