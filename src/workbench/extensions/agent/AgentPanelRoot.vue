@@ -66,6 +66,7 @@ import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { isCloud } from '@/platform/distribution/types'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -1012,7 +1013,8 @@ async function refreshAgentBillingAfterTurn(): Promise<void> {
   }).catch((error: unknown) => {
     reportError(error, {
       surface: 'agent',
-      errorType: 'error_refreshing_agent_billing_status'
+      errorType: 'error_refreshing_agent_billing_status',
+      ...transientReadReporting(error)
     })
     return false
   })
@@ -1026,7 +1028,8 @@ async function refreshAgentBillingAfterTurn(): Promise<void> {
   await refreshBillingBalance({ fresh: true }).catch((error: unknown) => {
     reportError(error, {
       surface: 'agent',
-      errorType: 'error_refreshing_agent_billing_balance'
+      errorType: 'error_refreshing_agent_billing_balance',
+      ...transientReadReporting(error)
     })
   })
 }

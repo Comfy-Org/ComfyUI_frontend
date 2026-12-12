@@ -2,6 +2,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { storeToRefs } from 'pinia'
 import { watch } from 'vue'
 
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import type { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import type { useAgentSendGates } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
 import {
@@ -180,7 +181,8 @@ export function useAgentSubmissionPrerequisites({
     void funds.refresh().catch((error: unknown) => {
       reportError(error, {
         surface: 'agent',
-        errorType: 'error_refreshing_agent_billing_status'
+        errorType: 'error_refreshing_agent_billing_status',
+        ...transientReadReporting(error)
       })
     })
     return sent
