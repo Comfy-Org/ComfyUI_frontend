@@ -31,7 +31,39 @@ async function startMerge() {
   return { page, handlers, unroute, fulfill, handled, respond }
 }
 
+function routedPage() {
+  const handlers: ((route: Route) => Promise<void>)[] = []
+  const unroute = vi.fn()
+  const page = fromPartial<Page>({
+    route: vi.fn(async (_url, handler) => {
+      handlers.push(handler as (route: Route) => Promise<void>)
+    }),
+    unroute
+  })
+  return { page, handlers, unroute }
+}
+
+function failMerge(handler: (route: Route) => Promise<void>) {
+  return expect(
+    handler(
+      fromPartial<Route>({ fetch: () => Promise.reject(new Error('down')) })
+    )
+  ).rejects.toThrow('down')
+}
+
 describe('drainPageFeatureMerges', () => {
+  it('removes every route when an in-flight merge fails', async () => {
+    const { page, handlers, unroute } = routedPage()
+    const helper = new FeatureFlagHelper(page)
+    await helper.mergeServerFeatures({ assets: false })
+    await helper.mergeServerFeatures({ queue: false })
+    const failed = failMerge(handlers[0])
+
+    await expect(drainPageFeatureMerges(page)).rejects.toThrow('down')
+    await failed
+    expect(unroute).toHaveBeenCalledTimes(2)
+  })
+
   it('waits for an in-flight merge before removing its route', async () => {
     const { page, unroute, fulfill, handled, respond } = await startMerge()
     const drained = vi.fn()

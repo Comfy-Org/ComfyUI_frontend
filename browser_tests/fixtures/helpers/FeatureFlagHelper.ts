@@ -15,6 +15,12 @@ async function mergeFeatures(
   })
 }
 
+async function settleAll(operations: Iterable<Promise<void>>): Promise<void> {
+  const results = await Promise.allSettled(operations)
+  const failure = results.find((result) => result.status === 'rejected')
+  if (failure) throw failure.reason
+}
+
 /** The returned removal waits for in-flight merges, so none outlives its test. */
 async function routeMergedFeatures(
   target: Page | BrowserContext,
@@ -34,10 +40,11 @@ async function routeMergedFeatures(
   await target.route(url, handler)
   return async () => {
     draining = true
-    const results = await Promise.allSettled(inFlight)
-    await target.unroute(url, handler)
-    const failure = results.find((result) => result.status === 'rejected')
-    if (failure) throw failure.reason
+    try {
+      await settleAll(inFlight)
+    } finally {
+      await target.unroute(url, handler)
+    }
   }
 }
 
@@ -55,7 +62,8 @@ export function mergeContextServerFeatures(
 
 /** Drains every `mergeServerFeatures()` route on `page`, from any helper instance. */
 export async function drainPageFeatureMerges(page: Page): Promise<void> {
-  for (const remove of pageMergeRemovals.get(page) ?? []) await remove()
+  const removals = pageMergeRemovals.get(page) ?? []
+  await settleAll(removals.map((remove) => remove()))
 }
 
 export class FeatureFlagHelper {
