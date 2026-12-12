@@ -1,7 +1,22 @@
+import type {
+  APIResponse,
+  Browser,
+  BrowserContext,
+  Locator,
+  Page
+} from '@playwright/test'
 import { chromium, expect } from '@playwright/test'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const { PR_NUMBER, HEAD_SHA, AUTH_SLOT, REPETITIONS = '1' } = process.env
+type Identity = { email: string; password: string }
+type Site = ReturnType<typeof sites>[number]
+
+const {
+  PR_NUMBER = '',
+  HEAD_SHA = '',
+  AUTH_SLOT,
+  REPETITIONS = '1'
+} = process.env
 if (
   !/^[1-9]\d*$/.test(PR_NUMBER) ||
   !/^[a-f0-9]{40}$/.test(HEAD_SHA) ||
@@ -9,26 +24,36 @@ if (
 )
   throw new Error('Missing PR number, revision or invalid repetitions')
 
-function log(...fields) {
+function log(...fields: (string | number)[]) {
   process.stdout.write(fields.join(' ') + '\n')
 }
 
-function readAccounts() {
-  let accounts
+function isIdentity(value: unknown): value is Identity {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'email' in value &&
+    typeof value.email === 'string' &&
+    value.email.length > 0 &&
+    'password' in value &&
+    typeof value.password === 'string' &&
+    value.password.length > 0
+  )
+}
+
+function account(): Identity {
+  let accounts: unknown
   try {
-    accounts = JSON.parse(process.env.PREVIEW_AUTH_ACCOUNTS)
+    accounts = JSON.parse(process.env.PREVIEW_AUTH_ACCOUNTS ?? '')
   } catch {
     throw new Error('Configure PREVIEW_AUTH_ACCOUNTS in preview-auth')
   }
-  if (!Array.isArray(accounts)) throw new Error('Invalid preview identities')
-  return accounts
-}
-
-function account() {
-  const accounts = readAccounts()
-  const selected = accounts[Number(AUTH_SLOT)] ?? {}
-  if (!selected.email || !selected.password)
-    throw new Error('Missing preview account for this slot')
+  if (!Array.isArray(accounts) || !accounts.every(isIdentity))
+    throw new Error('Invalid preview identities')
+  if (!AUTH_SLOT || !/^[0-3]$/.test(AUTH_SLOT))
+    throw new Error('Invalid preview slot')
+  const selected = accounts.at(Number(AUTH_SLOT))
+  if (!selected) throw new Error('Missing preview account for this slot')
   if (
     process.env.GITHUB_ACTIONS &&
     new Set(accounts.slice(0, 4).map((entry) => entry.email.toLowerCase()))
@@ -38,7 +63,7 @@ function account() {
   return selected
 }
 
-async function current(context, site) {
+async function current(context: BrowserContext, site: Site) {
   const response = await context.request.get(site.origin + site.path, {
     maxRedirects: 0,
     timeout: 15000
@@ -50,7 +75,7 @@ async function current(context, site) {
 }
 
 const previewWait = Number(process.env.PREVIEW_WAIT_MS ?? 300000)
-async function ready(context, site) {
+async function ready(context: BrowserContext, site: Site) {
   const end = Date.now() + previewWait
   for (;;) {
     try {
@@ -63,18 +88,30 @@ async function ready(context, site) {
   }
 }
 
-async function session(page, api) {
+async function session(page: Page, api: string) {
   return page.evaluate(async (url) => {
     const response = await fetch(url, {
       credentials: 'include',
       cache: 'no-store'
     })
-    const data = await response.json()
-    return { status: response.status, email: data.user?.email, code: data.code }
+    const data: unknown = await response.json()
+    if (!data || typeof data !== 'object')
+      throw new Error('Invalid session response')
+    const user = 'user' in data ? data.user : undefined
+    const email =
+      user &&
+      typeof user === 'object' &&
+      'email' in user &&
+      typeof user.email === 'string'
+        ? user.email
+        : undefined
+    const code =
+      'code' in data && typeof data.code === 'string' ? data.code : undefined
+    return { status: response.status, email, code }
   }, api)
 }
 
-async function run(browser, site, identity) {
+async function run(browser: Browser, site: Site, identity: Identity) {
   const first = await browser.newContext()
   const restored = await browser.newContext()
   try {
@@ -88,27 +125,27 @@ async function run(browser, site, identity) {
     const api = site.cloud + '/api/auth/session'
     await openLogin(page, site, api, url)
     await signIn(page, api, identity)
-    const other = await restore(first, restored, api, site, url, identity)
-    await signOut(other, page, api, site)
+    const other = await restore(first, restored, api, url, identity)
+    await signOut(other, page, api)
     await current(first, site)
   } finally {
     await Promise.all([first.close(), restored.close()])
   }
 }
 
-async function openLogin(page, site, api, url) {
+async function openLogin(page: Page, site: Site, api: string, url: string) {
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   log('Guest', new URL(page.url()).pathname)
-  await guest(page, site)
+  await guest(page)
   const before = await session(page, api)
   if (before.status !== 401 || before.code !== 'no_session')
     throw new Error('Expected an empty session on the PR preview')
-  await form(page, site)
+  await form(page)
   if (new URL(page.url()).origin !== site.origin)
     throw new Error('Login left the verified preview')
 }
-async function signIn(page, api, identity) {
-  const observed = new Set()
+async function signIn(page: Page, api: string, identity: Identity) {
+  const observed = new Set<string>()
   page.on('response', (r) => {
     if (r.url() === api && r.ok()) observed.add(r.request().method())
   })
@@ -126,7 +163,13 @@ async function signIn(page, api, identity) {
   if (signed.status !== 200 || signed.email !== identity.email)
     throw new Error('Shared session identity mismatch')
 }
-async function restore(first, restored, api, site, url, identity) {
+async function restore(
+  first: BrowserContext,
+  restored: BrowserContext,
+  api: string,
+  url: string,
+  identity: Identity
+) {
   const cookies = (await first.cookies(api)).filter(
     (c) => c.httpOnly && c.secure && c.name === '__Host-comfy_session'
   )
@@ -136,31 +179,31 @@ async function restore(first, restored, api, site, url, identity) {
   const other = await restored.newPage()
   await other.goto(url, { waitUntil: 'domcontentloaded' })
   log('Restoring session')
-  await signedIn(other, site, identity.email)
+  await signedIn(other, identity.email)
   return other
 }
-async function signOut(other, page, api, site) {
-  const ended = new Set()
+async function signOut(other: Page, page: Page, api: string) {
+  const ended = new Set<string>()
   other.on('response', (r) => {
     if (r.url() === api && r.ok()) ended.add(r.request().method())
   })
   log('Signing out')
-  await logout(other, site)
+  await logout(other)
   await expect
     .poll(() => ended.has('DELETE'), {
       timeout: 30000,
       message: 'Shared logout'
     })
     .toBe(true)
-  await guest(other, site)
+  await guest(other)
   const after = await session(page, api)
   if (
     after.status !== 401 ||
-    !['no_session', 'session_revoked'].includes(after.code)
+    (after.code !== 'no_session' && after.code !== 'session_revoked')
   )
     throw new Error('Original session is still valid after logout')
 }
-async function password(field, identity) {
+async function password(field: Locator, identity: Identity) {
   try {
     await field.fill(identity.password)
   } catch {
@@ -173,8 +216,8 @@ const identity = account()
 delete process.env.PREVIEW_AUTH_ACCOUNTS
 const browser = await chromium.launch({
   env: {
-    PATH: process.env.PATH,
-    HOME: process.env.HOME,
+    PATH: process.env.PATH ?? '',
+    HOME: process.env.HOME ?? '',
     TMPDIR: process.env.TMPDIR || '/tmp'
   }
 })
@@ -190,7 +233,9 @@ try {
       try {
         await run(browser, site, identity)
       } catch (error) {
-        const diagnostic = String(error.message).split('\n')[0]
+        const diagnostic = (
+          error instanceof Error ? error.message : 'Preview check failed'
+        ).split('\n')[0]
         console.error(
           diagnostic
             .replaceAll(identity.email, '[account]')
@@ -210,7 +255,7 @@ function sites() {
   const origin = 'https://fe-pr-' + PR_NUMBER + '.testenvs.comfy.org'
   return [{ origin, path: '/', cloud: origin }]
 }
-async function matches(response) {
+async function matches(response: APIResponse) {
   const version = response.headers()['x-frontend-version']
   const key = ['frontend-preview', HEAD_SHA, PR_NUMBER, '', ''].join('\n')
   const hash = await crypto.subtle.digest(
@@ -222,15 +267,15 @@ async function matches(response) {
     version === Buffer.from(hash).toString('hex').slice(0, 40)
   )
 }
-async function guest(page) {
+async function guest(page: Page) {
   await expect(
     page.getByRole('heading', { name: 'Log in to your account' })
   ).toBeVisible({ timeout: 60000 })
 }
-async function form(page) {
+async function form(page: Page) {
   await page.getByRole('button', { name: 'Use email instead' }).click()
 }
-async function submit(page, identity) {
+async function submit(page: Page, identity: Identity) {
   await page
     .getByRole('textbox', { name: 'Email', exact: true })
     .fill(identity.email)
@@ -240,7 +285,7 @@ async function submit(page, identity) {
     page.getByTestId('current-user-button').filter({ visible: true })
   ).toBeVisible({ timeout: 60000 })
 }
-async function signedIn(page, _site, email) {
+async function signedIn(page: Page, email: string) {
   const button = page
     .getByTestId('current-user-button')
     .filter({ visible: true })
@@ -263,18 +308,13 @@ async function signedIn(page, _site, email) {
       { times: 1 }
     )
   }
-  await page.waitForFunction(() => Boolean(window.app?.extensionManager))
   const overlay = page.getByTestId('app-loading-overlay')
-  await overlay.waitFor({ state: 'attached' })
   await overlay.waitFor({ state: 'hidden' })
-  await button.click({ trial: true })
-  await page.waitForLoadState('networkidle', { timeout: 45000 })
-  await button.click({ trial: true })
   await button.click()
   await expect(
     page.getByTestId('current-user-popover').getByText(email, { exact: true })
   ).toBeVisible({ timeout: 20000 })
 }
-async function logout(page) {
+async function logout(page: Page) {
   await page.getByTestId('logout-menu-item').click()
 }

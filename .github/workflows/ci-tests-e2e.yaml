@@ -488,11 +488,9 @@ jobs:
           path: ./playwright-report/
           retention-days: 30
 
-  # Gate job — single required check that passes whether the matrix ran or was
-  # skipped. Branch rulesets require this instead of the individual matrix-
-  # expanded check names so PRs with no e2e-relevant changes aren't stuck.
   preview-slot:
-    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [changes, preflight]
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && needs.changes.outputs.should-run == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -543,7 +541,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          sparse-checkout: .github/scripts/preview-auth.mjs
+          sparse-checkout: .github/scripts/preview-auth.mts
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -551,7 +549,7 @@ jobs:
       - name: Install isolated browser runner
         run: |
           mkdir "$RUNNER_TEMP/preview-auth"
-          cp .github/scripts/preview-auth.mjs "$RUNNER_TEMP/preview-auth/"
+          cp .github/scripts/preview-auth.mts "$RUNNER_TEMP/preview-auth/"
           cd "$RUNNER_TEMP/preview-auth"
           npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.63.0
           ./node_modules/.bin/playwright install --with-deps chromium
@@ -562,8 +560,11 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           AUTH_SLOT: ${{ needs.preview-slot.outputs.slot }}
           PREVIEW_AUTH_ACCOUNTS: ${{ secrets.PREVIEW_AUTH_ACCOUNTS }}
-        run: node preview-auth.mjs
+        run: node --experimental-strip-types preview-auth.mts
 
+  # Gate job — single required check that passes whether the matrix ran or was
+  # skipped. Branch rulesets require this instead of the individual matrix-
+  # expanded check names so PRs with no e2e-relevant changes aren't stuck.
   e2e-status:
     if: ${{ always() }}
     needs:
@@ -578,11 +579,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require the current PR preview to pass live auth
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        id: preview-verdict
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && needs.changes.outputs.should-run == 'true'
         env:
           RESULT: ${{ needs.unified-auth.result }}
         run: test "$RESULT" = success
       - name: Check E2E results
+        id: matrix-verdict
         env:
           PREFLIGHT: ${{ needs.preflight.result }}
           CHANGES: ${{ needs.changes.result }}

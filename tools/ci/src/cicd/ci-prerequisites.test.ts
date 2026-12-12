@@ -19,6 +19,7 @@ const workflowSchema = z.object({
         .array(
           z.object({
             id: z.string().optional(),
+            if: z.string().optional(),
             run: z.string().optional(),
             uses: z.string().optional(),
             with: z.record(z.string(), z.unknown()).optional(),
@@ -232,8 +233,16 @@ describe('merge-reports Playwright version', () => {
   })
 })
 
-function verdict(job: string, env: Record<string, string>) {
-  const script = pipeline.jobs[job].steps?.[0].run
+function verdict(
+  job: string,
+  env: Record<string, string>,
+  stepId = 'matrix-verdict'
+) {
+  const steps = pipeline.jobs[job].steps
+  const script =
+    job === 'e2e-status'
+      ? steps?.find((step) => step.id === stepId)?.run
+      : steps?.[0].run
   if (!script) throw new Error(`Missing verdict script for ${job}`)
   return spawnSync(
     'bash',
@@ -246,6 +255,25 @@ function verdict(job: string, env: Record<string, string>) {
 }
 
 describe('candidate prerequisites', () => {
+  it('requires live auth only for same-repository E2E candidates on main', () => {
+    const condition = pipeline.jobs['e2e-status'].steps?.find(
+      (step) => step.id === 'preview-verdict'
+    )?.if
+    expect(condition).toBe(
+      "github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && needs.changes.outputs.should-run == 'true'"
+    )
+    expect(pipeline.jobs['preview-slot'].if).toContain(condition)
+  })
+
+  it.for(['success', 'failure', 'skipped', 'cancelled'])(
+    'checks eligible preview result %s',
+    (result) => {
+      expect(verdict('e2e-status', { RESULT: result }, 'preview-verdict')).toBe(
+        result === 'success' ? 0 : 1
+      )
+    }
+  )
+
   it.for([
     ['PR succeeds', {}, 0],
     ['merge queue succeeds', { EVENT: 'merge_group' }, 0],
