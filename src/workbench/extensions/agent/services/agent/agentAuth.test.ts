@@ -308,6 +308,38 @@ describe('withAgentAuth', () => {
     expect(peekLastAgentCredential()).toBe('workspace-token')
   })
 
+  it('passes the request signal to the partner-node token lookup', async () => {
+    signInPersonal()
+    workspaceToken('workspace-token')
+    vi.mocked(agentPartnerNodeToken).mockResolvedValue(undefined)
+    const controller = new AbortController()
+
+    await withAgentAuth({ method: 'POST', signal: controller.signal })
+
+    expect(agentPartnerNodeToken).toHaveBeenCalledWith(controller.signal)
+  })
+
+  it('remembers the credential before waiting on the partner-node token', async () => {
+    signInPersonal()
+    workspaceToken('older-token')
+    let finishLookup: (token: string | undefined) => void = () => {}
+    vi.mocked(agentPartnerNodeToken).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishLookup = resolve
+      })
+    )
+    const slow = withAgentAuth({ method: 'POST' })
+    await vi.waitFor(() => expect(agentPartnerNodeToken).toHaveBeenCalled())
+
+    workspaceToken('newer-token')
+    vi.mocked(agentPartnerNodeToken).mockResolvedValueOnce(undefined)
+    await withAgentAuth({ method: 'POST' })
+    finishLookup(undefined)
+    await slow
+
+    expect(peekLastAgentCredential()).toBe('newer-token')
+  })
+
   it('sends no partner-node token for a signed-out user', async () => {
     workspaceToken(undefined)
     vi.mocked(agentPartnerNodeToken).mockResolvedValue(

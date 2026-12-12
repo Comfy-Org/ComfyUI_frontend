@@ -90,10 +90,10 @@ export async function withAgentAuth(
   if (!header) return init
   const headers = new Headers(init.headers)
   for (const [name, value] of Object.entries(header)) headers.set(name, value)
-  const partnerNodeToken = await agentPartnerNodeToken()
-  if (partnerNodeToken) headers.set(PARTNER_NODE_TOKEN_HEADER, partnerNodeToken)
   const attached = authCredentialOf(header)
   lastAgentCredential = credentialValue(header)
+  const partnerNodeToken = await agentPartnerNodeToken(init.signal ?? undefined)
+  if (partnerNodeToken) headers.set(PARTNER_NODE_TOKEN_HEADER, partnerNodeToken)
   return {
     ...init,
     headers,

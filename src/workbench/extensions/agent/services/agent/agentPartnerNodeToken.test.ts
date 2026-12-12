@@ -77,6 +77,26 @@ describe('agentPartnerNodeToken', () => {
     await expect(agentPartnerNodeToken()).resolves.toBeUndefined()
   })
 
+  it('stops waiting for Desktop when the request is aborted', async () => {
+    await startHostSession(signedIn, () => new Promise<string | null>(() => {}))
+    const controller = new AbortController()
+
+    const token = agentPartnerNodeToken(controller.signal)
+    controller.abort()
+
+    await expect(token).resolves.toBeUndefined()
+  })
+
+  it('does not ask Desktop for an already aborted request', async () => {
+    const getPartnerNodeToken = vi.fn(async () => 'desktop-partner-node-token')
+    await startHostSession(signedIn, getPartnerNodeToken)
+
+    await expect(
+      agentPartnerNodeToken(AbortSignal.abort())
+    ).resolves.toBeUndefined()
+    expect(getPartnerNodeToken).not.toHaveBeenCalled()
+  })
+
   it.for([
     { name: 'Desktop has no token', read: async () => null },
     {
