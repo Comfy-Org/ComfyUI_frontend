@@ -77,14 +77,26 @@ describe('agentPartnerNodeToken', () => {
     await expect(agentPartnerNodeToken()).resolves.toBeUndefined()
   })
 
-  it('stops waiting for Desktop when the request is aborted', async () => {
+  it('stops waiting for Desktop when the request is aborted, before the timeout', async () => {
     await startHostSession(signedIn, () => new Promise<string | null>(() => {}))
-    const controller = new AbortController()
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      let settled = false
+      const token = agentPartnerNodeToken(controller.signal).finally(() => {
+        settled = true
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(settled).toBe(false)
 
-    const token = agentPartnerNodeToken(controller.signal)
-    controller.abort()
+      controller.abort()
+      await vi.advanceTimersByTimeAsync(0)
 
-    await expect(token).resolves.toBeUndefined()
+      expect(settled).toBe(true)
+      await expect(token).resolves.toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not ask Desktop for an already aborted request', async () => {
