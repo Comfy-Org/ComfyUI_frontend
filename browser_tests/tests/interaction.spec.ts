@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { Position } from '@vueuse/core'
 
@@ -385,7 +386,7 @@ test.describe('Node Interaction', () => {
       const targetNode = await comfyPage.nodeOps.getNodeRefById(6)
       const targetInput = await targetNode.getInputByName('clip')
       const targetLink = await targetInput.getLink()
-      if (!targetLink) throw new Error('Default workflow link not found')
+      assert(targetLink, 'Default workflow link not found')
 
       const targetEndpoints = {
         origin_id: targetLink.origin_id,

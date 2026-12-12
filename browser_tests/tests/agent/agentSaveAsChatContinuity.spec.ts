@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { WebSocketRoute } from '@playwright/test'
 
@@ -82,7 +83,7 @@ test(
     await panel.open()
     await panel.sendMessage(PROMPT)
     await expect(panel.stopButton).toBeVisible()
-    if (!socket) throw new Error('Agent WebSocket was not connected')
+    assert(socket, 'Agent WebSocket was not connected')
     socket.send(
       JSON.stringify({
         type: 'agent_message_done',

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -107,7 +107,7 @@ describe('widget connection suppression', () => {
     const { widget, node } = createWidgetNode(graph)
     const source = createSourceNode(graph)
     const link = source.connect(0, node, 0)
-    if (!link) throw new Error('Failed to connect nodes')
+    assert.exists(link, 'Failed to connect nodes')
 
     graph.removeLink(link.id)
 
@@ -157,7 +157,7 @@ describe('widget connection suppression', () => {
 
     const graph = new LGraph()
     const node = LiteGraph.createNode(nodeType)
-    if (!node) throw new Error('Failed to create node')
+    assert.exists(node, 'Failed to create node')
     graph.add(node)
     const source = createSourceNode(graph)
     source.connect(0, node, 0)
@@ -165,7 +165,7 @@ describe('widget connection suppression', () => {
     const restored = new LGraph()
     restored.configure(graph.serialize())
     const restoredNode = restored.nodes.find((n) => n.type === nodeType)
-    if (!restoredNode?.widgets) throw new Error('Node not restored')
+    assert.exists(restoredNode?.widgets, 'Node not restored')
     const [linked, free] = restoredNode.widgets
 
     expect(visibilityOf(linked).suppression.byConnection).toBe(true)
@@ -248,7 +248,7 @@ describe('widget connection suppression', () => {
       expect(widget.hidden).toBe(true)
 
       const hostWidget = host.widgets.at(0)
-      if (!hostWidget) throw new Error('Missing promoted host widget')
+      assert.exists(hostWidget, 'Missing promoted host widget')
       expect(visibilityOf(hostWidget).suppression.byConnection).toBe(false)
 
       const source = createSourceNode(subgraph.rootGraph)

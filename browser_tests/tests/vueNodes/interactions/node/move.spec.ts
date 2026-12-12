@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Locator } from '@playwright/test'
 
 import {
@@ -138,7 +139,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
     await expect(widgets).toHaveCount(2)
 
     const beforePos = await node.boundingBox()
-    if (!beforePos) throw new Error('Node has no bounding box')
+    assert(beforePos, 'Node has no bounding box')
 
     await dragFromTabButton(comfyPage, showButton)
 
@@ -147,7 +148,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
     await expect(widgets).toHaveCount(2)
 
     const afterPos = await node.boundingBox()
-    if (!afterPos) throw new Error('Node missing after drag')
+    assert(afterPos, 'Node missing after drag')
     await expectPosChanged(beforePos, afterPos)
   })
 
@@ -180,8 +181,8 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
 
       const buttonBox = await showButton.boundingBox()
       const canvasBox = await comfyPage.canvas.boundingBox()
-      if (!buttonBox) throw new Error('Advanced button has no bounding box')
-      if (!canvasBox) throw new Error('Canvas has no bounding box')
+      assert(buttonBox, 'Advanced button has no bounding box')
+      assert(canvasBox, 'Canvas has no bounding box')
 
       const canvasRight = canvasBox.x + canvasBox.width
       const buttonRight = buttonBox.x + buttonBox.width
@@ -356,7 +357,8 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       await test.step('add reroute', async () => {
         const b1 = await ksampler.getSlot('model').boundingBox()
         const b2 = await loader.getSlot('MODEL').boundingBox()
-        if (!b1 || !b2) throw new Error('Failed to get bounds')
+        assert(b1, 'Failed to get bounds')
+        assert(b2, 'Failed to get bounds')
 
         const x = (b1.x + b2.x + (b1.width + b2.width) / 2) / 2
         const y = (b1.y + b2.y + (b1.height + b2.height) / 2) / 2

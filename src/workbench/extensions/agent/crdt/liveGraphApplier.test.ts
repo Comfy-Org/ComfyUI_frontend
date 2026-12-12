@@ -1578,7 +1578,7 @@ describe('LiveGraphApplier', () => {
 
     applyCollected()
     const node = graph.getNodeById(toNodeId(1))
-    if (!node) throw new Error('missing live node')
+    assert.exists(node, 'missing live node')
     addWideDiagnosticWidgets(node)
     applyEdit(() => {
       const widgets = nodesMap(doc).get('1')?.get('widgets')
@@ -1618,7 +1618,7 @@ describe('LiveGraphApplier', () => {
 
     applyCollected()
     const node = graph.getNodeById(toNodeId(1))
-    if (!node) throw new Error('missing live node')
+    assert.exists(node, 'missing live node')
     for (let index = 0; index < 20; index++) {
       node.addWidget(
         'number',
@@ -2608,7 +2608,7 @@ describe('LiveGraphApplier', () => {
     const widget = graph
       .getNodeById(toNodeId(1))
       ?.widgets?.find(({ name }) => name === 'overflow')
-    if (!widget) throw new Error('overflow widget')
+    assert.exists(widget, 'overflow widget')
     widget.value = 99
 
     // The op names the live widget; the document stores it as `_extra_1`.
@@ -3091,7 +3091,7 @@ describe('LiveGraphApplier', () => {
     })
     applyCollected()
     const node = graph.getNodeById(toNodeId(1))
-    if (!node) throw new Error('node 1 was not created')
+    assert.exists(node, 'node 1 was not created')
     node.flags.ghost = true
 
     applyEdit(() => {
@@ -3108,7 +3108,7 @@ describe('LiveGraphApplier', () => {
     })
     applyCollected()
     const node = graph.getNodeById(toNodeId(1))
-    if (!node) throw new Error('node 1 was not created')
+    assert.exists(node, 'node 1 was not created')
     node.pin(false)
 
     const collapse = envelope({
@@ -3132,7 +3132,7 @@ describe('LiveGraphApplier', () => {
     })
     applyCollected()
     const doomed = graph.getNodeById(toNodeId(1))
-    if (!doomed) throw new Error('node 1 was not created')
+    assert.exists(doomed, 'node 1 was not created')
     doomed.onRemoved = () => {
       throw new Error('extension hook exploded')
     }
@@ -3207,7 +3207,8 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const outer = graph.getNodeById(toNodeId(1))
     const victim = graph.getNodeById(toNodeId(2))
-    if (!outer || !victim) throw new Error('nodes 1 and 2 were not created')
+    assert.exists(outer, 'nodes 1 and 2 were not created')
+    assert.exists(victim, 'nodes 1 and 2 were not created')
     victim.onRemoved = () => {
       throw new Error('inner hook exploded')
     }
@@ -3465,7 +3466,8 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const node = graph.getNodeById(toNodeId(1))
     const widget = node?.widgets?.[0]
-    if (!node || !widget) throw new Error('node 1 was not created')
+    assert.exists(node, 'node 1 was not created')
+    assert.exists(widget, 'node 1 was not created')
     node.properties.steps = 20
     widget.options.property = 'steps'
     node.onWidgetChanged = () => {
@@ -3587,7 +3589,7 @@ describe('LiveGraphApplier', () => {
     )
     collector.take()
     const docNode = nodesMap(doc).get(String(host.id))
-    if (!docNode) throw new Error('host was not seeded')
+    assert.exists(docNode, 'host was not seeded')
     doc.transact(() => docNode.set('widgets', new Y.Map([['steps', 20]])))
     collector.take()
     doc.transact(() => {
@@ -3655,7 +3657,7 @@ describe('LiveGraphApplier', () => {
     )
     collector.take()
     const docNode = nodesMap(doc).get('101')
-    if (!docNode) throw new Error('host was not seeded')
+    assert.exists(docNode, 'host was not seeded')
     doc.transact(() => docNode.set('widgets', new Y.Map([['steps', 35]])))
 
     new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
@@ -3700,7 +3702,8 @@ describe('LiveGraphApplier', () => {
     graph.add(host)
     const first = host.widgets.find(({ name }) => name === 'first')
     const second = host.widgets.find(({ name }) => name === 'second')
-    if (!first || !second) throw new Error('host widgets were not promoted')
+    assert.exists(first, 'host widgets were not promoted')
+    assert.exists(second, 'host widgets were not promoted')
     first.callback = () => {
       throw new Error('first callback exploded')
     }
@@ -3714,7 +3717,7 @@ describe('LiveGraphApplier', () => {
     )
     collector.take()
     const docNode = nodesMap(doc).get('100')
-    if (!docNode) throw new Error('host was not seeded')
+    assert.exists(docNode, 'host was not seeded')
     doc.transact(() =>
       docNode.set(
         'widgets',
@@ -3985,7 +3988,8 @@ describe('LiveGraphApplier', () => {
 
     const origin = graph.getNodeById(toNodeId(3))
     const target = graph.getNodeById(toNodeId(4))
-    if (!origin || !target) throw new Error('nodes 3 and 4 were not created')
+    assert.exists(origin, 'nodes 3 and 4 were not created')
+    assert.exists(target, 'nodes 3 and 4 were not created')
 
     expect(origin.connect(0, target, 0)?.id).toBeGreaterThan(40)
   })
@@ -4096,7 +4100,7 @@ describe('LiveGraphApplier', () => {
     )
     applyCollected()
     const existing = graph.getNodeById(toNodeId(1))
-    if (!existing) throw new Error('node 1 was not created')
+    assert.exists(existing, 'node 1 was not created')
     const positionOf = (id: number) => [
       ...(graph.getNodeById(toNodeId(id))?.pos ?? [])
     ]

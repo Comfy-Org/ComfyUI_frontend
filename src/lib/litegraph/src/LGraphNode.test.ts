@@ -1,5 +1,5 @@
 import { omit } from 'es-toolkit'
-import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, vi } from 'vitest'
 
 import type {
   INodeInputSlot,
@@ -148,7 +148,7 @@ describe('LGraphNode', () => {
 
   test('syncs null widget values to the bound property', () => {
     const widget = node.addWidget('text', 'value', 'initial', 'value')
-    if (!(widget instanceof BaseWidget)) throw new Error('expected BaseWidget')
+    assert(widget instanceof BaseWidget, 'expected BaseWidget')
     const nullableWidget: BaseWidget = widget
     node.setProperty('value', 'initial')
     const canvas = {

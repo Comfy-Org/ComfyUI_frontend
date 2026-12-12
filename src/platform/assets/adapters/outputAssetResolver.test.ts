@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -475,9 +475,7 @@ describe('resolveOutputAssetItems', () => {
     const [asset] = results
 
     expect(asset.id).toBe(`job-root-${getOutputKey(output)}`)
-    if (!asset.user_metadata) {
-      throw new Error('Expected output metadata')
-    }
+    assert.exists(asset.user_metadata, 'Expected output metadata')
     expect(asset.user_metadata.subfolder).toBe('')
   })
 

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Page } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
@@ -137,7 +138,7 @@ test.describe(
       // An ordinary canvas gesture: mouseup captures the canvas state.
       const canvas = page.locator('#graph-canvas')
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas is not visible')
+      assert(box, 'Canvas is not visible')
       await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40)
       await page.mouse.down()
       await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height - 20)

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Asset } from '@comfyorg/ingest-types'
 
 import {
@@ -197,7 +198,7 @@ for (const route of [
         const inserted = (
           await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
         ).find((node) => existing.every(({ id }) => id !== node.id))
-        if (!inserted) throw new Error('Inserted Load Image node not found')
+        assert(inserted, 'Inserted Load Image node not found')
         const insertedWidget = await inserted.getWidgetByName('image')
         const insertedPreviewCount = () =>
           comfyPage.page.evaluate(

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { setRevealedLinks } from '@/lib/litegraph/src/canvas/linkRevealState'
@@ -26,10 +26,10 @@ describe('isRerouteVisibleForLinkDrag', () => {
     const hidden = createTestLink(graph, source, 0, targets[0], 0)
     const detached = createTestLink(graph, source, 0, targets[1], 0)
     const shared = graph.createReroute([200, 100], hidden)
-    if (!shared) throw new Error('Missing shared reroute')
+    assert.exists(shared, 'Missing shared reroute')
     detached.parentId = shared.id
     const tail = graph.createReroute([300, 200], detached)
-    if (!tail) throw new Error('Missing floating tail')
+    assert.exists(tail, 'Missing floating tail')
     expect(targets[1].disconnectInput(0, true)).toBe(true)
     useLinkPresentationStore().patch(graphScopeOf(graph), hidden.id, {
       hidden: true
@@ -46,7 +46,7 @@ describe('isRerouteVisibleForLinkDrag', () => {
     const scope = graphScopeOf(graph)
     useLinkPresentationStore().patch(scope, link.id, { hidden: true })
     const reroute = graph.setReroute({ pos: [0, 0], linkIds: [] })
-    if (!reroute) throw new Error('Failed to create reroute')
+    assert.exists(reroute, 'Failed to create reroute')
     link.parentId = reroute.id
 
     expect(isRerouteVisibleForLinkDrag(graph, reroute)).toBe(false)

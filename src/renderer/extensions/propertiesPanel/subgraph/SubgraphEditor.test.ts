@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -226,9 +226,8 @@ describe('SubgraphEditor', () => {
     subgraph.add(sourceNode)
     const hiddenWidget = sourceNode.addWidget('text', 'hidden', '', () => {})
     const pseudoWidget = sourceNode.addWidget('text', '$$preview', '', () => {})
-    if (!hiddenWidget.visibility || !pseudoWidget.visibility) {
-      throw new Error('Missing concrete widget visibility')
-    }
+    assert.exists(hiddenWidget.visibility, 'Missing concrete widget visibility')
+    assert.exists(pseudoWidget.visibility, 'Missing concrete widget visibility')
     hiddenWidget.visibility.surfaces.vueNode = 'never'
     pseudoWidget.visibility.surfaces.vueNode = 'never'
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true

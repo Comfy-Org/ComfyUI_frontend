@@ -1,5 +1,13 @@
 import type * as childProcess from 'node:child_process'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 // The startup branch is worth asserting at the boundary it actually crosses,
 // so `spawn` is replaced rather than the argv helper behind it. `spawnedChild`
@@ -102,7 +110,7 @@ describe('ensureDevServer reuse of an already running dev server', () => {
 
   it('still reuses a running server for a named distribution', async () => {
     const distribution = resolveDistribution('cloud')
-    if (!distribution) throw new Error('cloud distribution is missing')
+    assert.exists(distribution, 'cloud distribution is missing')
 
     await expect(
       ensureDevServer(distribution, '/checkout')
@@ -182,7 +190,7 @@ describe('the dev server the recorder starts for itself', () => {
 
   it('pins the default port and the named script for a named distribution', async () => {
     const distribution = resolveDistribution('cloud')
-    if (!distribution) throw new Error('cloud distribution is missing')
+    assert.exists(distribution, 'cloud distribution is missing')
 
     await startDevServer(distribution, '/checkout')
 

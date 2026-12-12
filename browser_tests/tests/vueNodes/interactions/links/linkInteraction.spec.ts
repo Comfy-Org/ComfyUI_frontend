@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Locator, Page } from '@playwright/test'
 
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -1150,9 +1151,7 @@ test.describe('Vue Node Widget Link Position', { tag: '@vue-nodes' }, () => {
         schedulerIndex: findIndex('scheduler')
       }
     })
-    if (!ksampler) {
-      throw new Error('KSampler should be present in fixture')
-    }
+    assert(ksampler, 'KSampler should be present in fixture')
     expect(
       ksampler.denoiseIndex,
       'denoise input slot not found'

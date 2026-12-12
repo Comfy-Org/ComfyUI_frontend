@@ -1,6 +1,6 @@
 import { applyOps, mint, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op, WireOp } from '@comfyorg/comfy-multi-player'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import {
   mintOpId,
@@ -65,7 +65,7 @@ describe('parseWireOps', () => {
     const [addOp] = mintWireOps([addNode(1)], MINT)
 
     const parsed = parseWireOps([resetDoc, addOp])
-    if (!parsed.ok) throw new Error('expected a valid batch')
+    assert(parsed.ok, 'expected a valid batch')
     const result = applyOps(doc, parsed.ops as Op[])
 
     expect(result.outcomes).toEqual([

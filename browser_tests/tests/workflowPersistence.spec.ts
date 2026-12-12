@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { readFileSync } from 'fs'
 
 import { expect } from '@playwright/test'
@@ -569,9 +570,8 @@ test.describe('Workflow Persistence', () => {
       await expect.poll(() => scheduler.getValue()).toBe(positiveScheduler)
 
       const expected = await getPersistenceSnapshot(comfyPage)
-      if (!expected.links || !expected.groups) {
-        throw new Error('Persistence workflow is missing links or groups')
-      }
+      assert(expected.links, 'Persistence workflow is missing links or groups')
+      assert(expected.groups, 'Persistence workflow is missing links or groups')
       expect(expected.nodes.length).toBeGreaterThanOrEqual(10)
       expect(expected.links.length).toBeGreaterThan(0)
       expect(expected.groups.length).toBeGreaterThanOrEqual(2)
@@ -613,7 +613,7 @@ test.describe('Workflow Persistence', () => {
       const download = await downloadPromise
       const downloadPath = await download.path()
       expect(downloadPath).not.toBeNull()
-      if (!downloadPath) throw new Error('Exported workflow has no local path')
+      assert(downloadPath, 'Exported workflow has no local path')
 
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await comfyPage.workflow.waitForWorkflowIdle()

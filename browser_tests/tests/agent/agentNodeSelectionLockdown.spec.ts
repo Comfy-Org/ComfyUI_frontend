@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -207,7 +208,7 @@ test.describe('Agent node selection mode lockdown', { tag: '@cloud' }, () => {
       const offsetBefore = await comfyPage.canvasOps.getOffset()
       const scaleBefore = await comfyPage.canvasOps.getScale()
       const nodeBox = await node.boundingBox()
-      if (!nodeBox) throw new Error('node is not rendered')
+      assert(nodeBox, 'node is not rendered')
       const emptyCanvasSpot = {
         x: nodeBox.x + nodeBox.width / 2,
         y: nodeBox.y + nodeBox.height + 120

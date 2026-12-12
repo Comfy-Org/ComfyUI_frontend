@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 /**
  * FE-1425: dropping an image on a Load Image node must survive a browser
  * reload without an explicit save. `Comfy.Workflow.Persist` defaults to true
@@ -26,9 +27,7 @@ test.describe('Load Image upload persistence', { tag: '@widget' }, () => {
 
     const dropPosition =
       await comfyPage.canvasOps.getNodeCenterByTitle('Load Image')
-    if (!dropPosition) {
-      throw new Error('Load Image node center must be available for drop')
-    }
+    assert(dropPosition, 'Load Image node center must be available for drop')
 
     const readImageWidgetValue = () =>
       comfyPage.page.evaluate(

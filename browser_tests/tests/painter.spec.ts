@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
 import { expect } from '@playwright/test'
@@ -163,7 +164,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(cursor).toBeHidden()
 
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
 
       await comfyPage.page.mouse.move(
         box.x + box.width * 0.3,
@@ -195,7 +196,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         .locator('.widget-expands')
       const canvas = painterWidget.locator('canvas')
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
 
       await comfyPage.page.mouse.move(
         box.x + box.width * 0.3,
@@ -306,7 +307,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(hardnessDisplay).toHaveText('100%')
 
       const box = await track.boundingBox()
-      if (!box) throw new Error('Hardness slider has no bounds')
+      assert(box, 'Hardness slider has no bounds')
       await comfyPage.page.mouse.click(
         box.x + box.width / 4,
         box.y + box.height / 2 - 6
@@ -987,7 +988,7 @@ test.describe(
       // Use dispatchEvent to bypass the LiteGraph canvas z-index overlay that
       // intercepts coordinate-based hit testing from page.mouse
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
       const startX = box.x + box.width * 0.3
       const endX = box.x + box.width * 0.7
       const midY = box.y + box.height * 0.5

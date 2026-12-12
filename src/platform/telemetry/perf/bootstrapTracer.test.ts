@@ -102,7 +102,7 @@ describe('bootstrapTracer', () => {
 
   it('reports one event covering phases that finish after the store loads', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     await tracer.settle('bootstrap/settings', () => Promise.resolve())
@@ -130,7 +130,7 @@ describe('bootstrapTracer', () => {
 
   it('reports the wall-clock time no phase covers, counting overlaps once', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     await vi.advanceTimersByTimeAsync(10)
@@ -160,7 +160,7 @@ describe('bootstrapTracer', () => {
 
   it('reports how long the tab was hidden during startup', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const visibility = vi
       .spyOn(document, 'visibilityState', 'get')
       .mockReturnValue('visible')
@@ -191,7 +191,7 @@ describe('bootstrapTracer', () => {
 
   it('counts time before the tracer existed as hidden when startup began hidden', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     await vi.advanceTimersByTimeAsync(40)
     const visibility = vi
       .spyOn(document, 'visibilityState', 'get')
@@ -216,7 +216,7 @@ describe('bootstrapTracer', () => {
 
   it('reads visibility changes from before the tracer existed when the browser buffers them', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     await vi.advanceTimersByTimeAsync(100)
     const entries = vi
       .spyOn(performance, 'getEntriesByType')
@@ -270,7 +270,7 @@ describe('bootstrapTracer', () => {
 
   it('reports a failed startup, closing phases still open', () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     tracer.startPhase('bootstrap/object-info')
@@ -548,7 +548,7 @@ describe('bootstrapTracer', () => {
 
   it('reports only once', () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     tracer.complete()
@@ -559,7 +559,7 @@ describe('bootstrapTracer', () => {
 
   it('reports a startup still running at the watchdog deadline', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     await tracer.settle('startup/remote-config', () => Promise.resolve())
@@ -577,7 +577,7 @@ describe('bootstrapTracer', () => {
 
   it('reaches Datadog directly when the registry does not exist yet', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     vi.mocked(sharedUseTelemetry).mockReturnValueOnce(null)
     const tracer = new BootstrapTracer()
 
@@ -597,7 +597,7 @@ describe('bootstrapTracer', () => {
 
   it('reaches Datadog directly for a terminal outcome with no registry', () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     vi.mocked(sharedUseTelemetry).mockReturnValue(null)
 
     new BootstrapTracer().complete()
@@ -625,7 +625,7 @@ describe('bootstrapTracer', () => {
 
   it('still reports the terminal row after a watchdog row', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     tracer.startPhase('auth-gate/user-store')
@@ -714,7 +714,7 @@ describe('bootstrapTracer', () => {
 
   it('does not report a watchdog row once startup has completed', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     tracer.armWatchdog(30_000)

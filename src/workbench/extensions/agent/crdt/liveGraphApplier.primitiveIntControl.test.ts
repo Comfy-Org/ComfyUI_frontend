@@ -1,7 +1,7 @@
 import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -127,7 +127,7 @@ describe('PrimitiveInt control_after_generate projection', () => {
     const { graph, applyCollected, applyEdit, docWidgets } = setup()
     applyCollected()
     const node = graph.getNodeById(toNodeId(143))
-    if (!node) throw new Error('node 143 was not created')
+    assert.exists(node, 'node 143 was not created')
 
     applyEdit(() => {
       docWidgets().set('control_after_generate', 'randomize')

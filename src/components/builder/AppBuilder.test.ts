@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -41,8 +41,7 @@ describe('AppBuilder', () => {
       const node = new LGraphNode('Source', 'Source')
       const widget = node.addWidget('text', 'input', '', () => {})
       graph.add(node)
-      if (!widget.visibility)
-        throw new Error('Missing concrete widget visibility')
+      assert.exists(widget.visibility, 'Missing concrete widget visibility')
       widget.visibility.surfaces.panel = panelVisibility
       vi.spyOn(graph, 'getNodeOnPos').mockReturnValue(node)
       vi.spyOn(node, 'getWidgetOnPos').mockReturnValue(widget)

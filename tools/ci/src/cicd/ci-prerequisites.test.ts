@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { parse, parseAllDocuments } from 'yaml'
 import { z } from 'zod'
 
@@ -174,7 +174,7 @@ describe('merge-reports Playwright version', () => {
     const step = pipeline.jobs[job].steps?.find((candidate) =>
       candidate.run?.includes('merge-reports')
     )
-    if (!step?.run) throw new Error('Missing merge-reports step')
+    assert(step?.run, 'Missing merge-reports step')
     expect(step.env).toEqual(
       job === 'merge-reports'
         ? {

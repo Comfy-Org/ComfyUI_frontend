@@ -71,7 +71,7 @@
   },
   "src/core/billing/topup.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 2
+      "count": 1
     }
   },
   "src/core/billing/transport.test.ts": {
@@ -91,7 +91,7 @@
   },
   "src/core/session.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 4
+      "count": 3
     },
     "vitest/no-conditional-expect": {
       "count": 1

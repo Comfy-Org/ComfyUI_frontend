@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ISerialisedNode,
@@ -233,7 +233,7 @@ describe('registering a node definition while a graph is already loaded', () => 
 
     const added = LiteGraph.createNode(LATE)
     expect(added).not.toBeNull()
-    if (!added) throw new Error('Failed to create late-registered node')
+    assert.exists(added, 'Failed to create late-registered node')
     graph.add(added)
     const link = graph.nodes[0].connect(0, added, 0)
     expect(link).toBeTruthy()

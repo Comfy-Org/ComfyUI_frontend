@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -146,8 +147,9 @@ test.describe(
       const aBefore = await a.boundingBox()
       const bBefore = await b.boundingBox()
       const cBefore = await c.boundingBox()
-      if (!aBefore || !bBefore || !cBefore)
-        throw new Error('All three nodes must be rendered before dragging')
+      assert(aBefore, 'All three nodes must be rendered before dragging')
+      assert(bBefore, 'All three nodes must be rendered before dragging')
+      assert(cBefore, 'All three nodes must be rendered before dragging')
 
       await comfyMouse.dragElementBy(b.title, { x: 80, y: 40 })
 

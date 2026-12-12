@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
 vi.mock(import('firebase/auth'), { spy: true })
@@ -458,7 +458,7 @@ describe('subscribe on the billing SDK rail', () => {
       await setupBilling().subscribe('pro-monthly', options)
 
       const trackBillingEvent = useTelemetry()?.trackBillingEvent
-      if (!trackBillingEvent) throw new Error('Telemetry mock unavailable')
+      assert.exists(trackBillingEvent, 'Telemetry mock unavailable')
       expect(
         vi
           .mocked(trackBillingEvent)

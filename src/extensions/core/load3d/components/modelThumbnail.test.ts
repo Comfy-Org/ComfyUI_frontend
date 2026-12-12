@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type * as THREE from 'three'
 
@@ -256,7 +256,7 @@ describe('generateModelThumbnail', () => {
     )
 
     const [reportedError] = reportErrorMock.mock.calls[0]
-    if (!(reportedError instanceof Error)) throw new Error('Expected an Error')
+    assert.instanceOf(reportedError, Error, 'Expected an Error')
     expect(reportedError).toMatchObject({
       message: 'Could not load //example.com/model.glb',
       name: 'AssetLoadError https://example.com/name'

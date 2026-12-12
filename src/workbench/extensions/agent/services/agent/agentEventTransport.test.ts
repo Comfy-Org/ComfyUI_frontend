@@ -4,7 +4,7 @@ import type {
   AgentAskResolvedData,
   AgentPendingAskUser
 } from '@comfyorg/ingest-types'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -308,7 +308,7 @@ describe('agentEventTransport reply draft replay', () => {
 
   it('shows the reply as it streams, with the narration draft already gone', () => {
     const lastDraft = drafts.at(-1)
-    if (!lastDraft) throw new Error('the recording holds no drafts')
+    assert.exists(lastDraft, 'the recording holds no drafts')
     const message = drive(events.slice(0, events.indexOf(lastDraft) + 1))
 
     expect(drafts.length).toBeGreaterThan(1)

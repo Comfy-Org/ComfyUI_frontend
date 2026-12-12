@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import {
@@ -169,7 +170,7 @@ test.describe(
 
       await test.step('Dragging the clip label row moves the node, its port and its link together', async () => {
         const before = await inputPanel.boundingBox()
-        if (!before) throw new Error('Expected the input node')
+        assert(before, 'Expected the input node')
         const slot = await comfyPage.subgraph.getInputSlot('clip').getPosition()
         await comfyMouse.dragElementBy(
           inputPanel.getByText('clip', { exact: true }),
@@ -392,9 +393,8 @@ test.describe(
         await comfyPage.subgraph.fillInput('text', 'resized instance text')
         const before = await panel.boundingBox()
         const textBefore = await input.boundingBox()
-        if (!before || !textBefore) {
-          throw new Error('Expected the input node and native textarea')
-        }
+        assert(before, 'Expected the input node and native textarea')
+        assert(textBefore, 'Expected the input node and native textarea')
 
         await test.step('Drag the native southeast resize handle', async () => {
           await new VueNodeFixture(panel).resizeFromCorner('SE', 120, 100)

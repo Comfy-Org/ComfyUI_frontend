@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -62,9 +63,10 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       // Select a single node (KSampler) using node references
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      if (ksamplerNodes.length === 0) {
-        throw new Error('No KSampler nodes found in the workflow')
-      }
+      assert(
+        ksamplerNodes.length !== 0,
+        'No KSampler nodes found in the workflow'
+      )
 
       // Select the node with panning to ensure toolbox is visible
       await selectNodeWithPan(comfyPage, ksamplerNodes[0])

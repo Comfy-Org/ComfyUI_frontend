@@ -2,7 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -316,7 +316,7 @@ describe('WidgetRecordAudio', () => {
       renderWidget({ nodeId })
       await getRecorderOptions().onRecordingComplete?.(new Blob(['x']))
       const staleNode = app.rootGraph.getNodeById(nodeId)
-      if (!staleNode) throw new Error('Expected the stale node in the graph')
+      assert.exists(staleNode, 'Expected the stale node in the graph')
       app.rootGraph.remove(staleNode)
       const reloadedWidget = createAudioWidget()
       primeAudioWidgetInNode(reloadedWidget, nodeId)

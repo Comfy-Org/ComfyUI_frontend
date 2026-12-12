@@ -423,7 +423,7 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
       []
     )
     const previousGroupNode = LiteGraph.createNode(groupType)
-    if (!previousGroupNode) throw new Error('group type not registered')
+    assert.exists(previousGroupNode, 'group type not registered')
     expect(GroupNodeHandler.isGroupNode(previousGroupNode)).toBe(true)
     expect(LiteGraph.Nodes.PreviousGroupNode).toBeDefined()
     expect(useNodeDefStore().nodeDefsByName[groupType]).toBeDefined()
@@ -466,7 +466,7 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
 describe('group node extension beforeConfigureGraph', () => {
   it('wires serialized instance positions per group into registerFromWorkflow', async () => {
     const ext = groupNodeExtension
-    if (!ext.beforeConfigureGraph) throw new Error('extension not registered')
+    assert.exists(ext.beforeConfigureGraph, 'extension not registered')
     const spy = vi
       .spyOn(GroupNodeConfig, 'registerFromWorkflow')
       .mockResolvedValue()
@@ -506,9 +506,8 @@ describe('group node extension beforeConfigureGraph', () => {
 
   it('binds duplicate serialized ids to distinct configured graph ids', async () => {
     const ext = groupNodeExtension
-    if (!ext.beforeConfigureGraph || !ext.afterConfigureGraph) {
-      throw new Error('extension not registered')
-    }
+    assert.exists(ext.beforeConfigureGraph, 'extension not registered')
+    assert.exists(ext.afterConfigureGraph, 'extension not registered')
     const groupNodes = {
       MyGroup: fromPartial<GroupNodeWorkflowData>({
         nodes: [{ index: 0, type: 'NotInstalledNode' }],
@@ -561,9 +560,8 @@ describe('group node extension beforeConfigureGraph', () => {
 
   it('does not reinterpret reports appended by concurrent extensions', async () => {
     const ext = groupNodeExtension
-    if (!ext.beforeConfigureGraph || !ext.afterConfigureGraph) {
-      throw new Error('extension not registered')
-    }
+    assert.exists(ext.beforeConfigureGraph, 'extension not registered')
+    assert.exists(ext.afterConfigureGraph, 'extension not registered')
     const missingNodeTypes: MissingNodeType[] = []
     const unrelatedReport = { type: 'OtherMissingNode', nodeId: '99' }
     const spy = vi
@@ -618,7 +616,7 @@ describe('group node extension beforeConfigureGraph', () => {
 
   it('skips stray conversion while configuring and converts afterwards', async () => {
     const ext = groupNodeExtension
-    if (!ext.nodeCreated) throw new Error('extension not registered')
+    assert.exists(ext.nodeCreated, 'extension not registered')
     const convertToNodes = vi.fn(() => ({ refused: false, nodes: [] }))
     const isGroupNode = vi
       .spyOn(GroupNodeHandler, 'isGroupNode')
@@ -823,7 +821,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
 
     const outerNodeInfo = fixture.nodes[0]
     const outerNode = LiteGraph.createNode(outerNodeInfo.type)
-    if (!outerNode) throw new Error('Failed to create outer group node')
+    assert.exists(outerNode, 'Failed to create outer group node')
     outerNode.configure(outerNodeInfo)
     app.rootGraph.add(outerNode)
 
@@ -850,7 +848,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
     setOuterWidget('filename_prefix', 'edited_prefix')
 
     const handler = GroupNodeHandler.getHandler(outerNode)
-    if (!handler) throw new Error('No GroupNodeHandler for outer node')
+    assert.exists(handler, 'No GroupNodeHandler for outer node')
 
     const result = handler.convertToNodes()
     assert(!result.refused)

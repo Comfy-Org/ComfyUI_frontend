@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { registerNodeState } from '@/core/graph/nodeShell/nodeShellState'
 import {
@@ -243,9 +243,10 @@ describe('LGraph.configure remint link remap', () => {
     const subgraph = new Subgraph(rootGraph, createTestSubgraphData())
     const incumbent = new DummyNode()
     incumbent.id = toNodeId(1)
-    if (!registerNodeState(subgraph, incumbent)) {
-      throw new Error('failed to register incumbent subgraph node 1')
-    }
+    assert(
+      registerNodeState(subgraph, incumbent),
+      'failed to register incumbent subgraph node 1'
+    )
     const payload = createTestSubgraphData({
       ...mergePayload(),
       id: subgraph.id,

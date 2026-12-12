@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -141,7 +142,7 @@ test.describe(
       const handle = node.getResizeHandle('SE')
       await handle.hover()
       const box = await handle.boundingBox()
-      if (!box) throw new Error('SE resize handle has no bounding box')
+      assert(box, 'SE resize handle has no bounding box')
       const page = comfyPage.page
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await page.mouse.down()

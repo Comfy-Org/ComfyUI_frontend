@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, mergeTests } from '@playwright/test'
 
 import { canvasMenuFixture } from '@e2e/fixtures/canvasMenuFixture'
@@ -26,7 +27,7 @@ for (const location of ['left', 'right'] as const) {
           ? comfyPage.appMode.workflowActions.viewModeToggle
           : comfyPage.actionbar.card
       const viewport = comfyPage.page.viewportSize()
-      if (!viewport) throw new Error('Viewport size is not set')
+      assert(viewport, 'Viewport size is not set')
       const readLayout = async () => {
         const [toolbarBox, neighborBox] = await Promise.all([
           toolbar.boundingBox(),
@@ -45,7 +46,7 @@ for (const location of ['left', 'right'] as const) {
       await expect(toolbar).toHaveCSS('overflow', 'hidden')
       await expect(neighbor).toBeVisible()
       const connected = await readLayout()
-      if (!connected) throw new Error('Connected layout not ready')
+      assert(connected, 'Connected layout not ready')
       expect(connected.toolbar).toMatchObject({
         x: location === 'left' ? 0 : viewport.width - 56,
         width: 56

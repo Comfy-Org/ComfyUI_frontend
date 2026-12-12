@@ -1,4 +1,5 @@
 import {
+  assert,
   afterEach,
   beforeEach,
   describe,
@@ -1149,7 +1150,7 @@ describe('useFeatureFlags', () => {
       )
 
       const currentTelemetry = useTelemetry()
-      if (!currentTelemetry) throw new Error('Expected telemetry mock')
+      assert.exists(currentTelemetry, 'Expected telemetry mock')
       vi.mocked(currentTelemetry.trackFeatureFlagEvaluation).mockClear()
       useRemoteConfigStore().acceptConfig(
         { partner_node_governance_enabled: true },

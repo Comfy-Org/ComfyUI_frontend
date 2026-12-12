@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
@@ -127,8 +128,8 @@ test.describe(
 
       await test.step('the agent adds a node whose snapshot is still ghosted', async () => {
         const source = agentConversation.hostNode(placedId)
-        if (!source) throw new Error('the document lost the placed node')
-        if (!source.pos) throw new Error('the document lost the node position')
+        assert(source, 'the document lost the placed node')
+        assert(source.pos, 'the document lost the node position')
         expect(agentConversation.hostNode(replacementId)).toBeUndefined()
         const pos = [source.pos[0] + 320, source.pos[1]]
         agentConversation.pushHostOps([

@@ -74,11 +74,10 @@ describe('agentApiSchema fixture gate', () => {
       ([index, line]) => {
         const schema = restSchemaFor(line)
         const result = schema.safeParse(line.body)
-        if (!result.success) {
-          throw new Error(
-            `rest line ${index} (op=${line.op} status=${line.status}) failed: ${result.error.message}`
-          )
-        }
+        expect(
+          result.error,
+          `rest line ${index} (op=${line.op} status=${line.status})`
+        ).toBeUndefined()
       }
     )
   })

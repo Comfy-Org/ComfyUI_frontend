@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -181,7 +181,7 @@ describe('useErrorsTabIndicator', () => {
   it('reports a pending error scan on a selected node until it finishes', () => {
     const selected = addNode(1)
     const executionId = getExecutionIdByNode(app.rootGraph, selected)
-    if (!executionId) throw new Error('Expected an execution id')
+    assert.exists(executionId, 'Expected an execution id')
     const finishScan = useExecutionErrorStore().beginAddedNodeErrorScan(
       app.rootGraph,
       executionId

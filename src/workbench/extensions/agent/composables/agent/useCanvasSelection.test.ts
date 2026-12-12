@@ -1,5 +1,5 @@
 import { effectScope, ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -94,7 +94,7 @@ describe('useCanvasSelection', () => {
           enabled
         }).staged
     )
-    if (!staged) throw new Error('selection scope did not run')
+    assert.exists(staged, 'selection scope did not run')
 
     enabled.value = true
     expect(staged.value).toEqual([nodeA])

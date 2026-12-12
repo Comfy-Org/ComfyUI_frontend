@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
@@ -506,9 +507,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         await test.step('B: bypassing the resolved sibling host keeps the active host error visible', async () => {
           const siblingHostNodeId =
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.sharedDefinitionSiblingHostNodeId
-          if (siblingHostNodeId === undefined) {
-            throw new Error('Expected a shared-definition sibling host')
-          }
+          assert(
+            siblingHostNodeId !== undefined,
+            'Expected a shared-definition sibling host'
+          )
 
           const siblingHost =
             await comfyPage.nodeOps.getNodeRefById(siblingHostNodeId)
@@ -543,9 +545,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         await test.step('E: two missing shared-definition hosts report two references', async () => {
           const siblingHostNodeId =
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.sharedDefinitionSiblingHostNodeId
-          if (siblingHostNodeId === undefined) {
-            throw new Error('Expected a shared-definition sibling host')
-          }
+          assert(
+            siblingHostNodeId !== undefined,
+            'Expected a shared-definition sibling host'
+          )
 
           missingModelGroup =
             await loadPromotedMissingModelWithHostValuesAndOpenErrorsTab(
@@ -577,9 +580,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         await test.step('G: changing the remaining missing host clears the model error', async () => {
           const siblingHostTitle =
             NESTED_PROMOTED_MISSING_MODEL_WORKFLOW.sharedDefinitionSiblingHostNodeTitle
-          if (siblingHostTitle === undefined) {
-            throw new Error('Expected a shared-definition sibling host title')
-          }
+          assert(
+            siblingHostTitle !== undefined,
+            'Expected a shared-definition sibling host title'
+          )
 
           await selectVueComboPromotedModelByTitle(
             comfyPage,

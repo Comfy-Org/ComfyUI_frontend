@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import { useManagerSurveyDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'
@@ -16,7 +16,7 @@ describe('useManagerSurveyDialog', () => {
     const onClose =
       args.props && 'onClose' in args.props ? args.props.onClose : undefined
     expect(onClose).toBeTypeOf('function')
-    if (typeof onClose !== 'function') throw new Error('Missing survey onClose')
+    assert(typeof onClose === 'function', 'Missing survey onClose')
     onClose()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
       key: 'global-manager-survey'

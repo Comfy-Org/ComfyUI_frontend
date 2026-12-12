@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -251,9 +252,7 @@ test.describe(
             await expect(title).toBeVisible()
             await expect(title).toHaveText(longTitle)
             const titleBox = await title.boundingBox()
-            if (!titleBox) {
-              throw new Error('Long title must have a rendered bounding box')
-            }
+            assert(titleBox, 'Long title must have a rendered bounding box')
             expect(titleBox.width).toBeGreaterThan(0)
             expect(titleBox.height).toBeGreaterThan(0)
             const titleContainer = vueNode.getByTestId('node-header-3')
@@ -272,11 +271,10 @@ test.describe(
             )
             await expect(cfgLabel).toHaveText(longWidgetLabel)
             const labelBox = await cfgLabel.boundingBox()
-            if (!labelBox) {
-              throw new Error(
-                'Long widget label must have a rendered bounding box'
-              )
-            }
+            assert(
+              labelBox,
+              'Long widget label must have a rendered bounding box'
+            )
             expect(labelBox.width).toBeGreaterThan(0)
             expect(labelBox.height).toBeGreaterThan(0)
             await expectRenderedTextUnclipped(cfgLabel, cfgRow)

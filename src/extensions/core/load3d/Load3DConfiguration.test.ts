@@ -1,5 +1,5 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Vector3 } from 'three'
 import { nextTick, reactive } from 'vue'
 
@@ -844,7 +844,7 @@ describe('Load3DConfiguration "none" model handling', () => {
     const cleanup = vi
       .mocked(load3d.setConfigurationCleanup)
       .mock.calls.at(-1)?.[0]
-    if (!cleanup) throw new Error('Expected reactive configuration cleanup')
+    assert.exists(cleanup, 'Expected reactive configuration cleanup')
     graph.remove(node)
     expect(modelWidget.widgetId).toBeUndefined()
     cleanup()
@@ -868,7 +868,7 @@ describe('Load3DConfiguration "none" model handling', () => {
       () => undefined
     )
     const widgetId = modelWidget.widgetId
-    if (!widgetId) throw new Error('Expected a store-backed widget id')
+    assert.exists(widgetId, 'Expected a store-backed widget id')
 
     new Load3DConfiguration(load3d).configure({
       modelWidget,

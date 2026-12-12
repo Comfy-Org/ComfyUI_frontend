@@ -4,7 +4,7 @@
  * shown in the merge lab become wrong — which is worse than showing nothing —
  * so the vectors fail here rather than misinform someone in the UI.
  */
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 
 import { getMergeScenarios, runScenario } from './mergeScenarios'
@@ -49,7 +49,8 @@ describe('merge scenarios', () => {
     const source = scenario('stale-write-loses')
     const winnerOp = source.batches.flat().at(0)
     const loserOp = source.batches.flat().at(1)
-    if (!winnerOp || !loserOp) throw new Error('scenario needs two writes')
+    assert.exists(winnerOp, 'scenario needs two writes')
+    assert.exists(loserOp, 'scenario needs two writes')
     const laterOp = {
       ...winnerOp,
       op_id: crypto.randomUUID().replaceAll('-', ''),

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import {
   promotedInputWidget,
@@ -31,7 +31,7 @@ describe('promoted subgraph widget options reassignment', () => {
 
     const promotedWidget = promotedInputWidget(host.inputs[0])
     expect(promotedWidget?.name).toBe('text')
-    if (!promotedWidget) throw new Error('Expected promoted widget')
+    assert.exists(promotedWidget, 'Expected promoted widget')
 
     promotedWidget.options = { min: 0 }
     promotedWidget.options = { multiline: true }

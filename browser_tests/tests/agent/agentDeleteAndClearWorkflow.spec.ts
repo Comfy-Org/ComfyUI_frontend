@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
@@ -171,8 +172,7 @@ test.describe(
             },
             waitForGraphOpsDelivery: isClear
           })
-          if (!restoreScope)
-            throw new Error('the clear frame never dropped workflow scope')
+          assert(restoreScope, 'the clear frame never dropped workflow scope')
 
           await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
           expect(await agentConversation.isRecoveryGraphUnchanged()).toBe(true)

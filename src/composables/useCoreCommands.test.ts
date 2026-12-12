@@ -5,7 +5,15 @@ import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTa
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { pick } from 'es-toolkit'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { CANVAS_CLIPBOARD_KEY } from '@/core/graph/clipboard/clipboardStorage'
 import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
@@ -617,7 +625,7 @@ describe('useCoreCommands', () => {
       const source = createTestNode(graph, [], ['number'])
       const target = createTestNode(graph, ['number'])
       const link = source.connect(0, target, 0)
-      if (!link) throw new Error('connect failed')
+      assert.exists(link, 'connect failed')
       const previousGraph = app.canvas.graph
       Object.assign(app.canvas, {
         graph,
@@ -663,7 +671,7 @@ describe('useCoreCommands', () => {
       const source = createTestNode(graph, [], ['number'])
       const target = createTestNode(graph, ['number'])
       const link = source.connect(0, target, 0)
-      if (!link) throw new Error('connect failed')
+      assert.exists(link, 'connect failed')
       const group = new LGraphGroup()
       graph.add(group)
       group.resizeTo([source, target])

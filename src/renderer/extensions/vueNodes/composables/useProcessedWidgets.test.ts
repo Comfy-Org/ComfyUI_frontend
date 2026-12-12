@@ -259,7 +259,7 @@ describe('widget slot ownership', () => {
       }
     )
     const id = widget.widgetId
-    if (!id) throw new Error('Missing widget ID')
+    assert.exists(id, 'Missing widget ID')
 
     const [processedWidget] = computeOnAppGraph({
       nodeData: node._state,
@@ -426,7 +426,7 @@ describe('widget visibility', () => {
     const id = widgetId(GRAPH_ID, toNodeId(1), 'w')
     registerWidgetState(id, { type: 'text', options: { canvasOnly: true } })
     const visibility = useWidgetValueStore().getWidgetVisibility(id)
-    if (!visibility) throw new Error('Missing visibility component')
+    assert.exists(visibility, 'Missing visibility component')
     const visible = computed(
       () => processWidgets({ widgetIds: [id] })[0]?.visible
     )
@@ -440,7 +440,7 @@ describe('widget visibility', () => {
     const id = widgetId(GRAPH_ID, toNodeId(1), 'w')
     registerWidgetState(id, { type: 'text' })
     const visibility = useWidgetValueStore().getWidgetVisibility(id)
-    if (!visibility) throw new Error('Missing visibility component')
+    assert.exists(visibility, 'Missing visibility component')
     visibility.suppression.byConnection = true
 
     const [processed] = processWidgets({ widgetIds: [id] })

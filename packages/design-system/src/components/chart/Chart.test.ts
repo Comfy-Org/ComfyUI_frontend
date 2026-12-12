@@ -2,7 +2,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
 import { Chart } from 'chart.js'
 import type { ChartData } from 'chart.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive, toRaw } from 'vue'
 
 import {
@@ -128,7 +128,8 @@ describe('Chart', () => {
     })
     const chart = getChartByName('Hover chart')
     const interaction = chart?.options.interaction
-    if (!chart || !interaction?.mode) throw new Error('chart was not created')
+    assert.exists(chart, 'chart was not created')
+    assert(interaction?.mode, 'chart was not created')
     const xScale = chart.scales.x
     const betweenPoints = new MouseEvent('mousemove', {
       clientX:

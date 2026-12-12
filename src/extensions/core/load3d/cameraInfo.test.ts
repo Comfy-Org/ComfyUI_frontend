@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyApp } from '@/scripts/app'
@@ -22,7 +22,7 @@ describe('Comfy.CreateCameraInfo extension', () => {
     const widget = node.widgets?.find(
       ({ name }) => name === 'camera_info_state'
     )
-    if (!widget) throw new Error('camera_info_state widget was not added')
+    assert.exists(widget, 'camera_info_state widget was not added')
     const visibility = widget.visibility ?? deriveWidgetVisibility(widget)
 
     expect(widget.type).toBe('cameraInfo')

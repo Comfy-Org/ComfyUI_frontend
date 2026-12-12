@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 /**
  * `page.route` fulfils every request in this suite without a CORS preflight
  * the browser would otherwise send, so it cannot catch a Cloud allow-list
@@ -169,7 +170,7 @@ test('a reactivating upgrade taller than the frame scrolls to its confirm', asyn
   await expect(confirm).not.toBeInViewport()
 
   const box = await heading.boundingBox()
-  if (!box) throw new Error('the confirm heading has no box')
+  assert(box, 'the confirm heading has no box')
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 40)
   await page.mouse.wheel(0, 2000)
 

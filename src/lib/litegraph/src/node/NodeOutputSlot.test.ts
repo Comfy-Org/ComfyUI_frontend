@@ -1,5 +1,5 @@
 import { fromAny } from '@total-typescript/shoehorn'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
@@ -60,7 +60,7 @@ describe('NodeOutputSlot deprecated links getter', () => {
 
     const output = source.outputs[0]
     expect(output).toBeInstanceOf(NodeOutputSlot)
-    if (!(output instanceof NodeOutputSlot)) throw new Error('Expected slot')
+    assert.instanceOf(output, NodeOutputSlot, 'Expected slot')
     expect(output.toJSON().links).toBeNull()
   })
 
@@ -107,7 +107,7 @@ describe('NodeOutputSlot deprecated links getter', () => {
 
     const slot = source.outputs[0]
     const links = slot.links
-    if (!links) throw new Error('Expected connected output links')
+    assert.exists(links, 'Expected connected output links')
     expect(links).toEqual([first.id, second.id])
     expect(links.pop()).toBe(second.id)
     expect(secondTarget.inputs[0].link).toBeNull()

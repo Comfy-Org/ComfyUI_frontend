@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -41,7 +42,7 @@ test.describe('Vue Node Pin', { tag: '@vue-nodes' }, () => {
     await comfyPage.page.keyboard.press(PIN_HOTKEY)
 
     const headerPos = await checkpointNodeHeader.boundingBox()
-    if (!headerPos) throw new Error('Failed to get header position')
+    assert(headerPos, 'Failed to get header position')
     await comfyMouse.dragElementBy(checkpointNodeHeader, { x: 256, y: 256 })
 
     await expect

@@ -1,5 +1,5 @@
 import { SCHEMA_VERSION } from '@comfyorg/comfy-multi-player'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { assert, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -56,7 +56,7 @@ describe('doc frame client', () => {
       }
     })
     expect(frame?.type).toBe('doc_update')
-    if (frame?.type !== 'doc_update') throw new Error('Expected doc_update')
+    assert(frame?.type === 'doc_update', 'Expected doc_update')
     expect(frame.data.actor).toBe('agent:thread-1:turn-1')
     expect(frame.data.lineageSeq).toBe(1)
     expect(frame.data.opIds).toEqual(['op-1', 'op-2'])
