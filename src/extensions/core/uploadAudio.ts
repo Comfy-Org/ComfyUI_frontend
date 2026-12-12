@@ -58,8 +58,6 @@ async function uploadFile(
     const body = new FormData()
     body.append('image', file)
     if (pasted) body.append('subfolder', 'pasted')
-    // Size-scaled deadline, as image uploads use: the default response timeout
-    // would abort a large file on a slow link before the server can answer.
     const resp = await api.fetchApi('/upload/image', {
       method: 'POST',
       body,
