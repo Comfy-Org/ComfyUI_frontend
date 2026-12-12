@@ -393,6 +393,77 @@ export function docRoutesInteriorThroughHost(
   )
 }
 
+/** An interior node addressed through a root host of its definition. */
+export interface InteriorNodeRoute {
+  hostId: string
+  definitionId: string
+  interiorNodeId: string
+}
+
+/** Whether the applier accepts a new interior node's `add_node` routed through `hostId`. */
+export function docAddsInteriorThroughHost(
+  doc: Y.Doc,
+  { hostId, definitionId, interiorNodeId }: InteriorNodeRoute
+): boolean {
+  if (!docAdmitsInteriorHost(doc, hostId, definitionId)) return false
+  if (nodesMap(doc).has(interiorNodeId)) return false
+  for (const types of readSubgraphInteriorTypes(doc).values())
+    if (types.has(interiorNodeId)) return false
+  return true
+}
+
+/** Whether `hostId` is the document's sole, legacy-incarnation instance of `definitionId`. */
+export function docAdmitsInteriorHost(
+  doc: Y.Doc,
+  hostId: string,
+  definitionId: string
+): boolean {
+  const nodes = nodesMap(doc)
+  if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return false
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  if (!interiorTypes.has(definitionId)) return false
+  return (
+    definitionInstanceCount(nodes, interiorTypes, definitionId, definition) ===
+    1
+  )
+}
+
+export function docHoldsInteriorNode(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string
+): boolean {
+  return (
+    readSubgraphInteriorTypes(doc).get(definitionId)?.has(interiorNodeId) ??
+    false
+  )
+}
+
+/** The document's input slot names for an interior node, or null when it holds no such node. */
+export function readInteriorInputNames(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string
+): readonly (string | undefined)[] | null {
+  return (
+    readAllInteriors(doc, (node) => {
+      const inputs = plain(node.get('inputs'))
+      if (!Array.isArray(inputs)) return null
+      return inputs.map((input: unknown) => {
+        const name =
+          typeof input === 'object' && input !== null && 'name' in input
+            ? input.name
+            : undefined
+        return typeof name === 'string' ? name : undefined
+      })
+    })
+      .get(definitionId)
+      ?.get(interiorNodeId) ?? null
+  )
+}
+
 function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {
   if (!(host instanceof Y.Map)) return false
   if (plain(host.get('type')) !== definitionId) return false
@@ -430,11 +501,9 @@ function areUniqueInteriorLinkIds(
   definitionsMap(doc)?.forEach((value) => {
     if (value instanceof Y.Map) collectDefinitionLinkIds(value, byDefinition)
   })
-  const own = byDefinition.get(definitionId)
   const rootLinks = linksMap(doc)
   return linkIds.every(
     (linkId) =>
-      own?.has(linkId) === true &&
       !rootLinks.has(linkId) &&
       [...byDefinition].every(
         ([otherId, ids]) => otherId === definitionId || !ids.has(linkId)

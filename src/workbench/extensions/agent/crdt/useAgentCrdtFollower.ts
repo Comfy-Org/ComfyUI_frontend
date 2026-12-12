@@ -62,10 +62,15 @@ import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  docAddsInteriorThroughHost,
   docRoutesInteriorThroughHost,
+  readInteriorInputNames,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds
 } from './agentSubgraphDefinitions'
+import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
+import type { InteriorNodeAddress } from './docOpMinter'
+import { createUnechoedInteriorAdds } from './unechoedInteriorAdds'
 import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
 import { createOpSender } from './opSender'
@@ -668,6 +673,13 @@ export function useAgentCrdtFollower(
         interiorNodeId,
         interiorLinkIds
       ) ?? false,
+    docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
+      follower.value?.docAddsInteriorThroughHost(address) ?? false,
+    unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
+      follower.value?.unechoedInteriorAdd(address, take) ?? false,
+    boundDoc: () => follower.value?.boundDoc() ?? null,
+    docInteriorInputNames: (address: InteriorNodeAddress) =>
+      follower.value?.docInteriorInputNames(address) ?? null,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
     subscriptionSent: () => follower.value?.subscriptionSent() ?? false,
@@ -745,6 +757,7 @@ function startAgentCrdtFollower(
   const confirmedDeletes = new Set<string>()
   const rejectedOpNotifier = createRejectedOpNotifier()
   const sentAddsByDoc = new WeakMap<typeof bridge.follower.doc, Set<string>>()
+  const unechoedInteriorAdds = createUnechoedInteriorAdds()
   const sentAddsToCurrentDoc = (): Set<string> => {
     const doc = bridge.follower.doc
     const sentAdds = sentAddsByDoc.get(doc) ?? new Set<string>()
@@ -914,6 +927,7 @@ function startAgentCrdtFollower(
   }
 
   const settleHumanOps = (outcome: BatchOutcome, workflowId: string | null) => {
+    unechoedInteriorAdds.settle(bridge.follower.doc, outcome)
     if (outcome.state === 'acknowledged') {
       trackAcknowledgedDeletes(outcome)
       recordDevEvent('human_ops_settled', outcome)
@@ -1055,7 +1069,10 @@ function startAgentCrdtFollower(
     (operations) => {
       const sender = senderFor(bridge.subscribedWorkflowId)
       admittedSenders.add(sender)
-      sender.admit(operations)
+      unechoedInteriorAdds.noteSent(
+        bridge.follower.doc,
+        sender.admit(operations)
+      )
       recordUnsynced()
     },
     () => {
@@ -1788,6 +1805,39 @@ function startAgentCrdtFollower(
         String(interiorNodeId),
         interiorLinkIds.map(String)
       ),
+    docAddsInteriorThroughHost: (address: InteriorNodeAddress) => {
+      if (!bridge.isSubscribeBaselineIntegrated) return false
+      const route = interiorRoute(address)
+      return (
+        docAddsInteriorThroughHost(bridge.follower.doc, route) ||
+        unechoedInteriorAdds.readds(bridge.follower.doc, route)
+      )
+    },
+    boundDoc: () =>
+      bridge.subscribedWorkflowId === null
+        ? null
+        : {
+            identity: bridge.follower.doc,
+            caughtUp:
+              bridge.isSubscribeBaselineIntegrated ||
+              bridge.isPreMintBaseline ||
+              bridge.lastSchemaError !== null
+          },
+    unechoedInteriorAdd: (address: InteriorNodeAddress, take = false) => {
+      if (!bridge.isSubscribeBaselineIntegrated) return false
+      const route = interiorRoute(address)
+      return take
+        ? unechoedInteriorAdds.take(bridge.follower.doc, route)
+        : unechoedInteriorAdds.holds(bridge.follower.doc, route)
+    },
+    docInteriorInputNames: (address: InteriorNodeAddress) =>
+      bridge.isSubscribeBaselineIntegrated
+        ? readInteriorInputNames(
+            bridge.follower.doc,
+            address.definitionId,
+            String(address.interiorNodeId)
+          )
+        : null,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
     subscriptionSent: () =>
@@ -1797,6 +1847,14 @@ function startAgentCrdtFollower(
     canResumeHeldWorkflow: (workflowId: string) =>
       heldSenders.has(workflowId) &&
       !hasBlockingUnsyncedHumanOps(workflowId, tabId)
+  }
+}
+
+function interiorRoute(address: InteriorNodeAddress): InteriorNodeRoute {
+  return {
+    hostId: String(address.hostId),
+    definitionId: address.definitionId,
+    interiorNodeId: String(address.interiorNodeId)
   }
 }
 

@@ -317,6 +317,15 @@ describe('createOpSender', () => {
     }
   })
 
+  it('returns the admitted ops with the op ids they are sent under', () => {
+    const admitted = sender.admit([addNode(1), addNode(2)])
+    sender.flush()
+
+    expect(admitted.map((op) => op.op_id)).toEqual(
+      sent[0].ops.map((op) => op.op_id)
+    )
+  })
+
   it('orders a reconnect after its disconnect before the host sequence advances', () => {
     sender.admit([disconnect(1)])
     sender.admit([connect(2)])
