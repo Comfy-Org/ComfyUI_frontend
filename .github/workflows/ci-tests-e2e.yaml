@@ -491,10 +491,84 @@ jobs:
   # Gate job — single required check that passes whether the matrix ran or was
   # skipped. Branch rulesets require this instead of the individual matrix-
   # expanded check names so PRs with no e2e-relevant changes aren't stuck.
+  preview-slot:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      pull-requests: read
+    outputs:
+      slot: ${{ steps.select.outputs.slot }}
+    steps:
+      - name: Check preview request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.labels[].name' | grep -Ex 'preview(-cpu|-gpu)?' || {
+            echo "::error::Add the preview label and rerun the failed checks."
+            exit 1
+          }
+      - name: Wait for the PR asset and Cloud API before reserving an account
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          origin="https://fe-pr-$NUMBER.testenvs.comfy.org"
+          digest=$(printf 'frontend-preview\n%s\n%s\n\n' "$SHA" "$NUMBER" | sha256sum)
+          for _ in {1..90}; do
+            version=$(curl -fsSI --max-time 10 "$origin/" | tr -d '\r' | awk 'tolower($1)=="x-frontend-version:" {print $2}') || version=""
+            if [[ "$version" == "$SHA" || "$version" == "${digest:0:40}" ]] && curl -fsS --max-time 10 "$origin/api/features" | jq -e '.web_session_probe == true' >/dev/null; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::Preview revision or shared auth is unavailable"
+          exit 1
+      - id: select
+        run: echo "slot=$((GITHUB_RUN_NUMBER % 4))" >> "$GITHUB_OUTPUT"
+
+  unified-auth:
+    needs: preview-slot
+    environment: preview-auth
+    permissions:
+      contents: read
+    concurrency:
+      group: preview-auth-${{ needs.preview-slot.outputs.slot }}
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts/preview-auth.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install isolated browser runner
+        run: |
+          mkdir "$RUNNER_TEMP/preview-auth"
+          cp .github/scripts/preview-auth.mjs "$RUNNER_TEMP/preview-auth/"
+          cd "$RUNNER_TEMP/preview-auth"
+          npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.63.0
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify live authentication on this revision
+        working-directory: ${{ runner.temp }}/preview-auth
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AUTH_SLOT: ${{ needs.preview-slot.outputs.slot }}
+          PREVIEW_AUTH_ACCOUNTS: ${{ secrets.PREVIEW_AUTH_ACCOUNTS }}
+        run: node preview-auth.mjs
+
   e2e-status:
     if: ${{ always() }}
     needs:
       [
+        unified-auth,
         changes,
         preflight,
         playwright-tests-chromium-sharded,
@@ -503,6 +577,11 @@ jobs:
       ]
     runs-on: ubuntu-latest
     steps:
+      - name: Require the current PR preview to pass live auth
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          RESULT: ${{ needs.unified-auth.result }}
+        run: test "$RESULT" = success
       - name: Check E2E results
         env:
           PREFLIGHT: ${{ needs.preflight.result }}
