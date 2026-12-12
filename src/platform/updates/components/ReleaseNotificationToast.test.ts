@@ -96,8 +96,6 @@ describe('ReleaseNotificationToast', () => {
   beforeEach(() => {
     mockData.isDesktop = false
     delivery.slotFree = true
-    delivery.confirmShown.mockClear()
-    delivery.dismiss.mockClear()
     Object.assign(useReleaseStore(), { recentRelease: null })
     Object.assign(useReleaseStore(), { shouldShowToast: true })
   })
