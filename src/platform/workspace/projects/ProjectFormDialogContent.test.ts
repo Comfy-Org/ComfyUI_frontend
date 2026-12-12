@@ -1,4 +1,5 @@
 import type { Project } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { cloneDeep } from 'es-toolkit'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
@@ -24,6 +25,7 @@ import { useSubscriptionDialog } from '@/platform/billing/subscription/composabl
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 vi.mock(
@@ -327,6 +329,36 @@ describe('ProjectFormDialogContent create', () => {
         expect.objectContaining({ title: 'projects.create.switchFailed' })
       ])
     )
+  })
+
+  it('reports an unexpected switch error but not a failed outcome', async () => {
+    const boom = new Error('boom')
+    vi.mocked(useProjectSwitchStore().switchToOutcome)
+      .mockRejectedValueOnce(boom)
+      .mockResolvedValueOnce('failed')
+    const first = renderForm()
+    await first.user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(
+        boom,
+        expect.objectContaining({
+          errorType: 'failure_switching_to_created_project'
+        })
+      )
+    )
+    first.unmount()
+    vi.mocked(reportError).mockClear()
+
+    const second = renderForm()
+    await second.user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledTimes(2)
+    )
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('stays quiet when the switch is aborted', async () => {
