@@ -69,7 +69,7 @@ describe('drainPageFeatureMerges', () => {
     const drained = vi.fn()
     const drain = drainPageFeatureMerges(page).then(drained)
 
-    await new Promise((resolve) => setTimeout(resolve))
+    await vi.advanceTimersByTimeAsync(0)
     expect(drained).not.toHaveBeenCalled()
     expect(unroute).not.toHaveBeenCalled()
 
