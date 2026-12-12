@@ -33,7 +33,12 @@ import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agen
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { PromptSnapshot } from '@/workbench/extensions/agent/types/workflowReference'
 
-import { conversationFollowKey } from './conversationFollow'
+import {
+  INITIAL_FOLLOW_INTENT,
+  conversationFollowKey,
+  nextFollowIntent
+} from './conversationFollow'
+import type { FollowEvent, FollowIntent } from './conversationFollow'
 import AgentMessage from './message/AgentMessage.vue'
 import UserMessage from './message/UserMessage.vue'
 
@@ -104,17 +109,9 @@ watch([() => skills.enabled, () => skills.scope], () => {
   if (hasSkills.value) refreshSkills()
 })
 
-type FollowIntent =
-  | { kind: 'latest' }
-  | { kind: 'reading' }
-  | { kind: 'paused'; traceId: string }
-
-const LATEST_INTENT: FollowIntent = { kind: 'latest' }
-const READING_INTENT: FollowIntent = { kind: 'reading' }
-
 const scrollContainer = ref<HTMLElement>()
 const content = ref<HTMLElement>()
-const followIntent = shallowRef<FollowIntent>(LATEST_INTENT)
+const followIntent = shallowRef<FollowIntent>(INITIAL_FOLLOW_INTENT)
 const atBottom = ref(true)
 const bottomGracePx = 16
 const followIntentTolerancePx = 1
@@ -128,6 +125,10 @@ useIntersectionObserver(top, ([entry]) => {
   atTop.value = entry?.isIntersecting ?? true
 })
 
+function dispatchFollow(event: FollowEvent): void {
+  followIntent.value = nextFollowIntent(followIntent.value, event)
+}
+
 function clearPendingProgrammaticScroll(): void {
   if (pendingProgrammaticScroll)
     cancelAnimationFrame(pendingProgrammaticScroll.frame)
@@ -138,17 +139,8 @@ function distanceFromBottom(element: HTMLElement): number {
   return element.scrollHeight - element.scrollTop - element.clientHeight
 }
 
-function isAtBottom(element: HTMLElement): boolean {
-  return distanceFromBottom(element) <= bottomGracePx
-}
-
-function followIntentWithin(
-  element: HTMLElement,
-  tolerancePx: number
-): FollowIntent {
+function isWithinBottom(element: HTMLElement, tolerancePx: number): boolean {
   return distanceFromBottom(element) <= tolerancePx
-    ? LATEST_INTENT
-    : READING_INTENT
 }
 
 function handleUserScrollInput(event: Event): void {
@@ -156,9 +148,13 @@ function handleUserScrollInput(event: Event): void {
   const element = scrollContainer.value
   if (followIntent.value.kind !== 'paused' || !element) return
   const pressedTranscriptContent =
-    event.type === 'pointerdown' && event.target !== element
+    (event.type === 'pointerdown' || event.type === 'keydown') &&
+    event.target !== element
   if (pressedTranscriptContent) return
-  followIntent.value = followIntentWithin(element, bottomGracePx)
+  dispatchFollow({
+    type: 'user_input',
+    atBottom: isWithinBottom(element, bottomGracePx)
+  })
 }
 
 useEventListener(scrollContainer, 'pointerdown', handleUserScrollInput)
@@ -172,28 +168,26 @@ useEventListener(scrollContainer, 'touchstart', handleUserScrollInput, {
 
 onBeforeUnmount(clearPendingProgrammaticScroll)
 
-function pauseForTrace(traceId: string, opening: boolean): void {
-  if (!opening && followIntent.value.kind === 'latest') return
-  followIntent.value = { kind: 'paused', traceId }
+function traceToggled(traceId: string, open: boolean): void {
+  dispatchFollow({ type: 'trace_toggled', traceId, open })
 }
 
 function settleTrace(traceId: string): void {
   const element = scrollContainer.value
-  if (
-    followIntent.value.kind !== 'paused' ||
-    followIntent.value.traceId !== traceId ||
-    !element
-  )
-    return
-  followIntent.value = followIntentWithin(element, bottomGracePx)
+  if (followIntent.value.kind !== 'paused' || !element) return
+  dispatchFollow({
+    type: 'trace_settled',
+    traceId,
+    atBottom: isWithinBottom(element, bottomGracePx)
+  })
 }
 
-provide(conversationFollowKey, { pauseForTrace, settleTrace })
+provide(conversationFollowKey, { traceToggled, settleTrace })
 
 function scrollToLatest(): void {
   const element = scrollContainer.value
   if (!element) return
-  followIntent.value = LATEST_INTENT
+  dispatchFollow({ type: 'reset_to_latest' })
   atBottom.value = true
   const target = Math.max(0, element.scrollHeight - element.clientHeight)
   clearPendingProgrammaticScroll()
@@ -211,7 +205,8 @@ function scrollToLatest(): void {
 useEventListener(scrollContainer, 'scroll', () => {
   const element = scrollContainer.value
   if (!element) return
-  atBottom.value = isAtBottom(element)
+  const distance = distanceFromBottom(element)
+  atBottom.value = distance <= bottomGracePx
   if (
     pendingProgrammaticScroll &&
     Math.abs(element.scrollTop - pendingProgrammaticScroll.target) <=
@@ -220,15 +215,17 @@ useEventListener(scrollContainer, 'scroll', () => {
     clearPendingProgrammaticScroll()
     return
   }
-  if (followIntent.value.kind !== 'paused')
-    followIntent.value = followIntentWithin(element, followIntentTolerancePx)
+  dispatchFollow({
+    type: 'scrolled',
+    atBottom: distance <= followIntentTolerancePx
+  })
   clearPendingProgrammaticScroll()
 })
 
 function followLatestAfterResize(): void {
   const element = scrollContainer.value
   if (!element || element.clientHeight === 0) return
-  atBottom.value = isAtBottom(element)
+  atBottom.value = isWithinBottom(element, bottomGracePx)
   if (followIntent.value.kind === 'latest') scrollToLatest()
 }
 
@@ -259,7 +256,7 @@ watch(
   (current, previous) => {
     if (current == null || previous == null) return
     pendingConversationId = current
-    followIntent.value = LATEST_INTENT
+    dispatchFollow({ type: 'reset_to_latest' })
   }
 )
 
@@ -268,7 +265,7 @@ watch(
   async () => {
     if (entries.length === 0) {
       pendingConversationId = undefined
-      followIntent.value = LATEST_INTENT
+      dispatchFollow({ type: 'reset_to_latest' })
       return
     }
     if (
@@ -277,7 +274,7 @@ watch(
     )
       return
     pendingConversationId = undefined
-    followIntent.value = LATEST_INTENT
+    dispatchFollow({ type: 'reset_to_latest' })
     await nextTick()
     scrollToLatest()
   }

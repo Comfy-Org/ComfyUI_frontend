@@ -55,9 +55,7 @@ const workedLabel = computed(() => {
 <template>
   <CollapsibleRoot
     v-slot="{ open }"
-    @update:open="
-      (opening) => conversationFollow?.pauseForTrace(traceId, opening)
-    "
+    @update:open="conversationFollow?.traceToggled(traceId, $event)"
   >
     <CollapsibleTrigger
       class="group flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-sm leading-none font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

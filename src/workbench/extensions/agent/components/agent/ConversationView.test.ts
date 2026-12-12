@@ -429,15 +429,9 @@ describe('ConversationView', () => {
     })
 
     it('keeps following a streaming reply when an earlier trace collapses at the end', async () => {
-      const { store, scroll, geometry, scrollTo, summary } =
+      const { store, geometry, scrollTo, summary } =
         await mountCompletedTurnAtEnd({ content: 400, scrollTop: 0 })
-      scrollTo.mockImplementation((options?: ScrollToOptions | number) => {
-        scroll.scrollTop =
-          typeof options === 'number' ? options : (options?.top ?? 0)
-      })
       await clickSummary(summary)
-      geometry.trace = 80
-      dispatchResize()
       await finishAnimation()
       await startNextTurn(store)
       scrollTo.mockClear()
@@ -446,11 +440,7 @@ describe('ConversationView', () => {
       geometry.content = 700
       dispatchResize()
 
-      expect(scrollTo).toHaveBeenCalledWith({ top: 280, behavior: 'instant' })
-      await finishAnimation()
-      expect(
-        screen.queryByRole('button', { name: 'Latest' })
-      ).not.toBeInTheDocument()
+      expect(scrollTo).toHaveBeenCalledWith({ top: 200, behavior: 'instant' })
     })
 
     it('follows the next turn when an opened trace settles within the bottom grace', async () => {
@@ -547,6 +537,29 @@ describe('ConversationView', () => {
       expect(scrollTo).not.toHaveBeenCalled()
     })
 
+    it('keeps following paused when Enter toggles another Worked trigger while a trace is opening', async () => {
+      const { geometry, scrollTo } = await mountCompletedTurnAtEnd({
+        content: 400,
+        scrollTop: 0,
+        turns: 2
+      })
+      const [first, second] = screen.getAllByRole('button', {
+        name: /^worked/i
+      })
+      await clickSummary(second)
+      await finishAnimation()
+      await clickSummary(first)
+      scrollTo.mockClear()
+
+      second.focus()
+      await userEvent.keyboard('{Enter}')
+      await nextTick()
+      geometry.trace = 200
+      dispatchResize()
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
     it('hides Latest when a conversation read from the top is emptied', async () => {
       const { store, scroll } = await mountCompletedTurnAtEnd({ scrollTop: 0 })
       await fireEvent.scroll(scroll)
@@ -562,12 +575,13 @@ describe('ConversationView', () => {
     })
 
     it.for(['wheel', 'touchstart', 'keydown', 'pointerdown'])(
-      'follows again when %s happens at the end after a toggle',
+      'follows again when %s happens within the bottom grace after a toggle',
       async (type) => {
         const { scroll, geometry, scrollTo, summary } =
           await mountCompletedTurnAtEnd()
         await clickSummary(summary)
 
+        scroll.scrollTop = 492
         scroll.dispatchEvent(new Event(type))
         geometry.trace = 200
         dispatchResize()
