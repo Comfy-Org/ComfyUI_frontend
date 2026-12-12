@@ -152,7 +152,7 @@
       ]
     },
     {
-      "name": "Workflows extracted from job outputs and asset metadata reopen as documents",
+      "name": "Workflows are extracted from job outputs and asset metadata",
       "checks": ["src/platform/assets/utils/workflowExtractionUtil.test.ts"]
     }
   ],
