@@ -422,7 +422,11 @@ describe('LGraphNode', () => {
         {},
         {
           surfaces: { canvas: 'shown', vueNode: tier, panel: tier },
-          suppression: { byExtension: false, byConnection: false }
+          suppression: {
+            byExtension: false,
+            byConnection: false,
+            byUser: false
+          }
         }
       )
       seedNodeOutputs([{ filename: 'output.png', type: 'output' }])

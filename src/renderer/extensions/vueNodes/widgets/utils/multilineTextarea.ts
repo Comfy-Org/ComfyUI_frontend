@@ -138,6 +138,26 @@ export function bindMultilineTextareaWidget(
   })
 }
 
+/**
+ * A promoted textarea shares its host's widget store visibility, so a Hide on
+ * the host input hides it. A cable on the host input disables the textarea
+ * without suppressing it in the store, so the Vue node keeps drawing the
+ * disabled textarea.
+ */
+class PromotedMultilineWidget extends DOMWidgetImpl<
+  HTMLTextAreaElement,
+  string
+> {
+  private _linked = false
+
+  override get connectionSuppressed(): boolean {
+    return this._linked
+  }
+  override set connectionSuppressed(value: boolean | undefined) {
+    this._linked = value === true
+  }
+}
+
 interface PromotedMultilineWidgetContext {
   subgraphNode: LGraphNode
   input: INodeInputSlot
@@ -173,7 +193,7 @@ export function createPromotedMultilineWidget(
     input.label ?? input.name
   )
 
-  const widget = new DOMWidgetImpl<HTMLTextAreaElement, string>({
+  const widget = new PromotedMultilineWidget({
     node: subgraphNode,
     name: input.name,
     type: 'customtext',
@@ -190,6 +210,8 @@ export function createPromotedMultilineWidget(
     }
   })
 
+  const visibility = widgetStore.getWidgetVisibility(widgetId)
+  if (visibility) widget.bindVisibility(visibility)
   bindMultilineTextareaWidget(widget, element)
   useDomWidgetStore().registerWidget(widget)
 

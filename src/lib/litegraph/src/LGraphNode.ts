@@ -79,7 +79,8 @@ import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import {
   deriveWidgetVisibility,
   isWidgetVisibleOnSurface,
-  occupiesCanvasRow
+  occupiesCanvasRow,
+  participatesInCanvasLayout
 } from '@/types/widgetVisibility'
 import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import type { ColorAdjustOptions } from '@comfyorg/shared-frontend-utils/colorUtil'
@@ -3922,25 +3923,26 @@ export class LGraphNode
    */
   getLayoutWidgets(): IBaseWidget[] {
     return (
-      this.widgets?.filter((widget) => {
-        const { surfaces, suppression } =
+      this.widgets?.filter((widget) =>
+        participatesInCanvasLayout(
           widget.visibility ?? deriveWidgetVisibility(widget)
-        return !suppression.byExtension && surfaces.canvas !== 'never'
-      }) ?? []
+        )
+      ) ?? []
     )
   }
 
   /**
    * Returns `true` if the node has any widgets gated behind the legacy
-   * canvas advanced toggle.
+   * canvas advanced toggle. A widget the user hid does not count: the toggle
+   * never reveals it.
    */
   hasAdvancedWidgets(): boolean {
     return (
-      this.widgets?.some(
-        (w) =>
-          (w.visibility ?? deriveWidgetVisibility(w)).surfaces.canvas ===
-          'advanced'
-      ) ?? false
+      this.widgets?.some((w) => {
+        const { surfaces, suppression } =
+          w.visibility ?? deriveWidgetVisibility(w)
+        return surfaces.canvas === 'advanced' && !suppression.byUser
+      }) ?? false
     )
   }
 

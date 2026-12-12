@@ -370,11 +370,17 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private _visibility: WidgetVisibilityComponent = {
     surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-    suppression: { byExtension: false, byConnection: false }
+    suppression: { byExtension: false, byConnection: false, byUser: false }
   }
 
   get visibility(): WidgetVisibilityComponent {
     return this._visibility
+  }
+
+  /** Shares `visibility` with another owner, such as a host's widget store entry. */
+  // fallow-ignore-next-line unused-class-member -- called on the promoted textarea host (multilineTextarea.ts)
+  bindVisibility(visibility: WidgetVisibilityComponent): void {
+    this._visibility = visibility
   }
 
   get hidden(): boolean {
