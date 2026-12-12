@@ -12,7 +12,7 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
+import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
@@ -65,31 +65,6 @@ vi.mock<unknown>(
     const { ref } = await import('vue')
     return {
       useAssetGridSelection: () => ({ marqueeStyle: ref(null) })
-    }
-  }
-)
-
-vi.mock<unknown>(
-  import('@/platform/assets/composables/useAssetSelection'),
-  async () => {
-    const { ref } = await import('vue')
-
-    return {
-      useAssetSelection: vi.fn(() => ({
-        isSelected: vi.fn(() => false),
-        selectedIds: ref(new Set<string>()),
-        handleAssetClick: vi.fn(),
-        selectAll: vi.fn(),
-        setSelectedIds: vi.fn(),
-        hasSelection: ref(false),
-        clearSelection: vi.fn(),
-        getSelectedAssets: vi.fn(() => []),
-        reconcileSelection: vi.fn(),
-        getOutputCount: vi.fn(() => 2),
-        getTotalOutputCount: vi.fn(() => 0),
-        activate: vi.fn(),
-        deactivate: vi.fn()
-      }))
     }
   }
 )
@@ -500,12 +475,10 @@ describe('AssetsSidebarTab context menu', () => {
   }
 
   function mockBulkSelection(selected: AssetItem[]) {
-    const base = useAssetSelection()
-    vi.mocked(useAssetSelection).mockReturnValue({
-      ...base,
-      isSelected: vi.fn((id: string) => selected.some((a) => a.id === id)),
-      getSelectedAssets: vi.fn(() => selected)
-    })
+    useAssetSelectionStore().setSelectedIds(
+      selected.map((asset) => asset.id),
+      selected
+    )
   }
 
   it('places Delete last after a separator in the bulk selection menu when Delete is visible', async () => {
@@ -1516,12 +1489,10 @@ describe('AssetsSidebarTab project assets', () => {
     }
     const assetsStore = useAssetsStore()
     assetsStore.outputAssets.items = [first, second]
-    const selectionMock = useAssetSelection()
-    vi.mocked(useAssetSelection).mockReturnValueOnce({
-      ...selectionMock,
-      isSelected: vi.fn(() => true),
-      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets)
-    })
+    useAssetSelectionStore().setSelectedIds(
+      [first.id, second.id],
+      [first, second]
+    )
     renderTab()
 
     await fireEvent.contextMenu(
