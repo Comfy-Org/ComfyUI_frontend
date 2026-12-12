@@ -3220,7 +3220,7 @@ export class LGraphNode
 
   connect(
     slot: number | string,
-    target_node: LGraphNode | number | null,
+    target_node: LGraphNode | NodeId | number | null,
     target_slot: number | string,
     afterRerouteId?: RerouteId,
     options?: { requestedId: LinkId }
