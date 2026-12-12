@@ -26,6 +26,8 @@ function setup(options: { requireLocalInstallation?: boolean } = {}) {
   const identity = ref({ userId: 'user-a', workspaceId: 'workspace-a' })
   const assignment = ref<AgentGreetingAssignment>()
   const active = ref(true)
+  const visible = ref(true)
+  const canvas = ref<'empty' | 'workflow'>('empty')
   const onEnrolled = vi.fn<
     (metadata: ProactiveGreetingEnrolledMetadata) => boolean | Promise<boolean>
   >(() => true)
@@ -39,7 +41,8 @@ function setup(options: { requireLocalInstallation?: boolean } = {}) {
       identity: () => identity.value,
       assignment: () => assignment.value,
       active: () => active.value,
-      canvas: () => 'empty',
+      visible: () => visible.value,
+      canvas: () => canvas.value,
       getUsageStatus,
       onEnrolled,
       ...options
@@ -50,6 +53,8 @@ function setup(options: { requireLocalInstallation?: boolean } = {}) {
     identity,
     assignment,
     active,
+    visible,
+    canvas,
     onEnrolled,
     getUsageStatus,
     dispose: () => scope.stop(),
@@ -352,6 +357,70 @@ it('does not restart usage work when an outstanding send settles after disposal'
   await state.refresh()
   expect(state.getUsageStatus).toHaveBeenCalledTimes(1)
   expect(state.greeting.value).toBeUndefined()
+})
+
+describe('exposure only when the greeting can be seen', () => {
+  it('waits to enroll until the chat surface would show the greeting', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.visible.value = false
+    state.assignment.value = assigned
+    await state.refresh()
+
+    expect(state.onEnrolled).not.toHaveBeenCalled()
+    expect(state.greeting.value).toBeUndefined()
+    const queries = state.getUsageStatus.mock.calls.length
+
+    state.canvas.value = 'workflow'
+    state.visible.value = true
+    await vi.waitFor(() => expect(state.onEnrolled).toHaveBeenCalledOnce())
+    expect(state.onEnrolled.mock.calls[0][0]).toMatchObject({
+      canvas_state: 'workflow'
+    })
+    await vi.waitFor(() =>
+      expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'workflow' })
+    )
+    // Becoming visible enrolls from the cached eligibility, no new query.
+    expect(state.getUsageStatus).toHaveBeenCalledTimes(queries)
+  })
+
+  it('does not enroll a hidden greeting after the panel closes', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.visible.value = false
+    state.assignment.value = assigned
+    await state.refresh()
+    state.active.value = false
+    state.visible.value = true
+    await nextTick()
+
+    expect(state.onEnrolled).not.toHaveBeenCalled()
+    expect(state.greeting.value).toBeUndefined()
+  })
+
+  it('keeps the enrolled canvas state when the canvas changes afterwards', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.assignment.value = assigned
+    await state.refresh()
+    expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' })
+
+    state.canvas.value = 'workflow'
+    expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' })
+    expect(state.onEnrolled).toHaveBeenCalledOnce()
+  })
+
+  it('reports an enrollment failure once and stays without a greeting', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.onEnrolled.mockRejectedValue(new Error('enroll failed'))
+    state.visible.value = false
+    state.assignment.value = assigned
+    await state.refresh()
+    state.visible.value = true
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
+    expect(state.greeting.value).toBeUndefined()
+  })
 })
 
 describe('Desktop local history qualification', () => {

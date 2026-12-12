@@ -40,6 +40,8 @@ interface AgentOnboardingPresentationOptions {
   linearMode: () => boolean
   coach: () => InstanceType<typeof OnboardingCoach> | null | undefined
   proactiveAssignment: () => AgentGreetingAssignment | undefined
+  /** Whether the chat surface would render a greeting right now. */
+  greetingVisible: () => boolean
   getUsageStatus: ProactiveGreetingOptions['getUsageStatus']
 }
 
@@ -50,6 +52,7 @@ export function useAgentOnboardingPresentation({
   linearMode,
   coach,
   proactiveAssignment,
+  greetingVisible,
   getUsageStatus
 }: AgentOnboardingPresentationOptions) {
   const { t, locale, te } = useI18n()
@@ -151,6 +154,7 @@ export function useAgentOnboardingPresentation({
     requireLocalInstallation: !isCloud,
     active: () =>
       agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat',
+    visible: greetingVisible,
     canvas: () => (greetingCanvasHasNodes.value ? 'workflow' : 'empty'),
     copyLocale: (greeting) =>
       resolveProactiveGreetingCopyLocale(greeting.variant, locale.value, te),

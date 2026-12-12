@@ -171,7 +171,11 @@ export async function enrollHostProactiveGreeting(
   }
 }
 
-/** Returns true when the host owns this event's delivery. */
+/**
+ * Returns true when the host accepted this event. A throwing capture returns
+ * false so the caller falls back to the page's own telemetry providers instead
+ * of losing the send.
+ */
 export function trackHostProactiveGreetingMessage(
   metadata: AgentMessageSentMetadata
 ): boolean {
@@ -187,10 +191,11 @@ export function trackHostProactiveGreetingMessage(
         ...hostProactiveGreetingProperties(context)
       })
     )
+    return true
   } catch {
     reportHostProactiveGreetingFailure('capture')
+    return false
   }
-  return true
 }
 
 export class HostTelemetrySink implements TelemetryProvider {

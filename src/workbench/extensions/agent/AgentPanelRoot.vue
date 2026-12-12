@@ -624,6 +624,9 @@ function runPanelTeardown(
 }
 const { withConsent } = useAgentConsent()
 const workspaceStore = teamWorkspaceStore
+// Mirrors AgentPanel's visibleGreeting gate. Bridged through a ref because
+// the chat-follow state it reads is set up further down this component.
+const greetingSurfaceVisible = ref(false)
 const onboardingCoach =
   useTemplateRef<InstanceType<typeof OnboardingCoach>>('onboardingCoach')
 const { onboardingKey, coachDeferredBy, coachSteps, restartCoach, proactive } =
@@ -633,6 +636,7 @@ const { onboardingKey, coachDeferredBy, coachSteps, restartCoach, proactive } =
     linearMode: () => canvasStore.linearMode,
     coach: () => onboardingCoach.value,
     proactiveAssignment: () => proactiveAssignment,
+    greetingVisible: () => greetingSurfaceVisible.value,
     getUsageStatus: (options) => rest.getUsageStatus(options)
   })
 const sendGates = useAgentSendGates(
@@ -1376,6 +1380,17 @@ const {
   retireFollow,
   retryFollow: onRetryFollow
 } = workflowChatFollow
+
+watch(
+  () =>
+    !entries.value.length &&
+    openingWorkflowName.value === undefined &&
+    landing.value === null,
+  (visible) => {
+    greetingSurfaceVisible.value = visible
+  },
+  { immediate: true, flush: 'sync' }
+)
 
 watch(
   [
