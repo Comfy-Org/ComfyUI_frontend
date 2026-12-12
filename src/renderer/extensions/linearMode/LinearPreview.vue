@@ -8,6 +8,7 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useAppMode } from '@/composables/useAppMode'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { extractWorkflowFromAsset } from '@/platform/assets/utils/workflowExtractionUtil'
@@ -18,6 +19,7 @@ import LinearArrange from '@/renderer/extensions/linearMode/LinearArrange.vue'
 import MediaOutputPreview from '@/renderer/extensions/linearMode/MediaOutputPreview.vue'
 import OutputHistory from '@/renderer/extensions/linearMode/OutputHistory.vue'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { OutputSelection } from '@/renderer/extensions/linearMode/linearModeTypes'
 import { useApp } from '@/scripts/appInstance'
@@ -26,7 +28,8 @@ import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
-const { can, canCancelQueue, canModifyAsset } = useProjectPermissions()
+const projectsStore = useProjectsStore()
+const { can, canCancelQueue } = useProjectPermissions()
 const mediaActions = useMediaAssetActions()
 const { isBuilderMode, isArrangeMode } = useAppMode()
 const { outputs, allOutputs, isWorkflowActive, cancelActiveWorkflowJobs } =
@@ -47,7 +50,11 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
   const item = selectedItem.value
   if (!item) return []
 
-  const canDelete = canModifyAsset(item)
+  let canDelete = true
+  if (projectsStore.available) {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    canDelete = metadata?.can_delete === true
+  }
   return [
     ...(allOutputs(item).length > 1
       ? [

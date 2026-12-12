@@ -826,7 +826,8 @@
     "Vertical": "Vertical",
     "new": "new",
     "deprecated": "deprecated",
-    "Extensions": "Extensions"
+    "Extensions": "Extensions",
+    "Repair": "Repair"
   },
   "icon": {
     "bookmark": "Bookmark",
@@ -1485,6 +1486,8 @@
     "enterFilename": "Enter the filename",
     "enterFilenamePrompt": "Enter the filename:",
     "pathInUse": "\"{path}\" is already in use. Choose a different name.",
+    "invalidWorkflowName": "That name can't be used. Use letters or numbers, not only dots, spaces or slashes.",
+    "workflowNameAdjusted": "Name changed to \"{name}\": removed dots, spaces or slashes that can't be saved.",
     "saveWorkflow": "Save workflow",
     "savedAsApp": "Converted to app workflow",
     "savedAsWorkflow": "Converted to node graph only workflow",
@@ -2831,6 +2834,7 @@
     "linkedWorkflowLoadFailed": "Couldn't open this workflow. Please try again.",
     "failedToSaveDraft": "Failed to save workflow draft",
     "failedToExportWorkflowImage": "Failed to export workflow image",
+    "workflowImageMissingMedia": "Some images could not be included in the workflow image",
     "failedExecutionPathResolution": "Could not resolve path to selected nodes",
     "no3dScene": "No 3D scene to apply texture",
     "failedToApplyTexture": "Failed to apply texture",
@@ -2926,6 +2930,8 @@
       "noWorkspaces": "No eligible workspaces are available for this request.",
       "title": "{client} wants access",
       "subtitle": "Sign in to {resource} to continue",
+      "accountSignInTitle": "Continue to {client}",
+      "accountSignInNotice": "Only continue if you started this sign-in from {client}.",
       "resourceFallback": "this app",
       "workspaceLabel": "Your Workspaces",
       "detailsHeader": "Details",
@@ -2946,7 +2952,6 @@
       "loginRequired": "Sign in to continue.",
       "signInAgain": "Sign in again",
       "signedInAs": "Signed in as",
-      "notYou": "Not you?",
       "switchAccount": "Switch account"
     },
     "scopes": {
@@ -4724,11 +4729,24 @@
     "landed": "Running on {deployment}",
     "pickGone": "The deployment you picked no longer exists.",
     "pickGoneDetail": "This browser now runs on Comfy Cloud. Pick a deployment again to use one.",
+    "defaultProjectPickGone": "Defaulting to Comfy Cloud because the previous environment is not available.",
+    "pickNeeded": "Pick where to run your workflows in this project.",
+    "projectNoDeployments": "No deployment is available for this project. Ask a workspace admin to add one.",
+    "projectNoTargets": "{project} has no places to run yet. Ask a workspace admin to add one.",
+    "projectSwitchDialog": {
+      "title": "Choose where to run",
+      "body": "{project} runs workflows in different places than your last project. Pick one to keep going.",
+      "placeholder": "Choose where to run",
+      "notNow": "Not now",
+      "done": "Done",
+      "unavailableTitle": "Can't run here yet",
+      "gotIt": "Got it"
+    },
     "defaultGone": "The workspace default was deleted, so members start on Comfy Cloud.",
     "defaultGoneOwner": "The workspace default was deleted, so members start on Comfy Cloud. Choose a new one under Workspace default.",
     "newDeploymentName": "New deployment",
     "noDeployments": "This workspace has no deployments yet.",
-    "createCustomDeployment": "Create a Custom Build",
+    "createCustomDeployment": "Create a custom build",
     "manageBuilds": "Manage builds",
     "manageDeploymentsTooltip": "Manage your Builds and their deployments on the Developer Platform.",
     "customDeployment": {
@@ -4825,7 +4843,9 @@
       "stopped": "This deployment is stopped. Click to switch.",
       "starting": "This deployment is starting. Click to switch.",
       "failed": "This deployment failed. Click to switch.",
-      "notReady": "This deployment isn't ready. Click to switch."
+      "notReady": "This deployment isn't ready. Click to switch.",
+      "noPick": "Pick where to run your workflows in this project.",
+      "noTargets": "No deployment is available for this project. Ask a workspace admin to add one."
     }
   },
   "platformFrame": {
@@ -5914,6 +5934,25 @@
       "replacementInstruction": "Install these nodes to run this workflow, or replace them with installed alternatives. Missing nodes are highlighted in red on the canvas."
     }
   },
+  "rerouteConversion": {
+    "title": "Reroute nodes",
+    "convertSelected": "Convert to Link Reroute | Convert {count} Reroute Nodes to Link Reroutes",
+    "convertAll": "Convert All Reroute Nodes to Link Reroutes",
+    "converted": "Converted {count} Reroute node to a link reroute | Converted {count} Reroute nodes to link reroutes",
+    "leftUnchanged": "Left {count} Reroute node unchanged: {reasons} | Left {count} Reroute nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "floatingLink": "has an unconnected link reroute",
+      "noInput": "no input connection",
+      "noOutput": "no output connection",
+      "cycle": "part of a loop",
+      "subgraphInput": "fed by a subgraph input",
+      "virtualSource": "fed by a frontend-only node",
+      "typeMismatch": "downstream input type does not match",
+      "failed": "could not be converted"
+    }
+  },
   "nodeReplacement": {
     "quickFixAvailable": "Quick Fix Available",
     "installationRequired": "Installation Required",
@@ -6793,7 +6832,9 @@
     "hideDevOnly": "Hide Dev-Only Nodes",
     "hideDevOnlyDescription": "Hides nodes marked as dev-only unless dev mode is enabled",
     "hideSubgraph": "Hide Subgraph Nodes",
-    "hideSubgraphDescription": "Temporarily hides subgraph nodes from node library and search"
+    "hideSubgraphDescription": "Temporarily hides subgraph nodes from node library and search",
+    "hideRerouteNode": "Hide Reroute Node",
+    "hideRerouteNodeDescription": "Hides the Reroute node when link reroutes are preferred"
   },
   "secrets": {
     "title": "API Keys & Secrets",

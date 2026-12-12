@@ -95,6 +95,7 @@ function readyOn(
     pickSource: pickedDeploymentId === null ? null : 'browser',
     defaultDeploymentId: null,
     gonePickedDeploymentId: null,
+    pickRequired: false,
     goneDefaultDeploymentId: null,
     buildsVisible: true
   }

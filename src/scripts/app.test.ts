@@ -113,10 +113,6 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
-import {
-  isLocalDesktopRunImageOutputEnabled,
-  startLocalDesktopRunImageOutputFlag
-} from '@/platform/telemetry/desktopRunImageOutput'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import * as distribution from '@/platform/distribution/types'
@@ -3412,17 +3408,6 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
-    beforeEach(() => {
-      const store = useRemoteConfigStore()
-      const previousConfig = store.config
-      const wasAuthenticated = store.isAuthenticatedConfigLoaded
-      store.acceptConfig(
-        { ...previousConfig, workflow_run_image_output_enabled: true },
-        wasAuthenticated
-      )
-      onTestFinished(() => store.acceptConfig(previousConfig, wasAuthenticated))
-    })
-
     function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
@@ -3488,72 +3473,51 @@ describe('ComfyApp', () => {
       }
     )
 
-    it('sends no Run vitals from Desktop without native enrollment', async () => {
-      const captureRunImageOutput = vi.fn()
-      vi.stubGlobal('__comfyDesktop2', { Telemetry: { captureRunImageOutput } })
-      const { post, trackRunImageOutput } = prepareVisibleImageRunRefusal()
-
-      await expect(
-        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
-      ).resolves.toBe(false)
-      expect(post).not.toHaveBeenCalled()
-      expect(trackRunImageOutput).not.toHaveBeenCalled()
-      expect(captureRunImageOutput).not.toHaveBeenCalled()
-    })
-
-    it('uses native Run enrollment without enabling generic local telemetry', async () => {
-      const captureRunImageOutput = vi.fn()
-      vi.stubGlobal('__comfyDesktop2', {
-        Telemetry: {
-          captureRunImageOutput,
-          isLocalRunImageOutputEnabled: vi.fn().mockResolvedValue(true)
+    it.for(['local', 'cloud'] as const)(
+      'sends Desktop %s Run vitals through the native relay with the former flags off',
+      async (mode) => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(
+          mode === 'cloud'
+        )
+        const captureRunImageOutput = vi.fn()
+        const isLocalRunImageOutputEnabled = vi.fn().mockResolvedValue(false)
+        vi.stubGlobal('__comfyDesktop2', {
+          Telemetry: { captureRunImageOutput, isLocalRunImageOutputEnabled }
+        })
+        const { post } = prepareVisibleImageRunRefusal()
+        if (mode === 'cloud') {
+          const registry = new TelemetryRegistry()
+          registry.registerProvider(new HostTelemetrySink())
+          setTelemetryRegistry(registry)
+        } else {
+          setTelemetryRegistry(null)
         }
-      })
-      const stop = startLocalDesktopRunImageOutputFlag()
-      onTestFinished(() => stop?.())
-      await vi.waitFor(() =>
-        expect(isLocalDesktopRunImageOutputEnabled()).toBe(true)
-      )
 
-      const graph = new LGraph()
-      const node = new LGraphNode('SaveImage')
-      node.comfyClass = 'SaveImage'
-      graph.add(node)
-      prepareEmptyPromptQueue(app, graph)
-      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-      vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
-      setTelemetryRegistry(null)
+        await expect(
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        ).resolves.toBe(false)
 
-      await expect(
-        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
-      ).resolves.toBe(false)
-      expect(captureRunImageOutput.mock.calls).toEqual([
-        [
-          'app:workflow_run_image_output_started',
-          expect.objectContaining({ duration_ms: 1 })
-        ],
-        [
-          'app:workflow_run_image_output_resolved',
-          expect.objectContaining({ outcome: 'submission_failed' })
-        ]
-      ])
-    })
+        expect(post).not.toHaveBeenCalled()
+        expect(isLocalRunImageOutputEnabled).not.toHaveBeenCalled()
+        expect(captureRunImageOutput.mock.calls).toEqual([
+          [
+            'app:workflow_run_image_output_started',
+            expect.objectContaining({ duration_ms: 1 })
+          ],
+          [
+            'app:workflow_run_image_output_resolved',
+            expect.objectContaining({ outcome: 'submission_failed' })
+          ]
+        ])
+      }
+    )
 
     it('keeps an accepted Desktop Run queued when the native telemetry bridge throws', async () => {
       const captureRunImageOutput = vi.fn(() => {
         throw new Error('Native telemetry bridge unavailable')
       })
-      vi.stubGlobal('__comfyDesktop2', {
-        Telemetry: {
-          captureRunImageOutput,
-          isLocalRunImageOutputEnabled: vi.fn().mockResolvedValue(true)
-        }
-      })
-      const stop = startLocalDesktopRunImageOutputFlag()
-      onTestFinished(() => stop?.())
-      await vi.waitFor(() =>
-        expect(isLocalDesktopRunImageOutputEnabled()).toBe(true)
-      )
+      vi.stubGlobal('__comfyDesktop2', { Telemetry: { captureRunImageOutput } })
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
 
       const graph = new LGraph()
       const node = new LGraphNode('SaveImage')
@@ -3578,26 +3542,18 @@ describe('ComfyApp', () => {
       expect(captureRunImageOutput).toHaveBeenCalledTimes(2)
     })
 
-    it.for([
-      {
-        enabled: true,
-        events: [
-          { phase: 'started' },
-          { phase: 'resolved', outcome: 'cache_only' }
-        ]
-      },
-      { enabled: false, events: [] },
-      { enabled: undefined, events: [] }
-    ])(
-      'honors the Run image timing flag when a top-level SaveImage is cached ($enabled)',
-      async ({ enabled, events }) => {
+    it.for([false, undefined])(
+      'sends browser Run vitals when the former server flag is %s',
+      async (enabled) => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
         const configStore = useRemoteConfigStore()
         const previousConfig = configStore.config
         const wasAuthenticated = configStore.isAuthenticatedConfigLoaded
-        configStore.acceptConfig(
-          { ...previousConfig, workflow_run_image_output_enabled: enabled },
-          wasAuthenticated
-        )
+        const config = {
+          ...previousConfig,
+          workflow_run_image_output_enabled: enabled
+        }
+        configStore.acceptConfig(config, wasAuthenticated)
         onTestFinished(() =>
           configStore.acceptConfig(previousConfig, wasAuthenticated)
         )
@@ -3629,9 +3585,10 @@ describe('ComfyApp', () => {
         runImageOutput.recordCachedNodes(promptId, [topLevel.id])
         runImageOutput.observeExecutionCompleted(promptId)
 
-        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
-          events.map((event) => expect.objectContaining(event))
-        )
+        expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual([
+          expect.objectContaining({ phase: 'started' }),
+          expect.objectContaining({ phase: 'resolved', outcome: 'cache_only' })
+        ])
       }
     )
 
