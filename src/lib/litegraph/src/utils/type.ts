@@ -4,6 +4,11 @@ import { without } from 'es-toolkit'
 
 import type { IColorable, ISlotType } from '@comfyorg/graph-model/interfaces'
 
+/** Widens `value` to include `undefined`, for runtime data that may violate its declared type. */
+export function runtimeOptional<T>(value: T): T | undefined {
+  return value
+}
+
 /**
  * Converts a plain object to a class instance if it is not already an instance of the class.
  *

@@ -1,8 +1,17 @@
 import { fromAny } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -192,6 +201,31 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
     const viewUrl = new URL(url, window.location.origin)
     expect(viewUrl.pathname).toBe('/api/view')
     expect(viewUrl.searchParams.get('preview_id')).toBe('preview-1')
+  })
+
+  it('leaves object-valued output fields off the view URL', () => {
+    const store = useNodeOutputStore()
+    const node = createMockNode({ id: 1 })
+
+    store.setNodeOutputsByExecutionId(
+      createNodeExecutionId([node.id]),
+      createMockOutputs(
+        fromAny([
+          {
+            filename: 'render.png',
+            subfolder: '',
+            type: 'output',
+            metadata: { kind: 'image', width: 512, height: 512 }
+          }
+        ])
+      )
+    )
+
+    const [url] = store.getNodeImageUrls(node) ?? []
+    const viewUrl = new URL(url, window.location.origin)
+    expect(viewUrl.searchParams.get('filename')).toBe('render.png')
+    expect(viewUrl.searchParams.has('metadata')).toBe(false)
+    expect(url).not.toContain('object')
   })
 
   it('owns preview arrays after setting them', () => {
@@ -883,6 +917,51 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
     store.restoreOutputs(snapshotA2)
 
     expect(store.nodeOutputs['1']?.images?.[0]?.filename).toBe('tab_a.png')
+  })
+
+  it('measures a finished Run image exposed after switching back to its tab', () => {
+    const store = useNodeOutputStore()
+    const emit = vi.fn()
+    const promptId = 'snapshot-run'
+    const attempt = runImageOutput.start('cloud', emit)
+    onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
+    const output = createMockOutputs([
+      { filename: 'saved.png', subfolder: '', type: 'output' }
+    ])
+    const node = createMockNode({ id: 5, comfyClass: 'SaveImage' })
+    attempt.beginSubmission(['5'])
+    attempt.accept(promptId)
+    runImageOutput.recordCachedNodes(promptId, [])
+    runImageOutput.recordOutput(promptId, 5, output)
+    store.setNodeOutputsByExecutionId(createNodeExecutionId([node.id]), output)
+    runImageOutput.observeExecutionCompleted(promptId)
+
+    const snapshot = store.snapshotOutputs()
+    store.resetAllOutputsAndPreviews()
+    const unrelated = createMockOutputs([
+      { filename: 'saved.png', subfolder: '', type: 'output' }
+    ])
+    store.setNodeOutputsByExecutionId(
+      createNodeExecutionId([node.id]),
+      unrelated
+    )
+    const otherTabImage = store.getNodeOutputItems(node).at(0)
+    assert.isDefined(otherTabImage)
+    runImageOutput.observeVisibleImage(otherTabImage)
+    expect(emit).not.toHaveBeenCalled()
+
+    store.resetAllOutputsAndPreviews()
+    store.restoreOutputs(snapshot)
+    const restoredImage = store.getNodeOutputItems(node).at(0)
+    const mirroredImage = app.nodeOutputs['5']?.images?.at(0)
+    assert.isDefined(restoredImage)
+    assert.isDefined(mirroredImage)
+    expect(runImageOutput.hasTrackedImage(mirroredImage)).toBe(true)
+    runImageOutput.observeVisibleImage(restoredImage)
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible' })
+    )
   })
 
   it('should return a deep clone from snapshotOutputs', () => {

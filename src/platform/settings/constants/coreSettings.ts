@@ -418,12 +418,31 @@ export const CORE_SETTINGS: SettingParams[] = [
   },
   {
     id: 'Comfy.VueNodes.HideSafeModelExtensions',
-    category: ['LiteGraph', 'Node Widget', 'HideSafeModelExtensions'],
+    category: ['LiteGraph', 'Combo Widget', 'HideSafeModelExtensions'],
     name: 'Hide .safetensors and .sft extensions',
     type: 'boolean',
     defaultValue: true,
     tooltip:
       'Nodes 2.0 only. Hide these extensions in closed model widgets. Other extensions remain visible; dropdown options and saved values keep full filenames.'
+  },
+  {
+    id: 'Comfy.VueNodes.ShowNestedValuePath',
+    category: ['LiteGraph', 'Combo Widget', 'ShowNestedValuePath'],
+    name: 'Show the containing path for nested values',
+    type: 'combo',
+    options: ['Never', 'Always', 'When Locked'],
+    defaultValue: 'When Locked',
+    tooltip:
+      'Nodes 2.0 only. Show the folder path before the filename in closed model widgets. "When Locked" shows it only while the widget is locked to a folder. While locked, values inside the locked folder show the path relative to it; other values show the full path.'
+  },
+  {
+    id: 'Comfy.VueNodes.CaseInsensitiveModelSort',
+    category: ['LiteGraph', 'Combo Widget', 'CaseInsensitiveModelSort'],
+    name: 'Case insensitive sorting',
+    type: 'boolean',
+    defaultValue: true,
+    tooltip:
+      'Nodes 2.0 only. Sort file lists, such as models, alphabetically regardless of letter case, including for control after generate. Lists the server sends in a deliberate order keep it.'
   },
   {
     id: 'Comfy.Node.DownscaleImagePreviews',
@@ -569,18 +588,29 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'Comfy.DisableFloatRounding',
     category: ['LiteGraph', 'Node Widget', 'DisableFloatRounding'],
-    name: 'Disable default float widget rounding (deprecated).',
+    name: 'Disable default float widget rounding (deprecated)',
     tooltip:
-      '(requires page reload) Deprecated and on by default. Turning it off rounds edited float values to the decimal places of the widget step. Rounding declared by the node always applies.',
+      'Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node.',
+    deprecated: true,
     type: 'boolean',
     defaultValue: true,
     versionModified: '1.61.5'
   },
   {
+    id: 'Comfy.TrimFloatTrailingZeros',
+    category: ['LiteGraph', 'Node Widget', 'TrimFloatTrailingZeros'],
+    name: 'Hide trailing zeros in float widgets',
+    tooltip: 'Shows 1.50 as 1.5 and 2.00 as 2.',
+    type: 'boolean',
+    defaultValue: false
+  },
+  {
     id: 'Comfy.FloatRoundingPrecision',
     category: ['LiteGraph', 'Node Widget', 'FloatRoundingPrecision'],
-    name: 'Float widget rounding decimal places [0 = auto].',
-    tooltip: '(requires page reload)',
+    name: 'Float widget decimal places override (deprecated)',
+    tooltip:
+      'Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node.',
+    deprecated: true,
     type: 'slider',
     attrs: {
       min: 0,
@@ -663,6 +693,13 @@ export const CORE_SETTINGS: SettingParams[] = [
       }
       return value
     }
+  },
+  {
+    id: 'Comfy.Workflow.DefaultGraph',
+    name: 'Graph loaded when no workflow is open',
+    type: 'combo',
+    options: ['Default', 'Empty', 'Stable Diffusion 1.5', 'Z-Image Turbo'],
+    defaultValue: 'Default'
   },
   {
     id: 'Comfy.Workflow.WorkflowTabsPosition',
@@ -1102,6 +1139,15 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.10.5'
   },
   {
+    id: 'LiteGraph.Reroute.PreferLinkReroutes',
+    name: 'Use link reroutes instead of Reroute nodes',
+    tooltip:
+      'Converts supported Reroute nodes to link reroutes when a workflow loads, hides the Reroute node from node search, and makes reroute shortcuts create link reroutes.',
+    type: 'boolean',
+    defaultValue: false,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'LiteGraph.Reroute.SplineOffset',
     name: 'Reroute spline offset',
     tooltip: 'The bezier control point offset from the reroute centre point',
@@ -1334,7 +1380,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: true,
     experimental: false,
     versionAdded: '1.40.0',
-    versionModified: '1.44.5'
+    versionModified: '1.44.5',
+    onChange: async (_value, oldValue) => {
+      if (oldValue === undefined) return
+      const { reloadMissingNodeReplacements } =
+        await import('@/platform/workflowErrors/nodeReplacement/missingNodeScan')
+      await reloadMissingNodeReplacements()
+    }
   },
   {
     id: 'Comfy.Graph.DeduplicateSubgraphNodeIds',
@@ -1380,6 +1432,18 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true,
     versionAdded: '1.55.0'
+  },
+  {
+    id: 'Comfy.ErrorSystem.AutoReplaceMissingModels',
+    category: ['Comfy', 'Error System', 'AutoReplaceMissingModels'],
+    sortOrder: -2.5,
+    name: 'Replace missing models automatically',
+    tooltip:
+      'When a workflow references a model that is not found and exactly one available model matches, use it and list the change in a notification. "Exact name" matches the same file name moved into or out of a subfolder. "Alternative quantization" also matches the same model at a different quantization.',
+    type: 'combo',
+    options: ['Never', 'Exact name', 'Alternative quantization'],
+    defaultValue: 'Never',
+    versionAdded: '1.63.0'
   },
   {
     id: 'Comfy.Workflow.ShowMissingMediaWarning',
