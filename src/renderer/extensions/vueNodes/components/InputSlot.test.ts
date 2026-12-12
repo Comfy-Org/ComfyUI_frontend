@@ -1,5 +1,5 @@
 import { getActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import { render, screen } from '@testing-library/vue'
@@ -52,7 +52,7 @@ vi.mock<unknown>(import('@/renderer/core/layout/slots/slotIdentifier'), () => ({
 
 const SlotConnectionDotStub = defineComponent({
   name: 'SlotConnectionDot',
-  template: '<div />'
+  template: '<div data-testid="slot-connection-dot" />'
 })
 
 const nodeDef: ComfyNodeDef = {
@@ -148,6 +148,58 @@ describe('InputSlot', () => {
       'data-side',
       'left'
     )
+  })
+
+  describe('double-click on its label', () => {
+    const seedSlot: INodeSlot = {
+      name: 'raw_seed',
+      localized_name: 'Localized Seed',
+      type: 'INT',
+      boundingRect: [0, 0, 0, 0]
+    }
+
+    function recordBubblingClicks() {
+      const clicks: string[] = []
+      function record(event: MouseEvent) {
+        clicks.push(`${event.type} ${event.detail}`)
+      }
+      document.addEventListener('click', record)
+      document.addEventListener('dblclick', record)
+      onTestFinished(() => {
+        document.removeEventListener('click', record)
+        document.removeEventListener('dblclick', record)
+      })
+      return clicks
+    }
+
+    it('opens the label editor and bubbles only its first click to ancestor listeners', async () => {
+      const user = renderInputSlot(seedSlot)
+      const clicks = recordBubblingClicks()
+
+      await user.dblClick(screen.getByText('Localized Seed'))
+
+      expect(screen.getByRole('textbox')).toHaveValue('Localized Seed')
+      expect(clicks).toEqual(['click 1'])
+    })
+
+    it('inside the open label editor does not bubble to ancestor listeners', async () => {
+      const user = renderInputSlot(seedSlot)
+      await user.dblClick(screen.getByText('Localized Seed'))
+      const clicks = recordBubblingClicks()
+
+      await user.dblClick(screen.getByRole('textbox'))
+
+      expect(clicks).toEqual([])
+    })
+
+    it('elsewhere on the slot still bubbles to ancestor listeners', async () => {
+      const user = renderInputSlot(seedSlot)
+      const clicks = recordBubblingClicks()
+
+      await user.dblClick(screen.getByTestId('slot-connection-dot'))
+
+      expect(clicks).toEqual(['click 1', 'click 2', 'dblclick 2'])
+    })
   })
 
   it('uses the localized display name in the translated fallback', async () => {
