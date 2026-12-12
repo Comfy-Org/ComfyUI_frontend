@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "یک پارتیتور ABC و یک طرح YAML تولید کنید. هر دو قابل ویرایش هستند یا می‌توان آن‌ها را به Generate Music متصل کرد.",
+    "display_name": "تولید ABC موسیقی ACE Flash",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "تعداد توکن‌های اخیر بررسی‌شده برای تکرار. صفر جریمه را غیرفعال می‌کند."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "عنوان"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "duration": {
+        "name": "مدت‌زمان"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "تعداد گذرها از لایه‌های مشترک مدل زبانی برای هر توکن تولیدشده."
+      },
+      "lyrics": {
+        "name": "متن ترانه"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "بذر"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "طرح",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "افزودن لایه",
     "inputs": {
@@ -6021,6 +6096,22 @@
       },
       "width": {
         "name": "عرض"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "صدای latent خالی ACE Music Flash",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "ثانیه"
       }
     },
     "outputs": {
@@ -16500,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "یک اکشن انیمیشن خاص را به کاراکتری که قبلاً ریگ شده است اعمال کنید.",
+    "description": "یک انیمیشن کتابخانه‌ای یا یک کلیپ Video to Motion را بر کاراکتری که پیش‌تر ریگ شده است اعمال کنید.",
     "display_name": "Meshy: متحرک‌سازی مدل",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "برای مشاهده لیست مقادیر موجود به https://docs.meshy.ai/en/api/animation-library مراجعه کنید."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "یک کلیپ Video to Motion که به‌جای action_id پخش می‌شود. ریگ باید دوپا باشد."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16575,7 +16670,8 @@
         "name": "image"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 روی meshy-7.1 اجرا می‌شود."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16609,7 +16705,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "به Meshy ارسال نمی‌شود."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16786,7 +16883,8 @@
         "name": "images"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 روی meshy-7.1 اجرا می‌شود."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16820,7 +16918,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "به Meshy ارسال نمی‌شود."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16862,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 روی meshy-7.1 اجرا می‌شود."
       },
       "texture_image": {
         "name": "texture_image",
@@ -16913,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "تصویر بافت رنگ پایه مدل با UV باز شده."
+        "tooltip": "به Meshy ارسال نمی‌شود."
       }
     },
     "outputs": {
@@ -16970,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "meshy-7 روی meshy-7.1 اجرا می‌شود."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -17165,7 +17266,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "مدل"
+        "name": "مدل",
+        "tooltip": "هر گزینه با meshy-7 بافت‌دهی می‌شود."
       },
       "pbr": {
         "name": "PBR"
@@ -17194,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "ویدیوی یک نفر را به یک کلیپ حرکت برای مدل Animate تبدیل می‌کند. از یک نفر فیلم‌برداری کنید، به‌گونه‌ای که تمام بدن در کادر باشد، به مدت ۲ تا ۶۰ ثانیه.",
+    "display_name": "Meshy: ویدئو به حرکت",
+    "inputs": {
+      "video": {
+        "name": "ویدیو"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26365,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "نمونه‌گیر ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "شرطی‌سازی"
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل"
+      },
+      "sampler": {
+        "name": "نمونه‌گیر"
+      },
+      "seed": {
+        "name": "بذر"
+      },
+      "steps": {
+        "name": "گام‌ها"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "نمونه‌بردار ویدئوی AR",
     "inputs": {
@@ -29252,6 +29401,102 @@
       },
       "3": {
         "name": "تصویر بافت",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "توکن‌های موسیقی و شرطی‌سازی را با ACE Music v۱ Flash (https://acemusic.ai) تولید می‌کند. ثانیه‌ها را به صدای latent خالی ACE Music Flash متصل کنید.",
+    "display_name": "تولید موسیقی ACE Music Flash",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Generate ABC را متصل کنید، یک پارتیتور بچسبانید، یا برای موسیقی بدون پارتیتور خالی بگذارید."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "تعداد توکن‌های اخیر که برای تکرار بررسی می‌شوند. صفر جریمه را غیرفعال می‌کند."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "شرح"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "duration": {
+        "name": "مدت‌زمان",
+        "tooltip": "حداکثر مدت‌زمان بر حسب ثانیه. ترانه ممکن است زودتر تمام شود."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "تعداد عبورها از لایه‌های مشترک مدل زبانی برای هر توکن تولیدشده."
+      },
+      "lyrics": {
+        "name": "متن ترانه"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "تعداد توکن‌های اخیر که برای تکرار بررسی می‌شوند. صفر جریمه را غیرفعال می‌کند."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "جریمهٔ تکرار طرح"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "دمای طرح"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "top-k طرح"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "top-p طرح"
+      },
+      "seed": {
+        "name": "بذر"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "اگر ورودی ABC خالی است، در اینجا یک پارتیتور تولید کنید."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ثانیه",
         "tooltip": null
       }
     }
