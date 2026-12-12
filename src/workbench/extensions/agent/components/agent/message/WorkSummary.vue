@@ -18,8 +18,38 @@ const { parts } = defineProps<{ parts: readonly ActivityPart[] }>()
 
 const conversationFollow = inject(conversationFollowKey, undefined)
 const traceId = useId()
+let traceMounted = false
+let pendingSettleOnMount = false
+
+function handleOpenChange(open: boolean): void {
+  pendingSettleOnMount = false
+  conversationFollow?.traceToggled(traceId, open)
+}
+
+function handleAfterEnter(open: boolean): void {
+  if (!open) return
+  if (traceMounted) {
+    conversationFollow?.traceSettled(traceId)
+  } else {
+    pendingSettleOnMount = true
+  }
+}
+
+function handleTraceMounted(): void {
+  traceMounted = true
+  if (!pendingSettleOnMount) return
+  pendingSettleOnMount = false
+  conversationFollow?.traceSettled(traceId)
+}
+
+function handleTraceUnmounted(): void {
+  traceMounted = false
+  pendingSettleOnMount = false
+  conversationFollow?.traceSettled(traceId)
+}
 
 onUnmounted(() => {
+  pendingSettleOnMount = false
   conversationFollow?.traceSettled(traceId)
 })
 
@@ -57,10 +87,7 @@ const workedLabel = computed(() => {
 </script>
 
 <template>
-  <CollapsibleRoot
-    v-slot="{ open }"
-    @update:open="conversationFollow?.traceToggled(traceId, $event)"
-  >
+  <CollapsibleRoot v-slot="{ open }" @update:open="handleOpenChange">
     <CollapsibleTrigger
       class="group flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-sm leading-none font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
     >
@@ -79,11 +106,12 @@ const workedLabel = computed(() => {
     <CollapsibleContent
       data-testid="agent-work-summary-content"
       class="agent-work-summary overflow-hidden"
-      @after-enter="open && conversationFollow?.traceSettled(traceId)"
+      @after-enter="handleAfterEnter(open)"
     >
       <ActivityTrace
         :parts
-        @vue:unmounted="conversationFollow?.traceSettled(traceId)"
+        @vue:mounted="handleTraceMounted"
+        @vue:unmounted="handleTraceUnmounted"
       />
     </CollapsibleContent>
   </CollapsibleRoot>

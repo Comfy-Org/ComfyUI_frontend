@@ -512,6 +512,8 @@ describe('ConversationView', () => {
       scrollTo.mockClear()
 
       summary.click()
+      await nextTick()
+      expect(scroll).toHaveClass('[overflow-anchor:none]')
       expect(
         screen.queryByTestId('agent-activity-trace')
       ).not.toBeInTheDocument()
@@ -567,6 +569,18 @@ describe('ConversationView', () => {
       expect(scroll).not.toHaveClass('[overflow-anchor:none]')
       await startNextTurn(store)
       expect(scrollTo).toHaveBeenCalled()
+    })
+
+    it('does not scroll to latest when an overflowing trace opens with CSS animations disabled', async () => {
+      vi.mocked(globalThis.getComputedStyle).mockRestore()
+      const { geometry, scrollTo, summary } = await mountCompletedTurnAtEnd()
+      geometry.trace = 200
+
+      await clickSummary(summary)
+      dispatchResize()
+
+      expect(scrollTo).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Latest' })).toBeInTheDocument()
     })
 
     it.for([
