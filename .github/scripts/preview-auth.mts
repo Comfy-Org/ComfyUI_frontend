@@ -169,11 +169,10 @@ async function signOut(other: Page, page: Page, api: string) {
     .toBe(true)
   await guest(other)
   const after = await session(page, api)
-  if (
-    after.status !== 401 ||
-    (after.code !== 'no_session' && after.code !== 'session_revoked')
-  )
-    throw new Error('Original session is still valid after logout')
+  if (after.status !== 401 || after.code !== 'session_revoked')
+    throw new Error('Expected the original session to be revoked after logout')
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await guest(page)
 }
 async function password(field: Locator, identity: Identity) {
   try {
