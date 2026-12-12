@@ -147,6 +147,23 @@ describe('named outputs', () => {
     expect(nameOf(graph, source, 0)).toBe(source.outputs[0].name)
   })
 
+  it('leaves an output unnamed when its connection is refused', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['MODEL'])
+    const target = createTestNode(graph, ['CLIP'])
+
+    connectWithHiddenLink(
+      createHost(),
+      graph,
+      { node: source, slot: 0 },
+      { node: target, slot: 0 },
+      'model'
+    )
+
+    expect(inputLink(graph, target.id, 0)).toBeUndefined()
+    expect(getOutputLabels(graph, { node: source, slot: 0 })).toEqual([])
+  })
+
   it('adds and connects a node whose output has no name, leaving it unnamed', () => {
     const graph = new LGraph()
     const reroute = new LGraphNode('Reroute')

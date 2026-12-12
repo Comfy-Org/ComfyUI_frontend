@@ -313,7 +313,6 @@ function connectGetter(
   label: string
 ): void {
   if (!canHoldOutputName(output.node) || !canHoldOutputName(input.node)) return
-  const name = label && claimName(graph, output, label)
   const link = output.node.connectSlots(
     output.node.outputs[output.slot],
     input.node,
@@ -323,7 +322,7 @@ function connectGetter(
   if (!link) return
   useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
     hidden: true,
-    label: name || undefined
+    label: (label && claimName(graph, output, label)) || undefined
   })
 }
 
