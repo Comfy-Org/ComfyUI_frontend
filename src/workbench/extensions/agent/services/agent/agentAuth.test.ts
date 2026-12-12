@@ -3,6 +3,13 @@ vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/scripts/api'))
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
+const partnerNode = vi.hoisted(() => ({
+  token: undefined as string | undefined
+}))
+vi.mock(import('./agentPartnerNodeToken'), () => ({
+  PARTNER_NODE_TOKEN_HEADER: 'X-Comfy-Partner-Node-Token' as const,
+  agentPartnerNodeToken: async () => partnerNode.token
+}))
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,6 +41,7 @@ import {
 
 beforeEach(() => {
   distribution.isCloud = false
+  partnerNode.token = undefined
   localStorage.removeItem('comfy_api_key')
 })
 
@@ -284,6 +292,32 @@ describe('withAgentAuth', () => {
     expect(new Headers(init.headers).has('Authorization')).toBe(false)
     expect(new Headers(init.headers).has('X-API-KEY')).toBe(false)
     expect(init.redirect).toBeUndefined()
+  })
+
+  it("adds Desktop's partner-node token beside the sign-in credential", async () => {
+    signInPersonal()
+    workspaceToken('workspace-token')
+    partnerNode.token = 'desktop-partner-node-token'
+
+    const init = await withAgentAuth({ method: 'POST' })
+
+    const headers = new Headers(init.headers)
+    expect(headers.get('Authorization')).toBe('Bearer workspace-token')
+    expect(headers.get('X-Comfy-Partner-Node-Token')).toBe(
+      'desktop-partner-node-token'
+    )
+    expect(peekLastAgentCredential()).toBe('workspace-token')
+  })
+
+  it('sends no partner-node token for a signed-out user', async () => {
+    workspaceToken(undefined)
+    partnerNode.token = 'desktop-partner-node-token'
+
+    const init = await withAgentAuth({ method: 'POST' })
+
+    expect(new Headers(init.headers).has('X-Comfy-Partner-Node-Token')).toBe(
+      false
+    )
   })
 
   it('remembers the attached credential for a later owner handoff (BE-25360)', async () => {
