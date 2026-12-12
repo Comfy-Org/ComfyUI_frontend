@@ -1,5 +1,4 @@
-import { mergeTests } from '@playwright/test'
-import type { Locator, WebSocketRoute } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
@@ -7,7 +6,8 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import { VideoPreview } from '@e2e/fixtures/components/VideoPreview'
-import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import type { QueuedExecution } from '@e2e/fixtures/queuedExecutionFixture'
+import { queuedExecutionFixture as wstest } from '@e2e/fixtures/queuedExecutionFixture'
 import {
   boxAspectRatio,
   heightOf,
@@ -15,9 +15,6 @@ import {
 } from '@e2e/fixtures/utils/locatorBox'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
-import { webSocketFixture } from '@e2e/fixtures/ws'
-
-const wstest = mergeTests(test, webSocketFixture)
 
 test.describe(
   'Vue node growable regions',
@@ -518,7 +515,7 @@ test.describe(
 
     wstest(
       'double-clicking a corner of a wide video output node widens the node until the video fits',
-      async ({ comfyPage, getWebSocket }) => {
+      async ({ comfyPage, queuedExecution }) => {
         const filename = 'video-preview-wide.webm'
         await comfyPage.page.route(
           (url) =>
@@ -526,12 +523,14 @@ test.describe(
             url.searchParams.get('filename') === filename,
           (route) => route.fulfill({ path: assetPath(`video/${filename}`) })
         )
-        const execution = new ExecutionHelper(comfyPage, await getWebSocket())
         await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
         await comfyPage.searchBoxV2.addNode('Preview Image')
         const node = await comfyPage.vueNodes.getFixtureByTitle('Preview Image')
-        const jobId = await execution.run()
-        execution.executed(jobId, '1', {
+        const job = await queuedExecution.capture(() =>
+          comfyPage.runButton.click()
+        )
+        job.start()
+        job.output('1', {
           images: [{ filename, subfolder: '', type: 'output' }],
           animated: [true]
         })
@@ -555,13 +554,15 @@ test.describe(
 
     wstest(
       'a fitted Save Image preview still grows when the node is resized',
-      async ({ comfyPage, getWebSocket }) => {
-        const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      async ({ comfyPage, queuedExecution }) => {
         await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
         await comfyPage.searchBoxV2.addNode('Save Image')
         const node = await comfyPage.vueNodes.getFixtureByTitle('Save Image')
-        const jobId = await execution.run()
-        execution.executed(jobId, '1', {
+        const job = await queuedExecution.capture(() =>
+          comfyPage.runButton.click()
+        )
+        job.start()
+        job.output('1', {
           images: [{ filename: 'example.png', type: 'input' }]
         })
         await node.waitForImageLoaded('example.png')
@@ -739,7 +740,7 @@ test.describe(
 
     async function showImageGrid(
       comfyPage: ComfyPage,
-      getWebSocket: () => Promise<WebSocketRoute>,
+      queuedExecution: QueuedExecution,
       { count, missing = [] }: { count: number; missing?: number[] }
     ) {
       await comfyPage.page.route(
@@ -753,12 +754,14 @@ test.describe(
               : { path: assetPath('workflowInMedia/workflow.webp') }
           )
       )
-      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await comfyPage.searchBoxV2.addNode('Preview Image')
       const node = await comfyPage.vueNodes.getFixtureByTitle('Preview Image')
-      const jobId = await execution.run()
-      execution.executed(jobId, '1', {
+      const job = await queuedExecution.capture(() =>
+        comfyPage.runButton.click()
+      )
+      job.start()
+      job.output('1', {
         images: Array.from({ length: count }, (_, index) => ({
           filename: missing.includes(index)
             ? `portrait-missing-${index}.webp`
@@ -803,11 +806,15 @@ test.describe(
 
     wstest(
       'double-clicking a resize corner fits an image grid at the node width, keeping its columns and failed slots',
-      async ({ comfyPage, getWebSocket }) => {
-        const { node, slots } = await showImageGrid(comfyPage, getWebSocket, {
-          count: 5,
-          missing: [3]
-        })
+      async ({ comfyPage, queuedExecution }) => {
+        const { node, slots } = await showImageGrid(
+          comfyPage,
+          queuedExecution,
+          {
+            count: 5,
+            missing: [3]
+          }
+        )
         await node.resizeFromCorner('SE', 120, 170)
         await comfyPage.nextFrame()
         const resized = await requireBoundingBox(node.root)
@@ -851,10 +858,14 @@ test.describe(
 
     wstest(
       'fitting a large image batch stops the grid at twice its width and packs more columns',
-      async ({ comfyPage, getWebSocket }) => {
-        const { node, slots } = await showImageGrid(comfyPage, getWebSocket, {
-          count: 40
-        })
+      async ({ comfyPage, queuedExecution }) => {
+        const { node, slots } = await showImageGrid(
+          comfyPage,
+          queuedExecution,
+          {
+            count: 40
+          }
+        )
         await node.resizeFromCorner('SE', 0, 200)
         await comfyPage.nextFrame()
         const resized = await requireBoundingBox(node.root)
