@@ -6,19 +6,10 @@ import type { DraftEntryMeta, DraftIndexV2, DraftPayloadV2 } from './draftTypes'
 import { StorageKeys } from './storageKeys'
 
 /**
- * Where workflow draft payloads live.
- *
- * localStorage caps an origin at ~5M UTF-16 characters, which users with dozens
- * of unsaved workflow tabs fill with drafts alone. When IndexedDB opens, payloads
- * move there behind an in-memory mirror so the draft store keeps its synchronous
- * reads (eviction and save compare-and-swap depend on them). The index and tab
- * pointers stay in localStorage.
- *
- * - `pending`: IndexedDB exists but is not hydrated yet; draft reads and writes
- *   are refused so nothing prunes an index against an empty mirror.
- * - `indexedDB`: payloads are read from the mirror and written through.
- * - `localStorage`: IndexedDB is missing or failed to open; the pre-IndexedDB
- *   layout (v2 index + v2 payload keys) is used unchanged.
+ * Where draft payloads live: `pending` until IndexedDB is hydrated (draft
+ * reads and writes refused), `indexedDB` (in-memory mirror, written through),
+ * or `localStorage` (the v2 layout, when IndexedDB is unavailable).
+ * See ADR WORKFLOW-PERSISTENCE-0179.
  */
 export type DraftPayloadStorage = 'pending' | 'indexedDB' | 'localStorage'
 
@@ -39,11 +30,7 @@ const DB_STORE = 'payloads'
 const CHANNEL_NAME = 'comfy-workflow-drafts'
 const OPEN_TIMEOUT_MS = 5_000
 
-/**
- * Upper bound for mirrored payload bytes (UTF-16 estimate). Keeps each tab's
- * memory bounded; past it a write fails like a full localStorage did, so the
- * existing eviction policy and failure telemetry still apply.
- */
+/** Mirrored payload cap (UTF-16 estimate); past it a write fails as quota. */
 export const DRAFT_PAYLOAD_BUDGET_BYTES = 64 * 1024 * 1024
 
 let storage: DraftPayloadStorage = initialStorage()
@@ -51,10 +38,11 @@ let backend: DraftPayloadBackend | null = null
 let hydration: Promise<void> | null = null
 let channel: BroadcastChannel | null = null
 let reportedPersistFailure = false
+let clearRequested = false
 const mirror = new Map<string, DraftPayloadV2>()
-/** Latest payload per id that IndexedDB has not committed yet. */
 const unconfirmed = new Map<string, DraftPayloadV2>()
 const mirrorBytes = new Map<string, number>()
+const bufferedMessages: DraftPayloadMessage[] = []
 let totalBytes = 0
 
 function initialStorage(): DraftPayloadStorage {
@@ -128,17 +116,50 @@ function reportPersistFailure(error: unknown): void {
   })
 }
 
+function isPayload(value: unknown): value is DraftPayloadV2 {
+  if (typeof value !== 'object' || value === null) return false
+  const obj = value as Record<string, unknown>
+  return typeof obj.data === 'string' && typeof obj.updatedAt === 'number'
+}
+
+function isIndex(value: unknown): value is DraftIndexV2 {
+  if (typeof value !== 'object' || value === null) return false
+  const obj = value as Record<string, unknown>
+  return (
+    obj.v === 2 &&
+    typeof obj.updatedAt === 'number' &&
+    Array.isArray(obj.order) &&
+    typeof obj.entries === 'object' &&
+    obj.entries !== null
+  )
+}
+
+function parseStored<T>(
+  key: string,
+  isValid: (value: unknown) => value is T
+): T | null {
+  const json = safeLocalStorage.getItem(key)
+  if (!json) return null
+  try {
+    const value: unknown = JSON.parse(json)
+    return isValid(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+function rescueUpdatedAt(id: string): number {
+  return parseStored(rescueKey(id), isPayload)?.updatedAt ?? -Infinity
+}
+
 function writeRescueCopy(id: string, payload: DraftPayloadV2): boolean {
+  if (rescueUpdatedAt(id) > payload.updatedAt) return true
   return (
     safeLocalStorage.write(rescueKey(id), JSON.stringify(payload)).result ===
     'ok'
   )
 }
 
-/**
- * The write is in the mirror already; if IndexedDB refuses it, keep a
- * localStorage copy so the next hydration can still recover it.
- */
 function persist(id: string, payload: DraftPayloadV2): void {
   const target = backend
   if (!target) return
@@ -147,7 +168,8 @@ function persist(id: string, payload: DraftPayloadV2): void {
     () => {
       if (unconfirmed.get(id) !== payload) return
       unconfirmed.delete(id)
-      safeLocalStorage.removeItem(rescueKey(id))
+      if (rescueUpdatedAt(id) <= payload.updatedAt)
+        safeLocalStorage.removeItem(rescueKey(id))
     },
     (error: unknown) => {
       reportPersistFailure(error)
@@ -158,10 +180,8 @@ function persist(id: string, payload: DraftPayloadV2): void {
 }
 
 /**
- * Synchronously copies every write IndexedDB has not committed into
- * localStorage, for page unload, which cannot wait for IndexedDB. The next
- * hydration moves the copies back. Returns false when a copy did not fit, so
- * callers treat recovery as uncertain.
+ * Synchronously copies writes IndexedDB has not committed into localStorage
+ * (page unload cannot wait for IndexedDB). False when a copy did not fit.
  */
 export function secureUnconfirmedPayloads(): boolean {
   let secured = true
@@ -175,7 +195,7 @@ function post(message: DraftPayloadMessage): void {
   try {
     channel?.postMessage(message)
   } catch {
-    // Another tab reloads from IndexedDB on its next hydration.
+    return
   }
 }
 
@@ -211,44 +231,18 @@ export function deleteMirroredPayloads(match: (id: string) => boolean): void {
 
 export function clearMirroredPayloads(): void {
   clearMirror()
+  if (storage === 'pending' && hydration) clearRequested = true
   void backend?.clear().catch(reportPersistFailure)
   post({ type: 'clear' })
 }
 
-function isPayload(value: unknown): value is DraftPayloadV2 {
-  if (typeof value !== 'object' || value === null) return false
-  const obj = value as Record<string, unknown>
-  return typeof obj.data === 'string' && typeof obj.updatedAt === 'number'
+function applyRemotePayload(id: string, payload: DraftPayloadV2): void {
+  const current = mirror.get(id)
+  if (current && payload.updatedAt < current.updatedAt) return
+  setMirror(id, payload)
+  const pending = unconfirmed.get(id)
+  if (pending && pending.updatedAt <= payload.updatedAt) unconfirmed.delete(id)
 }
-
-function isIndex(value: unknown): value is DraftIndexV2 {
-  if (typeof value !== 'object' || value === null) return false
-  const obj = value as Record<string, unknown>
-  return (
-    obj.v === 2 &&
-    typeof obj.updatedAt === 'number' &&
-    Array.isArray(obj.order) &&
-    typeof obj.entries === 'object' &&
-    obj.entries !== null
-  )
-}
-
-function parseStored<T>(
-  key: string,
-  isValid: (value: unknown) => value is T
-): T | null {
-  const json = safeLocalStorage.getItem(key)
-  if (!json) return null
-  try {
-    const value: unknown = JSON.parse(json)
-    return isValid(value) ? value : null
-  } catch {
-    return null
-  }
-}
-
-/** Messages received while hydrating; replayed over the loaded payloads. */
-const bufferedMessages: DraftPayloadMessage[] = []
 
 function onMessage(message: DraftPayloadMessage): void {
   if (storage === 'pending') {
@@ -256,24 +250,12 @@ function onMessage(message: DraftPayloadMessage): void {
     return
   }
   if (storage !== 'indexedDB') return
-  if (message.type === 'clear') {
-    clearMirror()
-    return
-  }
-  if (message.type === 'delete') {
-    dropMirror(message.id)
-    return
-  }
-  if (!isPayload(message.payload)) return
-  const current = mirror.get(message.id)
-  if (!current || message.payload.updatedAt >= current.updatedAt)
-    setMirror(message.id, message.payload)
+  if (message.type === 'clear') clearMirror()
+  else if (message.type === 'delete') dropMirror(message.id)
+  else if (isPayload(message.payload))
+    applyRemotePayload(message.id, message.payload)
 }
 
-/**
- * Listens before loading so a write another tab makes during hydration is not
- * missed (a missing payload would make this tab prune its index entry).
- */
 function openChannel(): void {
   if (typeof BroadcastChannel === 'undefined') return
   channel = new BroadcastChannel(CHANNEL_NAME)
@@ -287,10 +269,6 @@ function closeChannel(): void {
   bufferedMessages.length = 0
 }
 
-/**
- * Adds legacy entries whose payload made it into IndexedDB. An entry already in
- * the target wins unless the legacy one is newer.
- */
 function mergeDraftIndex(
   target: DraftIndexV2,
   legacy: DraftIndexV2,
@@ -320,60 +298,72 @@ function mergeDraftIndex(
   }
 }
 
-/**
- * Moves localStorage payloads (v2 keys, written by this or an older build, and
- * rescue copies) into IndexedDB, merges each v2 index into its v3 index, then
- * frees the localStorage keys. A payload is removed from localStorage only after
- * IndexedDB committed it and its index entry was written, so every draft stays in
- * at least one durable store. Runs on every hydration, so drafts written later by
- * a tab still on an older build are picked up on the next load.
- */
-async function migrateLocalStorageDrafts(
-  target: DraftPayloadBackend
+function payloadKeyPrefix(key: string): string | undefined {
+  const { draftPayload, draftPayloadRescue } = StorageKeys.prefixes
+  return [draftPayload, draftPayloadRescue].find((prefix) =>
+    key.startsWith(prefix)
+  )
+}
+
+async function moveLocalStoragePayloads(
+  target: DraftPayloadBackend,
+  moved: Map<string, string>
 ): Promise<void> {
-  const { draftPayload, draftPayloadRescue, draftIndex } = StorageKeys.prefixes
-  const movedKeys: string[] = []
   for (const key of safeLocalStorage.keys()) {
-    const prefix = [draftPayload, draftPayloadRescue].find((candidate) =>
-      key.startsWith(candidate)
-    )
-    if (!prefix) continue
-    const payload = parseStored(key, isPayload)
-    if (!payload) continue
+    const prefix = payloadKeyPrefix(key)
+    const raw = prefix ? safeLocalStorage.getItem(key) : null
+    const payload = raw ? parseStored(key, isPayload) : null
+    if (!prefix || !raw || !payload) continue
     const id = key.slice(prefix.length)
     const current = mirror.get(id)
     if (!current || payload.updatedAt > current.updatedAt) {
       await target.put(id, payload)
       setMirror(id, payload)
+      post({ type: 'put', id, payload })
     }
-    movedKeys.push(key)
+    moved.set(key, raw)
   }
+}
 
+function mergeLegacyIndex(key: string): string | null | false {
+  const { draftIndex } = StorageKeys.prefixes
+  const raw = safeLocalStorage.getItem(key)
+  const legacy = parseStored(key, isIndex)
+  if (!raw || !legacy) return null
+  const scope = key.slice(draftIndex.length)
+  const targetKey = StorageKeys.draftIndexV3(scope)
+  const current = parseStored(targetKey, isIndex) ?? {
+    v: 2,
+    updatedAt: 0,
+    order: [],
+    entries: {}
+  }
+  const merged = mergeDraftIndex(current, legacy, (draftKey) =>
+    mirror.has(`${scope}:${draftKey}`)
+  )
+  const written = safeLocalStorage.write(targetKey, JSON.stringify(merged))
+  if (written.result === 'ok') return raw
+  reportPersistFailure(written.error)
+  return false
+}
+
+async function migrateLocalStorageDrafts(
+  target: DraftPayloadBackend
+): Promise<boolean> {
+  const moved = new Map<string, string>()
+  await moveLocalStoragePayloads(target, moved)
   const legacyIndexKeys = safeLocalStorage
     .keys()
-    .filter((key) => key.startsWith(draftIndex))
+    .filter((key) => key.startsWith(StorageKeys.prefixes.draftIndex))
   for (const key of legacyIndexKeys) {
-    const legacy = parseStored(key, isIndex)
-    if (!legacy) continue
-    const scope = key.slice(draftIndex.length)
-    const targetKey = StorageKeys.draftIndexV3(scope)
-    const current = parseStored(targetKey, isIndex) ?? {
-      v: 2,
-      updatedAt: 0,
-      order: [],
-      entries: {}
-    }
-    const merged = mergeDraftIndex(current, legacy, (draftKey) =>
-      mirror.has(`${scope}:${draftKey}`)
-    )
-    if (
-      safeLocalStorage.write(targetKey, JSON.stringify(merged)).result !== 'ok'
-    )
-      return
+    const raw = mergeLegacyIndex(key)
+    if (raw === false) return false
+    if (raw) moved.set(key, raw)
   }
-
-  for (const key of [...movedKeys, ...legacyIndexKeys])
-    safeLocalStorage.removeItem(key)
+  for (const [key, raw] of moved) {
+    if (safeLocalStorage.getItem(key) === raw) safeLocalStorage.removeItem(key)
+  }
+  return true
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -429,7 +419,6 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
       apply(transaction.objectStore(DB_STORE))
       return transactionDone(transaction)
     } catch (error) {
-      // put/transaction can throw synchronously (closed connection, quota).
       return Promise.reject(error)
     }
   }
@@ -455,6 +444,13 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
   }
 }
 
+function fallBackToLocalStorage(): void {
+  closeChannel()
+  clearMirror()
+  backend = null
+  storage = 'localStorage'
+}
+
 async function hydrate(
   open: () => Promise<DraftPayloadBackend>
 ): Promise<void> {
@@ -471,30 +467,42 @@ async function hydrate(
       level: 'warning',
       tags: { store: 'workflowDraftStoreV2' }
     })
-    closeChannel()
-    storage = 'localStorage'
+    fallBackToLocalStorage()
+    return
+  }
+
+  for (const [id, payload] of stored) setMirror(id, payload)
+  const hadIndexedDbIndex = safeLocalStorage
+    .keys()
+    .some((key) => key.startsWith(StorageKeys.prefixes.draftIndexV3))
+  const migrated = await migrateLocalStorageDrafts(opened).catch(
+    (error: unknown) => {
+      reportPersistFailure(error)
+      return false
+    }
+  )
+  if (!migrated && !hadIndexedDbIndex) {
+    fallBackToLocalStorage()
     return
   }
 
   backend = opened
-  for (const [id, payload] of stored) setMirror(id, payload)
+  if (clearRequested) {
+    clearRequested = false
+    clearMirror()
+    await opened.clear().catch(reportPersistFailure)
+  }
   storage = 'indexedDB'
   for (const message of bufferedMessages.splice(0)) onMessage(message)
   if (typeof window !== 'undefined')
     window.addEventListener('pagehide', () => {
       secureUnconfirmedPayloads()
     })
-  try {
-    await migrateLocalStorageDrafts(opened)
-  } catch (error) {
-    // Unmoved drafts keep their localStorage copy; the next load retries.
-    reportPersistFailure(error)
-  }
 }
 
 /**
- * Loads draft payloads from IndexedDB into memory and moves any localStorage
- * drafts over. Idempotent; resolves once draft storage is usable.
+ * Loads draft payloads from IndexedDB and moves localStorage drafts over.
+ * Idempotent; resolves once draft storage is usable.
  */
 export function hydrateDraftPayloads(
   open: () => Promise<DraftPayloadBackend> = openIndexedDbDraftBackend
@@ -512,6 +520,7 @@ export function resetDraftPayloadStoreForTests(
   backend = null
   hydration = null
   reportedPersistFailure = false
+  clearRequested = false
   clearMirror()
   storage = next
 }

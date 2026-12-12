@@ -86,7 +86,6 @@ export function checkpointWorkflowRecovery(): boolean {
       )
     )
       return false
-    // Unload cannot wait for IndexedDB; uncommitted drafts need a sync copy.
     if (!secureUnconfirmedPayloads()) return false
 
     const preservedDraftKeys = preservePendingDraftKeys(

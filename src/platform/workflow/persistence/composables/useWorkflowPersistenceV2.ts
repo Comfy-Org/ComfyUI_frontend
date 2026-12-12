@@ -74,7 +74,6 @@ const PERSIST_RETRY_BACKOFF_MS = 5_000
 async function clearAfterNewUserCheck(clear: () => void): Promise<void> {
   const newUserService = useNewUserService()
   await until(() => newUserService.isNewUser() !== null).toBe(true)
-  // Clear after the localStorage-to-IndexedDB move so both copies are seen.
   if (!isDraftPayloadStoreReady()) await hydrateDraftPayloads()
   clear()
 }

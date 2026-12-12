@@ -9,7 +9,9 @@ import type {
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   DRAFT_PAYLOAD_BUDGET_BYTES,
+  clearMirroredPayloads,
   draftPayloadStorage,
+  isDraftPayloadStoreReady,
   hydrateDraftPayloads,
   readMirroredPayload,
   resetDraftPayloadStoreForTests,
@@ -111,7 +113,6 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     localStorage.clear()
     sessionStorage.clear()
     resetStorageAvailable()
-    reportErrorMock.mockClear()
   })
 
   afterEach(() => {
@@ -217,6 +218,10 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
 
     await hydrateWith(createMemoryBackend().backend)
 
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/d.json')?.data).toBe(
+      '{"d":1}'
+    )
     expect(localStorage.getItem(V2_INDEX_KEY)).not.toBeNull()
     expect(
       localStorage.getItem(
@@ -388,5 +393,53 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     otherTab.close()
 
     expect(readMirroredPayload(payloadId(path))?.data).toBe('{"late":true}')
+  })
+
+  it('stays pending until migrated drafts are in the index', async () => {
+    seedLegacyDraft('workflows/j.json', '{"j":1}', 1000)
+    const { backend } = createMemoryBackend()
+    let releasePut = () => {}
+    vi.mocked(backend.put).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          releasePut = resolve
+        })
+    )
+    resetDraftPayloadStoreForTests('pending')
+    const hydrated = hydrateDraftPayloads(async () => backend)
+    await vi.waitFor(() => expect(backend.put).toHaveBeenCalled())
+
+    expect(isDraftPayloadStoreReady()).toBe(false)
+    expect(useWorkflowDraftStoreV2().getMostRecentPath()).toBeNull()
+
+    releasePut()
+    await hydrated
+    expect(isDraftPayloadStoreReady()).toBe(true)
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/j.json')?.data).toBe(
+      '{"j":1}'
+    )
+  })
+
+  it('applies a sign-out clear that lands while hydrating', async () => {
+    const { data, backend } = createMemoryBackend([
+      [payloadId('workflows/k.json'), { data: '{"k":1}', updatedAt: 1 }]
+    ])
+    let releaseLoad = () => {}
+    vi.mocked(backend.loadAll).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseLoad = () => resolve(new Map(data))
+        })
+    )
+    resetDraftPayloadStoreForTests('pending')
+    const hydrated = hydrateDraftPayloads(async () => backend)
+    await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
+
+    clearMirroredPayloads()
+    releaseLoad()
+    await hydrated
+
+    expect(readMirroredPayload(payloadId('workflows/k.json'))).toBeNull()
+    expect(data.size).toBe(0)
   })
 })

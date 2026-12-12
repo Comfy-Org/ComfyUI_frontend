@@ -110,6 +110,19 @@ describe('useNewUserService', () => {
       expect(service.isNewUser()).toBe(false)
     })
 
+    it('should identify existing user when only the IndexedDB-backed draft index has entries', async () => {
+      useSettingStore().settingValues = {}
+
+      localStorage.setItem(
+        'Comfy.Workflow.DraftIndex.v3:personal',
+        '{"v":2,"updatedAt":1,"order":["abc"],"entries":{"abc":{"path":"workflows/Untitled.json","name":"Untitled","isTemporary":true,"updatedAt":1}}}'
+      )
+
+      await service.initializeIfNewUser()
+
+      expect(service.isNewUser()).toBe(false)
+    })
+
     it('should identify existing user when a Cloud team workspace has draft history', async () => {
       localStorage.setItem(
         'Comfy.Workflow.DraftIndex.v2:ws-team-123',

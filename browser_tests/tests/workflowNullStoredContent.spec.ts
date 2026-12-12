@@ -27,11 +27,6 @@ interface DraftCopy {
   payload: string
 }
 
-/**
- * Finds the draft for {@link WORKFLOW_PATH} in whichever index holds it (v3
- * with IndexedDB payloads, or v2 with localStorage payloads). The returned keys
- * are the v2 localStorage layout, which the app migrates on its next load.
- */
 async function readDraft(page: Page): Promise<DraftCopy | null> {
   const payloads = await readPersistedDraftPayloads(page)
   const indexes = await page.evaluate(() =>

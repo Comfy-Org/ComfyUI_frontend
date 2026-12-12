@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { z } from 'zod'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
@@ -10,6 +11,9 @@ import {
 import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import type { WorkspaceStore } from '@e2e/types/globals'
+
+const zDraftPayload = z.object({ data: z.string() })
+const zTouchedGraph = z.object({ extra: z.object({ e2eTouch: z.unknown() }) })
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const BOOT_FEATURES = {} satisfies RemoteConfig
@@ -56,24 +60,10 @@ class WorkflowDraftForeignWindowSignInHelper {
   async hasPersistedTouch(e2eTouch: string): Promise<boolean> {
     const drafts = await readPersistedDraftPayloads(this.page)
     return drafts.some(({ payload }) => {
-      if (
-        typeof payload !== 'object' ||
-        payload === null ||
-        !('data' in payload) ||
-        typeof payload.data !== 'string'
-      )
-        return false
-
-      const graph: unknown = JSON.parse(payload.data)
-      return (
-        typeof graph === 'object' &&
-        graph !== null &&
-        'extra' in graph &&
-        typeof graph.extra === 'object' &&
-        graph.extra !== null &&
-        'e2eTouch' in graph.extra &&
-        graph.extra.e2eTouch === e2eTouch
-      )
+      const draft = zDraftPayload.safeParse(payload)
+      if (!draft.success) return false
+      const graph = zTouchedGraph.safeParse(JSON.parse(draft.data.data))
+      return graph.success && graph.data.extra.e2eTouch === e2eTouch
     })
   }
 

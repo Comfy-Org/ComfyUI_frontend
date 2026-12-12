@@ -1,8 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 /**
- * V2 Storage I/O - draft index and pointers in localStorage, draft payloads in
- * IndexedDB (see draftPayloadStore), with error handling.
+ * V2 Storage I/O with error handling.
  *
  * Handles quota management, orphan cleanup, and graceful degradation.
  */

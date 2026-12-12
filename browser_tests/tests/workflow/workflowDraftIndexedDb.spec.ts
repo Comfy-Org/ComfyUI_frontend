@@ -5,12 +5,6 @@ import {
 import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 
-/**
- * Users with dozens of unsaved workflow tabs filled localStorage (~5M UTF-16
- * characters per origin) with draft payloads alone, so new edits stopped being
- * saved for crash recovery. Payloads now live in IndexedDB; localStorage keeps
- * only the small draft index.
- */
 test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
   test.use({
     initialSettings: { 'Comfy.Workflow.Persist': true }

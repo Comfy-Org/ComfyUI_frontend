@@ -154,8 +154,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
    * Loads the index from localStorage or creates empty.
    */
   function loadIndex(): DraftIndexV2 {
-    // Before payloads are hydrated every entry would look orphaned; never
-    // cache (and later persist) that view.
     if (!isDraftPayloadStoreReady()) return createEmptyIndex()
     const workspaceId = currentWorkspaceId()
 
