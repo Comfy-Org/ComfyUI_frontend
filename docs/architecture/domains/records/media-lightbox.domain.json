@@ -14,9 +14,5 @@
       "checks": ["src/components/sidebar/tabs/queue/MediaLightbox.test.ts"]
     }
   ],
-  "adrs": [],
-  "compatibilityPromises": [
-    "Inventory preserves existing exports and runtime behavior without granting public entry points or cross-module dependency permissions."
-  ],
   "deepImports": "inventory"
 }
