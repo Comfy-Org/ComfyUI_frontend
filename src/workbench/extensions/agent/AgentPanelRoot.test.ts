@@ -396,7 +396,6 @@ function syncFakeSelection() {
   setCanvasSelection([...(canvasStore.canvas?.selectedItems ?? [])])
 }
 
-/** Cloud agent storage is scoped to the signed-in account (`account-a` below). */
 const ACCOUNT_STORAGE_SCOPE = 'account-a:personal'
 
 beforeEach(() => {
@@ -24984,7 +24983,6 @@ describe('AgentPanelRoot proactive qualification', () => {
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'workspace-other'
     })
-    // Bindings are per account, so the new account owns this tab afresh.
     await nextTick()
     useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
     releasePreparation!()

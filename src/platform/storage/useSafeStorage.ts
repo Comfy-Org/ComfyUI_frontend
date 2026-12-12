@@ -1,5 +1,5 @@
 import { useStorage } from '@vueuse/core'
-import type { RemovableRef, UseStorageOptions } from '@vueuse/core'
+import type { RemovableRef, Serializer, UseStorageOptions } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
 
 import {
@@ -22,4 +22,18 @@ export function useSafeSessionStorage<T>(
   options?: UseStorageOptions<T>
 ): RemovableRef<T> {
   return useStorage(key, defaults, safeSessionStorage.asStorage(), options)
+}
+
+/** JSON serializer that reads an unparseable stored value as `fallback` instead of throwing. */
+export function lenientJsonSerializer<T>(fallback: T): Serializer<T> {
+  return {
+    read: (raw) => {
+      try {
+        return JSON.parse(raw) as T
+      } catch {
+        return fallback
+      }
+    },
+    write: (value) => JSON.stringify(value)
+  }
 }

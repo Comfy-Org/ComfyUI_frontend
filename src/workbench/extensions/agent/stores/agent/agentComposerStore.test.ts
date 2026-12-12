@@ -1806,4 +1806,25 @@ describe('composer account switch', () => {
     ).toBeNull()
     expect(localStorage.getItem(keyA)).toContain('draft for account A')
   })
+
+  it("does not restore the previous account's draft when the next account's stored drafts are unreadable", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const store = useAgentComposerStore()
+    store.trackDraftThread(null, 'workflows/Shared.json')
+    store.restorePrompt({ text: 'draft for account A', references: [] })
+    await nextTick()
+    const keyB = StorageKeys.agentComposerDraft('account-b:personal')
+    localStorage.setItem(keyB, '{')
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+    store.trackDraftThread(null, 'workflows/Shared.json')
+    await nextTick()
+
+    expect(store.prompt.text).toBe('')
+    expect(localStorage.getItem(keyB) ?? '').not.toContain(
+      'draft for account A'
+    )
+  })
 })

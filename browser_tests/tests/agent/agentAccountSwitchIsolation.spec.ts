@@ -6,11 +6,12 @@ import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 import { agentConsentAccountSwitchTest as test } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-// The thread id and turn id the shared agent mocks acknowledge a send with.
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
 const ACCOUNT_A_MESSAGE = 'Message sent as the boot account'
 const ACCOUNT_A_DRAFT = 'Unsent draft typed as the boot account'
+const ACCOUNT_B_COACH_SEEN_KEY =
+  'Comfy.AgentPanel.onboarded.test-user-b.ws-personal'
 
 test.describe(
   'Agent panel after an account switch in an open browser',
@@ -35,8 +36,6 @@ test.describe(
             })
           )
       )
-      // Whoever asks for the thread is served account A's transcript, so only
-      // the panel's own choice of which thread to restore can leak it.
       const transcript: AgentMessage[] = [
         {
           id: 'user-1',
@@ -48,11 +47,12 @@ test.describe(
           content: { text: ACCOUNT_A_MESSAGE }
         }
       ]
-      await page.route('**/api/agent/threads/*/messages', (route) =>
-        route.request().method() === 'GET'
-          ? route.fulfill(jsonRoute(transcript))
-          : route.fallback()
-      )
+      let threadReads = 0
+      await page.route('**/api/agent/threads/*/messages', (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        threadReads += 1
+        return route.fulfill(jsonRoute(transcript))
+      })
       const popover = comfyPage.currentUserPopover
 
       async function expectSignedInAs(email: string): Promise<void> {
@@ -73,16 +73,29 @@ test.describe(
         await expect(agentPanel.composer).toHaveText(ACCOUNT_A_DRAFT)
       })
 
-      await test.step("Account B's panel starts clean", async () => {
+      await test.step("The open panel drops A's draft when B signs in", async () => {
+        await page.evaluate(
+          (key) => localStorage.setItem(key, 'true'),
+          ACCOUNT_B_COACH_SEEN_KEY
+        )
         await accountSwitch.signInInAnotherTab('B')
         await expectSignedInAs('account-b@test.comfy.org')
+        await expect(agentPanel.composer).toHaveText('')
+        await expect(agentPanel.root).not.toContainText(ACCOUNT_A_DRAFT)
+      })
+
+      await test.step("Account B's panel restores nothing of A's after a reload", async () => {
+        const readsBeforeReload = threadReads
         await page.reload()
         await comfyPage.waitForAppReady()
         await expectSignedInAs('account-b@test.comfy.org')
         await agentPanel.open()
+        await expect(page.getByTestId('agent-empty-state')).toBeVisible()
+        expect(threadReads).toBe(readsBeforeReload)
         await expect(agentPanel.composer).toHaveText('')
         await expect(agentPanel.userMessageBubbles).toHaveCount(0)
         await expect(agentPanel.root).not.toContainText(ACCOUNT_A_MESSAGE)
+        await expect(agentPanel.root).not.toContainText(ACCOUNT_A_DRAFT)
       })
     })
   }

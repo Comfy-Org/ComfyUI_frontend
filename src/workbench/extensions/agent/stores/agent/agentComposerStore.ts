@@ -1,4 +1,4 @@
-import { StorageSerializers, createEventHook } from '@vueuse/core'
+import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import {
   computed,
@@ -11,7 +11,10 @@ import {
 import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
 
-import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import {
+  lenientJsonSerializer,
+  useSafeLocalStorage
+} from '@/platform/storage/useSafeStorage'
 import {
   getAccountStorageScope,
   getAccountStorageSubject,
@@ -1225,13 +1228,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const savedDraft = useSafeLocalStorage<unknown>(
     () => StorageKeys.agentComposerDraft(getAccountStorageScope()),
     null,
-    { serializer: StorageSerializers.object }
+    { serializer: lenientJsonSerializer<unknown>(null) }
   )
   const savedPendingBackups = useSafeLocalStorage<unknown>(
     () => StorageKeys.agentPendingSendDraft(getAccountStorageScope()),
     null,
     {
-      serializer: StorageSerializers.object,
+      serializer: lenientJsonSerializer<unknown>(null),
       flush: 'sync',
       listenToStorageChanges: false
     }
@@ -1529,8 +1532,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   watch(draftState, () => persistDraft(currentDraftKey()))
 
-  // The page outlives an account switch, so what it holds in memory would
-  // otherwise be persisted under the next account's keys.
   watch(
     getAccountStorageSubject,
     (next, previous) => {

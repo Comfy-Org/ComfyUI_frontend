@@ -92,7 +92,6 @@ describe('agentWorkflowTabBindingStore', () => {
       graphId,
       confirmedAt: Date.now()
     })
-    // Before account scoping, every Cloud account read this shared key.
     localStorage.setItem(
       StorageKeys.agentWorkflowTabBindings('personal'),
       JSON.stringify({
@@ -149,6 +148,31 @@ describe('agentWorkflowTabBindingStore', () => {
     await nextTick()
 
     expect(bindings.tabPathFor('wf-account-a')).toBe(tab.path)
+  })
+
+  it("does not keep the previous account's bindings when the next account's stored value is unreadable", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const tab = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    workflows.openWorkflowsInBackground({ right: [tab.path] })
+    await nextTick()
+    bindings.bind('wf-account-a', tab.path)
+    await nextTick()
+    const keyB = StorageKeys.agentWorkflowTabBindings('account-b:personal')
+    localStorage.setItem(keyB, '{')
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    expect(bindings.matchesWorkflow('wf-account-a', tab)).toBe(false)
+    expect(localStorage.getItem(keyB) ?? '').not.toContain('wf-account-a')
   })
 
   it('resolves a binding by document identity, not by path', async () => {

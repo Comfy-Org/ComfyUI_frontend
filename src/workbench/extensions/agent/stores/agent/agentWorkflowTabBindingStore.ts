@@ -4,7 +4,10 @@ import { computed, shallowReactive, toRaw, watch } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import {
+  lenientJsonSerializer,
+  useSafeLocalStorage
+} from '@/platform/storage/useSafeStorage'
 import { areWorkflowIdsEquivalent } from '@/platform/workflow/core/utils/workflowId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -113,7 +116,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       storageKeyRef,
       {},
       {
-        listenToStorageChanges: false
+        listenToStorageChanges: false,
+        serializer: lenientJsonSerializer<PersistedBindings>({})
       }
     )
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
