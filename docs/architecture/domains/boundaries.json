@@ -425,6 +425,8 @@
           "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.rejectedHumanAdd.test.ts",
           "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.rejectedWidgetWrite.test.ts",
           "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.test.ts",
+          "src/workbench/extensions/agent/crdt/unechoedInteriorAdds.ts",
+          "src/workbench/extensions/agent/crdt/unechoedInteriorAdds.test.ts",
           "src/workbench/extensions/agent/crdt/workflowSyncErrorDetail.ts",
           "src/workbench/extensions/agent/crdt/workflowSyncErrorDetail.test.ts",
           "src/workbench/extensions/agent/crdt/writeLegInvariants.property.test.ts",

@@ -18,7 +18,9 @@ import type {
 
 import {
   docAddsInteriorThroughHost,
+  docHoldsInteriorNode,
   docRoutesInteriorThroughHost,
+  readInteriorInputNames,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
   readSubgraphInteriorTypes
@@ -634,23 +636,32 @@ describe('readSubgraphDefinitions', () => {
   })
 })
 
-describe('docRoutesInteriorThroughHost', () => {
-  function seedHosts(hostCount: number) {
-    const definition = createTestSubgraphData({
-      nodes: [interiorNode(1), interiorNode(2)],
-      links: [interiorLink(5, 1, 2)]
-    })
-    const hosts: WorkflowNode[] = Array.from(
-      { length: hostCount },
-      (_, index) => ({ id: 10 + index, type: definition.id })
-    )
-    const doc = mint(
-      { nodes: hosts, links: [], definitions: { subgraphs: [definition] } },
-      CATALOG
-    )
-    return { definition, doc }
-  }
+function seedHosts(hostCount: number) {
+  const definition = createTestSubgraphData({
+    nodes: [
+      interiorNode(1),
+      interiorNode(2, 'dummy', {
+        inputs: [{ name: 'image', type: 'IMAGE', link: 5 }]
+      })
+    ],
+    links: [interiorLink(5, 1, 2)]
+  })
+  const hosts: WorkflowNode[] = Array.from(
+    { length: hostCount },
+    (_, index) => ({ id: 10 + index, type: definition.id })
+  )
+  const doc = mint(
+    { nodes: hosts, links: [], definitions: { subgraphs: [definition] } },
+    CATALOG
+  )
+  return { definition, doc }
+}
 
+function outcomesOf(result: ReturnType<typeof applyOps>) {
+  return result.outcomes.map((outcome) => outcome.outcome)
+}
+
+describe('docRoutesInteriorThroughHost', () => {
   it('routes through the sole legacy host, and the applier accepts that route', () => {
     const { definition, doc } = seedHosts(1)
 
@@ -675,9 +686,7 @@ describe('docRoutesInteriorThroughHost', () => {
       CATALOG
     )
 
-    expect(result.outcomes.map((outcome) => outcome.outcome)).toEqual([
-      'applied'
-    ])
+    expect(outcomesOf(result)).toEqual(['applied'])
     expect([
       ...(readSubgraphInteriorTypes(doc).get(definition.id)?.keys() ?? [])
     ]).toEqual(['1'])
@@ -743,8 +752,47 @@ describe('docRoutesInteriorThroughHost', () => {
     )
   })
 
-  it('refuses a link id outside the definition', () => {
+  it('routes a delete naming a link id the document never received, and the applier accepts it', () => {
     const { definition, doc } = seedHosts(1)
+
+    expect(
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['5', '9'])
+    ).toBe(true)
+
+    const result = applyOps(
+      doc,
+      [
+        {
+          op: 'delete_node',
+          path: ['10'],
+          node_id: 2,
+          removed_links: [5, 9],
+          op_id: 'c'.repeat(32),
+          actor: 'human:test:tab',
+          base_version: 1,
+          stamp: [1, 'human:test:tab']
+        }
+      ],
+      CATALOG
+    )
+
+    expect(outcomesOf(result)).toEqual(['applied'])
+  })
+
+  it('refuses a link id another definition holds', () => {
+    const { definition } = seedHosts(1)
+    const other = createTestSubgraphData({
+      nodes: [interiorNode(3), interiorNode(4)],
+      links: [interiorLink(9, 3, 4)]
+    })
+    const doc = mint(
+      {
+        nodes: [{ id: 10, type: definition.id }],
+        links: [],
+        definitions: { subgraphs: [definition, other] }
+      },
+      CATALOG
+    )
 
     expect(
       docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['9'])
@@ -773,26 +821,16 @@ describe('docRoutesInteriorThroughHost', () => {
 })
 
 describe('docAddsInteriorThroughHost', () => {
-  function seedHosts(hostCount: number) {
-    const definition = createTestSubgraphData({
-      nodes: [interiorNode(1), interiorNode(2)],
-      links: [interiorLink(5, 1, 2)]
-    })
-    const hosts: WorkflowNode[] = Array.from(
-      { length: hostCount },
-      (_, index) => ({ id: 10 + index, type: definition.id })
-    )
-    const doc = mint(
-      { nodes: hosts, links: [], definitions: { subgraphs: [definition] } },
-      CATALOG
-    )
-    return { definition, doc }
-  }
-
   it('adds through the sole legacy host, and the applier accepts that route', () => {
     const { definition, doc } = seedHosts(1)
 
-    expect(docAddsInteriorThroughHost(doc, '10', definition.id, '7')).toBe(true)
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7'
+      })
+    ).toBe(true)
 
     const result = applyOps(
       doc,
@@ -813,9 +851,7 @@ describe('docAddsInteriorThroughHost', () => {
       CATALOG
     )
 
-    expect(result.outcomes.map((outcome) => outcome.outcome)).toEqual([
-      'applied'
-    ])
+    expect(outcomesOf(result)).toEqual(['applied'])
     expect([
       ...(readSubgraphInteriorTypes(doc).get(definition.id)?.keys() ?? [])
     ]).toEqual(['1', '2', '7'])
@@ -825,36 +861,56 @@ describe('docAddsInteriorThroughHost', () => {
   it('refuses a definition instantiated more than once', () => {
     const { definition, doc } = seedHosts(2)
 
-    expect(docAddsInteriorThroughHost(doc, '10', definition.id, '7')).toBe(
-      false
-    )
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7'
+      })
+    ).toBe(false)
   })
 
   it('refuses a host the document does not hold as that definition', () => {
     const { definition, doc } = seedHosts(1)
 
-    expect(docAddsInteriorThroughHost(doc, '11', definition.id, '7')).toBe(
-      false
-    )
     expect(
-      docAddsInteriorThroughHost(doc, '10', 'another-definition', '7')
+      docAddsInteriorThroughHost(doc, {
+        hostId: '11',
+        definitionId: definition.id,
+        interiorNodeId: '7'
+      })
+    ).toBe(false)
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: 'another-definition',
+        interiorNodeId: '7'
+      })
     ).toBe(false)
   })
 
   it('refuses an id the definition already holds', () => {
     const { definition, doc } = seedHosts(1)
 
-    expect(docAddsInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
-      false
-    )
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '2'
+      })
+    ).toBe(false)
   })
 
   it('refuses an id a root node already uses', () => {
     const { definition, doc } = seedHosts(1)
 
-    expect(docAddsInteriorThroughHost(doc, '10', definition.id, '10')).toBe(
-      false
-    )
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '10'
+      })
+    ).toBe(false)
   })
 
   it('refuses an id another definition already holds', () => {
@@ -869,9 +925,19 @@ describe('docAddsInteriorThroughHost', () => {
       CATALOG
     )
 
-    expect(docAddsInteriorThroughHost(doc, '10', definition.id, '7')).toBe(true)
     expect(
-      docAddsInteriorThroughHost(withOther, '10', definition.id, '7')
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7'
+      })
+    ).toBe(true)
+    expect(
+      docAddsInteriorThroughHost(withOther, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7'
+      })
     ).toBe(false)
   })
 
@@ -881,8 +947,25 @@ describe('docAddsInteriorThroughHost', () => {
     assert.instanceOf(host, Y.Map)
     host.set(NODE_INCARNATION_KEY, 'life-2')
 
-    expect(docAddsInteriorThroughHost(doc, '10', definition.id, '7')).toBe(
-      false
-    )
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7'
+      })
+    ).toBe(false)
+  })
+})
+
+describe('interior node reads', () => {
+  it('reads an interior node and its input names from its definition only', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(docHoldsInteriorNode(doc, definition.id, '2')).toBe(true)
+    expect(docHoldsInteriorNode(doc, definition.id, '10')).toBe(false)
+    expect(docHoldsInteriorNode(doc, 'another-definition', '2')).toBe(false)
+    expect(readInteriorInputNames(doc, definition.id, '2')).toEqual(['image'])
+    expect(readInteriorInputNames(doc, definition.id, '1')).toEqual([])
+    expect(readInteriorInputNames(doc, definition.id, '7')).toBeNull()
   })
 })

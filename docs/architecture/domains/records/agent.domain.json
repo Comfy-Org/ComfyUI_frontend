@@ -220,6 +220,9 @@
       "path": "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.ts"
     },
     {
+      "path": "src/workbench/extensions/agent/crdt/unechoedInteriorAdds.ts"
+    },
+    {
       "path": "src/workbench/extensions/agent/crdt/workflowSyncErrorDetail.ts"
     },
     {
@@ -401,6 +404,7 @@
         "src/workbench/extensions/agent/crdt/agentCrdtProjection.integration.test.ts",
         "src/workbench/extensions/agent/crdt/liveGraphApplier.test.ts",
         "src/workbench/extensions/agent/crdt/docOpMinter.test.ts",
+        "src/workbench/extensions/agent/crdt/unechoedInteriorAdds.test.ts",
         "src/workbench/extensions/agent/crdt/agentInsertWorkflow.subgraphs.test.ts"
       ]
     }

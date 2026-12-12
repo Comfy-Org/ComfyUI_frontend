@@ -9,7 +9,7 @@ import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
-import type { DocOpMinter } from './crdt/docOpMinter'
+import type { DocOpMinter, InteriorNodeAddress } from './crdt/docOpMinter'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import { reportLostEdit } from './crdt/reportLostEdit'
 import { retainedAgentFollowerSessionRef } from './crdt/useAgentCrdtFollower'
@@ -138,16 +138,12 @@ export function retainDocOpMinterForPage(
         interiorNodeId,
         interiorLinkIds
       ) ?? false,
-    docAddsInteriorThroughHost: (
-      hostId: NodeId,
-      definitionId: string,
-      interiorNodeId: NodeId | string
-    ) =>
-      session()?.docAddsInteriorThroughHost(
-        hostId,
-        definitionId,
-        interiorNodeId
-      ) ?? false,
+    docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
+      session()?.docAddsInteriorThroughHost(address) ?? false,
+    unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
+      session()?.unechoedInteriorAdd(address, take) ?? false,
+    docInteriorInputNames: (address: InteriorNodeAddress) =>
+      session()?.docInteriorInputNames(address) ?? null,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName)
   })
