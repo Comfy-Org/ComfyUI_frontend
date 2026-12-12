@@ -54,6 +54,19 @@ describe('pendingSignInAccept error context', () => {
     expect(takePendingSignInAccept()).toEqual({ draft: 'help', errorContext })
   })
 
+  it('round-trips a context that says no workflow was open', () => {
+    const errorContext = {
+      ...buildEntryPointContext('node_search', {
+        label: 'upscaler',
+        problems: [{ message: 'No node found' }]
+      }),
+      workflowPath: null
+    }
+    writePendingSignInAccept({ draft: '', errorContext })
+
+    expect(takePendingSignInAccept()).toEqual({ draft: '', errorContext })
+  })
+
   it('round-trips an entry point context without scope or severity', () => {
     const errorContext = buildEntryPointContext('node_search', {
       label: 'ipadapter',
