@@ -9,6 +9,11 @@ import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/stores/authStore'
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 
+import {
+  PARTNER_NODE_TOKEN_HEADER,
+  agentPartnerNodeToken
+} from './agentPartnerNodeToken'
+
 type AgentRequestInit = NonNullable<Parameters<typeof api.fetchApi>[1]>
 
 function credentialValue(header: AuthHeader): string {
@@ -87,6 +92,8 @@ export async function withAgentAuth(
   for (const [name, value] of Object.entries(header)) headers.set(name, value)
   const attached = authCredentialOf(header)
   lastAgentCredential = credentialValue(header)
+  const partnerNodeToken = await agentPartnerNodeToken(init.signal ?? undefined)
+  if (partnerNodeToken) headers.set(PARTNER_NODE_TOKEN_HEADER, partnerNodeToken)
   return {
     ...init,
     headers,
