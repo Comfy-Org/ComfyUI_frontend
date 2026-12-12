@@ -1,3 +1,4 @@
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { findLast } from '@/utils/arrayUtil'
 import type {
   AgentMessages,
@@ -40,7 +41,7 @@ type KnownChatAlignment =
   | { status: 'unowned-streaming' }
 
 function rowClientMessageId(row: AgentMessages[number]): string | undefined {
-  const value = row.content?.client_message_id
+  const value = pendingServerFact('BE-20403', row.content?.client_message_id)
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 

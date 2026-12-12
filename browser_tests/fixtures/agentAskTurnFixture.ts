@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { zAgentAnswerRequest } from '@comfyorg/ingest-types/zod'
 import type {
   AgentAskServerFrame,
   AgentError,
@@ -79,11 +80,13 @@ async function startAskTurn(
   )
   await page.route('**/api/agent/threads/*/asks/*/answer', (route) => {
     const request = route.request()
+    const body: unknown = request.postDataJSON()
     answerCalls.push({
       path: decodeURIComponent(new URL(request.url()).pathname),
-      body: request.postDataJSON()
+      body
     })
-    return route.fulfill(jsonRoute({ status: 'answered' }))
+    const { selected } = zAgentAnswerRequest.parse(body)
+    return route.fulfill(jsonRoute({ status: 'answered', selected }))
   })
   await page.route('**/api/agent/threads?*', (route) =>
     route.fulfill(jsonRoute(emptyAgentThreadList()))

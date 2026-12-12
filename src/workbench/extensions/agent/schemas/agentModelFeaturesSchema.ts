@@ -29,10 +29,8 @@ export type AgentModelFeatureGroup = NonNullable<
   AgentFeatures['groups']
 >[number]
 
-export const zAgentModelFeatures = zAgentFeatures
-  .extend({
-    max_age_s: z.number().optional()
-  })
-  .passthrough()
+export const zAgentModelFeatures = zAgentFeatures.extend({
+  max_age_s: z.number().optional()
+})
 
 export type AgentModelFeatures = z.infer<typeof zAgentModelFeatures>

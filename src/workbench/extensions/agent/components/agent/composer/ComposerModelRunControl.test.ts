@@ -43,10 +43,7 @@ function dialFeatures(
   overrides: Partial<AgentModelFeatures> = {}
 ): AgentModelFeatures {
   return {
-    schema: 1,
     max_age_s: 300,
-    stale_max_s: 86400,
-    target: 'cloud',
     enabled: true,
     default_selection: 'default',
     selections: [
