@@ -5,12 +5,11 @@ import {
   buildSnapshotHtml,
   captureOptions,
   isSharedGraph,
-  markOverlays,
+  hideOverlays,
   pinViewportUnits,
   removalCommand,
   removeSnapshots,
   shadowCss,
-  SHOT_STYLE,
   stripActiveContent,
   uploadSnapshots
 } from './capture-share-snapshot'
@@ -122,7 +121,7 @@ describe('pinViewportUnits', () => {
   })
 })
 
-describe('markOverlays', () => {
+describe('hideOverlays', () => {
   it('hides what is fixed over the page from the pictures taken of it', () => {
     document.body.innerHTML = [
       '<div id="node"><video id="video" data-share-snapshot-shot-source="0"></video></div>',
@@ -133,15 +132,11 @@ describe('markOverlays', () => {
       '<img id="dialog-picture" data-share-snapshot-shot-source="1"></div>',
       '<img id="pinned-picture" style="position:fixed;top:0" data-share-snapshot-shot-source="2">'
     ].join('')
-    const style = document.createElement('style')
-    style.textContent = SHOT_STYLE
-    document.head.append(style)
     onTestFinished(() => {
-      style.remove()
       document.body.innerHTML = ''
     })
 
-    markOverlays(document)
+    hideOverlays(document)
 
     const visibility = (id: string) => {
       const element = document.getElementById(id)

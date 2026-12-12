@@ -522,16 +522,13 @@ function pinInlineViewportUnits(
   )
 }
 
-export const SHOT_STYLE =
-  '[data-share-snapshot-overlay]{visibility:hidden!important}'
-
-export function markOverlays(root: ParentNode = document): void {
-  for (const element of Array.from(root.querySelectorAll('*'))) {
+export function hideOverlays(root: ParentNode = document): void {
+  for (const element of Array.from(root.querySelectorAll<HTMLElement>('*'))) {
     const { position } = getComputedStyle(element)
     if (position !== 'fixed' && position !== 'sticky') continue
     if (element.matches('[data-share-snapshot-shot-source]')) continue
     if (element.querySelector('[data-share-snapshot-shot-source]')) continue
-    element.setAttribute('data-share-snapshot-overlay', '')
+    element.style.visibility = 'hidden'
   }
 }
 
@@ -721,7 +718,6 @@ async function withShots(
     const shot = await page.screenshot({
       clip,
       scale,
-      style: SHOT_STYLE,
       type: 'jpeg',
       quality: 85
     })
@@ -765,7 +761,7 @@ async function captureSize(
     const documentHandle = await page.evaluateHandle(() => document)
     await page.evaluate(stripActiveContent, documentHandle)
     const captured = await page.evaluate(captureDocument)
-    await page.evaluate(markOverlays, documentHandle)
+    await page.evaluate(hideOverlays, documentHandle)
     return buildSnapshotHtml(await withShots(page, captured))
   } finally {
     await done()

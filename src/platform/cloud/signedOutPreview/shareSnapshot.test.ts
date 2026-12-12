@@ -371,6 +371,19 @@ describe('the saved copy loader in index.html', () => {
     await end()
 
     expect(removed).toHaveBeenCalledWith('resize', expect.any(Function))
+    expect(window.__SHARE_SNAPSHOT__?.release).toBeUndefined()
+  })
+
+  it('times out cleanly after the app already took the copy down', async () => {
+    serve(listed, () => Promise.resolve(reply(200, copyHtml)))
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+    removeShareSnapshot()
+
+    await vi.advanceTimersByTimeAsync(15_000)
+
+    expect(window.__SHARE_SNAPSHOT__?.status).toBe('done')
+    expect(document.getElementById('share-snapshot')).toBeNull()
   })
 
   it('refits the copy when the window changes size, until the copy is gone', async () => {

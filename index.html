@@ -259,6 +259,7 @@
             window.addEventListener('resize', refit)
             served.release = function () {
               window.removeEventListener('resize', refit)
+              served.release = undefined
             }
             root
               .querySelectorAll('[data-share-snapshot-scroll]')
@@ -272,7 +273,7 @@
             served.status = 'shown'
             setTimeout(function () {
               served.status = 'done'
-              served.release()
+              if (served.release) served.release()
               host.remove()
             }, 15000)
           })
