@@ -154,7 +154,7 @@ export function useBrushDrawing(initialSettings?: {
 
     if (gpu.hasRenderer.value) {
       /* c8 ignore next */
-      gpu.gpuRender(points)
+      gpu.gpuRender(points, true)
     } else {
       for (const point of points) drawShape(point, 1)
     }
