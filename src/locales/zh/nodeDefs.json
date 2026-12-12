@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "生成 ABC 乐谱和 YAML 计划。两者均可编辑，也可连接到“生成音乐”。",
+    "display_name": "ACE Music Flash 生成 ABC",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "检查近期 token 以检测重复的数量。零值会禁用惩罚。"
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "描述"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "duration": {
+        "name": "时长"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "每生成一个 token 时，语言模型共享层的通过次数。"
+      },
+      "lyrics": {
+        "name": "歌词"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "随机种子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "计划",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "添加图层",
     "inputs": {
@@ -6029,6 +6104,22 @@
       }
     }
   },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "空白 ACE Music Flash 潜空间音频",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "秒数"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "EmptyAceStep1_5LatentAudio": {
     "display_name": "Empty Ace Step 1.5 潜空间音频",
     "inputs": {
@@ -6902,6 +6993,148 @@
       "seed": {
         "name": "种子",
         "tooltip": "种子控制节点是否应重新运行；无论种子如何，结果都不具确定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "使用 FLUX 3.1 为图像添加动画：图像将成为带有同步音频的片段首帧。",
+    "display_name": "flux 3.1 图像转视频",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "输出宽高比。“自动”将根据提示词和所有输入自动选择。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "duration": {
+        "name": "时长",
+        "tooltip": "片段长度（秒）。"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "“质量”可获得最佳结果，尤其是在使用参考图时；“快速”返回更快，且每秒成本更低。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "场景应如何运动和发声；提示词会在生成前被解析和扩展。"
+      },
+      "resolution": {
+        "name": "分辨率",
+        "tooltip": "输出分辨率。尺寸为 32 的倍数，因此 16:9 的 720p 为 1280x704。"
+      },
+      "safety_tolerance": {
+        "name": "安全容忍度",
+        "tooltip": "内容审核容忍度，0 最严格。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "用于确定节点是否应重新运行的种子；FLUX 会自行选择种子，因此无论此值为何，实际结果都不具确定性。"
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "片段的首帧。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "通过 FLUX 3.1 根据 1 至 8 个参考生成带同步音频的视频：图像承载主体和场景，clip 提供其动作或被原地编辑，音频则成为配乐或语音。在提示词中将它们称为 {'@'}Image1、{'@'}Video1 和 {'@'}Audio1。",
+    "display_name": "Flux 3.1 参考生成视频",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "宽高比",
+        "tooltip": "输出宽高比。“auto”将根据提示词和任何输入自动选择。"
+      },
+      "audios": {
+        "name": "音频",
+        "tooltip": "参考音频，每个最长 60 秒，称为 @Audio1、@Audio2 等。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "duration": {
+        "name": "时长",
+        "tooltip": "clip 时长，单位为秒。"
+      },
+      "images": {
+        "name": "图像",
+        "tooltip": "参考图像，在提示词中称为 @Image1、@Image2 等。"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "“quality”可获得最佳结果，尤其是在使用参考时；“fast”返回更快，且每秒成本更低。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "clip 应呈现的画面和声音，以及每个参考的用途；将它们称为 @Image1、@Video1 和 @Audio1。要编辑 clip，请将其作为视频连接，并说明哪些内容要改变、哪些内容保持不变。"
+      },
+      "resolution": {
+        "name": "分辨率",
+        "tooltip": "输出分辨率。尺寸为 32 的倍数，因此 16:9 的 720p 为 1280x704。"
+      },
+      "safety_tolerance": {
+        "name": "安全容忍度",
+        "tooltip": "内容审核容忍度，0 最严格。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "用于确定节点是否应重新运行的种子；FLUX 会自行选择种子，因此无论此值为何，实际结果都不具确定性。"
+      },
+      "videos": {
+        "name": "视频",
+        "tooltip": "参考 clip，称为 @Video1、@Video2 等。每个仅使用前 20 秒。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "通过 FLUX 3.1 根据文本提示词生成带同步音频的视频。",
+    "display_name": "Flux 3.1 文本生成视频",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "宽高比",
+        "tooltip": "输出宽高比。“auto”将根据提示词和任何输入自动选择。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "duration": {
+        "name": "时长",
+        "tooltip": "clip 时长，单位为秒。"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "“quality”可获得最佳结果，尤其是在使用参考时；“fast”返回更快，且每秒成本更低。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "用自然语言描述你想要的内容；提示词会在生成前被解析和扩展。请分别描述环境声、音乐和语音，以获得分层音频。"
+      },
+      "resolution": {
+        "name": "分辨率",
+        "tooltip": "输出分辨率。尺寸为 32 的倍数，因此 16:9 的 720p 为 1280x704。"
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "内容审核容忍度，0 最严格。"
+      },
+      "seed": {
+        "name": "随机种子",
+        "tooltip": "用于决定节点是否应重新运行的随机种子；FLUX 会自行选择随机种子，因此无论此值为何，实际结果都是非确定性的。"
       }
     },
     "outputs": {
@@ -16384,6 +16617,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "根据一句提示词重塑无纹理 Meshy 模型。结果为新的无纹理高多边形 GLB。",
+    "display_name": "Meshy：编辑模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "无纹理 Meshy 模型的任务 ID：关闭纹理的文本生成模型、图像生成模型或多图生成模型，或先前的编辑结果。不接受带纹理、智能拓扑和低多边形模型。请连接此项或 model_3d 其中之一。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "要编辑的无纹理、封闭 GLB 文件，用以代替任务 ID；Meshy 不接受带纹理或存在孔洞的文件。请连接此项或 meshy_task_id 其中之一。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "用一句话描述形状变化：添加、移除、放大或重塑某个部分。整个模型可能会改变。如需更改颜色或材质，请使用纹理模型。"
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "最多 5 张展示所需变化效果的图像。"
+      },
+      "seed": {
+        "name": "随机种子",
+        "tooltip": "不会发送给 Meshy。更改它可使用相同输入再次运行编辑。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "无纹理高多边形 GLB。纹理模型可直接使用它；它超过了骨骼绑定上限，因此骨骼绑定模型会拒绝它。"
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy：图像转模型",
     "inputs": {
@@ -16719,6 +16991,10 @@
     "description": "以标准格式提供带骨骼的角色模型。自动骨骼绑定目前不适用于无贴图网格、非类人资产或肢体结构不清晰的类人资产。",
     "display_name": "Meshy：骨骼绑定模型",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "人形使用 biped，四足动物使用 quadruped。骨骼绑定检查会告知适用哪一种。"
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "角色模型的大致高度（米），有助于缩放和骨骼绑定的准确性。"
@@ -16747,6 +17023,34 @@
       "3": {
         "name": "FBX",
         "tooltip": null
+      }
+    }
+  },
+  "MeshyRiggingCheckNode": {
+    "description": "在运行骨骼绑定模型前，询问 Meshy 已完成的模型能否进行骨骼绑定和制作动画，以及适合哪种动画类型。",
+    "display_name": "Meshy：骨骼绑定检查",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "已完成的 Meshy 模型的任务 ID：文本、图像或多图生成模型、纹理模型或编辑模型的输出。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "可进行骨骼绑定",
+        "tooltip": null
+      },
+      "1": {
+        "name": "可制作动画",
+        "tooltip": "模型完成骨骼绑定后，动画模型能否为其制作动画。"
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped、quadruped 或 other。显示为 quadruped 时，请将骨骼绑定模型的 animation_type 设为 quadruped。"
+      },
+      "3": {
+        "name": "原因",
+        "tooltip": "模型无法进行骨骼绑定或制作动画的原因，每行一个原因。可以时为空。"
       }
     }
   },
@@ -26152,6 +26456,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "ACE Music Flash 采样器",
+    "inputs": {
+      "conditioning": {
+        "name": "条件"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "sampler": {
+        "name": "采样器"
+      },
+      "seed": {
+        "name": "随机种子"
+      },
+      "steps": {
+        "name": "步数"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "采样器 AR 视频",
     "inputs": {
@@ -29039,6 +29371,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "使用 ACE Music v1 Flash（https://acemusic.ai）生成音乐 token 和条件。将 seconds 连接至 Empty ACE Music Flash Latent Audio。",
+    "display_name": "ACE Music Flash 生成音乐",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "连接 Generate ABC、粘贴乐谱，或留空以生成无乐谱的音乐。"
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "检查近期 token 是否重复的数量。零表示禁用惩罚。"
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "提示词"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "duration": {
+        "name": "时长",
+        "tooltip": "最大时长，单位为秒。歌曲可能会提前结束。"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "每个生成 token 经过语言模型共享层的次数。"
+      },
+      "lyrics": {
+        "name": "歌词"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "检查近期 token 是否重复的数量。零表示禁用惩罚。"
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "随机种子"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "如果 ABC 输入为空，则在此处生成乐谱。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "秒",
         "tooltip": null
       }
     }

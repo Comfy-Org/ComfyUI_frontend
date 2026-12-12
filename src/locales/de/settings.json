@@ -106,6 +106,15 @@
   "Comfy_EnableWorkflowViewRestore": {
     "name": "Canvas-Position und Zoomstufe in Workflows speichern und wiederherstellen"
   },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "Fehlende Modelle automatisch ersetzen",
+    "options": {
+      "Alternative quantization": "Alternative Quantisierung",
+      "Exact name": "Exakter Name",
+      "Never": "Nie"
+    },
+    "tooltip": "Wenn ein Workflow auf ein Modell verweist, das nicht gefunden wird, und genau ein verfügbares Modell übereinstimmt, wird dieses verwendet und die Änderung in einer Benachrichtigung aufgeführt. „Exakter Name“ entspricht demselben Dateinamen, der in einen Unterordner verschoben wurde oder aus einem Unterordner stammt. „Alternative Quantisierung“ entspricht außerdem demselben Modell mit einer anderen Quantisierung."
+  },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "Fehlende Modelle im Probleme-Tab anzeigen",
     "tooltip": "Wenn deaktiviert, werden nicht gefundene Modelldateien nicht im Probleme-Tab aufgeführt und ihre Nodes nicht hervorgehoben."
@@ -559,6 +568,10 @@
   },
   "LiteGraph_Node_TooltipDelay": {
     "name": "Tooltip-Verzögerung"
+  },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Link-Umleitungen anstelle von Reroute-Nodes verwenden",
+    "tooltip": "Wandelt unterstützte Reroute-Nodes beim Laden eines Workflows in Link-Umleitungen um, blendet den Reroute-Node aus der Node-Suche aus und sorgt dafür, dass Reroute-Shortcuts Link-Umleitungen erstellen."
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Spline-Versatz für Reroute",

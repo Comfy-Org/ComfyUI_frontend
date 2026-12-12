@@ -652,6 +652,7 @@
     "turnWaitStarting": "Başlaması bekleniyor…",
     "typeToSearch": "aramak için yazın",
     "unavailableWorkflowReference": "{name} (kullanılamıyor)",
+    "unknownNodeInstance": "Bu düğüm örneği tanımlanamıyor. Alt grafiğine yeniden girip tekrar seçin.",
     "unsavedWorkflow": "Kaydedilmemiş",
     "untitledChat": "Başlıksız",
     "untitledSkill": "Adsız beceri",
@@ -926,6 +927,38 @@
     "uploadSuccess": "Model başarıyla içe aktarıldı!",
     "uploadingModel": "Model içe aktarılıyor...",
     "useDisabledNoProvider": "Bu model türü henüz desteklenmiyor"
+  },
+  "assetDetails": {
+    "asNewNode": "Yeni bir {nodeType} düğümü olarak",
+    "assetDetails": "Varlık ayrıntıları",
+    "controls": "Kontroller",
+    "copyFileName": "Dosya adını kopyala",
+    "createdOn": "Oluşturulma: {date}",
+    "details": "Ayrıntılar",
+    "duration": "Süre",
+    "fileFacts": "Dosya bilgileri",
+    "filmstrip": "Bu listedeki varlıklar",
+    "fit": "Sığdır",
+    "fps": "{fps} fps",
+    "frameRate": "Kare hızı",
+    "frames": "Kareler",
+    "insertIntoWorkflow": "İş akışına ekle",
+    "intoSelectedNode": "Seçili düğüme",
+    "kind": {
+      "audio": "Ses",
+      "file": "Dosya",
+      "image": "Görüntü",
+      "model": "3B model",
+      "text": "Metin",
+      "video": "Video"
+    },
+    "loadMoreLookFurther": "Daha fazla varlık ara",
+    "loadMoreRetry": "Daha fazla varlık yüklenemedi. Tekrar deneyin",
+    "loadingMore": "Daha fazla varlık yükleniyor",
+    "openAsWorkflow": "İş akışı olarak aç",
+    "savedIn": "Kaydedildiği yer",
+    "zoom": "Yakınlaştırma",
+    "zoomLevel": "Yakınlaştırma: {level}"
   },
   "auth": {
     "accountChanged": {
@@ -1616,6 +1649,7 @@
     "Add Group For Selected Nodes": "Seçili Düğümler İçin Grup Ekle",
     "Add Node": "Düğüm Ekle",
     "Add Subgraph to Library": "Alt Grafiği Kütüphaneye Ekle",
+    "Advanced Node Search": "Gelişmiş Düğüm Arama",
     "Align Selected To": "Seçiliyi Hizala",
     "Bottom": "Alt",
     "Bypass": "Atla",
@@ -1661,6 +1695,7 @@
     "Remove Bypass": "Atlamayı Kaldır",
     "Rename": "Yeniden Adlandır",
     "RenameWidget": "Widget'ı Yeniden Adlandır",
+    "Repair": "Onar",
     "Resize": "Yeniden Boyutlandır",
     "Right": "Sağ",
     "Run Branch": "Dalı Çalıştır",
@@ -1977,7 +2012,7 @@
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
     "compatibleEnvironments": "Uyumlu derlemeler",
-    "createCustomDeployment": "Özel Derleme Oluştur",
+    "createCustomDeployment": "Özel Derleme oluştur",
     "currentTooltip": "{deployment} üzerinde çalışıyor",
     "customDeployment": {
       "body": "Özel Derleme, Comfy Cloud'un sahip olmadığı özel düğümleri ve modelleri ekler. Bunu Platform'da ayarlarsınız ve çalışma alanınız için Run on altında görünür.",
@@ -1990,6 +2025,7 @@
     "defaultDeleted": "Silindi",
     "defaultGone": "Çalışma alanı varsayılanı silindi, bu nedenle üyeler Comfy Cloud ile başlar.",
     "defaultGoneOwner": "Çalışma alanı varsayılanı silindi, bu nedenle üyeler Comfy Cloud ile başlar. Çalışma alanı varsayılanı altında yeni bir tane seçin.",
+    "defaultProjectPickGone": "Önceki ortam kullanılamadığından varsayılan olarak Comfy Cloud kullanılacak.",
     "deployCustomNodes": {
       "body": "Özel düğümlerinizi ve modellerinizi Comfy Cloud'da çalıştıran ve çalışma alanınız için Run on altında görünen bir Özel Derleme oluşturun.",
       "pointNodes": "İş akışlarınızın ihtiyaç duyduğu özel veya gizli düğüm paketlerini dağıtın",
@@ -2029,7 +2065,19 @@
     "pickFailed": "{deployment} başarısız olduğu için işler çalışmayacak. Yeniden başlatın veya hazır bir dağıtım seçin.",
     "pickGone": "Seçtiğiniz dağıtım artık mevcut değil.",
     "pickGoneDetail": "Bu tarayıcı artık Comfy Cloud üzerinde çalışıyor. Bir dağıtım kullanmak için yeniden seçin.",
+    "pickNeeded": "Bu projede iş akışlarınızı nerede çalıştıracağınızı seçin.",
     "pickStopped": "{deployment} durdurulduğu için işler çalışmayacak. Başlatın veya hazır bir dağıtım seçin.",
+    "projectNoDeployments": "Bu proje için kullanılabilir dağıtım yok. Bir çalışma alanı yöneticisinden eklemesini isteyin.",
+    "projectNoTargets": "{project} için henüz çalıştırılacak yer yok. Bir çalışma alanı yöneticisinden eklemesini isteyin.",
+    "projectSwitchDialog": {
+      "body": "{project}, iş akışlarını son projenizden farklı yerlerde çalıştırır. Devam etmek için birini seçin.",
+      "done": "Tamam",
+      "gotIt": "Anladım",
+      "notNow": "Şimdi değil",
+      "placeholder": "Nerede çalıştırılacağını seçin",
+      "title": "Nerede çalıştırılacağını seçin",
+      "unavailableTitle": "Henüz burada çalıştırılamaz"
+    },
     "reason": {
       "failed": "{deployment} başarısız oldu. Üzerinde işleri çalıştırmak için yeniden başlatın.",
       "notReady": "{deployment} hazır değil. Hazır olduğunda seçin.",
@@ -2047,6 +2095,8 @@
     "retryLabel": "{deployment} başlatma işlemini yeniden dene",
     "runBlocked": {
       "failed": "Bu dağıtım başarısız oldu. Geçiş yapmak için tıklayın.",
+      "noPick": "Bu projede iş akışlarınızı nerede çalıştıracağınızı seçin.",
+      "noTargets": "Bu proje için kullanılabilir dağıtım yok. Bir çalışma alanı yöneticisinden eklemesini isteyin.",
       "notReady": "Bu dağıtım hazır değil. Geçiş yapmak için tıklayın.",
       "starting": "Bu dağıtım başlatılıyor. Geçiş yapmak için tıklayın.",
       "stopped": "Bu dağıtım durduruldu. Geçiş yapmak için tıklayın."
@@ -2329,6 +2379,13 @@
         "toastMessage": "Bu istek içerik denetleme sistemi tarafından engellendi. İstemi veya girdileri değiştirip tekrar deneyin.",
         "toastTitle": "İçerik engellendi"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Diskiniz dolu. Bir miktar alan boşaltın, ardından yeniden çalıştırın.",
+        "title": "Disk dolu",
+        "toastMessage": "Diskiniz dolu. Bir miktar alan boşaltın, ardından yeniden çalıştırın.",
+        "toastTitle": "Disk dolu"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "Düğüm çalıştırma sırasında bir hata verdi.",
@@ -2336,12 +2393,26 @@
         "toastMessage": "Bu düğüm çalıştırma sırasında bir hata verdi. Girdilerini kontrol edin veya farklı bir yapılandırmayı deneyin.",
         "toastTitle": "{nodeName} başarısız oldu"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "Bu çalıştırmanın ihtiyaç duyduğu bir dosya bulunamadı. Dosya yolunu kontrol edin veya dosyayı yeniden seçin.",
+        "title": "Dosya bulunamadı",
+        "toastMessage": "Bu çalıştırmanın ihtiyaç duyduğu bir dosya bulunamadı. Dosya yolunu kontrol edin veya dosyayı yeniden seçin.",
+        "toastTitle": "Dosya bulunamadı"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "Bu iş akışı ilerleme kaydetmeyi durdurdu. Tekrar çalıştırmayı deneyin.",
         "title": "Oluşturma durdu",
         "toastMessage": "Bu iş akışı ilerleme kaydetmeyi durdurdu. Tekrar çalıştırmayı deneyin.",
         "toastTitle": "Oluşturma durdu"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Ekran kartı veya sürücüsü bir hata bildirdi. GPU sürücünüzü güncelleyin, ComfyUI'yi yeniden başlatın ve tekrar çalıştırın.",
+        "title": "GPU hatası",
+        "toastMessage": "Ekran kartı veya sürücüsü bir hata bildirdi. GPU sürücünüzü güncelleyin, ComfyUI'yi yeniden başlatın ve tekrar çalıştırın.",
+        "toastTitle": "GPU hatası"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2371,12 +2442,33 @@
         "toastMessage": "Bu iş akışını çalıştırmadan önce bir istem girin.",
         "toastTitle": "İstem boş"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "VAE girdisi eksik. Bu checkpoint'te VAE yok: bir VAE yükleyiciyle yükleyin ve bağlayın.",
+        "title": "Geçersiz VAE girdisi",
+        "toastMessage": "{nodeName} için VAE girdisi eksik.",
+        "toastTitle": "Geçersiz VAE girdisi"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "İş akışı isteği geçersiz. İş akışını kontrol edip tekrar deneyin.",
         "title": "Geçersiz iş akışı isteği",
         "toastMessage": "İş akışı isteği geçersiz. İş akışını kontrol edip tekrar deneyin.",
         "toastTitle": "Geçersiz iş akışı isteği"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} ihtiyaç duyduğu modeli bulamadı. Modeli doğru models klasörüne indirin, ardından yeniden çalıştırın.",
+        "title": "Model bulunamadı",
+        "toastMessage": "{nodeName} ihtiyaç duyduğu modeli bulamadı. Modeli doğru models klasörüne indirin, ardından yeniden çalıştırın.",
+        "toastTitle": "Model bulunamadı"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}, yüklü olmayan bir Python paketine ihtiyaç duyuyor. Özel düğüm paketinin gereksinimlerini yükleyin, ardından ComfyUI'yi yeniden başlatın.",
+        "title": "Python paketi eksik",
+        "toastMessage": "{nodeName}, yüklü olmayan bir Python paketine ihtiyaç duyuyor.",
+        "toastTitle": "Python paketi eksik"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2385,12 +2477,47 @@
         "toastMessage": "Bir veya daha fazla gerekli modele erişilemiyor.",
         "toastTitle": "Model erişimi gerekli"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI'nin model derleyicisi bu çalıştırmada başarısız oldu. ComfyUI'yi --disable-comfy-compiler seçeneğiyle başlatın ve tekrar çalıştırın.",
+        "title": "Model derleyicisi başarısız oldu",
+        "toastMessage": "ComfyUI'nin model derleyicisi bu çalıştırmada başarısız oldu. ComfyUI'yi --disable-comfy-compiler seçeneğiyle başlatın ve tekrar çalıştırın.",
+        "toastTitle": "Model derleyicisi başarısız oldu"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "Bir model indirilemedi. Tekrar deneyin.",
         "title": "Model indirme başarısız",
         "toastMessage": "Bir model indirilemedi. Tekrar deneyin.",
         "toastTitle": "Model indirme başarısız"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "Bir model dosyası hasarlı veya yalnızca kısmen indirildi. Dosyayı silin ve yeniden indirin.",
+        "title": "Model dosyası hasarlı",
+        "toastMessage": "Bir model dosyası bozuk veya yalnızca kısmen indirildi. Dosyayı silin ve yeniden indirin.",
+        "toastTitle": "Model dosyası bozuk"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "Bu model dosyası yüklendi ancak bu düğüm için yanlış türde veya ComfyUI'nin bu sürümü tarafından desteklenmiyor. Model türünü kontrol edin ya da ComfyUI'yi ve düğüm paketini güncelleyin.",
+        "title": "Model desteklenmiyor",
+        "toastMessage": "Bu model dosyası yüklendi ancak bu düğüm için yanlış türde veya ComfyUI'nin bu sürümü tarafından desteklenmiyor. Model türünü kontrol edin ya da ComfyUI'yi ve düğüm paketini güncelleyin.",
+        "toastTitle": "Model desteklenmiyor"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI ağ üzerinden bir sunucuya ulaşamadı. Bağlantınızı kontrol edin ve yeniden çalıştırın.",
+        "title": "Ağ hatası",
+        "toastMessage": "ComfyUI ağ üzerinden bir sunucuya ulaşamadı. Bağlantınızı kontrol edin ve yeniden çalıştırın.",
+        "toastTitle": "Ağ hatası"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}, kendi kodunda bir hatayla karşılaştı. Düğümün özel düğüm paketini güncelleyin veya hatayı yazarına bildirin.",
+        "title": "Düğüm hatası",
+        "toastMessage": "{nodeName}, kendi kodunda bir hatayla karşılaştı. Özel düğüm paketini güncelleyin veya hatayı yazarına bildirin.",
+        "toastTitle": "Düğüm hatası"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2434,6 +2561,13 @@
         "toastMessage": "İstek, çalıştırma tamamlanmadan önce başarısız oldu. Tekrar deneyin.",
         "toastTitle": "İstek başarısız"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "Çalıştırma tamamlanmadan önce iptal edildi.",
+        "title": "Çalıştırma iptal edildi",
+        "toastMessage": "Çalıştırma tamamlanmadan önce iptal edildi.",
+        "toastTitle": "Çalıştırma iptal edildi"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "Çalıştırma beklenmedik şekilde sona erdi. Tekrar deneyin.",
@@ -2447,6 +2581,13 @@
         "title": "Çalıştırma başlatılamadı",
         "toastMessage": "Çalıştırma başlatılamadı. Tekrar deneyin.",
         "toastTitle": "Çalıştırma başlatılamadı"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}, örneğin bir batch tamamlandığı için çalıştırmayı kasıtlı olarak durdurdu.",
+        "title": "Çalıştırma bir düğüm tarafından durduruldu",
+        "toastMessage": "{nodeName}, örneğin bir toplu işlem tamamlandığı için, çalıştırmayı bilerek durdurdu.",
+        "toastTitle": "Bir düğüm çalıştırmayı durdurdu"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2490,6 +2631,13 @@
         "title": "Abonelik yükseltmesi gerekli",
         "toastMessage": "Bu özel modelleri kullanmak için aboneliğinizi yükseltin: {modelNames}.",
         "toastTitle": "Abonelik yükseltmesi gerekli"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "Bu iş akışının iki parçası birbiriyle uyumlu değil; genellikle farklı bir model ailesinden bir model, LoRA veya metin kodlayıcı söz konusudur. Hepsinin kontrol noktasıyla eşleştiğini kontrol edin.",
+        "title": "Modeller eşleşmiyor",
+        "toastMessage": "Bu iş akışının iki parçası birbiriyle uyumlu değil; genellikle farklı bir model ailesinden bir model, LoRA veya metin kodlayıcı söz konusudur. Hepsinin kontrol noktasıyla eşleştiğini kontrol edin.",
+        "toastTitle": "Modeller eşleşmiyor"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
@@ -3091,6 +3239,14 @@
     "resizeFromTopRight": "Sağ üst köşeden yeniden boyutlandır",
     "resizeNumberedPreviewHeight": "{index} numaralı önizlemenin yüksekliğini yeniden boyutlandır",
     "resizePreviewHeight": "Önizleme yüksekliğini yeniden boyutlandır",
+    "resizeSelectionFromBottom": "Seçimi alttan yeniden boyutlandır",
+    "resizeSelectionFromBottomLeft": "Seçimi sol alt köşeden yeniden boyutlandır",
+    "resizeSelectionFromBottomRight": "Seçimi sağ alt köşeden yeniden boyutlandır",
+    "resizeSelectionFromLeft": "Seçimi soldan yeniden boyutlandır",
+    "resizeSelectionFromRight": "Seçimi sağdan yeniden boyutlandır",
+    "resizeSelectionFromTop": "Seçimi üstten yeniden boyutlandır",
+    "resizeSelectionFromTopLeft": "Seçimi sol üst köşeden yeniden boyutlandır",
+    "resizeSelectionFromTopRight": "Seçimi sağ üst köşeden yeniden boyutlandır",
     "resizeWidgetHeight": "{name} yüksekliğini yeniden boyutlandır",
     "restart": "Yeniden Başlat",
     "restore": "Geri yükle",
@@ -3971,7 +4127,9 @@
       "flagged": "İşaretlendi",
       "importFailed": "Yükleme Hatası",
       "pending": "Beklemede",
-      "unknown": "Bilinmiyor"
+      "unknown": "Bilinmiyor",
+      "verified": "Doğrulandı",
+      "verifiedTooltip": "Doğrulandı: kayıt defterinde etkin ve bu ortamda çakışma yok"
     },
     "survey": {
       "error": "Anket yüklenemedi. Lütfen daha sonra tekrar deneyin.",
@@ -4096,6 +4254,7 @@
     "deletionUnsupported": "Varlıklar etkin, ancak sunucu silmeyi desteklemiyor",
     "failedToCreateNode": "Düğüm oluşturulamadı",
     "failedToExportWorkflow": "İş akışı dışa aktarılamadı",
+    "fileSetOnSelectedNode": "Dosya, seçili {nodeType} düğümünde ayarlandı",
     "jobIdToast": {
       "copied": "Kopyalandı",
       "error": "Hata",
@@ -4104,6 +4263,7 @@
     },
     "jobsDeleted": "{n} / {total} iş silindi",
     "noJobIdFound": "Bu varlık için iş ID'si bulunamadı",
+    "noLoaderNodeSelected": "Önce tuval üzerinde bir {nodeType} düğümü seçin",
     "noWorkflowDataFound": "Bu varlıkta iş akışı verisi bulunamadı",
     "nodeAddedToWorkflow": "{nodeType} düğümü iş akışına eklendi",
     "nodeTypeNotFound": "{nodeType} düğüm türü bulunamadı",
@@ -4211,6 +4371,7 @@
     "File": "Dosya",
     "Fit Group To Contents": "Grubu İçeriğe Sığdır",
     "Focus Mode": "Odak Modu",
+    "Focus start screen search": "Başlangıç ekranı aramasına odaklan",
     "Group Selected Nodes": "Seçili Düğümleri Gruplandır",
     "Help": "Yardım",
     "Help Center": "Yardım Merkezi",
@@ -4345,6 +4506,42 @@
       "findAndDownload": "Agent'tan bulmasını ve indirmesini iste",
       "findSimilar": "Agent'tan benzer bir model bulmasını iste"
     }
+  },
+  "newTabStart": {
+    "addNodeHint": "Düğüm eklemek için herhangi bir yere çift tıklayın",
+    "askAgent": "Ajana sor",
+    "askAgentHint": "Oluşturmak istediğiniz şeyi açıklayın",
+    "askTheAgentAbout": "Ajana “{query}” diye sorun",
+    "audioGeneration": "Ses oluşturma",
+    "clearSearch": "Aramayı temizle",
+    "downloadSize": "{size} indirme",
+    "editedAgo": "{time} düzenlendi",
+    "emptyWorkflow": "Boş iş akışı",
+    "finding": "Bulunuyor…",
+    "imageGeneration": "Görüntü oluşturma",
+    "justNow": "az önce",
+    "noMatches": "Eşleşme yok",
+    "noMatchesAskAgent": "Eşleşme yok. Bunun yerine ajana sorabilirsiniz.",
+    "openFile": "Dosya aç",
+    "openFileHint": "Bir .json, görüntü veya videodan iş akışı yükleyin",
+    "openInTab": "Aç",
+    "partner": "Ortak",
+    "popularTemplates": "Popüler şablonlar",
+    "recent": "Son kullanılanlar",
+    "resultCount": "{count} sonuç | {count} sonuç",
+    "resultCountOrAskAgent": "{count} sonuç veya ajana sorun | {count} sonuç veya ajana sorun",
+    "results": "İş akışları ve şablonlar",
+    "screenLabel": "Başlangıç ekranı",
+    "searchLabel": "İş akışlarında ve şablonlarda ara",
+    "searchPlaceholder": "İş akışlarında ve şablonlarda ara",
+    "seeAll": "Tümünü gör",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "startFromScratch": "Sıfırdan başla",
+    "templates": "Şablonlar",
+    "templatesHint": "Hazır iş akışlarına göz atın",
+    "threeDGeneration": "3D oluşturma",
+    "videoGeneration": "Video oluşturma"
   },
   "nightly": {
     "badge": {
@@ -4552,6 +4749,8 @@
     "hideDevOnlyDescription": "Geliştirici modu etkin değilse yalnızca geliştiriciye özel düğümleri gizler",
     "hideExperimental": "Deneysel Düğümleri Gizle",
     "hideExperimentalDescription": "Açıkça etkinleştirilmedikçe deneysel olarak işaretlenen düğümleri gizler",
+    "hideRerouteNode": "Yeniden Yönlendirme Düğümünü Gizle",
+    "hideRerouteNodeDescription": "Bağlantı yeniden yönlendirmeleri tercih edildiğinde Yeniden Yönlendirme düğümünü gizler",
     "hideSubgraph": "Alt Grafik Düğümlerini Gizle",
     "hideSubgraphDescription": "Alt grafik düğümlerini geçici olarak düğüm kütüphanesinden ve aramadan gizler"
   },
@@ -4585,7 +4784,9 @@
     "replaceFailed": "Düğümler değiştirilemedi",
     "replaceNode": "Düğümü Değiştir",
     "replaceSelected": "Seçilenleri Değiştir ({count})",
+    "replaceSelectedWithCoreEquivalents": "Uygun Seçimi Çekirdek Düğümlerle Değiştir",
     "replaceWarning": "Bu işlem iş akışını kalıcı olarak değiştirecek. Emin değilseniz önce bir kopyasını kaydedin.",
+    "replaceWithCoreEquivalent": "Çekirdek Eşdeğeriyle Değiştir",
     "replaceable": "Değiştirilebilir",
     "replaced": "Değiştirildi",
     "replacedAllNodes": "{count} düğüm türü değiştirildi",
@@ -4626,6 +4827,8 @@
   },
   "oauth": {
     "consent": {
+      "accountSignInNotice": "Yalnızca bu oturum açmayı {client} üzerinden başlattıysanız devam edin.",
+      "accountSignInTitle": "{client} ile devam et",
       "allow": "Devam Et",
       "appTypeNative": "Yerel uygulama",
       "appTypeWeb": "Web uygulaması",
@@ -5081,7 +5284,7 @@
       "namePlaceholder": "Adsız",
       "runOn": "Şurada çalıştır",
       "runOnOwn": "Yalnızca kendi makinelerinde",
-      "runOnShared": "Comfy cloud",
+      "runOnShared": "Comfy Cloud",
       "untitledDefault": "Adsız {number}",
       "workspace": "Çalışma alanı"
     },
@@ -5102,10 +5305,9 @@
     "members": {
       "clearSearch": "Aramayı temizle",
       "invite": "Davet et",
-      "inviteRole": "Davet edilen üyeler için rol",
       "noMatches": "Eşleşen üye yok",
       "owner": "Sahip",
-      "ownersSeeOutputs": "Çalışma alanı sahipleri üyelerin çıktılarını görebilir",
+      "ownersSeeOutputs": "Çalışma alanı sahipleri üyelerin çıktılarını görebilir.",
       "remove": "{name} adlı kişiyi kaldır",
       "roleFor": "{name} için rol",
       "roles": {
@@ -5225,6 +5427,25 @@
     "skip": "Atla",
     "update": "Güncelle",
     "whatsNew": "Yenilikler Neler?"
+  },
+  "rerouteConversion": {
+    "convertAll": "Tüm Yeniden Yönlendirme Düğümlerini Bağlantı Yeniden Yönlendirmelerine Dönüştür",
+    "convertSelected": "Bağlantı Yeniden Yönlendirmesine dönüştür | {count} Yeniden Yönlendirme Düğümünü Bağlantı Yeniden Yönlendirmelerine dönüştür",
+    "converted": "{count} Yeniden Yönlendirme düğümü bağlantı yeniden yönlendirmesine dönüştürüldü | {count} Yeniden Yönlendirme düğümü bağlantı yeniden yönlendirmelerine dönüştürüldü",
+    "leftUnchanged": "{count} Yeniden Yönlendirme düğümü değiştirilmeden bırakıldı: {reasons} | {count} Yeniden Yönlendirme düğümü değiştirilmeden bırakıldı: {reasons}",
+    "reasons": {
+      "bypassed": "atlandı veya sessize alındı",
+      "cycle": "bir döngünün parçası",
+      "failed": "dönüştürülemedi",
+      "floatingLink": "bağlantısı olmayan bir bağlantı yeniden yönlendirmesi var",
+      "locked": "kaldırılamaz",
+      "noInput": "giriş bağlantısı yok",
+      "noOutput": "çıkış bağlantısı yok",
+      "subgraphInput": "bir alt grafik girişi tarafından besleniyor",
+      "typeMismatch": "akış aşağı giriş türü eşleşmiyor",
+      "virtualSource": "yalnızca ön uçta bulunan bir düğüm tarafından besleniyor"
+    },
+    "title": "Yeniden yönlendirme düğümleri"
   },
   "rightSidePanel": {
     "addFavorite": "Favorilere Ekle",
@@ -5968,6 +6189,15 @@
       "title": "Çalışma alanı kitaplığı"
     }
   },
+  "signedOutPreview": {
+    "bannerAction": "Çalıştırmak için oturum açın",
+    "bannerText": "Comfy Cloud'u hesap olmadan keşfediyorsunuz",
+    "body": "Bu iş akışını çalıştırmak, kendi dosyalarınızı yüklemek, sonuçları indirmek ve paylaşmak için ücretsiz bir hesap oluşturun. Kaydolduktan sonra aynı iş akışına geri dönersiniz.",
+    "dialogTitle": "Devam etmek için kaydolun",
+    "heading": "Bu iş akışını Comfy Cloud'da çalıştırın",
+    "keepExploring": "Keşfetmeye devam et",
+    "signUp": "Kaydol"
+  },
   "skillPacks": {
     "errors": {
       "bodyRequired": "Talimatlar gerekli",
@@ -6479,11 +6709,17 @@
     "scheduledChangeNotice": "Planınız {date} tarihinde {plan} olarak değişecek.",
     "signupPaymentRecovery": {
       "body": "Planınızı başlatmak için ödemeyi tamamlayın.",
+      "cancelPayment": "Ödemeyi iptal et",
+      "cancelingPayment": "Ödeme iptal ediliyor…",
+      "completeVerification": "Doğrulamayı tamamla",
       "contactSupport": "Destek ekibiyle iletişime geçin",
       "finishPayment": "Ödemeyi tamamla",
+      "paymentDeclined": "Planınızı başlatmak için farklı bir yöntem seçin.",
       "title": "{plan} ödemeniz gerçekleşmedi.",
       "titleNoPlan": "Plan ödemeniz gerçekleşmedi.",
-      "unavailable": "Ödeme sayfasını açamadık. Tekrar deneyin veya destek ekibiyle iletişime geçin."
+      "tryAnotherPaymentMethod": "Başka bir ödeme yöntemi deneyin",
+      "unavailable": "Ödeme sayfasını açamadık. Tekrar deneyin veya destek ekibiyle iletişime geçin.",
+      "waitingForCancellation": "Yeniden denemeden önce bu ödemenin iptal işleminin tamamlanmasını bekleyin."
     },
     "subscribe": "Abone ol",
     "subscribeFailed": "Abonelik başarısız oldu",
@@ -6698,7 +6934,8 @@
       "retryDownloadNamed": "{model} için indirmeyi yeniden dene",
       "unavailable": "Kullanılamıyor",
       "unknown": "Bilinmiyor",
-      "usedBy": "{nodes} tarafından kullanılıyor"
+      "usedBy": "{nodes} tarafından kullanılıyor",
+      "willUse": "{model} kullanılacak"
     },
     "error": {
       "loading": "Şablon açılamadı. Lütfen tekrar deneyin.",
@@ -6712,6 +6949,7 @@
     "loadingMore": "Daha fazla şablon yükleniyor...",
     "modelFilter": "Model Filtresi",
     "modelsSelected": "{count} Model",
+    "moreTags": "+{count} tane daha: {tags}",
     "noResults": "Şablon bulunamadı",
     "noResultsAskAgent": "Başka sözcükler deneyin veya {askAgent}",
     "noResultsHint": "Aramanızı veya filtrelerinizi ayarlamayı deneyin",
@@ -6813,6 +7051,7 @@
     "migrateToLitegraphReroute": "Yeniden yönlendirme düğümleri gelecekteki sürümlerde kaldırılacaktır. Litegraph yerel yeniden yönlendirmeye geçmek için tıklayın.",
     "missingMediaVerificationFailed": "Eksik medya doğrulanamadı. Bazı girdiler Sorunlar sekmesinde gösterilmeyebilir.",
     "missingModelVerificationFailed": "Eksik modeller doğrulanamadı. Bazı modeller Sorunlar sekmesinde gösterilmeyebilir.",
+    "missingModelsReplaced": "{count} eksik model değiştirildi | {count} eksik model değiştirildi",
     "modelLoadedSuccessfully": "3B model başarıyla yüklendi",
     "modelsAndCacheCleared": "Modeller ve Yürütme Önbelleği temizlendi.",
     "modelsUnloaded": "Modeller kaldırıldı.",
@@ -6842,6 +7081,7 @@
     "updateRequested": "Güncelleme istendi",
     "useApiKeyTip": "İpucu: Normal girişe erişemiyor musunuz? Comfy API Anahtarı seçeneğini kullanın.",
     "userNotAuthenticated": "Kullanıcı doğrulanmadı",
+    "workflowImageMissingMedia": "Bazı görüntüler iş akışı görüntüsüne dahil edilemedi",
     "workflowLinksFixed": "{patched} düğüm bağlantısı düzeltildi ve {deleted} geçersiz bağlantı kaldırıldı.",
     "workflowLinksFixedTitle": "İş Akışı Bağlantıları Düzeltildi",
     "workflowValidationTitle": "İş Akışı Doğrulaması"
@@ -7035,6 +7275,7 @@
     "enterFilename": "Dosya adını girin",
     "enterFilenamePrompt": "Dosya adını girin:",
     "exportWorkflow": "İş Akışını Dışa Aktar",
+    "invalidWorkflowName": "Bu ad kullanılamaz. Yalnızca nokta, boşluk veya eğik çizgi değil; harf ya da sayı kullanın.",
     "pathInUse": "\"{path}\" zaten kullanılıyor. Farklı bir ad seçin.",
     "saveWorkflow": "İş akışını kaydet",
     "savedAsApp": "Uygulama iş akışına dönüştürüldü",
@@ -7042,7 +7283,8 @@
     "unreadableWorkflowMessage": "{name} için kaydedilen dosya boş veya hasarlı olduğundan açılamıyor. İş akışlarınızdan silebilirsiniz.",
     "unreadableWorkflowTitle": "Bu iş akışı açılamıyor",
     "unsavedChangesLost": "{name} üzerindeki kaydedilmemiş değişikliklere artık erişilemediği için kaydedilen dosya olduğu gibi bırakıldı.",
-    "unsavedChangesLostTitle": "Kaydedilmemiş değişiklikler kaydedilemedi"
+    "unsavedChangesLostTitle": "Kaydedilmemiş değişiklikler kaydedilemedi",
+    "workflowNameAdjusted": "Ad \"{name}\" olarak değiştirildi: kaydedilemeyen noktalar, boşluklar veya eğik çizgiler kaldırıldı."
   },
   "workspace": {
     "addedToNamedWorkspace": "{workspaceName} çalışma alanına eklendiniz",
@@ -7058,6 +7300,8 @@
     "inviteSignIn": "Oturum aç",
     "inviteSsoUnavailable": "Yöneticinizden sizi eklemesini isteyin",
     "inviteSsoUnavailableDetail": "SSO hesabından davet bağlantıları henüz kabul edilemiyor. Bir çalışma alanı yöneticisinden sizi doğrudan çalışma alanına eklemesini isteyin.",
+    "openCloudChoose": "Bir çalışma alanı seçin",
+    "openCloudUnavailable": "Bu hesap istenen çalışma alanını açamadı.",
     "switchFailed": "Çalışma alanı değiştirilemedi. Lütfen tekrar deneyin.",
     "viewWorkspace": "Çalışma alanını görüntüle"
   },
@@ -7586,10 +7830,12 @@
     "chooseAccount": "Bir Cloud hesabı seçin",
     "continueWithAccount": "{email} olarak devam et",
     "continueWithApiKey": "Kayıtlı API anahtarınızla devam edin",
+    "desktopAccountDetail": "Hesap değiştirmek için Desktop'ta kullandığınız hesapla oturum açın.",
     "failedDetail": "Cloud, Comfy Workspace hesabınızı doğrulayamadı.",
     "reload": "Cloud'u Yeniden Yükle",
     "reloadDetail": "Workspace oturum açma işlemi çok uzun sürdü. Güvenle hesap seçmek için Cloud'u yeniden yükleyin.",
-    "signIn": "Workspace hesabınızla oturum açın"
+    "signIn": "Workspace hesabınızla oturum açın",
+    "signInToAnotherAccount": "Başka bir hesapla oturum aç"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "Şu anda bu hesapta çalışma alanı oluşturamazsınız.",

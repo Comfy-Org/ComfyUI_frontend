@@ -652,6 +652,7 @@
     "turnWaitStarting": "開始を待機中…",
     "typeToSearch": "入力して検索",
     "unavailableWorkflowReference": "{name}（利用不可）",
+    "unknownNodeInstance": "このノードインスタンスを識別できません。そのサブグラフに再度入り、もう一度選択してください。",
     "unsavedWorkflow": "未保存",
     "untitledChat": "無題",
     "untitledSkill": "無題のスキル",
@@ -926,6 +927,38 @@
     "uploadSuccess": "モデルが正常にインポートされました！",
     "uploadingModel": "モデルをインポート中...",
     "useDisabledNoProvider": "このモデルタイプはまだサポートされていません"
+  },
+  "assetDetails": {
+    "asNewNode": "新しい {nodeType} ノードとして",
+    "assetDetails": "アセットの詳細",
+    "controls": "コントロール",
+    "copyFileName": "ファイル名をコピー",
+    "createdOn": "{date} に作成",
+    "details": "詳細",
+    "duration": "長さ",
+    "fileFacts": "ファイル情報",
+    "filmstrip": "このリスト内のアセット",
+    "fit": "フィット",
+    "fps": "{fps} fps",
+    "frameRate": "フレームレート",
+    "frames": "フレーム",
+    "insertIntoWorkflow": "ワークフローに挿入",
+    "intoSelectedNode": "選択したノードに",
+    "kind": {
+      "audio": "オーディオ",
+      "file": "ファイル",
+      "image": "画像",
+      "model": "3Dモデル",
+      "text": "テキスト",
+      "video": "動画"
+    },
+    "loadMoreLookFurther": "さらにアセットを探す",
+    "loadMoreRetry": "さらにアセットを読み込めませんでした。もう一度お試しください",
+    "loadingMore": "さらにアセットを読み込み中",
+    "openAsWorkflow": "ワークフローとして開く",
+    "savedIn": "保存先",
+    "zoom": "ズーム",
+    "zoomLevel": "ズーム: {level}"
   },
   "auth": {
     "accountChanged": {
@@ -1616,6 +1649,7 @@
     "Add Group For Selected Nodes": "選択したノードのグループを追加",
     "Add Node": "ノードを追加",
     "Add Subgraph to Library": "サブグラフをライブラリに追加",
+    "Advanced Node Search": "高度なノード検索",
     "Align Selected To": "選択項目を揃える",
     "Bottom": "下",
     "Bypass": "バイパス",
@@ -1661,6 +1695,7 @@
     "Remove Bypass": "バイパスを解除",
     "Rename": "名前を変更",
     "RenameWidget": "ウィジェット名を変更",
+    "Repair": "修復",
     "Resize": "リサイズ",
     "Right": "右",
     "Run Branch": "ブランチを実行",
@@ -1990,6 +2025,7 @@
     "defaultDeleted": "削除済み",
     "defaultGone": "ワークスペースのデフォルトが削除されたため、メンバーは Comfy Cloud で開始します。",
     "defaultGoneOwner": "ワークスペースのデフォルトが削除されたため、メンバーは Comfy Cloud で開始します。［ワークスペースのデフォルト］で新しいものを選択してください。",
+    "defaultProjectPickGone": "以前の環境が利用できないため、Comfy Cloud がデフォルトとして選択されます。",
     "deployCustomNodes": {
       "body": "カスタムノードとモデルを Comfy Cloud 上で実行するカスタムビルドを作成すると、ワークスペースの「Run on」に表示されます。",
       "pointNodes": "ワークフローに必要なカスタムまたはプライベートのノードパックをデプロイ",
@@ -2029,7 +2065,19 @@
     "pickFailed": "{deployment} は失敗したため、ジョブは実行されません。もう一度開始するか、準備完了のデプロイメントを選択してください。",
     "pickGone": "選択したデプロイメントはすでに存在しません。",
     "pickGoneDetail": "このブラウザは現在 Comfy Cloud で実行されています。使用するには、もう一度デプロイメントを選択してください。",
+    "pickNeeded": "このプロジェクトでワークフローを実行する場所を選択してください。",
     "pickStopped": "{deployment} は停止中のため、ジョブは実行されません。開始するか、準備完了のデプロイメントを選択してください。",
+    "projectNoDeployments": "このプロジェクトで利用できるデプロイメントはありません。ワークスペース管理者に追加を依頼してください。",
+    "projectNoTargets": "{project} にはまだ実行先がありません。ワークスペース管理者に追加を依頼してください。",
+    "projectSwitchDialog": {
+      "body": "{project} では、前のプロジェクトとは異なる場所でワークフローが実行されます。続けるには1つ選択してください。",
+      "done": "完了",
+      "gotIt": "わかりました",
+      "notNow": "今はしない",
+      "placeholder": "実行する場所を選択",
+      "title": "実行する場所を選択",
+      "unavailableTitle": "ここではまだ実行できません"
+    },
     "reason": {
       "failed": "{deployment} は失敗しました。ジョブを実行するには再度起動してください。",
       "notReady": "{deployment} はまだ準備できていません。準備ができたら選択してください。",
@@ -2047,6 +2095,8 @@
     "retryLabel": "{deployment} の起動を再試行",
     "runBlocked": {
       "failed": "このデプロイメントは失敗しました。クリックして切り替えてください。",
+      "noPick": "このプロジェクトでワークフローを実行する場所を選択してください。",
+      "noTargets": "このプロジェクトで利用可能なデプロイ先はありません。ワークスペース管理者に追加を依頼してください。",
       "notReady": "このデプロイメントは準備できていません。クリックして切り替えてください。",
       "starting": "このデプロイメントは起動中です。クリックして切り替えてください。",
       "stopped": "このデプロイメントは停止しています。クリックして切り替えてください。"
@@ -2329,6 +2379,13 @@
         "toastMessage": "このリクエストはコンテンツモデレーションシステムによってブロックされました。プロンプトや入力内容を変更してお試しください。",
         "toastTitle": "コンテンツがブロックされました"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ディスクの空き容量がありません。空き容量を確保してから、再度実行してください。",
+        "title": "ディスク容量不足",
+        "toastMessage": "ディスクの空き容量がありません。空き容量を確保してから、再度実行してください。",
+        "toastTitle": "ディスク容量不足"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "ノードの実行中にエラーが発生しました。",
@@ -2336,12 +2393,26 @@
         "toastMessage": "このノードの実行中にエラーが発生しました。入力内容を確認するか、別の設定をお試しください。",
         "toastTitle": "{nodeName} の実行に失敗しました"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "この実行に必要なファイルが見つかりませんでした。ファイルパスを確認するか、ファイルを再度選択してください。",
+        "title": "ファイルが見つかりません",
+        "toastMessage": "この実行に必要なファイルが見つかりませんでした。ファイルパスを確認するか、ファイルを再度選択してください。",
+        "toastTitle": "ファイルが見つかりません"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "このワークフローの進行が止まりました。再度実行してください。",
         "title": "生成が停止しました",
         "toastMessage": "このワークフローの進行が止まりました。再度実行してください。",
         "toastTitle": "生成が停止しました"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "グラフィックカードまたはそのドライバーがエラーを報告しました。GPU ドライバーを更新し、ComfyUI を再起動してから再度実行してください。",
+        "title": "GPU エラー",
+        "toastMessage": "グラフィックカードまたはそのドライバーがエラーを報告しました。GPU ドライバーを更新し、ComfyUI を再起動してから再度実行してください。",
+        "toastTitle": "GPU エラー"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2371,12 +2442,33 @@
         "toastMessage": "このワークフローを実行する前にプロンプトを入力してください。",
         "toastTitle": "プロンプトが空です"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "VAE入力がありません。このチェックポイントにはVAEがありません。VAEローダーで読み込み、接続してください。",
+        "title": "無効なVAE入力",
+        "toastMessage": "{nodeName} のVAE入力がありません。",
+        "toastTitle": "無効なVAE入力"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "ワークフローリクエストが無効です。ワークフローを確認して再度お試しください。",
         "title": "無効なワークフローリクエスト",
         "toastMessage": "ワークフローリクエストが無効です。ワークフローを確認して再度お試しください。",
         "toastTitle": "無効なワークフローリクエスト"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} は必要なモデルを見つけられませんでした。正しいmodelsフォルダーにモデルをダウンロードしてから、再度実行してください。",
+        "title": "モデルが見つかりません",
+        "toastMessage": "{nodeName} は必要なモデルを見つけられませんでした。正しいmodelsフォルダーにモデルをダウンロードしてから、再度実行してください。",
+        "toastTitle": "モデルが見つかりません"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} には未インストールのPythonパッケージが必要です。カスタムノードパックのrequirementsをインストールしてから、ComfyUIを再起動してください。",
+        "title": "Pythonパッケージが不足しています",
+        "toastMessage": "{nodeName} には未インストールのPythonパッケージが必要です。",
+        "toastTitle": "Pythonパッケージが不足しています"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2385,12 +2477,47 @@
         "toastMessage": "必要なモデルの一部にアクセスできませんでした。",
         "toastTitle": "モデルへのアクセスが必要です"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "今回の実行で ComfyUI のモデルコンパイラが失敗しました。--disable-comfy-compiler オプションを付けて ComfyUI を起動し、再度実行してください。",
+        "title": "モデルコンパイラに失敗しました",
+        "toastMessage": "今回の実行で ComfyUI のモデルコンパイラが失敗しました。--disable-comfy-compiler オプションを付けて ComfyUI を起動し、再度実行してください。",
+        "toastTitle": "モデルコンパイラに失敗しました"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "モデルをダウンロードできませんでした。再度お試しください。",
         "title": "モデルのダウンロードに失敗しました",
         "toastMessage": "モデルをダウンロードできませんでした。再度お試しください。",
         "toastTitle": "モデルのダウンロードに失敗しました"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "モデルファイルが破損しているか、ダウンロードが不完全です。削除して、再度ダウンロードしてください。",
+        "title": "モデルファイルが破損しています",
+        "toastMessage": "モデルファイルが破損しているか、ダウンロードが完了していません。削除してから、再度ダウンロードしてください。",
+        "toastTitle": "モデルファイルが破損しています"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "このモデルファイルは読み込まれましたが、このノードには種類が合っていないか、このバージョンの ComfyUI ではサポートされていません。モデルの種類を確認するか、ComfyUI とノードパックを更新してください。",
+        "title": "モデルはサポートされていません",
+        "toastMessage": "このモデルファイルは読み込まれましたが、このノードには種類が合っていないか、このバージョンの ComfyUI ではサポートされていません。モデルの種類を確認するか、ComfyUI とノードパックを更新してください。",
+        "toastTitle": "モデルはサポートされていません"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI はネットワーク経由でサーバーに接続できませんでした。接続を確認してから、再度実行してください。",
+        "title": "ネットワークエラー",
+        "toastMessage": "ComfyUI はネットワーク経由でサーバーに接続できませんでした。接続を確認してから、再度実行してください。",
+        "toastTitle": "ネットワークエラー"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} のコード内でバグが発生しました。ノードのカスタムノードパックを更新するか、作成者にエラーを報告してください。",
+        "title": "ノードエラー",
+        "toastMessage": "{nodeName} のコード内でバグが発生しました。カスタムノードパックを更新するか、作成者にエラーを報告してください。",
+        "toastTitle": "ノードエラー"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2434,6 +2561,13 @@
         "toastMessage": "実行が完了する前にリクエストが失敗しました。再度お試しください。",
         "toastTitle": "リクエストに失敗しました"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "実行は完了前にキャンセルされました。",
+        "title": "実行がキャンセルされました",
+        "toastMessage": "実行は完了前にキャンセルされました。",
+        "toastTitle": "実行がキャンセルされました"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "実行が予期せず終了しました。再度お試しください。",
@@ -2447,6 +2581,13 @@
         "title": "実行を開始できませんでした",
         "toastMessage": "実行を開始できませんでした。再度お試しください。",
         "toastTitle": "実行を開始できませんでした"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} は、たとえばバッチが完了したため、意図的に実行を停止しました。",
+        "title": "ノードによって実行が停止されました",
+        "toastMessage": "{nodeName} は、たとえばバッチが完了したため、意図的に実行を停止しました。",
+        "toastTitle": "ノードによって実行が停止されました"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2490,6 +2631,13 @@
         "title": "サブスクリプションのアップグレードが必要です",
         "toastMessage": "これらのプライベートモデルを使用するにはサブスクリプションのアップグレードが必要です: {modelNames}。",
         "toastTitle": "サブスクリプションのアップグレードが必要です"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "このワークフロー内の2つの部分が適合していません。通常は、異なるモデルファミリーのモデル、LoRA、またはテキストエンコーダーが原因です。すべてがチェックポイントと一致していることを確認してください。",
+        "title": "モデルが一致しません",
+        "toastMessage": "このワークフロー内の2つの部分が適合していません。通常は、異なるモデルファミリーのモデル、LoRA、またはテキストエンコーダーが原因です。すべてがチェックポイントと一致していることを確認してください。",
+        "toastTitle": "モデルが一致しません"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
@@ -3091,6 +3239,14 @@
     "resizeFromTopRight": "右上隅からリサイズ",
     "resizeNumberedPreviewHeight": "プレビュー {index} の高さを変更",
     "resizePreviewHeight": "プレビューの高さを変更",
+    "resizeSelectionFromBottom": "下端から選択範囲のサイズを変更",
+    "resizeSelectionFromBottomLeft": "左下隅から選択範囲のサイズを変更",
+    "resizeSelectionFromBottomRight": "右下隅から選択範囲のサイズを変更",
+    "resizeSelectionFromLeft": "左端から選択範囲のサイズを変更",
+    "resizeSelectionFromRight": "右端から選択範囲のサイズを変更",
+    "resizeSelectionFromTop": "上端から選択範囲のサイズを変更",
+    "resizeSelectionFromTopLeft": "左上隅から選択範囲のサイズを変更",
+    "resizeSelectionFromTopRight": "右上隅から選択範囲のサイズを変更",
     "resizeWidgetHeight": "{name} の高さを変更",
     "restart": "再起動",
     "restore": "復元",
@@ -3971,7 +4127,9 @@
       "flagged": "フラグ付き",
       "importFailed": "インストールエラー",
       "pending": "保留中",
-      "unknown": "不明"
+      "unknown": "不明",
+      "verified": "検証済み",
+      "verifiedTooltip": "検証済み：レジストリで有効であり、この環境では競合がありません"
     },
     "survey": {
       "error": "アンケートの読み込みに失敗しました。後でもう一度お試しください。",
@@ -4096,6 +4254,7 @@
     "deletionUnsupported": "アセットは有効ですが、サーバーは削除をサポートしていません",
     "failedToCreateNode": "ノードの作成に失敗しました",
     "failedToExportWorkflow": "ワークフローのエクスポートに失敗しました",
+    "fileSetOnSelectedNode": "選択した {nodeType} ノードにファイルを設定しました",
     "jobIdToast": {
       "copied": "コピーしました",
       "error": "エラー",
@@ -4104,6 +4263,7 @@
     },
     "jobsDeleted": "{n} / {total} 件のジョブを削除しました",
     "noJobIdFound": "このアセットにジョブIDが見つかりません",
+    "noLoaderNodeSelected": "最初にキャンバス上で {nodeType} ノードを1つ選択してください",
     "noWorkflowDataFound": "このアセットにワークフローデータが見つかりません",
     "nodeAddedToWorkflow": "{nodeType}ノードがワークフローに追加されました",
     "nodeTypeNotFound": "ノードタイプ {nodeType} が見つかりません",
@@ -4211,6 +4371,7 @@
     "File": "ファイル",
     "Fit Group To Contents": "グループを内容に合わせる",
     "Focus Mode": "フォーカスモード",
+    "Focus start screen search": "スタート画面の検索欄にフォーカス",
     "Group Selected Nodes": "選択したノードをグループ化",
     "Help": "ヘルプ",
     "Help Center": "ヘルプセンター",
@@ -4345,6 +4506,42 @@
       "findAndDownload": "エージェントに検索してダウンロードを依頼",
       "findSimilar": "エージェントに類似のモデルを探すよう依頼"
     }
+  },
+  "newTabStart": {
+    "addNodeHint": "任意の場所をダブルクリックしてノードを追加",
+    "askAgent": "エージェントに質問",
+    "askAgentHint": "作成したいものを説明してください",
+    "askTheAgentAbout": "エージェントに「{query}」と質問",
+    "audioGeneration": "音声生成",
+    "clearSearch": "検索をクリア",
+    "downloadSize": "{size} をダウンロード",
+    "editedAgo": "{time}に編集",
+    "emptyWorkflow": "空のワークフロー",
+    "finding": "検索中…",
+    "imageGeneration": "画像生成",
+    "justNow": "たった今",
+    "noMatches": "一致する項目はありません",
+    "noMatchesAskAgent": "一致する項目はありません。代わりにエージェントに質問できます。",
+    "openFile": "ファイルを開く",
+    "openFileHint": ".json、画像、または動画からワークフローを読み込む",
+    "openInTab": "開く",
+    "partner": "パートナー",
+    "popularTemplates": "人気のテンプレート",
+    "recent": "最近使用した項目",
+    "resultCount": "{count} 件の結果 | {count} 件の結果",
+    "resultCountOrAskAgent": "{count} 件の結果、またはエージェントに質問 | {count} 件の結果、またはエージェントに質問",
+    "results": "ワークフローとテンプレート",
+    "screenLabel": "スタート画面",
+    "searchLabel": "ワークフローとテンプレートを検索",
+    "searchPlaceholder": "ワークフローとテンプレートを検索",
+    "seeAll": "すべて表示",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "startFromScratch": "ゼロから開始",
+    "templates": "テンプレート",
+    "templatesHint": "すぐに使えるワークフローを閲覧",
+    "threeDGeneration": "3D生成",
+    "videoGeneration": "動画生成"
   },
   "nightly": {
     "badge": {
@@ -4552,6 +4749,8 @@
     "hideDevOnlyDescription": "開発者モードが有効でない限り、開発者専用ノードを非表示にします",
     "hideExperimental": "実験的ノードを非表示",
     "hideExperimentalDescription": "明示的に有効化しない限り、実験的としてマークされたノードを非表示にします",
+    "hideRerouteNode": "リルートノードを非表示",
+    "hideRerouteNodeDescription": "リンクのリルートが優先される場合、リルートノードを非表示にします",
     "hideSubgraph": "サブグラフノードを一時的に非表示",
     "hideSubgraphDescription": "ノードライブラリと検索からサブグラフノードを一時的に非表示にします"
   },
@@ -4585,7 +4784,9 @@
     "replaceFailed": "ノードの置き換えに失敗しました",
     "replaceNode": "ノードを置き換える",
     "replaceSelected": "選択したものを置き換え ({count})",
+    "replaceSelectedWithCoreEquivalents": "対象の選択項目をコアノードに置き換える",
     "replaceWarning": "この操作はワークフローを永久に変更します。心配な場合は、先にコピーを保存してください。",
+    "replaceWithCoreEquivalent": "コア相当ノードに置き換える",
     "replaceable": "置き換え可能",
     "replaced": "置き換え済み",
     "replacedAllNodes": "{count} 種類のノードを置き換えました",
@@ -4626,6 +4827,8 @@
   },
   "oauth": {
     "consent": {
+      "accountSignInNotice": "{client} からこのサインインを開始した場合にのみ続行してください。",
+      "accountSignInTitle": "{client} に進む",
       "allow": "続行",
       "appTypeNative": "ネイティブアプリ",
       "appTypeWeb": "ウェブアプリ",
@@ -5081,7 +5284,7 @@
       "namePlaceholder": "無題",
       "runOn": "実行環境",
       "runOnOwn": "自分のマシンのみ",
-      "runOnShared": "Comfy cloud",
+      "runOnShared": "Comfy Cloud",
       "untitledDefault": "無題 {number}",
       "workspace": "ワークスペース"
     },
@@ -5102,10 +5305,9 @@
     "members": {
       "clearSearch": "検索をクリア",
       "invite": "招待",
-      "inviteRole": "招待するメンバーの役割",
       "noMatches": "一致するメンバーはいません",
       "owner": "オーナー",
-      "ownersSeeOutputs": "ワークスペースオーナーはメンバーの出力を閲覧できます",
+      "ownersSeeOutputs": "ワークスペースの所有者はメンバーの出力を閲覧できます。",
       "remove": "{name}を削除",
       "roleFor": "{name}の役割",
       "roles": {
@@ -5225,6 +5427,25 @@
     "skip": "スキップ",
     "update": "アップデート",
     "whatsNew": "新機能"
+  },
+  "rerouteConversion": {
+    "convertAll": "すべての Reroute ノードをリンク Reroute に変換",
+    "convertSelected": "リンク Reroute に変換 | {count} 個の Reroute ノードをリンク Reroute に変換",
+    "converted": "{count} 個の Reroute ノードをリンク Reroute に変換しました | {count} 個の Reroute ノードをリンク Reroute に変換しました",
+    "leftUnchanged": "{count} 個の Reroute ノードは変更されませんでした: {reasons} | {count} 個の Reroute ノードは変更されませんでした: {reasons}",
+    "reasons": {
+      "bypassed": "バイパスまたはミュートされている",
+      "cycle": "ループの一部である",
+      "failed": "変換できなかった",
+      "floatingLink": "未接続のリンクリルートがある",
+      "locked": "削除できない",
+      "noInput": "入力接続がない",
+      "noOutput": "出力接続がない",
+      "subgraphInput": "サブグラフ入力から供給されている",
+      "typeMismatch": "下流の入力タイプが一致しない",
+      "virtualSource": "フロントエンド専用ノードから供給されている"
+    },
+    "title": "Reroute ノード"
   },
   "rightSidePanel": {
     "addFavorite": "お気に入りに追加",
@@ -5968,6 +6189,15 @@
       "title": "ワークスペースライブラリ"
     }
   },
+  "signedOutPreview": {
+    "bannerAction": "実行するにはサインイン",
+    "bannerText": "アカウントなしで Comfy Cloud を探索しています",
+    "body": "無料アカウントを作成すると、このワークフローの実行、自分のファイルのアップロード、結果のダウンロード、共有ができます。登録後は、この同じワークフローに戻れます。",
+    "dialogTitle": "続行するには登録",
+    "heading": "Comfy Cloud でこのワークフローを実行",
+    "keepExploring": "探索を続ける",
+    "signUp": "登録"
+  },
   "skillPacks": {
     "errors": {
       "bodyRequired": "指示は必須です",
@@ -6479,11 +6709,17 @@
     "scheduledChangeNotice": "プランは{date}に{plan}へ変更されます。",
     "signupPaymentRecovery": {
       "body": "プランを開始するには、お支払いを完了してください。",
+      "cancelPayment": "支払いをキャンセル",
+      "cancelingPayment": "支払いをキャンセル中…",
+      "completeVerification": "検証を完了",
       "contactSupport": "サポートに問い合わせる",
       "finishPayment": "支払いを完了",
+      "paymentDeclined": "プランを開始するには、別のお支払い方法を選択してください。",
       "title": "{plan} のお支払いが完了しませんでした。",
       "titleNoPlan": "プランのお支払いが完了しませんでした。",
-      "unavailable": "支払いページを開けませんでした。もう一度お試しいただくか、サポートにお問い合わせください。"
+      "tryAnotherPaymentMethod": "別のお支払い方法を試す",
+      "unavailable": "支払いページを開けませんでした。もう一度お試しいただくか、サポートにお問い合わせください。",
+      "waitingForCancellation": "もう一度試す前に、この支払いのキャンセルが完了するまでお待ちください。"
     },
     "subscribe": "購読する",
     "subscribeFailed": "購読に失敗しました",
@@ -6698,7 +6934,8 @@
       "retryDownloadNamed": "{model}のダウンロードを再試行",
       "unavailable": "利用不可",
       "unknown": "不明",
-      "usedBy": "使用ノード: {nodes}"
+      "usedBy": "使用ノード: {nodes}",
+      "willUse": "{model} を使用します"
     },
     "error": {
       "loading": "テンプレートを開けませんでした。もう一度お試しください。",
@@ -6712,6 +6949,7 @@
     "loadingMore": "さらにテンプレートを読み込み中...",
     "modelFilter": "モデルフィルター",
     "modelsSelected": "{count}件のモデル",
+    "moreTags": "+{count} 件: {tags}",
     "noResults": "テンプレートが見つかりません",
     "noResultsAskAgent": "別の語句を試すか、{askAgent}",
     "noResultsHint": "検索条件やフィルターを調整してみてください",
@@ -6813,6 +7051,7 @@
     "migrateToLitegraphReroute": "将来のバージョンではRerouteノードが削除されます。litegraph-native rerouteに移行するにはクリックしてください。",
     "missingMediaVerificationFailed": "不足しているメディアを検証できませんでした。一部の入力は［問題］タブに表示されない場合があります。",
     "missingModelVerificationFailed": "不足しているモデルを検証できませんでした。一部のモデルは［問題］タブに表示されない場合があります。",
+    "missingModelsReplaced": "不足しているモデルを {count} 個置き換えました | 不足しているモデルを {count} 個置き換えました",
     "modelLoadedSuccessfully": "3Dモデルが正常に読み込まれました",
     "modelsAndCacheCleared": "モデルと実行キャッシュをクリアしました。",
     "modelsUnloaded": "モデルをアンロードしました。",
@@ -6842,6 +7081,7 @@
     "updateRequested": "更新が要求されました",
     "useApiKeyTip": "ヒント：通常のログインにアクセスできませんか？Comfy APIキーオプションを使用してください。",
     "userNotAuthenticated": "ユーザーが認証されていません",
+    "workflowImageMissingMedia": "一部の画像をワークフロー画像に含めることができませんでした",
     "workflowLinksFixed": "{patched} 個のノード接続を修正し、{deleted} 個の無効なリンクを削除しました。",
     "workflowLinksFixedTitle": "ワークフローリンクを修正しました",
     "workflowValidationTitle": "ワークフローの検証"
@@ -7035,6 +7275,7 @@
     "enterFilename": "ファイル名を入力",
     "enterFilenamePrompt": "ファイル名を入力してください：",
     "exportWorkflow": "ワークフローをエクスポート",
+    "invalidWorkflowName": "その名前は使用できません。英字または数字を使用してください。ドット、スペース、スラッシュだけは使用できません。",
     "pathInUse": "「{path}」はすでに使用されています。別の名前を選択してください。",
     "saveWorkflow": "ワークフローを保存",
     "savedAsApp": "アプリワークフローに変換されました",
@@ -7042,7 +7283,8 @@
     "unreadableWorkflowMessage": "{name} の保存ファイルが空または破損しているため、開けません。ワークフローから削除できます。",
     "unreadableWorkflowTitle": "このワークフローを開けません",
     "unsavedChangesLost": "{name} への未保存の変更が利用できなくなったため、保存ファイルはそのままになりました。",
-    "unsavedChangesLostTitle": "未保存の変更は保存されませんでした"
+    "unsavedChangesLostTitle": "未保存の変更は保存されませんでした",
+    "workflowNameAdjusted": "名前を「{name}」に変更しました：保存できないドット、スペース、スラッシュを削除しました。"
   },
   "workspace": {
     "addedToNamedWorkspace": "{workspaceName}に追加されました",
@@ -7058,6 +7300,8 @@
     "inviteSignIn": "サインイン",
     "inviteSsoUnavailable": "管理者に追加を依頼してください",
     "inviteSsoUnavailableDetail": "SSOアカウントからは、まだ招待リンクを受け入れられません。ワークスペース管理者に、ワークスペースへ直接追加するよう依頼してください。",
+    "openCloudChoose": "ワークスペースを選択",
+    "openCloudUnavailable": "このアカウントでは、リクエストされたワークスペースを開けませんでした。",
     "switchFailed": "ワークスペースの切り替えに失敗しました。もう一度お試しください。",
     "viewWorkspace": "ワークスペースを見る"
   },
@@ -7586,10 +7830,12 @@
     "chooseAccount": "Cloud アカウントを選択",
     "continueWithAccount": "{email} として続行",
     "continueWithApiKey": "保存済みの API キーで続行",
+    "desktopAccountDetail": "アカウントを切り替えるには、Desktop で使用しているアカウントでサインインしてください。",
     "failedDetail": "Cloud で Comfy Workspace アカウントを確認できませんでした。",
     "reload": "Cloud を再読み込み",
     "reloadDetail": "Workspace へのサインインに時間がかかりすぎました。安全にアカウントを選択するには、Cloud を再読み込みしてください。",
-    "signIn": "Workspace アカウントでサインイン"
+    "signIn": "Workspace アカウントでサインイン",
+    "signInToAnotherAccount": "別のアカウントでサインイン"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "現在、このアカウントではワークスペースを作成できません。",

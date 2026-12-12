@@ -106,6 +106,15 @@
   "Comfy_EnableWorkflowViewRestore": {
     "name": "在工作流程中儲存並還原畫布位置與縮放等級"
   },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "自動取代缺少的模型",
+    "options": {
+      "Alternative quantization": "替代量化",
+      "Exact name": "完全相同名稱",
+      "Never": "永不"
+    },
+    "tooltip": "當工作流程參照找不到的模型，且恰好有一個可用模型相符時，使用該模型，並在通知中列出變更。「完全相同名稱」會比對移入或移出子資料夾的相同檔案名稱。「替代量化」也會比對量化方式不同的相同模型。"
+  },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "在問題分頁中顯示缺少的模型",
     "tooltip": "停用時，找不到的模型檔案不會列在問題分頁中，其節點也不會醒目顯示。"
@@ -559,6 +568,10 @@
   },
   "LiteGraph_Node_TooltipDelay": {
     "name": "提示延遲"
+  },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "使用連線重新導向，而非重新導向節點",
+    "tooltip": "載入工作流程時，將支援的重新導向節點轉換為連線重新導向、從節點搜尋中隱藏重新導向節點，並讓重新導向快速鍵建立連線重新導向。"
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "重導樣條偏移",

@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "یک پارتیتور ABC و یک طرح YAML تولید می‌کند. هر دو را می‌توان ویرایش کرد یا به تولید موسیقی متصل کرد.",
+    "display_name": "تولید ABC موسیقی ACE Flash",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "تعداد توکن‌های اخیر بررسی‌شده برای تکرار. صفر جریمه را غیرفعال می‌کند."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "شرح"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "duration": {
+        "name": "مدت‌زمان"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "تعداد گذرها از لایه‌های مشترک مدل زبانی برای هر توکن تولیدشده."
+      },
+      "lyrics": {
+        "name": "متن ترانه"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "بذر"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "طرح",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "افزودن لایه",
     "inputs": {
@@ -6029,6 +6104,22 @@
       }
     }
   },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "صدای latent خالی ACE Music Flash",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "ثانیه"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "EmptyAceStep1_5LatentAudio": {
     "display_name": "Empty Ace Step 1.5 Latent Audio",
     "inputs": {
@@ -6902,6 +6993,148 @@
       "seed": {
         "name": "بذر",
         "tooltip": "بذر تعیین می‌کند که آیا node باید دوباره اجرا شود یا نه؛ نتایج بدون توجه به بذر غیرقطعی هستند."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "یک تصویر را با flux ۳.۱ متحرک می‌کند: تصویر به فریم آغازین یک clip با صدای همگام‌سازی‌شده تبدیل می‌شود.",
+    "display_name": "تبدیل تصویر به ویدیو flux ۳.۱",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "نسبت ابعاد خروجی. «auto» بر اساس پرامپت و هر ورودی انتخاب می‌شود."
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "duration": {
+        "name": "مدت‌زمان",
+        "tooltip": "طول clip بر حسب ثانیه."
+      },
+      "mode": {
+        "name": "حالت",
+        "tooltip": "«quality» بهترین نتیجه را می‌دهد، به‌ویژه با مرجع‌ها؛ «fast» سریع‌تر بازمی‌گردد و هزینهٔ کمتری به‌ازای هر ثانیه دارد."
+      },
+      "prompt": {
+        "name": "پرامپت",
+        "tooltip": "نحوهٔ حرکت و صدای صحنه؛ پرامپت پیش از تولید تفسیر و بسط داده می‌شود."
+      },
+      "resolution": {
+        "name": "وضوح",
+        "tooltip": "وضوح خروجی. اندازه‌ها مضرب ۳۲ هستند، بنابراین ۷۲۰p با نسبت ۱۶:۹ برابر ۱۲۸۰x۷۰۴ است."
+      },
+      "safety_tolerance": {
+        "name": "تلورانس ایمنی",
+        "tooltip": "تلورانس تعدیل محتوا؛ ۰ سخت‌گیرانه‌ترین است."
+      },
+      "seed": {
+        "name": "بذر",
+        "tooltip": "بذر برای تعیین اینکه node باید دوباره اجرا شود؛ FLUX بذر خودش را انتخاب می‌کند، بنابراین نتایج واقعی صرف‌نظر از این مقدار غیرقطعی هستند."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "فریم آغازین clip."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "با استفاده از FLUX 3.1، از ۱ تا ۸ مرجع ویدیویی با صوت همگام تولید می‌کند: تصاویر سوژه‌ها و محیط‌ها را فراهم می‌کنند، یک clip حرکت خود را ارائه می‌دهد یا درجا ویرایش می‌شود، و صوت به موسیقی متن یا صدا تبدیل می‌شود. در prompt به آن‌ها با نام‌های {'@'}Image1، {'@'}Video1 و {'@'}Audio1 اشاره کنید.",
+    "display_name": "تبدیل مرجع Flux 3.1 به ویدیو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "نسبت تصویر",
+        "tooltip": "نسبت تصویر خروجی. 'auto' بر اساس prompt و هر ورودی انتخاب می‌شود."
+      },
+      "audios": {
+        "name": "صوت‌ها",
+        "tooltip": "صوت مرجع، هرکدام تا ۶۰ ثانیه، که با نام‌های @Audio1، @Audio2 و غیره به آن‌ها اشاره می‌شود."
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "duration": {
+        "name": "مدت‌زمان",
+        "tooltip": "طول clip بر حسب ثانیه."
+      },
+      "images": {
+        "name": "تصاویر",
+        "tooltip": "تصاویر مرجع که در prompt با نام‌های @Image1، @Image2 و غیره به آن‌ها اشاره می‌شود."
+      },
+      "mode": {
+        "name": "حالت",
+        "tooltip": "'quality' بهترین نتیجه را می‌دهد، به‌ویژه با مراجع؛ 'fast' زودتر نتیجه می‌دهد و هزینهٔ کمتری به‌ازای هر ثانیه دارد."
+      },
+      "prompt": {
+        "name": "پرامپت",
+        "tooltip": "این‌که clip چه چیزی باید نشان دهد و چه صدایی داشته باشد، و هر مرجع برای چیست؛ با نام‌های @Image1، @Video1 و @Audio1 به آن‌ها اشاره کنید. برای ویرایش یک clip، آن را به‌عنوان video وصل کنید و بگویید چه چیزی تغییر می‌کند و چه چیزی باقی می‌ماند."
+      },
+      "resolution": {
+        "name": "وضوح",
+        "tooltip": "وضوح خروجی. اندازه‌ها مضرب ۳۲ هستند، بنابراین ۷۲۰p با نسبت ۱۶:۹ برابر ۱۲۸۰x۷۰۴ است."
+      },
+      "safety_tolerance": {
+        "name": "تلورانس ایمنی",
+        "tooltip": "تلورانس تعدیل محتوا؛ ۰ سخت‌گیرانه‌ترین است."
+      },
+      "seed": {
+        "name": "بذر",
+        "tooltip": "بذر برای تعیین اینکه node باید دوباره اجرا شود؛ FLUX بذر خودش را انتخاب می‌کند، بنابراین نتایج واقعی صرف‌نظر از این مقدار غیرقطعی هستند."
+      },
+      "videos": {
+        "name": "ویدیوها",
+        "tooltip": "clipهای مرجع که با نام‌های @Video1، @Video2 و غیره به آن‌ها اشاره می‌شود. فقط ۲۰ ثانیهٔ نخست هرکدام استفاده می‌شود."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "با استفاده از FLUX 3.1، از یک prompt متنی ویدیویی با صوت همگام تولید می‌کند.",
+    "display_name": "تبدیل متن Flux 3.1 به ویدیو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "نسبت تصویر",
+        "tooltip": "نسبت تصویر خروجی. 'auto' بر اساس prompt و هر ورودی انتخاب می‌شود."
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "duration": {
+        "name": "مدت‌زمان",
+        "tooltip": "طول clip بر حسب ثانیه."
+      },
+      "mode": {
+        "name": "حالت",
+        "tooltip": "'quality' بهترین نتیجه را می‌دهد، به‌ویژه با مراجع؛ 'fast' زودتر نتیجه می‌دهد و هزینهٔ کمتری به‌ازای هر ثانیه دارد."
+      },
+      "prompt": {
+        "name": "پرامپت",
+        "tooltip": "آنچه می‌خواهید را به زبان ساده بنویسید؛ prompt پیش از تولید تفسیر و بسط داده می‌شود. برای صوت لایه‌ای، صدای محیطی، موسیقی و گفتار را جداگانه توصیف کنید."
+      },
+      "resolution": {
+        "name": "وضوح",
+        "tooltip": "وضوح خروجی. اندازه‌ها مضرب ۳۲ هستند، بنابراین ۷۲۰p با نسبت ۱۶:۹ برابر با ۱۲۸۰x۷۰۴ است."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "میزان تحمل تعدیل محتوا؛ ۰ سخت‌گیرانه‌ترین حالت است."
+      },
+      "seed": {
+        "name": "بذر",
+        "tooltip": "بذر برای تعیین اینکه node باید دوباره اجرا شود یا نه؛ FLUX بذر خودش را انتخاب می‌کند، بنابراین نتایج واقعی صرف‌نظر از این مقدار غیرقطعی هستند."
       }
     },
     "outputs": {
@@ -16384,6 +16617,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "یک مدل بدون‌بافت Meshy را با یک prompt تک‌جمله‌ای تغییر شکل دهید. نتیجه، یک GLB جدیدِ پُرپلی و بدون‌بافت است.",
+    "display_name": "Meshy: ویرایش مدل",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "شناسهٔ وظیفهٔ یک مدل بدون‌بافت Meshy: تبدیل متن به مدل، تبدیل تصویر یا چندتصویر به مدل با بافت غیرفعال، یا یک ویرایش قبلی. مدل‌های بافت‌دار، توپولوژی هوشمند و کم‌پلی رد می‌شوند. این یا model_3d را متصل کنید."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "یک فایل GLB بدون‌بافت و بسته برای ویرایش به‌جای شناسهٔ وظیفه؛ Meshy فایل‌های بافت‌دار و فایل‌های دارای حفره را رد می‌کند. این یا meshy_task_id را متصل کنید."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "یک جمله برای توصیف تغییر شکل: افزودن، حذف کردن، بزرگ کردن یا تغییر شکل یک بخش. ممکن است کل مدل تغییر کند. برای رنگ یا جنس، از مدل بافت استفاده کنید."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "حداکثر ۵ تصویر که نشان می‌دهند تغییر باید چگونه به نظر برسد."
+      },
+      "seed": {
+        "name": "بذر",
+        "tooltip": "به Meshy ارسال نمی‌شود. آن را تغییر دهید تا ویرایش با همان ورودی‌ها دوباره اجرا شود."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "GLB بدون‌بافت و پُرپلی. مدل بافت آن را همان‌طور که هست می‌پذیرد؛ از حد مجاز ریگ‌کردن بالاتر است، بنابراین مدل ریگ آن را رد می‌کند."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: تصویر به مدل",
     "inputs": {
@@ -16719,6 +16991,10 @@
     "description": "یک کاراکتر ریگ‌شده در فرمت‌های استاندارد ارائه می‌دهد. ریگ خودکار در حال حاضر برای مش‌های بدون بافت، دارایی‌های غیرانسان‌نما یا دارایی‌های انسان‌نمایی که ساختار اندام و بدن آن‌ها نامشخص است، مناسب نیست.",
     "display_name": "Meshy: ریگ مدل",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped برای یک انسان‌نما، quadruped برای یک حیوان چهارپا. بررسی ریگ‌کردن مشخص می‌کند کدام‌یک مناسب است."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "ارتفاع تقریبی مدل کاراکتر به متر. این مقدار به دقت مقیاس‌بندی و ریگ کمک می‌کند."
@@ -16747,6 +17023,34 @@
       "3": {
         "name": "FBX",
         "tooltip": null
+      }
+    }
+  },
+  "MeshyRiggingCheckNode": {
+    "description": "پیش از اجرای مدل ریگ، از Meshy بپرسید که آیا یک مدل نهایی را می‌توان ریگ و متحرک‌سازی کرد و کدام نوع انیمیشن مناسب است.",
+    "display_name": "Meshy: بررسی ریگ‌کردن",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "شناسهٔ وظیفهٔ یک مدل نهایی Meshy: خروجی تبدیل متن، تصویر یا چندتصویر به مدل، مدل بافت یا مدل ویرایش."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggable",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animatable",
+        "tooltip": "اینکه آیا مدل متحرک‌سازی می‌تواند پس از ریگ‌شدن، مدل را متحرک‌سازی کند یا نه."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "دوپا، چهارپا یا سایر. وقتی چنین اعلام شد، animation_type را در مدل ریگ روی quadruped تنظیم کنید."
+      },
+      "3": {
+        "name": "reasons",
+        "tooltip": "دلیل اینکه مدل نمی‌تواند ریگ یا متحرک‌سازی شود، یک دلیل در هر خط. در صورت امکان‌پذیر بودن خالی است."
       }
     }
   },
@@ -26152,6 +26456,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "نمونه‌بردار ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "شرطی‌سازی"
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل"
+      },
+      "sampler": {
+        "name": "نمونه‌بردار"
+      },
+      "seed": {
+        "name": "بذر"
+      },
+      "steps": {
+        "name": "گام‌ها"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "نمونه‌بردار ویدئوی AR",
     "inputs": {
@@ -29039,6 +29371,102 @@
       },
       "3": {
         "name": "تصویر بافت",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "توکن‌های موسیقی و شرطی‌سازی را با ACE Music v1 Flash (https://acemusic.ai) تولید می‌کند. seconds را به Empty ACE Music Flash Latent Audio متصل کنید.",
+    "display_name": "تولید موسیقی ACE Music Flash",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Generate ABC را متصل کنید، یک پارتیتور بچسبانید، یا برای موسیقی بدون پارتیتور خالی بگذارید."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "تعداد توکن‌های اخیر که برای تکرار بررسی می‌شوند. صفر جریمه را غیرفعال می‌کند."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "شرح"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "duration": {
+        "name": "مدت‌زمان",
+        "tooltip": "حداکثر مدت‌زمان بر حسب ثانیه. ممکن است آهنگ زودتر پایان یابد."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "تعداد گذرها از لایه‌های مشترک مدل زبانی برای هر توکن تولیدشده."
+      },
+      "lyrics": {
+        "name": "متن ترانه"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "تعداد توکن‌های اخیر که برای تکرار بررسی می‌شوند. صفر جریمه را غیرفعال می‌کند."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "بذر"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "اگر ورودی ABC خالی است، در اینجا یک پارتیتور تولید کنید."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ثانیه",
         "tooltip": null
       }
     }

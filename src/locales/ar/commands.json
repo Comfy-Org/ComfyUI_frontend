@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "سير عمل جديد فارغ"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "تركيز بحث شاشة البدء"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "إعادة تشغيل الإعداد الأولي"
   },

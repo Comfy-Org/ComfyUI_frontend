@@ -106,6 +106,15 @@
   "Comfy_EnableWorkflowViewRestore": {
     "name": "Salvar e restaurar posição e nível de zoom do canvas nos fluxos de trabalho"
   },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "Substituir modelos ausentes automaticamente",
+    "options": {
+      "Alternative quantization": "Quantização alternativa",
+      "Exact name": "Nome exato",
+      "Never": "Nunca"
+    },
+    "tooltip": "Quando um fluxo de trabalho faz referência a um modelo que não é encontrado e exatamente um modelo disponível corresponde, use-o e liste a alteração em uma notificação. \"Nome exato\" corresponde ao mesmo nome de arquivo movido para dentro ou para fora de uma subpasta. \"Quantização alternativa\" também corresponde ao mesmo modelo com uma quantização diferente."
+  },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "Mostrar modelos ausentes na aba de problemas",
     "tooltip": "Quando desativado, os arquivos de modelo não encontrados não são listados na aba de problemas e seus nós não são destacados."
@@ -559,6 +568,10 @@
   },
   "LiteGraph_Node_TooltipDelay": {
     "name": "Atraso da Dica de Ferramenta"
+  },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Usar redirecionamentos de link em vez de nós Reroute",
+    "tooltip": "Converte nós Reroute compatíveis em redirecionamentos de link quando um fluxo de trabalho é carregado, oculta o nó Reroute da pesquisa de nós e faz com que os atalhos de redirecionamento criem redirecionamentos de link."
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Deslocamento da curva de redirecionamento",

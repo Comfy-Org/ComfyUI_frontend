@@ -652,6 +652,7 @@
     "turnWaitStarting": "等待开始…",
     "typeToSearch": "输入以搜索",
     "unavailableWorkflowReference": "{name}（不可用）",
+    "unknownNodeInstance": "无法识别此节点实例。请重新进入其子图并再次选择它。",
     "unsavedWorkflow": "未保存",
     "untitledChat": "未命名",
     "untitledSkill": "未命名技能",
@@ -926,6 +927,38 @@
     "uploadSuccess": "模型导入成功！",
     "uploadingModel": "正在导入模型...",
     "useDisabledNoProvider": "尚不支持此模型类型"
+  },
+  "assetDetails": {
+    "asNewNode": "作为新的 {nodeType} 节点",
+    "assetDetails": "资源详情",
+    "controls": "控件",
+    "copyFileName": "复制文件名",
+    "createdOn": "创建于 {date}",
+    "details": "详情",
+    "duration": "时长",
+    "fileFacts": "文件信息",
+    "filmstrip": "此列表中的资源",
+    "fit": "适应",
+    "fps": "{fps} fps",
+    "frameRate": "帧率",
+    "frames": "帧数",
+    "insertIntoWorkflow": "插入到工作流",
+    "intoSelectedNode": "插入到所选节点",
+    "kind": {
+      "audio": "音频",
+      "file": "文件",
+      "image": "图像",
+      "model": "3D 模型",
+      "text": "文本",
+      "video": "视频"
+    },
+    "loadMoreLookFurther": "查找更多资源",
+    "loadMoreRetry": "无法加载更多资源。请重试",
+    "loadingMore": "正在加载更多资源",
+    "openAsWorkflow": "作为工作流打开",
+    "savedIn": "保存于",
+    "zoom": "缩放",
+    "zoomLevel": "缩放：{level}"
   },
   "auth": {
     "accountChanged": {
@@ -1616,6 +1649,7 @@
     "Add Group For Selected Nodes": "为选定节点添加组",
     "Add Node": "添加节点",
     "Add Subgraph to Library": "添加子工作流到节点库",
+    "Advanced Node Search": "高级节点搜索",
     "Align Selected To": "对齐选中项到",
     "Bottom": "底部",
     "Bypass": "绕过",
@@ -1661,6 +1695,7 @@
     "Remove Bypass": "删除所有忽略节点",
     "Rename": "重命名",
     "RenameWidget": "重命名组件",
+    "Repair": "修复",
     "Resize": "调整大小",
     "Right": "右侧",
     "Run Branch": "运行支流节点",
@@ -1990,6 +2025,7 @@
     "defaultDeleted": "已删除",
     "defaultGone": "工作区默认部署已被删除，因此成员将从 Comfy Cloud 开始。",
     "defaultGoneOwner": "工作区默认部署已被删除，因此成员将从 Comfy Cloud 开始。请在“工作区默认”下选择一个新的部署。",
+    "defaultProjectPickGone": "由于之前的环境不可用，默认使用 Comfy Cloud。",
     "deployCustomNodes": {
       "body": "创建一个自定义构建，以便在 Comfy Cloud 上运行你的自定义节点和模型，并显示在工作区的“运行于”下。",
       "pointNodes": "部署工作流所需的自定义或私有节点包",
@@ -2029,7 +2065,19 @@
     "pickFailed": "{deployment} 失败了，因此任务无法运行。请再次启动它，或选择一个已就绪的部署。",
     "pickGone": "你选择的部署已不存在。",
     "pickGoneDetail": "此浏览器现在在 Comfy Cloud 上运行。请再次选择一个部署以使用它。",
+    "pickNeeded": "选择在此项目中运行工作流的位置。",
     "pickStopped": "{deployment} 已停止，因此任务无法运行。请启动它，或选择一个已就绪的部署。",
+    "projectNoDeployments": "此项目没有可用部署。请让工作区管理员添加一个。",
+    "projectNoTargets": "{project} 尚无可运行的位置。请让工作区管理员添加一个。",
+    "projectSwitchDialog": {
+      "body": "{project} 与您上一个项目在不同的位置运行工作流。请选择一个以继续。",
+      "done": "完成",
+      "gotIt": "知道了",
+      "notNow": "暂不",
+      "placeholder": "选择运行位置",
+      "title": "选择运行位置",
+      "unavailableTitle": "目前还无法在此处运行"
+    },
     "reason": {
       "failed": "{deployment} 失败。请再次启动它以在其上运行任务。",
       "notReady": "{deployment} 尚未准备就绪。准备就绪后再选择它。",
@@ -2047,6 +2095,8 @@
     "retryLabel": "重试启动 {deployment}",
     "runBlocked": {
       "failed": "此部署失败。点击切换。",
+      "noPick": "选择在此项目中运行工作流的位置。",
+      "noTargets": "此项目没有可用的部署。请让工作区管理员添加一个。",
       "notReady": "此部署尚未就绪。点击切换。",
       "starting": "此部署正在启动。点击切换。",
       "stopped": "此部署已停止。点击切换。"
@@ -2329,6 +2379,13 @@
         "toastMessage": "该请求被内容审核系统拦截。请尝试更改提示词或输入内容。",
         "toastTitle": "内容被拦截"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "你的磁盘已满。请释放一些空间，然后再次运行。",
+        "title": "磁盘已满",
+        "toastMessage": "你的磁盘已满。请释放一些空间，然后再次运行。",
+        "toastTitle": "磁盘已满"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "节点在执行过程中发生错误。",
@@ -2336,12 +2393,26 @@
         "toastMessage": "该节点在执行过程中发生错误。请检查其输入或尝试其他配置。",
         "toastTitle": "{nodeName} 执行失败"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "未找到本次运行所需的文件。请检查文件路径，或重新选择该文件。",
+        "title": "未找到文件",
+        "toastMessage": "未找到本次运行所需的文件。请检查文件路径，或重新选择该文件。",
+        "toastTitle": "未找到文件"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "此工作流停止进展。请重新运行。",
         "title": "生成停滞",
         "toastMessage": "此工作流停止进展。请重新运行。",
         "toastTitle": "生成停滞"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "显卡或其驱动程序报告了错误。请更新 GPU 驱动程序，重启 ComfyUI 后再次运行。",
+        "title": "GPU 错误",
+        "toastMessage": "显卡或其驱动程序报告了错误。请更新 GPU 驱动程序，重启 ComfyUI 后再次运行。",
+        "toastTitle": "GPU 错误"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2371,12 +2442,33 @@
         "toastMessage": "请在运行此工作流前输入提示词。",
         "toastTitle": "提示词为空"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "缺少 VAE 输入。此检查点不含 VAE：请使用 VAE 加载器加载一个 VAE 并将其连接。",
+        "title": "无效的 VAE 输入",
+        "toastMessage": "{nodeName} 缺少 VAE 输入。",
+        "toastTitle": "无效的 VAE 输入"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "工作流请求无效。请检查工作流后重试。",
         "title": "无效的工作流请求",
         "toastMessage": "工作流请求无效。请检查工作流后重试。",
         "toastTitle": "无效的工作流请求"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 找不到所需的模型。请将模型下载到正确的 models 文件夹中，然后再次运行。",
+        "title": "未找到模型",
+        "toastMessage": "{nodeName} 找不到所需的模型。请将模型下载到正确的 models 文件夹中，然后再次运行。",
+        "toastTitle": "未找到模型"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 需要一个尚未安装的 Python 软件包。请安装自定义节点包的依赖项，然后重启 ComfyUI。",
+        "title": "缺少 Python 软件包",
+        "toastMessage": "{nodeName} 需要一个尚未安装的 Python 软件包。",
+        "toastTitle": "缺少 Python 软件包"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2385,12 +2477,47 @@
         "toastMessage": "一个或多个所需模型无法访问。",
         "toastTitle": "需要模型访问权限"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI 的模型编译器在此次运行中失败。请使用 --disable-comfy-compiler 选项启动 ComfyUI，然后再次运行。",
+        "title": "模型编译器失败",
+        "toastMessage": "ComfyUI 的模型编译器在此次运行中失败。请使用 --disable-comfy-compiler 选项启动 ComfyUI，然后再次运行。",
+        "toastTitle": "模型编译器失败"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "模型无法下载。请重试。",
         "title": "模型下载失败",
         "toastMessage": "模型无法下载。请重试。",
         "toastTitle": "模型下载失败"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "某个模型文件已损坏或仅下载了一部分。请将其删除后重新下载。",
+        "title": "模型文件损坏",
+        "toastMessage": "某个模型文件已损坏或仅下载了一部分。请将其删除后重新下载。",
+        "toastTitle": "模型文件已损坏"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "此模型文件已加载，但其类型不适用于此节点，或者此版本的 ComfyUI 不支持它。请检查模型类型，或更新 ComfyUI 和节点包。",
+        "title": "不支持该模型",
+        "toastMessage": "此模型文件已加载，但其类型不适用于此节点，或者此版本的 ComfyUI 不支持它。请检查模型类型，或更新 ComfyUI 和节点包。",
+        "toastTitle": "不支持该模型"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI 无法通过网络连接到服务器。请检查你的连接，然后再次运行。",
+        "title": "网络错误",
+        "toastMessage": "ComfyUI 无法通过网络连接到服务器。请检查你的连接，然后再次运行。",
+        "toastTitle": "网络错误"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 的自身代码中出现了错误。请更新该节点的自定义节点包，或向其作者报告此错误。",
+        "title": "节点错误",
+        "toastMessage": "{nodeName} 的自身代码中出现了错误。请更新其自定义节点包，或向其作者报告此错误。",
+        "toastTitle": "节点错误"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2434,6 +2561,13 @@
         "toastMessage": "请求在运行完成前失败。请重试。",
         "toastTitle": "请求失败"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "运行在完成前已被取消。",
+        "title": "运行已取消",
+        "toastMessage": "运行在完成前已被取消。",
+        "toastTitle": "运行已取消"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "运行意外结束。请重试。",
@@ -2447,6 +2581,13 @@
         "title": "无法启动运行",
         "toastMessage": "无法启动运行。请重试。",
         "toastTitle": "无法启动运行"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} 有意停止了运行，例如因为一个批次已完成。",
+        "title": "运行被节点停止",
+        "toastMessage": "{nodeName} 有意停止了运行，例如因为一个批次已完成。",
+        "toastTitle": "节点已停止运行"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2490,6 +2631,13 @@
         "title": "需要升级订阅",
         "toastMessage": "请升级您的订阅以使用这些私有模型：{modelNames}。",
         "toastTitle": "需要升级订阅"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "此工作流中的两个部分无法配合，通常是来自不同模型系列的模型、LoRA 或文本编码器。请检查它们是否都与检查点匹配。",
+        "title": "模型不匹配",
+        "toastMessage": "此工作流中的两个部分无法配合，通常是来自不同模型系列的模型、LoRA 或文本编码器。请检查它们是否都与检查点匹配。",
+        "toastTitle": "模型不匹配"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
@@ -3091,6 +3239,14 @@
     "resizeFromTopRight": "从右上角调整大小",
     "resizeNumberedPreviewHeight": "调整预览 {index} 的高度",
     "resizePreviewHeight": "调整预览高度",
+    "resizeSelectionFromBottom": "从底部调整选区大小",
+    "resizeSelectionFromBottomLeft": "从左下角调整选区大小",
+    "resizeSelectionFromBottomRight": "从右下角调整选区大小",
+    "resizeSelectionFromLeft": "从左侧调整选区大小",
+    "resizeSelectionFromRight": "从右侧调整选区大小",
+    "resizeSelectionFromTop": "从顶部调整选区大小",
+    "resizeSelectionFromTopLeft": "从左上角调整选区大小",
+    "resizeSelectionFromTopRight": "从右上角调整选区大小",
     "resizeWidgetHeight": "调整 {name} 的高度",
     "restart": "重新启动",
     "restore": "恢复",
@@ -3971,7 +4127,9 @@
       "flagged": "已标记",
       "importFailed": "安装错误",
       "pending": "待定",
-      "unknown": "未知"
+      "unknown": "未知",
+      "verified": "已验证",
+      "verifiedTooltip": "已验证：在注册表中处于活动状态，且在此环境中没有冲突"
     },
     "survey": {
       "error": "无法加载此调查问卷。请稍后再试。",
@@ -4096,6 +4254,7 @@
     "deletionUnsupported": "资源已启用，但服务器不支持删除",
     "failedToCreateNode": "创建节点失败",
     "failedToExportWorkflow": "工作流导出失败",
+    "fileSetOnSelectedNode": "已在所选 {nodeType} 节点上设置文件",
     "jobIdToast": {
       "copied": "已复制",
       "error": "错误",
@@ -4104,6 +4263,7 @@
     },
     "jobsDeleted": "已删除 {n} / {total} 个任务",
     "noJobIdFound": "该资产不包含任务ID",
+    "noLoaderNodeSelected": "请先在画布上选择一个 {nodeType} 节点",
     "noWorkflowDataFound": "该资产不包含工作流数据",
     "nodeAddedToWorkflow": "{nodeType} 节点已添加到工作流",
     "nodeTypeNotFound": "节点类型 {nodeType} 不存在",
@@ -4211,6 +4371,7 @@
     "File": "文件",
     "Fit Group To Contents": "适应组内容",
     "Focus Mode": "专注模式",
+    "Focus start screen search": "聚焦起始屏幕搜索",
     "Group Selected Nodes": "将选中节点转换为组节点",
     "Help": "帮助",
     "Help Center": "帮助中心",
@@ -4345,6 +4506,42 @@
       "findAndDownload": "让 Agent 查找并下载它",
       "findSimilar": "让 Agent 查找相似模型"
     }
+  },
+  "newTabStart": {
+    "addNodeHint": "双击任意位置以添加节点",
+    "askAgent": "询问智能体",
+    "askAgentHint": "描述你想要创作的内容",
+    "askTheAgentAbout": "询问智能体“{query}”",
+    "audioGeneration": "音频生成",
+    "clearSearch": "清除搜索",
+    "downloadSize": "下载量 {size}",
+    "editedAgo": "编辑于 {time}",
+    "emptyWorkflow": "空工作流",
+    "finding": "正在查找…",
+    "imageGeneration": "图像生成",
+    "justNow": "刚刚",
+    "noMatches": "无匹配项",
+    "noMatchesAskAgent": "无匹配项。你可以改为询问智能体。",
+    "openFile": "打开文件",
+    "openFileHint": "从 .json、图像或视频加载工作流",
+    "openInTab": "打开",
+    "partner": "合作伙伴",
+    "popularTemplates": "热门模板",
+    "recent": "最近",
+    "resultCount": "{count} 个结果 | {count} 个结果",
+    "resultCountOrAskAgent": "{count} 个结果，或询问智能体 | {count} 个结果，或询问智能体",
+    "results": "工作流和模板",
+    "screenLabel": "起始屏幕",
+    "searchLabel": "搜索工作流和模板",
+    "searchPlaceholder": "搜索工作流和模板",
+    "seeAll": "查看全部",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "startFromScratch": "从头开始",
+    "templates": "模板",
+    "templatesHint": "浏览现成的工作流",
+    "threeDGeneration": "3D 生成",
+    "videoGeneration": "视频生成"
   },
   "nightly": {
     "badge": {
@@ -4552,6 +4749,8 @@
     "hideDevOnlyDescription": "隐藏标记为仅开发者可见的节点，除非启用开发者模式",
     "hideExperimental": "隐藏实验性节点",
     "hideExperimentalDescription": "隐藏标记为实验性的节点，除非明确启用",
+    "hideRerouteNode": "隐藏重路由节点",
+    "hideRerouteNodeDescription": "偏好使用连线重路由时隐藏重路由节点",
     "hideSubgraph": "隐藏子图节点",
     "hideSubgraphDescription": "暂时从节点库和搜索中隐藏子图节点"
   },
@@ -4585,7 +4784,9 @@
     "replaceFailed": "替换节点失败",
     "replaceNode": "替换节点",
     "replaceSelected": "替换已选（{count}）",
+    "replaceSelectedWithCoreEquivalents": "将符合条件的选中项替换为核心节点",
     "replaceWarning": "此操作将永久修改工作流。如不确定，请先保存副本。",
+    "replaceWithCoreEquivalent": "替换为核心等效节点",
     "replaceable": "可替换",
     "replaced": "已替换",
     "replacedAllNodes": "已替换 {count} 种节点类型",
@@ -4626,6 +4827,8 @@
   },
   "oauth": {
     "consent": {
+      "accountSignInNotice": "仅当您是从 {client} 发起此次登录时才继续。",
+      "accountSignInTitle": "继续前往 {client}",
       "allow": "继续",
       "appTypeNative": "本地应用",
       "appTypeWeb": "网页应用",
@@ -5081,7 +5284,7 @@
       "namePlaceholder": "未命名",
       "runOn": "运行于",
       "runOnOwn": "仅限自有机器",
-      "runOnShared": "Comfy 云端",
+      "runOnShared": "Comfy Cloud",
       "untitledDefault": "未命名 {number}",
       "workspace": "工作区"
     },
@@ -5102,10 +5305,9 @@
     "members": {
       "clearSearch": "清除搜索",
       "invite": "邀请",
-      "inviteRole": "受邀成员的角色",
       "noMatches": "没有匹配的成员",
       "owner": "所有者",
-      "ownersSeeOutputs": "工作区所有者可以查看成员的输出",
+      "ownersSeeOutputs": "工作区所有者可以查看成员的输出。",
       "remove": "移除 {name}",
       "roleFor": "{name} 的角色",
       "roles": {
@@ -5225,6 +5427,25 @@
     "skip": "跳过",
     "update": "更新",
     "whatsNew": "新功能?"
+  },
+  "rerouteConversion": {
+    "convertAll": "将所有重路由节点转换为链接重路由",
+    "convertSelected": "转换为链接重路由 | 将 {count} 个重路由节点转换为链接重路由",
+    "converted": "已将 {count} 个重路由节点转换为链接重路由 | 已将 {count} 个重路由节点转换为链接重路由",
+    "leftUnchanged": "保留 {count} 个重路由节点不变：{reasons} | 保留 {count} 个重路由节点不变：{reasons}",
+    "reasons": {
+      "bypassed": "已绕过或已静音",
+      "cycle": "属于一个循环",
+      "failed": "无法转换",
+      "floatingLink": "存在未连接的链接重路由",
+      "locked": "无法移除",
+      "noInput": "没有输入连接",
+      "noOutput": "没有输出连接",
+      "subgraphInput": "由子图输入提供",
+      "typeMismatch": "下游输入类型不匹配",
+      "virtualSource": "由仅前端节点提供"
+    },
+    "title": "重路由节点"
   },
   "rightSidePanel": {
     "addFavorite": "收藏",
@@ -5968,6 +6189,15 @@
       "title": "工作区库"
     }
   },
+  "signedOutPreview": {
+    "bannerAction": "登录以运行",
+    "bannerText": "您正在未登录账户的情况下探索 Comfy Cloud",
+    "body": "创建免费账户即可运行此工作流、上传自己的文件、下载结果并分享。注册后，您将返回到同一工作流。",
+    "dialogTitle": "注册以继续",
+    "heading": "在 Comfy Cloud 上运行此工作流",
+    "keepExploring": "继续探索",
+    "signUp": "注册"
+  },
   "skillPacks": {
     "errors": {
       "bodyRequired": "说明为必填项",
@@ -6479,11 +6709,17 @@
     "scheduledChangeNotice": "你的套餐将于 {date} 变更为 {plan}。",
     "signupPaymentRecovery": {
       "body": "完成付款以启动你的套餐。",
+      "cancelPayment": "取消付款",
+      "cancelingPayment": "正在取消付款…",
+      "completeVerification": "完成验证",
       "contactSupport": "联系支持团队",
       "finishPayment": "完成付款",
+      "paymentDeclined": "请选择其他付款方式以开通您的套餐。",
       "title": "你的 {plan} 付款未成功。",
       "titleNoPlan": "你的套餐付款未成功。",
-      "unavailable": "无法打开付款页面。请重试或联系支持团队。"
+      "tryAnotherPaymentMethod": "尝试其他付款方式",
+      "unavailable": "无法打开付款页面。请重试或联系支持团队。",
+      "waitingForCancellation": "请等待此次付款取消完成后再试。"
     },
     "subscribe": "订阅",
     "subscribeFailed": "订阅失败",
@@ -6698,7 +6934,8 @@
       "retryDownloadNamed": "重试下载 {model}",
       "unavailable": "不可用",
       "unknown": "未知",
-      "usedBy": "由 {nodes} 使用"
+      "usedBy": "由 {nodes} 使用",
+      "willUse": "将使用 {model}"
     },
     "error": {
       "loading": "无法打开该模板。请重试。",
@@ -6712,6 +6949,7 @@
     "loadingMore": "正在加载更多模板...",
     "modelFilter": "模型筛选",
     "modelsSelected": "已选 {count} 个模型",
+    "moreTags": "+{count} 更多：{tags}",
     "noResults": "未找到模板",
     "noResultsAskAgent": "请尝试其他关键词，或{askAgent}",
     "noResultsHint": "请尝试调整搜索或筛选条件",
@@ -6813,6 +7051,7 @@
     "migrateToLitegraphReroute": "将来的版本中将删除重定向节点。点击以迁移到litegraph-native重定向。",
     "missingMediaVerificationFailed": "无法验证缺失的媒体。部分输入可能不会显示在“问题”选项卡中。",
     "missingModelVerificationFailed": "无法验证缺失的模型。部分模型可能不会显示在“问题”选项卡中。",
+    "missingModelsReplaced": "已替换 {count} 个缺失模型 | 已替换 {count} 个缺失模型",
     "modelLoadedSuccessfully": "3D模型加载成功",
     "modelsAndCacheCleared": "模型和执行缓存已清除。",
     "modelsUnloaded": "模型已卸载。",
@@ -6842,6 +7081,7 @@
     "updateRequested": "已请求更新",
     "useApiKeyTip": "提示：无法正常登录？请使用 Comfy API Key 选项。",
     "userNotAuthenticated": "用户未认证",
+    "workflowImageMissingMedia": "部分图像无法包含在工作流图像中",
     "workflowLinksFixed": "已修复 {patched} 个节点连接，并移除 {deleted} 个无效链接。",
     "workflowLinksFixedTitle": "工作流链接已修复",
     "workflowValidationTitle": "工作流验证"
@@ -7035,6 +7275,7 @@
     "enterFilename": "输入文件名",
     "enterFilenamePrompt": "输入文件名：",
     "exportWorkflow": "导出工作流",
+    "invalidWorkflowName": "该名称不可用。请使用字母或数字，不能仅使用点、空格或斜杠。",
     "pathInUse": "“{path}”已被占用。请选择其他名称。",
     "saveWorkflow": "保存工作流",
     "savedAsApp": "已转换为应用工作流",
@@ -7042,7 +7283,8 @@
     "unreadableWorkflowMessage": "{name} 的已保存文件为空或已损坏，无法打开。你可以在工作流中将其删除。",
     "unreadableWorkflowTitle": "无法打开此工作流",
     "unsavedChangesLost": "{name} 的未保存更改已不再可用，因此已保存文件保持原样。",
-    "unsavedChangesLostTitle": "未保存的更改未能保存"
+    "unsavedChangesLostTitle": "未保存的更改未能保存",
+    "workflowNameAdjusted": "名称已更改为“{name}”：已移除无法保存的点、空格或斜杠。"
   },
   "workspace": {
     "addedToNamedWorkspace": "您已被添加到 {workspaceName}",
@@ -7058,6 +7300,8 @@
     "inviteSignIn": "登录",
     "inviteSsoUnavailable": "请让您的管理员将您添加进来",
     "inviteSsoUnavailableDetail": "暂时无法通过 SSO 账户接受邀请链接。请让工作区管理员直接将您添加到该工作区。",
+    "openCloudChoose": "选择工作区",
+    "openCloudUnavailable": "此账户无法打开所请求的工作区。",
     "switchFailed": "切换工作区失败。请重试。",
     "viewWorkspace": "查看工作区"
   },
@@ -7586,10 +7830,12 @@
     "chooseAccount": "选择一个 Cloud 账户",
     "continueWithAccount": "以 {email} 身份继续",
     "continueWithApiKey": "使用已保存的 API 密钥继续",
+    "desktopAccountDetail": "若要切换账户，请使用您在桌面版中使用的账户登录。",
     "failedDetail": "Cloud 无法确认你的 Comfy Workspace 账户。",
     "reload": "重新加载 Cloud",
     "reloadDetail": "Workspace 登录耗时过长。请重新加载 Cloud 以安全地选择账户。",
-    "signIn": "使用你的 Workspace 账户登录"
+    "signIn": "使用你的 Workspace 账户登录",
+    "signInToAnotherAccount": "登录其他账户"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "你当前无法在此账户上创建工作区。",
