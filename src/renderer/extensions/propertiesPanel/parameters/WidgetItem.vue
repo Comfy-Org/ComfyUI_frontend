@@ -3,9 +3,11 @@ import { computed, customRef, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import EditableText from '@comfyorg/design-system/common/EditableText'
+import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import LocateNodeButton from '@/platform/workflowErrors/panel/LocateNodeButton.vue'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { draggableItemClass } from '@/scripts/ui/draggableList'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
@@ -29,6 +31,8 @@ const {
   hiddenFavoriteIndicator = false,
   hiddenWidgetActions = false,
   showNodeName = false,
+  nodeNameOverride,
+  showLocateButton = false,
   parents = [],
   isShownOnParents = false
 } = defineProps<{
@@ -38,6 +42,8 @@ const {
   hiddenFavoriteIndicator?: boolean
   hiddenWidgetActions?: boolean
   showNodeName?: boolean
+  nodeNameOverride?: string
+  showLocateButton?: boolean
   parents?: SubgraphNode[]
   isShownOnParents?: boolean
 }>()
@@ -68,6 +74,8 @@ const displayNodeName = computed((): string | null => {
     untitledLabel: fallbackNodeTitle
   })
 })
+
+const shownNodeName = computed(() => nodeNameOverride ?? displayNodeName.value)
 
 const hasParents = computed(() => parents.length > 0)
 const favoriteNode = computed(() =>
@@ -101,6 +109,16 @@ const displayLabel = customRef((track, trigger) => {
     }
   }
 })
+
+async function locateNode() {
+  await useFocusNode().focusNodeInstance(node)
+}
+
+const locateTargetName = computed(() =>
+  shownNodeName.value
+    ? `${displayLabel.value} (${shownNodeName.value})`
+    : displayLabel.value
+)
 </script>
 
 <template>
@@ -135,11 +153,24 @@ const displayLabel = customRef((track, trigger) => {
       />
 
       <span
-        v-if="(showNodeName || hasParents) && displayNodeName"
+        v-if="(showNodeName || hasParents) && shownNodeName"
         class="mx-1 my-0 min-w-10 flex-1 truncate text-right text-xs text-muted-foreground"
+        :title="shownNodeName"
       >
-        {{ displayNodeName }}
+        {{ shownNodeName }}
       </span>
+      <LocateNodeButton
+        v-if="showLocateButton"
+        class="pointer-events-auto"
+        :label="
+          t(
+            'rightSidePanel.locateNodeFor',
+            { item: locateTargetName },
+            { escapeParameter: false }
+          )
+        "
+        @locate="locateNode"
+      />
       <div
         v-if="!hiddenWidgetActions"
         class="pointer-events-auto flex shrink-0 items-center gap-1"

@@ -6101,6 +6101,12 @@
     "askAgentAboutAll": "Ask agent about {count} issue | Ask agent about all {count} issues",
     "resetToDefault": "Reset to default",
     "resetAllParameters": "Reset all parameters",
+    "valueControls": {
+      "title": "VALUE CONTROLS",
+      "setAll": "Set all to…",
+      "setTargeted": "Set targeted to…",
+      "nodeWithId": "{title} #{id}"
+    },
     "missingNodePacks": {
       "title": "Missing Node Packs",
       "unsupportedTitle": "Missing node packs",
