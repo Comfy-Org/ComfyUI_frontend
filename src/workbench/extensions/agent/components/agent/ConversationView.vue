@@ -151,18 +151,32 @@ function syncBottomFlags(element: HTMLElement): number {
   return distance
 }
 
+const TRANSCRIPT_INTERACTION_EVENTS = new Set([
+  'pointerdown',
+  'keydown',
+  'touchstart'
+])
+
+function isTranscriptInteraction(
+  event: Event,
+  container: HTMLElement
+): boolean {
+  return (
+    TRANSCRIPT_INTERACTION_EVENTS.has(event.type) && event.target !== container
+  )
+}
+
+function isUpwardWheel(event: Event): boolean {
+  return event instanceof WheelEvent && event.deltaY < 0
+}
+
 function handleUserScrollInput(event: Event): void {
   clearPendingProgrammaticScroll()
   const element = scrollContainer.value
   if (followIntent.value.kind !== 'paused' || !element) return
-  const interactedWithTranscript =
-    (event.type === 'pointerdown' ||
-      event.type === 'keydown' ||
-      event.type === 'touchstart') &&
-    event.target !== element
-  if (interactedWithTranscript) return
+  if (isTranscriptInteraction(event, element)) return
   const withinTolerance = isWithinBottom(element, followIntentTolerancePx)
-  if (withinTolerance && event instanceof WheelEvent && event.deltaY < 0) return
+  if (withinTolerance && isUpwardWheel(event)) return
   dispatchFollow({
     type: 'user_input',
     atBottom: withinTolerance
