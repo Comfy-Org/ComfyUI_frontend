@@ -92,16 +92,15 @@ function rejectedTarget(op: Op | undefined): string | undefined {
   }
 }
 
-type FindLiveNode = (nodeId: string | number) => LGraphNode | undefined
+type FindLiveNode = (
+  nodeId: string | number,
+  workflowId: string | undefined
+) => LGraphNode | undefined
 
-/**
- * A refused `set_widget` also carries the widget, the live node's class and
- * a cause token, so refusals can be attributed (FRONT-3704): Desktop forwards
- * only the token, the other sinks get the names too.
- */
 function rejectedOpContext(
   op: Op | undefined,
-  findLiveNode: FindLiveNode
+  findLiveNode: FindLiveNode,
+  workflowId: string | undefined
 ): {
   nodeId?: string | number
   classType?: string
@@ -110,7 +109,7 @@ function rejectedOpContext(
 } {
   switch (op?.op) {
     case 'set_widget': {
-      const node = findLiveNode(op.node_id)
+      const node = findLiveNode(op.node_id, workflowId)
       return {
         nodeId: op.node_id,
         widget: op.widget,
@@ -213,7 +212,11 @@ export function createRejectedOpNotifier(
         errorType: widgetWrite
           ? 'error_applying_agent_widget_edit'
           : 'error_applying_agent_graph_edit',
-        ...rejectedOpContext(failed && rejectedOp(ops, failed), findLiveNode)
+        ...rejectedOpContext(
+          failed && rejectedOp(ops, failed),
+          findLiveNode,
+          result.workflowId
+        )
       }
     )
   }

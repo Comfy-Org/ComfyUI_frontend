@@ -5,6 +5,9 @@ import { defineComponent, nextTick, ref } from 'vue'
 import AppToaster from '@/components/common/AppToaster.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -15,6 +18,21 @@ import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 const WORKFLOW_ID = 'wf-rejected-widget-write'
+
+function samplerDef(): ComfyNodeDefV1 {
+  return {
+    name: 'Sampler',
+    display_name: 'Sampler',
+    category: 'test',
+    python_module: 'custom_nodes.test',
+    description: '',
+    input: { required: { seed: ['INT', {}] } },
+    output: [],
+    output_name: [],
+    output_is_list: [],
+    output_node: false
+  }
+}
 
 /**
  * The exact text `agentDuplicateInsertOpaqueWidgetWrite.spec.ts` filters the
@@ -105,7 +123,7 @@ function answerWithOpsResult(detail: Record<string, unknown>): void {
  * sender emitted, so a caller can require that its operations rode a single
  * frame rather than inferring it from an id count.
  */
-function mountFollower() {
+function mountFollower(getGraph?: () => LGraph | null) {
   // The telemetry dedupe is per notifier and each mount makes a new one.
   vi.mocked(reportError).mockClear()
   agentSocket = createFakeAgentSocket()
@@ -121,7 +139,8 @@ function mountFollower() {
     defineComponent({
       setup() {
         follower = useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
-          transport: agentSocket.transport
+          transport: agentSocket.transport,
+          getGraph
         })
         return () => null
       }
@@ -243,7 +262,6 @@ describe('a human edit the doc host rejects', () => {
     )
   })
 
-  // Desktop forwards tags but not context, so the cause rides as a tag.
   it('reports the refused widget and a cause tag for a refused widget write', async () => {
     const { submit } = mountFollower()
 
@@ -257,6 +275,30 @@ describe('a human edit the doc host rejects', () => {
           nodeId: WIDGET_EDIT.node_id,
           widget: WIDGET_EDIT.widget,
           widgetCause: 'no_live_node'
+        })
+      })
+    )
+  })
+
+  it('reports the live class and a declared cause when the widget node is on the canvas', async () => {
+    useNodeDefStore().addNodeDef(samplerDef())
+    const graph = new LGraph()
+    const node = new LGraphNode('Sampler', 'Sampler')
+    node.addWidget('number', 'seed', 1, () => {})
+    graph.add(node)
+    const { submit } = mountFollower(() => graph)
+    const edit: GraphOperation = { ...WIDGET_EDIT, node_id: node.id }
+
+    answerWithOpsResult(rejection(await submit(edit), 'unknown_widget'))
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: expect.objectContaining({ widget_cause: 'declared_input' }),
+        context: expect.objectContaining({
+          classType: 'Sampler',
+          widget: 'seed',
+          widgetCause: 'declared_input'
         })
       })
     )
