@@ -29,19 +29,24 @@
     :element
     :enabled
     :teleported
-    :suggest
-    :provider-key="registrations"
+    :providers
+    :widget="target"
   />
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { z } from 'zod'
 
 import Button from '@comfyorg/design-system/button/Button'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWidgetAugmentations } from '@/platform/extensions/useWidgetAugmentations'
-import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugmentation'
+import type {
+  TextCompletionProvider,
+  WidgetAugmentationTarget
+} from '@/platform/extensions/widgetAugmentation'
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
@@ -59,12 +64,14 @@ const {
   teleported?: boolean
 }>()
 
-const { registrations, contributions, evaluate } = useWidgetAugmentations(
-  () => target
-)
+const { contributions, evaluate } = useWidgetAugmentations(() => target)
 const edit = useTextareaEdit(element, () => enabled)
 const { t } = useI18n()
 const toast = useToast()
+const caret = ref(0)
+useEventListener(element, ['input', 'select', 'keyup', 'click'], () => {
+  caret.value = element()?.selectionStart ?? 0
+})
 
 function requireText(result: unknown) {
   return typeof result === 'string'
@@ -79,7 +86,11 @@ const hints = computed(() =>
   contributions.value.flatMap((item) => {
     const augmentation = item.augmentation
     if (augmentation.kind !== 'hint') return []
-    const text = evaluate(item, () => requireText(augmentation.text(value)))
+    const text = evaluate(item, () =>
+      requireText(
+        augmentation.text(value, { value, caret: caret.value, widget: target })
+      )
+    )
     return text ? [{ key: item.key, text }] : []
   })
 )
@@ -113,23 +124,37 @@ function apply(action: (typeof actions.value)[number]) {
     )
 }
 
-function suggest(query: string): string[] {
-  const suggestions = contributions.value.flatMap((item) => {
+const suggestionsSchema = z.array(
+  z.union([
+    z.string(),
+    z.object({
+      label: z.string(),
+      insert: z.string(),
+      detail: z.string().optional(),
+      caret: z.number().int().nonnegative().optional()
+    })
+  ])
+)
+
+const providers = computed(() =>
+  contributions.value.flatMap((item) => {
     const augmentation = item.augmentation
     if (augmentation.kind !== 'text-completion') return []
-    return (
-      evaluate(item, () => {
-        const result: unknown = augmentation.suggest(query)
-        return Array.isArray(result) &&
-          result.every((entry) => typeof entry === 'string')
-          ? { ok: true as const, value: result.slice(0, 8) }
-          : {
-              ok: false as const,
-              cause: new TypeError('Widget completion must return string[]')
-            }
-      }) ?? []
-    )
+    return [
+      {
+        key: item.key,
+        trigger: augmentation.trigger,
+        suggest: (query, context) =>
+          evaluate(item, () => {
+            const result = suggestionsSchema.safeParse(
+              augmentation.suggest(query, context)
+            )
+            return result.success
+              ? { ok: true as const, value: result.data.slice(0, 8) }
+              : { ok: false as const, cause: result.error }
+          }) ?? []
+      } satisfies TextCompletionProvider & { key: string }
+    ]
   })
-  return [...new Set(suggestions)].slice(0, 8)
-}
+)
 </script>

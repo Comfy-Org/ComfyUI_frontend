@@ -19,7 +19,7 @@
         <div
           v-for="(match, index) in matches"
           :id="`${listId}-${index}`"
-          :key="match"
+          :key="match.key"
           role="option"
           :aria-selected="index === active"
           :class="
@@ -31,7 +31,13 @@
           @pointermove="active = index"
           @click="accept(index)"
         >
-          {{ match }}
+          <div>{{ match.label }}</div>
+          <div
+            v-if="match.detail"
+            class="truncate text-xs text-muted-foreground"
+          >
+            {{ match.detail }}
+          </div>
         </div>
       </div>
     </div>
@@ -45,32 +51,41 @@
 import { useId, useTemplateRef, watch, watchEffect } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
+import type {
+  TextCompletionProvider,
+  WidgetAugmentationTarget
+} from '@/platform/extensions/widgetAugmentation'
 import { useTextareaAutocomplete } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
 
 const {
   element,
   enabled,
-  suggest,
-  providerKey,
+  providers,
+  widget,
   teleported = false
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
-  suggest: (query: string) => string[]
-  providerKey: unknown
+  providers: readonly (TextCompletionProvider & { key: string })[]
+  widget?: WidgetAugmentationTarget
   teleported?: boolean
 }>()
 
 const listId = useId()
-const { matches, active, floatingStyles, accept, close } =
+const { matches, active, floatingStyles, accept, close, sync } =
   useTextareaAutocomplete({
     element,
     floating: useTemplateRef<HTMLElement>('floating'),
     enabled: () => enabled,
-    suggest
+    providers: () => providers,
+    widget: () => widget
   })
 
-watch(() => providerKey, close)
+watch(() => providers, sync)
+watch(
+  [() => widget?.nodeType, () => widget?.widgetName, () => widget?.widgetId],
+  close
+)
 
 watchEffect((onCleanup) => {
   const input = element()

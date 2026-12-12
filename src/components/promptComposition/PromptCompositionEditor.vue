@@ -1,0 +1,375 @@
+<script setup lang="ts">
+import { omit } from 'es-toolkit'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
+
+import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
+import type { TextCompletionContext } from '@/platform/extensions/widgetAugmentation'
+import { useTextareaView } from '@/composables/useTextareaView'
+import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
+
+import PromptLocalVariables from './PromptLocalVariables.vue'
+import PromptReferences from './PromptReferences.vue'
+import PromptSampleOutput from './PromptSampleOutput.vue'
+import PromptTokenHighlights from './PromptTokenHighlights.vue'
+import type { PromptCompositionDocument } from './promptComposition'
+import { localVariableIds, previewPromptSamples } from './promptComposition'
+import type { PromptTokenKind } from './promptReferenceFormats'
+import {
+  promptHistoryAction,
+  promptTextareaClass,
+  promptTokenNote
+} from './promptEditorUi'
+import {
+  promptReferenceFormats,
+  promptTokens,
+  openDialogueTags,
+  referenceFormat,
+  referenceSuggestions,
+  sectionSuggestions
+} from './promptReferenceFormats'
+
+const draft = defineModel<PromptCompositionDocument>({
+  required: true
+})
+const { readOnly = false, teleported = false } = defineProps<{
+  readOnly?: boolean
+  teleported?: boolean
+}>()
+const emit = defineEmits<{ undo: []; redo: [] }>()
+const { t } = useI18n()
+const id = useId()
+const editor = useTemplateRef('editor')
+const variableEditor = useTemplateRef('variableEditor')
+const field = useTemplateRef('field')
+const highlights = useTemplateRef('highlights')
+const hoveredToken = ref<{
+  from: number
+  note: string
+  box: { left: string; top: string; width: string; height: string }
+}>()
+const scrollTop = ref(0)
+const syntaxCollapsed = ref(true)
+const previewCollapsed = ref(true)
+const selection = ref({ start: 0, end: 0 })
+const preview = computed(() =>
+  previewPromptSamples(draft.value.text, draft.value.variables)
+)
+const referencedIds = computed(() => localVariableIds(draft.value.text))
+const format = computed(() => referenceFormat(draft.value.referenceFormat))
+const tokens = computed(() =>
+  promptTokens(
+    draft.value.text,
+    new Set(draft.value.variables.map(({ id }) => id)),
+    format.value?.id
+  )
+)
+const formatOptions = computed(() => [
+  { name: t('promptComposition.noFormat'), value: 'none' },
+  ...promptReferenceFormats.map(({ id, label }) => ({ name: label, value: id }))
+])
+function withKindDetail<T extends { kind: PromptTokenKind }>({
+  kind,
+  ...suggestion
+}: T) {
+  return { ...suggestion, detail: t(`promptComposition.tokenKind.${kind}`) }
+}
+
+const completions = computed(() => {
+  const variables = draft.value.variables
+  const formatId = format.value?.id
+  const modelReferences = formatId
+    ? [
+        {
+          key: 'model-references',
+          trigger: { open: '<', close: '>' },
+          suggest: (query: string, context: TextCompletionContext) =>
+            referenceSuggestions(formatId, query, {
+              openTags: openDialogueTags(context.value, context.caret)
+            }).map(withKindDetail)
+        },
+        {
+          key: 'section-headings',
+          suggest: (_query: string, context: TextCompletionContext) =>
+            sectionSuggestions(formatId, context.value, context.caret).map(
+              withKindDetail
+            )
+        }
+      ]
+    : []
+  return [
+    ...modelReferences,
+    {
+      key: 'local-variables',
+      trigger: { open: '[[', close: ']]' },
+      suggest: (query: string) =>
+        variables
+          .filter(({ label, id }) =>
+            `${label}\n${id}`
+              .toLocaleLowerCase()
+              .includes(query.toLocaleLowerCase())
+          )
+          .map(({ id, label }) => ({
+            label: label || id,
+            insert: `[[${id}]]`,
+            detail: `[[${id}]]`
+          }))
+    }
+  ]
+})
+
+const { isComposing } = useTextareaView(textareaElement, () => draft.value.text)
+
+watch(
+  () => draft.value.text,
+  async () => {
+    await nextTick()
+    rememberSelection()
+  },
+  { flush: 'post' }
+)
+
+function textareaElement(): HTMLTextAreaElement | undefined {
+  const element: unknown = editor.value?.$el
+  return element instanceof HTMLTextAreaElement ? element : undefined
+}
+
+function rememberSelection() {
+  const element = textareaElement()
+  if (element)
+    selection.value = {
+      start: element.selectionStart,
+      end: element.selectionEnd
+    }
+}
+
+function updateText(value: string | number | undefined) {
+  if (readOnly) return
+  draft.value = { ...draft.value, text: String(value ?? '') }
+}
+
+function replaceSelection(token: string) {
+  const element = textareaElement()
+  if (!element) return
+  const { start, end } = selection.value
+  element.setRangeText(token, start, end)
+  element.setSelectionRange(start + token.length, start + token.length)
+  rememberSelection()
+  return element.value
+}
+
+function insert(variableId: string) {
+  if (readOnly) return
+  const text = replaceSelection(`[[${variableId}]]`)
+  if (text === undefined) return
+  updateText(text)
+  textareaElement()?.focus()
+}
+
+async function addVariable() {
+  if (readOnly) return
+  const usedIds = new Set([
+    ...draft.value.variables.map((variable) => variable.id),
+    ...referencedIds.value
+  ])
+  let number = 1
+  while (usedIds.has(`variable_${number}`)) number++
+  const variableId = `variable_${number}`
+  const { start, end } = selection.value
+  const value = draft.value.text.slice(start, end)
+  const text = replaceSelection(`[[${variableId}]]`)
+  if (text === undefined) return
+  draft.value = {
+    ...draft.value,
+    text,
+    variables: [
+      ...draft.value.variables,
+      {
+        id: variableId,
+        label: t('promptComposition.newVariable', { number }),
+        value
+      }
+    ]
+  }
+  await nextTick()
+  variableEditor.value?.focusVariable(variableId)
+}
+
+function removeVariable(variableId: string) {
+  if (readOnly || referencedIds.value.includes(variableId)) return
+  draft.value = {
+    ...draft.value,
+    variables: draft.value.variables.filter(({ id }) => id !== variableId)
+  }
+}
+
+async function createVariable(variableId: string) {
+  if (readOnly || draft.value.variables.some(({ id }) => id === variableId))
+    return
+  draft.value = {
+    ...draft.value,
+    variables: [
+      ...draft.value.variables,
+      { id: variableId, label: variableId, value: '' }
+    ]
+  }
+  await nextTick()
+  variableEditor.value?.focusVariable(variableId)
+}
+
+function setReferenceFormat(value: string | number | undefined) {
+  if (readOnly) return
+  const rest = omit(draft.value, ['referenceFormat'])
+  draft.value = referenceFormat(String(value))
+    ? { ...rest, referenceFormat: String(value) }
+    : rest
+}
+
+function hoverToken(event: MouseEvent) {
+  const hit = highlights.value?.tokenAt(event.clientX, event.clientY)
+  const note = hit && promptTokenNote(hit.token, format.value?.label)
+  const origin = field.value?.getBoundingClientRect()
+  hoveredToken.value =
+    hit && note && origin
+      ? {
+          from: hit.token.from,
+          note,
+          box: {
+            left: `${hit.rect.left - origin.left}px`,
+            top: `${hit.rect.top - origin.top}px`,
+            width: `${hit.rect.width}px`,
+            height: `${hit.rect.height}px`
+          }
+        }
+      : undefined
+}
+
+function scrollPrompt(event: Event) {
+  hoveredToken.value = undefined
+  if (event.target instanceof HTMLTextAreaElement)
+    scrollTop.value = event.target.scrollTop
+}
+
+function onHistoryKey(event: KeyboardEvent) {
+  const action = promptHistoryAction(event, { readOnly })
+  if (action === 'redo') emit('redo')
+  else if (action === 'undo') emit('undo')
+}
+</script>
+
+<template>
+  <div
+    class="@container min-w-0 space-y-4 text-foreground"
+    @keydown="onHistoryKey"
+  >
+    <p :id="`${id}-help`" class="sr-only">
+      {{ t('promptComposition.insertHelp') }}
+    </p>
+    <div ref="field" class="relative">
+      <PromptTokenHighlights
+        ref="highlights"
+        :text="draft.text"
+        :tokens
+        :scroll-top="scrollTop"
+        :class="
+          cn(
+            promptTextareaClass,
+            'absolute inset-0 resize-none scrollbar-gutter-stable border-transparent px-3 py-2',
+            isComposing ? 'text-transparent' : 'text-foreground'
+          )
+        "
+      />
+      <Textarea
+        :id="`${id}-prompt`"
+        ref="editor"
+        :model-value="draft.text"
+        :readonly="readOnly"
+        :aria-label="t('promptComposition.template')"
+        :aria-describedby="`${id}-help`"
+        :class="
+          cn(
+            promptTextareaClass,
+            'relative min-h-40 bg-transparent',
+            !isComposing && 'text-transparent caret-foreground'
+          )
+        "
+        @compositionstart="isComposing = true"
+        @compositionend="isComposing = false"
+        @update:model-value="updateText"
+        @select="rememberSelection"
+        @keyup="rememberSelection"
+        @click="rememberSelection"
+        @scroll="scrollPrompt"
+        @mousemove="hoverToken"
+        @mouseleave="hoveredToken = undefined"
+      />
+      <Tooltip v-if="hoveredToken" :key="hoveredToken.from" open>
+        <TooltipTrigger as-child>
+          <span
+            class="pointer-events-none absolute"
+            :style="hoveredToken.box"
+          />
+        </TooltipTrigger>
+        <TooltipContent>{{ hoveredToken.note }}</TooltipContent>
+      </Tooltip>
+    </div>
+    <TextareaAutocomplete
+      :element="textareaElement"
+      :enabled="!readOnly"
+      :providers="completions"
+      :teleported
+    />
+    <PromptReferences
+      :tokens
+      :variables="draft.variables"
+      :format-label="format?.label"
+      :read-only="readOnly"
+      @activate="variableEditor?.focusVariable($event)"
+      @create="createVariable"
+      @add="addVariable"
+    />
+    <PromptLocalVariables
+      ref="variableEditor"
+      :model-value="draft.variables"
+      :read-only="readOnly"
+      :referenced-ids="referencedIds"
+      @update:model-value="draft = { ...draft, variables: $event }"
+      @insert="insert"
+      @remove="removeVariable"
+    />
+    <PropertiesAccordionItem
+      v-model:collapse="syntaxCollapsed"
+      :label="
+        format
+          ? t('promptComposition.syntaxSelected', { format: format.label })
+          : t('promptComposition.syntax')
+      "
+      class="border-t border-border"
+    >
+      <div class="space-y-3 px-4">
+        <AppSingleSelect
+          :model-value="format?.id ?? 'none'"
+          :options="formatOptions"
+          :disabled="readOnly"
+          :accessible-label="t('promptComposition.referenceFormat')"
+          class="w-full max-w-72"
+          @update:model-value="setReferenceFormat"
+        />
+      </div>
+    </PropertiesAccordionItem>
+    <PropertiesAccordionItem
+      v-model:collapse="previewCollapsed"
+      :label="t('promptComposition.preview')"
+      class="border-t border-border"
+    >
+      <PromptSampleOutput :preview class="px-4" />
+    </PropertiesAccordionItem>
+  </div>
+</template>
