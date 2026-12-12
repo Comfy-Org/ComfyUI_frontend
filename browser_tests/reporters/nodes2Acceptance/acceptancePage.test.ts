@@ -1,0 +1,354 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  acceptanceItems,
+  renderAcceptance
+} from '@e2e/reporters/nodes2Acceptance/acceptancePage'
+import type { BaselineEntry } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import { triageNode } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import { surveyed } from '@e2e/reporters/nodes2Acceptance/layoutTestData'
+import type {
+  Nodes2Status,
+  Row,
+  Section
+} from '@e2e/reporters/nodes2Acceptance/report'
+import type { Requirement } from '@e2e/reporters/nodes2Acceptance/requirements'
+
+const INPUTS = 'Node inputs'
+const PACKS = 'Popular node packs'
+const PACK = 'some-pack'
+
+function row(nodes2: Nodes2Status, requirement: Partial<Requirement>): Row {
+  const full: Requirement = {
+    group: 'Group',
+    text: 'A criterion',
+    ...requirement
+  }
+  return {
+    requirement: full,
+    group: full.group,
+    description: full.text,
+    result: nodes2 === 'pass' ? 'Meets the requirement' : 'Differs',
+    litegraph: 'pass',
+    nodes2
+  }
+}
+
+const section = (title: string, rows: Row[]): Section => ({
+  title,
+  note: '',
+  commit: 'main abc',
+  finishedAt: '',
+  historical: false,
+  rows,
+  leftOut: []
+})
+
+function broken(overrides: Partial<BaselineEntry> = {}): BaselineEntry {
+  return {
+    pack: PACK,
+    type: 'Broken Node',
+    kind: 'notRendered',
+    status: 'broken',
+    summary: 'The node never appears.',
+    ticket: 'FRONT-1',
+    ...overrides
+  }
+}
+
+const nodeRun = (stillBroken: boolean, baseline: BaselineEntry[]) =>
+  triageNode(
+    PACK,
+    {
+      ...surveyed({}, stillBroken ? { rendered: false } : {}),
+      type: 'Broken Node'
+    },
+    baseline
+  )
+
+const outcomes = (
+  sections: Section[],
+  triaged = [nodeRun(false, [])],
+  baseline: BaselineEntry[] = []
+) =>
+  acceptanceItems(sections, triaged, baseline).map((item) => [
+    item.text,
+    item.outcome,
+    item.blocks
+  ])
+
+describe('acceptanceItems', () => {
+  it('lists required criteria that pass or fail, and other tests only when they fail', () => {
+    expect(
+      outcomes([
+        section(INPUTS, [
+          row('pass', { text: 'required pass', priority: 'MUST' }),
+          row('fail', { text: 'required fail', priority: 'SHOULD' }),
+          row('pass', { text: 'nice pass', priority: 'NICE' }),
+          row('fail', { text: 'nice fail', priority: 'NICE' }),
+          row('fail', { text: 'exempt', priority: 'MUST', notGating: 'GTM' })
+        ])
+      ])
+    ).toEqual([
+      ['required pass', 'PASS', false],
+      ['required fail', 'FAIL', true],
+      ['nice fail', 'FAIL', false]
+    ])
+  })
+
+  it('keeps every custom node pack feature on the page, blocking while it fails and SKIP once punted', () => {
+    expect(
+      outcomes([
+        section(PACKS, [
+          row('pass', { text: 'fixed', priority: 'NICE' }),
+          row('fail', { text: 'broken', priority: 'NICE' }),
+          row('fail', {
+            text: 'accepted',
+            priority: 'NICE',
+            punted: "WON'T FIX: minor"
+          })
+        ])
+      ])
+    ).toEqual([
+      ['fixed', 'PASS', false],
+      ['broken', 'FAIL', true],
+      ['accepted', 'SKIP', false]
+    ])
+  })
+
+  it('leaves out a pack feature whose tests run only in another run, and blocks one with no result', () => {
+    expect(
+      outcomes([
+        section(PACKS, [
+          row('notTested', {
+            text: 'other run only',
+            priority: 'NICE',
+            notTested: 'Runs only with the upstream patches applied.'
+          }),
+          row('notTested', { text: 'no result', priority: 'NICE' })
+        ])
+      ])
+    ).toEqual([['no result', 'NO RESULT', true]])
+  })
+
+  it.for([
+    ['still broken', true, broken(), 'FAIL', true],
+    ['fixed', false, broken(), 'PASS', false],
+    [
+      'accepted as only slightly different',
+      true,
+      broken({ punted: "WON'T FIX: minor" }),
+      'SKIP',
+      false
+    ],
+    [
+      'left for kijai to fix',
+      true,
+      broken({ punted: 'KIJAI WILL FIX: kijai ships it' }),
+      'SKIP',
+      false
+    ]
+  ] as const)(
+    'keeps a known broken node on the page when it is %s',
+    ([, stillBroken, entry, outcome, blocks]) => {
+      expect(outcomes([], [nodeRun(stillBroken, [entry])], [entry])).toEqual([
+        ['Broken Node', outcome, blocks]
+      ])
+    }
+  )
+
+  it('lists a pack once, its feature tests followed by its broken node types, even when the names are spelt differently', () => {
+    const entry = broken({ pack: 'Comfy_Some_Pack' })
+    const items = acceptanceItems(
+      [
+        section(PACKS, [
+          row('fail', {
+            group: 'comfy-some-pack',
+            text: 'feature',
+            priority: 'MUST'
+          })
+        ])
+      ],
+      [],
+      [entry]
+    )
+
+    expect(items.map((item) => [item.group, item.text])).toEqual([
+      ['comfy-some-pack', 'feature'],
+      ['comfy-some-pack', 'Broken Node']
+    ])
+  })
+
+  it('splits node inputs into the acceptance page categories', () => {
+    const items = acceptanceItems(
+      [
+        section(INPUTS, [
+          row('fail', {
+            group: 'Events, states and menus',
+            text: 'event',
+            priority: 'MUST'
+          }),
+          row('fail', {
+            group: 'Size and layout',
+            text: 'size',
+            priority: 'TBD'
+          }),
+          row('fail', {
+            group: 'Value behavior',
+            text: 'value',
+            priority: 'MUST'
+          })
+        ])
+      ],
+      [],
+      []
+    )
+
+    expect(items.map((item) => [item.category, item.text])).toEqual([
+      ['Node inputs: size and layout', 'size'],
+      ['Node inputs: value behavior', 'value'],
+      ['Node inputs: events, states and menus', 'event']
+    ])
+  })
+
+  it('shows a known broken node the survey did not reach as having no result', () => {
+    expect(outcomes([], [], [broken()])).toEqual([
+      ['Broken Node', 'NO RESULT', true]
+    ])
+  })
+})
+
+describe('renderAcceptance', () => {
+  it('embeds the screenshots through the image source it is given', () => {
+    const entry = broken()
+    const html = renderAcceptance(
+      [],
+      [nodeRun(true, [entry])],
+      [entry],
+      ['main abc'],
+      'now',
+      (path) => `data:image/png;base64,${path.length}`
+    )
+
+    expect(html).toContain('src="data:image/png;base64,')
+    expect(html).not.toContain('src="layout/img/')
+  })
+
+  it('summarizes every test and shows the A/B screenshots of a broken node', () => {
+    const entry = broken()
+    const html = renderAcceptance(
+      [section(PACKS, [row('fail', { priority: 'MUST' })])],
+      [nodeRun(true, [entry])],
+      [entry],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toContain(
+      '<h1>Nodes 2.0 acceptance: <span class="fail">FAIL</span>'
+    )
+    expect(html).toContain('To ship, fix the 2 red rows.')
+    expect(html).toContain('src="layout/img/pack/0.classic.png"')
+    expect(html).toContain('src="layout/img/pack/0.nodes2.png"')
+  })
+
+  it('lists each Nodes 2.0 feature custom nodes rely on, failing while a test that cites it fails', () => {
+    const html = renderAcceptance(
+      [
+        section(PACKS, [
+          row('fail', {
+            text: 'drag release',
+            priority: 'NICE',
+            causes: ['NC-02']
+          }),
+          row('pass', {
+            text: 'key shortcut',
+            priority: 'MUST',
+            causes: ['NC-03']
+          })
+        ])
+      ],
+      [],
+      [],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toMatch(
+      /<tr id="NC-02" class="failing">[\s\S]*?FAIL[\s\S]*?drag release/
+    )
+    expect(html).toMatch(/<tr id="NC-03" class="">[\s\S]*?PASS/)
+    expect(html).toContain('Cause: <a href="#NC-02">NC-02</a>')
+  })
+
+  it("marks a feature the team won't fix as a skip, naming the custom node tests it leaves unmet", () => {
+    const html = renderAcceptance(
+      [
+        section(PACKS, [
+          row('fail', {
+            text: 'drawn badge',
+            priority: 'NICE',
+            causes: ['NC-01']
+          })
+        ])
+      ],
+      [],
+      [],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toMatch(
+      /<tr id="NC-01" class="">[\s\S]*?SKIP[\s\S]*?WON'T FIX[\s\S]*?drawn badge/
+    )
+    expect(html).toContain('0 of 18 breaking custom nodes')
+  })
+
+  it("counts KIJAI WILL FIX skips apart from WON'T FIX ones, and fails any other unmet row", () => {
+    const entry = broken({ punted: 'KIJAI WILL FIX: kijai ships it' })
+    const html = renderAcceptance(
+      [
+        section(PACKS, [
+          row('fail', { text: 'won’t fix', punted: "WON'T FIX: minor" }),
+          row('fail', {
+            text: 'kijai will fix',
+            punted: 'KIJAI WILL FIX: kijai ships it'
+          }),
+          row('fail', { text: 'still to do', priority: 'NICE' })
+        ])
+      ],
+      [nodeRun(true, [entry])],
+      [entry],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toContain("Skipped: 1 WON'T FIX, 2 KIJAI WILL FIX.")
+    expect(html).toMatch(
+      /<tr class="overall"><td>All tests<\/td><td>4<\/td><td class="pass">0<\/td><td class="fail">1<\/td><td>0<\/td><td>3<\/td>/
+    )
+  })
+
+  it('leaves a category marked unreliable out of the totals and the verdict, and says why', () => {
+    const html = renderAcceptance(
+      [
+        section('Performance', [row('fail', { text: 'pan', priority: 'MUST' })])
+      ],
+      [],
+      [],
+      ['main abc'],
+      'now',
+      (path) => path,
+      new Map([
+        ['Performance comparable to Litegraph', 'The machine was under load.']
+      ])
+    )
+
+    expect(html).toContain(
+      '<h1>Nodes 2.0 acceptance: <span class="pass">PASS</span>'
+    )
+    expect(html).toContain('Not counted: unreliable this run')
+    expect(html).toContain('The machine was under load.')
+    expect(html).toMatch(/<tr class="overall"><td>All tests<\/td><td>0<\/td>/)
+  })
+})
