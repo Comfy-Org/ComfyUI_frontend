@@ -130,6 +130,13 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   const components = useWidgetComponents()
   const graphWidgets = ref(new Map<UUID, Map<WidgetId, WidgetEntity>>())
   const graphNodeWidgetOrders = ref(new Map<UUID, Map<NodeId, WidgetId[]>>())
+  /**
+   * Every registered widget id, grouped by owning node. Unlike
+   * {@link graphNodeWidgetOrders} an id stays here until its widget entity is
+   * deleted, so node cleanup can find a node's widgets without scanning the
+   * whole graph.
+   */
+  const graphNodeWidgetIds = new Map<UUID, Map<NodeId, Set<WidgetId>>>()
   const convertedRestoredValues = new Map<string, ConvertedRestoredValue>()
   const graphWidgetRestorations = new Map<
     UUID,
@@ -247,6 +254,33 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return graphWidgets.value.get(graphId)
   }
 
+  function indexNodeWidget(
+    graphId: UUID,
+    nodeId: NodeId,
+    widgetId: WidgetId
+  ): void {
+    let nodes = graphNodeWidgetIds.get(graphId)
+    if (!nodes) {
+      nodes = new Map()
+      graphNodeWidgetIds.set(graphId, nodes)
+    }
+    const ids = nodes.get(nodeId)
+    if (ids) ids.add(widgetId)
+    else nodes.set(nodeId, new Set([widgetId]))
+  }
+
+  function unindexNodeWidget(
+    graphId: UUID,
+    nodeId: NodeId,
+    widgetId: WidgetId
+  ): void {
+    const nodes = graphNodeWidgetIds.get(graphId)
+    const ids = nodes?.get(nodeId)
+    if (!nodes || !ids?.delete(widgetId)) return
+    if (ids.size === 0) nodes.delete(nodeId)
+    if (nodes.size === 0) graphNodeWidgetIds.delete(graphId)
+  }
+
   function getGraphNodeWidgetOrders(graphId: UUID): Map<NodeId, WidgetId[]> {
     const widgetOrders = graphNodeWidgetOrders.value.get(graphId)
     if (widgetOrders) return widgetOrders
@@ -350,6 +384,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
         suppression: { ...visibility.suppression }
       }
     })
+    indexNodeWidget(graphId, nodeId, widgetId)
     appendNodeWidgetOrder(widgetId)
     const registered = widgets.get(widgetId)?.state
     if (registered) observeValue(registered, graphId)
@@ -483,8 +518,9 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
   function releaseWidget(widgetId: WidgetId): boolean {
     if (!isWidgetId(widgetId)) return false
 
-    const { graphId } = parseWidgetId(widgetId)
+    const { graphId, nodeId } = parseWidgetId(widgetId)
     removeNodeWidgetOrder(widgetId)
+    unindexNodeWidget(graphId, nodeId, widgetId)
     return graphWidgets.value.get(graphId)?.delete(widgetId) ?? false
   }
 
@@ -521,6 +557,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     widgets.delete(oldId)
     entity.state.name = name
     widgets.set(newId, entity)
+    unindexNodeWidget(graphId, nodeId, oldId)
+    indexNodeWidget(graphId, nodeId, newId)
     components.move(oldId, newId)
     if (index === -1) order.push(newId)
     else order.splice(index, 1, newId)
@@ -609,6 +647,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     if (discardValues) {
       for (const widgetId of order) {
         graphWidgets.value.get(graphId)?.delete(widgetId)
+        unindexNodeWidget(graphId, localNodeId, widgetId)
       }
     }
     graphOrders.delete(localNodeId)
@@ -618,13 +657,14 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     components.clearNode(graphId, nodeId)
     graphWidgetRestorations.get(graphId)?.delete(nodeId)
     const widgets = graphWidgets.value.get(graphId)
-    if (widgets) {
-      for (const [id, entity] of widgets) {
-        if (entity.state.nodeId !== nodeId) continue
-        widgets.delete(id)
-      }
-      if (widgets.size === 0) graphWidgets.value.delete(graphId)
+    const nodeWidgetIds = graphNodeWidgetIds.get(graphId)
+    const ids = nodeWidgetIds?.get(nodeId)
+    if (ids) {
+      nodeWidgetIds?.delete(nodeId)
+      if (nodeWidgetIds?.size === 0) graphNodeWidgetIds.delete(graphId)
+      if (widgets) for (const id of ids) widgets.delete(id)
     }
+    if (widgets?.size === 0) graphWidgets.value.delete(graphId)
 
     const widgetOrders = graphNodeWidgetOrders.value.get(graphId)
     widgetOrders?.delete(nodeId)
@@ -635,6 +675,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     components.clearGraph(graphId)
     graphWidgets.value.delete(graphId)
     graphNodeWidgetOrders.value.delete(graphId)
+    graphNodeWidgetIds.delete(graphId)
     graphWidgetRestorations.delete(graphId)
   }
 
