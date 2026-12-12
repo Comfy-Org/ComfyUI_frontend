@@ -338,7 +338,6 @@ function logReport(
   const log = options.level === 'warning' ? console.warn : console.error
   log(`${REPORTED_ERROR_PREFIX}${options.errorType}${suffix}`, cause)
 }
-/** Firefox throws this bare string when the tab runs out of memory: the browser failed, not the caller. */
 const BROWSER_OUT_OF_MEMORY = 'out of memory'
 function withBrowserLevel(
   cause: unknown,
