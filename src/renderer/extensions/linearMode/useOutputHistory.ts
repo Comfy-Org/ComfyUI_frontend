@@ -2,6 +2,7 @@ import { useAsyncState } from '@vueuse/core'
 import type { ComputedRef } from 'vue'
 import { computed, toValue, watchEffect } from 'vue'
 
+import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -80,6 +81,12 @@ export function useOutputHistory(): {
   })
 
   const resolvedCache = linearStore.resolvedOutputsCache
+  // Keep streamed results only for this exact history publication while its
+  // descriptors are unavailable. A replaced source cannot reuse them.
+  const streamedFallbacks = new WeakMap<
+    NonNullable<ReturnType<typeof history.getOutputObserver>>,
+    AugmentedResultItem[]
+  >()
   const asyncRefs = new Map<
     string,
     ReturnType<typeof useAsyncState<AugmentedResultItem[]>>['state']
@@ -88,38 +95,58 @@ export function useOutputHistory(): {
   function allOutputs(item?: AssetItem): AugmentedResultItem[] {
     if (!item?.id) return []
 
-    const cached = resolvedCache.get(item.id)
-    if (cached) return filterByOutputNodes(cached)
-
     const user_metadata = getOutputAssetMetadata(item.user_metadata)
     if (!user_metadata) return []
 
-    if (linearStore.pendingResolve.has(user_metadata.jobId)) {
-      const ordered = linearStore.inProgressItems
-        .filter((i) => i.jobId === user_metadata.jobId && i.output)
-        .map((i) => i.output!)
-      if (ordered.length > 0) {
-        resolvedCache.set(item.id, ordered)
-        return filterByOutputNodes(ordered)
+    const observe = history.getOutputObserver(user_metadata)
+    if (!observe) {
+      const cached = resolvedCache.get(item.id)
+      if (cached) return filterByOutputNodes(cached)
+    }
+
+    const current = getInProgressOutputs(user_metadata.jobId)
+    if (observe) {
+      const resolved = observe()
+      if (resolved) {
+        streamedFallbacks.delete(observe)
+        return filterByOutputNodes([...resolved].reverse())
       }
+      if (current.length) streamedFallbacks.set(observe, current)
+      return filterByOutputNodes(
+        streamedFallbacks.get(observe) ??
+          [...(user_metadata.allOutputs ?? [])].reverse()
+      )
     }
+    if (current.length) {
+      resolvedCache.set(item.id, current)
+      return filterByOutputNodes(current)
+    }
+    return filterByOutputNodes(resolveLegacyOutputs(item.id, user_metadata))
+  }
 
+  function getInProgressOutputs(jobId: string) {
+    if (!linearStore.pendingResolve.has(jobId)) return []
+    return linearStore.inProgressItems.flatMap((item) =>
+      item.jobId === jobId && item.output ? [item.output] : []
+    )
+  }
+
+  function resolveLegacyOutputs(itemId: string, metadata: OutputAssetMetadata) {
     if (
-      user_metadata.allOutputs?.length &&
-      (!user_metadata.outputCount ||
-        user_metadata.outputCount <= user_metadata.allOutputs.length)
+      metadata.allOutputs?.length &&
+      (!metadata.outputCount ||
+        metadata.outputCount <= metadata.allOutputs.length)
     ) {
-      const reversed = [...user_metadata.allOutputs].reverse()
-      resolvedCache.set(item.id, reversed)
-      return filterByOutputNodes(reversed)
+      const reversed = [...metadata.allOutputs].reverse()
+      resolvedCache.set(itemId, reversed)
+      return reversed
     }
 
-    const existing = asyncRefs.get(item.id)
-    if (existing) return filterByOutputNodes(existing.value)
+    const existing = asyncRefs.get(itemId)
+    if (existing) return existing.value
 
-    const itemId = item.id
     const outputRef = useAsyncState(
-      getJobDetail(user_metadata.jobId).then((jobDetail) => {
+      getJobDetail(metadata.jobId).then((jobDetail) => {
         if (!jobDetail?.outputs) return []
         const results = Object.entries(jobDetail.outputs)
           .flatMap(flattenNodeOutput)
@@ -129,8 +156,8 @@ export function useOutputHistory(): {
       }),
       []
     ).state
-    asyncRefs.set(item.id, outputRef)
-    return filterByOutputNodes(outputRef.value)
+    asyncRefs.set(itemId, outputRef)
+    return outputRef.value
   }
 
   function selectFirstHistory() {
@@ -150,7 +177,12 @@ export function useOutputHistory(): {
         return m?.jobId === jobId
       })
       if (!asset) continue
-      const loaded = allOutputs(asset).length > 0
+      const metadata = getOutputAssetMetadata(asset.user_metadata)
+      const observe = metadata && history.getOutputObserver(metadata)
+      // Do not absorb streamed items until the shared history source has
+      // published, rather than mistaking a preview for a complete result.
+      const results = allOutputs(asset)
+      const loaded = results.length > 0 && (!observe || observe() !== undefined)
       if (loaded) {
         linearStore.resolveIfReady(jobId, true)
         if (!linearStore.selectedId) selectFirstHistory()
