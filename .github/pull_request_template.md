@@ -14,3 +14,15 @@
   Link QA evidence and before/after screenshots or recordings where useful.
 - After release: logs, telemetry or metrics that indicate success or failure.
 -->
+
+<!--
+## If an agent may approve this
+
+Only needed when you expect agentic approval rather than a human reviewer.
+To include this section, remove the surrounding HTML comment markers and replace the prompts below.
+See docs/guidance/agentic-approval.md.
+- Claim: what observable behaviour differs after this change?
+- Evidence: link the test result, recording or output that demonstrates the claim.
+- Detectability: if this breaks later, how would we find out? A failing test, an error report, a
+  log, a lint rule, a CI check. If there is none, add one here.
+-->
