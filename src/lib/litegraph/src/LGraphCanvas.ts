@@ -4376,21 +4376,30 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     graph.beforeChange()
 
     const toDelete = [...this.selectedItems]
-    this.withSelectionNotificationsSuppressed(() => {
-      for (const item of toDelete) {
-        if (item instanceof LGraphNode) {
-          const node = item
-          if (node.block_delete) continue
-          node.connectInputToOutput()
-          graph.remove(node)
-          this.onNodeDeselected?.(node)
-        } else if (item instanceof LGraphGroup) {
-          graph.remove(item)
-        } else if (item instanceof Reroute) {
-          graph.removeReroute(item.id)
+    let removedNodes = 0
+    try {
+      this.withSelectionNotificationsSuppressed(() => {
+        for (const item of toDelete) {
+          if (item instanceof LGraphNode) {
+            const node = item
+            if (node.block_delete) continue
+            node.connectInputToOutput()
+            // One execution order update after the loop, not one per node
+            graph.remove(node, { skipComputeOrder: true })
+            // remove() can decline (e.g. ignore_remove); count only real removals
+            if (graph.getNodeById(node.id) !== node) removedNodes++
+            this.onNodeDeselected?.(node)
+          } else if (item instanceof LGraphGroup) {
+            graph.remove(item)
+          } else if (item instanceof Reroute) {
+            graph.removeReroute(item.id)
+          }
         }
-      }
-    })
+      })
+    } finally {
+      // Also when a deselection hook throws, so removed nodes never stay in the execution order
+      if (removedNodes > 0) graph.updateExecutionOrder()
+    }
 
     applyCanvasSelection(this, { type: 'selection.clear' })
     this.current_node = null

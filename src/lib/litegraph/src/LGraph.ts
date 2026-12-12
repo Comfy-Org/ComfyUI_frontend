@@ -321,6 +321,11 @@ export interface GraphRemoveOptions {
   force?: boolean
   /** Keep the subgraph definitions the node references; the caller re-creates the node elsewhere in the same root graph. */
   preserveSubgraphDefinitions?: boolean
+  /**
+   * If true, skip recomputing execution order after removing the node.
+   * Callers that remove many nodes should call {@link LGraph.updateExecutionOrder} once afterwards.
+   */
+  skipComputeOrder?: boolean
 }
 
 export interface LGraphExtra extends Dictionary<unknown> {
@@ -1486,7 +1491,7 @@ export class LGraph
     this.afterChange()
     this.change()
 
-    this.updateExecutionOrder()
+    if (!options.skipComputeOrder) this.updateExecutionOrder()
   }
 
   /**
