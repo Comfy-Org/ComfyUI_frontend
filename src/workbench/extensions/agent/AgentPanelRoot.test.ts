@@ -5939,7 +5939,19 @@ describe('AgentPanelRoot attach flow', () => {
         upload_error_detail: 'disk full'
       }
     })
-    const serializedReport = JSON.stringify(vi.mocked(reportError).mock.calls)
+    const serializedReport = vi
+      .mocked(reportError)
+      .mock.calls.map(([error, context]) =>
+        [
+          error instanceof Error
+            ? `${error.message}\n${error.stack ?? ''}`
+            : String(error),
+          JSON.stringify(error),
+          JSON.stringify(context)
+        ].join('\n')
+      )
+      .join('\n')
+    expect(serializedReport).toContain('Agent attachment upload failed')
     expect(serializedReport).not.toContain('cat.png')
     expect(serializedReport).not.toContain(privatePrompt)
     expect(serializedReport).not.toContain(privatePath)
