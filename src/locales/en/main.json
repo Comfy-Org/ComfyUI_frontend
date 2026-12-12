@@ -1492,7 +1492,7 @@
     "enterFilenamePrompt": "Enter the filename:",
     "pathInUse": "\"{path}\" is already in use. Choose a different name.",
     "invalidWorkflowName": "That name can't be used. Use letters or numbers, not only dots, spaces or slashes.",
-    "workflowNameAdjusted": "Name changed to \"{name}\": removed dots, spaces or slashes that can't be saved.",
+    "workflowNameAdjusted": "Name changed to \"{name}\": removed or replaced characters that can't be used in a file name.",
     "saveWorkflow": "Save workflow",
     "savedAsApp": "Converted to app workflow",
     "savedAsWorkflow": "Converted to node graph only workflow",
