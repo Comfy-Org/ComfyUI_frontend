@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from 'vitest'
 
 import type { AskUserResolution, MessagePart } from './agentMessageParts'
 import {
+  hidesTurnWait,
   askExpiresAtMsOf,
   markAskParts,
   isCreditsStopPart,
@@ -419,6 +420,60 @@ describe('toAskOrNoticePart', () => {
       type: 'askUnavailable',
       askId: 'turn-1:call-1'
     })
+  })
+})
+
+describe('hidesTurnWait', () => {
+  const question = {
+    type: 'askUser',
+    askId: 'q',
+    prompt: 'Which one?',
+    options: [],
+    minSelections: 1,
+    maxSelections: 1,
+    allowOther: false
+  } satisfies MessagePart
+  const deletion = {
+    type: 'deleteApproval',
+    askId: 'd',
+    prompt: 'Delete it?',
+    nodes: [],
+    hiddenNodeCount: 0
+  } satisfies MessagePart
+  const closed = { resolution: { status: 'closed' }, dismissed: true } as const
+
+  it.for<{ name: string; part: MessagePart; hides: boolean }>([
+    { name: 'an open question', part: question, hides: true },
+    {
+      name: 'a dismissed run approval',
+      part: { type: 'runApproval', askId: 'r', dismissed: true },
+      hides: true
+    },
+    {
+      name: 'a dismissed question the agent closed',
+      part: { ...question, ...closed },
+      hides: true
+    },
+    {
+      name: 'a dismissed delete approval the agent closed',
+      part: { ...deletion, ...closed },
+      hides: true
+    },
+    {
+      name: 'an answered question',
+      part: {
+        ...question,
+        resolution: { status: 'answered', selected: ['a'] }
+      },
+      hides: false
+    },
+    {
+      name: 'plain text',
+      part: { type: 'text', text: 'hi', state: 'done' },
+      hides: false
+    }
+  ])('$name: $hides', ({ part, hides }) => {
+    expect(hidesTurnWait(part)).toBe(hides)
   })
 })
 

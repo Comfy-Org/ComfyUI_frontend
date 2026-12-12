@@ -224,9 +224,7 @@ export function isOpenAskPart(part: MessagePart): boolean {
 
 export function hidesTurnWait(part: MessagePart): boolean {
   if (isOpenAskPart(part)) return true
-  if (!isAskPart(part) || part.type === 'paused' || part.dismissed !== true)
-    return false
-  return part.type === 'runApproval' || part.resolution === undefined
+  return isAskPart(part) && part.type !== 'paused' && part.dismissed === true
 }
 
 /** A part that tells the user, inline in the transcript, that credits ran out. */
