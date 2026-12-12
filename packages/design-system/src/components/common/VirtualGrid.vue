@@ -22,6 +22,7 @@ import {
   useElementSize,
   useEventListener,
   useInfiniteScroll,
+  useResizeObserver,
   useScroll,
   whenever
 } from '@vueuse/core'
@@ -29,7 +30,7 @@ import { clamp, debounce } from 'es-toolkit/compat'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 
-import { anchorAt, scrollTopFor } from './virtualGridAnchor'
+import { anchorAt, scrollTopFor, scrollTopToShow } from './virtualGridAnchor'
 
 type HasKeyOrId = { key: string; id?: string } | { key?: string; id: string }
 
@@ -49,7 +50,8 @@ const {
   minItemWidth,
   maxItemWidth,
   onLoadMore,
-  canLoadMore = false
+  canLoadMore = false,
+  revealIndex = -1
 } = defineProps<{
   items: readonly (T & HasKeyOrId)[]
   gridStyle: CSSProperties
@@ -62,6 +64,8 @@ const {
   maxItemWidth?: number
   onLoadMore?: () => unknown
   canLoadMore?: boolean
+  /** Item kept scrolled into view until the user scrolls or interacts; -1 for none. */
+  revealIndex?: number
 }>()
 
 const itemHeight = ref(defaultItemHeight)
@@ -158,8 +162,46 @@ function updateItemSize(): void {
       rowGap.value = pixels(style.rowGap)
       rowTop.value = pixels(style.paddingTop)
     }
+    if (isHoldingReveal()) void nextTick(revealItem)
   }
 }
+
+let hasUserScrolled = false
+function isHoldingReveal(): boolean {
+  return revealIndex >= 0 && !hasUserScrolled
+}
+useEventListener(
+  container,
+  ['wheel', 'pointerdown', 'touchstart', 'keydown'],
+  () => {
+    hasUserScrolled = true
+  },
+  { passive: true }
+)
+
+function revealedItemBounds(el: HTMLElement): { top: number; height: number } {
+  const rendered = grid.value?.children[revealIndex - state.value.start]
+  if (revealIndex >= state.value.start && rendered) {
+    const offset =
+      rendered.getBoundingClientRect().top - el.getBoundingClientRect().top
+    return { top: el.scrollTop + offset, height: rendered.clientHeight }
+  }
+  return {
+    top: rowTop.value + Math.floor(revealIndex / cols.value) * rowPitch.value,
+    height: itemHeight.value
+  }
+}
+
+function revealItem(): void {
+  const el = container.value
+  if (!el || !isValidGrid.value || !isHoldingReveal()) return
+  el.scrollTop = scrollTopToShow(revealedItemBounds(el), {
+    scrollTop: el.scrollTop,
+    viewHeight: el.clientHeight
+  })
+}
+watch(state, revealItem, { flush: 'post' })
+useResizeObserver(grid, revealItem)
 let pointer: { clientX: number; clientY: number } | undefined
 useEventListener(
   container,
@@ -201,7 +243,7 @@ function trackGeometry(
 
 watch([cols, () => maxItemWidth], async ([nextCols], [prevCols]) => {
   const el = container.value
-  if (!el || !isValidGrid.value) return
+  if (!el || !isValidGrid.value || isHoldingReveal()) return
   const anchor = anchorAt(focusPoint(el), {
     scrollTop: el.scrollTop,
     rowTop: rowTop.value,
