@@ -1,4 +1,4 @@
-import { StorageSerializers, createEventHook } from '@vueuse/core'
+import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import {
   computed,
@@ -11,9 +11,13 @@ import {
 import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
 
-import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import {
-  getWorkspaceId,
+  lenientJsonSerializer,
+  useSafeLocalStorage
+} from '@/platform/storage/useSafeStorage'
+import {
+  getAccountStorageScope,
+  getAccountStorageSubject,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
@@ -1222,15 +1226,15 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   const savedDraft = useSafeLocalStorage<unknown>(
-    StorageKeys.agentComposerDraft(getWorkspaceId()),
+    () => StorageKeys.agentComposerDraft(getAccountStorageScope()),
     null,
-    { serializer: StorageSerializers.object }
+    { serializer: lenientJsonSerializer<unknown>(null) }
   )
   const savedPendingBackups = useSafeLocalStorage<unknown>(
-    StorageKeys.agentPendingSendDraft(getWorkspaceId()),
+    () => StorageKeys.agentPendingSendDraft(getAccountStorageScope()),
     null,
     {
-      serializer: StorageSerializers.object,
+      serializer: lenientJsonSerializer<unknown>(null),
       flush: 'sync',
       listenToStorageChanges: false
     }
@@ -1527,6 +1531,21 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   watch(draftState, () => persistDraft(currentDraftKey()))
+
+  watch(
+    getAccountStorageSubject,
+    (next, previous) => {
+      if (typeof previous !== 'string' || next === previous) return
+      keptDrafts.clear()
+      draftOwners.clear()
+      restoredDraftChats.clear()
+      deferredReloadBackups.value = []
+      draftThreadId.value = undefined
+      draftTabPath.value = undefined
+      clearDraft()
+    },
+    { flush: 'sync' }
+  )
 
   function discardSavedDraftForThread(threadId: string): void {
     const drafts = readSavedDrafts()

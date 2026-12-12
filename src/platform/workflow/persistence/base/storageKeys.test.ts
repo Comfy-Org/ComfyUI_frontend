@@ -10,6 +10,55 @@ describe('storageKeys', () => {
     vi.resetModules()
   })
 
+  describe('getAccountStorageScope', () => {
+    it('keeps two Cloud accounts on the personal workspace apart', async () => {
+      const { getAccountStorageScope, setStorageAccountSubject } =
+        await import('./storageKeys')
+
+      setStorageAccountSubject('account-a')
+      const first = getAccountStorageScope()
+      setStorageAccountSubject('account-b')
+
+      expect(first).toBe('account-a:personal')
+      expect(getAccountStorageScope()).toBe('account-b:personal')
+    })
+
+    it('scopes a signed-out Cloud page apart from every account', async () => {
+      const { getAccountStorageScope, setStorageAccountSubject } =
+        await import('./storageKeys')
+
+      setStorageAccountSubject(null)
+
+      expect(getAccountStorageScope()).toBe('unauthenticated:personal')
+    })
+
+    it('scopes API-key sessions by the validated key account', async () => {
+      const {
+        getAccountStorageScope,
+        setStorageAccountSubject,
+        setStorageApiKeySubject
+      } = await import('./storageKeys')
+
+      setStorageAccountSubject(null)
+      setStorageApiKeySubject('key-account-a')
+      const first = getAccountStorageScope()
+      setStorageApiKeySubject('key-account-b')
+
+      expect(first).toBe('key-account-a:personal')
+      expect(getAccountStorageScope()).toBe('key-account-b:personal')
+    })
+
+    it('stays workspace-only off Cloud', async () => {
+      mockDistributionTypes.isCloud = false
+      const { getAccountStorageScope, setStorageAccountSubject } =
+        await import('./storageKeys')
+
+      setStorageAccountSubject('account-a')
+
+      expect(getAccountStorageScope()).toBe('personal')
+    })
+  })
+
   describe('getWorkspaceId', () => {
     it('returns personal when no workspace is set', async () => {
       const { getWorkspaceId } = await import('./storageKeys')

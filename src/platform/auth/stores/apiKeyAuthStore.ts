@@ -10,6 +10,7 @@ import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { reportError as reportTelemetryError } from '@comfyorg/telemetry/reportError'
 import type { ApiKeyAuthHeader } from '@comfyorg/api-client/authTypes'
 import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { setStorageApiKeySubject } from '@/platform/workflow/persistence/base/storageKeys'
 import type { operations } from '@/types/comfyRegistryTypes'
 
 type ComfyApiUser =
@@ -79,6 +80,11 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
 
   const currentUser = ref<ComfyApiUser | null>(null)
   const isAuthenticated = computed(() => !!currentUser.value)
+  watch(
+    () => currentUser.value?.id ?? null,
+    (id) => setStorageApiKeySubject(id),
+    { immediate: true, flush: 'sync' }
+  )
 
   const initializeUserFromApiKey = async (watchedApiKey: string) => {
     const createCustomerResponse = await authStore

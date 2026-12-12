@@ -4,7 +4,10 @@ import { computed, nextTick } from 'vue'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import {
+  setStorageAccountSubject,
+  StorageKeys
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 import { blankGraph } from '@/scripts/defaultGraph'
 
@@ -81,6 +84,96 @@ describe('agentWorkflowTabBindingStore', () => {
       expect(bindings.matchesWorkflow('wf-minted', replacement)).toBe(false)
     }
   )
+
+  it("does not hand one Cloud account's binding to the next account on the browser", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    const binding = (tabPath: string, graphId: string) => ({
+      tabPath,
+      graphId,
+      confirmedAt: Date.now()
+    })
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings('personal'),
+      JSON.stringify({
+        'wf-account-a': binding('workflows/A draft.json', DRAFT_GRAPH_ID)
+      })
+    )
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings('account-b:personal'),
+      JSON.stringify({
+        'wf-account-b': binding('workflows/B draft.json', OTHER_GRAPH_ID)
+      })
+    )
+    setStorageAccountSubject('account-b')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const inherited = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    const own = workflows.createTemporary('B draft.json', {
+      ...blankGraph,
+      id: OTHER_GRAPH_ID
+    })
+    workflows.openWorkflowsInBackground({ right: [inherited.path, own.path] })
+    await nextTick()
+
+    expect(bindings.matchesWorkflow('wf-account-a', inherited)).toBe(false)
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    expect(bindings.matchesWorkflow('wf-account-b', own)).toBe(true)
+  })
+
+  it('rebinds a mounted store when the account changes in the page', async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const tab = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    workflows.openWorkflowsInBackground({ right: [tab.path] })
+    await nextTick()
+    bindings.bind('wf-account-a', tab.path)
+    await nextTick()
+    expect(bindings.matchesWorkflow('wf-account-a', tab)).toBe(true)
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    expect(bindings.matchesWorkflow('wf-account-a', tab)).toBe(false)
+
+    setStorageAccountSubject('account-a')
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBe(tab.path)
+  })
+
+  it("does not keep the previous account's bindings when the next account's stored value is unreadable", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const tab = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    workflows.openWorkflowsInBackground({ right: [tab.path] })
+    await nextTick()
+    bindings.bind('wf-account-a', tab.path)
+    await nextTick()
+    const keyB = StorageKeys.agentWorkflowTabBindings('account-b:personal')
+    localStorage.setItem(keyB, '{')
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    expect(bindings.matchesWorkflow('wf-account-a', tab)).toBe(false)
+    expect(localStorage.getItem(keyB) ?? '').not.toContain('wf-account-a')
+  })
 
   it('resolves a binding by document identity, not by path', async () => {
     seedBindings({
@@ -699,7 +792,10 @@ describe('agentWorkflowTabBindingStore', () => {
 
     expect(bindings.tabPathFor('wf-saved')).toBe('workflows/Renamed.json')
     expect(storedBindings()).toMatchObject({
-      'wf-saved': { tabPath: 'workflows/Renamed.json', graphId: DRAFT_GRAPH_ID }
+      'wf-saved': {
+        tabPath: 'workflows/Renamed.json',
+        graphId: DRAFT_GRAPH_ID
+      }
     })
   })
 

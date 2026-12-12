@@ -396,6 +396,8 @@ function syncFakeSelection() {
   setCanvasSelection([...(canvasStore.canvas?.selectedItems ?? [])])
 }
 
+const ACCOUNT_STORAGE_SCOPE = 'account-a:personal'
+
 beforeEach(() => {
   useWorkflowStore().markTabsRestored()
   distribution.isCloud = true
@@ -10171,7 +10173,7 @@ describe('AgentPanelRoot history', () => {
       it('does not swap a newly saved imported tab onto an older chat from a stale path binding', async () => {
         const importedGraphId = 'imported-graph-uuid-1'
         localStorage.setItem(
-          StorageKeys.agentWorkflowTabBindings('personal'),
+          StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
           JSON.stringify({
             'wf-old': {
               tabPath: 'workflows/Imported Flow.json',
@@ -11896,8 +11898,9 @@ describe('AgentPanelRoot history', () => {
         )
         expect(
           JSON.parse(
-            localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
-              '[]'
+            localStorage.getItem(
+              StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
+            ) ?? '[]'
           )
         ).toEqual([])
         expect(useToast().toasts).toEqual([])
@@ -11998,8 +12001,9 @@ describe('AgentPanelRoot history', () => {
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(
           JSON.parse(
-            localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
-              '[]'
+            localStorage.getItem(
+              StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
+            ) ?? '[]'
           )
         ).toEqual([])
 
@@ -12046,7 +12050,7 @@ describe('AgentPanelRoot history', () => {
             expect(
               JSON.parse(
                 localStorage.getItem(
-                  StorageKeys.agentDeletedThreads('personal')
+                  StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
                 ) ?? '[]'
               )
             ).toEqual(['th-first'])
@@ -12287,7 +12291,7 @@ describe('AgentPanelRoot history', () => {
 
       it('P2-07: keeps pre-existing tombstones hidden without sending DELETE requests', async () => {
         localStorage.setItem(
-          StorageKeys.agentDeletedThreads('personal'),
+          StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE),
           JSON.stringify(['th-legacy-tombstone'])
         )
         const wf = addTab('workflows/current.json')
@@ -12596,8 +12600,9 @@ describe('AgentPanelRoot history', () => {
         expect(conversation.getPendingSend('cm-thread')).toBeUndefined()
         expect(revoke).toHaveBeenCalledWith('blob:thread-preview')
         expect(
-          localStorage.getItem(StorageKeys.agentPendingSendDraft('personal')) ??
-            '[]'
+          localStorage.getItem(
+            StorageKeys.agentPendingSendDraft(ACCOUNT_STORAGE_SCOPE)
+          ) ?? '[]'
         ).not.toContain('cm-thread')
         expect(conversation.getPendingSend('cm-blank')).toBeDefined()
         composer.releaseUnusedAssets()
@@ -15373,7 +15378,10 @@ describe('AgentPanelRoot workflow binding', () => {
       references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
     })
     mockMessagesEndpoint('wf-other', [{ id: 'wf-other', name: 'other' }])
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-restored')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'th-restored'
+    )
     let finishHistory = (_response: Response) => {}
     const history = new Promise<Response>((resolve) => {
       finishHistory = resolve
@@ -15938,7 +15946,10 @@ describe('AgentPanelRoot workflow binding', () => {
       await workflowStore.closeWorkflow(saved)
       useAgentConversationStore().setThreadId(previous)
       if (previous)
-        localStorage.setItem(StorageKeys.agentThread('personal'), previous)
+        localStorage.setItem(
+          StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+          previous
+        )
       let finishOpening = () => {}
       const opening = new Promise<boolean>((resolve) => {
         finishOpening = () => resolve(false)
@@ -16003,9 +16014,9 @@ describe('AgentPanelRoot workflow binding', () => {
         screen.queryByText('Earlier portrait request')
       ).not.toBeInTheDocument()
       expect(useAgentChatHistoryStore().activeId).toBe(previous)
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        previous
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe(previous)
       if (outcome === 'pending') {
         await userEvent.click(
           screen.getByRole('button', { name: 'Back to previous chat' })
@@ -16025,9 +16036,9 @@ describe('AgentPanelRoot workflow binding', () => {
       )
       await screen.findAllByText('Earlier portrait request')
       expect(useAgentChatHistoryStore().activeId).toBe('th-history')
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        'th-history'
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe('th-history')
       expect(workflowStore.activeWorkflow?.path).toBe(saved.path)
     }
   )
@@ -16041,7 +16052,10 @@ describe('AgentPanelRoot workflow binding', () => {
     async ({ status, listingStatus }) => {
       makeTab('wf-current')
       useAgentConversationStore().setThreadId('th-current')
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-current')
+      localStorage.setItem(
+        StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+        'th-current'
+      )
       vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
         const url = String(input)
 
@@ -16109,9 +16123,9 @@ describe('AgentPanelRoot workflow binding', () => {
         await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
       )
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        'th-current'
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe('th-current')
       first.unmount()
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
       await nextTick()
@@ -16120,9 +16134,9 @@ describe('AgentPanelRoot workflow binding', () => {
         screen.getByRole('heading', { name: 'Chat history' })
       ).toBeVisible()
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        'th-current'
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe('th-current')
       expect(
         screen.queryByRole('button', { name: 'Failed chat' })
       ).not.toBeInTheDocument()
@@ -16131,9 +16145,9 @@ describe('AgentPanelRoot workflow binding', () => {
       )
       await screen.findAllByText('Current request')
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
-      expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-        'th-current'
-      )
+      expect(
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      ).toBe('th-current')
       expect(screen.queryByText('Failed request')).not.toBeInTheDocument()
     }
   )
@@ -16141,7 +16155,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it('restores an agent-minted draft target after reload and keeps its Cloud identity on send', async () => {
     const draftGraphId = '3d4d7f1e-3c8b-4a0a-9a3c-1d2e3f4a5b6c'
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('personal'),
+      StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({
         'wf-minted': {
           tabPath: 'workflows/minted.json',
@@ -16520,9 +16534,9 @@ describe('AgentPanelRoot workflow binding', () => {
     ).toBeVisible()
     expect(useAgentPanelStore().selectedWorkflow).toBeNull()
     expect(useAgentChatHistoryStore().activeId).toBe('th-history')
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-history'
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+    ).toBe('th-history')
     expect(useToast().toasts).not.toContainEqual(
       expect.objectContaining({ kind: 'warning' })
     )
@@ -16616,7 +16630,10 @@ describe('AgentPanelRoot workflow binding', () => {
     async ({ listingStatus, notices, toasts, current }) => {
       makeTab('wf-42')
       useAgentConversationStore().setThreadId('th-history')
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-history')
+      localStorage.setItem(
+        StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+        'th-history'
+      )
       stubHistoryWithWorkflowListing(listingStatus)
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
@@ -16641,7 +16658,10 @@ describe('AgentPanelRoot workflow binding', () => {
   it('does not mark a stored chat Current when its messages fail to load on startup', async () => {
     telemetry.trackAgentError.mockClear()
     makeTab('wf-42')
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-history')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'th-history'
+    )
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
 
@@ -16688,7 +16708,10 @@ describe('AgentPanelRoot workflow binding', () => {
     })
     makeTab('wf-42')
     useAgentConversationStore().setThreadId('th-history')
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-history')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'th-history'
+    )
     stubHistoryWithWorkflowListing(listing)
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await screen.findAllByText('Historical prompt')
@@ -17929,7 +17952,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const staleWorkflowId = 'wf-abandoned'
     const defaultPath = 'workflows/Unsaved Workflow.json'
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('personal'),
+      StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({
         [staleWorkflowId]: {
           tabPath: defaultPath,
@@ -17938,7 +17961,10 @@ describe('AgentPanelRoot workflow binding', () => {
         }
       })
     )
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-stale')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'th-stale'
+    )
     const fresh = addTab(defaultPath, {
       isTemporary: true,
       activeState: fromPartial<ComfyWorkflowJSON>({
@@ -19318,7 +19344,7 @@ describe('AgentPanelRoot workflow binding', () => {
       })
     })
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('personal'),
+      StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({
         'wf-from-before-reload': {
           tabPath: tab.path,
@@ -19957,7 +19983,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
   it('includes a backgrounded tab whose binding was persisted before a reload', async () => {
     localStorage.setItem(
-      StorageKeys.agentWorkflowTabBindings('personal'),
+      StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({
         'wf-old': {
           tabPath: 'workflows/mountain.json',
@@ -24187,7 +24213,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     async ({ serverAccepted, expectedBubbles, expectedDraft }) => {
       const threadId = serverAccepted ? 'th-reload-ok' : 'th-reload-drop'
       bindTab('wf-42')
-      localStorage.setItem(StorageKeys.agentThread('personal'), threadId)
+      localStorage.setItem(
+        StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+        threadId
+      )
       let sentToServer = false
       let postEntered = false
       vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -24276,7 +24305,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
   it('does not restore a duplicate draft on reload when an accepted in-flight prompt started with an @workflow chip', async () => {
     const threadId = 'thread-reload-wf-chip'
     bindTab('wf-42')
-    localStorage.setItem(StorageKeys.agentThread('personal'), threadId)
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      threadId
+    )
     let postEntered = false
     let sentToServer = false
 
@@ -24367,7 +24399,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
   it('preserves attachments and node tags when retrying a failed queued follow-up prompt', async () => {
     const threadId = 'thread-queued-retry'
     bindTab('wf-42')
-    localStorage.setItem(StorageKeys.agentThread('personal'), threadId)
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      threadId
+    )
     const postedBodies: Array<Record<string, unknown>> = []
     let postAttempt = 0
     let resolveFirstPost!: (response: Response) => void
@@ -24474,7 +24509,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     useAgentWorkflowTabBindingStore().bind('wf-tab-a', tabA.path)
     useAgentWorkflowTabBindingStore().bind('wf-tab-b', tabB.path)
     useAgentWorkflowTabBindingStore().bind('wf-tab-c', blankTabC.path)
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'thread-tab-a')
+    localStorage.setItem(
+      StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
+      'thread-tab-a'
+    )
 
     const posted: Array<{ url: string; content: string }> = []
     let tabARunDone = false
@@ -24652,7 +24690,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(postEntered).toBe(true))
 
-    const backupKey = StorageKeys.agentPendingSendDraft('personal')
+    const backupKey = StorageKeys.agentPendingSendDraft(ACCOUNT_STORAGE_SCOPE)
     const savedBeforeTeardown = localStorage.getItem(backupKey)
     expect(savedBeforeTeardown).toContain('Recovered draft for A')
 
@@ -24945,6 +24983,8 @@ describe('AgentPanelRoot proactive qualification', () => {
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'workspace-other'
     })
+    await nextTick()
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
     releasePreparation!()
 
     await waitFor(() =>

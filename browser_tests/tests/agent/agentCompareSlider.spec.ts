@@ -18,6 +18,7 @@ import {
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 const test = mergeTests(agentTest, hostTelemetryFixture)
 
@@ -68,7 +69,7 @@ test.describe(
           await page.addInitScript(
             ({ key, id }) => localStorage.setItem(key, id),
             {
-              key: StorageKeys.agentThread('personal'),
+              key: StorageKeys.agentThread(agentStorageScope()),
               id: COMPARE_THREAD_ID
             }
           )

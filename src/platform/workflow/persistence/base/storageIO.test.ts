@@ -10,6 +10,7 @@ import {
   clearActivePath,
   clearAllWorkspaceStorage,
   clearAllWorkflowStorage,
+  clearUnscopedAgentStorage,
   clearUnscopedDraftStorage,
   clearV1DraftStorage,
   clearWorkflowRestoreState,
@@ -491,6 +492,33 @@ describe('storageIO', () => {
           'Comfy.Workflow.Draft.v2:user-a:personal:abc',
           'Comfy.Workflow.Draft.v2:user-b:ws-2:def',
           'Comfy.Workflow.DraftIndex.v2:user-a:personal',
+          'unrelated'
+        ])
+      )
+    })
+  })
+
+  describe('clearUnscopedAgentStorage', () => {
+    it('removes agent keys without an account scope', () => {
+      localStorage.setItem('Comfy.Agent.ThreadId:personal', 'thread-a')
+      localStorage.setItem('Comfy.Agent.WorkflowTabBindings:ws-2', '{}')
+      localStorage.setItem('Comfy.Agent.ComposerDraft:personal', '{}')
+      localStorage.setItem('Comfy.Agent.ThreadId:user-a:personal', 'thread-b')
+      localStorage.setItem('Comfy.Agent.WorkflowTabBindings:user-b:ws-2', '{}')
+      localStorage.setItem('Comfy.Agent.SkillDrafts:personal', '{}')
+      localStorage.setItem('unrelated', 'keep')
+
+      clearUnscopedAgentStorage()
+
+      const remaining = [...Array(localStorage.length)].map((_, index) =>
+        localStorage.key(index)
+      )
+      expect(remaining).toHaveLength(4)
+      expect(remaining).toEqual(
+        expect.arrayContaining([
+          'Comfy.Agent.ThreadId:user-a:personal',
+          'Comfy.Agent.WorkflowTabBindings:user-b:ws-2',
+          'Comfy.Agent.SkillDrafts:personal',
           'unrelated'
         ])
       )
