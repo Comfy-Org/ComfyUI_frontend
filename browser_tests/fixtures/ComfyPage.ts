@@ -518,23 +518,22 @@ export const comfyPageFixture = base.extend<{
   firebaseLogin: [true, { option: true }],
 
   page: async ({ page, browserName }, use) => {
-    if (browserName !== 'chromium' || !COLLECT_COVERAGE) {
-      await use(page)
-      await drainPageFeatureMerges(page)
-      return
-    }
-
-    await page.coverage.startJSCoverage({ resetOnNavigation: false })
+    const collectCoverage = browserName === 'chromium' && COLLECT_COVERAGE
+    if (collectCoverage)
+      await page.coverage.startJSCoverage({ resetOnNavigation: false })
     await use(page)
-    await drainPageFeatureMerges(page)
-    if (page.isClosed()) return
-    const coverage = await page.coverage.stopJSCoverage()
-
-    const mcr = MCR({
-      outputDir: COVERAGE_OUTPUT_DIR,
-      reports: []
-    })
-    await mcr.add(coverage)
+    try {
+      if (!page.isClosed()) await drainPageFeatureMerges(page)
+    } finally {
+      if (collectCoverage && !page.isClosed()) {
+        const coverage = await page.coverage.stopJSCoverage()
+        const mcr = MCR({
+          outputDir: COVERAGE_OUTPUT_DIR,
+          reports: []
+        })
+        await mcr.add(coverage)
+      }
+    }
   },
 
   comfyPage: async (
