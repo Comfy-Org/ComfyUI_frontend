@@ -56,7 +56,7 @@ test.describe(
         ).toHaveValue('37')
         await expect(
           node.getByRole('spinbutton', { name: 'cfg', exact: true })
-        ).toHaveValue('6.0')
+        ).toHaveValue('6.00')
         await expect(
           node.getByRole('spinbutton', { name: 'denoise', exact: true })
         ).toHaveValue('0.75')

@@ -3,6 +3,7 @@
     <JobFilterTabs
       :selected-job-tab="selectedJobTab"
       :has-failed-jobs="hasFailedJobs"
+      :has-held-jobs="hasHeldJobs"
       @update:selected-job-tab="$emit('update:selectedJobTab', $event)"
     />
     <JobFilterActions
@@ -29,12 +30,14 @@ const {
   selectedWorkflowFilter,
   selectedSortMode,
   hasFailedJobs,
+  hasHeldJobs = false,
   hideShowAssetsAction
 } = defineProps<{
   selectedJobTab: JobTab
   selectedWorkflowFilter: 'all' | 'current'
   selectedSortMode: JobSortMode
   hasFailedJobs: boolean
+  hasHeldJobs?: boolean
   hideShowAssetsAction?: boolean
 }>()
 

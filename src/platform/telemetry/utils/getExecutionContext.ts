@@ -80,7 +80,7 @@ export function getExecutionContext(): ExecutionContext {
     // Using just `filename` strips ".app.json" entirely (e.g. "foo"), which
     // won't match knownTemplateNames entries like "foo.app".
     const templateName = activeWorkflow.fullFilename.replace(/\.json$/i, '')
-    const isTemplate = templatesStore.knownTemplateNames.has(templateName)
+    const isTemplate = templatesStore.isKnownTemplateName(templateName)
 
     if (isTemplate) {
       const template = templatesStore.getTemplateByName(templateName)

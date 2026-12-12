@@ -64,6 +64,14 @@ interface SyftDisabledClient {
 }
 
 interface Window {
+  __SHARE_SNAPSHOT__?: {
+    status: 'loading' | 'shown' | 'done'
+    shareId?: string
+    graphLoaded?: boolean
+    admission?: Promise<Response>
+    view?: { scale: number; offset: [number, number] }
+    viewport?: [number, number]
+  }
   __CONFIG__?: {
     gtm_container_id?: string
     ga_measurement_id?: string

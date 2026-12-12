@@ -336,6 +336,7 @@ export {
   paymentCopyKeys
 } from './paymentCopy'
 export type {
+  CarriedBalanceCheckoutBinding,
   CreateHostedTopupCheckoutInput,
   CreateInteractiveTopupInput,
   CreateTopupCheckoutInput,

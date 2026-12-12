@@ -135,7 +135,11 @@
                 @click="commandStore.execute(command.id)"
               />
               <AskAgentButton v-if="canAskAgent" @click="openAgentComposer" />
-              <ExecuteButton v-if="hasOutputNodesSelected" />
+              <ExecuteButton
+                v-if="
+                  hasOutputNodesSelected && can('project.queue', 'write_own')
+                "
+              />
               <ToolboxButton
                 :label="$t('g.moreOptions')"
                 icon="icon-[lucide--more-vertical]"
@@ -163,16 +167,18 @@ import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
 import { useFrameNodes } from '@/composables/graph/useFrameNodes'
-import { toggleNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
+import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
 import { areSelectedLinksHidden } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
@@ -184,6 +190,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 
 const commandStore = useCommandStore()
+const { can } = useProjectPermissions()
 const canvasStore = useCanvasStore()
 const extensionService = useExtensionService()
 const canvasInteractions = useCanvasInteractions()
@@ -243,8 +250,9 @@ const showBypass = computed(
 const hasAnyNodeSelected = computed(() =>
   selectedItems.value.some(isLGraphNode)
 )
+// Cloud only for now: the local agent ships it after its own release check.
 const canAskAgent = computed(
-  () => agentPanelStore.enabled && hasAnyNodeSelected.value
+  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value
 )
 
 watch(

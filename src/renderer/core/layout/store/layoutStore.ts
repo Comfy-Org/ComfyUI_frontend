@@ -390,6 +390,17 @@ class LayoutStoreImpl {
     return this.version.value
   }
 
+  /** Reads a reroute's position from the document, including writes in an open transaction. */
+  readReroutePosition(
+    rootGraphId: UUID,
+    rerouteId: RerouteId
+  ): RerouteLayout['position'] | undefined {
+    const yreroute = this.yreroutes.get(
+      makeScopedLayoutKey(rootGraphId, rerouteId)
+    )
+    return yreroute && this.getRerouteField(yreroute, 'position')
+  }
+
   readNodeRect(rootGraphId: UUID, nodeId: NodeId, out: Float64Array): boolean {
     const rect = this.ynodes
       .get(makeScopedLayoutKey(rootGraphId, nodeId))
@@ -783,6 +794,11 @@ class LayoutStoreImpl {
     }, this.currentActor)
 
     for (const change of appliedChanges) this.finalizeOperation(change)
+  }
+
+  /** Runs `fn` in one Yjs transaction, so layout observers fire once after it returns. */
+  transact<T>(fn: () => T): T {
+    return this.ydoc.transact(fn, this.currentActor)
   }
 
   /** Stamps this session's actor on operations that carry none. */

@@ -9,8 +9,8 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { cancelPendingLinkBadgeStackExpansion } from './linkBadges'
 import {
@@ -33,7 +33,7 @@ interface LinkRenameHost extends LinkMutationHost {
   ): unknown
 }
 
-function mutateLink(host: LinkMutationHost, mutation: () => void): void {
+export function mutateLink(host: LinkMutationHost, mutation: () => void): void {
   host.emitBeforeChange()
   try {
     mutation()
@@ -80,24 +80,19 @@ export function showLinks(
   })
 }
 
-export function deleteLinks(
-  host: LinkMutationHost,
-  graph: LGraph,
-  links: Iterable<LLink>
-): void {
-  mutateLink(host, () => {
-    for (const link of links) {
-      const outputSlot =
-        link.targetIsIoNode && graph instanceof Subgraph
-          ? graph.outputNode.slots[link.target_slot]
-          : undefined
-      if (outputSlot?.linkIds.includes(link.id)) {
-        outputSlot.disconnect()
-      } else {
-        graph.removeLink(link.id)
-      }
-    }
-  })
+/** The visible links among a slot's links, with the menu label that hides them; undefined when none is visible. */
+export function getSlotLinksToHide(
+  scope: GraphScope,
+  direction: SlotDirection,
+  slotLinkIds: readonly LinkId[]
+): { label: string; linkIds: LinkId[] } | undefined {
+  const store = useLinkPresentationStore()
+  const linkIds = slotLinkIds.filter(
+    (linkId) => store.getPresentation(scope, linkId)?.hidden !== true
+  )
+  if (!linkIds.length) return
+  const label = direction === 'output' ? 'Hide Links' : 'Hide Link'
+  return { label: st(`contextMenu.${label}`, label), linkIds }
 }
 
 export function getLinkStackMenuOptions(): IContextMenuValue<string>[] {
@@ -166,7 +161,8 @@ export function promptRenameLinkBadge(
 
 export function getLinkMenuOptions(
   scope: GraphScope,
-  linkId?: LinkId
+  linkId: LinkId | undefined,
+  addNodeItem: IContextMenuValue<string>
 ): (IContextMenuValue<string> | string | null)[] {
   const options: (IContextMenuValue<string> | string | null)[] = []
   const hidden =
@@ -179,7 +175,7 @@ export function getLinkMenuOptions(
     }
     options.push(null)
   }
-  options.push('Add Node')
+  options.push(addNodeItem)
   if (!hidden) options.push('Add Reroute')
   options.push(null, 'Delete', null)
   return options

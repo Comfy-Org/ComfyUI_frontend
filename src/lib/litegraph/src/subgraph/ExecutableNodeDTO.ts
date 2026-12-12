@@ -251,10 +251,22 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       link.origin_id
     ].join(':')
     const outputNodeDto = this.nodesByExecutionId.get(outputNodeExecutionId)
-    if (!outputNodeDto)
-      throw new Error(
-        `No output node DTO found for id [${outputNodeExecutionId}]`
+    if (!outputNodeDto) {
+      const details = {
+        id: this.id,
+        nodeType: this.type,
+        inputName: input.name,
+        linkId: link.id,
+        originId: link.origin_id,
+        originSlot: link.origin_slot
+      }
+      console.warn(
+        `[ExecutableNodeDTO] Input link has no origin node; skipping input [${slot}] ${input.name}`,
+        details
       )
+      reportDanglingInputLink(this.graph, details)
+      return
+    }
     return outputNodeDto.resolveOutput(
       link.origin_slot,
       type ?? input.type,
@@ -384,6 +396,8 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
    */
   private _getBypassSlotIndex(slot: number, type: ISlotType) {
     const { inputs } = this
+    if (inputs.length === 0) return -1
+
     const oppositeInput = inputs.at(slot)
     const outputType = this.node.outputs[slot].type
 
@@ -502,6 +516,23 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
 }
 
 const reportedDanglingSubgraphs = new WeakSet<object>()
+const reportedDanglingInputGraphs = new WeakSet<object>()
+
+function reportDanglingInputLink(
+  graph: object,
+  context: Record<string, unknown>
+): void {
+  if (reportedDanglingInputGraphs.has(graph)) return
+  reportedDanglingInputGraphs.add(graph)
+  reportError(new Error('Input link has no origin node'), {
+    surface: 'graph',
+    context,
+    errorType: 'error_resolving_input_link_origin',
+    level: 'warning',
+    fingerprint: ['error_resolving_input_link_origin'],
+    logToConsole: false
+  })
+}
 
 function reportDanglingSubgraphOutput(subgraph: object): void {
   if (reportedDanglingSubgraphs.has(subgraph)) return

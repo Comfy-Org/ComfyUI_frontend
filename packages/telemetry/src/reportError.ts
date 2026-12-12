@@ -4,7 +4,7 @@ import type { ComfyDesktop2TelemetryProperties } from '@comfyorg/comfyui-desktop
 import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
 import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { redactTelemetryValues } from './redactTelemetryUrls'
-import { getDatadogRum, getFrontendBucket } from './rumContext'
+import { getDatadogRum } from './rumContext'
 export type Surface =
   | 'agent'
   | 'billing'
@@ -30,6 +30,7 @@ export interface ErrorReporterDependencies {
   isCloud: () => boolean
   isHostTelemetryEnabled: () => boolean
   getDesktopTelemetry: () => unknown
+  frontendVersion?: string
 }
 let dependencies: ErrorReporterDependencies | undefined
 
@@ -72,7 +73,7 @@ const definedEntriesOf = <V>(
         entry[1] !== undefined
     )
   )
-const RESERVED_TAG_KEYS = new Set(['error_type', 'level', 'surface', 'bucket'])
+const RESERVED_TAG_KEYS = new Set(['error_type', 'level', 'surface'])
 let dispatching = false
 const definedTagsOf = (
   tags: ReportErrorOptions['tags']
@@ -127,7 +128,10 @@ function dispatchToDesktop(
         ...tags,
         error_type: errorType,
         surface,
-        ...(level ? { level } : {})
+        ...(level ? { level } : {}),
+        ...(dependencies?.frontendVersion
+          ? { frontend_version: dependencies.frontendVersion }
+          : {})
       }
     )
     return true
@@ -223,11 +227,7 @@ function dispatch(
     sentryMode = 'always'
   } = options
   const context = definedEntriesOf(options.context)
-  const bucket = getFrontendBucket()
-  const tags = {
-    ...definedTagsOf(options.tags),
-    ...(bucket ? { bucket } : {})
-  }
+  const tags = definedTagsOf(options.tags)
   const sentryDeliverySatisfied = isSentryDeliverySatisfied(
     errorType,
     sentryMode
@@ -278,10 +278,17 @@ function dispatch(
     desktop: desktopDelivered
   }
 }
+function isSentryExcluded({ options }: PendingReport): boolean {
+  return options.sentryMode === 'never'
+}
 function enqueuePendingReport(report: PendingReport): void {
-  if (pendingReports.length < MAX_PENDING_REPORTS) {
-    pendingReports.push(report)
+  if (pendingReports.length >= MAX_PENDING_REPORTS) {
+    if (report.delivered.sentry) return
+    const excluded = pendingReports.findIndex(isSentryExcluded)
+    if (excluded === -1) return
+    pendingReports.splice(excluded, 1)
   }
+  pendingReports.push(report)
 }
 function isPending(
   delivered: DeliveryState,

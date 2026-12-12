@@ -3,6 +3,9 @@
  * it once, and a remount (a workspace switch) must settle to the same answer
  * rather than risk showing the customer the other checkout.
  */
+import type { BillingPromotion } from '@comfyorg/ingest-types'
+import { zBillingPromotion } from '@comfyorg/ingest-types/zod'
+
 import { CLOUD_BASE_URL } from '@/config/env'
 import type { HandoffSession } from '@/handoff/handoffTab'
 import { handoffTab } from '@/handoff/handoffTab'
@@ -232,9 +235,43 @@ export function awaitTopupHostedMethods(): Promise<boolean> {
   return awaitFlag('billing_web_topup_hosted_methods', parseBoolean, false)
 }
 
-/** Never rejects; `false` unless Cloud serves `billing_web_promo_auto_apply: true`. */
-export function awaitPromoAutoApply(): Promise<boolean> {
-  return awaitFlag('billing_web_promo_auto_apply', parseBoolean, false)
+const PROMOTION_URL = `${CLOUD_BASE_URL}/api/billing/promotion`
+
+export interface ServedPromotion {
+  readonly promotionCode: NonNullable<BillingPromotion>['promotion_code']
+  readonly autoApply: NonNullable<BillingPromotion>['auto_apply']
+}
+
+const zOffer = zBillingPromotion
+  .unwrap()
+  .pick({ promotion_code: true, auto_apply: true })
+
+function parseServedPromotion(body: unknown): ServedPromotion | null {
+  if (typeof body !== 'object' || body === null) return null
+  const offer = zOffer.safeParse(Reflect.get(body, 'promotion'))
+  if (!offer.success) return null
+  const promotionCode = offer.data.promotion_code.trim()
+  if (promotionCode === '') return null
+  return { promotionCode, autoApply: offer.data.auto_apply }
+}
+
+/**
+ * Never rejects; `null` unless Cloud serves a running promotion. The route is
+ * anonymous, so it is read without a session. A handoff tab never auto-applies.
+ */
+export async function awaitServedPromotion(): Promise<ServedPromotion | null> {
+  if (handoffTab.value !== undefined) return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), FLAG_FETCH_TIMEOUT_MS)
+  try {
+    const response = await fetch(PROMOTION_URL, { signal: controller.signal })
+    if (!response.ok) return null
+    return parseServedPromotion(await response.json())
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**

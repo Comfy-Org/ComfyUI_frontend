@@ -1,8 +1,3 @@
-# Assigns the release sheriff named in .github/release-sheriff.json to
-# backport, release version-bump and automation-authored PRs so they are never
-# left unowned. The sheriff is a fixed role, deliberately not the Datadog
-# on-call rotation: on-call pages for incidents, the sheriff shepherds
-# releases. Details: docs/release-process.md.
 name: 'PR: Assign Release Sheriff'
 
 on:
@@ -45,15 +40,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup frontend
-        uses: ./.github/actions/setup-frontend
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
 
       - name: Assign release sheriff
         id: sheriff
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: pnpm exec tsx scripts/release-sheriff/release-sheriff.ts
+          DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+          DATADOG_APP_KEY: ${{ secrets.DATADOG_APP_KEY }}
+          RELEASE_SHERIFF_DIRECTORY: ${{ secrets.RELEASE_SHERIFF_DIRECTORY }}
+        run: node scripts/release-sheriff/release-sheriff.ts
 
       # A failed scheduled run only notifies whoever last pushed to main, which
       # in practice is nobody — the reason the placeholder config went unnoticed

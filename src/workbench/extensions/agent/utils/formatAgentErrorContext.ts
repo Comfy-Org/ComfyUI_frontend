@@ -25,6 +25,7 @@ const SCOPE_NOTES: Record<AgentErrorContextScope, string> = {
 const MAX_PROBLEM_DETAILS_LENGTH = 1500
 const MAX_LINE_LENGTH = 500
 const MAX_LISTED_PROBLEMS = 40
+const MAX_ATTACHED_PROBLEMS_LENGTH = 32000
 const FENCE = '```'
 
 const GUIDANCE =
@@ -74,15 +75,21 @@ function truncateDetails(details: string): string {
   return `${trimmed.slice(0, MAX_PROBLEM_DETAILS_LENGTH)}… (truncated)`
 }
 
-function formatProblem(problem: AgentErrorProblem, index: number): string {
+function formatProblem(
+  problem: AgentErrorProblem,
+  index: number,
+  reportAttached: boolean
+): string {
   const reference = formatNodeReference(problem)
-  const lines = [
-    `${index + 1}. [${CATEGORY_LABELS[problem.category]}]${
-      reference ? ` ${reference}` : ''
-    }`,
-    `   ${singleLine(problem.message)}`
-  ]
+  const heading = `${index + 1}. [${CATEGORY_LABELS[problem.category]}]${
+    reference ? ` ${reference}` : ''
+  }`
+  const message = singleLine(problem.message)
   const ref = formatProblemRef(problem)
+  if (reportAttached && problem.category === 'execution_failure') {
+    return `${heading}: ${message}${ref ? ` ${ref.trimStart()}` : ''}`
+  }
+  const lines = [heading, `   ${message}`]
   if (ref) lines.push(ref)
   if (problem.details?.trim()) {
     const details = dataText(truncateDetails(problem.details)).replaceAll(
@@ -94,9 +101,46 @@ function formatProblem(problem: AgentErrorProblem, index: number): string {
   return lines.join('\n')
 }
 
+function formatProblemList(
+  entries: readonly AgentErrorProblem[],
+  reportAttached: boolean
+) {
+  const problems: string[] = []
+  const omitted: AgentErrorProblem[] = []
+  let remainingLength = MAX_ATTACHED_PROBLEMS_LENGTH
+  let inlineCount = 0
+  let hasRef = false
+  for (const problem of entries) {
+    const coveredByReport =
+      reportAttached && problem.category === 'execution_failure'
+    const formatted = formatProblem(problem, problems.length, reportAttached)
+    if (
+      coveredByReport
+        ? formatted.length + 1 > remainingLength
+        : inlineCount === MAX_LISTED_PROBLEMS
+    ) {
+      omitted.push(problem)
+      continue
+    }
+    problems.push(formatted)
+    if (coveredByReport) {
+      remainingLength -= formatted.length + 1
+    } else {
+      inlineCount++
+    }
+    hasRef ||= Boolean(problem.catalogId || problem.jobId)
+  }
+  return { problems, omitted, hasRef }
+}
+
+export interface FormatAgentErrorContextOptions {
+  reportAttached?: boolean
+}
+
 export function formatAgentErrorContext(
   context: AgentErrorContext,
-  userText = ''
+  userText = '',
+  { reportAttached = false }: FormatAgentErrorContextOptions = {}
 ): string {
   const header: string[] = [
     (context.entryPoint && ENTRY_POINTS[context.entryPoint].intro) ??
@@ -108,17 +152,25 @@ export function formatAgentErrorContext(
     ? [`Workflow: ${singleLine(context.workflowName)}`]
     : []
 
-  const listed = context.problems.slice(0, MAX_LISTED_PROBLEMS)
-  const omitted = context.problems.length - listed.length
-  const hasRef = listed.some((problem) => problem.catalogId || problem.jobId)
+  const { problems, omitted, hasRef } = formatProblemList(
+    context.problems,
+    reportAttached
+  )
+  const reportCoversOmitted =
+    reportAttached &&
+    omitted.every((problem) => problem.category === 'execution_failure')
   const block = [
     ...header,
     '',
     'Problems:',
     FENCE,
     ...workflowLine,
-    ...listed.map(formatProblem),
-    ...(omitted > 0 ? [`${omitted} more problems not listed`] : []),
+    ...problems,
+    ...(omitted.length > 0
+      ? [
+          `${omitted.length} more problems not listed${reportCoversOmitted ? ' (see attached report)' : ''}`
+        ]
+      : []),
     FENCE,
     '',
     hasRef ? `${GUIDANCE} ${REF_GUIDANCE}` : GUIDANCE

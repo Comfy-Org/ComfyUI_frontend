@@ -499,7 +499,7 @@
   },
   "BakeTextureFromViews": {
     "display_name": "Bake Texture From Views",
-    "description": "Projects images back onto the mesh's UV layout: render with Render Mesh, edit or regenerate the images, then bake them with the same mesh and cameras. Texels no view covers keep the mesh's own texture (or vertex colours). Outputs the base_color for Apply Texture to Mesh and a confidence mask of how well the views saw each texel. Renders made with a viewer model transform do not line up.",
+    "description": "Projects images back onto the mesh's UV layout: render with Render Mesh, edit or regenerate the images, then bake them with the same mesh and cameras. Texels no view covers keep the mesh's own texture (or vertex colours). Outputs the baked texture image for Apply Texture to Mesh and a confidence mask of how well the views saw each texel. Renders made with a viewer model transform do not line up.",
     "inputs": {
       "mesh": {
         "name": "mesh",
@@ -532,7 +532,7 @@
     },
     "outputs": {
       "0": {
-        "name": "base_color",
+        "name": "image",
         "tooltip": null
       },
       "1": {
@@ -839,7 +839,7 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "Method used to choose key blocks for full token-level attention. sol-attn: Sparsifying Online Attention uses a training-free adaptive threshold for each attention head and query block. sla: Sparse-Linear Attention keeps a fixed percentage of the highest-scoring key blocks; use only with model weights trained for this pattern. vsa: Video Sparse Attention (FastVideo) uses 3D video-cube tiling and a learned coarse attention branch; requires FastH3 model weights."
+        "tooltip": "Method used to choose key blocks for full token-level attention. spark-attn: Spark-Attn (arXiv:2611.24256) is training-free; it regroups each head's tokens so every block holds similar keys, keeps a fixed percentage of key blocks exactly and summarizes the rest per query row. sol-attn: Sparsifying Online Attention uses a training-free adaptive threshold for each attention head and query block. sla: Sparse-Linear Attention keeps a fixed percentage of the highest-scoring key blocks; use only with model weights trained for this pattern. vsa: Video Sparse Attention (FastVideo) uses 3D video tiling and a learned coarse attention branch; requires model weights trained with VSA, such as FastH3."
       },
       "start_percent": {
         "name": "start_percent",
@@ -859,18 +859,18 @@
       },
       "extra_tokens": {
         "name": "extra_tokens",
-        "tooltip": "Extra top-scoring tokens each query block attends beyond its selected blocks. Closer to dense for more attention time; 256 recommended, 0 disables. Ignored for VSA."
+        "tooltip": "Extra top-scoring tokens each query block attends beyond its selected blocks. Closer to dense for more attention time; 256 recommended, 0 disables. Used by sol-attn and sla; ignored by spark-attn and vsa."
       },
       "sink_conditioning": {
         "name": "sink_conditioning",
-        "tooltip": "MiniMax-H3 only. exact_kv: every query attends the packed text/audio/reference rows exactly (~3% cost). exact_kv_and_rows: additionally runs the target-audio query rows dense (keeps generated audio intact)."
+        "tooltip": "MiniMax-H3 only. exact_kv: every query attends the packed text/audio/reference rows exactly (~3% cost). exact_kv_and_rows: additionally runs the target-audio query rows dense (keeps generated audio intact); with spark-attn, every conditioning row. text_and_audio: as exact_kv_and_rows for text and audio only; reference images/videos and guide frames go sparse with the target video (faster with large references). off: everything sparse."
       },
       "verbose": {
         "name": "verbose",
         "tooltip": "Logs whether each attention shape used sparse attention or why it stayed dense."
       },
-      "selection_tau": {
-        "name": "tau"
+      "selection_keep_percent": {
+        "name": "keep_percent"
       }
     },
     "outputs": {
@@ -1696,6 +1696,39 @@
       }
     }
   },
+  "BriaUpscaleExact": {
+    "display_name": "Bria Upscale Exact",
+    "description": "Upscale an image up to 4x with Bria Upscale Exact, which keeps the original detail. Input up to 16.8 megapixels, output up to 70 megapixels.",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "upscale_factor": {
+        "name": "upscale_factor",
+        "tooltip": "Factor to multiply the image width and height by. The output is limited to 70 megapixels."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls the fine details the model adds; the same seed and image give the same result."
+      },
+      "auto_downscale": {
+        "name": "auto_downscale",
+        "tooltip": "Lower the factor when the output would exceed 70 megapixels, and downscale images over 16.8 megapixels first."
+      },
+      "moderation": {
+        "name": "moderation",
+        "tooltip": "Moderation settings"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "BriaVideoEraser": {
     "display_name": "Bria Video Eraser",
     "description": "Erase whatever a per-frame mask covers from a video with Bria and fill the gap in. The mask must be white on what should go and black elsewhere. Bria accepts clips of at most 5.1 seconds at 20 to 30 frames per second with even pixel dimensions; audio is kept by default. The returned clip can be a few frames shorter than the input.",
@@ -2350,6 +2383,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "display_name": "ByteDance Seed Audio 1.5",
+    "description": "Generate speech, multi-speaker dialogue and songs with lyrics, with ambience, sound effects and music around them, from one prompt with ByteDance Seed Audio 1.5. Clone up to 6 voices from clips, use a preset voice, or let a character image pick the voice. Up to 6 minutes of audio.",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Write the exact words to speak or sing in quotes; the model refuses prompts without spoken words, so prompts with only sound effects or music fail. Describe voices, emotion and sounds outside the quotes. Refer to voice clips as @Audio1, @Audio2, ... in socket order. For a set length use timestamps like [0.0s:5.0s] or say what fills the rest (for example 'music continues to the end'), otherwise the model may babble. Up to 6 minutes."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "speech_rate": {
+        "name": "speech_rate",
+        "tooltip": "Speeds up (positive) or slows down (negative) the finished speech."
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Pitch shift in semitones."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "subtitles",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "display_name": "ByteDance Seed Audio 1.5 Stem Separation",
+    "description": "Splits audio (2 s - 6 min) into vocals, sound effects and music with ByteDance Seed Audio 1.5. Works best on dialogue, films and videos; songs are often refused by ByteDance's content filter.",
+    "inputs": {
+      "audio": {
+        "name": "audio"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "vocals",
+        "tooltip": null
+      },
+      "1": {
+        "name": "effects",
+        "tooltip": null
+      },
+      "2": {
+        "name": "music",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "display_name": "ByteDance Seed Audio 1.5 Video to Audio",
+    "description": "Voice a video with ByteDance Seed Audio 1.5: speech timed to the picture, with matching ambience, sound effects and music. Clone up to 6 voices from clips or use a preset voice. Returns the video with its new soundtrack, the soundtrack alone, and subtitles.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "4 seconds to 6 minutes. Videos larger than 1920x1080 are scaled down, and the output video keeps that size."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Write the exact words to speak or sing in quotes; the model refuses prompts without spoken words, so prompts with only sound effects or music fail. Describe voices, emotion and sounds outside the quotes. Refer to voice clips as @Audio1, @Audio2, ... in socket order. On a video where someone talks, write what that person says; that person keeps their own voice. The audio is as long as the video."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Pitch shift in semitones."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "subtitles",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "display_name": "ByteDance Seed Audio 1.5 Video Translation",
+    "description": "Translate the speech in a video into another language with ByteDance Seed Audio 1.5, keeping the speakers' voices, the background music and sound effects. Returns the dubbed video, its new soundtrack, and subtitles in the target and original languages.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "4 seconds to 6 minutes, with audible speech. Videos larger than 1920x1080 are scaled down, and the output video keeps that size."
+      },
+      "target_language": {
+        "name": "target_language"
+      },
+      "translation": {
+        "name": "translation"
+      },
+      "dialogue_enhancement": {
+        "name": "dialogue_enhancement",
+        "tooltip": "Raises the dubbed voice over the background music."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "subtitles",
+        "tooltip": null
+      },
+      "3": {
+        "name": "source_subtitles",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "display_name": "ByteDance Seed",
     "description": "Generate text responses with ByteDance's Seed 2.0 models. Provide a text prompt and optionally one or more images or videos for multimodal context.",
@@ -2632,6 +2815,77 @@
       },
       "model_width": {
         "name": "width"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "display_name": "ByteDance Seed TTS 3.0",
+    "description": "Turn text into speech with ByteDance Seed TTS 3.0: 538 voices that speak 119 languages and dialects, with audio tags such as [laughs] or [whispering] in the text to direct the delivery. Returns the audio and SRT subtitles.",
+    "inputs": {
+      "text": {
+        "name": "text",
+        "tooltip": "Up to 10,000 characters. Audio tags such as [excited], [whispering], [laughs] or [sighs] change the delivery from where they appear; anything in square brackets is never spoken."
+      },
+      "voice": {
+        "name": "voice",
+        "tooltip": "Every voice can speak every language."
+      },
+      "language": {
+        "name": "language",
+        "tooltip": "Sets the accent or dialect; it does not translate the text. auto detects it from the text."
+      },
+      "speed": {
+        "name": "speed"
+      },
+      "volume": {
+        "name": "volume"
+      },
+      "pitch": {
+        "name": "pitch",
+        "tooltip": "Pitch shift in semitones."
+      },
+      "markdown_filter": {
+        "name": "markdown_filter",
+        "tooltip": "Removes Markdown such as # and ** so it is not read aloud."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "subtitles",
+        "tooltip": "SRT, one cue per sentence. Empty for languages without subtitles and when ByteDance returns timings for only part of a long text."
+      }
+    }
+  },
+  "ByteDanceTalkingAvatarNode": {
+    "display_name": "ByteDance Talking Avatar",
+    "description": "Animate a portrait into a lip-synced video of the person speaking or singing the audio.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_seed": {
+        "name": "seed"
       }
     },
     "outputs": {
@@ -3477,7 +3731,8 @@
         "tooltip": "Reference image(s) to match colors to."
       },
       "method": {
-        "name": "method"
+        "name": "method",
+        "tooltip": "reinhard_lab: match Lab mean and spread. mkl_lab: match Lab covariance. histogram: match RGB histograms. wavelet: take low frequencies from the reference, keeping fine detail. Needs the same picture as reference (e.g. the input before upscaling) and ignores source_stats."
       },
       "source_stats": {
         "name": "source_stats",
@@ -5221,6 +5476,115 @@
       }
     }
   },
+  "Direct3DV3Conditioning": {
+    "display_name": "Direct3D-V3 Conditioning",
+    "description": "Encodes the images and voxelizes the mesh into the sparse structure of the first Direct3D-V3 stage. The stages are 512, 1024 and 1536, each with its own model; the cascade can start at any of them, and Direct3D-V3 Upsample Stage sets up the later ones.",
+    "inputs": {
+      "clip_vision": {
+        "name": "clip_vision",
+        "tooltip": "DINOv3 ViT-H/16+."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "SDF grid of this stage; use the model of the same resolution. The images are also encoded for the later stages."
+      },
+      "mesh": {
+        "name": "mesh",
+        "tooltip": "The coarse mesh in the orientation of the front image."
+      },
+      "front_image": {
+        "name": "front_image",
+        "tooltip": "The front image, aligned with the mesh. Clay renders or normal-map images give the most surface detail; detail that is only painted in a colour photo is mostly lost."
+      },
+      "front_mask": {
+        "name": "front_mask",
+        "tooltip": "Foreground mask, e.g. from Remove Background. Without one the whole image is the subject."
+      },
+      "left_image": {
+        "name": "left_image",
+        "tooltip": "The character's left side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+      },
+      "left_mask": {
+        "name": "left_mask",
+        "tooltip": "Foreground mask of the left image."
+      },
+      "back_image": {
+        "name": "back_image",
+        "tooltip": "The character's back side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+      },
+      "back_mask": {
+        "name": "back_mask",
+        "tooltip": "Foreground mask of the back image."
+      },
+      "right_image": {
+        "name": "right_image",
+        "tooltip": "The character's right side, seen square on, framed (same scale and height) and lit like the front image. Every step also predicts the mesh from each extra view, blended in where the surface faces that view."
+      },
+      "right_mask": {
+        "name": "right_mask",
+        "tooltip": "Foreground mask of the right image."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "display_name": "Direct3D-V3 Decode",
+    "description": "Extracts the surface of the sampled SDF (Surface Nets) in the frame of the input mesh.",
+    "inputs": {
+      "samples": {
+        "name": "samples"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "display_name": "Direct3D-V3 Upsample Stage",
+    "description": "Sets up the next stage of the cascade from the previous stage's sampled latent: decodes it and voxelizes it at the higher resolution, with the image features of the first stage.",
+    "inputs": {
+      "positive": {
+        "name": "positive",
+        "tooltip": "The positive of the previous stage."
+      },
+      "samples": {
+        "name": "samples",
+        "tooltip": "The previous stage's sampled latent."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "SDF grid of this stage; use the model of the same resolution."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positive",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negative",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
   "DisableNoise": {
     "display_name": "DisableNoise",
     "outputs": {
@@ -6285,6 +6649,10 @@
       "precise_timestamps": {
         "name": "precise_timestamps",
         "tooltip": "Return word-level timestamped segments."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Model to use for speech-to-text."
       }
     },
     "outputs": {
@@ -6304,7 +6672,7 @@
   },
   "FishAudioTextToSpeech": {
     "display_name": "Fish Audio Text to Speech",
-    "description": "Convert text to speech. Supports emotion cues in the text ([happy], [whispering] on s2.1-pro; (happy) on s1), plain-language [directions] and `<whisper>...</whisper>` word tags on drama-3, and multi-speaker dialogue via {'@'}Voice1/{'@'}Voice2 tags with multiple connected voices.",
+    "description": "Convert text to speech. Supports emotion cues in the text ([happy], [whispering] on s2.1-pro; (happy) on s1), plain-language [directions] and word tags such as `<whisper>...</whisper>` on s3-pro and drama-3, and multi-speaker dialogue via {'@'}Voice1/{'@'}Voice2 tags with multiple connected voices.",
     "inputs": {
       "text": {
         "name": "text",
@@ -6326,12 +6694,6 @@
       },
       "model_speed": {
         "name": "speed"
-      },
-      "model_temperature": {
-        "name": "temperature"
-      },
-      "model_top_p": {
-        "name": "top_p"
       },
       "model_volume": {
         "name": "volume"
@@ -6486,6 +6848,60 @@
       },
       "height": {
         "name": "height"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageNode": {
+    "display_name": "FLUX 3.1 Image",
+    "description": "Generates an image with FLUX 3.1 Image from a prompt, or edits and combines up to 10 reference images. Refer to the references in the prompt as image 1, image 2, and so on.",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "What to generate, or the edit to make. Refer to references as image 1, image 2, and to boxes as <box_1>, <box_2>."
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "Optional reference images, up to 10 (9 with a mask). The mask and 'match image 1' apply to image 1."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "quality is better at text, many references and fine detail; fast costs less."
+      },
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "'auto' picks from the prompt or follows a single reference; 'match image 1' keeps image 1's framing."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "'match image 1' keeps image 1's size, up to 4K."
+      },
+      "grounding": {
+        "name": "grounding",
+        "tooltip": "Let the model search the web for facts and reference images. 'auto' searches when the prompt needs it; 'force' always does."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderation tolerance, 0 is the strictest."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "White areas of image 1 may change, black areas stay as they are. Must have image 1's aspect ratio."
+      },
+      "bounding_boxes": {
+        "name": "bounding_boxes",
+        "tooltip": "Optional boxes from Create Bounding Boxes that place objects or text. Positions are relative to the output frame. A click places an object at that point, about 10% of the frame."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
       }
     },
     "outputs": {
@@ -7769,6 +8185,101 @@
       }
     }
   },
+  "GeminiNanoBanana3": {
+    "display_name": "Gemini Nano Banana 3",
+    "description": "Generate or edit images with Gemini Nano Banana 3.",
+    "inputs": {
+      "images": {
+        "name": "images",
+        "tooltip": "Optional reference images, up to 14."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Text prompt describing the image to generate or the edits to apply."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Output size. 'custom' sets exact pixels: width × height at most 2048 × 2048 pixels in total, aspect ratio up to 8:1."
+      },
+      "background": {
+        "name": "background",
+        "tooltip": "'transparent' returns images with an alpha channel. 'auto' lets the model decide."
+      },
+      "thinking_level": {
+        "name": "thinking_level"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "The model ignores the seed. Change it to run the node again with the same inputs."
+      },
+      "response_modalities": {
+        "name": "response_modalities"
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "Foundational instructions that dictate an AI's behavior."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "resolution_aspect_ratio": {
+        "name": "aspect_ratio"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "images",
+        "tooltip": "Same-size images come out as one batch. If sizes differ, each image comes out separately and the next nodes run once per image."
+      },
+      "1": {
+        "name": "text",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "display_name": "Gemini Nano Banana 3 SVG",
+    "description": "Turn a design into an editable layered SVG, edit it, or create a new one from a prompt with Gemini Nano Banana 3.",
+    "inputs": {
+      "images": {
+        "name": "images",
+        "tooltip": "Optional designs to convert or reference images, up to 14."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Describe the SVG to create, or the conversion and edits to apply to the input design."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Sharpness of the photos embedded in the SVG when zoomed in or printed. Both look the same at normal size."
+      },
+      "thinking_level": {
+        "name": "thinking_level",
+        "tooltip": "Higher levels add more vector detail but take longer and cost more."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "The model ignores the seed. Change it to run the node again with the same inputs."
+      },
+      "system_prompt": {
+        "name": "system_prompt",
+        "tooltip": "Foundational instructions that dictate an AI's behavior."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "image",
+        "tooltip": "Google's own render of the final design."
+      }
+    }
+  },
   "GeminiNode": {
     "display_name": "Google Gemini",
     "description": "Generate text responses with Google's Gemini AI model. You can provide multiple types of inputs (text, images, audio, video) as context for generating more relevant and meaningful responses.",
@@ -7879,6 +8390,97 @@
       },
       "model_video_processing": {
         "name": "video_processing"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToDialog": {
+    "display_name": "Google Gemini Text to Dialog",
+    "description": "Turn a two-person script into one dialog track with Google's Gemini 3.8 TTS models. Write one line per turn as 'Name: text'.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "Flash-Lite is faster and cheaper but can skip the end of long Chinese or Japanese text and misread long lists of numbers."
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "One line per turn as 'Name: text', using the speaker names below, up to 5,000 characters. 'Name (whispering): text' sets a style for that line. Lines without a name continue the previous turn."
+      },
+      "speaker_1_name": {
+        "name": "speaker_1_name"
+      },
+      "speaker_1_language": {
+        "name": "speaker_1_language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "speaker_1_style": {
+        "name": "speaker_1_style",
+        "tooltip": "Applied to all of this speaker's lines unless a line sets its own (style)."
+      },
+      "speaker_2_name": {
+        "name": "speaker_2_name"
+      },
+      "speaker_2_language": {
+        "name": "speaker_2_language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "speaker_2_style": {
+        "name": "speaker_2_style",
+        "tooltip": "Applied to all of this speaker's lines unless a line sets its own (style)."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "speaker_1_language_voice": {
+        "name": "voice"
+      },
+      "speaker_2_language_voice": {
+        "name": "voice"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "display_name": "Google Gemini Text to Speech",
+    "description": "Turn text into speech with Google's Gemini 3.8 TTS models, in voices grouped by language and accent.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "Flash-Lite is faster and cheaper but can skip the end of long Chinese or Japanese text and misread long lists of numbers."
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "Spoken word for word, up to 5,000 characters. Tags such as <laugh>, <sigh> or <short pause> are performed; directions like 'cheerfully' belong in style, otherwise they are read aloud."
+      },
+      "language": {
+        "name": "language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "style": {
+        "name": "style",
+        "tooltip": "How to speak, e.g. 'warm and calm' or 'whispering'. Leave empty for the voice's natural delivery."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "language_voice": {
+        "name": "voice"
       }
     },
     "outputs": {
@@ -8754,6 +9356,165 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanImageToVideoApi": {
+    "display_name": "HappyWan Image to Video",
+    "description": "Generates a video that starts from a first frame, ends on a last frame, or both, using the HappyWan model.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "ratio"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_watermark": {
+        "name": "watermark"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "display_name": "HappyWan Reference to Video",
+    "description": "Generates a video from a text prompt and optional reference images, videos, and audio using the HappyWan model. Reference media can be combined freely and mentioned in the prompt as {'@'}Image1, {'@'}Video1, {'@'}Audio1.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "ratio"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_watermark": {
+        "name": "watermark"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "display_name": "HappyWan Video Edit",
+    "description": "Edits a video with text instructions and optional reference images, videos, and audio using the HappyWan model. The output keeps the length and shape of the input video.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_watermark": {
+        "name": "watermark"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "display_name": "HappyWan Video Extend",
+    "description": "Extends a video forward or backward using the HappyWan model. The output contains only the new part; join it with the original using Concatenate Video.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_watermark": {
+        "name": "watermark"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
         "tooltip": null
       }
     }
@@ -9842,11 +10603,100 @@
       }
     }
   },
+  "Ideogram46MagicPrompt": {
+    "display_name": "Ideogram 4.6 Magic Prompt",
+    "description": "Expands a prompt into the JSON caption Ideogram 4.6 reads, prompted the way the magic prompt LoRA was trained. With reference images it writes an edit instruction caption.",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "Qwen3-VL-8B with the magic prompt LoRA applied. Encode the caption with the text encoder without the LoRA."
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "seed"
+      },
+      "max_length": {
+        "name": "max_length"
+      },
+      "temperature": {
+        "name": "temperature",
+        "tooltip": "0 is greedy decoding. The defaults are the LoRA's sampling settings."
+      },
+      "top_k": {
+        "name": "top_k"
+      },
+      "top_p": {
+        "name": "top_p"
+      },
+      "width": {
+        "name": "width",
+        "tooltip": "Output size, only its aspect ratio is used and only without reference images. Without width and height the magic prompt picks the framing itself, so changing the output size doesn't rerun it."
+      },
+      "height": {
+        "name": "height"
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "Reference images, the first is the image being edited. Same order as the ReferenceLatent chain."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "caption",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "display_name": "Ideogram 4.6 Snapback",
+    "description": "Restores the pixels an edit did not change from the reference, so they don't drift over repeated edits. An edit that changes the whole image only slightly, such as a subtle restyle, can be partly reverted. An image generated at the reference size floored to multiples of 32 is first resized back to the reference size; images of any other size pass through unchanged.",
+    "inputs": {
+      "image": {
+        "name": "image",
+        "tooltip": "The decoded edit."
+      },
+      "reference": {
+        "name": "reference",
+        "tooltip": "The image being edited (the first reference)."
+      },
+      "change_threshold": {
+        "name": "change_threshold",
+        "tooltip": "Mean RGB difference (0-255), after blurring, from which a pixel counts as changed."
+      },
+      "blur": {
+        "name": "blur",
+        "tooltip": "Gaussian sigma of the difference before the threshold."
+      },
+      "feather": {
+        "name": "feather",
+        "tooltip": "Width in pixels of the blend from the changed areas to the reference."
+      },
+      "shade_match": {
+        "name": "shade_match",
+        "tooltip": "Shift the edit's colors to match the reference just outside the changed areas."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "Areas that always keep the edited pixels."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Ideogram4Scheduler": {
     "display_name": "Ideogram 4 Scheduler",
     "inputs": {
       "steps": {
-        "name": "steps"
+        "name": "steps",
+        "tooltip": "20 for Ideogram 4, 12 for Ideogram 4.6."
       },
       "width": {
         "name": "width"
@@ -9855,10 +10705,16 @@
         "name": "height"
       },
       "mu": {
-        "name": "mu"
+        "name": "mu",
+        "tooltip": "0.0 for Ideogram 4, 1.25 for Ideogram 4.6."
       },
       "std": {
-        "name": "std"
+        "name": "std",
+        "tooltip": "1.75 for Ideogram 4, 2.25 for Ideogram 4.6."
+      },
+      "alpha": {
+        "name": "alpha",
+        "tooltip": "Resolution shift of the schedule mean: mu + alpha * log(pixels / 512^2). 0.5 for Ideogram 4, 0.25 for Ideogram 4.6."
       }
     },
     "outputs": {
@@ -10213,7 +11069,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "Blur Image",
+    "display_name": "Blur Image/Mask",
     "inputs": {
       "image": {
         "name": "image"
@@ -10227,6 +11083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "blurred",
         "tooltip": null
       }
     }
@@ -10766,7 +11623,7 @@
     }
   },
   "ImageSharpen": {
-    "display_name": "Sharpen Image",
+    "display_name": "Sharpen Image/Mask",
     "inputs": {
       "image": {
         "name": "image"
@@ -10783,6 +11640,7 @@
     },
     "outputs": {
       "0": {
+        "name": "sharpened",
         "tooltip": null
       }
     }
@@ -13504,6 +14362,32 @@
       }
     }
   },
+  "LtxApiVideoCompositing": {
+    "display_name": "LTX Video Compositing",
+    "description": "Blend an element pasted over footage into the shot: LTX matches its light and color, softens the edges and adds contact shadows and reflections. Keeps the size, frame rate, frame count and audio.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "The rough composite: the element already placed over the footage. 20 to 60 fps, up to 20 seconds, at least 448x256 and at most 3840x2176 in either orientation. Up to 761 frames at 1080p, 417 frames at 1440p and 185 frames at 4K."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Optional. Describe the finished shot: the pasted element and where it sits, where the light comes from, and the shadows or reflections you want. Naming another object or position makes LTX add one."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed to determine if node should re-run; actual results are nondeterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "LtxApiVideoReframe": {
     "display_name": "LTX Video Reframe",
     "description": "Reframe a video to a new resolution and aspect ratio. The areas outside the original video are generated to match it.",
@@ -13547,6 +14431,43 @@
       },
       "control_after_generate": {
         "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoShotEdit": {
+    "display_name": "LTX Video Shot Edit",
+    "description": "Edit a shot from edited frames: LTX carries the change shown in the stills (recolor, remove, replace, add, relight, restyle) through the whole clip. Keeps the size, frame rate, frame count and audio.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "20 to 30 fps, up to 241 frames, at most 1920x1080 in either orientation."
+      },
+      "stills": {
+        "name": "stills",
+        "tooltip": "How many edited stills to pin to the clip. One at frame 0 is enough for a continuous shot; add one right after each cut and one where a pan reveals new content."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Describe the edit. The stills drive the result, so the default works when they show the edit."
+      },
+      "edit_strength": {
+        "name": "edit_strength",
+        "tooltip": "How firmly the edit holds across the clip. Below about 0.85 edits fade back toward the source; raise it when a relight or restyle fades."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed to determine if node should re-run; actual results are nondeterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "stills_frame_1": {
+        "name": "frame_1"
       }
     },
     "outputs": {
@@ -15420,7 +16341,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.1 or latest. Used only when ultra_mode is enabled."
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5, meshy-7.1 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -15627,7 +16548,11 @@
       },
       "ultra_mode": {
         "name": "ultra_mode",
-        "tooltip": "Run an extra refinement pass at 2048³ for higher-fidelity geometry with finer surface detail."
+        "tooltip": "Run an extra refinement pass for higher-fidelity geometry with finer surface detail."
+      },
+      "ultra_resolution": {
+        "name": "ultra_resolution",
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -15781,7 +16706,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.1 or latest. Used only when ultra_mode is enabled."
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5, meshy-7.1 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -16126,6 +17051,14 @@
       "split_conds_to_windows": {
         "name": "split_conds_to_windows",
         "tooltip": "Whether to split multiple conditionings (created by ConditionCombine) to each window based on region index."
+      },
+      "sequential_steps": {
+        "name": "sequential_steps",
+        "tooltip": "Steps sampled window by window before the joint finish, each window continuing from the end of the previous one. Keeps long text-to-video shots continuous and replaces FreeNoise; 0 samples every step jointly."
+      },
+      "carry_frames": {
+        "name": "carry_frames",
+        "tooltip": "Frames at the end of the previous window that each window keeps fixed during the sequential steps. Must be 17*n + 5; values at or above the overlap keep the whole overlap."
       }
     },
     "outputs": {
@@ -20201,7 +21134,7 @@
       },
       "size": {
         "name": "size",
-        "tooltip": "Image size. Select 'Custom' to use the custom width and height (GPT Image 2 only)."
+        "tooltip": "Image size. Select 'Custom' to use the custom width and height."
       },
       "n": {
         "name": "n",
@@ -20220,11 +21153,11 @@
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "Used only when `size` is 'Custom'. Must be a multiple of 16 (GPT Image 2 only)."
+        "tooltip": "Used only when `size` is 'Custom'. Must be a multiple of 16."
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "Used only when `size` is 'Custom'. Must be a multiple of 16 (GPT Image 2 only)."
+        "tooltip": "Used only when `size` is 'Custom'. Must be a multiple of 16."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -20420,6 +21353,25 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "OpenModelState": {
+    "display_name": "Load or Create Model State",
+    "description": "Loads a model state from models/model_states, or starts a new state.",
+    "inputs": {
+      "filename": {
+        "name": "filename"
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "load state continues an existing state or starts empty if missing. create state always starts empty and overwrites the existing state if any."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_state",
         "tooltip": null
       }
     }
@@ -23595,6 +24547,10 @@
       "image": {
         "name": "image",
         "tooltip": "Input image to remove the background from"
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Square size the image is resized to before inference. Use the size the model was trained at, e.g. 1024 for BiRefNet and 2048 for BiRefNet_HR."
       }
     },
     "outputs": {
@@ -24540,74 +25496,6 @@
       "prompt_images": {
         "name": "prompt_images",
         "tooltip": "Guidance images anchored to the output video, from Aleph2 Prompt Image nodes (up to 5). Use keyframes or prompt images, not both."
-      },
-      "control_after_generate": {
-        "name": "control after generate"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayFirstLastFrameNode": {
-    "display_name": "Runway First-Last-Frame to Video",
-    "description": "Upload first and last keyframes, draft a prompt, and generate a video. More complex transitions, such as cases where the Last frame is completely different from the First frame, may benefit from the longer 10s duration. This would give the generation more time to smoothly transition between the two inputs. Before diving in, review these best practices to ensure that your input selections will set your generation up for success: https://help.runwayml.com/hc/en-us/articles/34170748696595-Creating-with-Keyframes-on-Gen-3.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Text prompt for the generation"
-      },
-      "start_frame": {
-        "name": "start_frame",
-        "tooltip": "Start frame to be used for the video"
-      },
-      "end_frame": {
-        "name": "end_frame",
-        "tooltip": "End frame to be used for the video. Supported for gen3a_turbo only."
-      },
-      "duration": {
-        "name": "duration"
-      },
-      "ratio": {
-        "name": "ratio"
-      },
-      "seed": {
-        "name": "seed",
-        "tooltip": "Random seed for generation"
-      },
-      "control_after_generate": {
-        "name": "control after generate"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayImageToVideoNodeGen3a": {
-    "display_name": "Runway Image to Video (Gen3a Turbo)",
-    "description": "Generate a video from a single starting frame using Gen3a Turbo model. Before diving in, review these best practices to ensure that your input selections will set your generation up for success: https://help.runwayml.com/hc/en-us/articles/33927968552339-Creating-with-Act-One-on-Gen-3-Alpha-and-Turbo.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Text prompt for the generation"
-      },
-      "start_frame": {
-        "name": "start_frame",
-        "tooltip": "Start frame to be used for the video"
-      },
-      "duration": {
-        "name": "duration"
-      },
-      "ratio": {
-        "name": "ratio"
-      },
-      "seed": {
-        "name": "seed",
-        "tooltip": "Random seed for generation"
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -25801,6 +26689,24 @@
       "steps": {
         "name": "steps",
         "tooltip": "Optional: The number of steps the LoRA has been trained for, used to name the saved file."
+      }
+    }
+  },
+  "SaveModelState": {
+    "display_name": "Save Model State",
+    "description": "Writes a model state to models/model_states, adding .safetensors automatically.",
+    "inputs": {
+      "model_state": {
+        "name": "model_state"
+      },
+      "filename": {
+        "name": "filename"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_state",
+        "tooltip": "The saved state, for chaining or ending a loop."
       }
     }
   },
@@ -27738,7 +28644,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "display_name": "Hunyuan3D: 3D Part",
+    "display_name": "Hy3D: 3D Part",
     "description": "Automatically perform component identification and generation based on the model structure.",
     "inputs": {
       "model_3d": {
@@ -27761,7 +28667,7 @@
     }
   },
   "Tencent3DTextureEditNode": {
-    "display_name": "Hunyuan3D: 3D Texture Edit",
+    "display_name": "Hy3D: 3D Texture Edit",
     "description": "After inputting the 3D model, perform 3D model texture redrawing.",
     "inputs": {
       "model_3d": {
@@ -27791,6 +28697,137 @@
       },
       "2": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hy3D 3.6: Image(s) to Model",
+    "inputs": {
+      "image": {
+        "name": "image",
+        "tooltip": "Front view."
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Approximate target; the result can differ."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry returns an untextured mesh as GLB only."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallic",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "roughness",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hy3D 3.6: Text to Model",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Up to 1024 characters."
+      },
+      "style": {
+        "name": "style",
+        "tooltip": "qinghuaci is blue-and-white porcelain."
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Approximate target; the result can differ."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry returns an untextured mesh as GLB only."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallic",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "roughness",
         "tooltip": null
       }
     }
@@ -27831,7 +28868,7 @@
     }
   },
   "TencentImageToModelNode": {
-    "display_name": "Hunyuan3D: Image(s) to Model",
+    "display_name": "Hy3D: Image(s) to Model",
     "inputs": {
       "model": {
         "name": "model",
@@ -27898,7 +28935,7 @@
     }
   },
   "TencentModelTo3DUVNode": {
-    "display_name": "Hunyuan3D: Model to UV",
+    "display_name": "Hy3D: Model to UV",
     "description": "Perform UV unfolding on a 3D model to generate UV texture. Input model must have less than 30000 faces.",
     "inputs": {
       "model_3d": {
@@ -27929,7 +28966,7 @@
     }
   },
   "TencentSmartTopologyNode": {
-    "display_name": "Hunyuan3D: Smart Topology",
+    "display_name": "Hy3D: Smart Topology",
     "description": "Perform smart retopology on a 3D model. Supports GLB/OBJ formats; max 200MB; recommended for high-poly models.",
     "inputs": {
       "model_3d": {
@@ -27960,7 +28997,7 @@
     }
   },
   "TencentTextToModelNode": {
-    "display_name": "Hunyuan3D: Text to Model",
+    "display_name": "Hy3D: Text to Model",
     "inputs": {
       "model": {
         "name": "model",
@@ -28478,6 +29515,10 @@
         "name": "system_prompt",
         "tooltip": "Replaces the system prompt in the model's chat template. Ignored when the default template is not used."
       },
+      "model_state": {
+        "name": "model_state",
+        "tooltip": "Continues the conversation held by this model state and extends it with this turn. The prompt should be a single text turn."
+      },
       "sampling_mode_min_p": {
         "name": "min_p"
       },
@@ -28508,6 +29549,10 @@
       "1": {
         "name": "thinking",
         "tooltip": null
+      },
+      "2": {
+        "name": "model_state",
+        "tooltip": "A copy of the input state extended by this turn; the input is left as it was."
       }
     }
   },
@@ -28625,6 +29670,10 @@
         "name": "system_prompt",
         "tooltip": "Replaces the system prompt in the model's chat template. Ignored when the default template is not used."
       },
+      "model_state": {
+        "name": "model_state",
+        "tooltip": "Continues the conversation held by this model state and extends it with this turn. The prompt should be a single text turn."
+      },
       "sampling_mode_min_p": {
         "name": "min_p"
       },
@@ -28655,6 +29704,10 @@
       "1": {
         "name": "thinking",
         "tooltip": null
+      },
+      "2": {
+        "name": "model_state",
+        "tooltip": "A copy of the input state extended by this turn; the input is left as it was."
       }
     }
   },
@@ -29447,7 +30500,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps quad meshes silently at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -29463,6 +30516,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29520,7 +30577,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps quad meshes silently at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -29536,6 +30593,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29586,7 +30647,7 @@
   },
   "TripoImportModelNode": {
     "display_name": "Tripo: Import Model",
-    "description": "Import an external 3D model (e.g. from Rodin, Hunyuan3D or a local file) into Tripo to use it with Tripo's post-processing nodes: Texture, Rig, Convert. GLB is recommended: textures survive import only when embedded in the file. Note that texturing an imported model requires a texture prompt.",
+    "description": "Import an external 3D model (e.g. from Rodin, Hy3D or a local file) into Tripo to use it with Tripo's post-processing nodes: Texture, Rig, Convert. GLB is recommended: textures survive import only when embedded in the file. Note that texturing an imported model requires a texture prompt.",
     "inputs": {
       "model_3d": {
         "name": "model_3d",
@@ -29672,7 +30733,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps quad meshes silently at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -29688,6 +30749,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30439,7 +31504,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps quad meshes silently at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -30455,6 +31520,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30512,7 +31581,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps quad meshes silently at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -30528,6 +31597,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -31405,6 +32478,40 @@
       },
       "model_target_language": {
         "name": "target_language"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabricH3Node": {
+    "display_name": "VEED Fabric H3",
+    "description": "Turn a still image and a speech track into a talking, lip-synced video with VEED Fabric H3. The prompt can direct gestures, objects, emotion and camera movement; the video is as long as the audio.",
+    "inputs": {
+      "image": {
+        "name": "image",
+        "tooltip": "Image with a clearly visible face. The video keeps its aspect ratio."
+      },
+      "audio": {
+        "name": "audio",
+        "tooltip": "Speech to lip-sync to, 1 to 14 seconds. Sets the video length."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Optional. Describe what you want to see: gestures, objects, emotion and one camera move, e.g. 'Lifts the mug, takes a sip, then keeps talking. Static camera.' Don't write the spoken words."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Short side of the video. The model renders 768p; 1080p and 2k are upscaled from it."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
       }
     },
     "outputs": {
@@ -32389,6 +33496,103 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "display_name": "Viggle Remake",
+    "description": "Replace people in a video with characters from images using Viggle Remake, keeping the video's motion, camera, timing and audio. Cost scales with the driving video's duration.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "The driving video, up to 100 MB: 5-16 s for normal and planner, 5-60 s for agent. The output is 24 fps."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "planner plans the edit first, about 736p. normal is the cheapest: 480p, one character, and it may restyle the scene. agent lets an AI agent run the whole edit, about 736p, and takes videos up to 60 s."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "mode_seed": {
+        "name": "seed"
+      },
+      "mode_targets": {
+        "name": "targets"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixNode": {
+    "display_name": "Viggle Video Remix",
+    "description": "Replace the main person in a video with a character from an image, keeping the video's motion, using Viggle. Cost scales with output duration.",
+    "inputs": {
+      "image": {
+        "name": "image",
+        "tooltip": "The character that replaces the main person in the video. One image."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "The motion source. Only the main (front, center) person is replaced; others stay. 0.5-90 s, up to 100 MB."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "V4 keeps the character's proportions and details; V3 slims the character toward human proportions."
+      },
+      "background": {
+        "name": "background",
+        "tooltip": "original keeps the video's scene; solid paints a flat color behind the character."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixTransparentNode": {
+    "display_name": "Viggle Video Remix (Transparent)",
+    "description": "Replace the main person in a video with a character from an image using Viggle, and return the frames plus a mask of the character. Use Join Image with Alpha and Save WEBM to write a transparent video. Cost scales with output duration.",
+    "inputs": {
+      "image": {
+        "name": "image",
+        "tooltip": "The character that replaces the main person in the video. One image."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "The motion source. Only the main (front, center) person is replaced; others stay. 0.5-60 s, up to 100 MB."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "V4 keeps the character's proportions and details; V3 slims the character toward human proportions."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "images",
+        "tooltip": "Frames at 25 fps."
+      },
+      "1": {
+        "name": "mask",
+        "tooltip": "1 where the background is. Use Join Image with Alpha and Save WEBM for a transparent video; add Invert Mask before Image Composite Masked."
       }
     }
   },

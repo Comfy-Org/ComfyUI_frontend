@@ -11,6 +11,7 @@ import { useSubscription } from '@/platform/billing/subscription/composables/use
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import { billingApi } from '@/platform/billing/api/billingApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import type { BillingStatusResponse, Plan } from '@comfyorg/billing-core'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
@@ -69,7 +70,7 @@ vi.mock(import('@/platform/distribution/types'), () => {
 
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock<unknown>(
   import('@/platform/billing/subscription/composables/useBillingPlans'),
@@ -548,6 +549,24 @@ describe('useBillingContext', () => {
       expect(reportError).toHaveBeenCalledWith(initFailure, {
         surface: 'billing',
         errorType: 'error_initializing_billing_context'
+      })
+    })
+
+    it('keeps an initialization that got no response out of Sentry', async () => {
+      const loaded = holdWorkspaceUnloaded('personal')
+      useBillingContext()
+      vi.clearAllMocks()
+      const unanswered = new WorkspaceApiError('Failed to fetch')
+      vi.mocked(billingApi.getBillingBalance).mockRejectedValue(unanswered)
+
+      loaded.value = true
+
+      await vi.waitFor(() => {
+        expect(reportError).toHaveBeenCalledWith(unanswered, {
+          surface: 'billing',
+          errorType: 'error_initializing_billing_context',
+          sentryMode: 'never'
+        })
       })
     })
 

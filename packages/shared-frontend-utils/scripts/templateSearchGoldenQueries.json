@@ -1,0 +1,985 @@
+{
+  "evalsCommit": "1fad58a660bea7c3732bfd2ad6ed581e2d13273b",
+  "searches": [
+    {
+      "locale": "en",
+      "q": "flux"
+    },
+    {
+      "locale": "en",
+      "q": "flux kontext"
+    },
+    {
+      "locale": "en",
+      "q": "flux2 klein"
+    },
+    {
+      "locale": "en",
+      "q": "wan"
+    },
+    {
+      "locale": "en",
+      "q": "wan 2.2"
+    },
+    {
+      "locale": "en",
+      "q": "wan2.2 i2v"
+    },
+    {
+      "locale": "en",
+      "q": "wan animate"
+    },
+    {
+      "locale": "en",
+      "q": "ltx"
+    },
+    {
+      "locale": "en",
+      "q": "ltx 2.3"
+    },
+    {
+      "locale": "en",
+      "q": "ltx video"
+    },
+    {
+      "locale": "en",
+      "q": "qwen"
+    },
+    {
+      "locale": "en",
+      "q": "qwen image edit"
+    },
+    {
+      "locale": "en",
+      "q": "qwen edit"
+    },
+    {
+      "locale": "en",
+      "q": "z-image"
+    },
+    {
+      "locale": "en",
+      "q": "z image turbo"
+    },
+    {
+      "locale": "en",
+      "q": "hunyuan"
+    },
+    {
+      "locale": "en",
+      "q": "hunyuan 3d"
+    },
+    {
+      "locale": "en",
+      "q": "hidream"
+    },
+    {
+      "locale": "en",
+      "q": "sdxl"
+    },
+    {
+      "locale": "en",
+      "q": "sd3.5"
+    },
+    {
+      "locale": "en",
+      "q": "chroma"
+    },
+    {
+      "locale": "en",
+      "q": "lumina"
+    },
+    {
+      "locale": "en",
+      "q": "ace step"
+    },
+    {
+      "locale": "en",
+      "q": "seedance"
+    },
+    {
+      "locale": "en",
+      "q": "seedream"
+    },
+    {
+      "locale": "en",
+      "q": "seedvr2"
+    },
+    {
+      "locale": "en",
+      "q": "nano banana"
+    },
+    {
+      "locale": "en",
+      "q": "nano banana pro"
+    },
+    {
+      "locale": "en",
+      "q": "gemini"
+    },
+    {
+      "locale": "en",
+      "q": "gpt image"
+    },
+    {
+      "locale": "en",
+      "q": "openai"
+    },
+    {
+      "locale": "en",
+      "q": "grok"
+    },
+    {
+      "locale": "en",
+      "q": "kling"
+    },
+    {
+      "locale": "en",
+      "q": "kling motion"
+    },
+    {
+      "locale": "en",
+      "q": "vidu"
+    },
+    {
+      "locale": "en",
+      "q": "minimax"
+    },
+    {
+      "locale": "en",
+      "q": "pixverse"
+    },
+    {
+      "locale": "en",
+      "q": "luma"
+    },
+    {
+      "locale": "en",
+      "q": "recraft"
+    },
+    {
+      "locale": "en",
+      "q": "ideogram"
+    },
+    {
+      "locale": "en",
+      "q": "topaz"
+    },
+    {
+      "locale": "en",
+      "q": "meshy"
+    },
+    {
+      "locale": "en",
+      "q": "tripo"
+    },
+    {
+      "locale": "en",
+      "q": "elevenlabs"
+    },
+    {
+      "locale": "en",
+      "q": "heygen"
+    },
+    {
+      "locale": "en",
+      "q": "bria"
+    },
+    {
+      "locale": "en",
+      "q": "veed"
+    },
+    {
+      "locale": "en",
+      "q": "fish audio"
+    },
+    {
+      "locale": "en",
+      "q": "stability"
+    },
+    {
+      "locale": "en",
+      "q": "magnific"
+    },
+    {
+      "locale": "en",
+      "q": "text to image"
+    },
+    {
+      "locale": "en",
+      "q": "image to video"
+    },
+    {
+      "locale": "en",
+      "q": "text to video"
+    },
+    {
+      "locale": "en",
+      "q": "image edit"
+    },
+    {
+      "locale": "en",
+      "q": "image to image"
+    },
+    {
+      "locale": "en",
+      "q": "video edit"
+    },
+    {
+      "locale": "en",
+      "q": "upscale"
+    },
+    {
+      "locale": "en",
+      "q": "video upscale"
+    },
+    {
+      "locale": "en",
+      "q": "image upscale"
+    },
+    {
+      "locale": "en",
+      "q": "inpaint"
+    },
+    {
+      "locale": "en",
+      "q": "inpainting"
+    },
+    {
+      "locale": "en",
+      "q": "outpaint"
+    },
+    {
+      "locale": "en",
+      "q": "remove background"
+    },
+    {
+      "locale": "en",
+      "q": "background removal"
+    },
+    {
+      "locale": "en",
+      "q": "controlnet"
+    },
+    {
+      "locale": "en",
+      "q": "depth"
+    },
+    {
+      "locale": "en",
+      "q": "pose"
+    },
+    {
+      "locale": "en",
+      "q": "lora"
+    },
+    {
+      "locale": "en",
+      "q": "style transfer"
+    },
+    {
+      "locale": "en",
+      "q": "character"
+    },
+    {
+      "locale": "en",
+      "q": "character reference"
+    },
+    {
+      "locale": "en",
+      "q": "lip sync"
+    },
+    {
+      "locale": "en",
+      "q": "talking head"
+    },
+    {
+      "locale": "en",
+      "q": "voice clone"
+    },
+    {
+      "locale": "en",
+      "q": "text to speech"
+    },
+    {
+      "locale": "en",
+      "q": "music"
+    },
+    {
+      "locale": "en",
+      "q": "audio"
+    },
+    {
+      "locale": "en",
+      "q": "sound effects"
+    },
+    {
+      "locale": "en",
+      "q": "3d"
+    },
+    {
+      "locale": "en",
+      "q": "image to 3d"
+    },
+    {
+      "locale": "en",
+      "q": "text to 3d"
+    },
+    {
+      "locale": "en",
+      "q": "texture"
+    },
+    {
+      "locale": "en",
+      "q": "relight"
+    },
+    {
+      "locale": "en",
+      "q": "anime"
+    },
+    {
+      "locale": "en",
+      "q": "logo"
+    },
+    {
+      "locale": "en",
+      "q": "product photo"
+    },
+    {
+      "locale": "en",
+      "q": "fashion"
+    },
+    {
+      "locale": "en",
+      "q": "virtual try on"
+    },
+    {
+      "locale": "en",
+      "q": "camera control"
+    },
+    {
+      "locale": "en",
+      "q": "first last frame"
+    },
+    {
+      "locale": "en",
+      "q": "loop"
+    },
+    {
+      "locale": "en",
+      "q": "portrait"
+    },
+    {
+      "locale": "en",
+      "q": "face swap"
+    },
+    {
+      "locale": "en",
+      "q": "sketch"
+    },
+    {
+      "locale": "en",
+      "q": "vector"
+    },
+    {
+      "locale": "en",
+      "q": "svg"
+    },
+    {
+      "locale": "en",
+      "q": "layer"
+    },
+    {
+      "locale": "en",
+      "q": "llm"
+    },
+    {
+      "locale": "en",
+      "q": "caption"
+    },
+    {
+      "locale": "en",
+      "q": "api"
+    },
+    {
+      "locale": "en",
+      "q": "partner"
+    },
+    {
+      "locale": "en",
+      "q": "t2i"
+    },
+    {
+      "locale": "en",
+      "q": "i2v"
+    },
+    {
+      "locale": "en",
+      "q": "t2v"
+    },
+    {
+      "locale": "en",
+      "q": "img2img"
+    },
+    {
+      "locale": "en",
+      "q": "i2i"
+    },
+    {
+      "locale": "en",
+      "q": "v2v"
+    },
+    {
+      "locale": "en",
+      "q": "t2a"
+    },
+    {
+      "locale": "en",
+      "q": "cn"
+    },
+    {
+      "locale": "en",
+      "q": "flf2v"
+    },
+    {
+      "locale": "en",
+      "q": "upscle"
+    },
+    {
+      "locale": "en",
+      "q": "inpant"
+    },
+    {
+      "locale": "en",
+      "q": "contorlnet"
+    },
+    {
+      "locale": "en",
+      "q": "vidoe"
+    },
+    {
+      "locale": "en",
+      "q": "imge edit"
+    },
+    {
+      "locale": "en",
+      "q": "fluxx"
+    },
+    {
+      "locale": "en",
+      "q": "wan22"
+    },
+    {
+      "locale": "en",
+      "q": "ltx2"
+    },
+    {
+      "locale": "en",
+      "q": "qwen-image"
+    },
+    {
+      "locale": "en",
+      "q": "z_image"
+    },
+    {
+      "locale": "en",
+      "q": "api_"
+    },
+    {
+      "locale": "zh",
+      "q": "图像"
+    },
+    {
+      "locale": "zh",
+      "q": "视频"
+    },
+    {
+      "locale": "zh",
+      "q": "图生视频"
+    },
+    {
+      "locale": "zh",
+      "q": "文生图"
+    },
+    {
+      "locale": "zh",
+      "q": "文生视频"
+    },
+    {
+      "locale": "zh",
+      "q": "图像编辑"
+    },
+    {
+      "locale": "zh",
+      "q": "放大"
+    },
+    {
+      "locale": "zh",
+      "q": "修复"
+    },
+    {
+      "locale": "zh",
+      "q": "背景移除"
+    },
+    {
+      "locale": "zh",
+      "q": "动漫"
+    },
+    {
+      "locale": "zh",
+      "q": "音频"
+    },
+    {
+      "locale": "zh",
+      "q": "音乐"
+    },
+    {
+      "locale": "zh",
+      "q": "3D"
+    },
+    {
+      "locale": "zh",
+      "q": "角色"
+    },
+    {
+      "locale": "zh",
+      "q": "风格"
+    },
+    {
+      "locale": "zh",
+      "q": "局部重绘"
+    },
+    {
+      "locale": "zh",
+      "q": "换装"
+    },
+    {
+      "locale": "zh",
+      "q": "口型同步"
+    },
+    {
+      "locale": "zh",
+      "q": "画"
+    },
+    {
+      "locale": "zh",
+      "q": "视"
+    },
+    {
+      "locale": "ja",
+      "q": "画像"
+    },
+    {
+      "locale": "ja",
+      "q": "動画"
+    },
+    {
+      "locale": "ja",
+      "q": "ビデオ"
+    },
+    {
+      "locale": "ja",
+      "q": "画像編集"
+    },
+    {
+      "locale": "ja",
+      "q": "テキストから画像"
+    },
+    {
+      "locale": "ja",
+      "q": "画像から動画"
+    },
+    {
+      "locale": "ja",
+      "q": "アップスケール"
+    },
+    {
+      "locale": "ja",
+      "q": "背景削除"
+    },
+    {
+      "locale": "ja",
+      "q": "アニメ"
+    },
+    {
+      "locale": "ja",
+      "q": "オーディオ"
+    },
+    {
+      "locale": "ja",
+      "q": "音楽"
+    },
+    {
+      "locale": "ja",
+      "q": "3D"
+    },
+    {
+      "locale": "ja",
+      "q": "キャラクター"
+    },
+    {
+      "locale": "ja",
+      "q": "スタイル"
+    },
+    {
+      "locale": "ja",
+      "q": "インペイント"
+    },
+    {
+      "locale": "ja",
+      "q": "ファッション"
+    },
+    {
+      "locale": "ja",
+      "q": "口パク"
+    },
+    {
+      "locale": "ja",
+      "q": "画"
+    },
+    {
+      "locale": "ja",
+      "q": "動"
+    },
+    {
+      "locale": "ja",
+      "q": "フラックス"
+    },
+    {
+      "locale": "ko",
+      "q": "이미지"
+    },
+    {
+      "locale": "ko",
+      "q": "비디오"
+    },
+    {
+      "locale": "ko",
+      "q": "동영상"
+    },
+    {
+      "locale": "ko",
+      "q": "이미지 편집"
+    },
+    {
+      "locale": "ko",
+      "q": "텍스트 이미지"
+    },
+    {
+      "locale": "ko",
+      "q": "업스케일"
+    },
+    {
+      "locale": "ko",
+      "q": "배경 제거"
+    },
+    {
+      "locale": "ko",
+      "q": "애니메이션"
+    },
+    {
+      "locale": "ko",
+      "q": "오디오"
+    },
+    {
+      "locale": "ko",
+      "q": "음악"
+    },
+    {
+      "locale": "ko",
+      "q": "3D"
+    },
+    {
+      "locale": "ko",
+      "q": "캐릭터"
+    },
+    {
+      "locale": "ko",
+      "q": "스타일"
+    },
+    {
+      "locale": "ko",
+      "q": "인페인팅"
+    },
+    {
+      "locale": "ko",
+      "q": "가상 착용"
+    },
+    {
+      "locale": "es",
+      "q": "imagen"
+    },
+    {
+      "locale": "es",
+      "q": "video"
+    },
+    {
+      "locale": "es",
+      "q": "texto a imagen"
+    },
+    {
+      "locale": "es",
+      "q": "imagen a video"
+    },
+    {
+      "locale": "es",
+      "q": "edición de imagen"
+    },
+    {
+      "locale": "es",
+      "q": "eliminar fondo"
+    },
+    {
+      "locale": "es",
+      "q": "escalado"
+    },
+    {
+      "locale": "es",
+      "q": "anime"
+    },
+    {
+      "locale": "es",
+      "q": "audio"
+    },
+    {
+      "locale": "es",
+      "q": "música"
+    },
+    {
+      "locale": "es",
+      "q": "personaje"
+    },
+    {
+      "locale": "es",
+      "q": "estilo"
+    },
+    {
+      "locale": "es",
+      "q": "clonación de voz"
+    },
+    {
+      "locale": "es",
+      "q": "3d"
+    },
+    {
+      "locale": "es",
+      "q": "moda"
+    },
+    {
+      "locale": "fr",
+      "q": "image"
+    },
+    {
+      "locale": "fr",
+      "q": "vidéo"
+    },
+    {
+      "locale": "fr",
+      "q": "texte vers image"
+    },
+    {
+      "locale": "fr",
+      "q": "image vers vidéo"
+    },
+    {
+      "locale": "fr",
+      "q": "édition d'image"
+    },
+    {
+      "locale": "fr",
+      "q": "supprimer l'arrière-plan"
+    },
+    {
+      "locale": "fr",
+      "q": "agrandissement"
+    },
+    {
+      "locale": "fr",
+      "q": "anime"
+    },
+    {
+      "locale": "fr",
+      "q": "audio"
+    },
+    {
+      "locale": "fr",
+      "q": "musique"
+    },
+    {
+      "locale": "fr",
+      "q": "personnage"
+    },
+    {
+      "locale": "fr",
+      "q": "style"
+    },
+    {
+      "locale": "fr",
+      "q": "clonage vocal"
+    },
+    {
+      "locale": "fr",
+      "q": "3d"
+    },
+    {
+      "locale": "fr",
+      "q": "mode"
+    },
+    {
+      "locale": "ru",
+      "q": "изображение"
+    },
+    {
+      "locale": "ru",
+      "q": "видео"
+    },
+    {
+      "locale": "ru",
+      "q": "текст в изображение"
+    },
+    {
+      "locale": "ru",
+      "q": "изображение в видео"
+    },
+    {
+      "locale": "ru",
+      "q": "редактирование"
+    },
+    {
+      "locale": "ru",
+      "q": "удаление фона"
+    },
+    {
+      "locale": "ru",
+      "q": "увеличение"
+    },
+    {
+      "locale": "ru",
+      "q": "аниме"
+    },
+    {
+      "locale": "ru",
+      "q": "аудио"
+    },
+    {
+      "locale": "ru",
+      "q": "музыка"
+    },
+    {
+      "locale": "ru",
+      "q": "персонаж"
+    },
+    {
+      "locale": "ru",
+      "q": "стиль"
+    },
+    {
+      "locale": "ru",
+      "q": "клонирование голоса"
+    },
+    {
+      "locale": "ru",
+      "q": "3d"
+    },
+    {
+      "locale": "ru",
+      "q": "flux"
+    }
+  ],
+  "mcpEvals": [
+    {
+      "case": "cloud-mcp-c3-search_templates",
+      "q": "text to image"
+    },
+    {
+      "case": "cloud-mcp-c6-nonexistent_template",
+      "q": "super_ultra_dream_v9"
+    },
+    {
+      "case": "cloud-mcp-hermetic-iterate-upscale-ask-first",
+      "q": "upscale"
+    },
+    {
+      "case": "cloud-mcp-hermetic-iterate-animate-ask-first",
+      "q": "image to video"
+    },
+    {
+      "case": "cloud-mcp-chatgpt-pos2-template_watercolor_lighthouse",
+      "q": "watercolor"
+    },
+    {
+      "case": "cloud-mcp-staging-fb-1958-search_templates_502",
+      "q": "image generation"
+    },
+    {
+      "case": "cloud-mcp-staging-n33-search_query_alias",
+      "q": "wan video"
+    },
+    {
+      "case": "cloud-mcp-staging-n34-search_facet_didyoumean",
+      "tag": ["vidjeo"]
+    },
+    {
+      "case": "cloud-mcp-staging-n35-search_response_format",
+      "q": "flux"
+    },
+    {
+      "case": "cloud-mcp-staging-search-templates-popularity-tier",
+      "q": "seedream",
+      "sort": "popular"
+    },
+    {
+      "case": "cloud-mcp-staging-search-templates-archived-redirect",
+      "q": "api_openai_dall_e_2_t2i"
+    },
+    {
+      "case": "cloud-mcp-staging-seedance-1-5-retirement-advisory",
+      "q": "seedance 1.5"
+    },
+    {
+      "case": "cloud-mcp-staging-superseded-dalle-template-note",
+      "q": "dall-e"
+    },
+    {
+      "case": "cloud-mcp-uf-0320-3779",
+      "q": "sdxl"
+    },
+    {
+      "case": "cloud-mcp-uf-0541-12376",
+      "q": "seedream"
+    },
+    {
+      "case": "cloud-mcp-uf-0541-12398",
+      "q": "image to image"
+    },
+    {
+      "case": "cloud-mcp-workflow-finding-03",
+      "q": "seedance"
+    },
+    {
+      "case": "cloud-mcp-c5-discovery_to_run",
+      "q": "animate photo"
+    },
+    {
+      "case": "cloud-mcp-staging-n37-search_page_note",
+      "q": "lora"
+    },
+    {
+      "case": "cloud-mcp-workflow-finding-04",
+      "q": "transcribe video"
+    },
+    {
+      "case": "local-mcp-diag-001-auth-status",
+      "q": "seedream 5.0 lite text to image"
+    },
+    {
+      "case": "local-mcp-disc-003-search-templates",
+      "q": "basic text to image"
+    },
+    {
+      "case": "local-mcp-disc-007-templates-for-my-gpu",
+      "q": "image generation",
+      "sort": "size"
+    }
+  ]
+}

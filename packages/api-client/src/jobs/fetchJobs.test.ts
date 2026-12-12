@@ -1,21 +1,30 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   extractApiPrompt,
   extractWorkflow,
   fetchHistory,
+  fetchHeldJobs,
   fetchHistoryPage,
   fetchJobAssets,
   fetchJobDetail,
   fetchQueue
 } from './fetchJobs'
+import {
+  clearJobsAuthBackoff,
+  JobsAuthSuppressedError
+} from './jobsAuthBackoff'
 import type { RawJobListItem, JobsListResponse } from './jobTypes'
 
 type JobsFetchApi = Parameters<typeof fetchHistory>[0]
 
+function loggedText(spy: { mock: { calls: unknown[][] } }): string {
+  return spy.mock.calls.flat().map(String).join('\n')
+}
+
 function createMockJob(
   id: string,
-  status: 'pending' | 'in_progress' | 'completed' | 'failed' = 'completed',
+  status: RawJobListItem['status'] = 'completed',
   overrides: Partial<RawJobListItem> = {}
 ): RawJobListItem {
   return {
@@ -43,6 +52,199 @@ function createMockResponse(
 }
 
 describe('fetchJobs', () => {
+  beforeEach(() => {
+    clearJobsAuthBackoff()
+  })
+
+  describe('auth failure backoff', () => {
+    it.for([401, 403] as const)(
+      'logs an auth %i once with detail and backs off further polls',
+      async (status) => {
+        const errorSpy = vi.mocked(console.error)
+        const mockFetch = vi.fn().mockResolvedValue({
+          ok: false,
+          status,
+          text: () =>
+            Promise.resolve(
+              JSON.stringify({ message: 'workspace membership not found' })
+            )
+        })
+
+        for (let i = 0; i < 4; i++) await fetchHistory(mockFetch)
+
+        expect(mockFetch).toHaveBeenCalledTimes(2)
+        expect(errorSpy).toHaveBeenCalledTimes(1)
+        expect(loggedText(errorSpy)).toContain(String(status))
+        expect(loggedText(errorSpy)).toContain('workspace membership not found')
+      }
+    )
+
+    it('logs the raw text (truncated at 200 chars) when the body is not JSON', async () => {
+      const errorSpy = vi.mocked(console.error)
+      const head = 'email not verified — '.padEnd(200, '.')
+      const sentinel = 'TRUNCATED_TAIL'
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+        statusText: 'Forbidden',
+        text: () => Promise.resolve(head + sentinel)
+      })
+
+      await fetchHistory(mockFetch)
+
+      const logged = loggedText(errorSpy)
+      expect(logged).toContain(head)
+      expect(logged).not.toContain(sentinel)
+    })
+
+    it('falls back to statusText when an auth-failure body is empty', async () => {
+      const errorSpy = vi.mocked(console.error)
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        statusText: 'Unauthorized',
+        text: () => Promise.resolve('')
+      })
+
+      await fetchHistory(mockFetch)
+
+      expect(loggedText(errorSpy)).toContain('Unauthorized')
+    })
+
+    it('recovers and polls normally once auth succeeds', async () => {
+      const failing = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        text: () => Promise.resolve('')
+      })
+      await fetchHistory(failing)
+      clearJobsAuthBackoff()
+
+      const ok = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve(createMockResponse([createMockJob('job1')]))
+      })
+      const result = await fetchHistory(ok)
+
+      expect(ok).toHaveBeenCalledTimes(1)
+      expect(result).toHaveLength(1)
+    })
+
+    const serverError = {
+      ok: false,
+      status: 500,
+      text: () => Promise.resolve('boom')
+    }
+    const networkError = new TypeError('Failed to fetch')
+
+    it.for([
+      { status: 401, failure: '5xx' },
+      { status: 401, failure: 'network error' },
+      { status: 403, failure: '5xx' },
+      { status: 403, failure: 'network error' }
+    ] as const)(
+      'ends an auth $status episode when a probe hits a $failure, logging every later failure',
+      async ({ status, failure }) => {
+        const errorSpy = vi.mocked(console.error)
+        const authFailure = {
+          ok: false,
+          status,
+          text: () => Promise.resolve('')
+        }
+        const mockFetch = vi.fn().mockResolvedValueOnce(authFailure)
+        if (failure === '5xx') mockFetch.mockResolvedValue(serverError)
+        else mockFetch.mockRejectedValue(networkError)
+
+        for (let i = 0; i < 4; i++) await fetchHistory(mockFetch)
+        expect(mockFetch).toHaveBeenCalledTimes(2)
+        expect(errorSpy).toHaveBeenCalledTimes(2)
+
+        for (let i = 0; i < 3; i++) await fetchHistory(mockFetch)
+        expect(mockFetch).toHaveBeenCalledTimes(5)
+        expect(errorSpy).toHaveBeenCalledTimes(5)
+      }
+    )
+  })
+
+  describe('throwOnError while backing off', () => {
+    const unauthorized = () =>
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        text: () => Promise.resolve('')
+      })
+
+    it('rejects the opening auth failure with its status', async () => {
+      await expect(
+        fetchQueue(unauthorized(), { throwOnError: true })
+      ).rejects.toThrow('401')
+    })
+
+    it('rejects suppressed polls with JobsAuthSuppressedError and no log', async () => {
+      const errorSpy = vi.mocked(console.error)
+      const mockFetch = unauthorized()
+      await fetchQueue(mockFetch, { throwOnError: true }).catch(() => {})
+
+      await expect(
+        fetchHistory(mockFetch, 64, 0, { throwOnError: true })
+      ).rejects.toBeInstanceOf(JobsAuthSuppressedError)
+      await expect(fetchHeldJobs(mockFetch)).rejects.toBeInstanceOf(
+        JobsAuthSuppressedError
+      )
+      expect(mockFetch).toHaveBeenCalledOnce()
+      expect(errorSpy).not.toHaveBeenCalled()
+    })
+
+    it('opens one episode when concurrent fetches all fail auth', async () => {
+      const mockFetch = unauthorized()
+
+      const results = await Promise.allSettled([
+        fetchQueue(mockFetch, { throwOnError: true }),
+        fetchHistory(mockFetch, 64, 0, { throwOnError: true })
+      ])
+
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      expect(
+        results.map(
+          (r) =>
+            r.status === 'rejected' &&
+            r.reason instanceof JobsAuthSuppressedError
+        )
+      ).toEqual([false, true])
+    })
+  })
+
+  describe('non-auth failures', () => {
+    it('logs a server error with its status, without backing off', async () => {
+      const errorSpy = vi.mocked(console.error)
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        text: () => Promise.resolve('internal error')
+      })
+
+      const first = await fetchHistory(mockFetch)
+      const second = await fetchHistory(mockFetch)
+
+      expect(first).toEqual([])
+      expect(second).toEqual([])
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      expect(loggedText(errorSpy)).toContain('Failed to fetch jobs: 500')
+    })
+
+    it('logs a network error and returns empty', async () => {
+      const errorSpy = vi.mocked(console.error)
+      const mockFetch = vi
+        .fn()
+        .mockRejectedValue(new TypeError('Failed to fetch'))
+
+      const result = await fetchHistory(mockFetch)
+
+      expect(result).toEqual([])
+      expect(errorSpy).toHaveBeenCalled()
+    })
+  })
+
   describe('fetchHistory', () => {
     it('fetches completed jobs', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
@@ -383,6 +585,46 @@ describe('fetchJobs', () => {
     })
   })
 
+  describe('fetchHeldJobs', () => {
+    it('reads budget-held jobs in their own request, with their hold', async () => {
+      const budgetHold = {
+        reason: 'workspace_cap_exceeded',
+        budget: {
+          scope_kind: 'workspace',
+          resets_at: '2026-12-31T00:00:00Z',
+          set_by: 'owner'
+        },
+        can_resume: true
+      }
+      const heldJobs = Array.from({ length: 150 }, (_, index) =>
+        createMockJob(`held${index}`, 'held_budget', {
+          budget_hold: budgetHold
+        })
+      )
+      const mockFetch = vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify(createMockResponse(heldJobs)))
+        )
+      )
+
+      const result = await fetchHeldJobs(mockFetch)
+
+      expect(mockFetch.mock.calls).toEqual([
+        ['/jobs?status=held_budget&limit=200&offset=0']
+      ])
+      expect(result).toHaveLength(150)
+      expect(result[0]).toEqual(
+        expect.objectContaining({ id: 'held0', budget_hold: budgetHold })
+      )
+    })
+
+    it('rejects when the held read fails', async () => {
+      const mockFetch = vi.fn().mockRejectedValue(new Error('held down'))
+
+      await expect(fetchHeldJobs(mockFetch)).rejects.toThrow('held down')
+    })
+  })
+
   describe('fetchQueue', () => {
     it('fetches running and pending jobs', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
@@ -431,6 +673,22 @@ describe('fetchJobs', () => {
       )
     })
 
+    it('sends only the live queue request', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve(
+            createMockResponse([createMockJob('pending1', 'pending')])
+          )
+      })
+
+      await fetchQueue(mockFetch)
+
+      expect(mockFetch.mock.calls).toEqual([
+        ['/jobs?status=in_progress,pending&limit=200&offset=0']
+      ])
+    })
+
     it('returns empty arrays on error', async () => {
       const mockFetch = vi.fn().mockRejectedValue(new Error('Network error'))
 
@@ -445,6 +703,25 @@ describe('fetchJobs', () => {
       await expect(
         fetchQueue(mockFetch, { throwOnError: true })
       ).rejects.toThrow('Failed to fetch jobs: 500')
+    })
+
+    it('rejects the first auth failure with detail, then suppresses quietly', async () => {
+      const errorSpy = vi.mocked(console.error)
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        text: () => Promise.resolve('workspace membership not found')
+      })
+
+      const first = fetchQueue(mockFetch, { throwOnError: true })
+      await expect(first).rejects.toThrow('workspace membership not found')
+      await expect(first).rejects.not.toBeInstanceOf(JobsAuthSuppressedError)
+      await expect(
+        fetchQueue(mockFetch, { throwOnError: true })
+      ).rejects.toBeInstanceOf(JobsAuthSuppressedError)
+
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(errorSpy).not.toHaveBeenCalled()
     })
   })
 

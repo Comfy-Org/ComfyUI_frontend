@@ -1,12 +1,17 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref, shallowRef } from 'vue'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import type { UploadModelDialogContext } from '@/platform/assets/types/modelImport'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
 import UploadModelConfirmation from './UploadModelConfirmation.vue'
 
@@ -130,5 +135,105 @@ describe('UploadModelConfirmation', () => {
     await user.click(screen.getByRole('option', { name: 'LoRA' }))
 
     expect(onUpdate).toHaveBeenCalledWith('loras')
+  })
+})
+
+describe('UploadModelConfirmation project availability helper', () => {
+  const HELPER_TEXT = enMessages.assetBrowser.modelAvailableInAllProjects
+
+  afterEach(() => {
+    setSelectedProjectId(undefined)
+  })
+
+  it.for([
+    {
+      source: 'Hugging Face',
+      finalUrl:
+        'https://huggingface.co/owner/repo/resolve/main/model.safetensors',
+      filename: 'hf-model.safetensors'
+    },
+    {
+      source: 'Civitai',
+      finalUrl: 'https://civitai.com/models/123',
+      filename: 'civitai-model.safetensors'
+    }
+  ])(
+    'shows the workspace availability helper for $source when a non-default project is selected',
+    async ({ finalUrl, filename }) => {
+      vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+      const projectsStore = useProjectsStore()
+      await projectsStore.load()
+      projectsStore.select('proj-studio')
+
+      render(UploadModelConfirmation, {
+        props: {
+          modelValue: 'loras',
+          metadata: {
+            content_length: 100,
+            final_url: finalUrl,
+            filename
+          }
+        },
+        global: { plugins: [i18n] }
+      })
+
+      const label = screen.getByText(
+        enMessages.assetBrowser.modelTypeSelectorLabel
+      )
+      const helper = screen.getByText(HELPER_TEXT)
+      expect(helper).toBeInTheDocument()
+      expect(
+        label.compareDocumentPosition(helper) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    }
+  )
+
+  it('hides the workspace availability helper when the default project is selected', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-default')
+
+    render(UploadModelConfirmation, {
+      props: {
+        modelValue: 'loras',
+        metadata: {
+          content_length: 100,
+          final_url: 'https://civitai.com/models/123',
+          filename: 'civitai-model.safetensors'
+        }
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+  })
+
+  it('hides the workspace availability helper when projects are unavailable', async () => {
+    vi.spyOn(projectsApi, 'list').mockRejectedValue(
+      new WorkspaceApiError(
+        'projects not available',
+        403,
+        'projects_not_available'
+      )
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+
+    render(UploadModelConfirmation, {
+      props: {
+        modelValue: 'loras',
+        metadata: {
+          content_length: 100,
+          final_url:
+            'https://huggingface.co/owner/repo/resolve/main/model.safetensors',
+          filename: 'hf-model.safetensors'
+        }
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(projectsStore.available).toBe(false)
+    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
   })
 })

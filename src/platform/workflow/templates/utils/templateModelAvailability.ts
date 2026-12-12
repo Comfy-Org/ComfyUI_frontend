@@ -1,7 +1,6 @@
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
-import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirements'
-
-type TemplateModelAvailabilityStatus = 'installed' | 'missing' | 'unknown'
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
+import { resolveModelOption } from '@/platform/workflowErrors/missingModel/modelReplacements'
 
 type TemplateModelInventoryEntry = {
   directory: string
@@ -13,35 +12,33 @@ export type TemplateModelInventorySnapshot = {
   models: readonly TemplateModelInventoryEntry[]
 }
 
-export type ResolvedTemplateModelAvailability = {
-  model: ModelFile
-  status: TemplateModelAvailabilityStatus
-}
+export type ResolvedTemplateModelAvailability =
+  | {
+      model: ModelFile
+      status: 'installed' | 'missing' | 'unknown'
+    }
+  | {
+      model: ModelFile
+      status: 'replaced'
+      replacement: string
+    }
 
 export function resolveTemplateModelAvailability(
   models: readonly ModelFile[],
-  inventory: TemplateModelInventorySnapshot
+  inventory: TemplateModelInventorySnapshot,
+  replacementMode: AutomaticModelReplacement
 ): ResolvedTemplateModelAvailability[] {
-  const installedModelKeys = new Set(
-    inventory.models.map((model) =>
-      getModelFileKey({
-        directory: model.directory,
-        name: model.name.replaceAll('\\', '/')
-      })
+  return models.map((model) => {
+    const resolution = resolveModelOption(
+      model.name,
+      inventory.models
+        .filter(({ directory }) => directory === model.directory)
+        .map(({ name }) => name),
+      replacementMode
     )
-  )
-
-  return models.map((model) => ({
-    model,
-    status: installedModelKeys.has(
-      getModelFileKey({
-        directory: model.directory,
-        name: model.name.replaceAll('\\', '/')
-      })
-    )
-      ? 'installed'
-      : inventory.isComplete
-        ? 'missing'
-        : 'unknown'
-  }))
+    if (resolution.status === 'listed') return { model, status: 'installed' }
+    if (resolution.status === 'replaced')
+      return { model, status: 'replaced', replacement: resolution.option }
+    return { model, status: inventory.isComplete ? 'missing' : 'unknown' }
+  })
 }

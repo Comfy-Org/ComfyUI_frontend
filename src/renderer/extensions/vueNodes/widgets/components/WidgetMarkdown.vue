@@ -1,7 +1,7 @@
 <template>
   <div class="widget-markdown relative w-full" @dblclick="startEditing">
     <MarkdownView
-      :class="isEditing ? 'invisible' : 'visible'"
+      :class="isEditing && 'invisible'"
       :aria-label="widgetName(widgetId) || $t('g.markdown')"
       :markdown="modelValue"
     />
