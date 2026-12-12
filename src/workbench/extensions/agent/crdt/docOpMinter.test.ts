@@ -391,6 +391,7 @@ describe('attachDocOpMinter', () => {
   let backgroundWorkflowRootIds: Set<string>
   let liveBoundGraph: LGraph | null
   let heldByUnboundTab: boolean
+  let boundDoc: ReturnType<NonNullable<DocOpMinterDeps['boundDoc']>>
 
   function registeredDynamicComboScenario() {
     const scenario = dynamicComboScenario(graph)
@@ -427,6 +428,7 @@ describe('attachDocOpMinter', () => {
     backgroundWorkflowRootIds = new Set()
     liveBoundGraph = null
     heldByUnboundTab = false
+    boundDoc = null
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
       isDocBound: () => bound,
@@ -463,6 +465,7 @@ describe('attachDocOpMinter', () => {
       docAddsInteriorThroughHost: (address) => docAddsInterior(address),
       unechoedInteriorAdd: (address, take) => unechoedInterior(address, take),
       docInteriorInputNames: (address) => docInteriorInputNames(address),
+      boundDoc: () => boundDoc,
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName])
     })
@@ -4783,6 +4786,172 @@ describe('attachDocOpMinter', () => {
       'agent_crdt_op_for_unbound_graph',
       'agent_crdt_op_for_unbound_graph'
     ])
+  })
+
+  describe('a queued interior link that changes before the batch flushes', () => {
+    it('is dropped when the link is removed before the flush', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+      subgraph.add(source)
+      subgraph.add(sink)
+
+      source.connect(0, sink, 0)
+      sink.disconnectInput(0)
+      await afterFlush()
+
+      expect(minted.map((operation) => operation.op)).toEqual([
+        'add_node',
+        'add_node'
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('is omitted when its endpoint add cannot be minted', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+      subgraph.add(source)
+      subgraph.add(sink)
+      source.connect(0, sink, 0)
+      vi.spyOn(source, 'serialize').mockImplementation(() => {
+        throw new Error('private widget content')
+      })
+
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'add_node',
+          path: [String(host.id)],
+          node_id: sink.id
+        })
+      ])
+    })
+
+    it('addresses the source slot the link holds when the add snapshot is taken', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      source.addOutput('second', 'IMAGE')
+      const sink = new TestSink()
+      subgraph.add(source)
+      subgraph.add(sink)
+
+      source.connect(1, sink, 0)
+      source.removeOutput(0)
+      await afterFlush()
+
+      const [, , connect] = minted
+      expect(connect).toEqual(
+        expect.objectContaining({ op: 'connect', from_slot: 0, to_slot: 0 })
+      )
+      expect(minted[0]).toEqual(
+        expect.objectContaining({
+          node: expect.objectContaining({
+            outputs: [expect.objectContaining({ name: 'second' })]
+          })
+        })
+      )
+    })
+
+    it('addresses the target slot the link holds when the add snapshot is taken', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+      sink.addInput('second', 'IMAGE')
+      subgraph.add(source)
+      subgraph.add(sink)
+
+      source.connect(0, sink, 1)
+      sink.removeInput(0)
+      await afterFlush()
+
+      expect(minted[2]).toEqual(
+        expect.objectContaining({ op: 'connect', from_slot: 0, to_slot: 0 })
+      )
+    })
+  })
+
+  describe('an interior delete while the same document catches up', () => {
+    let doc: object
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      doc = {}
+      boundDoc = { identity: doc, caughtUp: false }
+    })
+
+    function removeUnechoedInterior() {
+      const { subgraph, host } = seedRoutableDefinition()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => subgraph.add(sink))
+      subgraph.remove(sink)
+      return { host, sink }
+    }
+
+    it('is held, then routed once the document has caught up', async () => {
+      const { host, sink } = removeUnechoedInterior()
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportError).not.toHaveBeenCalled()
+
+      boundDoc = { identity: doc, caughtUp: true }
+      unechoedInterior = ({ interiorNodeId }, take) =>
+        take === true && interiorNodeId === sink.id
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: sink.id
+        })
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('is dropped and surfaced when the document is replaced', async () => {
+      removeUnechoedInterior()
+      await afterFlush()
+
+      boundDoc = { identity: {}, caughtUp: true }
+      unechoedInterior = () => true
+      docRoutesInterior = () => true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete'
+      ])
+    })
+
+    it('is surfaced at once when the document has already caught up', async () => {
+      boundDoc = { identity: doc, caughtUp: true }
+      removeUnechoedInterior()
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete'
+      ])
+    })
+
+    it('is surfaced once the catch-up deadline passes', async () => {
+      removeUnechoedInterior()
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete'
+      ])
+    })
   })
 
   describe('closing a workflow tab disposes its graph', () => {

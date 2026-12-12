@@ -155,6 +155,8 @@ export interface DocOpMinterDeps {
   docInteriorInputNames?(
     address: InteriorNodeAddress
   ): readonly (string | undefined)[] | null
+  /** The bound document's identity and whether its subscribe baseline is integrated, or null when none is subscribed. */
+  boundDoc?(): { identity: object; caughtUp: boolean } | null
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
 }
 
@@ -229,13 +231,31 @@ type PendingLinkOp =
         'to_slot' | 'grow'
       >
       target: LinkTarget
-      interior?: { path: [string]; toSlot: number }
+      interior?: InteriorConnect
     }
   | {
       kind: 'disconnect'
       operation: Omit<Extract<GraphOperation, { op: 'disconnect' }>, 'to_slot'>
       target: DisconnectTarget
     }
+
+type InteriorConnect = {
+  path: [string]
+  toSlot: number
+  graphId: string
+  link: LLink
+  sourcePending: boolean
+  targetPending: boolean
+}
+
+type HeldInteriorDelete = {
+  graph: LGraph
+  rootGraphId: string
+  nodeId: NodeId | string
+  removedLinks: readonly WireNodeId[]
+  doc: object
+  heldSince: number
+}
 
 type PendingAdd = {
   kind: 'add_node'
@@ -644,6 +664,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   const reportedPositionalDrops = new Set<string>()
   const heldPromotedWrites = new Map<string, HeldPromotedWrite>()
   let heldRetryTimer: ReturnType<typeof setTimeout> | null = null
+  let heldInteriorDeletes: HeldInteriorDelete[] = []
+  let heldDeleteRetryTimer: ReturnType<typeof setTimeout> | null = null
   let grownSlotRetryTimer: ReturnType<typeof setTimeout> | null = null
   let flushScheduled = false
   let detached = false
@@ -910,6 +932,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function resolvePendingOps(batch: readonly PendingOp[]): GraphOperation[] {
     const hosts: SubgraphNode[] = []
+    const unmintedAdds = new Set<string>()
     const operations = batch.flatMap((entry): GraphOperation[] => {
       switch (entry.kind) {
         case 'op':
@@ -917,11 +940,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         case 'promoted_write':
           return settledPromotedWrite(entry)
         case 'connect':
+          if (entry.interior && dependsOnUnmintedAdd(entry, unmintedAdds))
+            return []
+          return addressLinkOperation(entry)
         case 'disconnect':
           return addressLinkOperation(entry)
         case 'add_node': {
           const operation = mintAddNodeOperation(entry)
-          if (!operation) return []
+          if (!operation) {
+            unmintedAdds.add(nodeKey(entry.graph.id, entry.node.id))
+            return []
+          }
           if (entry.node.isSubgraphNode()) hosts.push(entry.node)
           return [operation]
         }
@@ -929,6 +958,16 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     })
     operations.push(...mintMissingDefinitions(hosts))
     return operations
+  }
+
+  function dependsOnUnmintedAdd(
+    { operation, interior }: Extract<PendingLinkOp, { kind: 'connect' }>,
+    unmintedAdds: ReadonlySet<string>
+  ): boolean {
+    if (!interior) return false
+    return [operation.from_node, operation.to_node].some((nodeId) =>
+      unmintedAdds.has(nodeKey(interior.graphId, String(nodeId)))
+    )
   }
 
   function reportOnce(
@@ -1048,12 +1087,79 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): string[] | null {
     if (!isBoundRootGraph(graph, 'node_delete', nodeId)) return null
     if (graph.isRootGraph) return []
-    const route =
-      soleInteriorRoute(graph, nodeId, removedLinks) ??
-      unechoedAddRoute(graph, nodeId, true)
+    const route = interiorDeleteRoute(graph, nodeId, removedLinks)
     if (route) return route
+    const doc = deps.boundDoc?.()
+    if (doc && !doc.caughtUp) {
+      holdInteriorDelete({
+        graph,
+        rootGraphId: graph.rootGraph.id,
+        nodeId,
+        removedLinks,
+        doc: doc.identity,
+        heldSince: performance.now()
+      })
+      return null
+    }
     reportUnrepresentableInterior(graph, 'node_delete', nodeId)
     return null
+  }
+
+  function interiorDeleteRoute(
+    graph: LGraph,
+    nodeId: NodeId | string,
+    removedLinks: readonly WireNodeId[]
+  ): [string] | null {
+    return (
+      soleInteriorRoute(graph, nodeId, removedLinks) ??
+      unechoedAddRoute(graph, nodeId, true)
+    )
+  }
+
+  function holdInteriorDelete(held: HeldInteriorDelete): void {
+    heldInteriorDeletes.push(held)
+    if (heldDeleteRetryTimer !== null) return
+    heldDeleteRetryTimer = setTimeout(
+      retryHeldInteriorDeletes,
+      PROMOTED_WRITE_RETRY_MS
+    )
+  }
+
+  function retryHeldInteriorDeletes(): void {
+    heldDeleteRetryTimer = null
+    if (detached) return
+    const held = heldInteriorDeletes
+    heldInteriorDeletes = []
+    for (const entry of held) retryHeldInteriorDelete(entry)
+  }
+
+  function retryHeldInteriorDelete(entry: HeldInteriorDelete): void {
+    const { graph, nodeId, removedLinks } = entry
+    const doc = deps.boundDoc?.()
+    const sameDoc =
+      doc?.identity === entry.doc &&
+      deps.boundRootGraphId() === entry.rootGraphId
+    if (sameDoc && !doc.caughtUp) {
+      if (
+        performance.now() - entry.heldSince <
+        PROMOTED_WRITE_CATCH_UP_DEADLINE_MS
+      ) {
+        holdInteriorDelete(entry)
+        return
+      }
+    }
+    const route =
+      sameDoc && doc.caughtUp
+        ? interiorDeleteRoute(graph, nodeId, removedLinks)
+        : null
+    if (!route) {
+      reportUnrepresentableInterior(graph, 'node_delete', nodeId)
+      return
+    }
+    schedule({
+      kind: 'op',
+      operation: deleteNodeOperation(route, nodeId, removedLinks)
+    })
   }
 
   function unechoedAddRoute(
@@ -1515,14 +1621,20 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function addressLinkOperation(entry: PendingLinkOp): GraphOperation[] {
-    if (entry.kind === 'connect' && entry.interior)
+    if (entry.kind === 'connect' && entry.interior) {
+      const { path, toSlot, link, sourcePending, targetPending } =
+        entry.interior
       return [
         {
           ...entry.operation,
-          path: entry.interior.path,
-          to_slot: entry.interior.toSlot
+          path,
+          from_slot: sourcePending
+            ? link.origin_slot
+            : entry.operation.from_slot,
+          to_slot: targetPending ? link.target_slot : toSlot
         }
       ]
+    }
     const { target } = entry
     const docNames = deps.docInputNames(target.nodeId)
     if (entry.kind === 'disconnect') {
@@ -1650,7 +1762,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graph: LGraph,
     link: LLink,
     target: LinkTarget
-  ): { path: [string]; toSlot: number } | null {
+  ): InteriorConnect | null {
     if (link.origin_id === SUBGRAPH_INPUT_ID) return null
     if (link.target_id === SUBGRAPH_OUTPUT_ID) return null
     const host = soleRootHost(graph)
@@ -1658,9 +1770,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (!host || !source || !target.node || !target.input) return null
     if (source.isSubgraphNode() || target.node.isSubgraphNode()) return null
     const path: [string] = [String(host.id)]
+    const isPending = (node: LGraphNode) =>
+      pendingAdds.get(nodeKey(graph.id, node.id)) === node
     const isInFlight = (node: LGraphNode) =>
-      pendingAdds.get(nodeKey(graph.id, node.id)) === node ||
-      unechoedAddRoute(graph, node.id) !== null
+      isPending(node) || unechoedAddRoute(graph, node.id) !== null
     const isSettled = (node: LGraphNode) =>
       soleInteriorRoute(graph, node.id, []) !== null
     if (
@@ -1669,7 +1782,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       )
     )
       return null
-    if (isInFlight(target.node)) return { path, toSlot: target.liveSlot }
+    const route = {
+      path,
+      graphId: graph.id,
+      link,
+      sourcePending: isPending(source),
+      targetPending: isPending(target.node)
+    }
+    if (isInFlight(target.node)) return { ...route, toSlot: target.liveSlot }
     const docNames = deps.docInteriorInputNames?.({
       hostId: host.id,
       definitionId: graph.id,
@@ -1677,10 +1797,27 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     })
     if (!docNames) return null
     const toSlot = documentInputIndex(docNames, target.input, target.liveSlot)
-    return toSlot === undefined ? null : { path, toSlot }
+    return toSlot === undefined ? null : { ...route, toSlot }
+  }
+
+  function cancelQueuedInteriorConnect(graph: LGraph, link: LLink): boolean {
+    const remaining = pending.filter(
+      (entry) =>
+        entry.kind !== 'connect' ||
+        entry.interior?.graphId !== graph.id ||
+        entry.interior.link !== link
+    )
+    if (remaining.length === pending.length) return false
+    pending = remaining
+    return true
   }
 
   function mintDisconnect(event: IntentOf<'disconnect'>): void {
+    if (
+      !event.graph.isRootGraph &&
+      cancelQueuedInteriorConnect(event.graph, event.link)
+    )
+      return
     if (!isMintableRootScope(event.graph, 'disconnect', event.link.id)) return
     const { link } = event
     const entry: PendingLinkOp = {
@@ -1972,6 +2109,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       heldRetryTimer = null
       if (grownSlotRetryTimer !== null) clearTimeout(grownSlotRetryTimer)
       grownSlotRetryTimer = null
+      heldInteriorDeletes = []
+      if (heldDeleteRetryTimer !== null) clearTimeout(heldDeleteRetryTimer)
+      heldDeleteRetryTimer = null
       detachIntents()
       detachRestores()
       unregisterDocBoundProbe()

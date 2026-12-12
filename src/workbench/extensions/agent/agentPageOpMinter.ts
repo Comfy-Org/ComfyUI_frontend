@@ -142,6 +142,7 @@ export function retainDocOpMinterForPage(
       session()?.docAddsInteriorThroughHost(address) ?? false,
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       session()?.unechoedInteriorAdd(address, take) ?? false,
+    boundDoc: () => session()?.boundDoc() ?? null,
     docInteriorInputNames: (address: InteriorNodeAddress) =>
       session()?.docInteriorInputNames(address) ?? null,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
