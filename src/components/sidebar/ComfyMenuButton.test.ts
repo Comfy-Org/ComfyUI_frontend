@@ -252,6 +252,54 @@ describe('ComfyMenuButton', () => {
     }
   )
 
+  describe('Back home', () => {
+    it('opens Desktop Home from the first menu item', async () => {
+      const showHome = vi.fn()
+      vi.stubGlobal('__comfyDesktop2', { showHome })
+      const menu = await openMenu()
+
+      const [firstItem] = screen.getAllByRole('menuitem')
+      expect(firstItem).toHaveAccessibleName(/menu\.backHome/)
+      await menu.user.click(firstItem)
+
+      expect(showHome).toHaveBeenCalledOnce()
+      expect(reportedEvents()).toEqual([
+        MENU_OPENED,
+        {
+          button_id: 'comfy_menu_back_home_clicked',
+          element_group: 'comfy_menu'
+        }
+      ])
+    })
+
+    it('follows a live language change', async () => {
+      vi.stubGlobal('__comfyDesktop2', { showHome: vi.fn() })
+      const liveI18n = createI18n({
+        legacy: false,
+        locale: 'en',
+        messages: {
+          en: { menu: { backHome: 'Back home' } },
+          es: { menu: { backHome: 'Volver' } }
+        }
+      })
+      render(ComfyMenuButton, { global: { plugins: [liveI18n] } })
+      await userEvent.setup().click(screen.getByTestId('comfy-menu-button'))
+
+      liveI18n.global.locale.value = 'es'
+      await nextTick()
+
+      expect(screen.getAllByRole('menuitem')[0]).toHaveAccessibleName(/Volver/)
+    })
+
+    it('is absent where there is no home to go back to', async () => {
+      await openMenu()
+
+      expect(
+        screen.queryByRole('menuitem', { name: /menu\.backHome/ })
+      ).not.toBeInTheDocument()
+    })
+  })
+
   it('does not advertise Nodes 2.0 as beta', async () => {
     await openMenu()
 
