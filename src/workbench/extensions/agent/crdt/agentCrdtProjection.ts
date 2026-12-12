@@ -28,7 +28,6 @@ interface BoundTarget {
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
-  /** Whether the frames held for `applyCollected` were all the catch-up. */
   deferred: 'none' | 'catch-up' | 'mixed'
 }
 
