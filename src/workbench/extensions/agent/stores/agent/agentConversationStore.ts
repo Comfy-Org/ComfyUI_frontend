@@ -7,6 +7,10 @@ import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 import type { MediaKind } from '@comfyorg/assets-core/media'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentTurnTab } from '@/stores/workflowTabActivityStore'
+import {
+  releaseSharedObjectUrl,
+  retainSharedObjectUrl
+} from '@/utils/objectUrlUtil'
 
 import type {
   AgentMessages,
@@ -626,6 +630,7 @@ export const useAgentConversationStore = defineStore(
     // has nothing left pending.
     const settledActiveTransports = new Set<AgentEventTransport>()
     const backgroundTurns = shallowReactive(new Map<string, BackgroundTurn>())
+    const transcriptBlobUrls = new Set<string>()
     const activeBlankChatId = ref<string>(nextBlankChatId())
     const pendingSends = shallowReactive(new Map<string, PendingSend>())
     let nextPendingSendOrder = 0
@@ -839,7 +844,10 @@ export const useAgentConversationStore = defineStore(
         userSkillReferences.value.set(turnId, prompt.skillReference)
       else userSkillReferences.value.delete(turnId)
       if (attachments !== undefined && attachments.length > 0) {
+        holdTranscriptBlobUrls(attachments)
+        const replaced = userAttachments.value.get(turnId)
         userAttachments.value.set(turnId, attachments)
+        releaseUnownedBlobUrls(replaced, collectOwnedBlobUrls(true))
         rememberAttachmentNames(attachments)
       }
       if (tags !== undefined && tags.length > 0)
@@ -1857,6 +1865,7 @@ export const useAgentConversationStore = defineStore(
         input.workflowReferences
       )
       rememberThreadAttachmentNames(input.threadId, input.attachments)
+      holdTranscriptBlobUrls(input.attachments)
       const message = createAssistantMessage(input.turnId)
       const transport = createAgentEventTransport(
         message,
@@ -2330,10 +2339,7 @@ export const useAgentConversationStore = defineStore(
         'settled'
       )
       entry.transport.dispose()
-      revokeUnownedBlobPreviews(
-        entry.attachments,
-        collectOwnedBlobPreviews(true)
-      )
+      releaseUnownedBlobUrls(entry.attachments, collectOwnedBlobUrls(true))
     }
 
     function latestBackgroundTurn(
@@ -2375,62 +2381,73 @@ export const useAgentConversationStore = defineStore(
       if (items?.length) target.set(id, items)
     }
 
-    function addBlobPreviews(
-      attachments: readonly { previewUrl?: string }[] | undefined,
+    function addBlobUrls(
+      attachments:
+        | readonly { previewUrl?: string; mediaUrl?: string }[]
+        | undefined,
       target: Set<string>
     ): void {
-      for (const { previewUrl } of attachments ?? []) {
+      for (const { previewUrl, mediaUrl } of attachments ?? []) {
         if (previewUrl?.startsWith('blob:')) target.add(previewUrl)
+        if (mediaUrl?.startsWith('blob:')) target.add(mediaUrl)
       }
     }
 
-    function collectOwnedBlobPreviews(
+    function holdTranscriptBlobUrls(
+      attachments: readonly UserAttachment[] | undefined
+    ): void {
+      for (const { previewUrl, mediaUrl } of attachments ?? []) {
+        const displayedUrl = mediaUrl ?? previewUrl
+        if (!displayedUrl?.startsWith('blob:')) continue
+        if (transcriptBlobUrls.has(displayedUrl)) continue
+        transcriptBlobUrls.add(displayedUrl)
+        retainSharedObjectUrl(displayedUrl)
+      }
+    }
+
+    function releaseTranscriptBlobUrl(url: string): void {
+      if (transcriptBlobUrls.delete(url)) releaseSharedObjectUrl(url)
+    }
+
+    function collectOwnedBlobUrls(
       includeUserAttachments: boolean
     ): Set<string> {
       const owned = new Set<string>()
       if (includeUserAttachments) {
         for (const attachments of userAttachments.value.values())
-          addBlobPreviews(attachments, owned)
+          addBlobUrls(attachments, owned)
       }
       for (const send of pendingSends.values()) {
-        addBlobPreviews(send.attachments, owned)
-        addBlobPreviews(send.sentAttachments, owned)
+        addBlobUrls(send.attachments, owned)
+        addBlobUrls(send.sentAttachments, owned)
       }
       for (const entry of backgroundTurns.values())
-        addBlobPreviews(entry.attachments, owned)
+        addBlobUrls(entry.attachments, owned)
       for (const known of knownChats.values())
         for (const turn of known.localTurns)
-          addBlobPreviews(turn.attachments, owned)
+          addBlobUrls(turn.attachments, owned)
       return owned
     }
 
-    function revokeUnownedBlobPreviews(
-      attachments: readonly { previewUrl?: string }[] | undefined,
+    function releaseUnownedBlobUrls(
+      attachments: readonly UserAttachment[] | undefined,
       owned: ReadonlySet<string>
     ): void {
-      for (const { previewUrl } of attachments ?? []) {
-        if (previewUrl?.startsWith('blob:') && !owned.has(previewUrl))
-          URL.revokeObjectURL(previewUrl)
-      }
+      const urls = new Set<string>()
+      addBlobUrls(attachments, urls)
+      for (const url of urls) if (!owned.has(url)) releaseTranscriptBlobUrl(url)
     }
 
     function restoreBackgroundUserText(entry: BackgroundTurn): void {
       const id = entry.message.id
       if (entry.userText === undefined) {
-        revokeUnownedBlobPreviews(
-          entry.attachments,
-          collectOwnedBlobPreviews(true)
-        )
+        releaseUnownedBlobUrls(entry.attachments, collectOwnedBlobUrls(true))
         return
       }
       if (!userTexts.value.has(id)) userTexts.value.set(id, entry.userText)
       if (!userAttachments.value.has(id))
         setIfNonEmpty(userAttachments.value, id, entry.attachments)
-      else
-        revokeUnownedBlobPreviews(
-          entry.attachments,
-          collectOwnedBlobPreviews(true)
-        )
+      else releaseUnownedBlobUrls(entry.attachments, collectOwnedBlobUrls(true))
       if (!userTags.value.has(id)) setIfNonEmpty(userTags.value, id, entry.tags)
       if (!userWorkflowReferences.value.has(id))
         setIfNonEmpty(
@@ -2490,10 +2507,7 @@ export const useAgentConversationStore = defineStore(
         entry.transport.dispose()
         syncKnownTurnMessage(entry.threadId, entry.messageId, entry.message)
         backgroundTurns.delete(entry.messageId)
-        revokeUnownedBlobPreviews(
-          entry.attachments,
-          collectOwnedBlobPreviews(true)
-        )
+        releaseUnownedBlobUrls(entry.attachments, collectOwnedBlobUrls(true))
         return entry.messageId
       }
       return null
@@ -2516,12 +2530,13 @@ export const useAgentConversationStore = defineStore(
         entry.transport.dispose()
       }
       backgroundTurns.clear()
-      const owned = collectOwnedBlobPreviews(true)
+      const owned = collectOwnedBlobUrls(true)
       for (const entry of discarded)
-        revokeUnownedBlobPreviews(entry.attachments, owned)
+        releaseUnownedBlobUrls(entry.attachments, owned)
     }
 
     function dropBackgroundTurnsForThread(targetThreadId: string): void {
+      const discarded: BackgroundTurn[] = []
       for (const [turnId, entry] of backgroundTurns) {
         if (entry.threadId !== targetThreadId) continue
         rememberDepartedTurn(
@@ -2534,7 +2549,11 @@ export const useAgentConversationStore = defineStore(
         entry.transport.dispose()
         turnWaitProgress.delete(entry.messageId)
         backgroundTurns.delete(turnId)
+        discarded.push(entry)
       }
+      const owned = collectOwnedBlobUrls(true)
+      for (const entry of discarded)
+        releaseUnownedBlobUrls(entry.attachments, owned)
     }
 
     function dropPendingSendsForThread(targetThreadId: string): string[] {
@@ -2786,18 +2805,21 @@ export const useAgentConversationStore = defineStore(
       settledActiveTransports.clear()
     }
 
-    function revokeDetachedPreviews(turns: readonly KnownTurnSnapshot[]): void {
+    function releaseDetachedBlobUrls(
+      turns: readonly KnownTurnSnapshot[]
+    ): void {
       const dropped = new Set<string>()
-      for (const turn of turns) addBlobPreviews(turn.attachments, dropped)
+      for (const turn of turns) addBlobUrls(turn.attachments, dropped)
       if (dropped.size === 0) return
-      const owned = collectOwnedBlobPreviews(true)
-      for (const url of dropped) if (!owned.has(url)) URL.revokeObjectURL(url)
+      const owned = collectOwnedBlobUrls(true)
+      for (const url of dropped)
+        if (!owned.has(url)) releaseTranscriptBlobUrl(url)
     }
 
     function dropAttachmentPreviews(): void {
-      const owned = collectOwnedBlobPreviews(false)
+      const owned = collectOwnedBlobUrls(false)
       for (const attachments of userAttachments.value.values())
-        revokeUnownedBlobPreviews(attachments, owned)
+        releaseUnownedBlobUrls(attachments, owned)
       userAttachments.value = new Map()
     }
 
@@ -3286,7 +3308,7 @@ export const useAgentConversationStore = defineStore(
       const evicted: KnownTurnSnapshot[] = []
       evictKnownChatEntries(id, false, evicted)
       evictKnownChatEntries(id, true, evicted)
-      if (evicted.length > 0) revokeDetachedPreviews(evicted)
+      if (evicted.length > 0) releaseDetachedBlobUrls(evicted)
     }
 
     function liveOrInitialTurnMessage(turnId: TurnId): AssistantMessage {
@@ -3334,6 +3356,7 @@ export const useAgentConversationStore = defineStore(
     }): void {
       let known = knownChats.get(input.threadId)
       if (known || input.createdHere) {
+        holdTranscriptBlobUrls(input.attachments)
         known ??= {
           createdHere: true,
           fetchedFromServer: false,
@@ -3362,7 +3385,7 @@ export const useAgentConversationStore = defineStore(
           message: snapshotMessage(liveOrInitialTurnMessage(input.turnId))
         })
         touchKnownChatEntry(input.threadId, known)
-        if (replaced) revokeDetachedPreviews([replaced])
+        if (replaced) releaseDetachedBlobUrls([replaced])
       }
       if (threadId.value === input.threadId && input.workflowId !== undefined)
         latestWorkflowId.value = input.workflowId
@@ -3552,7 +3575,7 @@ export const useAgentConversationStore = defineStore(
         workflowId
       )
       touchKnownChatEntry(id, entry)
-      if (dropped.length > 0) revokeDetachedPreviews(dropped)
+      if (dropped.length > 0) releaseDetachedBlobUrls(dropped)
     }
 
     function recallKnownChat(id: string) {
@@ -3573,7 +3596,7 @@ export const useAgentConversationStore = defineStore(
       if (!removed) return
       knownChats.delete(id)
       if (removed.localTurns.length > 0)
-        revokeDetachedPreviews(removed.localTurns)
+        releaseDetachedBlobUrls(removed.localTurns)
     }
 
     function invalidateAllKnownChats(): void {
@@ -3581,7 +3604,7 @@ export const useAgentConversationStore = defineStore(
         (known) => known.localTurns
       )
       knownChats.clear()
-      if (dropped.length > 0) revokeDetachedPreviews(dropped)
+      if (dropped.length > 0) releaseDetachedBlobUrls(dropped)
     }
 
     function setIfMissing<K, V>(
@@ -3911,7 +3934,7 @@ export const useAgentConversationStore = defineStore(
       known.baseHistory = serverHistory
       known.fetchedFromServer ||= skipIfUnchanged
       known.localTurns = nextLocal
-      if (dropped.length > 0) revokeDetachedPreviews(dropped)
+      if (dropped.length > 0) releaseDetachedBlobUrls(dropped)
       return { status: 'applied', settledLiveTurns }
     }
 
