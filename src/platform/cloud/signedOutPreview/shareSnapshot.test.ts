@@ -344,6 +344,31 @@ describe('the saved copy loader in index.html', () => {
     }
   )
 
+  it('refits the copy when the window changes size, until the copy is gone', async () => {
+    windowOf(1920, 1080)
+    serve(listed, () =>
+      Promise.resolve(
+        reply(
+          200,
+          copyOf({ view: { scale: 1, offset: [0, 0] }, viewport: [1600, 900] })
+        )
+      )
+    )
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+    const { page } = shownCopy()
+    expect(page?.style.transform).toBe('scale(1.2)')
+
+    windowOf(960, 540)
+    window.dispatchEvent(new Event('resize'))
+    expect(page?.style.transform).toBe('scale(0.6)')
+
+    removeShareSnapshot()
+    windowOf(1600, 900)
+    window.dispatchEvent(new Event('resize'))
+    expect(page?.style.transform).toBe('scale(0.6)')
+  })
+
   it.for([
     { case: 'a hex color', background: '#222', want: '#222' },
     {

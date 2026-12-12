@@ -130,7 +130,8 @@ describe('markOverlays', () => {
       '<button>Sign in to run</button></div>',
       '<div id="header" style="position:sticky;top:0">Run</div>',
       '<div id="dialog" style="position:fixed;inset:0">',
-      '<img id="dialog-picture" data-share-snapshot-shot-source="1"></div>'
+      '<img id="dialog-picture" data-share-snapshot-shot-source="1"></div>',
+      '<img id="pinned-picture" style="position:fixed;top:0" data-share-snapshot-shot-source="2">'
     ].join('')
     const style = document.createElement('style')
     style.textContent = SHOT_STYLE
@@ -153,6 +154,7 @@ describe('markOverlays', () => {
     expect(visibility('node')).not.toBe('hidden')
     expect(visibility('dialog')).not.toBe('hidden')
     expect(visibility('dialog-picture')).not.toBe('hidden')
+    expect(visibility('pinned-picture')).not.toBe('hidden')
   })
 })
 

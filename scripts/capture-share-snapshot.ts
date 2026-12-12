@@ -17,10 +17,11 @@ Opens <Cloud URL>/?share=<share id>&preview=1 as a signed-out visitor, once at
 1600x900 and once on a 390x664 phone, waits until the graph and its pictures are
 drawn, and writes <folder>/desktop.html and <folder>/phone.html. It writes
 nothing when either page did not load the share's own graph. Event handler
-attributes and javascript: links are left out of the copy, and pictures taken
-of the page leave out anything fixed on top of them, such as the signed-out
-"Sign in to run" banner. The page loader shows the phone copy in a portrait
-window and the desktop copy otherwise, scaled to fit the window.
+attributes and javascript: links are left out of the copy. Media queries are
+settled for the saved window size, so the copy keeps its layout wherever it is
+shown. Pictures taken of the page leave out anything fixed on top of them, such
+as the signed-out "Sign in to run" banner. The page loader shows the phone copy
+in a portrait window and the desktop copy otherwise, scaled to fit the window.
 
 Cloud's API serves the copies at /api/signed_out/shares/<share id>/snapshot/desktop
 and /phone from snapshots/<share id>/ in the private asset bucket, only while the
@@ -246,6 +247,9 @@ function captureDocument(): CapturedDocument {
       } else if (rule instanceof CSSStyleRule) {
         if (isUsed(rule.selectorText))
           kept.push(absoluteUrls(rule.cssText, base))
+      } else if (rule instanceof CSSMediaRule) {
+        if (window.matchMedia(rule.media.mediaText).matches)
+          kept.push(...keepRules(rule.cssRules, base))
       } else if (rule instanceof CSSGroupingRule) {
         const inner = keepRules(rule.cssRules, base)
         if (inner.length)
@@ -522,6 +526,7 @@ export function markOverlays(root: ParentNode = document): void {
   for (const element of Array.from(root.querySelectorAll('*'))) {
     const { position } = getComputedStyle(element)
     if (position !== 'fixed' && position !== 'sticky') continue
+    if (element.matches('[data-share-snapshot-shot-source]')) continue
     if (element.querySelector('[data-share-snapshot-shot-source]')) continue
     element.setAttribute('data-share-snapshot-overlay', '')
   }
