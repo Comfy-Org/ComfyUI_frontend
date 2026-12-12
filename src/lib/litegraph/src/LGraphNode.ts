@@ -267,6 +267,10 @@ function serialiseWidgetValues(widgets: IBaseWidget[]) {
   return { widgets_values: positional, widgets_values_named: named }
 }
 
+function isLayoutStoreView(key: NodeCanonicalField): key is 'pos' | 'size' {
+  return key === 'pos' || key === 'size'
+}
+
 function configureCanonicalField(
   target: Partial<Record<NodeCanonicalField, unknown>>,
   key: NodeCanonicalField,
@@ -276,6 +280,10 @@ function configureCanonicalField(
   if (incoming == null) return
   if (typeof incoming !== 'object') {
     target[key] = incoming
+    return
+  }
+  if (isLayoutStoreView(key)) {
+    target[key] = LiteGraph.cloneObject(incoming)
     return
   }
   const current = target[key]
