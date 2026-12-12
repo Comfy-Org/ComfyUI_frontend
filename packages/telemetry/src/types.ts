@@ -1043,6 +1043,12 @@ export type ProjectActionRefusedSurface =
   | 'workflow_copy'
   | 'deployments'
 
+export type ProjectRunTargetRepickSource = 'dialog' | 'menu' | 'auto'
+
+export type ProjectRunTargetRepickOutcome = 'picked' | 'not_now'
+
+export type ProjectRunTargetUnavailableReason = 'pick_gone' | 'nothing_allowed'
+
 export type ProjectsTelemetryEvent =
   | {
       readonly name: typeof TelemetryEvents.PROJECTS_SWITCHER_OPENED
@@ -1106,6 +1112,24 @@ export type ProjectsTelemetryEvent =
       readonly properties: {
         readonly code: ProjectActionRefusedCode
         readonly surface: ProjectActionRefusedSurface
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_REPICKED
+      readonly properties: {
+        readonly source: ProjectRunTargetRepickSource
+        readonly option_count_bucket: ProjectCountBucket
+        readonly outcome: ProjectRunTargetRepickOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_FALLBACK_APPLIED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN
+      readonly properties: {
+        readonly reason: ProjectRunTargetUnavailableReason
       }
     }
 
@@ -1662,7 +1686,11 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   canvas_live_node_count: number | null
   /** A recorded edit left the targeted tab empty since the previous send (agent projections excluded). */
   canvas_cleared_since_last_send: boolean
+  /** Source of the edit that emptied the targeted tab since the previous send; omitted when it did not empty. */
+  canvas_emptied_by?: AgentCanvasEmptiedBy
 }
+/** Edit source that left an Agent-bound tab empty. */
+export type AgentCanvasEmptiedBy = 'local' | 'undo_redo' | 'load' | 'agent'
 /** Stale causes reported by the Agent follower. */
 export type AgentSendCanvasStaleCause =
   | 'doc_reset'
@@ -2841,6 +2869,10 @@ export const TelemetryEvents = {
   PROJECTS_WORKFLOW_DELETED: 'projects:workflow_deleted',
   PROJECTS_OWNER_NOTICE_VIEWED: 'projects:owner_notice_viewed',
   PROJECTS_ACTION_REFUSED: 'projects:action_refused',
+  PROJECTS_RUN_TARGET_REPICKED: 'projects:run_target_repicked',
+  PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
+  PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
+    'projects:run_target_unavailable_shown',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const

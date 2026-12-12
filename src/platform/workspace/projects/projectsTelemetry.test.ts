@@ -14,6 +14,9 @@ import {
   trackProjectCreated,
   trackProjectSwitched,
   trackProjectSwitcherOpened,
+  trackRunTargetFallbackApplied,
+  trackRunTargetRepicked,
+  trackRunTargetUnavailable,
   trackUnsavedDialogResolved,
   trackWorkflowCopied,
   trackWorkflowDeleted
@@ -225,6 +228,42 @@ describe('projects telemetry events', () => {
     ])
   })
 
+  it('sends projects:run_target_repicked with source, bucketed option count, and outcome', () => {
+    trackRunTargetRepicked({
+      source: 'dialog',
+      optionCount: 3,
+      outcome: 'picked'
+    })
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:run_target_repicked',
+        properties: {
+          source: 'dialog',
+          option_count_bucket: '2-5',
+          outcome: 'picked'
+        }
+      }
+    ])
+  })
+
+  it('sends projects:run_target_fallback_applied with no properties', () => {
+    trackRunTargetFallbackApplied()
+
+    expect(sent()).toEqual([{ name: 'projects:run_target_fallback_applied' }])
+  })
+
+  it('sends projects:run_target_unavailable_shown with the reason', () => {
+    trackRunTargetUnavailable('nothing_allowed')
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:run_target_unavailable_shown',
+        properties: { reason: 'nothing_allowed' }
+      }
+    ])
+  })
+
   it('sends nothing for projectsStore-gated events when Projects is off', () => {
     setProjectsAvailable(false)
 
@@ -249,6 +288,13 @@ describe('projects telemetry events', () => {
     trackCopyOpened('opened')
     trackWorkflowDeleted(true)
     trackProjectActionRefused('permission_denied', 'project_form')
+    trackRunTargetRepicked({
+      source: 'auto',
+      optionCount: 1,
+      outcome: 'picked'
+    })
+    trackRunTargetFallbackApplied()
+    trackRunTargetUnavailable('pick_gone')
     trackProjectActionRefusedFromError(
       new WorkspaceApiError('Frozen', 403, 'project_frozen'),
       'workflows'
