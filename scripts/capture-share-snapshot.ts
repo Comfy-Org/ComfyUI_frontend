@@ -238,27 +238,30 @@ function captureDocument(): CapturedDocument {
         )
       : cssText
 
+  const grouped = (
+    rule: CSSGroupingRule,
+    inner: string[],
+    base: string | null
+  ): string[] => {
+    if (rule instanceof CSSMediaRule)
+      return window.matchMedia(rule.media.mediaText).matches ? inner : []
+    const own = rule instanceof CSSStyleRule ? rule.style.cssText : ''
+    if (!own && !inner.length) return []
+    const head = rule.cssText.slice(0, rule.cssText.indexOf('{'))
+    return [absoluteUrls(`${head}{${own}${inner.join('\n')}}`, base)]
+  }
+
   const documentRules: string[] = []
   const keepRules = (rules: CSSRuleList, base: string | null): string[] => {
     const kept: string[] = []
     for (const rule of rules) {
-      if (rule instanceof CSSFontFaceRule || rule instanceof CSSPropertyRule) {
+      if (rule instanceof CSSFontFaceRule || rule instanceof CSSPropertyRule)
         documentRules.push(absoluteUrls(rule.cssText, base))
-      } else if (rule instanceof CSSStyleRule) {
-        if (isUsed(rule.selectorText))
-          kept.push(absoluteUrls(rule.cssText, base))
-      } else if (rule instanceof CSSMediaRule) {
-        if (window.matchMedia(rule.media.mediaText).matches)
-          kept.push(...keepRules(rule.cssRules, base))
-      } else if (rule instanceof CSSGroupingRule) {
-        const inner = keepRules(rule.cssRules, base)
-        if (inner.length)
-          kept.push(
-            `${rule.cssText.slice(0, rule.cssText.indexOf('{'))}{${inner.join('\n')}}`
-          )
-      } else {
-        kept.push(absoluteUrls(rule.cssText, base))
-      }
+      else if (rule instanceof CSSStyleRule && !isUsed(rule.selectorText))
+        continue
+      else if (rule instanceof CSSGroupingRule && rule.cssRules.length)
+        kept.push(...grouped(rule, keepRules(rule.cssRules, base), base))
+      else kept.push(absoluteUrls(rule.cssText, base))
     }
     return kept
   }
@@ -443,7 +446,10 @@ function captureDocument(): CapturedDocument {
   const canvas = window.app?.canvas
   if (!canvas) throw new Error('The graph canvas is not ready')
   const ds = canvas.ds
-  const canvasBackground = canvas.clear_background_color
+  const background = (color: string) =>
+    color && color !== 'transparent'
+      ? color
+      : getComputedStyle(document.body).backgroundColor
   return {
     html: clone.innerHTML,
     css: css.join('\n'),
@@ -454,10 +460,7 @@ function captureDocument(): CapturedDocument {
     bodyStyle: document.body.getAttribute('style') ?? '',
     view: { offset: [ds.offset[0], ds.offset[1]], scale: ds.scale },
     viewport: [window.innerWidth, window.innerHeight],
-    background:
-      canvasBackground && canvasBackground !== 'transparent'
-        ? canvasBackground
-        : getComputedStyle(document.body).backgroundColor,
+    background: background(canvas.clear_background_color),
     shots
   }
 }
