@@ -61,6 +61,7 @@ interface FetchJobsRawResult {
   offset: number
   limit: number
   hasMore: boolean
+  complete: boolean
 }
 
 class JobsApiError extends Error {}
@@ -115,7 +116,11 @@ async function requestJobs(
         total: data.pagination.total,
         offset: data.pagination.offset,
         limit: data.pagination.limit,
-        hasMore: data.pagination.has_more
+        hasMore: data.pagination.has_more,
+        complete:
+          data.pagination.offset === 0 &&
+          !data.pagination.has_more &&
+          data.pagination.total === data.jobs.length
       }
     }
   } catch (cause) {
@@ -149,7 +154,14 @@ async function fetchJobsRaw(
   if (outcome.kind === 'failed') {
     console.error('[Jobs API] Error fetching jobs:', outcome.cause)
   }
-  return { jobs: [], total: 0, offset, limit: maxItems, hasMore: false }
+  return {
+    jobs: [],
+    total: 0,
+    offset,
+    limit: maxItems,
+    hasMore: false,
+    complete: false
+  }
 }
 
 // Large offset to ensure running/pending jobs sort above history
@@ -216,8 +228,12 @@ export async function fetchHistoryPage(
 export async function fetchQueue(
   fetchApi: (url: string) => Promise<Response>,
   options?: FetchJobsOptions
-): Promise<{ Running: JobListItem[]; Pending: JobListItem[] }> {
-  const { jobs } = await fetchJobsRaw(
+): Promise<{
+  Running: JobListItem[]
+  Pending: JobListItem[]
+  complete: boolean
+}> {
+  const { jobs, complete } = await fetchJobsRaw(
     fetchApi,
     ['in_progress', 'pending'],
     200,
@@ -231,6 +247,7 @@ export async function fetchQueue(
   // Pending gets highest priority, then running
   // Both are above any history job due to QUEUE_PRIORITY_BASE
   return {
+    complete,
     Running: assignPriority(running, QUEUE_PRIORITY_BASE + running.length),
     Pending: assignPriority(
       pending,
@@ -249,13 +266,16 @@ export async function fetchHeldJobs(
   return assignPriority(jobs, QUEUE_PRIORITY_BASE)
 }
 
+export class JobNotFoundError extends Error {}
+
 /**
  * Fetches full job details from /jobs/{job_id}
  */
 export async function fetchJobDetail(
   fetchApi: (url: string, init?: RequestInit) => Promise<Response>,
   jobId: JobId,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { reportMissing?: boolean }
 ): Promise<JobDetail | undefined> {
   try {
     const res = await fetchApi(`/jobs/${encodeURIComponent(jobId)}`, {
@@ -263,6 +283,20 @@ export async function fetchJobDetail(
     })
 
     if (!res.ok) {
+      // Core's local job-detail route returns this exact legacy error body,
+      // not the generic ErrorResponse documented in its OpenAPI spec.
+      // Other 404s do not establish that the job has been removed.
+      if (options?.reportMissing && res.status === 404) {
+        const body: unknown = await res.json().catch(() => undefined)
+        if (
+          body &&
+          typeof body === 'object' &&
+          'error' in body &&
+          body.error === 'Job not found'
+        ) {
+          throw new JobNotFoundError()
+        }
+      }
       console.warn(`Job not found for job ${jobId}`)
       return undefined
     }
@@ -270,6 +304,7 @@ export async function fetchJobDetail(
     return zJobDetail.parse(await res.json())
   } catch (error) {
     if (signal?.aborted) return undefined
+    if (error instanceof JobNotFoundError) throw error
     console.error(`Failed to fetch job detail for job ${jobId}:`, error)
     return undefined
   }

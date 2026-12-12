@@ -4,6 +4,7 @@ import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as distribution from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
@@ -87,6 +88,51 @@ describe('useQueueStore', () => {
 
   beforeEach(() => {
     store = useQueueStore()
+  })
+
+  it('does not retire another project’s mapping or publish its late queue response', async () => {
+    const execution = useExecutionStore()
+    let resolveOld!: QueueResolver
+    const old = new Promise<QueueResponse>((resolve) => {
+      resolveOld = resolve
+    })
+    setSelectedProjectId('old-project')
+    try {
+      execution.registerJobWorkflowIdMapping('old-job', 'wf-1')
+      vi.mocked(api.getQueue)
+        .mockReturnValueOnce(old)
+        .mockResolvedValue({ Running: [], Pending: [], complete: true })
+      vi.mocked(api.getHistory).mockResolvedValue([])
+      const previousUpdate = store.update()
+      setSelectedProjectId('new-project')
+      const nextUpdate = store.updateFresh()
+      resolveOld({ Running: [createRunningJob(1, 'stale-job')], Pending: [] })
+      await Promise.all([previousUpdate, nextUpdate])
+      expect(store.runningTasks).toEqual([])
+      expect(execution.jobIdToWorkflowId.has('old-job')).toBe(true)
+      setSelectedProjectId('old-project')
+      await store.update()
+      expect(execution.jobIdToWorkflowId.has('old-job')).toBe(false)
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
+
+  it('keeps a workflow mapping omitted from a truncated active page', async () => {
+    const execution = useExecutionStore()
+    execution.registerJobWorkflowIdMapping('older-job', 'wf-1')
+    vi.mocked(api.getQueue).mockResolvedValue({
+      Running: [],
+      Pending: Array.from({ length: 200 }, (_, i) =>
+        createPendingJob(i + 1, `new-${i}`)
+      ),
+      complete: false
+    })
+    vi.mocked(api.getHistory).mockResolvedValue([])
+
+    await store.update()
+
+    expect(execution.jobIdToWorkflowId.get('older-job')).toBe('wf-1')
   })
 
   describe('initial state', () => {
@@ -204,7 +250,10 @@ describe('useQueueStore', () => {
         await store.update()
         await settle()
 
-        expect(api.getQueue).toHaveBeenCalledWith({ throwOnError: true })
+        expect(api.getQueue).toHaveBeenCalledWith({
+          throwOnError: true,
+          includeCompleteness: true
+        })
         expect(api.getHeldJobs).toHaveBeenCalledTimes(heldReads)
         expect(store.heldTasks.map((task) => task.jobId)).toEqual(heldIds)
         expect(store.pendingTasks).toHaveLength(0)
@@ -569,6 +618,26 @@ describe('useQueueStore', () => {
     })
   })
 
+  it('preserves active task identity across equivalent queue snapshots', async () => {
+    const pending = createPendingJob(1, 'pending')
+    const running = createRunningJob(2, 'running')
+    vi.mocked(api.getQueue)
+      .mockResolvedValueOnce({ Running: [running], Pending: [pending] })
+      .mockResolvedValueOnce({
+        Running: [{ ...running }],
+        Pending: [{ ...pending }]
+      })
+    vi.mocked(api.getHistory).mockResolvedValue([])
+    await store.update()
+    const initialRunning = store.runningTasks
+    const initialPending = store.pendingTasks
+
+    await store.update()
+
+    expect(store.runningTasks).toBe(initialRunning)
+    expect(store.pendingTasks).toBe(initialPending)
+  })
+
   describe('update() - queue index collision (THE BUG FIX)', () => {
     it('should NOT confuse different prompts with same job.priority', async () => {
       const hist1 = createHistoryJob(50, 'prompt-uuid-aaa')
@@ -769,6 +838,31 @@ describe('useQueueStore', () => {
         expect(store.historyTasks[0].job[field]).toBe(false)
       }
     )
+
+    it('replaces a history task when the preview changes at the same output count', async () => {
+      const preview = {
+        filename: 'first.png',
+        type: 'output' as const,
+        nodeId: '1',
+        mediaType: 'images'
+      }
+      const job = {
+        ...createHistoryJob(10, 'job-1'),
+        outputs_count: 1,
+        preview_output: preview
+      }
+      vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
+      vi.mocked(api.getHistory)
+        .mockResolvedValueOnce([job])
+        .mockResolvedValueOnce([
+          { ...job, preview_output: { ...preview, filename: 'updated.png' } }
+        ])
+      await store.update()
+
+      await store.update()
+
+      expect(store.historyTasks[0].previewOutput?.filename).toBe('updated.png')
+    })
 
     it('should reuse TaskItemImpl when outputs_count unchanged', async () => {
       const job = {

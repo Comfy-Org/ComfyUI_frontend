@@ -22,6 +22,35 @@ function cappedTotalParam(url: string) {
 }
 
 describe('ComfyApi job lists', () => {
+  it('preserves the enumerable legacy queue groups unless completeness is requested', async () => {
+    const { api } = createApi(false)
+
+    const queue = await api.getQueue()
+    expect(queue).toEqual({ Running: [], Pending: [] })
+    expect(Object.keys(queue)).toEqual(['Running', 'Pending'])
+    expect(await api.getItems('queue')).toEqual(queue)
+    expect(await api.getQueue({ includeCompleteness: true })).toEqual({
+      Running: [],
+      Pending: [],
+      complete: true
+    })
+  })
+
+  it('reports an incomplete queue on a failed lookup only to opted-in callers', async () => {
+    const { api, fetchApi } = createApi(false)
+    fetchApi.mockRejectedValue(new Error('Offline'))
+
+    expect(await api.getQueue()).toEqual({ Running: [], Pending: [] })
+    expect(await api.getQueue({ includeCompleteness: true })).toEqual({
+      Running: [],
+      Pending: [],
+      complete: false
+    })
+    await expect(
+      api.getQueue({ throwOnError: true, includeCompleteness: true })
+    ).rejects.toThrow('Offline')
+  })
+
   it.for([
     { runtime: 'cloud', isCloud: true, expected: 'true' },
     { runtime: 'local', isCloud: false, expected: null }
