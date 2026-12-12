@@ -1,4 +1,4 @@
-# ADR-NODE-MENU-0067: Graph context menu renderer home
+# ADR-NODE-MENU-graph-context-menu-renderer-home: Graph context menu renderer home
 
 Date: 2026-12-02
 
@@ -12,7 +12,7 @@ The Vue node, group, image, and selection menus were spread across
 `src/composables/graph`, `src/components/graph`, and `src/composables`, and were
 recorded as part of the selection toolbox. The section and action identities
 that order the Vue menu lived in litegraph's types/nodeMenu.ts,
-although litegraph never read them. ADR-NODE-MENU-0001 to 0003 govern this code,
+although litegraph never read them. ADR-NODE-MENU-action-identity-for-menu-assembly to 0003 govern this code,
 but nothing tied them to one place.
 
 The native LiteGraph menu repeated policy that is not specific to litegraph. Six

@@ -31,6 +31,7 @@ const ADR_FILENAME_PATTERN =
 const EXTERNAL_ADR_IDS = new Set(['ORDERING-0005'])
 const STALE_REFERENCE_FIXTURE_FILES = new Set([
   'scripts/check-adrs.test.ts',
+  'tools/ci/src/cicd/check-adr-evil-merge.test.ts',
   'tools/ci/src/cicd/check-adr-links.test.ts'
 ])
 const LEGACY_REFERENCE_PATTERN =

@@ -1,4 +1,4 @@
-# ADR-MESSAGING-ARBITER-0176: Floating surveys hold the pushed slot
+# ADR-MESSAGING-ARBITER-floating-surveys-hold-the-pushed-slot: Floating surveys hold the pushed slot
 
 Date: 2026-12-10
 
@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-ADR-MESSAGING-ARBITER-0080 made the What's New popup hold the pushed slot
+ADR-MESSAGING-ARBITER-whats-new-popup-holds-the-pushed-slot made the What's New popup hold the pushed slot
 through `prepareMessageDelivery`. #22003 lists CMS announcements next, then
 surveys. The app has no native CMS announcement producer yet (release notes
 already go through What's New; other announcements still come from

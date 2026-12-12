@@ -1,4 +1,4 @@
-# ADR-AGENT-COMPARE-0070: Reply images compare only against backend-declared pairs
+# ADR-AGENT-COMPARE-reply-images-compare-only-against-backend-declared-pairs: Reply images compare only against backend-declared pairs
 
 Date: 2026-12-04
 

@@ -1,4 +1,4 @@
-# ADR-NODE-MENU-0068: Render canvas and link menus in Vue
+# ADR-NODE-MENU-render-canvas-and-link-menus-in-vue: Render canvas and link menus in Vue
 
 Date: 2026-12-02
 
@@ -8,7 +8,7 @@ Proposed
 
 ## Context
 
-ADR-NODE-MENU-0003 put the node menu in the Vue menu and ran legacy callbacks
+ADR-NODE-MENU-run-legacy-node-menu-callbacks-in-vue put the node menu in the Vue menu and ran legacy callbacks
 there. The canvas background, reroute, link, and link stack menus still opened
 the native `LiteGraph.ContextMenu`, so the graph had two menu stacks with
 different styling, keyboard support, and accessibility.

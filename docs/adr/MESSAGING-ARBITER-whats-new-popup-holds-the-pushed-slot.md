@@ -1,4 +1,4 @@
-# ADR-MESSAGING-ARBITER-0080: The What's New popup holds the pushed slot
+# ADR-MESSAGING-ARBITER-whats-new-popup-holds-the-pushed-slot: The What's New popup holds the pushed slot
 
 Date: 2026-12-08
 
@@ -8,8 +8,8 @@ Accepted
 
 ## Context
 
-ADR-MESSAGING-ARBITER-0066 added one cross-tab pushed slot and
-ADR-MESSAGING-ARBITER-0069 made onboarding tours hold it. `prepareMessageDelivery`
+ADR-MESSAGING-ARBITER-one-pushed-slot-across-tabs-and-attempt-events added one cross-tab pushed slot and
+ADR-MESSAGING-ARBITER-onboarding-tours-hold-the-pushed-slot made onboarding tours hold it. `prepareMessageDelivery`
 now wraps eligibility, the slot claim and attempt lifecycle in one call. The
 What's New popup is the next producer on #22003. It decides on its own when to
 appear (`releaseStore.shouldShowPopup`), so with two tabs open each tab shows
@@ -35,7 +35,7 @@ it, and it ignores the playbook's one-pushed-message-per-day budget.
   surface and still fires only when the popup is actually on screen. Choosing
   a lifecycle event sink waits for a consumer.
 - The release store keeps its own "defer while the first-run tour runs" check
-  for same-tab safety, as ADR-MESSAGING-ARBITER-0069 says.
+  for same-tab safety, as ADR-MESSAGING-ARBITER-onboarding-tours-hold-the-pushed-slot says.
 
 ## Alternatives considered
 

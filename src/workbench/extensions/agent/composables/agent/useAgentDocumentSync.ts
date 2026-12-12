@@ -60,7 +60,7 @@ interface AgentDocumentSyncOptions {
 /**
  * Installs the Agent panel as the live consumer of the workflow document's
  * follower session and gates canvas confirmation on its status. See
- * `docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md`.
+ * `docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md`.
  */
 export function useAgentDocumentSync({
   transport,
