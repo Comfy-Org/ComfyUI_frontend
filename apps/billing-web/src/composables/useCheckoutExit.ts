@@ -2,14 +2,13 @@ import { computed } from 'vue'
 import type { Ref } from 'vue'
 
 import type { BillingEntry, ReturnTarget } from '@comfyorg/billing-contract'
-import { buildReturnUrl } from '@comfyorg/billing-contract'
 
 import type { CheckoutPage } from '@/checkout/checkoutPage'
 import { platformBillingUrl, platformPlansUrl } from '@/checkout/platformLinks'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
-import { BILLING_WEB_ENV } from '@/config/env'
 import { useBillingEntry } from '@/entry/billingEntry'
 import { returnToHost } from '@/entry/returnToHost'
+import { buildBillingWebReturnUrl } from '@/entry/returnUrl'
 import { handoffTab } from '@/handoff/handoffTab'
 
 const CLOUD_RETURN_TARGETS: readonly ReturnTarget[] = [
@@ -35,9 +34,8 @@ export function useCheckoutExit(page: Readonly<Ref<CheckoutPage>>) {
     if (current.kind !== 'terminal' && backsOutToPlatformPlans(arrival))
       return platformPlansUrl(arrival, workspace)
     return (
-      buildReturnUrl({
+      buildBillingWebReturnUrl({
         target: arrival.returnTo,
-        environment: BILLING_WEB_ENV,
         workspace,
         ...(current.kind === 'terminal'
           ? { result: 'success', reference: current.operation?.id }

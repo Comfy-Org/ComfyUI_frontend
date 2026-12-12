@@ -36,10 +36,7 @@ import {
   CheckoutTransitionConfirm,
   isAnnualDuration
 } from '@comfyorg/account-ui/billing/checkout'
-import {
-  buildBillingEntryUrl,
-  buildReturnUrl
-} from '@comfyorg/billing-contract'
+import { buildBillingEntryUrl } from '@comfyorg/billing-contract'
 
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import { createNamedSignup } from '@/checkout/namedSignup'
@@ -66,12 +63,12 @@ import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutCopy } from '@/composables/useCheckoutCopy'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useHostedCopy } from '@/composables/useHostedCopy'
-import { BILLING_WEB_ENV } from '@/config/env'
 import {
   awaitBillingWebStripeKey,
   useBillingWebStripeKey
 } from '@/config/stripeKey'
 import { useBillingEntry } from '@/entry/billingEntry'
+import { buildBillingWebReturnUrl } from '@/entry/returnUrl'
 import { returnToHost } from '@/entry/returnToHost'
 import { createDeferredStripeChallengePort } from '@/session/stripeChallengePort'
 import { useWorkspaceInvites } from '@/session/workspaceInvites'
@@ -791,9 +788,8 @@ const quoting = computed(() => loading.value && preview.value === undefined)
 const returnLink = computed(() => {
   const arrival = entry.value
   if (!arrival) return undefined
-  const url = buildReturnUrl({
+  const url = buildBillingWebReturnUrl({
     target: arrival.returnTo,
-    environment: BILLING_WEB_ENV,
     workspace: billedWorkspace(),
     result: succeeded.value ? 'success' : undefined,
     reference: checkout.projection.value.operationId

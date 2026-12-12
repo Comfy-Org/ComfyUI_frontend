@@ -55,6 +55,29 @@ describe('deployed environment resolution', () => {
     ).toBe('production')
   })
 
+  it('keeps the SB 122 billing host on its isolated test backend', async () => {
+    vi.stubGlobal('location', { hostname: 'sb122-tax-billing.comfy.org' })
+    vi.stubEnv('VITE_BILLING_ENV', 'production')
+    vi.stubEnv('VITE_STRIPE_PUBLISHABLE_KEY', 'pk_test_shared')
+    vi.resetModules()
+    try {
+      const config = await import('@/config/env')
+      expect(config.BILLING_WEB_ENV).toBe('test')
+      expect(config.CLOUD_BASE_URL).toBe('https://pr-22415.testenvs.comfy.org')
+      expect(config.STRIPE_PUBLISHABLE_KEY).toBeUndefined()
+    } finally {
+      vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
+      vi.resetModules()
+    }
+  })
+
+  it('keeps lookalike hosts on the normal test backend', () => {
+    expect(
+      cloudBaseUrlFor('test', 'sb122-tax-billing.comfy.org.example.org')
+    ).toBe('https://testcloud.comfy.org')
+  })
+
   it('falls through an unrecognised override on a non-production host', () => {
     expect(resolveDeployedBillingWebEnv('prod', 'testcloud.comfy.org')).toBe(
       'test'
