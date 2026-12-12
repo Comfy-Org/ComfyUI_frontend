@@ -1,4 +1,5 @@
 import { nodesMap } from '@comfyorg/comfy-multi-player'
+import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
 import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
@@ -7,11 +8,10 @@ import {
   docHoldsInteriorNode,
   readSubgraphInteriorTypes
 } from './agentSubgraphDefinitions'
-import type { GraphOperation } from './graphOperations'
 import type { BatchOutcome } from './opSender'
 
 export interface UnechoedInteriorAdds {
-  noteSent(doc: Y.Doc, operations: readonly GraphOperation[]): void
+  noteSent(doc: Y.Doc, operations: readonly Op[]): void
   settle(doc: Y.Doc, outcome: BatchOutcome): void
   /** Whether `doc` is still owed the echo of this tab's routed `add_node`. */
   holds(doc: Y.Doc, route: InteriorNodeRoute): boolean
@@ -23,24 +23,39 @@ export interface UnechoedInteriorAdds {
 
 type SentKind = 'add_node' | 'delete_node'
 
-/** This tab's routed interior adds and deletes for one document: node id to host id. */
+interface SentOp {
+  hostId: string
+  opId: string
+  followsDeleteOpId?: string
+}
+
 class SentInteriorOps {
-  private readonly hosts = {
-    add_node: new Map<string, string>(),
-    delete_node: new Map<string, string>()
+  private readonly sent = {
+    add_node: new Map<string, SentOp>(),
+    delete_node: new Map<string, SentOp>()
   }
 
-  note(kind: SentKind, nodeId: string, hostId: string): void {
-    this.hosts[kind === 'add_node' ? 'delete_node' : 'add_node'].delete(nodeId)
-    this.hosts[kind].set(nodeId, hostId)
+  note(kind: SentKind, nodeId: string, hostId: string, opId: string): void {
+    const followsDeleteOpId =
+      kind === 'add_node' ? this.sent.delete_node.get(nodeId)?.opId : undefined
+    this.sent[kind === 'add_node' ? 'delete_node' : 'add_node'].delete(nodeId)
+    this.sent[kind].set(nodeId, { hostId, opId, followsDeleteOpId })
   }
 
-  hostOf(kind: SentKind, nodeId: string): string | undefined {
-    return this.hosts[kind].get(nodeId)
+  get(kind: SentKind, nodeId: string): SentOp | undefined {
+    return this.sent[kind].get(nodeId)
   }
 
   forget(kind: SentKind, nodeId: string): void {
-    this.hosts[kind].delete(nodeId)
+    this.sent[kind].delete(nodeId)
+  }
+
+  settle(kind: SentKind, nodeId: string, opId: string): void {
+    const entry = this.sent[kind].get(nodeId)
+    if (entry?.opId === opId) this.sent[kind].delete(nodeId)
+    const readd = kind === 'delete_node' && this.sent.add_node.get(nodeId)
+    if (readd && readd.followsDeleteOpId === opId)
+      readd.followsDeleteOpId = undefined
   }
 }
 
@@ -52,19 +67,31 @@ function isOwnIdOnly(doc: Y.Doc, route: InteriorNodeRoute): boolean {
   return true
 }
 
-/**
- * Interior `add_node`s and `delete_node`s this tab sent, per document, until
- * the document echoes them, the host refuses them, or the document is
- * replaced.
- */
+function isInteriorNodeOp(
+  op: Op
+): op is Extract<Op, { op: SentKind }> & { path: [string] } {
+  return (
+    (op.op === 'add_node' || op.op === 'delete_node') && op.path?.length === 1
+  )
+}
+
+/** Tracks this tab's routed interior adds and deletes per document until each is echoed or settled. */
 export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
   const byDoc = new WeakMap<Y.Doc, SentInteriorOps>()
+  const settledBeforeNoted = new Set<string>()
 
   function holds(doc: Y.Doc, route: InteriorNodeRoute): boolean {
     const sent = byDoc.get(doc)
-    if (sent?.hostOf('add_node', route.interiorNodeId) !== route.hostId)
-      return false
-    if (docHoldsInteriorNode(doc, route.definitionId, route.interiorNodeId)) {
+    const add = sent?.get('add_node', route.interiorNodeId)
+    if (!sent || add?.hostId !== route.hostId) return false
+    const present = docHoldsInteriorNode(
+      doc,
+      route.definitionId,
+      route.interiorNodeId
+    )
+    if (add.followsDeleteOpId !== undefined) {
+      if (!present) add.followsDeleteOpId = undefined
+    } else if (present) {
       sent.forget('add_node', route.interiorNodeId)
       return false
     }
@@ -74,17 +101,18 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
   return {
     noteSent(doc, operations) {
       for (const operation of operations) {
-        if (operation.op !== 'add_node' && operation.op !== 'delete_node')
-          continue
-        if (operation.path?.length !== 1) continue
+        if (!isInteriorNodeOp(operation)) continue
+        if (settledBeforeNoted.has(operation.op_id)) continue
         const sent = byDoc.get(doc) ?? new SentInteriorOps()
         byDoc.set(doc, sent)
         sent.note(
           operation.op,
           String(operation.node_id),
-          String(operation.path[0])
+          operation.path[0],
+          operation.op_id
         )
       }
+      settledBeforeNoted.clear()
     },
     settle(doc, outcome) {
       if (outcome.state === 'unacknowledged') return
@@ -93,10 +121,12 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
         outcome.state === 'acknowledged'
           ? new Set([...outcome.result.applied, ...outcome.result.skipped])
           : new Set<string>()
+      const sent = byDoc.get(doc)
       for (const op of outcome.ops) {
-        if (op.op !== 'add_node' && op.op !== 'delete_node') continue
-        if (!op.path || accepted.has(op.op_id)) continue
-        byDoc.get(doc)?.forget(op.op, String(op.node_id))
+        if (!isInteriorNodeOp(op) || accepted.has(op.op_id)) continue
+        const nodeId = String(op.node_id)
+        if (!sent?.get(op.op, nodeId)) settledBeforeNoted.add(op.op_id)
+        sent?.settle(op.op, nodeId, op.op_id)
       }
     },
     holds,
@@ -107,7 +137,9 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
     },
     readds(doc, route) {
       const sent = byDoc.get(doc)
-      if (sent?.hostOf('delete_node', route.interiorNodeId) !== route.hostId)
+      if (
+        sent?.get('delete_node', route.interiorNodeId)?.hostId !== route.hostId
+      )
         return false
       if (
         !docHoldsInteriorNode(doc, route.definitionId, route.interiorNodeId)

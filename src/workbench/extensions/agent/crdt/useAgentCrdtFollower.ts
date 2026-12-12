@@ -677,6 +677,7 @@ export function useAgentCrdtFollower(
       follower.value?.docAddsInteriorThroughHost(address) ?? false,
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       follower.value?.unechoedInteriorAdd(address, take) ?? false,
+    boundDoc: () => follower.value?.boundDoc() ?? null,
     docInteriorInputNames: (address: InteriorNodeAddress) =>
       follower.value?.docInteriorInputNames(address) ?? null,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
@@ -1068,7 +1069,10 @@ function startAgentCrdtFollower(
     (operations) => {
       const sender = senderFor(bridge.subscribedWorkflowId)
       admittedSenders.add(sender)
-      sender.admit(operations)
+      unechoedInteriorAdds.noteSent(
+        bridge.follower.doc,
+        sender.admit(operations)
+      )
       recordUnsynced()
     },
     () => {
@@ -1765,7 +1769,6 @@ function startAgentCrdtFollower(
       const sentAdds = sentAddsToCurrentDoc()
       for (const operation of operations)
         if (operation.op === 'add_node') sentAdds.add(String(operation.node_id))
-      unechoedInteriorAdds.noteSent(bridge.follower.doc, operations)
       const target = bridge.subscribedWorkflowId
       if (target !== null) projection.noteLocalWrites(operations, target)
       coalescer.enqueue(operations)
@@ -1810,6 +1813,16 @@ function startAgentCrdtFollower(
         unechoedInteriorAdds.readds(bridge.follower.doc, route)
       )
     },
+    boundDoc: () =>
+      bridge.subscribedWorkflowId === null
+        ? null
+        : {
+            identity: bridge.follower.doc,
+            caughtUp:
+              bridge.isSubscribeBaselineIntegrated ||
+              bridge.isPreMintBaseline ||
+              bridge.lastSchemaError !== null
+          },
     unechoedInteriorAdd: (address: InteriorNodeAddress, take = false) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
       const route = interiorRoute(address)

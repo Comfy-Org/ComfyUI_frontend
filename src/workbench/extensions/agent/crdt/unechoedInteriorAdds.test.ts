@@ -72,7 +72,7 @@ describe('createUnechoedInteriorAdds', () => {
     const { doc, route } = seedDoc()
     const adds = createUnechoedInteriorAdds()
 
-    adds.noteSent(doc, [ADD])
+    adds.noteSent(doc, [SENT])
     expect(adds.holds(doc, route)).toBe(true)
 
     adds.settle(doc, acknowledged([SENT.op_id]))
@@ -86,7 +86,7 @@ describe('createUnechoedInteriorAdds', () => {
     const { doc, route } = seedDoc()
     const adds = createUnechoedInteriorAdds()
 
-    adds.noteSent(doc, [ADD])
+    adds.noteSent(doc, [SENT])
     adds.settle(doc, acknowledged([]))
 
     expect(adds.holds(doc, route)).toBe(false)
@@ -96,7 +96,7 @@ describe('createUnechoedInteriorAdds', () => {
     const { doc, route } = seedDoc()
     const adds = createUnechoedInteriorAdds()
 
-    adds.noteSent(doc, [ADD])
+    adds.noteSent(doc, [SENT])
     adds.settle(doc, { state: 'undeliverable', ops: [SENT] })
 
     expect(adds.holds(doc, route)).toBe(false)
@@ -106,7 +106,7 @@ describe('createUnechoedInteriorAdds', () => {
     const { doc, route } = seedDoc()
     const adds = createUnechoedInteriorAdds()
 
-    adds.noteSent(doc, [ADD])
+    adds.noteSent(doc, [SENT])
     adds.settle(doc, { state: 'unconfirmed', ops: [SENT] })
 
     expect(adds.holds(doc, route)).toBe(true)
@@ -117,7 +117,7 @@ describe('createUnechoedInteriorAdds', () => {
     const replacement = seedDoc().doc
     const adds = createUnechoedInteriorAdds()
 
-    adds.noteSent(doc, [ADD])
+    adds.noteSent(doc, [SENT])
 
     expect(adds.holds(replacement, route)).toBe(false)
   })
@@ -126,7 +126,7 @@ describe('createUnechoedInteriorAdds', () => {
     const { doc, route } = seedDoc(2)
     const adds = createUnechoedInteriorAdds()
 
-    adds.noteSent(doc, [ADD])
+    adds.noteSent(doc, [SENT])
 
     expect(adds.holds(doc, route)).toBe(false)
   })
@@ -135,18 +135,40 @@ describe('createUnechoedInteriorAdds', () => {
     const { doc, route } = seedDoc()
     const adds = createUnechoedInteriorAdds()
 
-    adds.noteSent(doc, [{ ...ADD, path: undefined }])
+    adds.noteSent(doc, [{ ...SENT, path: undefined }])
     expect(adds.holds(doc, route)).toBe(false)
 
-    adds.noteSent(doc, [ADD])
+    adds.noteSent(doc, [SENT])
     expect(adds.holds(doc, { ...route, hostId: '11' })).toBe(false)
+  })
+
+  it('keeps a newer re-add when an older add of the same node settles', () => {
+    const { doc, route } = seedDoc()
+    const adds = createUnechoedInteriorAdds()
+    const newer: Op = { ...SENT, op_id: 'd'.repeat(32) }
+
+    adds.noteSent(doc, [SENT])
+    adds.noteSent(doc, [newer])
+    adds.settle(doc, { state: 'undeliverable', ops: [SENT] })
+
+    expect(adds.holds(doc, route)).toBe(true)
+  })
+
+  it('ignores an add that settled before it was noted', () => {
+    const { doc, route } = seedDoc()
+    const adds = createUnechoedInteriorAdds()
+
+    adds.settle(doc, { state: 'undeliverable', ops: [SENT] })
+    adds.noteSent(doc, [SENT])
+
+    expect(adds.holds(doc, route)).toBe(false)
   })
 
   it('routes at most one delete per sent add', () => {
     const { doc, route } = seedDoc()
     const adds = createUnechoedInteriorAdds()
 
-    adds.noteSent(doc, [ADD])
+    adds.noteSent(doc, [SENT])
 
     expect(adds.take(doc, route)).toBe(true)
     expect(adds.take(doc, route)).toBe(false)
@@ -181,7 +203,7 @@ describe('createUnechoedInteriorAdds', () => {
       const node = { ...route, interiorNodeId: '1' }
       const adds = createUnechoedInteriorAdds()
 
-      adds.noteSent(doc, [DELETE])
+      adds.noteSent(doc, [SENT_DELETE])
       expect(adds.readds(doc, node)).toBe(true)
 
       const result = applyOps(doc, [SENT_DELETE, READD], CATALOG)
@@ -191,7 +213,7 @@ describe('createUnechoedInteriorAdds', () => {
       ])
 
       const echoed = seedDoc()
-      adds.noteSent(echoed.doc, [DELETE])
+      adds.noteSent(echoed.doc, [SENT_DELETE])
       applyOps(echoed.doc, [SENT_DELETE], CATALOG)
       expect(adds.readds(echoed.doc, node)).toBe(false)
     })
@@ -200,7 +222,7 @@ describe('createUnechoedInteriorAdds', () => {
       const { doc, route } = seedDoc()
       const adds = createUnechoedInteriorAdds()
 
-      adds.noteSent(doc, [DELETE])
+      adds.noteSent(doc, [SENT_DELETE])
       adds.settle(doc, {
         state: 'acknowledged',
         ops: [SENT_DELETE],
@@ -214,11 +236,55 @@ describe('createUnechoedInteriorAdds', () => {
       const { doc, route } = seedDoc()
       const adds = createUnechoedInteriorAdds()
 
-      adds.noteSent(doc, [DELETE])
-      adds.noteSent(doc, [{ ...ADD, node_id: 1, node: { ...ADD.node, id: 1 } }])
+      adds.noteSent(doc, [SENT_DELETE])
+      adds.noteSent(doc, [READD])
 
       expect(adds.readds(doc, { ...route, interiorNodeId: '1' })).toBe(false)
+      expect(adds.holds(doc, { ...route, interiorNodeId: '1' })).toBe(true)
+    })
+
+    it('keeps the re-add owed while the deleted instance is still in the document', () => {
+      const { doc, route } = seedDoc()
+      const node = { ...route, interiorNodeId: '1' }
+      const adds = createUnechoedInteriorAdds()
+
+      adds.noteSent(doc, [SENT_DELETE])
+      adds.noteSent(doc, [READD])
+      expect(adds.holds(doc, node)).toBe(true)
+
+      applyOps(doc, [SENT_DELETE], CATALOG)
+      expect(adds.take(doc, node)).toBe(true)
+
+      applyOps(doc, [READD], CATALOG)
+      expect(adds.holds(doc, node)).toBe(false)
+    })
+
+    it('treats the old instance as echoed once the delete it follows is refused', () => {
+      const { doc, route } = seedDoc()
+      const adds = createUnechoedInteriorAdds()
+
+      adds.noteSent(doc, [SENT_DELETE])
+      adds.noteSent(doc, [READD])
+      adds.settle(doc, {
+        state: 'acknowledged',
+        ops: [SENT_DELETE],
+        result: { ok: false, seq: 2, applied: [], skipped: [], lwwDropped: [] }
+      })
+
       expect(adds.holds(doc, { ...route, interiorNodeId: '1' })).toBe(false)
+    })
+
+    it("does not let another document's outcome forget this document's delete", () => {
+      const { doc, route } = seedDoc()
+      const adds = createUnechoedInteriorAdds()
+
+      adds.noteSent(doc, [SENT_DELETE])
+      adds.settle(doc, {
+        state: 'undeliverable',
+        ops: [{ ...SENT_DELETE, op_id: 'e'.repeat(32) }]
+      })
+
+      expect(adds.readds(doc, { ...route, interiorNodeId: '1' })).toBe(true)
     })
   })
 })

@@ -124,8 +124,9 @@ export interface OpSender {
    * serializer or settlement listener re-enters `admit()` or `enqueue()`:
    * the re-entrant admission lands behind the one in progress, and a flush
    * requested meanwhile runs once every pending admission is committed.
+   * Returns the minted wire ops, `op_id` included.
    */
-  admit(operations: GraphOperation[]): void
+  admit(operations: GraphOperation[]): readonly Op[]
   /** Seal the open admission group into wire batches and start delivery. */
   flush(): void
   /** Unsettled batch count for observability; 0 = drained. */
@@ -634,8 +635,8 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   const admitting: Admission[] = []
   let flushDeferred = false
 
-  function admit(operations: GraphOperation[]): void {
-    if (operations.length === 0) return
+  function admit(operations: GraphOperation[]): readonly Op[] {
+    if (operations.length === 0) return []
     const workflowId = deps.workflowId()
     const { minted, exhausted } = mintAdmission(operations, workflowId)
     const admission: Admission = {
@@ -649,8 +650,8 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     const nested = admitting.length > 0
     admitting.push(admission)
     if (!exhausted) Object.assign(admission, measureMintedOps(minted))
-    if (nested) return
-    commitAdmissions()
+    if (!nested) commitAdmissions()
+    return minted
   }
 
   function commitAdmissions(): void {
