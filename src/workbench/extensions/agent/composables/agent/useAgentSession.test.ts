@@ -17896,6 +17896,9 @@ describe('useAgentSession send across a local agent restart', () => {
 
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-restart')
+    ).toBeUndefined()
     expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
       errorType: 'failure_sending_agent_turn_reconnect_timeout'
@@ -17923,11 +17926,9 @@ describe('useAgentSession send across a local agent restart', () => {
     session.stop()
   })
 
-  it('does not hold new-thread sends', async () => {
-    const postMessage = vi
-      .fn<AgentRestClient['postMessage']>()
-      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
-      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+  async function newChatDuringDrop(
+    postMessage: AgentRestClient['postMessage']
+  ) {
     const { source, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -17936,9 +17937,117 @@ describe('useAgentSession send across a local agent restart', () => {
     session.start()
     status(true)
     status(false)
+    return { session, status }
+  }
 
-    expect(await session.sendMessage('hello')).toBe(true)
+  it('holds a new-chat send until the socket reconnects', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+    const { session, status } = await newChatDuringDrop(postMessage)
+
+    const sending = session.sendMessage('hello')
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(postMessage).not.toHaveBeenCalled()
+    status(true)
+
+    expect(await sending).toBe(true)
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+      'new',
+      expect.objectContaining({ content: 'hello' })
+    )
+    expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('keeps a held send retryable when the panel closes before reconnect', async () => {
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const { session } = await newChatDuringDrop(postMessage)
+
+    const sending = session.sendMessage(
+      'hello',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-closed'
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    session.stop()
+
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-closed')
+    ).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'network', retryable: true }
+    })
+  })
+
+  it('leaves a retryable failure when a held new-chat send times out', async () => {
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const { session } = await newChatDuringDrop(postMessage)
+
+    const sending = session.sendMessage('hello')
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  it('does not hold a send when the socket was never live', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(false)
+    status(false)
+
+    const sending = session.sendMessage('hello')
+    await vi.advanceTimersByTimeAsync(0)
+
     expect(postMessage).toHaveBeenCalledOnce()
+    expect(await sending).toBe(true)
+    session.stop()
+  })
+
+  it('still holds an existing-chat send when the socket was never live', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(false)
+    status(false)
+    expect(await session.sendMessage('first')).toBe(true)
+    emit(done('msg-0'))
+
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-restart')
+    ).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'network', retryable: true }
+    })
     session.stop()
   })
 

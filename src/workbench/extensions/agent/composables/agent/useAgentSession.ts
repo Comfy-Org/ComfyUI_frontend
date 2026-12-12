@@ -796,6 +796,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const reconnectWaiters = new Set<(back: boolean) => void>()
   const restartSendControllers = new Set<AbortController>()
   let receivedStatusSnapshot = false
+  let socketWasLive = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
     threadId: string
@@ -1038,6 +1039,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     connection = 'initial'
     receivedStatusSnapshot = false
+    socketWasLive = false
     settleAnswersAfterChannelLoss(true)
     for (const awaiting of conversationStore.asksAwaitingResolution()) {
       if (awaiting.cleanupDeferred !== undefined) continue
@@ -3113,7 +3115,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
   function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
-    return !isCloud && params.threadAtSend !== 'new' && connection === 'dropped'
+    const holdForRestart =
+      !isCloud &&
+      connection === 'dropped' &&
+      (socketWasLive || params.threadAtSend !== 'new')
+    return holdForRestart
       ? postLocalTurnAfterReconnect(params)
       : dispatchPreparedTurn(params)
   }
@@ -3129,20 +3135,28 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return postTurnWithModelFallback(params)
   }
 
+  function retryableNetworkFailure(): PendingSendFailure {
+    return {
+      kind: 'network',
+      message: i18n.global.t('agent.sendFailedNetwork'),
+      retryable: true
+    }
+  }
+
   async function postLocalTurnAfterReconnect(
     params: PreparedSend
   ): Promise<PostedTurn | null> {
     const { sendId, origin, workspaceIdAtSend } = params
     const controller = new AbortController()
-    const cancelled = () =>
-      stopped ||
+    const userCancelled = () =>
       conversationStore.getPendingSend(sendId)?.stopRequested !== undefined ||
       isDeletedThreadOrigin(origin) ||
       currentWorkspaceId() !== workspaceIdAtSend
+    const cancelled = () => stopped || userCancelled()
     const stopWatching = watch(
       cancelled,
       (ended) => {
-        if (ended) controller.abort()
+        if (ended) controller.abort(userCancelled() ? 'user' : 'teardown')
       },
       { flush: 'sync', immediate: true }
     )
@@ -3151,7 +3165,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     try {
       const reconnected = await waitForLocalAgentReturn(controller.signal)
       if (controller.signal.aborted || cancelled()) {
-        conversationStore.takePendingSend(sendId)
+        if (controller.signal.reason === 'user' || userCancelled())
+          conversationStore.takePendingSend(sendId)
+        else recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
       }
       if (!reconnected || connection !== 'live' || Date.now() >= deadlineAt) {
@@ -3159,11 +3175,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           surface: 'agent',
           errorType: 'failure_sending_agent_turn_reconnect_timeout'
         })
-        recordFailedPendingSend(sendId, origin, {
-          kind: 'network',
-          message: i18n.global.t('agent.sendFailedNetwork'),
-          retryable: true
-        })
+        recordFailedPendingSend(sendId, origin, retryableNetworkFailure())
         return null
       }
       const inFlight = inFlightSends.get(sendId)
@@ -4917,6 +4929,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const reconnected = connection === 'dropped'
     const firstLive = connection === 'initial'
     connection = 'live'
+    socketWasLive = true
     if (firstLive) {
       for (const state of inFlightSends.values())
         state.missedCause ??= 'hydrate'
