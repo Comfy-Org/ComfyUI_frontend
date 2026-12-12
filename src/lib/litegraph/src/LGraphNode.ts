@@ -2402,22 +2402,10 @@ export class LGraphNode
     return { ...info, type }
   }
 
-  /**
-   * Defines a widget inside the node, it will be rendered on top of the node, you can control lots of properties
-   * @param type the widget type
-   * @param name the text to show on the widget
-   * @param value the default value
-   * @param callback function to call when it changes (optionally, it can be the name of the property to modify)
-   * @param options the object that contains special properties of this widget
-   * @returns the created widget object
-   */
-  addWidget<
-    Type extends TWidgetType,
-    TValue extends WidgetTypeMap[Type]['value']
-  >(
+  addWidget<Type extends TWidgetType>(
     type: Type,
     name: string,
-    value: TValue,
+    value: WidgetTypeMap[Type]['value'],
     callback: IBaseWidget['callback'] | string | null,
     options?: IWidgetOptions | string
   ): WidgetTypeMap[Type] | IBaseWidget {
@@ -2428,11 +2416,9 @@ export class LGraphNode
       callback = null
     }
 
-    // options can be the property name
     options ||= {}
     if (typeof options === 'string') options = { property: options }
 
-    // callback can be the property name
     if (callback && typeof callback === 'string') {
       options.property = callback
       callback = null

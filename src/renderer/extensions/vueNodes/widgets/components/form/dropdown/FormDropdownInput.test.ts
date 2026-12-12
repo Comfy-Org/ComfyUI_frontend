@@ -118,7 +118,7 @@ describe('FormDropdownInput', () => {
     it('emits file-change when a file is uploaded', async () => {
       const onFileChange = vi.fn()
       renderInput({ uploadable: true }, { onFileChange })
-      const fileInput = screen.getByLabelText(uploadLabel) as HTMLInputElement
+      const fileInput = screen.getByLabelText<HTMLInputElement>(uploadLabel)
       const user = userEvent.setup()
       await user.upload(
         fileInput,
