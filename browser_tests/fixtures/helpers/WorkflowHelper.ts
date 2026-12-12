@@ -19,6 +19,7 @@ import {
 import type { WorkspaceStore } from '@e2e/types/globals'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 
 type FolderStructure = {
   [key: string]: FolderStructure | string
@@ -214,6 +215,15 @@ export class WorkflowHelper {
     await this.comfyPage.nextFrame()
     if (test.info().tags.includes('@vue-nodes')) {
       await this.comfyPage.vueNodes.waitForNodes()
+    }
+  }
+
+  cleanupPersistedWorkflow(workflowName: string): AsyncDisposable {
+    const { request, id, apiUrl } = this.comfyPage
+    const userData = new UserDataHelper(request, id, apiUrl)
+    return {
+      [Symbol.asyncDispose]: () =>
+        userData.delete(`workflows/${workflowName}.json`)
     }
   }
 
