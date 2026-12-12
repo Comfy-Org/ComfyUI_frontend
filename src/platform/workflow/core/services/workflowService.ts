@@ -484,9 +484,16 @@ export const useWorkflowService = () => {
     return false
   }
 
+  function workflowJson(graph: LGraph): string {
+    const snapshot = graph.serialize()
+    addViewRestore(snapshot)
+    return JSON.stringify(snapshot)
+  }
+
   async function exportWorkflowImage(
     filename: string,
-    renderImage: () => Promise<WorkflowImageRender>
+    renderImage: () => Promise<WorkflowImageRender>,
+    { embedWorkflow = true }: { embedWorkflow?: boolean } = {}
   ): Promise<void> {
     if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
@@ -502,9 +509,7 @@ export const useWorkflowService = () => {
       const app = useApp()
       const graph = app.rootGraph
       const activeGraph = app.canvas.graph
-      const snapshot = graph.serialize()
-      addViewRestore(snapshot)
-      json = JSON.stringify(snapshot)
+      if (embedWorkflow) json = workflowJson(graph)
       const version = graph._version
       const rendering = renderImage()
       const unchanged =
@@ -527,7 +532,12 @@ export const useWorkflowService = () => {
       })
       return
     }
-    downloadBlob(file, await insertPngTextChunk(render.image, 'workflow', json))
+    downloadBlob(
+      file,
+      embedWorkflow
+        ? await insertPngTextChunk(render.image, 'workflow', json)
+        : render.image
+    )
     if (render.omittedMedia) {
       reportError(new Error('Workflow image left out cross-origin media'), {
         surface: 'graph',
