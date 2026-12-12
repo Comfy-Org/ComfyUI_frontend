@@ -5,6 +5,7 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { createMockNodeOutputSlot } from '@/utils/__tests__/litegraphTestUtils'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import {
   createNodeExecutionId,
@@ -20,10 +21,7 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
-import type {
-  INodeOutputSlot,
-  LGraphNode as LiteGraphNode
-} from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode as LiteGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
@@ -1071,12 +1069,11 @@ describe('LGraphNode', () => {
           ...baseLgraphNodeMock,
           computeSize: (): [number, number] => [measuredWidth, 26]
         }
-        const output: INodeOutputSlot = {
+        const output = createMockNodeOutputSlot({
           name: 'out',
           type: 'IMAGE',
-          links: [],
-          boundingRect: [0, 0, 0, 0]
-        }
+          links: []
+        })
         const { container, rerender } = renderLGraphNode({
           nodeData: { ...mockNodeData, outputs: [output] }
         })

@@ -4,12 +4,14 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toSlotRecordId } from '@comfyorg/graph-model/slotRecordId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { createUuidv4 } from '@/utils/uuid'
 
 import {
   resolveInputValueSource,
@@ -29,13 +31,21 @@ function node(id: number, type: string, widgetName = 'value'): NodeState {
     flags: {},
     inputs: [
       {
+        id: toSlotRecordId(createUuidv4()),
         name: 'value',
         type: 'INT',
         widget: { name: 'value' },
         boundingRect: [0, 0, 0, 0]
       }
     ],
-    outputs: [{ name: 'INT', type: 'INT', boundingRect: [0, 0, 0, 0] }],
+    outputs: [
+      {
+        id: toSlotRecordId(createUuidv4()),
+        name: 'INT',
+        type: 'INT',
+        boundingRect: [0, 0, 0, 0]
+      }
+    ],
     mode: LGraphEventMode.ALWAYS,
     properties: {}
   }
