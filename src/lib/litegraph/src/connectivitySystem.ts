@@ -70,12 +70,17 @@ export function connect(
     const targetId =
       typeof target_node === 'number' ? toNodeId(target_node) : target_node
     const nodeById = graph.getNodeById(targetId)
-    if (!nodeById)
-      throw new Error(`Connect: no node with id ${targetId} in this graph`)
+    if (!nodeById) {
+      console.error(`Connect: no node with id ${targetId} in this graph`)
+      return null
+    }
 
     target_node = nodeById
   }
-  if (!target_node) throw new Error('Connect: target node is null')
+  if (!target_node) {
+    console.error('Connect: target node is null')
+    return null
+  }
 
   if (target_node == node) return null
 

@@ -41,10 +41,16 @@ describe('LGraphNode.connect by target node id', () => {
     expect(link?.target_id).toBe(target.id)
   })
 
-  it('throws an Error, not a bare string, for an id with no node', () => {
-    const { source } = sourceAndTarget()
+  it('refuses an id with no node by returning null, leaving links unchanged', () => {
+    const { graph, source } = sourceAndTarget()
 
-    expect(() => source.connect(0, toNodeId(999), 0)).toThrow(Error)
-    expect(() => source.connect(0, 999, 0)).toThrow(/no node with id 999/)
+    expect(source.connect(0, toNodeId(999), 0)).toBeNull()
+    expect(source.connect(0, 999, 0)).toBeNull()
+    expect(source.connect(0, null, 0)).toBeNull()
+
+    expect(graph.links.size).toBe(0)
+    expect(console.error).toHaveBeenCalledWith(
+      'Connect: no node with id 999 in this graph'
+    )
   })
 })
