@@ -14,10 +14,13 @@ const USAGE = `Usage:
   pnpm capture:share-snapshot --share <share id> --remove gs://<private asset bucket>
 
 Opens <Cloud URL>/?share=<share id>&preview=1 as a signed-out visitor, once at
-1440x900 and once on a 390x844 phone, waits until the graph and its pictures are
+1600x900 and once on a 390x664 phone, waits until the graph and its pictures are
 drawn, and writes <folder>/desktop.html and <folder>/phone.html. It writes
 nothing when either page did not load the share's own graph. Event handler
-attributes and javascript: links are left out of the copy.
+attributes and javascript: links are left out of the copy, and pictures taken
+of the page leave out anything fixed on top of them, such as the signed-out
+"Sign in to run" banner. The page loader shows the phone copy in a portrait
+window and the desktop copy otherwise, scaled to fit the window.
 
 Cloud's API serves the copies at /api/signed_out/shares/<share id>/snapshot/desktop
 and /phone from snapshots/<share id>/ in the private asset bucket, only while the
@@ -54,7 +57,7 @@ interface Size {
 const SIZES: readonly Size[] = [
   {
     name: 'desktop',
-    width: 1440,
+    width: 1600,
     height: 900,
     deviceScaleFactor: 1,
     mobile: false
@@ -62,7 +65,7 @@ const SIZES: readonly Size[] = [
   {
     name: 'phone',
     width: 390,
-    height: 844,
+    height: 664,
     deviceScaleFactor: 2,
     mobile: true,
     userAgent:
@@ -98,6 +101,7 @@ interface CapturedDocument {
   bodyStyle: string
   view: { offset: [number, number]; scale: number }
   viewport: [number, number]
+  background: string
   shots: Shot[]
 }
 
@@ -359,6 +363,10 @@ function captureDocument(): CapturedDocument {
       image.style.objectPosition = `${left - rect.left}px ${top - rect.top}px`
     }
     image.setAttribute('data-share-snapshot-shot', String(shots.length))
+    element.setAttribute(
+      'data-share-snapshot-shot-source',
+      String(shots.length)
+    )
     shots.push({
       clip: {
         x: left + window.scrollX,
@@ -428,8 +436,10 @@ function captureDocument(): CapturedDocument {
     )
     .forEach((element) => element.remove())
 
-  const ds = window.app?.canvas.ds
-  if (!ds) throw new Error('The graph canvas is not ready')
+  const canvas = window.app?.canvas
+  if (!canvas) throw new Error('The graph canvas is not ready')
+  const ds = canvas.ds
+  const canvasBackground = canvas.clear_background_color
   return {
     html: clone.innerHTML,
     css: css.join('\n'),
@@ -440,6 +450,10 @@ function captureDocument(): CapturedDocument {
     bodyStyle: document.body.getAttribute('style') ?? '',
     view: { offset: [ds.offset[0], ds.offset[1]], scale: ds.scale },
     viewport: [window.innerWidth, window.innerHeight],
+    background:
+      canvasBackground && canvasBackground !== 'transparent'
+        ? canvasBackground
+        : getComputedStyle(document.body).backgroundColor,
     shots
   }
 }
@@ -469,6 +483,50 @@ export function shadowCss(css: string): string {
   )
 }
 
+const VIEWPORT_LENGTH =
+  /url\([^)]*\)|(?<=[\s:(,])(-?\d*\.?\d+)[dsl]?(vw|vh|vmin|vmax)(?![\w\\-])/g
+
+export function pinViewportUnits(
+  css: string,
+  [width, height]: [number, number]
+): string {
+  const sizes: Record<string, number> = {
+    vw: width,
+    vh: height,
+    vmin: Math.min(width, height),
+    vmax: Math.max(width, height)
+  }
+  return css.replace(
+    VIEWPORT_LENGTH,
+    (whole, amount: string | undefined, unit: string | undefined) =>
+      amount === undefined || unit === undefined
+        ? whole
+        : `${+((Number(amount) * sizes[unit]) / 100).toFixed(3)}px`
+  )
+}
+
+function pinInlineViewportUnits(
+  html: string,
+  viewport: [number, number]
+): string {
+  return html.replace(
+    / style="([^"]*)"/g,
+    (_whole, style: string) => ` style="${pinViewportUnits(style, viewport)}"`
+  )
+}
+
+export const SHOT_STYLE =
+  '[data-share-snapshot-overlay]{visibility:hidden!important}'
+
+export function markOverlays(root: ParentNode = document): void {
+  for (const element of Array.from(root.querySelectorAll('*'))) {
+    const { position } = getComputedStyle(element)
+    if (position !== 'fixed' && position !== 'sticky') continue
+    if (element.querySelector('[data-share-snapshot-shot-source]')) continue
+    element.setAttribute('data-share-snapshot-overlay', '')
+  }
+}
+
 export function stripActiveContent(root: ParentNode = document): void {
   for (const element of Array.from(root.querySelectorAll('*'))) {
     for (const { name, value } of Array.from(element.attributes)) {
@@ -483,16 +541,21 @@ export function stripActiveContent(root: ParentNode = document): void {
 
 export function buildSnapshotHtml(captured: CapturedDocument): string {
   const meta = escapeAttribute(
-    JSON.stringify({ view: captured.view, viewport: captured.viewport })
+    JSON.stringify({
+      view: captured.view,
+      viewport: captured.viewport,
+      background: captured.background
+    })
   )
+  const pin = (css: string) => pinViewportUnits(css, captured.viewport)
   const base =
     '.snap-body{position:absolute;inset:0;display:grid;overflow:hidden;margin:0;background-color:var(--bg-color,#171718)}'
   return [
     `<style data-share-snapshot-document>${inStyleTag(captured.documentCss)}</style>`,
-    `<style>${inStyleTag(shadowCss(captured.css))}\n${base}</style>`,
-    `<div class="snap-html ${escapeAttribute(captured.htmlClass)}" style="${escapeAttribute(captured.htmlStyle)}" data-share-snapshot="${meta}">`,
-    `<div class="snap-body ${escapeAttribute(captured.bodyClass)}" style="${escapeAttribute(captured.bodyStyle)}">`,
-    captured.html,
+    `<style>${inStyleTag(pin(shadowCss(captured.css)))}\n${base}</style>`,
+    `<div class="snap-html ${escapeAttribute(captured.htmlClass)}" style="${escapeAttribute(pin(captured.htmlStyle))}" data-share-snapshot="${meta}">`,
+    `<div class="snap-body ${escapeAttribute(captured.bodyClass)}" style="${escapeAttribute(pin(captured.bodyStyle))}">`,
+    pinInlineViewportUnits(captured.html, captured.viewport),
     '</div></div>'
   ].join('')
 }
@@ -650,6 +713,7 @@ async function withShots(
     const shot = await page.screenshot({
       clip,
       scale,
+      style: SHOT_STYLE,
       type: 'jpeg',
       quality: 85
     })
@@ -690,11 +754,10 @@ async function captureSize(
         `${size.name}: pictures or videos were still loading after ${SETTLE_TIMEOUT_MS / 1000} s, so nothing was saved`
       )
     await page.evaluate('globalThis.__name ??= (target) => target')
-    await page.evaluate(
-      stripActiveContent,
-      await page.evaluateHandle(() => document)
-    )
+    const documentHandle = await page.evaluateHandle(() => document)
+    await page.evaluate(stripActiveContent, documentHandle)
     const captured = await page.evaluate(captureDocument)
+    await page.evaluate(markOverlays, documentHandle)
     return buildSnapshotHtml(await withShots(page, captured))
   } finally {
     await done()

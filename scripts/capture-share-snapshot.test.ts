@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   buildSnapshotHtml,
   captureOptions,
   isSharedGraph,
+  markOverlays,
+  pinViewportUnits,
   removalCommand,
   removeSnapshots,
   shadowCss,
+  SHOT_STYLE,
   stripActiveContent,
   uploadSnapshots
 } from './capture-share-snapshot'
@@ -25,7 +28,8 @@ function captured(overrides: Partial<CapturedDocument> = {}): CapturedDocument {
     bodyClass: 'antialiased',
     bodyStyle: '',
     view: { offset: [10, 20], scale: 0.55 },
-    viewport: [1440, 900],
+    viewport: [1600, 900],
+    background: '#222',
     shots: [],
     ...overrides
   }
@@ -48,11 +52,11 @@ describe('shadowCss', () => {
 })
 
 describe('buildSnapshotHtml', () => {
-  it('records the view and window size the page loader reads', () => {
+  it('records the view, window size and canvas color the page loader reads', () => {
     const html = buildSnapshotHtml(captured())
 
     expect(html).toContain(
-      'data-share-snapshot="{&quot;view&quot;:{&quot;offset&quot;:[10,20],&quot;scale&quot;:0.55},&quot;viewport&quot;:[1440,900]}"'
+      'data-share-snapshot="{&quot;view&quot;:{&quot;offset&quot;:[10,20],&quot;scale&quot;:0.55},&quot;viewport&quot;:[1600,900],&quot;background&quot;:&quot;#222&quot;}"'
     )
     expect(html).toContain('<div class="snap-html dark-theme"')
     expect(html).toContain(
@@ -72,6 +76,83 @@ describe('buildSnapshotHtml', () => {
     expect(html.match(/<\/style>/g)).toHaveLength(2)
     expect(html).toContain('<\\/style><script>')
     expect(html).toContain('style="font-family:&quot;Inter&quot;"')
+  })
+
+  it('sizes the copy for the window it was saved in, wherever it is shown', () => {
+    const html = buildSnapshotHtml(
+      captured({
+        css: '.h-screen{height:100vh}',
+        bodyStyle: 'min-height:100dvh',
+        html: '<div style="width: 95vw">dialog</div>'
+      })
+    )
+
+    expect(html).toContain('.h-screen{height:900px}')
+    expect(html).toContain('style="min-height:900px"')
+    expect(html).toContain('<div style="width: 1520px">dialog</div>')
+  })
+})
+
+describe('pinViewportUnits', () => {
+  it.for([
+    { css: 'height:100vh', want: 'height:844px' },
+    { css: 'width: 95vw', want: 'width: 370.5px' },
+    {
+      css: 'max-height:calc(100dvh - 3rem)',
+      want: 'max-height:calc(844px - 3rem)'
+    },
+    { css: 'top:-50svh', want: 'top:-422px' },
+    { css: 'width:min(30vw,10vmax)', want: 'width:min(117px,84.4px)' },
+    { css: 'font-size:2vmin', want: 'font-size:7.8px' },
+    {
+      css: '.max-h-\\[60vh\\]{color:red}',
+      want: '.max-h-\\[60vh\\]{color:red}'
+    },
+    {
+      css: '.h-\\[calc\\(100dvh\\)\\]{color:red}',
+      want: '.h-\\[calc\\(100dvh\\)\\]{color:red}'
+    },
+    {
+      css: 'background:url(data:image/png;base64,AA,7vh)',
+      want: 'background:url(data:image/png;base64,AA,7vh)'
+    },
+    { css: 'width:100px', want: 'width:100px' }
+  ])('pins $css to the saved window', ({ css, want }) => {
+    expect(pinViewportUnits(css, [390, 844])).toBe(want)
+  })
+})
+
+describe('markOverlays', () => {
+  it('hides what is fixed over the page from the pictures taken of it', () => {
+    document.body.innerHTML = [
+      '<div id="node"><video id="video" data-share-snapshot-shot-source="0"></video></div>',
+      '<div id="banner" style="position:fixed;bottom:96px">',
+      '<button>Sign in to run</button></div>',
+      '<div id="header" style="position:sticky;top:0">Run</div>',
+      '<div id="dialog" style="position:fixed;inset:0">',
+      '<img id="dialog-picture" data-share-snapshot-shot-source="1"></div>'
+    ].join('')
+    const style = document.createElement('style')
+    style.textContent = SHOT_STYLE
+    document.head.append(style)
+    onTestFinished(() => {
+      style.remove()
+      document.body.innerHTML = ''
+    })
+
+    markOverlays(document)
+
+    const visibility = (id: string) => {
+      const element = document.getElementById(id)
+      if (!element) throw new Error(`no #${id}`)
+      return getComputedStyle(element).visibility
+    }
+    expect(visibility('banner')).toBe('hidden')
+    expect(visibility('header')).toBe('hidden')
+    expect(visibility('video')).not.toBe('hidden')
+    expect(visibility('node')).not.toBe('hidden')
+    expect(visibility('dialog')).not.toBe('hidden')
+    expect(visibility('dialog-picture')).not.toBe('hidden')
   })
 })
 
