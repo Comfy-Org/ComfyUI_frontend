@@ -75,29 +75,20 @@ export class CommandHelper {
     )
   }
 
-  async registerKeybinding(keyCombo: KeyCombo): Promise<string> {
-    return await this.page.evaluate((keyCombo) => {
-      const app = window.app!
-      const randomSuffix = Math.random().toString(36).substring(2, 8)
-      const extensionName = `TestExtension_${randomSuffix}`
-      const commandId = `TestCommand_${randomSuffix}`
-
-      app.registerExtension({
-        name: extensionName,
-        keybindings: [
-          {
-            combo: keyCombo,
-            commandId: commandId
-          }
-        ],
-        commands: [
-          {
-            id: commandId,
-            function: () => {}
-          }
-        ]
-      })
-      return commandId
-    }, keyCombo)
+  async registerKeybinding(
+    combo: KeyCombo,
+    commandId = `TestCommand_${Math.random().toString(36).substring(2, 8)}`
+  ): Promise<string> {
+    return await this.page.evaluate(
+      ({ combo, commandId }) => {
+        window.app!.registerExtension({
+          name: `TestExtension_${commandId}`,
+          keybindings: [{ combo, commandId }],
+          commands: [{ id: commandId, function: () => {} }]
+        })
+        return commandId
+      },
+      { combo, commandId }
+    )
   }
 }
