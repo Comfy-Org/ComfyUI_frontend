@@ -1,4 +1,4 @@
-import { nodesMap } from '@comfyorg/comfy-multi-player'
+import { hasAppliedOp, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
@@ -84,11 +84,20 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
     const sent = byDoc.get(doc)
     const add = sent?.get('add_node', route.interiorNodeId)
     if (!sent || add?.hostId !== route.hostId) return false
+    if (hasAppliedOp(doc, add.opId)) {
+      sent.forget('add_node', route.interiorNodeId)
+      return false
+    }
     const present = docHoldsInteriorNode(
       doc,
       route.definitionId,
       route.interiorNodeId
     )
+    if (
+      add.followsDeleteOpId !== undefined &&
+      hasAppliedOp(doc, add.followsDeleteOpId)
+    )
+      add.followsDeleteOpId = undefined
     if (add.followsDeleteOpId !== undefined) {
       if (!present) add.followsDeleteOpId = undefined
     } else if (present) {
@@ -137,11 +146,10 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
     },
     readds(doc, route) {
       const sent = byDoc.get(doc)
+      const deletion = sent?.get('delete_node', route.interiorNodeId)
+      if (!sent || deletion?.hostId !== route.hostId) return false
       if (
-        sent?.get('delete_node', route.interiorNodeId)?.hostId !== route.hostId
-      )
-        return false
-      if (
+        hasAppliedOp(doc, deletion.opId) ||
         !docHoldsInteriorNode(doc, route.definitionId, route.interiorNodeId)
       ) {
         sent.forget('delete_node', route.interiorNodeId)

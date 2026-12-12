@@ -82,6 +82,29 @@ describe('createUnechoedInteriorAdds', () => {
     expect(adds.holds(doc, route)).toBe(false)
   })
 
+  it('retires an echoed add once a later delete removes its node', () => {
+    const { doc, route } = seedDoc()
+    const adds = createUnechoedInteriorAdds()
+    const remoteDelete: Op = {
+      op: 'delete_node',
+      path: ['10'],
+      node_id: 7,
+      removed_links: [],
+      op_id: 'f'.repeat(32),
+      actor: 'human:peer:tab',
+      base_version: 2,
+      stamp: [2, 'human:peer:tab']
+    }
+
+    adds.noteSent(doc, [SENT])
+    applyOps(doc, [SENT], CATALOG)
+    expect(
+      applyOps(doc, [remoteDelete], CATALOG).outcomes.map((o) => o.outcome)
+    ).toEqual(['applied'])
+
+    expect(adds.holds(doc, route)).toBe(false)
+  })
+
   it('retires an add the host refused', () => {
     const { doc, route } = seedDoc()
     const adds = createUnechoedInteriorAdds()
@@ -216,6 +239,27 @@ describe('createUnechoedInteriorAdds', () => {
       adds.noteSent(echoed.doc, [SENT_DELETE])
       applyOps(echoed.doc, [SENT_DELETE], CATALOG)
       expect(adds.readds(echoed.doc, node)).toBe(false)
+    })
+
+    it('forgets a delete the document applied, even after a peer re-adds the node', () => {
+      const { doc, route } = seedDoc()
+      const node = { ...route, interiorNodeId: '1' }
+      const adds = createUnechoedInteriorAdds()
+      const peerReadd: Op = {
+        ...READD,
+        op_id: 'f'.repeat(32),
+        actor: 'human:peer:tab',
+        stamp: [3, 'human:peer:tab']
+      }
+
+      adds.noteSent(doc, [SENT_DELETE])
+      expect(
+        applyOps(doc, [SENT_DELETE, peerReadd], CATALOG).outcomes.map(
+          (o) => o.outcome
+        )
+      ).toEqual(['applied', 'applied'])
+
+      expect(adds.readds(doc, node)).toBe(false)
     })
 
     it('retires a delete the host refused', () => {

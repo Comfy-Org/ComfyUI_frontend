@@ -430,7 +430,6 @@ export function docAdmitsInteriorHost(
   )
 }
 
-/** Whether the document's `definitionId` holds `interiorNodeId`. */
 export function docHoldsInteriorNode(
   doc: Y.Doc,
   definitionId: string,
