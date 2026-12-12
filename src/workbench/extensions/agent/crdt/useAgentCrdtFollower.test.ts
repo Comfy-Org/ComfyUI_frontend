@@ -4000,11 +4000,11 @@ describe('useAgentCrdtFollower', () => {
       await Promise.resolve()
       ackSent(0)
 
-      expect(projectionState.settleLocalWrites).toHaveBeenCalledWith(
-        [expect.objectContaining(setWidget)],
-        'wf-1',
-        { readBack: true }
-      )
+      expect(projectionState.settleLocalWrites).toHaveBeenCalledWith({
+        operations: [expect.objectContaining(setWidget)],
+        workflowId: 'wf-1',
+        readBack: true
+      })
       unmount()
     })
 

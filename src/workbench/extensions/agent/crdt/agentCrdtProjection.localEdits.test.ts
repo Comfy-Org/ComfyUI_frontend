@@ -522,7 +522,9 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
     expect(steps.value).toBe(25)
 
-    projection.settleLocalWrites([localWrite], WORKFLOW_ID, {
+    projection.settleLocalWrites({
+      operations: [localWrite],
+      workflowId: WORKFLOW_ID,
       readBack: true
     })
     expect({
@@ -550,7 +552,9 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     hostApplies([remoteWrite])
     expect(steps.value).toBe(25)
 
-    projection.settleLocalWrites([localWrite], WORKFLOW_ID, {
+    projection.settleLocalWrites({
+      operations: [localWrite],
+      workflowId: WORKFLOW_ID,
       readBack: true
     })
     hostEchoes([localWrite])
@@ -572,8 +576,16 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     steps.value = 25
     projection.noteLocalWrites([localWrite], WORKFLOW_ID)
     hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
-    expect(projection.settleLocalWrites([localWrite], WORKFLOW_ID)).toBeNull()
+    expect(
+      projection.settleLocalWrites({
+        operations: [localWrite],
+        workflowId: WORKFLOW_ID
+      })
+    ).toBeNull()
     expect(steps.value).toBe(25)
+
+    hostApplies([setStepsOp(source, 45, AGENT_ACTOR)])
+    expect(steps.value).toBe(45)
     destroy()
   })
 })
