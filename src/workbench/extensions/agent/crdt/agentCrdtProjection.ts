@@ -201,7 +201,8 @@ export class AgentCrdtProjection {
       {
         actor: update.actor ?? 'agent-remote',
         opIds: update.opIds?.filter((id) => id.length > 0) ?? [],
-        liveAgentTurn: isLiveAgentUpdate(update)
+        liveAgentTurn: isLiveAgentUpdate(update),
+        catchUp: update.catchUp === true
       },
       this.takeApplyMode(update.workflowId)
     )

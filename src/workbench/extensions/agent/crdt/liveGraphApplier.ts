@@ -124,6 +124,8 @@ export interface RemoteApplyContext {
   actor: string
   opIds: readonly string[]
   liveAgentTurn?: boolean
+  /** The subscribe's one-time catch-up frame: the document as stored. */
+  catchUp?: boolean
 }
 
 export interface LiveGraphApplierDeps {
@@ -1601,7 +1603,12 @@ export class LiveGraphApplier {
     mode: ApplyMode,
     context: RemoteApplyContext
   ): 'created' | 'skipped' {
-    if (this.isHeldBySubgraphInterior(graph, docNode, context)) return 'skipped'
+    if (
+      mode === 'merge' &&
+      this.isHeldBySubgraphInterior(graph, docNode, context)
+    )
+      return 'skipped'
+    this.reported.delete(`held-by-subgraph:${docNode.id}`)
     this.createNode(graph, docNode, mode, context)
     return 'created'
   }
@@ -1611,7 +1618,7 @@ export class LiveGraphApplier {
     docNode: DocNode,
     context: RemoteApplyContext
   ): boolean {
-    if (context.liveAgentTurn === true) return false
+    if (context.catchUp !== true) return false
     const nodeId = toNodeId(docNode.id)
     const holder = [...graph.rootGraph.subgraphs.values()].find(
       (subgraph) => subgraph.getNodeById(nodeId)?.type === docNode.type
@@ -1636,7 +1643,7 @@ export class LiveGraphApplier {
             existingOwnerKind: 'subgraph',
             existingOwnerGraphId: holder.id,
             ...diagnosticApplyContext(context),
-            liveAgentTurn: false
+            catchUp: true
           })
         }
       )

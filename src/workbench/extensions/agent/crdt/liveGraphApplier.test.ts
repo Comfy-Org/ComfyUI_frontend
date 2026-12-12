@@ -3573,7 +3573,8 @@ describe('LiveGraphApplier', () => {
       }).applyChanges(doc, collector.take(), {
         actor: 'agent-remote',
         opIds: [],
-        liveAgentTurn: false
+        liveAgentTurn: false,
+        catchUp: true
       })
 
       expect(graph._nodes.map((node) => node.type)).not.toContain('TestSource')
@@ -3599,25 +3600,49 @@ describe('LiveGraphApplier', () => {
             nodeType: 'TestSource',
             existingOwnerKind: 'subgraph',
             existingOwnerGraphId: subgraph.id,
-            liveAgentTurn: false
+            catchUp: true
           })
         })
       )
     })
 
-    it('still remints a root node the agent creates during a live turn', () => {
+    it.for([
+      {
+        name: 'a live agent turn',
+        context: { actor: 'agent-remote', opIds: [], liveAgentTurn: true },
+        mode: 'merge'
+      },
+      {
+        name: 'a revert of rejected ops',
+        context: { actor: 'agent:revert', opIds: [] },
+        mode: 'merge'
+      },
+      {
+        name: 'frames collected while no graph could take them',
+        context: { actor: 'agent-collected', opIds: [] },
+        mode: 'merge'
+      },
+      {
+        name: 'a lineage replacement',
+        context: { actor: 'agent-remote', opIds: [], catchUp: true },
+        mode: 'replace'
+      }
+    ] as const)('still adds the root node for $name', ({ context, mode }) => {
       const { graph, doc, collector } = convertedGraph()
 
       new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
         doc,
         collector.take(),
-        { actor: 'agent-remote', opIds: [], liveAgentTurn: true }
+        context,
+        mode
       )
 
       expect(graph._nodes.map((node) => node.type)).toContain('TestSource')
-      expect(reportError).toHaveBeenCalledWith(
+      expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' })
+        expect.objectContaining({
+          errorType: 'agent_graph_node_held_by_subgraph'
+        })
       )
     })
   })
