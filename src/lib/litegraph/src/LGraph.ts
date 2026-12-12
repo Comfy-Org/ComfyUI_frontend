@@ -461,15 +461,14 @@ function walkSegment(
 
 /**
  * `idAllocation.ts` stays pure and context-free, so the mode is decided here:
- * `'crdt-disjoint'` only for a mint landing directly on a root graph that
- * shares its id space with the agent's collaborative doc — subgraph-owned
- * nodes are outside the doc's scope and keep plain sequential ids.
+ * `'crdt-disjoint'` for any mint under a root graph that shares its id space
+ * with the agent's collaborative doc, interiors included, since subgraph
+ * interiors reach that doc too.
  */
 function nodeIdMintModeFor(graph: {
-  isRootGraph: boolean
-  id: string
+  rootGraph: { id: string }
 }): NodeIdMintMode {
-  return graph.isRootGraph && isRootGraphDocBound(graph.id)
+  return isRootGraphDocBound(graph.rootGraph.id)
     ? 'crdt-disjoint'
     : 'sequential'
 }
