@@ -597,6 +597,32 @@ describe('LGraphNode', () => {
     )
   })
 
+  it('previews images from a node that declares an unconnected VIDEO input', () => {
+    seedNodeOutputs([{ filename: 'slate.png', type: 'output' }])
+
+    renderLGraphNode({
+      nodeData: {
+        ...mockNodeData,
+        inputs: [fromPartial({ name: 'video', type: 'VIDEO' })]
+      }
+    })
+
+    expect(screen.getByTestId('node-content')).toHaveTextContent(/^slate\.png$/)
+  })
+
+  it('previews video files from a node with a VIDEO input', () => {
+    seedNodeOutputs([{ filename: 'saved.mp4', type: 'output' }])
+
+    renderLGraphNode({
+      nodeData: {
+        ...mockNodeData,
+        inputs: [fromPartial({ name: 'video', type: 'VIDEO' })]
+      }
+    })
+
+    expect(screen.getByTestId('node-content')).toHaveTextContent(/^saved\.mp4$/)
+  })
+
   it('keeps an executed output preview when the LoadImage selector is linked', () => {
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,
