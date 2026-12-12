@@ -39,6 +39,7 @@
   },
   "g": {
     "shortcutSuffix": " ({shortcut})",
+    "home": "Home",
     "megapixelsValue": "{count} MP",
     "user": "User",
     "you": "You",

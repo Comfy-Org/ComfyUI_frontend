@@ -71,6 +71,7 @@
         "
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
+        <TopbarHomeButton v-if="projectsShown" />
         <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
         <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
       </div>
@@ -180,6 +181,7 @@ import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPane
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
+import TopbarHomeButton from '@/components/topbar/TopbarHomeButton.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
@@ -365,10 +367,11 @@ const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
   settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
 )
+const projectsShown = computed(
+  () => projectsStore.available && Boolean(projectsStore.selectedProject)
+)
 const showTopbarRow = computed(
-  () =>
-    workflowTabsPosition.value === 'Topbar' ||
-    (projectsStore.available && Boolean(projectsStore.selectedProject))
+  () => workflowTabsPosition.value === 'Topbar' || projectsShown.value
 )
 const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')
