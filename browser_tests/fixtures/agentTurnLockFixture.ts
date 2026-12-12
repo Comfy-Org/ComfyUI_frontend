@@ -828,7 +828,10 @@ export class AgentTurnLockHarness {
     await this.panel
       .getByRole('button', { name: enMessages.agent.showChatHistory })
       .click()
-    await this.panel.getByRole('button', { name: title, exact: true }).click()
+    await this.panel
+      .getByRole('region', { name: enMessages.agent.historyRecent })
+      .getByRole('button', { name: title, exact: true })
+      .click()
     await expect(this.panel.getByTestId('user-message-bubble')).toBeVisible()
   }
 

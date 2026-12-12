@@ -219,11 +219,14 @@ test.describe(
       const historyButton = panel.getByRole('button', {
         name: enMessages.agent.showChatHistory
       })
-      const draftRow = panel.getByRole('button', {
+      const recentHistory = panel.getByRole('region', {
+        name: enMessages.agent.historyRecent
+      })
+      const draftRow = recentHistory.getByRole('button', {
         name: 'Lighting chat',
         exact: true
       })
-      const otherRow = panel.getByRole('button', {
+      const otherRow = recentHistory.getByRole('button', {
         name: 'Portrait chat',
         exact: true
       })

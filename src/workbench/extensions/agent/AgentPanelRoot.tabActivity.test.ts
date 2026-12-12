@@ -6,7 +6,7 @@ import type {
   AgentThreadSummary
 } from '@comfyorg/ingest-types'
 import type { User } from 'firebase/auth'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
@@ -242,7 +242,12 @@ async function openChat(title: string, threadId: string): Promise<void> {
       name: i18n.global.t('agent.showChatHistory')
     })
   )
-  await userEvent.click(await screen.findByRole('button', { name: title }))
+  const recent = await screen.findByRole('region', {
+    name: i18n.global.t('agent.historyRecent')
+  })
+  await userEvent.click(
+    await within(recent).findByRole('button', { name: title })
+  )
   await vi.waitFor(() =>
     expect(useAgentChatHistoryStore().activeId).toBe(threadId)
   )
@@ -1806,5 +1811,419 @@ describe('AgentPanelRoot tab activity across chats', () => {
 
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
     expect([...useWorkflowTabActivityStore().editingPaths]).toEqual([])
+  })
+
+  it('shows tab statuses in Chat history and keeps closed unsaved tabs reachable under their workflow name', async () => {
+    const other = addBoundTab(otherTab, 'wf-other')
+    const unsaved = addTab('workflows/Scratch Draft.json', {
+      isTemporary: true,
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-scratch' })
+    })
+    useAgentWorkflowTabBindingStore().bind('wf-scratch', unsaved.path)
+    respondToFetch(/\/agent\/threads(?:\?|$)/, () =>
+      json(200, {
+        ...threadList,
+        threads: [
+          { ...agentThread('th-1', 'Running chat'), workflow_id: 'wf-42' },
+          { ...agentThread('th-2', 'Other chat'), workflow_id: 'wf-other' },
+          {
+            ...agentThread('th-scratch', 'Scratch chat'),
+            workflow_id: 'wf-scratch'
+          }
+        ],
+        pagination: { has_more: false, limit: 3, offset: 0, total: 3 }
+      })
+    )
+    renderPanel()
+    await nextTick()
+
+    await workflowStore.closeWorkflow(unsaved)
+    useWorkflowTabActivityStore().markModified(other.path)
+    await send('add an upscaler')
+    emitRunApproval()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+
+    const recent = within(
+      await screen.findByRole('region', {
+        name: i18n.global.t('agent.historyRecent')
+      })
+    )
+    const runningRow = await recent.findByRole('button', {
+      name: 'Running chat'
+    })
+    expect(
+      within(runningRow).getByRole('img', {
+        name: i18n.global.t('g.agentNeedsApproval')
+      })
+    ).toBeVisible()
+
+    const otherRow = recent.getByRole('button', { name: 'Other chat' })
+    expect(
+      within(otherRow).getByRole('img', {
+        name: i18n.global.t('g.agentFinishedUnseen')
+      })
+    ).toBeVisible()
+
+    const workflows = within(
+      screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
+    )
+    const scratchHeader = workflows.getByRole('button', {
+      name: 'Scratch Draft'
+    })
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      workflows.getByRole('button', { name: 'Scratch chat' })
+    ).toBeVisible()
+
+    await userEvent.click(scratchHeader)
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+    expect(workflows.queryByRole('button', { name: 'Scratch chat' })).toBeNull()
+
+    await userEvent.click(scratchHeader)
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      workflows.getByRole('button', { name: 'Scratch chat' })
+    ).toBeVisible()
+  })
+
+  it('retains a closed unsaved workflow name in Chat history after closing and reopening the panel', async () => {
+    const unsaved = addTab('workflows/Scratch Draft.json', {
+      isTemporary: true,
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-scratch' })
+    })
+    useAgentWorkflowTabBindingStore().bind('wf-scratch', unsaved.path)
+    respondToFetch(/\/agent\/threads(?:\?|$)/, () =>
+      json(200, {
+        ...threadList,
+        threads: [
+          { ...agentThread('th-1', 'Running chat'), workflow_id: 'wf-42' },
+          {
+            ...agentThread('th-scratch', 'Scratch chat'),
+            workflow_id: 'wf-scratch'
+          }
+        ],
+        pagination: { has_more: false, limit: 2, offset: 0, total: 2 }
+      })
+    )
+    const { unmount } = renderPanel()
+    await nextTick()
+
+    await workflowStore.closeWorkflow(unsaved)
+    await nextTick()
+
+    unmount()
+    renderPanel()
+    await nextTick()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+
+    const recent = within(
+      await screen.findByRole('region', {
+        name: i18n.global.t('agent.historyRecent')
+      })
+    )
+    const scratchRecentRow = await recent.findByRole('button', {
+      name: 'Scratch chat'
+    })
+    expect(scratchRecentRow).toHaveTextContent('Scratch Draft')
+
+    const workflows = within(
+      screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
+    )
+    const scratchHeader = workflows.getByRole('button', {
+      name: 'Scratch Draft'
+    })
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      workflows.queryByRole('button', {
+        name: i18n.global.t('agent.historyUntitledWorkflow')
+      })
+    ).toBeNull()
+    expect(
+      workflows.getByRole('button', { name: 'Scratch chat' })
+    ).toBeVisible()
+
+    await userEvent.click(scratchHeader)
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+    expect(workflows.queryByRole('button', { name: 'Scratch chat' })).toBeNull()
+
+    await userEvent.click(scratchHeader)
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      workflows.getByRole('button', { name: 'Scratch chat' })
+    ).toBeVisible()
+  })
+
+  it('keeps an active Recent rename on the moved workflow row when a delayed open-history refresh adds a newer 6th chat', async () => {
+    const cached = [1, 2, 3, 4, 5].map((index) => {
+      const stamp = new Date(
+        Date.UTC(2026, 9, 15, 10, 5 - index, 0)
+      ).toISOString()
+      return {
+        ...agentThread(`th-${index}`, `Cached chat ${index}`),
+        created_at: stamp,
+        updated_at: stamp,
+        last_message_at: stamp,
+        workflow_id: index === 5 ? 'wf-closed-target' : 'wf-42'
+      }
+    })
+    const newestStamp = new Date(Date.UTC(2026, 9, 15, 10, 10, 0)).toISOString()
+    const refreshed = [
+      {
+        ...agentThread('th-6', 'Newer chat 6'),
+        created_at: newestStamp,
+        updated_at: newestStamp,
+        last_message_at: newestStamp,
+        workflow_id: 'wf-42'
+      },
+      ...cached
+    ]
+
+    let resolveDelayedRefresh!: (response: Response) => void
+    const delayedRefresh = new Promise<Response>((resolve) => {
+      resolveDelayedRefresh = resolve
+    })
+    let listRequests = 0
+    respondToFetch(/\/agent\/threads(?:\?|$)/, () => {
+      listRequests += 1
+      if (listRequests === 1) {
+        return json(200, {
+          threads: cached,
+          pagination: { has_more: false, limit: 5, offset: 0, total: 5 }
+        })
+      }
+      return delayedRefresh
+    })
+
+    renderPanel()
+    await vi.waitFor(() =>
+      expect(useAgentChatHistoryStore().sessions).toHaveLength(5)
+    )
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+
+    const recent = within(
+      await screen.findByRole('region', {
+        name: i18n.global.t('agent.historyRecent')
+      })
+    )
+    await userEvent.click(
+      recent.getAllByRole('button', {
+        name: i18n.global.t('agent.chatOptions')
+      })[4]
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.rename') })
+    )
+    const input = await screen.findByRole<HTMLInputElement>('textbox', {
+      name: i18n.global.t('g.rename')
+    })
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Draft across refresh')
+
+    resolveDelayedRefresh(
+      json(200, {
+        threads: refreshed,
+        pagination: { has_more: false, limit: 6, offset: 0, total: 6 }
+      })
+    )
+
+    const workflows = within(
+      screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
+    )
+    const moved = await workflows.findByRole<HTMLInputElement>('textbox', {
+      name: i18n.global.t('g.rename')
+    })
+    expect(moved).toHaveFocus()
+    expect(moved.value).toBe('Draft across refresh')
+    expect(useAgentChatHistoryStore().titleFor('th-5')).toBeUndefined()
+
+    await userEvent.type(moved, ' committed{Enter}')
+    expect(useAgentChatHistoryStore().titleFor('th-5')).toBe(
+      'Draft across refresh committed'
+    )
+  })
+
+  it('keeps an active Recent rename on the moved workflow row when a failed delete fallback refresh adds a newer 6th chat', async () => {
+    const cached = [1, 2, 3, 4, 5].map((index) => {
+      const stamp = new Date(
+        Date.UTC(2026, 9, 15, 10, 5 - index, 0)
+      ).toISOString()
+      return {
+        ...agentThread(`th-${index}`, `Cached chat ${index}`),
+        created_at: stamp,
+        updated_at: stamp,
+        last_message_at: stamp,
+        workflow_id: index === 5 ? 'wf-closed-target' : 'wf-42'
+      }
+    })
+    const newestStamp = new Date(Date.UTC(2026, 9, 15, 10, 10, 0)).toISOString()
+    const refreshed = [
+      {
+        ...agentThread('th-6', 'Newer chat 6'),
+        created_at: newestStamp,
+        updated_at: newestStamp,
+        last_message_at: newestStamp,
+        workflow_id: 'wf-42'
+      },
+      ...cached
+    ]
+
+    let rejectDelete!: () => void
+    const delayedDelete = new Promise<Response>((resolve) => {
+      rejectDelete = () => resolve(json(500, { detail: 'server error' }))
+    })
+    respondToFetch(
+      { method: 'DELETE', url: /\/agent\/threads\/th-uncached/ },
+      () => delayedDelete,
+      { times: 1 }
+    )
+
+    let listRequests = 0
+    respondToFetch(/\/agent\/threads(?:\?|$)/, () => {
+      listRequests += 1
+      const threads = listRequests <= 2 ? cached : refreshed
+      return json(200, {
+        threads,
+        pagination: {
+          has_more: false,
+          limit: threads.length,
+          offset: 0,
+          total: threads.length
+        }
+      })
+    })
+
+    renderPanel()
+    await vi.waitFor(() =>
+      expect(useAgentChatHistoryStore().sessions).toHaveLength(5)
+    )
+
+    await send('start uncached chat')
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().threadId).toBe('th-1')
+    )
+    useAgentConversationStore().setThreadId('th-uncached')
+    useAgentChatHistoryStore().setActive('th-uncached')
+    await nextTick()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.chatOptions')
+      })
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
+    )
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+    await vi.waitFor(() => expect(listRequests).toBe(2))
+
+    const recent = within(
+      await screen.findByRole('region', {
+        name: i18n.global.t('agent.historyRecent')
+      })
+    )
+    await userEvent.click(
+      recent.getAllByRole('button', {
+        name: i18n.global.t('agent.chatOptions')
+      })[4]
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.rename') })
+    )
+    const input = await screen.findByRole<HTMLInputElement>('textbox', {
+      name: i18n.global.t('g.rename')
+    })
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Draft across delete fallback')
+
+    rejectDelete()
+
+    const workflows = within(
+      screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
+    )
+    const moved = await workflows.findByRole<HTMLInputElement>('textbox', {
+      name: i18n.global.t('g.rename')
+    })
+    expect(moved).toHaveFocus()
+    expect(moved.value).toBe('Draft across delete fallback')
+    expect(useAgentChatHistoryStore().titleFor('th-5')).toBeUndefined()
+
+    await userEvent.type(moved, ' kept{Enter}')
+    expect(useAgentChatHistoryStore().titleFor('th-5')).toBe(
+      'Draft across delete fallback kept'
+    )
+  })
+
+  it('preserves special characters when disambiguating duplicate workflow names in Chat history', async () => {
+    addBoundTab('workflows/first/A & B.json', 'wf-ab-1')
+    addBoundTab('workflows/second/A & B.json', 'wf-ab-2')
+    respondToFetch(/\/agent\/threads(?:\?|$)/, () =>
+      json(200, {
+        ...threadList,
+        threads: [
+          {
+            ...agentThread('th-ab-1', 'First A & B chat'),
+            created_at: '2026-10-15T10:02:00Z',
+            updated_at: '2026-10-15T10:02:00Z',
+            last_message_at: '2026-10-15T10:02:00Z',
+            workflow_id: 'wf-ab-1'
+          },
+          {
+            ...agentThread('th-ab-2', 'Second A & B chat'),
+            created_at: '2026-10-15T10:01:00Z',
+            updated_at: '2026-10-15T10:01:00Z',
+            last_message_at: '2026-10-15T10:01:00Z',
+            workflow_id: 'wf-ab-2'
+          }
+        ],
+        pagination: { has_more: false, limit: 2, offset: 0, total: 2 }
+      })
+    )
+
+    renderPanel()
+    await nextTick()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+
+    const recent = within(
+      await screen.findByRole('region', {
+        name: i18n.global.t('agent.historyRecent')
+      })
+    )
+    const secondRecentRow = await recent.findByRole('button', {
+      name: 'Second A & B chat'
+    })
+    expect(secondRecentRow).toHaveTextContent('A & B (2)')
+    expect(secondRecentRow).not.toHaveTextContent('&amp;')
+
+    const workflows = within(
+      screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
+    )
+    expect(workflows.getByRole('button', { name: 'A & B' })).toBeVisible()
+    expect(workflows.getByRole('button', { name: 'A & B (2)' })).toBeVisible()
+    expect(screen.queryByText(/&amp;/)).toBeNull()
   })
 })

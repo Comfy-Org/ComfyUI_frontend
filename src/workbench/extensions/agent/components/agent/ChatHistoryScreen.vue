@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { useTimestamp } from '@vueuse/core'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
-import Input from '@comfyorg/design-system/input/Input'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 
-import ChatHistorySelectButton from './ChatHistorySelectButton.vue'
-
+import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type {
-  ChatSession,
-  HistoryGroups
-} from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+  HistoryGroups,
+  WorkflowHistoryGroup
+} from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+import { formatCompactRelativeTime } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+
+import ChatHistoryRow from './ChatHistoryRow.vue'
+import ChatHistoryWorkflowGroup from './ChatHistoryWorkflowGroup.vue'
+
+type HistorySection = 'recent' | 'workflows'
 
 const {
   groups,
@@ -24,6 +27,7 @@ const {
   loadingId?: string | null
   failedId?: string | null
 }>()
+
 const emit = defineEmits<{
   back: []
   select: [id: string]
@@ -33,105 +37,128 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const now = useTimestamp({ interval: 60_000 })
+const recentHeadingId = useId()
+const workflowsHeadingId = useId()
+const groupIdPrefix = useId()
 
-const sections = computed(() =>
-  (
-    [
-      ['current', t('agent.historyCurrent'), groups.current],
-      ['today', t('agent.historyToday'), groups.today],
-      ['yesterday', t('agent.historyYesterday'), groups.yesterday],
-      ['earlier', t('agent.historyEarlier'), groups.earlier]
-    ] as const
-  ).filter(([, , items]) => items.length > 0)
+const isEmpty = computed(
+  () => groups.recent.length === 0 && groups.workflows.length === 0
 )
 
-const isEmpty = computed(() => sections.value.length === 0)
+const expandedOverrides = ref<ReadonlyMap<string, boolean>>(new Map())
 
-function pick(session: ChatSession): void {
-  emit('select', session.id)
+function isGroupExpanded(group: WorkflowHistoryGroup): boolean {
+  return expandedOverrides.value.get(group.key) ?? true
 }
 
-const MAX_TITLE_LENGTH = 200
+function toggleGroup(group: WorkflowHistoryGroup): void {
+  const next = new Map(expandedOverrides.value)
+  next.set(group.key, !isGroupExpanded(group))
+  expandedOverrides.value = next
+}
 
-const renamingId = ref<string | null>(null)
+function groupContentId(key: string): string {
+  return `${groupIdPrefix}-${key}`
+}
+
+function relativeTimeFor(session: ChatSession): string {
+  return formatCompactRelativeTime(session.updatedAt, now.value, t)
+}
+
+const renamingSessionId = ref<string | null>(null)
+const preferredRenameSection = ref<HistorySection>('recent')
 const renameDraft = ref('')
 const selectOnFocus = ref(false)
 
-function startRename(session: ChatSession): void {
-  renamingId.value = session.id
+const renamingInRecent = computed(
+  () =>
+    renamingSessionId.value !== null &&
+    groups.recent.some(({ session }) => session.id === renamingSessionId.value)
+)
+
+const renamingWorkflowGroup = computed(() => {
+  const id = renamingSessionId.value
+  if (id === null) return undefined
+  return groups.workflows.find((group) =>
+    group.items.some(({ session }) => session.id === id)
+  )
+})
+
+const activeRenameSection = computed<HistorySection | null>(() => {
+  if (renamingSessionId.value === null) return null
+  if (preferredRenameSection.value === 'recent') {
+    if (renamingInRecent.value) return 'recent'
+    return renamingWorkflowGroup.value ? 'workflows' : null
+  }
+  if (renamingWorkflowGroup.value) return 'workflows'
+  return renamingInRecent.value ? 'recent' : null
+})
+
+const renamingWorkflowSessionId = computed(() =>
+  activeRenameSection.value === 'workflows' ? renamingSessionId.value : null
+)
+
+function isRenaming(section: HistorySection, sessionId: string): boolean {
+  return (
+    activeRenameSection.value === section &&
+    renamingSessionId.value === sessionId
+  )
+}
+
+watch(
+  [activeRenameSection, () => renamingWorkflowGroup.value?.key ?? null],
+  ([section, groupKey]) => {
+    if (section === null) {
+      if (renamingSessionId.value !== null) renamingSessionId.value = null
+      return
+    }
+    if (section !== 'workflows' || groupKey === null) return
+    preferredRenameSection.value = 'workflows'
+    const group = renamingWorkflowGroup.value
+    if (group && !isGroupExpanded(group)) {
+      const next = new Map(expandedOverrides.value)
+      next.set(groupKey, true)
+      expandedOverrides.value = next
+    }
+  }
+)
+
+function startRename(section: HistorySection, session: ChatSession): void {
+  preferredRenameSection.value = section
+  renamingSessionId.value = session.id
   renameDraft.value = session.title
   selectOnFocus.value = true
 }
 
-// Runs on every mount of the editor, so a row that regroups mid-rename gets
-// focus back; selecting is confined to the fresh open so a remount cannot
-// wipe what the user has already typed.
 function focusInput(el: Element | ComponentPublicInstance | null): void {
   const input: unknown = el instanceof Element ? el : el?.$el
   if (!(input instanceof HTMLInputElement)) return
   const shouldSelect = selectOnFocus.value
   selectOnFocus.value = false
-  // Deferred because the ref fires before the element is in the document and
-  // before v-model has written the draft, so focusing here directly would
-  // leave the caret at the end instead of selecting the existing title.
   void nextTick(() => {
-    // The row can unmount within the tick (rapid regroup, delete); focusing a
-    // detached element is a silent no-op in browsers, but bail explicitly
-    // instead of relying on that quirk.
     if (!input.isConnected) return
+    if (document.activeElement === input && !shouldSelect) return
     input.focus()
     if (shouldSelect) input.select()
+    else input.setSelectionRange(input.value.length, input.value.length)
   })
 }
 
 function cancelRename(): void {
-  renamingId.value = null
+  renamingSessionId.value = null
 }
 
-function commitRename(session: ChatSession): void {
-  // Idempotence guard: commit is reachable from both Enter and blur, so a
-  // second call for an already-ended rename must not emit a duplicate.
-  if (renamingId.value !== session.id) return
-  renamingId.value = null
+function commitRename(section: HistorySection, session: ChatSession): void {
+  if (!isRenaming(section, session.id)) return
+  renamingSessionId.value = null
   const title = renameDraft.value.trim()
   if (title !== '' && title !== session.title.trim())
     emit('rename', session.id, title)
 }
 
-// Fence reka-ui's close focus-restore only when a rename was just started
-// (@select fires before this event, so renamingId is already set on that
-// path); otherwise let Escape/outside-click return focus to the trigger so
-// keyboard users keep their place.
 function onMenuCloseAutoFocus(event: Event): void {
-  if (renamingId.value !== null) event.preventDefault()
-}
-
-function onRenameKeydown(session: ChatSession, event: KeyboardEvent): void {
-  if (event.isComposing) return
-  if (event.key === 'Enter') {
-    event.preventDefault()
-    commitRename(session)
-  } else if (event.key === 'Escape') {
-    event.preventDefault()
-    cancelRename()
-  }
-}
-
-function getSessionMenuItems(session: ChatSession): MenuItem[] {
-  return [
-    {
-      label: t('g.rename'),
-      icon: 'icon-[lucide--pencil]',
-      command: () => startRename(session)
-    },
-    { separator: true },
-    {
-      label: t('g.delete'),
-      icon: 'icon-[lucide--trash-2]',
-      variant: 'destructive',
-      command: () => emit('delete', session.id)
-    }
-  ]
+  if (renamingSessionId.value !== null) event.preventDefault()
 }
 </script>
 
@@ -163,79 +190,76 @@ function getSessionMenuItems(session: ChatSession): MenuItem[] {
         {{ t('agent.historyEmpty') }}
       </p>
 
-      <section v-for="[key, label, items] in sections" :key class="mb-3">
-        <p class="my-0 px-2 py-1 text-xs text-muted-foreground">
-          {{ label }}
-        </p>
-        <div
-          v-for="session in items"
-          :key="session.id"
-          class="group flex items-center gap-2 rounded-sm px-2 py-1 hover:bg-accent"
+      <template v-else>
+        <section
+          v-if="groups.recent.length > 0"
+          :aria-labelledby="recentHeadingId"
+          class="mb-4"
         >
-          <div
-            v-if="renamingId === session.id"
-            class="flex min-w-0 flex-1 items-center"
+          <h3
+            :id="recentHeadingId"
+            class="m-0 px-2 py-1 text-xs font-normal text-muted-foreground"
           >
-            <i
-              aria-hidden="true"
-              class="icon-[lucide--circle-check] text-muted-foreground"
-            />
-            <Input
-              :ref="focusInput"
-              v-model="renameDraft"
-              type="text"
-              :aria-label="t('g.rename')"
-              :maxlength="MAX_TITLE_LENGTH"
-              class="h-6 flex-1 px-2 py-1 text-xs"
-              @keydown="onRenameKeydown(session, $event)"
-              @blur="commitRename(session)"
+            {{ t('agent.historyRecent') }}
+          </h3>
+          <div class="flex flex-col gap-0.5">
+            <ChatHistoryRow
+              v-for="item in groups.recent"
+              :key="item.session.id"
+              v-model:rename-draft="renameDraft"
+              :item
+              show-workflow-name
+              :loading="loadingId === item.session.id"
+              :failed="failedId === item.session.id"
+              :renaming="isRenaming('recent', item.session.id)"
+              :relative-time="relativeTimeFor(item.session)"
+              :focus-input="focusInput"
+              @select="emit('select', item.session.id)"
+              @delete="emit('delete', item.session.id)"
+              @copy-markdown="emit('copyMarkdown', item.session.id)"
+              @start-rename="startRename('recent', item.session)"
+              @commit-rename="commitRename('recent', item.session)"
+              @cancel-rename="cancelRename"
+              @menu-close-auto-focus="onMenuCloseAutoFocus"
             />
           </div>
-          <template v-else>
-            <ChatHistorySelectButton
-              :title="session.title"
-              :loading="loadingId === session.id"
-              :failed="failedId === session.id"
-              @select="pick(session)"
+        </section>
+
+        <section
+          v-if="groups.workflows.length > 0"
+          :aria-labelledby="workflowsHeadingId"
+        >
+          <h3
+            :id="workflowsHeadingId"
+            class="m-0 px-2 py-1 text-xs font-normal text-muted-foreground"
+          >
+            {{ t('agent.workflows') }}
+          </h3>
+          <div class="space-y-2">
+            <ChatHistoryWorkflowGroup
+              v-for="group in groups.workflows"
+              :key="group.key"
+              v-model:rename-draft="renameDraft"
+              :group
+              :expanded="isGroupExpanded(group)"
+              :content-id="groupContentId(group.key)"
+              :loading-id
+              :failed-id
+              :renaming-session-id="renamingWorkflowSessionId"
+              :relative-time-for="relativeTimeFor"
+              :focus-input="focusInput"
+              @toggle="toggleGroup(group)"
+              @select="emit('select', $event)"
+              @delete="emit('delete', $event)"
+              @copy-markdown="emit('copyMarkdown', $event)"
+              @start-rename="startRename('workflows', $event)"
+              @commit-rename="commitRename('workflows', $event)"
+              @cancel-rename="cancelRename"
+              @menu-close-auto-focus="onMenuCloseAutoFocus"
             />
-            <Button
-              :tooltip="t('agent.copyMarkdown')"
-              type="button"
-              variant="muted-textonly"
-              size="icon-sm"
-              class="shrink-0"
-              :aria-label="t('agent.copyMarkdown')"
-              :disabled="loadingId === session.id"
-              @click="emit('copyMarkdown', session.id)"
-            >
-              <i aria-hidden="true" class="icon-[lucide--copy] size-3.5" />
-            </Button>
-            <Menu
-              :items="getSessionMenuItems(session)"
-              side="bottom"
-              align="end"
-              :side-offset="4"
-              class="agent-scope"
-              @close-auto-focus="onMenuCloseAutoFocus"
-            >
-              <template #trigger>
-                <Button
-                  variant="muted-textonly"
-                  size="icon-sm"
-                  class="size-6 shrink-0"
-                  :aria-label="t('agent.chatOptions')"
-                  :disabled="loadingId === session.id"
-                >
-                  <i
-                    aria-hidden="true"
-                    class="icon-[lucide--chevron-down] size-3"
-                  />
-                </Button>
-              </template>
-            </Menu>
-          </template>
-        </div>
-      </section>
+          </div>
+        </section>
+      </template>
     </div>
   </div>
 </template>

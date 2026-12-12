@@ -33,10 +33,10 @@ import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agent
 import { isOwnLimitWait } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
-import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentPanelView } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import AgentFeedbackCaption from './AgentFeedbackCaption.vue'
 import AgentPanelChatControls from './AgentPanelChatControls.vue'
