@@ -1,7 +1,15 @@
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -10,6 +18,7 @@ import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import type { useNodeImageUpload } from '@/composables/node/useNodeImageUpload'
+import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 
 type CapturedImageUploadOptions = Parameters<typeof useNodeImageUpload>[1]
 
@@ -122,6 +131,54 @@ describe('useImageUploadWidget', () => {
 
     const uploadWidget = node.widgets?.find((w) => w.name === 'upload')
     expect(uploadWidget?.options.socketless).toBe(true)
+  })
+
+  it.for([
+    { target: 'combo', options: { values: [] }, shownOffCanvas: false },
+    { target: 'text', options: {}, shownOffCanvas: true }
+  ] as const)(
+    'with a $target target, shows the upload button off the canvas: $shownOffCanvas',
+    ({ target, options, shownOffCanvas }) => {
+      const node = new LGraphNode('UploadTarget', 'UploadTarget')
+      node.addWidget(target, 'image', '', () => undefined, options)
+
+      construct(node)
+
+      const visibility = node.widgets?.find(
+        (w) => w.name === 'upload'
+      )?.visibility
+      assert(visibility)
+      const view = { showAdvanced: false }
+      expect(isWidgetVisibleOnSurface(visibility, 'vueNode', view)).toBe(
+        shownOffCanvas
+      )
+      expect(isWidgetVisibleOnSurface(visibility, 'panel', view)).toBe(
+        shownOffCanvas
+      )
+      expect(isWidgetVisibleOnSurface(visibility, 'canvas', view)).toBe(true)
+    }
+  )
+
+  it('writes the uploaded file into a text target without listing it', () => {
+    const node = new LGraphNode('UploadTarget', 'UploadTarget')
+    const target = node.addWidget('text', 'image', '', () => undefined, {
+      values: ['suggested.png']
+    })
+
+    construct(node)
+    mocks.capturedUploadOptions?.onUploadComplete(['uploaded.png'])
+
+    expect(target.value).toBe('uploaded.png')
+    expect(target.options.values).toEqual(['suggested.png'])
+  })
+
+  it('lists the uploaded file in a combo target', () => {
+    const { fileComboWidget, node } = createUploadNode()
+
+    construct(node)
+    mocks.capturedUploadOptions?.onUploadComplete(['uploaded.png'])
+
+    expect(fileComboWidget.options.values).toContain('uploaded.png')
   })
 
   it('emits onWidgetChanged after upload changes the combo widget value', () => {
