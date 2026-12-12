@@ -56,6 +56,51 @@ describe('ComfyApi.getGlobalSubgraphs', () => {
     expect(maxInFlight).toBeLessThanOrEqual(6)
   })
 
+  it('gives up on a stalled body so queued blueprints still load', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController()
+      setTimeout(
+        () => controller.abort(new DOMException('timeout', 'TimeoutError')),
+        ms
+      )
+      return controller.signal
+    })
+    try {
+      const api = createApi()
+      vi.spyOn(api, 'fetchApi').mockImplementation(
+        async (route: string, options?: RequestInit) => {
+          if (route === '/global_subgraphs')
+            return Response.json(blueprintIndex())
+          const stalled = Number(route.split('bp-')[1]) < 6
+          if (!stalled) return Response.json({ data: '{}' })
+          const signal = options?.signal
+          return {
+            status: 200,
+            json: () =>
+              new Promise((_, reject) =>
+                signal?.addEventListener('abort', () => reject(signal.reason))
+              )
+          } as Response
+        }
+      )
+
+      const subgraphs = await api.getGlobalSubgraphs()
+      const results = Promise.allSettled(
+        Object.values(subgraphs).map((subgraph) => subgraph.data)
+      )
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      const settled = await results
+      expect(settled.filter((r) => r.status === 'rejected')).toHaveLength(6)
+      expect(settled.filter((r) => r.status === 'fulfilled')).toHaveLength(
+        BLUEPRINT_COUNT - 6
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps loading the remaining blueprints when one fetch fails', async () => {
     const api = createApi()
     vi.spyOn(api, 'fetchApi').mockImplementation(async (route: string) => {
