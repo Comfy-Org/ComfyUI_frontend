@@ -69,6 +69,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
+  declaredInputNames,
   readSubgraphDefinitions,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
@@ -1236,6 +1237,7 @@ export class LiveGraphApplier {
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
   private readonly failureCounts: number[] = []
+  private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
     LGraphNode,
     { array: unknown[] | null; pairedKeys: readonly string[] }
@@ -1259,6 +1261,7 @@ export class LiveGraphApplier {
     const graph = this.deps.getGraph()
     if (!graph) return { createdNodeIds: [], failureCount: 0 }
     this.failureCounts.push(0)
+    this.frameDocs.push(doc)
     try {
       return this.write(graph, context, () => {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
@@ -1314,6 +1317,7 @@ export class LiveGraphApplier {
       })
     } finally {
       this.failureCounts.pop()
+      this.frameDocs.pop()
     }
   }
 
@@ -1504,22 +1508,18 @@ export class LiveGraphApplier {
     if (!live || !definition.nodes) return
     this.recordInteriorMapping(
       definition.id,
-      definition.nodes.map((node) => String(node.id)),
+      definition.nodes.map(toDocInterior),
       live.nodes
     )
   }
 
   private recordInteriorMapping(
     definitionId: string,
-    orderedDocIds: readonly string[],
+    docInteriors: readonly DocInterior[],
     liveNodes: readonly LGraphNode[]
   ): void {
-    if (orderedDocIds.length !== liveNodes.length) return
-    const mapping = new Map<string, NodeId>()
-    for (const [index, docId] of orderedDocIds.entries()) {
-      mapping.set(docId, liveNodes[index].id)
-    }
-    this.interiorIds.set(definitionId, mapping)
+    if (docInteriors.length !== liveNodes.length) return
+    this.interiorIds.set(definitionId, pairInteriors(docInteriors, liveNodes))
   }
 
   private deleteNode(graph: LGraph, id: string): void {
@@ -1977,7 +1977,7 @@ export class LiveGraphApplier {
     if (!this.interiorIds.has(definitionId)) {
       this.recordInteriorMapping(
         definitionId,
-        [...docNodes.keys()],
+        [...docNodes.keys()].map((id) => ({ id, type: docTypes?.get(id) })),
         subgraph.nodes
       )
     }
@@ -2388,6 +2388,7 @@ export class LiveGraphApplier {
     const input = promotedInputs(node).find(
       (candidate) => candidate.name === name
     )
+    if (!input && this.removedFromLiveDefinition(node, name)) return
     const widget = input ? node.getWidgetFromSlot(input) : undefined
     if (!widget) {
       this.reportOnce(
@@ -2410,6 +2411,16 @@ export class LiveGraphApplier {
         context: { nodeId: String(node.id), widget: name }
       })
     }
+  }
+
+  private removedFromLiveDefinition(node: LGraphNode, name: string): boolean {
+    const doc = this.frameDocs.at(-1)
+    return (
+      doc !== undefined &&
+      node.isSubgraphNode() &&
+      !node.subgraph.inputs.some((input) => input.name === name) &&
+      declaredInputNames(doc, node.type).includes(name)
+    )
   }
 
   private holdsLocalWrite(
@@ -2865,6 +2876,38 @@ function changed(
   if (names.has(name)) return true
   const positional = overflowWidget(node, name)
   return positional !== undefined && names.has(positional.name)
+}
+
+interface DocInterior {
+  id: string
+  type: string | undefined
+}
+
+function toDocInterior(node: ISerialisedNode): DocInterior {
+  return { id: String(node.id), type: node.type }
+}
+
+function pairInteriors(
+  docInteriors: readonly DocInterior[],
+  liveNodes: readonly LGraphNode[]
+): Map<string, NodeId> {
+  const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
+  const mapping = new Map<string, NodeId>()
+  const unpaired: string[] = []
+  for (const { id, type } of docInteriors) {
+    const live = liveById.get(id)
+    if (live && (type === undefined || live.type === type)) {
+      mapping.set(id, live.id)
+    } else {
+      unpaired.push(id)
+    }
+  }
+  const claimed = new Set(mapping.values())
+  const remaining = liveNodes.filter((node) => !claimed.has(node.id))
+  for (const [index, id] of unpaired.entries()) {
+    mapping.set(id, remaining[index].id)
+  }
+  return mapping
 }
 
 type InteriorSyncTargets = Map<string, Map<string, ReadonlySet<string> | 'all'>>

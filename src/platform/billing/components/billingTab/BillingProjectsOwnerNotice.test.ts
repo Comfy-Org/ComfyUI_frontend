@@ -93,4 +93,16 @@ describe('BillingProjectsOwnerNotice telemetry', () => {
     ).not.toBeInTheDocument()
     expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
   })
+
+  it('fires projects:owner_notice_viewed at most once per mount when visibility toggles', async () => {
+    const { canView } = mountNotice({ canView: true })
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledTimes(1)
+
+    canView.value = false
+    await nextTick()
+    canView.value = true
+    await nextTick()
+
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledTimes(1)
+  })
 })

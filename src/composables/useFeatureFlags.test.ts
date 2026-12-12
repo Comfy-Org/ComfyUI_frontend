@@ -654,8 +654,8 @@ describe('useFeatureFlags', () => {
       { served: true, enabled: true },
       { served: false, enabled: false }
     ])('reads the Core socket flag $served', ({ served, enabled }) => {
-      vi.mocked(api.getServerFeature).mockImplementation(
-        (path, defaultValue) => (path === 'assets' ? served : defaultValue)
+      vi.mocked(api.getServerFeature).mockImplementation((path, defaultValue) =>
+        path === 'assets' ? served : defaultValue
       )
 
       expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)

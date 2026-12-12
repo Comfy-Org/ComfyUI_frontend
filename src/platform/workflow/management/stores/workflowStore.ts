@@ -80,7 +80,11 @@ import type {
   LoadedComfyWorkflow
 } from './comfyWorkflow'
 import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
-import type { WorkflowRenameResult, WorkflowStore } from './workflowStoreTypes'
+import type {
+  SyncWorkflowsOutcome,
+  WorkflowRenameResult,
+  WorkflowStore
+} from './workflowStoreTypes'
 export { ComfyWorkflow, type LoadedComfyWorkflow }
 
 export const useWorkflowStore = defineStore('workflow', () => {
@@ -1010,28 +1014,31 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const handleSyncWorkflowsError = (
     error: unknown,
     projectsAvailable: boolean
-  ) => {
-    if (error instanceof UnauthorizedError || isAbortError(error)) return
+  ): SyncWorkflowsOutcome => {
+    if (isAbortError(error)) return 'superseded'
+    if (error instanceof UnauthorizedError) return 'reported'
     if (
       projectsAvailable &&
       error instanceof WorkspaceApiError &&
       (error.status === 403 || error.status === 404)
     ) {
       useErrorHandling().toastErrorHandler(formatProjectWorkflowError(error))
-      return
+      return 'reported'
     }
     reportError(error, {
       surface: 'graph',
       errorType: 'error_listing_workflows'
     })
+    return 'failed'
   }
 
   const isSyncReady = ref(false)
   const isSyncLoading = ref(false)
-  const isSyncFailed = ref(false)
   let syncGeneration = 0
 
-  async function syncWorkflows(dir: string = '') {
+  async function syncWorkflowsOutcome(
+    dir: string = ''
+  ): Promise<SyncWorkflowsOutcome> {
     const projectsAvailable = useProjectsStore().available
     const generation = ++syncGeneration
     const projectId = activeProjectId()
@@ -1040,20 +1047,27 @@ export const useWorkflowStore = defineStore('workflow', () => {
       await (projectId !== undefined
         ? syncProjectWorkflows(projectId, generation)
         : syncUserDataWorkflows(dir, generation, projectsAvailable))
-      if (!projectsAvailable || generation === syncGeneration) {
-        isSyncReady.value = true
-        isSyncFailed.value = false
-      }
+      const current = !projectsAvailable || generation === syncGeneration
+      if (current) isSyncReady.value = true
+      return current ? 'synced' : 'superseded'
     } catch (error) {
       if (!projectsAvailable || generation === syncGeneration) {
-        isSyncFailed.value = true
-        handleSyncWorkflowsError(error, projectsAvailable)
+        return handleSyncWorkflowsError(error, projectsAvailable)
       }
+      return 'superseded'
     } finally {
       if (!projectsAvailable || generation === syncGeneration) {
         isSyncLoading.value = false
       }
     }
+  }
+
+  async function syncWorkflowsResult(dir: string = ''): Promise<boolean> {
+    return (await syncWorkflowsOutcome(dir)) === 'synced'
+  }
+
+  async function syncWorkflows(dir: string = ''): Promise<void> {
+    await syncWorkflowsOutcome(dir)
   }
 
   async function loadWorkflows(): Promise<void> {
@@ -1416,8 +1430,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     modifiedWorkflows,
     getWorkflowByPath,
     syncWorkflows,
+    syncWorkflowsResult,
+    syncWorkflowsOutcome,
     isSyncLoading,
-    isSyncFailed,
     loadWorkflows,
 
     tabsRestored: computed(() => tabsRestored.value),

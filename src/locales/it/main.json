@@ -4640,7 +4640,6 @@
       "loginRequired": "Accedi per continuare.",
       "missingRequest": "Questa richiesta di autorizzazione è mancante. Riavvia dall'app client.",
       "noWorkspaces": "Nessun workspace idoneo disponibile per questa richiesta.",
-      "notYou": "Non sei tu?",
       "permissionsHeader": "Permessi",
       "redirectNotice": "Verrai reindirizzato a",
       "resourceFallback": "questa app",
