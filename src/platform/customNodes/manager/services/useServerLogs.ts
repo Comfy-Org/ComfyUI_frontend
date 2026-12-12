@@ -3,6 +3,7 @@ import { onUnmounted, ref } from 'vue'
 
 import type { LogsWsMessage } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
+import { useLogSubscriptionStore } from '@/stores/logSubscriptionStore'
 import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 
 const LOGS_MESSAGE_TYPE = 'logs'
@@ -25,8 +26,10 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
     messageFilter = (msg: string) => Boolean(msg.trim())
   } = options
 
+  const { setSubscribed } = useLogSubscriptionStore()
+  const subscription = Symbol('serverLogs')
   const logs = ref<string[]>([])
-  const isTaskStarted = ref(!ui_id) // If no ui_id, capture all logs immediately
+  const isTaskStarted = ref(!ui_id)
   let stopLogs: ReturnType<typeof useEventListener> | null = null
   let stopTaskDone: ReturnType<typeof useEventListener> | null = null
   let stopTaskStarted: ReturnType<typeof useEventListener> | null = null
@@ -62,7 +65,6 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
   }
 
   const start = async () => {
-    await api.subscribeLogs(true)
     stopLogs = useEventListener(api, LOGS_MESSAGE_TYPE, handleLogMessage)
 
     if (ui_id) {
@@ -77,6 +79,8 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
         handleTaskDone
       )
     }
+
+    await setSubscribed(subscription, true)
   }
 
   const stopListening = async () => {
@@ -86,7 +90,7 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
     stopLogs = null
     stopTaskStarted = null
     stopTaskDone = null
-    await api.subscribeLogs(false)
+    await setSubscribed(subscription, false)
   }
 
   if (immediate) {

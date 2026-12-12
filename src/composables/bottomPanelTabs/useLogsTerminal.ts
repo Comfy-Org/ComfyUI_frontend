@@ -10,6 +10,7 @@ import type {
 } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useLogSubscriptionStore } from '@/stores/logSubscriptionStore'
 
 type TerminalLike = {
   write: (data: string) => void
@@ -31,6 +32,8 @@ export function useLogsTerminal(
   terminal: Readonly<Ref<TerminalLike | undefined>>
 ) {
   const { t } = useI18n()
+  const { setSubscribed } = useLogSubscriptionStore()
+  const subscription = Symbol('logsTerminal')
   const errorMessage = ref('')
   const loading = ref(true)
 
@@ -60,7 +63,7 @@ export function useLogsTerminal(
       terminal.value.scrollToBottom()
       // Backend lost the per-client log subscription across the restart;
       // re-subscribe so new runtime logs stream over the fresh WebSocket.
-      await api.subscribeLogs(true)
+      await setSubscribed(subscription, true)
       if (isAborted()) return
       errorMessage.value = ''
       loading.value = false
@@ -106,7 +109,7 @@ export function useLogsTerminal(
     if (isAborted()) return
 
     try {
-      await api.subscribeLogs(true)
+      await setSubscribed(subscription, true)
     } catch (err) {
       if (isAborted()) return
       console.error('Error subscribing to logs', err)
@@ -119,7 +122,7 @@ export function useLogsTerminal(
     mountController?.abort()
     resyncController?.abort()
     if (!api.clientId) return
-    api.subscribeLogs(false).catch((err) => {
+    setSubscribed(subscription, false).catch((err) => {
       console.error('Error unsubscribing from logs', err)
     })
   })
