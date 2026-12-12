@@ -214,7 +214,7 @@ function renderLGraphNode(props: ComponentProps<typeof LGraphNode>) {
         NodeContent: {
           props: ['media'],
           template:
-            '<div data-testid="node-content">{{ media?.items?.map((item) => item.filename).join(",") }}</div>'
+            '<div data-testid="node-content" :data-media-type="media?.type">{{ media?.items?.map((item) => item.filename).join(",") }}</div>'
         },
         SlotConnectionDot: true
       }
@@ -607,7 +607,9 @@ describe('LGraphNode', () => {
       }
     })
 
-    expect(screen.getByTestId('node-content')).toHaveTextContent(/^slate\.png$/)
+    const preview = screen.getByTestId('node-content')
+    expect(preview).toHaveTextContent(/^slate\.png$/)
+    expect(preview).toHaveAttribute('data-media-type', 'image')
   })
 
   it('previews video files from a node with a VIDEO input', () => {
@@ -620,7 +622,9 @@ describe('LGraphNode', () => {
       }
     })
 
-    expect(screen.getByTestId('node-content')).toHaveTextContent(/^saved\.mp4$/)
+    const preview = screen.getByTestId('node-content')
+    expect(preview).toHaveTextContent(/^saved\.mp4$/)
+    expect(preview).toHaveAttribute('data-media-type', 'video')
   })
 
   it('keeps an executed output preview when the LoadImage selector is linked', () => {
