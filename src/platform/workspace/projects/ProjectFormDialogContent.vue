@@ -135,6 +135,8 @@
 </template>
 
 <script setup lang="ts">
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
 import type {
   Project,
   ProjectCapabilities,
@@ -167,6 +169,7 @@ import { PROJECT_FORM_DIALOG_KEY } from '@/platform/workspace/projects/projectDi
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import type { ProjectOutcome } from '@/platform/workspace/projects/projectsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   trackProjectActionRefused,
   trackProjectCreated
@@ -177,6 +180,7 @@ import {
 } from '@/platform/workspace/projects/untitledProjectName'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 const NAME_MAX_LENGTH = 80
 const DESCRIPTION_MAX_LENGTH = 500
@@ -423,7 +427,30 @@ async function submit() {
   toast.success(
     project ? t('projects.edit.saved') : t('projects.create.created')
   )
-  if (!disposed) close()
+  const abandoned = disposed
+  if (!abandoned) close()
+  if (!project && !abandoned) await switchIntoCreated(outcome.project.id)
+}
+
+async function switchIntoCreated(projectId: string) {
+  const switchStore = useProjectSwitchStore()
+  const reachable =
+    projectsStore.available &&
+    !switchStore.isSwitching &&
+    projectsStore.projects.some(({ id }) => id === projectId)
+  const outcome = reachable
+    ? await switchStore.switchToOutcome(projectId).catch(switchFailure)
+    : 'failed'
+  if (outcome === 'failed') toast.error(t('projects.create.switchFailed'))
+}
+
+function switchFailure(cause: unknown): ProjectSwitchOutcome {
+  if (isAbortError(cause)) return 'stayed'
+  reportError(cause, {
+    errorType: 'failure_switching_to_created_project',
+    surface: 'workspace'
+  })
+  return 'failed'
 }
 
 onBeforeUnmount(() => {
