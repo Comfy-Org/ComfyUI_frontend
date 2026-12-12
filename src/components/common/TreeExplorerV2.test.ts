@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { injectTreeRootContext } from 'reka-ui'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useSubgraphStore } from '@/stores/subgraphStore'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
 
 import TreeExplorerV2 from './TreeExplorerV2.vue'
@@ -200,5 +201,49 @@ describe('TreeExplorerV2 typeahead', () => {
       expect(screen.getByRole('treeitem', { name: /Beta Node/ })).toHaveFocus()
     })
     expect(errors).toEqual([])
+  })
+})
+
+describe('TreeExplorerV2 context menu order', () => {
+  function readMenuEntries(menu: HTMLElement): string[] {
+    const separators = new Set(within(menu).queryAllByRole('separator'))
+    return [...within(menu).queryAllByRole('menuitem'), ...separators]
+      .sort((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+      )
+      .map((el) => (separators.has(el) ? '---' : el.textContent.trim()))
+  }
+
+  async function openContextMenu() {
+    render(TreeExplorerV2, {
+      global: {
+        plugins: [i18n],
+        stubs: { TreeVirtualizer: TreeVirtualizerStub }
+      },
+      props: { root, showContextMenu: true }
+    })
+    await nextTick()
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('treeitem', { name: /Test Node/ })
+    })
+    return screen.findByRole('menu')
+  }
+
+  it('places Delete last after a separator for user blueprints', async () => {
+    vi.spyOn(useSubgraphStore(), 'isUserBlueprint').mockReturnValue(true)
+
+    const menu = await openContextMenu()
+
+    expect(readMenuEntries(menu)).toEqual(['Add to favorites', '---', 'Delete'])
+  })
+
+  it('omits the separator when Delete is hidden', async () => {
+    vi.spyOn(useSubgraphStore(), 'isUserBlueprint').mockReturnValue(false)
+
+    const menu = await openContextMenu()
+
+    expect(readMenuEntries(menu)).toEqual(['Add to favorites'])
   })
 })

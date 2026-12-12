@@ -7,15 +7,15 @@ import type {
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useTelemetry } from '@comfyorg/telemetry'
 import { listSkillPacks } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -46,6 +46,7 @@ import {
   AgentResponseUnreadableError,
   createAgentRestClient
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
+import { rememberAgentRequestFailure } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type {
   AgentRestClient,
   DraftSnapshot,
@@ -8242,13 +8243,62 @@ describe('useAgentSession (v1 composition root)', () => {
           '00000000-0000-0000-0000-000000000001',
           toNodeId('6')
         ),
+        address: '70/6',
         title: 'Decode'
       }
     ]
     session.start()
     await session.sendMessage('explain', undefined, tags)
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
-    expect(body.selection).toEqual({ node_ids: ['5', '6'] })
+    expect(body.selection).toEqual({ node_ids: ['5', '70/6'] })
+  })
+
+  it('(h2b) sends each copy of a repeated subgraph node by its instance address', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const locatorId = createNodeLocatorId(
+      '00000000-0000-0000-0000-000000000002',
+      toNodeId('1')
+    )
+    const tags: SelectedNode[] = [
+      { id: '1', locatorId, address: '70/1', title: 'KSampler' },
+      { id: '1', locatorId, address: '71/1', title: 'KSampler' },
+      { id: '7', address: '10/3/7', title: 'Nested' }
+    ]
+    session.start()
+    await session.sendMessage('explain', undefined, tags)
+    const body = vi.mocked(rest.postMessage).mock.calls[0][1]
+    expect(body.selection).toEqual({ node_ids: ['70/1', '71/1', '10/3/7'] })
+  })
+
+  it('(h2b) sends root nodes by their raw id and omits subgraph nodes without an instance address', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const remappedId = 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
+    const tags: SelectedNode[] = [
+      {
+        id: '3',
+        locatorId: createNodeLocatorId(null, toNodeId('3')),
+        title: 'Root node'
+      },
+      {
+        id: '3',
+        locatorId: createNodeLocatorId(
+          '00000000-0000-0000-0000-000000000002',
+          toNodeId('3')
+        ),
+        title: 'Subgraph node'
+      },
+      {
+        id: remappedId,
+        locatorId: createNodeLocatorId(null, toNodeId(remappedId)),
+        title: 'Inserted node'
+      }
+    ]
+    session.start()
+    await session.sendMessage('explain', undefined, tags)
+    const body = vi.mocked(rest.postMessage).mock.calls[0][1]
+    expect(body.selection).toEqual({ node_ids: ['3', remappedId] })
   })
 
   it('(h2b) identifies the workflow that owns the selected nodes', async () => {
@@ -8330,6 +8380,26 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(body.canvasSelection).toEqual(expected)
     }
   )
+
+  it('excludes only the tagged instance from canvas context', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({
+      rest,
+      events: fakeEvents().source,
+      workflow: {
+        current: () => undefined,
+        adopted: () => {},
+        canvasSelection: () => ['70/1', '71/1']
+      }
+    })
+    session.start()
+    await session.sendMessage('compare', undefined, [
+      { id: '1', address: '70/1', title: 'KSampler' }
+    ])
+
+    const body = vi.mocked(rest.postMessage).mock.calls[0][1]
+    expect(body.canvasSelection).toEqual({ node_ids: ['71/1'] })
+  })
 
   it('caps a large plain canvas selection and reports the total', async () => {
     const rest = fakeRest()
@@ -11474,6 +11544,31 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       turn_accepted: false,
       ui_treatment: 'inline_notice'
     })
+  })
+
+  it('records the route, status and error name of a rejected postMessage', async () => {
+    const rest = fakeRest({
+      postMessage: vi.fn(async () => {
+        throw rememberAgentRequestFailure(
+          new AgentApiError('boom', 502, null),
+          '/agent/threads/th-1/messages'
+        )
+      })
+    })
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    session.start()
+
+    await session.sendMessage('make me a cat')
+
+    expect(telemetry.trackAgentError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error_class: 'request_failed',
+        failure_stage: 'pre_acceptance',
+        request_path: '/agent/threads/{threadId}/messages',
+        request_status: 502,
+        request_error: 'AgentApiError'
+      })
+    )
   })
 
   it('marks a deterministic send rejection unretryable', async () => {
@@ -17263,6 +17358,45 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 })
 
 describe('useAgentSession onTurnDispatched', () => {
+  it('passes the canvas draft carried on the request', async () => {
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () => new Promise<AgentTurnAccepted>(() => {})
+    )
+    const onTurnDispatched = vi.fn()
+    const content = { id: 'wf-42', nodes: [{ id: 1 }, { id: 2 }] }
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
+        adopted: vi.fn(),
+        draft: () => ({ content })
+      }
+    })
+    session.start()
+
+    void session.sendMessage(
+      'Build workflow',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-draft'
+    )
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      draft: { content }
+    })
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-draft',
+      'wf-42',
+      { content }
+    )
+    session.stop()
+  })
+
   it('fires before postMessage settles with the exact workflowId sent on the request', async () => {
     let resolvePost!: (ack: AgentTurnAccepted) => void
     const postMessage = vi.fn<AgentRestClient['postMessage']>(
@@ -17299,7 +17433,8 @@ describe('useAgentSession onTurnDispatched', () => {
     })
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-bound',
-      'wf-42'
+      'wf-42',
+      undefined
     )
 
     resolvePost({
@@ -17386,7 +17521,11 @@ describe('useAgentSession onTurnDispatched', () => {
 
     expect(postMessage.mock.calls[0]?.[1].workflowId).toBeUndefined()
     expect(adopted).toHaveBeenCalledOnce()
-    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-mint', null)
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-mint',
+      null,
+      undefined
+    )
     session.stop()
   })
 
@@ -17428,7 +17567,11 @@ describe('useAgentSession onTurnDispatched', () => {
     ).toBe(false)
 
     expect(disowned).toHaveBeenCalledExactlyOnceWith('wf-42')
-    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-403', 'wf-42')
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-403',
+      'wf-42',
+      undefined
+    )
     session.stop()
   })
 
@@ -17584,7 +17727,8 @@ describe('useAgentSession onTurnDispatched', () => {
     expect(postMessage).toHaveBeenCalledOnce()
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-first',
-      'wf-42'
+      'wf-42',
+      undefined
     )
 
     resolvePost({
@@ -17899,6 +18043,304 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
 
     expect(rest.answerAsk).toHaveBeenCalledOnce()
     expect(rest.postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+})
+
+describe('useAgentSession send across a local agent restart', () => {
+  beforeEach(() => {
+    distribution.isCloud = false
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    distribution.isCloud = true
+  })
+
+  async function sessionInThread(
+    overrides: Partial<AgentRestClient> = {},
+    workspaceId?: () => string
+  ): Promise<{
+    session: ReturnType<typeof useAgentSession>
+    status: (live: boolean) => void
+  }> {
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest(overrides),
+      events: source,
+      workspaceId
+    })
+    session.start()
+    status(true)
+    expect(await session.sendMessage('first')).toBe(true)
+    emit(done('msg-0'))
+    return { session, status }
+  }
+
+  const sendHeld = (session: ReturnType<typeof useAgentSession>) =>
+    session.sendMessage(
+      'install the node',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-restart'
+    )
+
+  it('waits to post until the socket reconnects', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const { session, status } = await sessionInThread({ postMessage })
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(postMessage).toHaveBeenCalledOnce()
+    status(true)
+
+    expect(await sending).toBe(true)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage).toHaveBeenLastCalledWith(
+      'th-1',
+      expect.objectContaining({ clientMessageId: 'cm-restart' })
+    )
+    expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('does not repost a request that failed after dispatch', async () => {
+    let rejectPost!: (error: unknown) => void
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectPost = reject
+          })
+      )
+    const { session, status } = await sessionInThread({ postMessage })
+
+    const sending = sendHeld(session)
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
+    status(false)
+    rejectPost(new TypeError('Failed to fetch'))
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+
+  it('ends the hold immediately when Stop is pressed during the drop', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const { session, status } = await sessionInThread({ postMessage })
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(0)
+    await session.stopTurn()
+
+    expect(await sending).toBe(false)
+    status(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  it('ends the hold when the workspace changes and stays cancelled on return', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const workspace = ref('original')
+    const { session, status } = await sessionInThread(
+      { postMessage },
+      () => workspace.value
+    )
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(0)
+    workspace.value = 'other'
+    workspace.value = 'original'
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-restart')
+    ).toBeUndefined()
+    expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  it('gives up when the agent is not back by the deadline', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const { session, status } = await sessionInThread({ postMessage })
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  async function newChatDuringDrop(
+    postMessage: AgentRestClient['postMessage']
+  ) {
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(true)
+    status(false)
+    return { session, status }
+  }
+
+  it('holds a new-chat send until the socket reconnects', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+    const { session, status } = await newChatDuringDrop(postMessage)
+
+    const sending = session.sendMessage('hello')
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(postMessage).not.toHaveBeenCalled()
+    status(true)
+
+    expect(await sending).toBe(true)
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+      'new',
+      expect.objectContaining({ content: 'hello' })
+    )
+    expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('keeps a held send retryable when the panel closes before reconnect', async () => {
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const { session } = await newChatDuringDrop(postMessage)
+
+    const sending = session.sendMessage(
+      'hello',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-closed'
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    session.stop()
+
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-closed')
+    ).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'network', retryable: true }
+    })
+  })
+
+  it('leaves a retryable failure when a held new-chat send times out', async () => {
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const { session } = await newChatDuringDrop(postMessage)
+
+    const sending = session.sendMessage('hello')
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  it('does not hold a send when the socket was never live', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(false)
+    status(false)
+
+    const sending = session.sendMessage('hello')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(await sending).toBe(true)
+    session.stop()
+  })
+
+  it('still holds an existing-chat send when the socket was never live', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(false)
+    status(false)
+    expect(await session.sendMessage('first')).toBe(true)
+    emit(done('msg-0'))
+
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(
+      useAgentConversationStore().getPendingSend('cm-restart')
+    ).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'network', retryable: true }
+    })
+    session.stop()
+  })
+
+  it('does not hold cloud sends', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    distribution.isCloud = true
+    const { session, status } = await sessionInThread({ postMessage })
+
+    status(false)
+    expect(await sendHeld(session)).toBe(true)
+    expect(postMessage).toHaveBeenCalledTimes(2)
     session.stop()
   })
 })

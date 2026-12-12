@@ -1,30 +1,19 @@
 <template>
   <main class="mx-auto flex min-h-screen max-w-lg flex-col justify-center p-6">
-    <section v-if="challenge" class="flex flex-col gap-8">
+    <OAuthConsentAccountSignIn
+      v-if="challenge?.account_sign_in"
+      :client-name="challenge.client_display_name"
+      :account="signedInAccount"
+      :can-switch="canSwitchAccount"
+      :submitting="submitting === 'allow'"
+      :switching="switchingAccount"
+      :error-message="errorMessage"
+      @continue="submit('allow')"
+      @switch="switchAccount"
+    />
+    <section v-else-if="challenge" class="flex flex-col gap-8">
       <header class="flex flex-col items-center gap-4 text-center">
-        <div class="flex items-center gap-4">
-          <div
-            class="flex size-14 items-center justify-center rounded-2xl bg-white"
-          >
-            <i
-              class="icon-[lucide--app-window] size-8 text-black"
-              aria-hidden="true"
-              data-testid="client-icon"
-            />
-          </div>
-          <i
-            class="icon-[lucide--arrow-left-right] size-6 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <div
-            class="flex size-14 items-center justify-center rounded-2xl bg-plum-600"
-          >
-            <i
-              class="icon-[comfy--comfy-c] size-8 text-white"
-              aria-hidden="true"
-            />
-          </div>
-        </div>
+        <OAuthConsentAppIcons />
         <div class="flex flex-col items-center gap-2">
           <h1 class="m-0 text-2xl/tight font-semibold text-foreground">
             {{
@@ -77,42 +66,13 @@
         </div>
       </header>
 
-      <section
-        v-if="signedInAccount"
-        class="flex items-center gap-3 rounded-lg bg-ink-400 p-3"
-        :aria-label="t('oauth.consent.signedInAs')"
-      >
-        <UserAvatar
-          :label="t('auth.login.userAvatar')"
-          :photo-url="signedInAccount.photoUrl"
-          class="shrink-0"
-        />
-        <div class="flex min-w-0 flex-1 flex-col">
-          <span
-            v-if="signedInAccount.displayName"
-            class="truncate text-sm text-foreground"
-          >
-            {{ signedInAccount.displayName }}
-          </span>
-          <span class="truncate text-xs text-muted-foreground">
-            {{ signedInAccount.email }}
-          </span>
-        </div>
-        <div class="flex shrink-0 flex-col items-end">
-          <span class="text-xs text-muted-foreground">
-            {{ t('oauth.consent.notYou') }}
-          </span>
-          <Button
-            variant="textonly"
-            size="sm"
-            :loading="switchingAccount"
-            :disabled="isSubmitting || switchingAccount"
-            @click="switchAccount"
-          >
-            {{ t('oauth.consent.switchAccount') }}
-          </Button>
-        </div>
-      </section>
+      <OAuthConsentAccountRow
+        :account="signedInAccount"
+        :can-switch="canSwitchAccount"
+        :switching="switchingAccount"
+        :disabled="isSubmitting || switchingAccount"
+        @switch="switchAccount"
+      />
 
       <section class="flex flex-col gap-2">
         <p class="m-0 text-sm font-medium">
@@ -272,9 +232,8 @@ import { useRoute } from 'vue-router'
 
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
-import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   OAuthApiError,
@@ -294,6 +253,9 @@ import {
   getOAuthRequestId,
   isOAuthRequestId
 } from '@/platform/cloud/oauth/oauthState'
+import OAuthConsentAccountRow from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
+import OAuthConsentAccountSignIn from '@/platform/cloud/oauth/OAuthConsentAccountSignIn.vue'
+import OAuthConsentAppIcons from '@/platform/cloud/oauth/OAuthConsentAppIcons.vue'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 
 const { initialChallenge } = defineProps<{
@@ -321,8 +283,15 @@ const isSubmitting = computed(() => submitting.value !== null)
 const switchingAccount = ref(false)
 const signInAgainPath = ref<string>()
 
+// Cloud's fact that this sign-in covers the whole account (Comfy Desktop): the
+// page asks for no workspace and posts the one Cloud names. The click stays;
+// it is the only sign that the user started the sign-in.
+const accountSignIn = computed(() => challenge.value?.account_sign_in)
+
+const canSwitchAccount = computed(() => flags.oauthConsentSwitchAccountEnabled)
+
 const signedInAccount = computed(() => {
-  if (!flags.oauthConsentSwitchAccountEnabled) return null
+  if (!accountSignIn.value && !canSwitchAccount.value) return null
   const sessionEmail = challenge.value?.user_email
   if (!sessionEmail) return null
   return {
@@ -363,6 +332,10 @@ const selectedWorkspaceIsValid = computed(() =>
       (workspace) => workspace.id === selectedWorkspaceId.value
     )
   )
+)
+
+const canAllow = computed(
+  () => Boolean(accountSignIn.value) || selectedWorkspaceIsValid.value
 )
 
 function scopeLabel(scope: string): string {
@@ -427,9 +400,11 @@ function forbiddenMessage(code: string | undefined): string {
 
 async function submit(decision: 'allow' | 'deny') {
   if (!challenge.value) return
-  if (decision === 'allow' && !selectedWorkspaceIsValid.value) return
+  if (decision === 'allow' && !canAllow.value) return
   const workspaceId =
-    selectedWorkspaceId.value ?? challenge.value.workspaces[0]?.id
+    accountSignIn.value?.workspace_id ??
+    selectedWorkspaceId.value ??
+    challenge.value.workspaces[0]?.id
   if (!workspaceId) {
     errorMessage.value = t('oauth.consent.genericError')
     return

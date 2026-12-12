@@ -96,6 +96,19 @@ describe('ColorPickerButton', () => {
     )
   })
 
+  it('names the selected group color in the picker tooltip', async () => {
+    const group = new LGraphGroup()
+    group.color = LGraphCanvas.node_colors.red.groupcolor
+    setCanvasSelection([group])
+    const { user } = renderComponent()
+
+    await user.hover(screen.getByRole('button', { name: 'Color' }))
+
+    expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+      'Red'
+    )
+  })
+
   it('clears the color when the active swatch is selected again', async () => {
     const group = new LGraphGroup()
     setCanvasSelection([group])
