@@ -654,6 +654,34 @@ describe('reportError', () => {
     )
   })
 
+  it('reports a browser out-of-memory throw as a warning', async () => {
+    const { reportError } = await loadReportError()
+
+    reportError('out of memory', eligible)
+
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'out of memory' }),
+      expect.objectContaining({ level: 'warning' })
+    )
+    expect(addError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ level: 'warning' })
+    )
+    expect(console.warn).toHaveBeenCalledOnce()
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('keeps the caller level for an Error that mentions memory', async () => {
+    const { reportError } = await loadReportError()
+
+    reportError(new Error('out of memory'), eligible)
+
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({ level: undefined })
+    )
+  })
+
   it('drops undefined tag values rather than forwarding them', async () => {
     const { reportError } = await loadReportError()
 

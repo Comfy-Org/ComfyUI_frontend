@@ -338,7 +338,20 @@ function logReport(
   const log = options.level === 'warning' ? console.warn : console.error
   log(`${REPORTED_ERROR_PREFIX}${options.errorType}${suffix}`, cause)
 }
-export function reportError(cause: unknown, options: ReportErrorOptions): void {
+/** Firefox throws this bare string when the tab runs out of memory: the browser failed, not the caller. */
+const BROWSER_OUT_OF_MEMORY = 'out of memory'
+function withBrowserLevel(
+  cause: unknown,
+  options: ReportErrorOptions
+): ReportErrorOptions {
+  if (cause !== BROWSER_OUT_OF_MEMORY) return options
+  return { ...options, level: 'warning' }
+}
+export function reportError(
+  cause: unknown,
+  reportOptions: ReportErrorOptions
+): void {
+  const options = withBrowserLevel(cause, reportOptions)
   try {
     if (cause instanceof Error && reportedErrors.has(cause)) return
     if (dispatching) {
