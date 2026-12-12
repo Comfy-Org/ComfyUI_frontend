@@ -112,6 +112,7 @@ export function useCanvasManager() {
     }
 
     maskCtx.putImageData(maskData, 0, 0)
+    store.maskColorSyncTrigger++
   }
 
   const initializeImages = async (
