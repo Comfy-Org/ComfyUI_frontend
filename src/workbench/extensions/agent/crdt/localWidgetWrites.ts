@@ -20,6 +20,7 @@ type SetWidgetOp = Extract<GraphOperation, { op: 'set_widget' }>
  */
 export class LocalWidgetWrites {
   private readonly pending = new Map<string, unknown>()
+  private readonly turnedAway = new Set<string>()
 
   note(operations: readonly GraphOperation[]): void {
     for (const op of topLevelSetWidgetOps(operations)) {
@@ -27,18 +28,21 @@ export class LocalWidgetWrites {
     }
   }
 
-  /** Lifts the hold of every register whose settled op carried its latest value. */
-  settle(operations: readonly GraphOperation[]): void {
-    for (const op of topLevelSetWidgetOps(operations)) {
-      this.holds(String(op.node_id), op.widget, op.value)
-    }
+  /** Lifts settled holds; returns the ops whose register turned a frame away. */
+  settle<T extends GraphOperation>(operations: readonly T[]): T[] {
+    return operations.filter(
+      (op) =>
+        isTopLevelSetWidget(op) &&
+        this.lift(registerKey(op.node_id, op.widget), op.value) &&
+        this.turnedAway.delete(registerKey(op.node_id, op.widget))
+    )
   }
 
   /** Lifts the hold of every register the document has caught up on. */
   settleAgainst(docValue: (nodeId: string, widget: string) => unknown): void {
     for (const key of Array.from(this.pending.keys())) {
       const [nodeId, widget] = splitKey(key)
-      this.holds(nodeId, widget, docValue(nodeId, widget))
+      if (this.lift(key, docValue(nodeId, widget))) this.turnedAway.delete(key)
     }
   }
 
@@ -49,22 +53,35 @@ export class LocalWidgetWrites {
   holds(nodeId: string, widget: string, docValue: unknown): boolean {
     const key = registerKey(nodeId, widget)
     if (!this.pending.has(key)) return false
-    if (!isEqual(this.pending.get(key), docValue)) return true
-    this.pending.delete(key)
-    return false
+    if (this.lift(key, docValue)) {
+      this.turnedAway.delete(key)
+      return false
+    }
+    this.turnedAway.add(key)
+    return true
   }
 
   clear(): void {
     this.pending.clear()
+    this.turnedAway.clear()
   }
+
+  private lift(key: string, value: unknown): boolean {
+    if (!this.pending.has(key) || !isEqual(this.pending.get(key), value))
+      return false
+    this.pending.delete(key)
+    return true
+  }
+}
+
+function isTopLevelSetWidget(op: GraphOperation): op is SetWidgetOp {
+  return op.op === 'set_widget' && op.path == null
 }
 
 function topLevelSetWidgetOps(
   operations: readonly GraphOperation[]
 ): SetWidgetOp[] {
-  return operations.filter(
-    (op): op is SetWidgetOp => op.op === 'set_widget' && op.path == null
-  )
+  return operations.filter(isTopLevelSetWidget)
 }
 
 const KEY_SEPARATOR = '\u0000'

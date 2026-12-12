@@ -88,6 +88,23 @@ describe('LocalWidgetWrites', () => {
     expect(writes.holds('7', 'text', 'agent')).toBe(false)
   })
 
+  it('returns a settled write only when its hold turned a frame away', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setWidget('hello'), setWidget(5, 'seed')])
+    expect(writes.holds('7', 'text', 'agent')).toBe(true)
+    expect(writes.settle([setWidget('hello'), setWidget(5, 'seed')])).toEqual([
+      setWidget('hello')
+    ])
+    expect(writes.settle([setWidget('hello')])).toEqual([])
+  })
+
+  it('does not count a document check as a turned-away frame', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setWidget('hello')])
+    writes.settleAgainst(() => 'stale')
+    expect(writes.settle([setWidget('hello')])).toEqual([])
+  })
+
   it('settles against the document only the registers it has caught up on', () => {
     const writes = new LocalWidgetWrites()
     writes.note([setWidget('hello'), setWidget(5, 'seed')])

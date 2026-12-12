@@ -918,8 +918,15 @@ function startAgentCrdtFollower(
       trackAcknowledgedDeletes(outcome)
       recordDevEvent('human_ops_settled', outcome)
     }
-    if (workflowId !== null)
-      projection.settleLocalWrites(outcome.ops, workflowId)
+    if (workflowId !== null) {
+      const readBack = projection.settleLocalWrites({
+        operations: outcome.ops,
+        workflowId,
+        readBack:
+          outcome.state === 'acknowledged' && isCurrentWorkflow(workflowId)
+      })
+      if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
+    }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
     noteSettledHumanOps(outcome, workflowId)
   }

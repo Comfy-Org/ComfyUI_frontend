@@ -1,4 +1,4 @@
-import { nodesMap } from '@comfyorg/comfy-multi-player'
+import { hasAppliedOp, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
@@ -103,6 +103,12 @@ function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
   return docNodeDelta({ ...changes, nodes: frameNodes })
 }
 
+export type SettleLocalWritesOptions = {
+  operations: readonly Op[]
+  workflowId: string
+  readBack?: boolean
+}
+
 /**
  * Projects a follower document onto the live graph through the graph API.
  * One collector per bound workflow records what each delivered frame changed;
@@ -152,12 +158,26 @@ export class AgentCrdtProjection {
     this.localWrites.set(workflowId, writes)
   }
 
-  /** The host has answered for these ops, or they will never reach it. */
-  settleLocalWrites(
-    operations: readonly GraphOperation[],
-    workflowId: string
-  ): void {
-    this.localWrites.get(workflowId)?.settle(operations)
+  /** The host has answered for these ops; `readBack` replays turned-away values. */
+  settleLocalWrites({
+    operations,
+    workflowId,
+    readBack = false
+  }: SettleLocalWritesOptions): Extract<
+    FrameOutcome,
+    { applied: true }
+  > | null {
+    const turnedAway = this.localWrites.get(workflowId)?.settle(operations)
+    const target = this.targets.get(workflowId)
+    if (!readBack || !turnedAway?.length || !target || !this.getGraph())
+      return null
+    const doc = target.follower.doc
+    const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
+    if (missed.length === 0) return null
+    return this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
+      actor: 'agent:settle',
+      opIds: []
+    })
   }
 
   /** Binding the same follower again keeps its collected, unapplied changes. */
@@ -269,7 +289,7 @@ export class AgentCrdtProjection {
    * @returns the apply result for the rejected operations.
    */
   revertRejected(workflowId: string, ops: readonly Op[]): FrameOutcome {
-    this.settleLocalWrites(ops, workflowId)
+    this.settleLocalWrites({ operations: ops, workflowId })
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
