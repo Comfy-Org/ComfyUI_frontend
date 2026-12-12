@@ -284,6 +284,54 @@ it.for([
   }
 )
 
+it('does not report a task the Manager skipped as failed', async () => {
+  const previousClientId = api.clientId
+  api.clientId = 'test-client'
+  onTestFinished(() => {
+    api.clientId = previousClientId
+  })
+  const store = useComfyManagerStore()
+  store.taskLogs = [{ taskId: 'updated', taskName: 'Updating pack', logs: [] }]
+  const skipped: components['schemas']['TaskHistoryItem'] = {
+    ui_id: 'skipped',
+    client_id: 'test-client',
+    kind: 'update',
+    result: 'skip',
+    status: { status_str: 'skip', completed: true, messages: [] },
+    timestamp: '2026-12-12T00:00:00Z'
+  }
+  const updated: components['schemas']['TaskHistoryItem'] = {
+    ...skipped,
+    ui_id: 'updated',
+    result: 'Updated',
+    status: { status_str: 'success', completed: true, messages: [] }
+  }
+  render(ManagerProgressToast, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+    }
+  })
+  api.dispatchCustomEvent('cm-task-completed', {
+    ui_id: updated.ui_id,
+    kind: updated.kind,
+    result: updated.result,
+    status: updated.status,
+    timestamp: updated.timestamp,
+    state: {
+      running_queue: [],
+      pending_queue: [],
+      installed_packs: {},
+      history: { [skipped.ui_id]: skipped, [updated.ui_id]: updated }
+    }
+  } satisfies components['schemas']['MessageTaskDone'])
+  await nextTick()
+
+  expect(
+    screen.getByText(en.manager.restartToApplyChanges, { selector: 'span' })
+  ).toBeVisible()
+  expect(screen.queryByText(/task failed/)).not.toBeInTheDocument()
+})
+
 it('reports no failures when every task succeeded', () => {
   const store = useComfyManagerStore()
   store.taskLogs = [

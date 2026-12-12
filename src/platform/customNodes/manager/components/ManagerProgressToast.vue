@@ -45,10 +45,19 @@ const isInProgress = computed(
 const hasSuccessfulTasks = computed(
   () => comfyManagerStore.succeededTasksIds.length > 0
 )
-const failedTasksMessage = computed(() => {
-  const count = comfyManagerStore.failedTasksIds.length
-  return t('manager.someTasksFailed', { count }, count)
-})
+const failedTasksCount = computed(
+  () =>
+    comfyManagerStore.failedTasksIds.filter(
+      (id) => comfyManagerStore.taskHistory[id]?.status?.status_str !== 'skip'
+    ).length
+)
+const failedTasksMessage = computed(() =>
+  t(
+    'manager.someTasksFailed',
+    { count: failedTasksCount.value },
+    failedTasksCount.value
+  )
+)
 
 const completedTasksCount = computed(() => {
   return (
@@ -86,7 +95,7 @@ const announcement = computed(() => {
   if (isRestarting.value || isRestartCompleted.value)
     return currentTaskName.value
   if (isInProgress.value) return t('manager.installingDependencies')
-  if (hasSuccessfulTasks.value && comfyManagerStore.failedTasksIds.length)
+  if (hasSuccessfulTasks.value && failedTasksCount.value)
     return `${t('manager.restartToApplyChanges')}. ${failedTasksMessage.value}`
   if (hasSuccessfulTasks.value) return t('manager.restartToApplyChanges')
   if (comfyManagerStore.failedTasksIds.length) return t('g.failed')
@@ -297,11 +306,9 @@ onBeforeUnmount(() => {
             <template v-else-if="hasSuccessfulTasks">
               <span class="mr-2">✅</span>
               <span>{{ t('manager.restartToApplyChanges') }}</span>
-              <span
-                v-if="comfyManagerStore.failedTasksIds.length"
-                class="ml-2 text-destructive"
-                >{{ failedTasksMessage }}</span
-              >
+              <span v-if="failedTasksCount" class="ml-2 text-destructive">{{
+                failedTasksMessage
+              }}</span>
             </template>
             <span
               v-else-if="comfyManagerStore.failedTasksIds.length"
