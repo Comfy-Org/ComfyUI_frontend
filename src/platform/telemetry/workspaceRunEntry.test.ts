@@ -68,7 +68,7 @@ describe('Workspace run entry', () => {
     }).fullPath
     const history = { state: {}, replaceState: vi.fn() }
     const entry = createWorkspaceRunEntry()
-    entry.capture(new URL(login, launch), history, router)
+    entry.captureStartup(new URL(login, launch), history, router)
 
     await router.push(login)
     expect(entry.isPending).toBe(false)

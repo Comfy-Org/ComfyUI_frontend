@@ -176,31 +176,33 @@ function isCloudOnboardingRoute(
   return route.matched.some((record) => record.path === '/cloud')
 }
 
+function waitForWorkspaceAuthReturn(
+  url: URL,
+  router: Router,
+  onReturn: (destination: URL | null) => void
+): boolean {
+  const initial = router.resolve(url.pathname + url.search + url.hash)
+  if (!isCloudOnboardingRoute(initial)) return false
+  const previous = getSafePreviousFullPath(initial.query)
+  if (!previous) return false
+  const destination = new URL(previous, url)
+  if (!readWorkspaceLaunch(destination)) return false
+
+  const returnPath = router.resolve(previous).fullPath
+  const removeHook = router.afterEach((to, _from, failure) => {
+    if (failure || isCloudOnboardingRoute(to)) return
+    removeHook()
+    onReturn(to.fullPath === returnPath ? destination : null)
+  })
+  return true
+}
+
 export function createWorkspaceRunEntry() {
   const entry = shallowRef<Entry>({ kind: 'initial' })
 
-  function capture(url: URL, history?: EntryHistory, router?: Router): void {
+  function capture(url: URL, history?: EntryHistory): void {
     if (entry.value.kind !== 'initial') return
     const launch = readWorkspaceLaunch(url)
-    if (!launch && history && router) {
-      const initial = router.resolve(url.pathname + url.search + url.hash)
-      const previous = isCloudOnboardingRoute(initial)
-        ? getSafePreviousFullPath(initial.query)
-        : null
-      if (previous) {
-        const destination = new URL(previous, url)
-        if (readWorkspaceLaunch(destination)) {
-          const returnPath = router.resolve(previous).fullPath
-          const removeGuard = router.afterEach((to, _from, failure) => {
-            if (failure || isCloudOnboardingRoute(to)) return
-            removeGuard()
-            if (to.fullPath === returnPath) capture(destination, history)
-            else entry.value = { kind: 'closed' }
-          })
-          return
-        }
-      }
-    }
     entry.value = { kind: 'closed' }
     const state = readHistoryState(history)
     if (!launch) return
@@ -251,6 +253,17 @@ export function createWorkspaceRunEntry() {
       return launch.kind === 'pending' && matchesLaunchContext(launch, context)
     },
     capture,
+    captureStartup(url: URL, history: EntryHistory, router: Router): void {
+      const waitingForAuth = waitForWorkspaceAuthReturn(
+        url,
+        router,
+        (destination) => {
+          if (destination) capture(destination, history)
+          else entry.value = { kind: 'closed' }
+        }
+      )
+      if (!waitingForAuth) capture(url, history)
+    },
     bind(startup: EditorStartup): boolean {
       const launch = entry.value
       if (launch.kind !== 'pending') return false
