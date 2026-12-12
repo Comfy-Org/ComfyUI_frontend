@@ -4543,7 +4543,8 @@
     "create": {
       "title": "Create project",
       "submit": "Create project",
-      "created": "Project created"
+      "created": "Project created",
+      "switchFailed": "Your project is ready, but we couldn't switch to it. Pick it from the project menu at the top."
     },
     "edit": {
       "title": "Edit project",

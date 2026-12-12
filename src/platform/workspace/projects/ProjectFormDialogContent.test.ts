@@ -1,4 +1,5 @@
 import type { Project } from '@comfyorg/ingest-types'
+import { cloneDeep } from 'es-toolkit'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +18,7 @@ import {
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -81,6 +83,16 @@ function refuse(
 }
 
 beforeEach(async () => {
+  vi.mocked(projectsApi.list).mockImplementation(async () => {
+    const listing = cloneDeep(listProjectsByRole.owner)
+    return {
+      ...listing,
+      projects: [
+        ...listing.projects,
+        { ...cloneDeep(projectAsOwner), id: 'proj-created' }
+      ]
+    }
+  })
   await useProjectsStore().load()
   vi.mocked(projectsApi.list).mockClear()
   Object.assign(useCurrentUser(), {
@@ -100,6 +112,9 @@ beforeEach(async () => {
   vi.mocked(useTeamWorkspaceStore().ensureMembersLoaded).mockResolvedValue()
   vi.mocked(useTeamWorkspaceStore().fetchMembers).mockResolvedValue([])
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
+  vi.mocked(useProjectSwitchStore().switchToOutcome).mockResolvedValue(
+    'switched'
+  )
 })
 
 function memberSearch() {
@@ -241,6 +256,127 @@ describe('ProjectFormDialogContent create', () => {
       'projects.errors.nameTaken'
     )
     expect(projectsApi.create).toHaveBeenCalledTimes(20)
+  })
+
+  it('switches into the new project after closing the dialog and toasting', async () => {
+    const order: string[] = []
+    vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {
+      order.push('close')
+    })
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockImplementation(
+      async () => {
+        order.push('switch')
+        return 'switched'
+      }
+    )
+    const { user } = renderForm()
+
+    await user.type(screen.getByLabelText('projects.form.name'), 'Winter')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledOnce()
+    )
+    const created = vi.mocked(projectsApi.create).mock.results[0]
+    expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalledWith(
+      (await created.value).id
+    )
+    expect(order).toEqual(['close', 'switch'])
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ title: 'projects.create.created' })
+    ])
+  })
+
+  it('shows no extra toast when the switch stays', async () => {
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockResolvedValue(
+      'stayed'
+    )
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalled()
+    )
+    expect(useToast().toasts).toHaveLength(1)
+  })
+
+  it.for<[string, () => Promise<'failed'>]>([
+    ['a failed outcome', async () => 'failed'],
+    [
+      'a thrown error',
+      async () => {
+        throw new Error('boom')
+      }
+    ]
+  ])('toasts that the project is ready on %s', async ([, impl]) => {
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockImplementation(impl)
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ title: 'projects.create.created' }),
+        expect.objectContaining({ title: 'projects.create.switchFailed' })
+      ])
+    )
+  })
+
+  it('stays quiet when the switch is aborted', async () => {
+    vi.mocked(useProjectSwitchStore().switchToOutcome).mockRejectedValue(
+      new DOMException('aborted', 'AbortError')
+    )
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useProjectSwitchStore().switchToOutcome).toHaveBeenCalled()
+    )
+    expect(useToast().toasts).toHaveLength(1)
+  })
+
+  it('toasts that the project is ready when the store does not list it', async () => {
+    vi.mocked(projectsApi.list).mockImplementation(async () =>
+      cloneDeep(listProjectsByRole.owner)
+    )
+    const { user } = renderForm()
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ title: 'projects.create.created' }),
+        expect.objectContaining({ title: 'projects.create.switchFailed' })
+      ])
+    )
+    expect(useProjectSwitchStore().switchToOutcome).not.toHaveBeenCalled()
+  })
+
+  it('does not switch when create fails', async () => {
+    vi.mocked(projectsApi.create).mockRejectedValueOnce(
+      refuse(409, 'project_name_taken')
+    )
+    const { user } = renderForm()
+
+    await user.type(screen.getByLabelText('projects.form.name'), 'Taken')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(useProjectSwitchStore().switchToOutcome).not.toHaveBeenCalled()
   })
 
   it('shows the owners outputs note as a banner in the members section', () => {
@@ -789,6 +925,7 @@ describe('ProjectFormDialogContent create refusals', () => {
       ])
     )
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+    expect(useProjectSwitchStore().switchToOutcome).not.toHaveBeenCalled()
   })
 
   it('locks the draft while a save is pending and unlocks it when refused', async () => {
@@ -950,6 +1087,7 @@ describe('ProjectFormDialogContent edit', () => {
       expect.objectContaining({ name: 'Renamed' })
     )
     expect(screen.queryByText('projects.form.members')).not.toBeInTheDocument()
+    expect(useProjectSwitchStore().switchToOutcome).not.toHaveBeenCalled()
   })
 
   it('sends the machines setting when the deployments permission allows it', async () => {
