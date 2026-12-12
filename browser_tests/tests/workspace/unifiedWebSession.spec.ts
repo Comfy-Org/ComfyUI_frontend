@@ -1,3 +1,4 @@
+import type { DeleteSessionResponse } from '@comfyorg/ingest-types'
 import { zPromptRequest } from '@comfyorg/ingest-types/zod'
 import { expect } from '@playwright/test'
 import type { Page, Request } from '@playwright/test'
@@ -280,6 +281,35 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
 
   test.describe('arrived from the website with no Firebase login', () => {
     test.use({ firebaseLogin: false })
+
+    test('signing out of Cloud ends the shared session without a Firebase login', async ({
+      comfyPage
+    }) => {
+      const page = comfyPage.page
+      await comfyPage.waitForAppReady()
+      await page.route('**/cloud/login', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+      )
+      await page.route('**/api/auth/session', (route) =>
+        route.request().method() === 'DELETE'
+          ? route.fulfill(
+              jsonRoute({ success: true } satisfies DeleteSessionResponse)
+            )
+          : route.fallback()
+      )
+      await comfyPage.toast.closeToasts()
+      await comfyPage.currentUserPopover.open()
+      const deletion = page.waitForRequest(
+        (request) =>
+          request.method() === 'DELETE' &&
+          new URL(request.url()).pathname === '/api/auth/session'
+      )
+      await page.getByTestId('logout-menu-item').click()
+      expect(await (await deletion).headerValue('cookie')).toContain(
+        `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`
+      )
+      await expect(page).toHaveURL(/\/cloud\/login/)
+    })
 
     test('boots on the session: no login page, the session user, a Run on the cookie, no Firebase traffic', async ({
       comfyPage,

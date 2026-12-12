@@ -504,6 +504,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check E2E results
+        id: matrix-verdict
         env:
           PREFLIGHT: ${{ needs.preflight.result }}
           CHANGES: ${{ needs.changes.result }}

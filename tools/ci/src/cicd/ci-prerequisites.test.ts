@@ -19,6 +19,7 @@ const workflowSchema = z.object({
         .array(
           z.object({
             id: z.string().optional(),
+            if: z.string().optional(),
             run: z.string().optional(),
             uses: z.string().optional(),
             with: z.record(z.string(), z.unknown()).optional(),
@@ -232,8 +233,16 @@ describe('merge-reports Playwright version', () => {
   })
 })
 
-function verdict(job: string, env: Record<string, string>) {
-  const script = pipeline.jobs[job].steps?.[0].run
+function verdict(
+  job: string,
+  env: Record<string, string>,
+  stepId = 'matrix-verdict'
+) {
+  const steps = pipeline.jobs[job].steps
+  const script =
+    job === 'e2e-status'
+      ? steps?.find((step) => step.id === stepId)?.run
+      : steps?.[0].run
   if (!script) throw new Error(`Missing verdict script for ${job}`)
   return spawnSync(
     'bash',
@@ -246,6 +255,29 @@ function verdict(job: string, env: Record<string, string>) {
 }
 
 describe('candidate prerequisites', () => {
+  it('reports labeled Cloud preview auth independently of the E2E verdict', () => {
+    const preview = workflow('preview-auth.yml')
+    const condition = preview.jobs['auth-scope'].if
+    expect(condition).toContain('force-auth-e2e')
+    expect(preview.jobs['wait-for-preview'].needs).toBe('auth-scope')
+    expect(preview.jobs['wait-for-preview'].if).toBe(
+      "needs.auth-scope.outputs.required == 'true'"
+    )
+    expect(condition).toContain(
+      'github.event.pull_request.head.repo.full_name == github.repository'
+    )
+    expect(condition).toContain('github.event.pull_request.labels')
+    expect(preview.jobs['unified-auth'].needs).toBe('wait-for-preview')
+    expect(preview.jobs['unified-auth'].steps?.at(-1)?.env).toMatchObject({
+      SMOKE_UNIFIED_AUTH_TEST_EMAIL: '${{ vars.E2E_CLOUD_EMAIL }}',
+      SMOKE_UNIFIED_AUTH_TEST_PASSWORD: '${{ secrets.E2E_CLOUD_PASSWORD }}'
+    })
+    expect(preview.jobs['unified-auth'].steps?.at(-1)?.env?.HEAD_SHA).toBe(
+      '${{ github.event.pull_request.head.sha }}'
+    )
+    expect(pipeline.jobs['e2e-status'].needs).not.toContain('unified-auth')
+  })
+
   it.for([
     ['PR succeeds', {}, 0],
     ['merge queue succeeds', { EVENT: 'merge_group' }, 0],
@@ -380,4 +412,56 @@ describe('candidate prerequisites', () => {
       expect(Object.keys(called.on)).not.toContain('merge_group')
     }
   )
+})
+
+it.for([
+  {
+    name: 'skips documentation and graph repair code',
+    files: [
+      'README.md',
+      'docs/setup.md',
+      'src/platform/graphRepair/rerouteNodeRepair.ts'
+    ],
+    expected: false
+  },
+  {
+    name: 'skips graph repair styles',
+    files: ['src/platform/graphRepair/chart.css'],
+    expected: false
+  },
+  {
+    name: 'runs for forced documentation checks',
+    files: ['docs/setup.md'],
+    force: true,
+    expected: true
+  },
+  {
+    name: 'runs for mixed changes',
+    files: ['README.md', 'unknown.ts'],
+    expected: true
+  },
+  {
+    name: 'runs for authentication documentation',
+    files: ['docs/Auth.md'],
+    expected: true
+  },
+  {
+    name: 'runs for shared code',
+    files: ['packages/shared/index.ts'],
+    expected: true
+  },
+  {
+    name: 'runs for the preview runner',
+    files: ['.github/scripts/preview-auth.mts'],
+    expected: true
+  },
+  { name: 'runs for an empty diff', files: [], expected: true }
+])('preview auth $name', ({ files, force = false, expected }) => {
+  const run = spawnSync('bash', ['.github/scripts/preview-auth-scope.sh'], {
+    input: files.map((file) => file + '\0').join(''),
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, FORCE_AUTH_E2E: String(force) }
+  })
+  expect(run.status).toBe(0)
+  expect(run.stdout.trim()).toBe(String(expected))
 })
