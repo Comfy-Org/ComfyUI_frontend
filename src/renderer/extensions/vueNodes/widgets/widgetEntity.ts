@@ -98,11 +98,8 @@ function inputSlotIndex(state: NodeState): ReadonlyMap<string, number> {
 }
 
 function liveRootGraph(id: WidgetId): LGraph | undefined {
-  const app = useApp()
-  if (!app.isGraphReady) return undefined
-  return app.rootGraph.id === parseWidgetId(id).graphId
-    ? app.rootGraph
-    : undefined
+  const rootGraph = useApp().rootGraphOrUndefined
+  return rootGraph?.id === parseWidgetId(id).graphId ? rootGraph : undefined
 }
 
 function findLiveWidget(node: LGraphNode, id: WidgetId) {
@@ -265,6 +262,15 @@ export function widgetNodeLocatorId(id: WidgetId): NodeLocatorId | undefined {
   return (
     (sourceWidgetId && ownNodeLocatorId(sourceWidgetId)) || ownNodeLocatorId(id)
   )
+}
+
+/** The node type and input name the widget edits. */
+export function widgetSourceInput(id: WidgetId): {
+  nodeType: string | undefined
+  name: string
+} {
+  const sourceId = widgetPromotion(id)?.sourceWidgetId ?? id
+  return { nodeType: hostState(sourceId)?.type, name: widgetName(sourceId) }
 }
 
 function nodeDefInputSpec(

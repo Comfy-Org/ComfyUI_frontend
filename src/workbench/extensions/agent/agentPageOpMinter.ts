@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit'
 import type { EffectScope } from 'vue'
 import { effectScope, watch } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -22,8 +23,20 @@ export interface AgentPanelOpMinterInputs {
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
+  /** The bound workflow tab's own live root graph, on the canvas or not. */
+  boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
+  /** Open tabs whose live graph `graphId` (root or subgraph) holds `nodeId`. */
+  openWorkflowsHoldingNode?(
+    graphId: string,
+    nodeId: NodeId
+  ): readonly ComfyWorkflow[]
+  /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
+  tabPathForWorkflow?(workflowId: string): string | undefined
+  showWaitingEdits?(tabPaths: readonly string[]): void
 }
+
+const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
 
 interface PageOpMinter {
   readonly transport: AgentDocFrameTransport
@@ -52,7 +65,9 @@ export function retainDocOpMinterForPage(
   const existing = minters.get(transport)
   if (existing !== undefined) {
     existing.inputs = inputs
-    return { deliverHeldRestores: () => existing.minter?.deliverHeldRestores() }
+    return {
+      deliverHeldRestores: () => existing.minter?.deliverHeldRestores()
+    }
   }
   const owner: PageOpMinter = {
     transport,
@@ -85,6 +100,22 @@ export function retainDocOpMinterForPage(
     },
     getGraph: () => owner.inputs.getGraph(),
     boundRootGraphId: () => owner.inputs.boundRootGraphId(),
+    boundGraph: () => owner.inputs.boundGraph?.() ?? null,
+    isHeldByUnboundTab: (graphId: string, nodeId: NodeId) =>
+      (owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []).some(
+        (workflow) => !owner.inputs.isBoundWorkflow(workflow)
+      ),
+    isBackgroundWorkflowWrite: (graphId: string, nodeId: NodeId) => {
+      const visible = owner.inputs.getGraph()?.rootGraph
+      if (visible?.id === graphId || visible?.subgraphs.has(graphId))
+        return false
+      const holders =
+        owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []
+      return (
+        holders.length > 0 &&
+        !holders.some((workflow) => owner.inputs.isBoundWorkflow(workflow))
+      )
+    },
     docInputNames: (nodeId: NodeId) => session()?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
       session()?.docWidgetValue(nodeId, widgetName),
@@ -95,6 +126,18 @@ export function retainDocOpMinterForPage(
     isPreMintBinding: () => session()?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       session()?.docHasSubgraphDefinition(definitionId) ?? false,
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds?: readonly (NodeId | string)[]
+    ) =>
+      session()?.docRoutesInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName)
   })
@@ -108,6 +151,24 @@ export function retainDocOpMinterForPage(
         () => pageHeldSession.value?.status.value.connected ?? false
       ],
       () => attached.deliverHeldRestores()
+    )
+    watch(
+      () => {
+        const workflowIds =
+          pageHeldSession.value?.waitingEditWorkflowIds.value ??
+          NO_WAITING_EDITS
+        return [...workflowIds]
+          .flatMap((workflowId) => {
+            const path = owner.inputs.tabPathForWorkflow?.(workflowId)
+            return path === undefined ? [] : [path]
+          })
+          .sort()
+      },
+      (tabPaths, previous: string[] | undefined) => {
+        if (isEqual(previous, tabPaths)) return
+        owner.inputs.showWaitingEdits?.(tabPaths)
+      },
+      { immediate: true }
     )
   })
   return { deliverHeldRestores: () => attached.deliverHeldRestores() }

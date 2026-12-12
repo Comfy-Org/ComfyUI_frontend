@@ -25,6 +25,11 @@ import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
+import {
+  nodeDefinition,
+  prepareNodeConstruction
+} from '@/lib/litegraph/src/nodeConstruction'
+import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
@@ -64,6 +69,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
+  declaredInputNames,
   readSubgraphDefinitions,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
@@ -73,7 +79,11 @@ import type {
   ReadOnlyRect,
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { placementOffset } from './batchPlacement'
+import {
+  MAX_SEPARATED_BATCH,
+  placementOffset,
+  separateBatch
+} from './batchPlacement'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -102,6 +112,9 @@ export interface FrameChanges {
   interiors?: InteriorChanges
 
   interiorDefinitions?: ReadonlySet<string>
+
+  /** Interior node ids each definition's document `nodes` map deleted. */
+  interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
   /** Root group ids that `meta.groups` gained or lost. */
   groups?: ReadonlySet<string>
@@ -207,10 +220,15 @@ function syncedFlags(flags: INodeFlags | undefined): INodeFlags {
   return rest
 }
 
+/**
+ * A slot type is a name, a numeric type id, or a combo's option list. The
+ * option list can be empty (a forced combo input whose options are all
+ * gone); the workflow loader accepts that, so the agent canvas does too.
+ */
 const zDocSlot = z
   .object({
     name: z.string(),
-    type: z.union([z.string(), z.array(z.string()).nonempty(), z.number()])
+    type: z.union([z.string(), z.array(z.string()), z.number()])
   })
   .passthrough()
 const zWidgetRecord = z
@@ -678,7 +696,7 @@ function serializableWidgets(node: LGraphNode): IBaseWidget[] {
 }
 
 function supportsDynamicWidgetOverflow(node: LGraphNode): boolean {
-  const inputs = node.constructor.nodeData?.inputs
+  const inputs = nodeDefinition(node)?.inputs
   return (
     inputs !== undefined &&
     Object.values(inputs).some((spec) =>
@@ -899,7 +917,7 @@ function explicitControlName(input: object, name: string): boolean {
 }
 
 function undeclaredByNodeDefinition(node: LGraphNode, name: string): boolean {
-  const inputs = node.constructor.nodeData?.inputs
+  const inputs = nodeDefinition(node)?.inputs
   if (inputs === undefined) return false
   if (synthesizedWidgetName(name)) return false
   if (name.includes('.') || name.startsWith('_extra_')) return false
@@ -1031,10 +1049,47 @@ function deferredRowCounts(
   )
 }
 
+function optionSelectorNames(node: LGraphNode): ReadonlySet<string> {
+  const { branches, selectors } = optionLayout(node)
+  return new Set([
+    ...selectors.map(({ name }) => name),
+    ...branches.flatMap(({ gates }) => gates.map(({ selector }) => selector))
+  ])
+}
+
+/**
+ * Widgets whose document value must wait until after `configure`. Positional
+ * restore runs over the constructor's layout, so a DynamicCombo selector that
+ * switches option mid-restore regrows its children and shifts every later
+ * value onto the wrong widget (FRONT-5195: `padding_type` shrank and
+ * `padding_style` received a sibling's `0`). Selectors keep their constructed
+ * value through `configure` and are applied by name afterwards, as dynamic
+ * group row counts already are, together with every option child under them.
+ */
+function deferredSelectors(
+  node: LGraphNode,
+  constructed: readonly IBaseWidget[],
+  widgets: DocNode['widgets']
+): ReadonlySet<string> {
+  if (widgets === undefined || Array.isArray(widgets)) return new Set()
+  const selectors = optionSelectorNames(node)
+  return new Set(
+    constructed
+      .filter(
+        ({ name, value }) =>
+          selectors.has(name) &&
+          Object.hasOwn(widgets, name) &&
+          !Object.is(widgets[name], value)
+      )
+      .map(({ name }) => name)
+  )
+}
+
 /**
  * Document entries for widgets that only exist after `configure`: aliases past
- * the constructed list, and names the constructor did not build but the node
- * now serializes. `constructed` is the serializable list from before
+ * the constructed list (every alias once a selector is deferred, since aliases
+ * are positions in the document's layout under the selected option), and names
+ * the constructor did not build but the node now serializes. `constructed` is the serializable list from before
  * `configure`; a name that still matches nothing is dropped without a report.
  */
 function mountedWidgetValues(
@@ -1042,21 +1097,25 @@ function mountedWidgetValues(
   widgets: DocNode['widgets'],
   constructed: readonly IBaseWidget[],
   constructedNames: ReadonlySet<string>,
-  deferred: ReadonlySet<string>
+  deferred: ReadonlySet<string>,
+  selectors: ReadonlySet<string> = new Set()
 ): Record<string, unknown> | undefined {
   if (widgets === undefined || Array.isArray(widgets)) return undefined
-  const promptOnlyControllers = (node.widgets ?? [])
-    .filter((widget) => isReplicatedValueWidget(widget))
-    .map(({ name }) => name)
+  const prefixOwners = [
+    ...(node.widgets ?? [])
+      .filter((widget) => isReplicatedValueWidget(widget))
+      .map(({ name }) => name),
+    ...selectors
+  ]
   const mounted = Object.entries(widgets).filter(([name]) => {
     const index = overflowWidgetIndex(name)
     return index === null
       ? !constructedNames.has(name) ||
           deferred.has(name) ||
-          promptOnlyControllers.some((controller) =>
-            name.startsWith(`${controller}.`)
-          )
-      : overflowWidget(node, name) === undefined || index >= constructed.length
+          prefixOwners.some((owner) => name.startsWith(`${owner}.`))
+      : selectors.size > 0 ||
+          overflowWidget(node, name) === undefined ||
+          index >= constructed.length
   })
   return mounted.length === 0 ? undefined : Object.fromEntries(mounted)
 }
@@ -1065,12 +1124,15 @@ function mountedWidgetValues(
  * The document stores an ordinary node's widget values by name; `configure`
  * restores them positionally over the node's serializable widgets, so project
  * the named map into that order, keeping the constructor default for any
- * widget the document does not mention.
+ * widget the document does not mention. With `aliasesAfterConfigure`,
+ * `_extra_i` aliases are left for after `configure`: they index the document's
+ * layout, which a deferred selector has not produced yet.
  */
 function positionalWidgetValues(
   node: LGraphNode,
   widgets: DocNode['widgets'],
-  deferred: ReadonlySet<string>
+  deferred: ReadonlySet<string>,
+  aliasesAfterConfigure = false
 ): WidgetValue[] | undefined {
   if (widgets === undefined) return undefined
   if (Array.isArray(widgets)) {
@@ -1083,7 +1145,9 @@ function positionalWidgetValues(
     const alias = `_extra_${index}`
     const name = Object.hasOwn(widgets, widget.name)
       ? widget.name
-      : overflowWidget(node, alias) === widget && Object.hasOwn(widgets, alias)
+      : !aliasesAfterConfigure &&
+          overflowWidget(node, alias) === widget &&
+          Object.hasOwn(widgets, alias)
         ? alias
         : widget.name
     const value = widgets[name]
@@ -1113,18 +1177,33 @@ function isUnregisteredPlaceholder(node: LGraphNode): boolean {
  * shell stands in for an edit the live graph never actually applied.
  */
 const constructorFallbackShells = new WeakSet<LGraphNode>()
+const missingNodePlaceholders = new WeakSet<LGraphNode>()
 
 function isConstructorFallbackShell(node: LGraphNode): boolean {
   return constructorFallbackShells.has(node)
 }
 
-function missingNode(docNode: DocNode): LGraphNode {
+function layoutOf(node: LGraphNode): {
+  pos: readonly [number, number]
+  size: readonly [number, number]
+} {
+  return {
+    pos: [node.pos[0], node.pos[1]],
+    size: [node.size[0], node.size[1]]
+  }
+}
+
+function missingNode(
+  docNode: DocNode,
+  result: Exclude<NodeConstructionResult, { kind: 'created' }>
+): LGraphNode {
   const node = new LGraphNode(
     docNode.serialised.title || docNode.type || 'Missing Node',
     docNode.type
   )
   node.has_errors = true
   constructorFallbackShells.add(node)
+  if (result.kind === 'refused') missingNodePlaceholders.add(node)
   return node
 }
 
@@ -1158,6 +1237,7 @@ export class LiveGraphApplier {
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
   private readonly failureCounts: number[] = []
+  private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
     LGraphNode,
     { array: unknown[] | null; pairedKeys: readonly string[] }
@@ -1181,6 +1261,7 @@ export class LiveGraphApplier {
     const graph = this.deps.getGraph()
     if (!graph) return { createdNodeIds: [], failureCount: 0 }
     this.failureCounts.push(0)
+    this.frameDocs.push(doc)
     try {
       return this.write(graph, context, () => {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
@@ -1215,6 +1296,7 @@ export class LiveGraphApplier {
           this.try(context, () => this.syncWidgets(graph, doc, id, names, mode))
         }
 
+        this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
@@ -1235,6 +1317,7 @@ export class LiveGraphApplier {
       })
     } finally {
       this.failureCounts.pop()
+      this.frameDocs.pop()
     }
   }
 
@@ -1478,26 +1561,112 @@ export class LiveGraphApplier {
     const docNode = this.readDocNode(doc, id)
     if (!docNode) return 'skipped'
     const live = graph.getNodeById(toNodeId(id))
-    if (live && live.type === docNode.type) {
-      this.applyFields(live, docNode)
-      if (docNode.widgetRecord) restoreWidgetRecord(live, docNode.widgetRecord)
-      else this.applyWidgets(live, docNode.widgets, mode)
+    if (!live) {
+      this.createNode(graph, docNode, mode, context)
+      return 'created'
+    }
+    const replacement = this.createPlaceholderReplacement(graph, live, docNode)
+    if (live.type === docNode.type && !replacement) {
+      this.updateLiveNode(live, docNode, mode)
       return 'updated'
     }
-    if (live) graph.remove(live)
-    this.createNode(graph, docNode, mode, context)
-    return live ? 'recreated' : 'created'
+    if (replacement) {
+      try {
+        if (
+          graph.getNodeById(toNodeId(id)) !== live ||
+          !replacement.isCurrent()
+        )
+          return 'skipped'
+        const preservedLayout = layoutOf(live)
+        graph.remove(live)
+        if (!replacement.isCurrent()) return 'skipped'
+        this.createNode(
+          graph,
+          docNode,
+          mode,
+          context,
+          preservedLayout,
+          replacement.node
+        )
+      } finally {
+        if (
+          graph.getNodeById(replacement.node.id) !== replacement.node ||
+          replacement.node.graph !== graph
+        )
+          replacement.cancelUnattachedSubscriptions()
+      }
+    } else {
+      graph.remove(live)
+      this.createNode(graph, docNode, mode, context)
+    }
+    return 'recreated'
+  }
+
+  private createPlaceholderReplacement(
+    graph: LGraph,
+    live: LGraphNode,
+    docNode: DocNode
+  ): Extract<NodeConstructionResult, { kind: 'created' }> | null {
+    if (live.type !== docNode.type || !missingNodePlaceholders.has(live)) {
+      return null
+    }
+    const result = this.constructNode(graph, docNode)
+    if (result.kind === 'created') return result
+    if (result.kind === 'failed') missingNodePlaceholders.delete(live)
+    return null
+  }
+
+  private constructNode(
+    graph: LGraph,
+    docNode: DocNode
+  ): NodeConstructionResult {
+    const prepared = prepareNodeConstruction(LiteGraph, {
+      type: docNode.type,
+      title: docNode.serialised.title,
+      graph
+    })
+    const result = prepared.kind === 'ready' ? prepared.construct() : prepared
+    if (result.kind === 'failed')
+      this.reportOnce(
+        `construction:${docNode.type}`,
+        `Cannot construct agent node ${docNode.type}`,
+        'agent_graph_apply_failed',
+        { nodeId: docNode.id, nodeType: docNode.type },
+        result.cause
+      )
+    return result
+  }
+
+  private createNodeOrPlaceholder(graph: LGraph, docNode: DocNode): LGraphNode {
+    const result = this.constructNode(graph, docNode)
+    if (result.kind === 'created') return result.node
+    if (
+      result.kind === 'refused' &&
+      result.reason === 'missing-owned-definition'
+    )
+      result.report()
+    return missingNode(docNode, result)
+  }
+
+  private updateLiveNode(
+    live: LGraphNode,
+    docNode: DocNode,
+    mode: ApplyMode
+  ): void {
+    this.applyFields(live, docNode)
+    if (docNode.widgetRecord) restoreWidgetRecord(live, docNode.widgetRecord)
+    else this.applyWidgets(live, docNode.widgets, mode)
   }
 
   private createNode(
     graph: LGraph,
     docNode: DocNode,
     mode: ApplyMode,
-    context: RemoteApplyContext
+    context: RemoteApplyContext,
+    layout?: ReturnType<typeof layoutOf>,
+    built?: LGraphNode | null
   ): LGraphNode {
-    const node =
-      LiteGraph.createNode(docNode.type, docNode.serialised.title) ??
-      missingNode(docNode)
+    const node = built ?? this.createNodeOrPlaceholder(graph, docNode)
     node.id = toNodeId(docNode.id)
     const info: ISerialisedNode = {
       ...docNode.serialised,
@@ -1511,72 +1680,118 @@ export class LiveGraphApplier {
     if (docNode.widgetRecord)
       info.widgets_values = docNode.widgetRecord as unknown as WidgetValue[]
     detachSerialisedLinks(info)
-    node.pos = [info.pos[0], info.pos[1]]
+    const resolvedPos: [number, number] = layout
+      ? [layout.pos[0], layout.pos[1]]
+      : [info.pos[0], info.pos[1]]
+    info.pos = resolvedPos
+    node.pos = resolvedPos
+    if (layout) {
+      info.size = [layout.size[0], layout.size[1]]
+      node.size = info.size
+    }
     graph.add(node)
     if (node.id !== toNodeId(docNode.id)) {
-      const existingOwner = diagnosticNodeOwner(graph, toNodeId(docNode.id))
-      this.reportOnce(
-        `node-id:${docNode.id}`,
-        `Live graph reminted node ${docNode.id} as ${String(node.id)}`,
-        'agent_graph_node_id_reminted',
-        {
-          nodeId: docNode.id,
-          liveId: node.id,
-          nodeType: docNode.type,
-          mode,
-          ...existingOwner,
-          ...diagnosticApplyContext(context),
-          liveAgentTurn: context.liveAgentTurn === true
-        }
-      )
+      this.reportRemintedNode(graph, docNode, node, mode, context)
     }
     if (node.has_errors) {
       node.last_serialization = info
       configureRemoteNode(node, info)
+    } else if (node.isSubgraphNode()) {
+      this.configureSubgraphNodeWidgets(node, docNode, info, mode)
     } else {
-      if (node.isSubgraphNode()) {
-        const beforeConfigurePromotedKeys = promotedInputKeys(node)
-        configureRemoteNode(node, info)
-        this.applyConfiguredHostWidgets(
-          node,
-          docNode.widgets,
-          beforeConfigurePromotedKeys,
-          mode
-        )
-      } else {
-        const constructed = serializableWidgets(node)
-        const constructedNames = new Set(
-          (node.widgets ?? [])
-            .filter(
-              (widget) =>
-                widget.serialize !== false || !isReplicatedValueWidget(widget)
-            )
-            .map((widget) => widget.name)
-        )
-        const deferred = deferredRowCounts(node, constructed, docNode.widgets)
-        configureRemoteNode(node, {
-          ...info,
-          widgets_values:
-            docNode.widgetRecord === undefined
-              ? positionalWidgetValues(node, docNode.widgets, deferred)
-              : info.widgets_values
-        })
-        const mounted = mountedWidgetValues(
-          node,
-          docNode.widgets,
-          constructed,
-          constructedNames,
-          deferred
-        )
-        if (mounted)
-          this.applyWidgets(node, mounted, mode, {
-            documentWidgets: docNode.widgets,
-            reportMissing: false
-          })
-      }
+      this.configureOrdinaryNodeWidgets(node, docNode, info, mode)
     }
     floorSizeToContent(node)
     return node
+  }
+
+  private reportRemintedNode(
+    graph: LGraph,
+    docNode: DocNode,
+    node: LGraphNode,
+    mode: ApplyMode,
+    context: RemoteApplyContext
+  ): void {
+    const existingOwner = diagnosticNodeOwner(graph, toNodeId(docNode.id))
+    this.reportOnce(
+      `node-id:${docNode.id}`,
+      `Live graph reminted node ${docNode.id} as ${String(node.id)}`,
+      'agent_graph_node_id_reminted',
+      {
+        nodeId: docNode.id,
+        liveId: node.id,
+        nodeType: docNode.type,
+        mode,
+        ...existingOwner,
+        ...diagnosticApplyContext(context),
+        liveAgentTurn: context.liveAgentTurn === true
+      }
+    )
+  }
+
+  private configureSubgraphNodeWidgets(
+    node: LGraphNode,
+    docNode: DocNode,
+    info: ISerialisedNode,
+    mode: ApplyMode
+  ): void {
+    const beforeConfigurePromotedKeys = promotedInputKeys(node)
+    configureRemoteNode(node, info)
+    this.applyConfiguredHostWidgets(
+      node,
+      docNode.widgets,
+      beforeConfigurePromotedKeys,
+      mode
+    )
+  }
+
+  private configureOrdinaryNodeWidgets(
+    node: LGraphNode,
+    docNode: DocNode,
+    info: ISerialisedNode,
+    mode: ApplyMode
+  ): void {
+    const constructed = serializableWidgets(node)
+    const constructedNames = new Set(
+      (node.widgets ?? [])
+        .filter(
+          (widget) =>
+            widget.serialize !== false || !isReplicatedValueWidget(widget)
+        )
+        .map((widget) => widget.name)
+    )
+    const selectors = deferredSelectors(node, constructed, docNode.widgets)
+    const deferred = new Set([
+      ...deferredRowCounts(node, constructed, docNode.widgets),
+      ...selectors
+    ])
+    configureRemoteNode(node, {
+      ...info,
+      widgets_values:
+        docNode.widgetRecord === undefined
+          ? positionalWidgetValues(
+              node,
+              docNode.widgets,
+              deferred,
+              selectors.size > 0
+            )
+          : info.widgets_values
+    })
+    const mounted = mountedWidgetValues(
+      node,
+      docNode.widgets,
+      constructed,
+      constructedNames,
+      deferred,
+      selectors
+    )
+    if (!mounted) return
+    const [width, height] = node.size
+    this.applyWidgets(node, mounted, mode, {
+      documentWidgets: docNode.widgets,
+      reportMissing: false
+    })
+    if (selectors.size > 0) node.setSize([width, height])
   }
 
   private applyFields(
@@ -1689,6 +1904,37 @@ export class LiveGraphApplier {
     }
     if (regrown.size > 0) this.unappliedRegrownRows.set(node, regrown)
     return regrown
+  }
+
+  private applyInteriorDeletes(
+    graph: LGraph,
+    doc: Y.Doc,
+    deletes: FrameChanges['interiorDeletes'],
+    context: RemoteApplyContext
+  ): void {
+    if (!deletes || deletes.size === 0) return
+    const docTypes = readSubgraphInteriorTypes(doc)
+    for (const [definitionId, nodeIds] of deletes) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      const kept = docTypes.get(definitionId)
+      for (const nodeId of nodeIds) {
+        if (kept?.has(nodeId)) continue
+        const live = this.takeInteriorNode(subgraph, definitionId, nodeId)
+        if (live) this.try(context, () => subgraph?.remove(live))
+      }
+    }
+  }
+
+  private takeInteriorNode(
+    subgraph: LGraph | undefined,
+    definitionId: string,
+    nodeId: string
+  ): LGraphNode | null {
+    const mapping = this.interiorIds.get(definitionId)
+    const liveId = mapping ? mapping.get(nodeId) : toNodeId(nodeId)
+    mapping?.delete(nodeId)
+    if (!subgraph || liveId === undefined) return null
+    return subgraph.getNodeById(liveId) ?? null
   }
 
   private applyInteriors(
@@ -2146,6 +2392,7 @@ export class LiveGraphApplier {
     const input = promotedInputs(node).find(
       (candidate) => candidate.name === name
     )
+    if (!input && this.removedFromLiveDefinition(node, name)) return
     const widget = input ? node.getWidgetFromSlot(input) : undefined
     if (!widget) {
       this.reportOnce(
@@ -2168,6 +2415,16 @@ export class LiveGraphApplier {
         context: { nodeId: String(node.id), widget: name }
       })
     }
+  }
+
+  private removedFromLiveDefinition(node: LGraphNode, name: string): boolean {
+    const doc = this.frameDocs.at(-1)
+    return (
+      doc !== undefined &&
+      node.isSubgraphNode() &&
+      !node.subgraph.inputs.some((input) => input.name === name) &&
+      declaredInputNames(doc, node.type).includes(name)
+    )
   }
 
   private holdsLocalWrite(
@@ -2410,25 +2667,50 @@ export class LiveGraphApplier {
         ? []
         : createdGroups.filter((group) => !kept.includes(group))
     const incoming = [...createdNodes, ...placedGroups]
+    const connectedBatch =
+      moveCollisions &&
+      createdNodes.length > 0 &&
+      placedGroups.length === 0 &&
+      hasLinkToExistingNode(graph, createdSet)
+    const existing = [
+      ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
+      ...graph.groups
+        .filter((group) => !placedGroups.includes(group))
+        .map(groupRect)
+    ]
     const offset = placementOffset({
-      existing: [
-        ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
-        ...graph.groups
-          .filter((group) => !placedGroups.includes(group))
-          .map(groupRect)
-      ],
+      existing,
       viewport: this.deps.viewportBounds?.() ?? null,
       incoming: [
         ...createdBounds.map(toPlacementRect),
         ...placedGroups.map(groupRect)
       ],
-      moveCollisions
+      moveCollisions,
+      connectedBatch
     })
-    if (!offset) return
-    for (const item of incoming) {
-      item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+    if (offset) {
+      for (const item of incoming) {
+        item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
+      }
     }
+    if (moveCollisions)
+      separateUnframedNodes({
+        createdNodes,
+        placedGroups,
+        obstacles: [...existing, ...placedGroups.map(groupRect)],
+        measure: measureNow
+      })
   }
+}
+
+function hasLinkToExistingNode(
+  graph: LGraph,
+  created: ReadonlySet<NodeId>
+): boolean {
+  for (const link of graph.links.values()) {
+    if (created.has(link.origin_id) !== created.has(link.target_id)) return true
+  }
+  return false
 }
 
 function toPlacementRect([x, y, width, height]: ReadOnlyRect): PlacementRect {
@@ -2464,6 +2746,34 @@ function pendingBounds(
   }
   node._collapsed_width = collapsedWidth
   return out
+}
+
+type SeparateUnframedNodesOptions = {
+  createdNodes: readonly LGraphNode[]
+  placedGroups: readonly LGraphGroup[]
+  obstacles: readonly PlacementRect[]
+  measure: (node: LGraphNode) => ReadOnlyRect
+}
+
+function separateUnframedNodes({
+  createdNodes,
+  placedGroups,
+  obstacles,
+  measure
+}: SeparateUnframedNodesOptions): void {
+  if (createdNodes.length > MAX_SEPARATED_BATCH) return
+  const framed = createdNodes.filter((node) =>
+    placedGroups.some((group) => framesAny(group, [measure(node)]))
+  )
+  const unframed = createdNodes.filter((node) => !framed.includes(node))
+  const separations = separateBatch(
+    [...obstacles, ...framed.map((node) => toPlacementRect(measure(node)))],
+    unframed.map((node) => toPlacementRect(measure(node)))
+  )
+  unframed.forEach((node, index) => {
+    const { dx, dy } = separations[index]
+    if (dx !== 0 || dy !== 0) node.pos = [node.pos[0] + dx, node.pos[1] + dy]
+  })
 }
 
 function framesAny(

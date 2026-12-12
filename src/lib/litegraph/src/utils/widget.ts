@@ -8,6 +8,7 @@ import type {
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { UUID } from '@/utils/uuid'
+import { findLastIndex } from '@/utils/arrayUtil'
 
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { evaluateMathExpression } from '@/lib/litegraph/src/utils/mathParser'
@@ -19,28 +20,6 @@ import { evaluateMathExpression } from '@/lib/litegraph/src/utils/mathParser'
  */
 export function getWidgetStep(options: IWidgetOptions): number {
   return options.step2 || (options.step || 10) * 0.1
-}
-
-/**
- * Coerces a numeric widget value for legacy canvas rendering.
- *
- * Persisted workflows and extension-provided widgets can contain values that do
- * not match the current numeric widget type. Keep coercion at this runtime
- * boundary so an invalid value cannot throw and stop the canvas render loop.
- */
-export function coerceNumericWidgetValue(value: unknown): number {
-  try {
-    return Number(value)
-  } catch {
-    return Number.NaN
-  }
-}
-
-export function formatNumericWidgetValue(
-  value: unknown,
-  precision = 3
-): string {
-  return coerceNumericWidgetValue(value).toFixed(precision)
 }
 
 function localeNumberSymbols(locale: string) {
@@ -69,7 +48,8 @@ function resolveSeparators(
   groups: ReadonlySet<string>
 ) {
   const chars = Array.from(numberToken)
-  const decimalIndex = chars.findLastIndex(
+  const decimalIndex = findLastIndex(
+    chars,
     (char) =>
       decimals.has(char) && chars.indexOf(char) === chars.lastIndexOf(char)
   )
@@ -199,12 +179,13 @@ export function deriveWidgetRenderState(
 }
 
 export function resolveNodeRootGraphId(
-  node: Pick<LGraphNode, 'graph'>
-): UUID | undefined
-export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
   fallbackGraphId: UUID
 ): UUID
+export function resolveNodeRootGraphId(
+  node: Pick<LGraphNode, 'graph'>,
+  fallbackGraphId?: UUID
+): UUID | undefined
 export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
   fallbackGraphId?: UUID

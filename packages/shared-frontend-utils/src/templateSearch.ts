@@ -120,16 +120,21 @@ const ACRONYMS: Record<string, string> = {
   cn: 'controlnet'
 }
 
+function ownValue(record: Record<string, string>, key: string) {
+  return Object.hasOwn(record, key) ? record[key] : undefined
+}
+
 export function expandAbbreviation(token: string): string | null {
   const lower = token.trim().toLowerCase()
-  if (ACRONYMS[lower]) return ACRONYMS[lower]
+  const acronym = ownValue(ACRONYMS, lower)
+  if (acronym) return acronym
 
   const match = lower.match(/^([a-z]+)2([a-z]+)$/)
   if (!match) return null
-  const left = MODALITY_STEMS[match[1]]
-  const right = MODALITY_STEMS[match[2]]
+  const left = ownValue(MODALITY_STEMS, match[1])
+  const right = ownValue(MODALITY_STEMS, match[2])
   if (!left || !right) return null
-  if (left === right) return SAME_MODALITY_EDIT[left] ?? left
+  if (left === right) return ownValue(SAME_MODALITY_EDIT, left) ?? left
   return `${left} ${right}`
 }
 
@@ -203,14 +208,45 @@ export function rankByRelevanceThenUsage(hits: SearchResult[]): SearchResult[] {
 }
 
 /** Ordered template names for a query: literal matches first, then dedup'd expansion matches. */
-export function searchTemplates(
+function wordMatches(
+  index: MiniSearch<SearchableTemplate>,
+  word: string
+): Set<string> {
+  const ids = new Set(
+    index.search(word, searchOptions('AND')).map((hit) => String(hit.id))
+  )
+  const parts = tokenize(word).filter((token) => token !== word.toLowerCase())
+  if (parts.length > 1) {
+    for (const hit of index.search(parts.join(' '), searchOptions('AND')))
+      ids.add(String(hit.id))
+  }
+  return ids
+}
+
+function everyWordHits(
   index: MiniSearch<SearchableTemplate>,
   query: string
+): SearchResult[] {
+  const perWord = query
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => wordMatches(index, word))
+  return index
+    .search(query, searchOptions('OR'))
+    .filter((hit) => perWord.every((ids) => ids.has(String(hit.id))))
+}
+
+/** With `everyTerm`, only templates that match every typed word are returned; a word like "wan2.2" also matches its parts, "wan" and "2.2". */
+export function searchTemplates(
+  index: MiniSearch<SearchableTemplate>,
+  query: string,
+  { everyTerm = false }: { everyTerm?: boolean } = {}
 ): string[] {
   const trimmed = query.trim()
   if (!trimmed) return []
 
   const andThenOr = (q: string): SearchResult[] => {
+    if (everyTerm) return rankByRelevanceThenUsage(everyWordHits(index, q))
     const and = index.search(q, searchOptions('AND'))
     const hits = and.length > 0 ? and : index.search(q, searchOptions('OR'))
     return rankByRelevanceThenUsage(hits)

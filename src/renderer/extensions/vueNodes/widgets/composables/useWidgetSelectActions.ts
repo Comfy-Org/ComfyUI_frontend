@@ -18,7 +18,7 @@ import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import {
@@ -26,6 +26,7 @@ import {
   isUntypedOrVideoWithoutExtension
 } from '@/utils/mediaUploadUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 const BYTES_PER_MB = 1024 * 1024
 interface UploadResponse extends UploadImageResponse {
@@ -169,6 +170,7 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
   const handleFilesUpdate = wrapWithErrorHandlingAsync(
     async (files: File[]) => {
+      if (blockForSignUp()) return
       if (files.length === 0) return
       const isRejectedVideo = toValue(options.videoOnly)
         ? isUntypedOrVideoWithoutExtension
