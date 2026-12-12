@@ -24,7 +24,7 @@ export type AlignAction =
 
 export const ALIGNED_EPSILON = 0.5
 
-type RowEnd = 'start' | 'end'
+export type RowEnd = 'start' | 'end'
 
 const LANE_TOLERANCE = 20
 

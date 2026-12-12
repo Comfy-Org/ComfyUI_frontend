@@ -198,6 +198,7 @@ export class CanvasPointer {
         type: 'down',
         position: positionOf(e),
         timeStamp: e.timeStamp,
+        button: e.button,
         policy: CanvasPointer.gesturePolicy()
       },
       e

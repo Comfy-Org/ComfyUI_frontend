@@ -20,6 +20,7 @@ const forwarded = useForwardPropsEmits(restProps, emits)
 <template>
   <DropdownMenuRadioItem
     v-bind="forwarded"
+    data-part="menu-item"
     :class="cn(menuItemClass, 'w-full', className)"
   >
     <slot />

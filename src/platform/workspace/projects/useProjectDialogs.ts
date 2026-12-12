@@ -45,12 +45,18 @@ export function useProjectDialogs() {
     })
   }
 
-  function showCopyToProjectDialog(workflowName: string, mirrorName: string) {
+  function showCopyToProjectDialog(
+    workflowName: string,
+    mirrorName: string,
+    sourceWorkflow?: { id: string; latestVersion: number }
+  ) {
     if (!projectsStore.available) return
     dialogStore.showDialog({
       key: COPY_TO_PROJECT_DIALOG_KEY,
       component: CopyToProjectDialogContent,
-      props: { workflowName, mirrorName },
+      props: sourceWorkflow
+        ? { workflowName, mirrorName, sourceWorkflow }
+        : { workflowName, mirrorName },
       dialogComponentProps: { headless: true }
     })
   }

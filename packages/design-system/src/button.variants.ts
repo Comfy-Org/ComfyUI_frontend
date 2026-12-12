@@ -11,6 +11,7 @@ export const buttonVariants = cva({
       destructive: 'bg-destructive text-foreground hover:bg-destructive/90',
       textonly: 'bg-transparent text-foreground hover:bg-accent',
       'muted-textonly': 'bg-transparent text-muted-foreground hover:bg-accent',
+      inherit: 'bg-transparent text-inherit',
       'destructive-textonly':
         'bg-transparent text-destructive hover:bg-destructive/10',
       outline:
@@ -58,6 +59,7 @@ const variants = [
   'destructive',
   'textonly',
   'muted-textonly',
+  'inherit',
   'destructive-textonly',
   'outline',
   'link',

@@ -10,13 +10,11 @@ import CloudSignInForm from '@/platform/cloud/onboarding/components/CloudSignInF
 
 const LOGIN_COPY = enMessages.auth.login
 
-function renderForm(
-  authError?: string,
-  messages: Record<string, object | string> = {}
-) {
-  const router = createRouter({
+function makeRouter() {
+  return createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/cloud/login', component: { template: '<div />' } },
       {
         path: '/cloud/forgot-password',
         name: 'cloud-forgot-password',
@@ -24,6 +22,13 @@ function renderForm(
       }
     ]
   })
+}
+
+function renderForm(
+  authError?: string,
+  messages: Record<string, object | string> = {},
+  router = makeRouter()
+) {
   return render(CloudSignInForm, {
     props: { authError },
     global: {
@@ -64,6 +69,22 @@ describe('CloudSignInForm', () => {
     expect(
       screen.queryByText('The password you entered is incorrect.')
     ).not.toBeInTheDocument()
+  })
+
+  it('keeps the account switch and return path when opening password recovery', async () => {
+    const router = makeRouter()
+    const query = { switchAccount: 'true', previousFullPath: '%2Fworkspace' }
+    await router.push({ path: '/cloud/login', query })
+    renderForm(undefined, enMessages, router)
+
+    await userEvent.click(
+      screen.getByRole('link', { name: LOGIN_COPY.forgotPassword })
+    )
+
+    expect(router.currentRoute.value).toMatchObject({
+      name: 'cloud-forgot-password',
+      query
+    })
   })
 })
 
