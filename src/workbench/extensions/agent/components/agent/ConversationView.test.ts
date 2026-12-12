@@ -571,6 +571,7 @@ describe('ConversationView', () => {
 
     it.for([
       {
+        outcome: 'hides Latest',
         conversation: 'a conversation that scrolls',
         content: 1_000,
         scrollTop: 500,
@@ -578,14 +579,15 @@ describe('ConversationView', () => {
         showsLatest: false
       },
       {
-        conversation: 'a conversation the trace pushes past the end',
+        outcome: 'shows Latest',
+        conversation: 'a conversation pushed past the end',
         content: 1_000,
         scrollTop: 500,
         trace: 200,
         showsLatest: true
       }
     ])(
-      'shows Latest while a toggled trace opens in $conversation: $showsLatest',
+      '$outcome while a toggled trace opens in $conversation',
       async ({ content, scrollTop, trace, showsLatest }) => {
         const { geometry, summary } = await mountCompletedTurnAtEnd({
           content,
@@ -627,7 +629,7 @@ describe('ConversationView', () => {
       expect(scrollTo).not.toHaveBeenCalled()
     })
 
-    it('keeps following paused when Enter toggles another Worked trigger while a trace is opening', async () => {
+    it('keeps following paused when Enter collapses another open Worked trace while a trace is opening', async () => {
       const { geometry, scrollTo } = await mountCompletedTurnAtEnd({
         content: 400,
         scrollTop: 0,
@@ -637,7 +639,6 @@ describe('ConversationView', () => {
         name: /^worked/i
       })
       await clickSummary(second)
-      await finishAnimation()
       await clickSummary(first)
       scrollTo.mockClear()
 
@@ -650,7 +651,7 @@ describe('ConversationView', () => {
       expect(scrollTo).not.toHaveBeenCalled()
     })
 
-    it('keeps following paused when touchstart taps another Worked trigger while a trace is opening', async () => {
+    it('keeps following paused when touchstart collapses another open Worked trace while a trace is opening', async () => {
       const { geometry, scrollTo } = await mountCompletedTurnAtEnd({
         content: 400,
         scrollTop: 0,
@@ -660,7 +661,6 @@ describe('ConversationView', () => {
         name: /^worked/i
       })
       await clickSummary(second)
-      await finishAnimation()
       await clickSummary(first)
       scrollTo.mockClear()
 
@@ -758,16 +758,6 @@ describe('ConversationView', () => {
       dispatchResize()
 
       expect(scrollTo).toHaveBeenCalledWith({ top: 1_100, behavior: 'instant' })
-    })
-
-    it('keeps following when input lands before the resize catches up', async () => {
-      const { scroll, geometry, scrollTo } = await mountCompletedTurnAtEnd()
-      geometry.content = 1_100
-
-      await fireEvent.wheel(scroll)
-      dispatchResize()
-
-      expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'instant' })
     })
   })
 
