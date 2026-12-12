@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { anchorAt, scrollTopFor } from './virtualGridAnchor'
+import { anchorAt, scrollTopFor, scrollTopToShow } from './virtualGridAnchor'
 
 describe('virtualGridAnchor', () => {
   const grid = {
@@ -64,5 +64,21 @@ describe('virtualGridAnchor', () => {
   it('never scrolls above the top', () => {
     const anchor = anchorAt({ x: 0, y: 90 }, { ...grid, scrollTop: 0 })
     expect(scrollTopFor(anchor, 2, { rowTop: 0, rowPitch: 50 })).toBe(0)
+  })
+
+  describe('scrollTopToShow', () => {
+    it.for([
+      { case: 'shown at the top', top: 0, scrollTop: 0, want: 0 },
+      { case: 'shown flush with the bottom', top: 280, scrollTop: 0, want: 0 },
+      { case: 'cut off at the bottom', top: 281, scrollTop: 0, want: 141 },
+      { case: 'far below', top: 1376, scrollTop: 0, want: 1236 },
+      { case: 'cut off at the top', top: 499, scrollTop: 500, want: 359 },
+      { case: 'above, near the start', top: 16, scrollTop: 500, want: 0 },
+      { case: 'shown after scrolling', top: 560, scrollTop: 500, want: 500 }
+    ])('$case', ({ top, scrollTop, want }) => {
+      expect(
+        scrollTopToShow({ top, height: 120 }, { scrollTop, viewHeight: 400 })
+      ).toBe(want)
+    })
   })
 })

@@ -57,7 +57,7 @@ async function framedAspects(dropdown: WidgetSelectDropdownFixture) {
   for (const { name } of FRAMED_IMAGES) {
     await search.fill(name)
     const thumbnail = dropdown.menu.getByRole('img', { name, exact: true })
-    await expect(thumbnail).toBeVisible()
+    await expect(thumbnail).toBeInViewport({ ratio: 1 })
     await expect
       .poll(() =>
         thumbnail.evaluate(
@@ -425,6 +425,69 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
           await expect(dropdown.popover).toHaveAttribute('data-side', 'bottom')
           await expect(dropdown.popover).toBeInViewport({ ratio: 1 })
         })
+      })
+    })
+
+    test('scrolls the selected image into view each time the picker opens', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const selectedName = 'scroll-reveal-selected.png'
+      await uploadInputImage(
+        comfyPage,
+        comfyFiles,
+        selectedName,
+        'images/picker-tiny-24x24.png'
+      )
+      const newerNames = Array.from(
+        { length: 40 },
+        (_, i) => `scroll-reveal-newer-${i}.png`
+      )
+      await Promise.all(
+        newerNames.map((name) =>
+          uploadInputImage(
+            comfyPage,
+            comfyFiles,
+            name,
+            'images/picker-tiny-24x24.png'
+          )
+        )
+      )
+      await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
+      await comfyPage.workflow.loadWorkflow('widgets/load_image_widget', {
+        nodes: { 10: { widgets_values: [selectedName, 'image'] } }
+      })
+
+      const dropdown = WidgetSelectDropdownFixture.fromTrigger(
+        comfyPage.vueNodes
+          .getNodeByTitle('Load Image')
+          .getByRole('button', { name: 'image', exact: true })
+      )
+      await expect(dropdown.trigger).toContainText(selectedName)
+      const selectedImage = dropdown.menu.getByRole('img', {
+        name: selectedName,
+        exact: true
+      })
+
+      await test.step('Open the image picker', async () => {
+        await dropdown.open()
+        await dropdown.expectItemShownWhole(selectedName)
+      })
+
+      await test.step('Scroll to the top', async () => {
+        await selectedImage.hover()
+        await comfyPage.page.mouse.wheel(0, -100_000)
+        await expect(selectedImage).toBeHidden()
+      })
+
+      await test.step('Close the picker', async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(dropdown.menu).toBeHidden()
+      })
+
+      await test.step('Open it again', async () => {
+        await dropdown.open()
+        await dropdown.expectItemShownWhole(selectedName)
       })
     })
 

@@ -181,6 +181,7 @@ useThumbnailZoom(
       :min-item-width="layoutConfig.minItemWidth"
       :max-item-width="layoutConfig.maxItemWidth"
       :buffer-rows="2"
+      :reveal-index="menuItems.findIndex(isSelected)"
       class="mt-2 min-h-0 flex-1"
       :on-load-more="loadMore"
       :can-load-more="hasMore"

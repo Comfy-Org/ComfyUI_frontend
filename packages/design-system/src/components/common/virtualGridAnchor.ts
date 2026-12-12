@@ -29,6 +29,18 @@ export function anchorAt(
   }
 }
 
+/** The scroll offset that shows `item` whole: unchanged when it already shows, otherwise centering it. */
+export function scrollTopToShow(
+  item: { top: number; height: number },
+  view: { scrollTop: number; viewHeight: number }
+): number {
+  const isShown =
+    item.top >= view.scrollTop &&
+    item.top + item.height <= view.scrollTop + view.viewHeight
+  if (isShown) return view.scrollTop
+  return Math.max(0, item.top - (view.viewHeight - item.height) / 2)
+}
+
 /** The scroll offset that puts `anchor` back under its focus point after the grid reflows. */
 export function scrollTopFor(
   anchor: GridAnchor,

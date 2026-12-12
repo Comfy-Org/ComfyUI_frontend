@@ -75,6 +75,20 @@ export class WidgetSelectDropdownFixture {
     await searchInput.press('Enter')
   }
 
+  async expectItemShownWhole(name: string): Promise<void> {
+    const item = this.menu.getByRole('img', { name, exact: true })
+    await expect(async () => {
+      const itemBox = await item.boundingBox()
+      const menuBox = await this.menu.boundingBox()
+      expect(itemBox, `${name} is rendered`).not.toBeNull()
+      expect(menuBox).not.toBeNull()
+      expect(itemBox!.y).toBeGreaterThanOrEqual(menuBox!.y)
+      expect(itemBox!.y + itemBox!.height).toBeLessThanOrEqual(
+        menuBox!.y + menuBox!.height
+      )
+    }).toPass({ timeout: 5000 })
+  }
+
   async selectedItem(): Promise<string> {
     return await this.selection.innerText()
   }
