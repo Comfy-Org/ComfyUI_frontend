@@ -13,6 +13,7 @@ import {
   isWidgetHiddenInPanel,
   isWidgetVisibleOnSurface,
   occupiesCanvasRow,
+  participatesInCanvasLayout,
   setWidgetAdvanced,
   setWidgetHiddenInPanel,
   WIDGET_SURFACES
@@ -126,7 +127,7 @@ describe('isWidgetVisibleOnSurface', () => {
   it('suppression hides on every surface regardless of tier', () => {
     const suppressed = {
       surfaces: { ...shown.surfaces },
-      suppression: { byExtension: false, byConnection: true }
+      suppression: { byExtension: false, byConnection: true, byUser: false }
     }
     expect(
       isWidgetVisibleOnSurface(suppressed, 'canvas', { showAdvanced: true })
@@ -185,6 +186,64 @@ describe('occupiesCanvasRow', () => {
     })
     expect(occupiesCanvasRow(visibility, { showAdvanced: false })).toBe(false)
     expect(occupiesCanvasRow(visibility, { showAdvanced: true })).toBe(true)
+  })
+})
+
+describe('user Hide (byUser)', () => {
+  function userHidden(advanced = false) {
+    const visibility = deriveWidgetVisibility({ type: 'number', advanced })
+    visibility.suppression.byUser = true
+    return visibility
+  }
+
+  it.for(WIDGET_SURFACES)(
+    'hides on %s whatever the advanced toggle says',
+    (surface) => {
+      for (const advanced of [false, true])
+        for (const showAdvanced of [false, true])
+          expect(
+            isWidgetVisibleOnSurface(userHidden(advanced), surface, {
+              showAdvanced
+            })
+          ).toBe(false)
+    }
+  )
+
+  it('leaves the stored tiers alone, so Show returns an advanced input to advanced', () => {
+    const visibility = userHidden(true)
+    expect(visibility.surfaces).toEqual(
+      deriveWidgetVisibility({ type: 'number', advanced: true }).surfaces
+    )
+
+    visibility.suppression.byUser = false
+
+    expect(
+      isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: false })
+    ).toBe(false)
+    expect(
+      isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: true })
+    ).toBe(true)
+  })
+
+  it('drops the canvas row and layout slot, unless a cable keeps the row', () => {
+    const visibility = userHidden()
+    expect(occupiesCanvasRow(visibility, { showAdvanced: true })).toBe(false)
+    expect(participatesInCanvasLayout(visibility)).toBe(false)
+
+    visibility.suppression.byConnection = true
+
+    expect(occupiesCanvasRow(visibility, { showAdvanced: false })).toBe(true)
+    expect(participatesInCanvasLayout(visibility)).toBe(true)
+  })
+
+  it('is invisible to legacy widget.hidden reads and writes', () => {
+    const visibility = userHidden()
+    expect(isWidgetHidden(visibility)).toBe(false)
+
+    applyLegacyHiddenWrite(visibility, true)
+    applyLegacyHiddenWrite(visibility, false)
+
+    expect(visibility.suppression.byUser).toBe(true)
   })
 })
 

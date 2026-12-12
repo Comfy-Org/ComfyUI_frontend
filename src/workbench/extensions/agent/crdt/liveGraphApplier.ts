@@ -87,6 +87,7 @@ import {
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
+import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 
 export type NodeChange = 'add' | 'update' | 'delete'
 
@@ -3036,6 +3037,8 @@ function applyProperties(
   for (const [key, value] of Object.entries(properties ?? {})) {
     if (node.properties[key] !== value) node.setProperty(key, value)
   }
+  if (node.isSubgraphNode() && !(HIDDEN_INPUTS_PROPERTY in (properties ?? {})))
+    node.setProperty(HIDDEN_INPUTS_PROPERTY, [])
 }
 
 function applyAppearance(

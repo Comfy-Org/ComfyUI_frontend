@@ -335,6 +335,8 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
       return existing.state
     }
 
+    const byUser =
+      existing?.visibility.suppression.byUser ?? visibility.suppression.byUser
     if (existing) components.remove(widgetId)
     const state: WidgetState = {
       ...init,
@@ -347,7 +349,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
       render: { ...renderState },
       visibility: {
         surfaces: { ...visibility.surfaces },
-        suppression: { ...visibility.suppression }
+        suppression: { ...visibility.suppression, byUser }
       }
     })
     appendNodeWidgetOrder(widgetId)

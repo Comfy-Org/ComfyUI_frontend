@@ -7,10 +7,8 @@ import type {
   InsertResult as ClipboardPasteResult
 } from '@/core/graph/clipboard/graphTransfer'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
-import {
-  isHiddenAutogrowGroupInput,
-  setSubgraphInputDragType
-} from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 import type {
   ContextMenu,
   LGraph,
@@ -2824,7 +2822,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         const isInSlot =
           input instanceof NodeInputSlot
@@ -3093,7 +3091,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         if (
           isInRectangle(

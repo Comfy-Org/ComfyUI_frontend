@@ -109,7 +109,7 @@ export function deriveWidgetVisibility(
     isLegacyHiddenWidgetType(source.type)
   return {
     surfaces: deriveWidgetSurfaces(source),
-    suppression: { byExtension: hidden, byConnection: false }
+    suppression: { byExtension: hidden, byConnection: false, byUser: false }
   }
 }
 
@@ -137,24 +137,38 @@ export function isWidgetVisibleOnSurface(
   view: { showAdvanced: boolean }
 ): boolean {
   const { surfaces, suppression } = visibility
-  if (suppression.byExtension || suppression.byConnection) return false
+  if (suppression.byExtension || suppression.byConnection || suppression.byUser)
+    return false
   return isTierVisible(surfaces[surface], view)
 }
 
 /**
  * Whether the widget keeps its legacy-canvas layout row. A
  * connection-suppressed widget renders no control but still occupies its row,
- * anchoring the connected input slot dot and the widget name.
+ * anchoring the connected input slot dot and the widget name. A user-hidden
+ * widget leaves no row.
  */
 export function occupiesCanvasRow(
   visibility: WidgetVisibilityComponent,
   view: { showAdvanced: boolean }
 ): boolean {
-  if (visibility.suppression.byExtension) return false
-  return (
-    visibility.suppression.byConnection ||
-    isTierVisible(visibility.surfaces.canvas, view)
-  )
+  const { suppression } = visibility
+  if (suppression.byExtension) return false
+  if (suppression.byConnection) return true
+  if (suppression.byUser) return false
+  return isTierVisible(visibility.surfaces.canvas, view)
+}
+
+/**
+ * Whether the widget takes part in legacy-canvas layout at all, whatever the
+ * advanced toggle says.
+ */
+export function participatesInCanvasLayout(
+  visibility: WidgetVisibilityComponent
+): boolean {
+  const { surfaces, suppression } = visibility
+  if (suppression.byExtension || surfaces.canvas === 'never') return false
+  return suppression.byConnection || !suppression.byUser
 }
 
 function isNeverShown(surfaces: WidgetSurfaces): boolean {
@@ -165,7 +179,11 @@ function isNeverShown(surfaces: WidgetSurfaces): boolean {
   )
 }
 
-/** Legacy `widget.hidden` read: suppressed, or statically hidden everywhere. */
+/**
+ * Legacy `widget.hidden` read: suppressed, or statically hidden everywhere.
+ * A user's Hide (`byUser`) is not part of it, so extension reads and writes of
+ * `widget.hidden` never see or undo it.
+ */
 export function isWidgetHidden(visibility: WidgetVisibilityComponent): boolean {
   return (
     visibility.suppression.byExtension ||

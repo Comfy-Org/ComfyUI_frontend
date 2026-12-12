@@ -138,6 +138,21 @@ export function bindMultilineTextareaWidget(
   })
 }
 
+class PromotedMultilineWidget extends DOMWidgetImpl<
+  HTMLTextAreaElement,
+  string
+> {
+  private _linked = false
+
+  override get connectionSuppressed(): boolean {
+    return this._linked
+  }
+  override set connectionSuppressed(value: boolean | undefined) {
+    this._linked = value === true
+    if (this._linked) this.visibility.suppression.byUser = false
+  }
+}
+
 interface PromotedMultilineWidgetContext {
   subgraphNode: LGraphNode
   input: INodeInputSlot
@@ -173,7 +188,7 @@ export function createPromotedMultilineWidget(
     input.label ?? input.name
   )
 
-  const widget = new DOMWidgetImpl<HTMLTextAreaElement, string>({
+  const widget = new PromotedMultilineWidget({
     node: subgraphNode,
     name: input.name,
     type: 'customtext',
@@ -190,6 +205,8 @@ export function createPromotedMultilineWidget(
     }
   })
 
+  const visibility = widgetStore.getWidgetVisibility(widgetId)
+  if (visibility) widget.bindVisibility(visibility)
   bindMultilineTextareaWidget(widget, element)
   useDomWidgetStore().registerWidget(widget)
 

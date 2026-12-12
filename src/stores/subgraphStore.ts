@@ -31,7 +31,16 @@ import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { UserFile, UserFileSaveOptions } from '@/stores/userFileStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
+import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+
+function withoutHiddenInputs<T extends { properties?: object }>(node: T): T {
+  if (!node.properties || !(HIDDEN_INPUTS_PROPERTY in node.properties))
+    return node
+  const { [HIDDEN_INPUTS_PROPERTY]: _hidden, ...properties } =
+    node.properties as Record<string, unknown>
+  return { ...node, properties }
+}
 
 async function confirmOverwrite(name: string): Promise<boolean | null> {
   return await useDialogService().confirm({
@@ -349,10 +358,15 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       revision: 0,
       last_node_id: subgraphNode.id,
       last_link_id: 0,
-      nodes,
+      nodes: nodes.map(withoutHiddenInputs),
       links: [] as never[],
       version: 0.4,
-      definitions: { subgraphs }
+      definitions: {
+        subgraphs: subgraphs.map((definition) => ({
+          ...definition,
+          nodes: definition.nodes?.map(withoutHiddenInputs)
+        }))
+      }
     }
     const name =
       providedName ??
