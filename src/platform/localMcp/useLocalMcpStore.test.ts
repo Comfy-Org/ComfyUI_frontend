@@ -16,10 +16,14 @@ vi.mock(import('@/platform/queue/services/jobOutputCache'), { spy: true })
 
 const NOW = 1_000_000
 
-const task = (id: string, createTime = NOW + 10) =>
+const task = (
+  id: string,
+  createTime = NOW + 10,
+  status: JobListItem['status'] = 'completed'
+) =>
   new TaskItemImpl({
     id,
-    status: 'completed',
+    status,
     create_time: createTime,
     outputs_count: 0,
     previewable_outputs_count: 0,
@@ -115,6 +119,28 @@ describe('useLocalMcpStore', () => {
       })
     })
 
+    it('waits for a running MCP job to finish before reading its source', async () => {
+      vi.mocked(getJobDetail).mockImplementation(async (id) =>
+        id === 'job-1'
+          ? detailWithSource(LOCAL_MCP_USAGE_SOURCE)
+          : detailWithSource()
+      )
+      const store = useLocalMcpStore()
+      store.startWatching()
+
+      const queueStore = useQueueStore()
+      queueStore.runningTasks = [task('job-1', NOW + 10, 'in_progress')]
+      await flush()
+      expect(getJobDetail).not.toHaveBeenCalled()
+
+      queueStore.runningTasks = []
+      queueStore.historyTasks = [task('job-1')]
+      await flush()
+
+      expect(getJobDetail).toHaveBeenCalledExactlyOnceWith('job-1')
+      expect(store.connected).toBe(true)
+    })
+
     it('ignores jobs from other sources', async () => {
       vi.mocked(getJobDetail).mockResolvedValue(
         detailWithSource('comfyui-frontend')
@@ -198,6 +224,25 @@ describe('useLocalMcpStore', () => {
       expect(
         vi.mocked(getJobDetail).mock.calls.filter(([id]) => id === 'job-1')
       ).toHaveLength(2)
+      expect(store.connected).toBe(true)
+    })
+
+    it('retries a finished job on the next queue refresh after a failed detail', async () => {
+      vi.mocked(getJobDetail)
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValue(detailWithSource(LOCAL_MCP_USAGE_SOURCE))
+      const store = useLocalMcpStore()
+      store.startWatching()
+
+      const queueStore = useQueueStore()
+      queueStore.historyTasks = [task('job-1')]
+      await flush()
+      expect(store.connected).toBe(false)
+
+      queueStore.pendingTasks = []
+      await flush()
+
+      expect(getJobDetail).toHaveBeenCalledTimes(2)
       expect(store.connected).toBe(true)
     })
 
