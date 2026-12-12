@@ -155,13 +155,22 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   /**
    * Hides a promoted input on this node instance only. Refused for an input
-   * fed by a cable, which has no widget to hide.
+   * with a cable, including a floating one ending at a reroute.
    * @returns `true` when the input is now hidden by this call.
    */
   hideInput(name: string): boolean {
-    const input = this.inputs.find((candidate) => candidate.name === name)
-    if (!input || input.link != null) return false
+    const index = this.inputs.findIndex((candidate) => candidate.name === name)
+    if (index < 0) return false
+    const input = this.inputs[index]
+    if (input.link != null || this._hasFloatingInputLink(index)) return false
     return this._setInputHidden(input, true)
+  }
+
+  private _hasFloatingInputLink(index: number): boolean {
+    for (const link of this.graph?.floatingLinks.values() ?? []) {
+      if (link.target_id === this.id && link.target_slot === index) return true
+    }
+    return false
   }
 
   /**

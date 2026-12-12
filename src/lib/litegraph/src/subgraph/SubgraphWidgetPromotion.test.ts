@@ -16,6 +16,7 @@ import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import {
   LegacyWidget,
   LGraphNode,
+  LLink,
   LiteGraph,
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
@@ -34,6 +35,7 @@ import {
 } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -497,6 +499,17 @@ describe('Hide input', () => {
     expect(a.host.hideInput('value')).toBe(false)
     expect(a.host.isInputHidden('value')).toBe(false)
     expect(a.host.serialize().properties).not.toHaveProperty('hiddenInputs')
+  })
+
+  it('refuses to hide an input with a floating cable', () => {
+    const { subgraph } = createTextSubgraph()
+    const a = addHost(subgraph, 'edited-73')
+    subgraph.rootGraph.addFloatingLink(
+      new LLink(toLinkId(-1), 'STRING', UNASSIGNED_NODE_ID, -1, a.host.id, 0)
+    )
+
+    expect(a.host.hideInput('value')).toBe(false)
+    expect(a.host.isInputHidden('value')).toBe(false)
   })
 
   it('reports whether Hide and Show changed anything', () => {
