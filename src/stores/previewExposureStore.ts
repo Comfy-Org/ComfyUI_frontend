@@ -7,7 +7,7 @@ import type {
   ResolvedPreviewChain
 } from '@/core/graph/subgraph/preview/previewExposureChain'
 import { resolvePreviewExposureChain } from '@/core/graph/subgraph/preview/previewExposureChain'
-import type { PromotedWidgetSource } from '@/core/graph/subgraph/promotedWidgetTypes'
+import { SUBGRAPH_HOST_PREVIEW } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
 
 import { nextUniqueName } from '@/lib/litegraph/src/strings'
@@ -104,7 +104,10 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
     const hosts = _getHostsForGraph(rootGraphId)
     const current = hosts.get(hostNodeLocator) ?? []
     const existingNames = current.map((e) => e.name)
-    const name = nextUniqueName(source.sourcePreviewName, existingNames)
+    const name = nextUniqueName(source.sourcePreviewName, [
+      ...existingNames,
+      SUBGRAPH_HOST_PREVIEW
+    ])
     const entry: PreviewExposure = {
       name,
       sourceNodeId: toNodeId(source.sourceNodeId),
@@ -137,16 +140,6 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
     exposures.value.delete(rootGraphId)
   }
 
-  function getExposuresAsPromotionShape(
-    rootGraphId: UUID,
-    hostNodeLocator: string
-  ): PromotedWidgetSource[] {
-    return getExposures(rootGraphId, hostNodeLocator).map((exposure) => ({
-      sourceNodeId: exposure.sourceNodeId,
-      sourceWidgetName: exposure.sourcePreviewName
-    }))
-  }
-
   /**
    * @param resolveNestedHost If provided, recurses through nested SubgraphNode
    * boundaries; otherwise the chain is a single-step walk on the starting host.
@@ -166,7 +159,6 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
 
   return {
     getExposures,
-    getExposuresAsPromotionShape,
     setExposures,
     addExposure,
     removeExposure,

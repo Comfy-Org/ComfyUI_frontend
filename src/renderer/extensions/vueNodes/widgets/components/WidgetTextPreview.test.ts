@@ -79,9 +79,12 @@ function renderPreview(
   }
 
   if (opts.file) {
-    useNodeOutputStore().nodeOutputs[LOCATOR] = fromPartial<
-      NodeOutputWith<{ files?: ResultItem[] }>
-    >({ files: [opts.file] })
+    useNodeOutputStore().setOutputsByLocatorId(
+      LOCATOR,
+      fromPartial<NodeOutputWith<{ files?: ResultItem[] }>>({
+        files: [opts.file]
+      })
+    )
   }
 
   return render(WidgetTextPreview, {

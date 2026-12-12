@@ -1,7 +1,10 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId
+} from '@comfyorg/graph-model/nodeIdentification'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -41,7 +44,7 @@ describe('built-in text output presentation', () => {
       await nextTick()
       expect(preview.value).toBe('first\n\nsecond')
 
-      outputs.nodeOutputs = {}
+      outputs.resetAllOutputsAndPreviews()
       await nextTick()
       expect(preview.value).toBe('')
     }
@@ -103,7 +106,9 @@ describe('built-in text output presentation', () => {
 
   it('restores saved output when a preview is registered', async () => {
     const outputs = useNodeOutputStore()
-    outputs.nodeOutputs['1'] = { text: 'restored' }
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, '1'), {
+      text: 'restored'
+    })
 
     const { preview } = createPreview()
     await nextTick()
@@ -114,7 +119,9 @@ describe('built-in text output presentation', () => {
   it('does not persist output text or preview mode in the workflow', async () => {
     const { node, preview, outputs } = createPreview()
     node.serialize_widgets = true
-    outputs.nodeOutputs[String(node.id)] = { text: 'runtime only' }
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, node.id), {
+      text: 'runtime only'
+    })
     await nextTick()
 
     expect(preview.value).toBe('runtime only')
@@ -123,11 +130,15 @@ describe('built-in text output presentation', () => {
 
   it('stops updating removed widgets and restores output on re-add', async () => {
     const { node, preview, outputs } = createPreview()
-    outputs.nodeOutputs[String(node.id)] = { text: 'before removal' }
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, node.id), {
+      text: 'before removal'
+    })
     await nextTick()
 
     app.rootGraph.remove(node)
-    outputs.nodeOutputs[String(node.id)] = { text: 'after removal' }
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, node.id), {
+      text: 'after removal'
+    })
     await nextTick()
 
     expect(preview.value).toBe('before removal')
@@ -146,7 +157,9 @@ describe('built-in text output presentation', () => {
     const { node, preview, scope, outputs } = createPreview()
     scope.stop()
 
-    outputs.nodeOutputs[String(node.id)] = { text: 'after disposal' }
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, node.id), {
+      text: 'after disposal'
+    })
     await nextTick()
 
     expect(preview.value).toBe('')

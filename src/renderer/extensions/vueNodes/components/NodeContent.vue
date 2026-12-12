@@ -9,6 +9,7 @@
         v-if="hasMedia && media?.type === 'video'"
         :image-urls="media.items.map((item) => resultItemPreviewUrl(item))"
         :node-id
+        :fits-container
         class="mt-2 flex-auto"
       />
       <AudioPreview
@@ -23,7 +24,10 @@
         :full-resolution
         :sole-image
         class="flex-auto"
-        :style="{ marginTop: `${IMAGE_PREVIEW_MARGIN_TOP}px` }"
+        :style="{
+          marginTop: `${IMAGE_PREVIEW_MARGIN_TOP}px`,
+          ...(fitsContainer && { minHeight: 0 })
+        }"
       />
     </slot>
   </div>
@@ -43,12 +47,14 @@ import VideoPreview from '@/renderer/extensions/vueNodes/VideoPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { IMAGE_PREVIEW_MARGIN_TOP } from './imagePreviewLayout'
 
-const { nodeId, media, fullResolution, soleImage } = defineProps<{
-  nodeId?: NodeId
-  media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
-  fullResolution?: boolean
-  soleImage?: boolean
-}>()
+const { nodeId, media, fullResolution, soleImage, fitsContainer } =
+  defineProps<{
+    nodeId?: NodeId
+    media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
+    fullResolution?: boolean
+    soleImage?: boolean
+    fitsContainer?: boolean
+  }>()
 
 const hasMedia = computed(() => media && media.items.length > 0)
 

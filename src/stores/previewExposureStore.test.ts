@@ -77,6 +77,15 @@ describe(usePreviewExposureStore, () => {
         'preview_2'
       ])
     })
+
+    it('never names an exposure after the host preview region', () => {
+      const entry = store.addExposure(rootGraphA, hostA, {
+        sourceNodeId: '42',
+        sourcePreviewName: '$$subgraph-host-preview'
+      })
+
+      expect(entry.name).toBe('$$subgraph-host-preview_1')
+    })
   })
 
   describe('setExposures', () => {
@@ -136,28 +145,6 @@ describe(usePreviewExposureStore, () => {
       const before = store.getExposures(rootGraphA, hostA)
       store.removeExposure(rootGraphA, hostA, 'does-not-exist')
       expect(store.getExposures(rootGraphA, hostA)).toEqual(before)
-    })
-  })
-
-  describe('getExposuresAsPromotionShape', () => {
-    it('returns an empty array for unknown host', () => {
-      expect(store.getExposuresAsPromotionShape(rootGraphA, hostA)).toEqual([])
-    })
-
-    it('maps each exposure to {sourceNodeId, sourceWidgetName} preserving order', () => {
-      store.addExposure(rootGraphA, hostA, {
-        sourceNodeId: '42',
-        sourcePreviewName: 'preview'
-      })
-      store.addExposure(rootGraphA, hostA, {
-        sourceNodeId: '43',
-        sourcePreviewName: 'preview'
-      })
-
-      expect(store.getExposuresAsPromotionShape(rootGraphA, hostA)).toEqual([
-        { sourceNodeId: '42', sourceWidgetName: 'preview' },
-        { sourceNodeId: '43', sourceWidgetName: 'preview' }
-      ])
     })
   })
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -15,9 +16,12 @@ function producer(graph: LGraph, filename: string) {
   const node = new LGraphNode('LoadVideo')
   node.addOutput('VIDEO', 'VIDEO')
   graph.add(node)
-  useNodeOutputStore().nodeOutputs[String(node.id)] = {
-    images: [{ filename, type: 'input' }]
-  }
+  useNodeOutputStore().setOutputsByLocatorId(
+    createNodeLocatorId(null, node.id),
+    {
+      images: [{ filename, type: 'input' }]
+    }
+  )
   return node
 }
 
@@ -109,15 +113,18 @@ describe('useVideoConcatClips', () => {
       { name: 'video0', file: undefined }
     ])
 
-    useNodeOutputStore().nodeOutputs[String(concat.id)] = {
-      segments: [
-        [
-          'video0',
-          [String(create.id), 0],
-          { filename: 'segment.mp4', subfolder: '', type: 'temp' }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, concat.id),
+      {
+        segments: [
+          [
+            'video0',
+            [String(create.id), 0],
+            { filename: 'segment.mp4', subfolder: '', type: 'temp' }
+          ]
         ]
-      ]
-    }
+      }
+    )
 
     expect(summarize(clips.value)).toEqual([
       { name: 'video0', file: 'segment.mp4' }

@@ -30,7 +30,7 @@ import {
   enableSubgraphNodeCreation
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -53,7 +53,7 @@ const CATALOG: WidgetCatalog = {
   types: { SaveImage: { widget_order: [] } }
 }
 
-function outputFor(filename: string): ExecutedWsMessage['output'] {
+function outputFor(filename: string): NodeExecutionOutput {
   return { images: [{ filename, subfolder: '', type: 'output' }] }
 }
 
