@@ -72,7 +72,11 @@
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
         <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
-        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'">
+          <template #actions>
+            <TopbarActions />
+          </template>
+        </WorkflowTabs>
       </div>
     </template>
     <template #side-toolbar>
@@ -159,6 +163,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
+import TopbarActions from '@/components/TopbarActions.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
 import AppBuilder from '@/components/builder/AppBuilder.vue'
 import VueNodeSwitchPopup from '@/components/builder/VueNodeSwitchPopup.vue'
