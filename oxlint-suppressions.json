@@ -105,13 +105,16 @@
     }
   },
   "apps/billing-web/src/views/CheckoutView.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
     }
   },
   "apps/billing-web/src/views/FullPageCheckoutView.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 6
+      "count": 7
     }
   },
   "apps/billing-web/src/views/FullPageTopupView.test.ts": {
@@ -209,6 +212,11 @@
       "count": 1
     }
   },
+  "browser_tests/tests/agent/agentBackgroundTabInteriorWidget.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/agent/agentCanvasIsAddedToNotReplaced.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -269,7 +277,17 @@
       "count": 1
     }
   },
+  "browser_tests/tests/agent/agentMultiStagePlacement.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
   "browser_tests/tests/agent/agentMultilineTextEchoGarbling.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "browser_tests/tests/agent/agentNestedSelectionNodeIds.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -480,6 +498,11 @@
       "count": 1
     }
   },
+  "browser_tests/tests/ecsMigration/realExecution.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
   "browser_tests/tests/extensionAPI.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -635,6 +658,11 @@
       "count": 3
     }
   },
+  "browser_tests/tests/rightClickMenu.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/selectionBoundingBox.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -768,6 +796,11 @@
   "browser_tests/tests/vueNodes/layout/ecsRendererToggle.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 9
+    }
+  },
+  "browser_tests/tests/vueNodes/slots.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "browser_tests/tests/vueNodes/videoPreview.spec.ts": {
@@ -1024,9 +1057,19 @@
       "count": 4
     }
   },
+  "packages/api-client/src/jobs/fetchJobs.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    }
+  },
   "packages/api-client/src/jobs/fetchJobs.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
+    }
+  },
+  "packages/api-client/src/jobs/jobsAuthBackoff.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "packages/design-system/src/components/common/VideoCompareSlider.test.ts": {
@@ -1182,11 +1225,6 @@
       "count": 1
     }
   },
-  "packages/telemetry/src/reportError.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "packages/viewport3d/src/cameraAngle/SubjectBox.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -1263,6 +1301,11 @@
       "count": 2
     },
     "comfy/prefer-array-containing": {
+      "count": 1
+    }
+  },
+  "scripts/capture-share-snapshot.test.ts": {
+    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },
@@ -1351,7 +1394,7 @@
   },
   "src/components/graph/GraphCanvas.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 2
+      "count": 12
     }
   },
   "src/components/graph/GraphCanvas.vue": {
@@ -1459,7 +1502,7 @@
   },
   "src/composables/graph/useErrorClearingHooks.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
+      "count": 3
     }
   },
   "src/composables/media/useRetryableMediaSrc.test.ts": {
@@ -1510,7 +1553,7 @@
   },
   "src/composables/useUrlActionLoaders.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
+      "count": 4
     }
   },
   "src/composables/useWaveAudioPlayer.test.ts": {
@@ -1520,7 +1563,7 @@
   },
   "src/composables/useWorkflowActionsMenu.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 5
+      "count": 6
     }
   },
   "src/composables/video/useVideoFilmstrip.ts": {
@@ -1836,7 +1879,7 @@
   },
   "src/lib/litegraph/src/LGraphCanvas.linkVisibility.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 3
+      "count": 4
     }
   },
   "src/lib/litegraph/src/LGraphCanvas.selectOnly.test.ts": {
@@ -1861,7 +1904,7 @@
   },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
     "comfy/no-new-error-throw": {
-      "count": 82
+      "count": 66
     },
     "comfy/no-positional-boolean-params": {
       "count": 13
@@ -2088,7 +2131,7 @@
   },
   "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.ts": {
     "comfy/no-new-error-throw": {
-      "count": 13
+      "count": 12
     }
   },
   "src/lib/litegraph/src/subgraph/Subgraph.test.ts": {
@@ -2275,8 +2318,18 @@
       "count": 1
     }
   },
+  "src/platform/assets/components/modelInfo/ModelInfoPanel.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/assets/components/sidebar/AssetsSidebarListView.test.ts": {
     "vitest/prefer-each": {
+      "count": 1
+    }
+  },
+  "src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts": {
+    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },
@@ -2361,11 +2414,6 @@
       "count": 2
     },
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/platform/auth/composables/useAuthActions.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -2630,6 +2678,11 @@
       "count": 6
     }
   },
+  "src/platform/billing/composables/useSubscriptionPaymentRecovery.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
   "src/platform/billing/composables/useTeamPlan.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 5
@@ -2856,6 +2909,21 @@
       "count": 2
     }
   },
+  "src/platform/cloud/signedOutPreview/guestViewOnly.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/cloud/signedOutPreview/sharedGraphView.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    }
+  },
+  "src/platform/cloud/signedOutPreview/signedOutPreview.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/customNodes/customNodeScripts.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -2879,11 +2947,6 @@
   "src/platform/customNodes/manager/components/manager/NodeConflictDialogContent.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 4
-    }
-  },
-  "src/platform/customNodes/manager/components/manager/PackVersionSelectorPopover.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
     }
   },
   "src/platform/customNodes/manager/components/manager/infoPanel/tabs/DescriptionTabPanel.test.ts": {
@@ -2970,6 +3033,11 @@
       "count": 1
     }
   },
+  "src/platform/messaging/surveyDelivery.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/messaging/whatsNewDelivery.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -3028,9 +3096,14 @@
       "count": 1
     }
   },
-  "src/platform/queue/composables/useJobMenu.test.ts": {
+  "src/platform/queue/components/job/JobAssetsList.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
+    }
+  },
+  "src/platform/queue/composables/useJobMenu.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
     }
   },
   "src/platform/queue/services/jobOutputCache.test.ts": {
@@ -3194,6 +3267,11 @@
   "src/platform/telemetry/redactTelemetryUrls.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
+    }
+  },
+  "src/platform/telemetry/runImageOutput.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
     }
   },
   "src/platform/telemetry/utils/__tests__/surveyNormalization.test.ts": {
@@ -3454,7 +3532,7 @@
   },
   "src/platform/workflowErrors/missingModel/missingModelPipeline.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 3
+      "count": 4
     },
     "vitest/no-conditional-expect": {
       "count": 6
@@ -3475,8 +3553,18 @@
       "count": 1
     }
   },
+  "src/platform/workflowErrors/nodeReplacement/missingNodeScan.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/platform/workflowErrors/nodeReplacement/nodeReplacementService.ts": {
     "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.test.ts": {
+    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },
@@ -3596,6 +3684,16 @@
       "count": 12
     }
   },
+  "src/platform/workspace/projects/projectsStore.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/workspace/projects/useProjectPermissions.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
   "src/platform/workspace/runNeedsCustomBuild.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -3624,7 +3722,7 @@
   },
   "src/platform/workspace/stores/teamWorkspaceStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 16
+      "count": 15
     }
   },
   "src/renderer/core/canvas/canvasRedrawBudget.test.ts": {
@@ -3739,6 +3837,11 @@
       "count": 1
     }
   },
+  "src/renderer/extensions/graphContextMenu/useCanvasContextMenus.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
   "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -3826,11 +3929,6 @@
   "src/renderer/extensions/painter/composables/usePainter.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
-    }
-  },
-  "src/renderer/extensions/propertiesPanel/settings/FormSelectButton.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 5
     }
   },
   "src/renderer/extensions/textEditor/promptEditorExperimentStore.test.ts": {
@@ -4501,7 +4599,7 @@
   },
   "src/workbench/extensions/agent/composables/agent/useAgentDraftSubmission.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 5
+      "count": 6
     }
   },
   "src/workbench/extensions/agent/composables/agent/useAgentDraftSubmission.ts": {

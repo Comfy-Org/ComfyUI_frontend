@@ -30,6 +30,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
+
+const mockGuest = vi.hoisted(() => ({ admitted: false }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
+  isSignedOutPreview: () => mockGuest.admitted
+}))
+
 const mockInvalidateInputAssets = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/scripts/api'))
@@ -99,7 +106,25 @@ beforeEach(() => {
 describe(assetService.shouldUseWidgetAssetPicker, () => {
   beforeEach(() => {
     mockDistributionState.isCloud = false
+    mockGuest.admitted = false
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+  })
+
+  it.for([
+    { case: 'a signed-out preview guest', guest: true, want: false },
+    { case: 'a signed-in visitor', guest: false, want: true }
+  ])('is $want on cloud for $case', ({ guest, want }) => {
+    mockDistributionState.isCloud = true
+    mockGuest.admitted = guest
+    useDeploymentPickStore().bootDeployment = null
+
+    expect(assetService.isWidgetAssetPickerEnabled()).toBe(want)
+    expect(
+      assetService.shouldUseWidgetAssetPicker(
+        'CheckpointLoaderSimple',
+        'ckpt_name'
+      )
+    ).toBe(want)
   })
 
   it.for([

@@ -97,7 +97,7 @@
         "patterns": [
           "src/renderer/extensions/graphContextMenu/NodeContextMenu.vue",
           "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.ts",
-          "src/renderer/extensions/graphContextMenu/useGroupContextMenu.ts",
+          "src/renderer/extensions/graphContextMenu/useCanvasContextMenus.ts",
           "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.ts",
           "src/renderer/extensions/graphContextMenu/nodeMenu.ts"
         ]
@@ -392,6 +392,7 @@
           "src/workbench/extensions/agent/crdt/linkMintOutboundPositionCorruption.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.changeTracker.test.ts",
+          "src/workbench/extensions/agent/crdt/liveGraphApplier.demotedHostInput.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.malformedNode.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.primitiveIntControl.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.removedSeedControl.test.ts",
@@ -1015,7 +1016,6 @@
           "src/lib/litegraph/src/LGraphCanvas.clipboard.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.cloneZIndex.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.deprecated.test.ts",
-          "src/lib/litegraph/src/LGraphCanvas.distributeMenu.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.drawConnections.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.gesture.test.ts",
           "src/lib/litegraph/src/LGraphCanvas.ghost.test.ts",

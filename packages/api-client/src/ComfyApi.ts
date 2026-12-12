@@ -80,7 +80,13 @@ import type {
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { JobAssetsResult, JobDetail, JobListItem } from './jobs/jobTypes'
+import type {
+  JobAssetsResult,
+  JobDetail,
+  JobListItem,
+  JobStatus
+} from './jobs/jobTypes'
+import { zJobDetail } from './jobs/jobTypes'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { AuthCredential, AuthHeader, AuthScheme } from './authTypes'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -1769,6 +1775,26 @@ export class ComfyApi extends EventTarget {
     signal?: AbortSignal
   ): Promise<JobDetail | undefined> {
     return fetchJobDetail(this.fetchApi.bind(this), jobId, signal)
+  }
+
+  /** Reads job status while distinguishing a missing job from a failed lookup. */
+  async getJobStatus(
+    jobId: string,
+    signal?: AbortSignal
+  ): Promise<JobStatus | 'not_found' | undefined> {
+    try {
+      const res = await this.fetchApi(`/jobs/${encodeURIComponent(jobId)}`, {
+        signal
+      })
+      if (res.status === 404) return 'not_found'
+      if (!res.ok) return undefined
+      const parsed = zJobDetail
+        .pick({ status: true })
+        .safeParse(await res.json())
+      return parsed.success ? parsed.data.status : undefined
+    } catch {
+      return undefined
+    }
   }
 
   /**

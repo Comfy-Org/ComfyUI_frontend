@@ -59,6 +59,7 @@ import {
 } from '@/platform/workflow/persistence/workflowRecovery'
 import { useWorkflowTabState } from './useWorkflowTabState'
 import { useSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
+import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
 import { api } from '@/scripts/api'
 import { useNewUserService } from '@/services/useNewUserService'
@@ -436,12 +437,15 @@ export function useWorkflowPersistenceV2() {
     }
   }
 
-  const loadTemplateFromUrlIfPresent = async () => {
+  const loadTemplateFromUrlIfPresent = async (
+    deferCleanup = false,
+    activation?: TemplateActivationOptions
+  ) => {
     const query = await ensureTemplateQueryFromIntent()
     const hasTemplateUrl = query.template && typeof query.template === 'string'
 
     return hasTemplateUrl
-      ? await templateUrlLoader.loadTemplateFromUrl()
+      ? await templateUrlLoader.loadTemplateFromUrl(deferCleanup, activation)
       : undefined
   }
 
@@ -629,6 +633,7 @@ export function useWorkflowPersistenceV2() {
     initializeWorkflow,
     loadSharedWorkflowFromUrlIfPresent,
     loadTemplateFromUrlIfPresent,
+    clearTemplateUrlIntent: templateUrlLoader.clearTemplateUrlIntent,
     restoreWorkflowTabsState
   }
 }

@@ -17,7 +17,6 @@ import {
 } from '@/platform/queue/components/job/useAskAgentAboutJob'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import { api } from '@/scripts/api'
 import { downloadBlob } from '@/scripts/utils'
 import { useDialogService } from '@/services/dialogService'
 import { getJobWorkflow } from '@/platform/queue/services/jobOutputCache'
@@ -43,7 +42,7 @@ export function useJobMenu(
   onInspectAsset?: (item: JobListItem) => void
 ) {
   const queueStore = useQueueStore()
-  const { can, canCancelQueue } = useProjectPermissions()
+  const { canCancelJob, canDeleteJob } = useProjectPermissions()
   const executionStore = useExecutionStore()
   const { copyToClipboard } = useCopyToClipboard()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
@@ -86,9 +85,9 @@ export function useJobMenu(
   const cancelJob = async (item?: JobListItem | null) => {
     const target = resolveItem(item)
     if (!target) return
-    if (isActiveJobState(target.state)) await api.cancelJob(target.id)
+    if (isActiveJobState(target.state)) await queueStore.cancelJob(target.id)
     if (target.state === 'held') {
-      const response = await api.cancelJob(target.id)
+      const response = await queueStore.cancelJob(target.id)
       if (response?.cancelled) {
         trackHeldJobsEvent({
           operation: 'held_jobs',
@@ -292,13 +291,13 @@ export function useJobMenu(
         {
           separator: true,
           key: 'd2',
-          visible: can('project.queue', 'write_own')
+          visible: canDeleteJob(item.taskRef?.job)
         },
         {
           key: 'delete',
           label: st('queue.jobMenu.removeJob', 'Remove job'),
           icon: 'icon-[lucide--circle-minus]',
-          visible: can('project.queue', 'write_own'),
+          visible: canDeleteJob(item.taskRef?.job),
           command: () => removeFailedJob()
         }
       ])
@@ -346,13 +345,13 @@ export function useJobMenu(
         {
           separator: true,
           key: 'd2',
-          visible: can('project.queue', 'write_own')
+          visible: canDeleteJob(item.taskRef?.job)
         },
         {
           key: 'delete',
           label: st('queue.jobMenu.removeJob', 'Remove job'),
           icon: 'icon-[lucide--circle-minus]',
-          visible: can('project.queue', 'write_own'),
+          visible: canDeleteJob(item.taskRef?.job),
           command: () => removeFailedJob()
         }
       ])
@@ -374,13 +373,13 @@ export function useJobMenu(
       {
         separator: true,
         key: 'd2',
-        visible: canCancelQueue()
+        visible: canCancelJob(item.taskRef?.job)
       },
       {
         key: 'cancel-job',
         label: jobMenuCancelLabel.value,
         icon: 'icon-[lucide--x]',
-        visible: canCancelQueue(),
+        visible: canCancelJob(item.taskRef?.job),
         command: () => cancelJob()
       }
     ])

@@ -107,9 +107,7 @@ test.describe(
       )
 
       await comfyPage.page.mouse.click(middlePoint.x, middlePoint.y)
-      await comfyPage.page
-        .locator('.litecontextmenu .litemenu-entry', { hasText: 'Add Reroute' })
-        .click()
+      await comfyPage.contextMenu.clickMenuItemExact('Add Reroute')
 
       await expectRegionScreenshot(
         comfyPage.page,
@@ -153,9 +151,7 @@ test.describe(
       await comfyPage.page.mouse.click(pos.x, pos.y)
 
       // Click the "Delete" context menu option.
-      await comfyPage.page
-        .locator('.litecontextmenu .litemenu-entry', { hasText: 'Delete' })
-        .click()
+      await comfyPage.contextMenu.clickMenuItemExact('Delete')
 
       await expect
         .poll(async () => ({

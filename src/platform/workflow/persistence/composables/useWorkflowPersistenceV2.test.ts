@@ -68,7 +68,8 @@ vi.mock(
   import('@/platform/workflow/templates/composables/useTemplateUrlLoader'),
   () => ({
     useTemplateUrlLoader: () => ({
-      loadTemplateFromUrl: vi.fn()
+      loadTemplateFromUrl: vi.fn(),
+      clearTemplateUrlIntent: vi.fn()
     })
   })
 )

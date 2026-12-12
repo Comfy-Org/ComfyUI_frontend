@@ -17,8 +17,19 @@ import {
 } from '@/platform/remote/ingest/ingestApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
+import { trackProjectActionRefusedFromError } from '@/platform/workspace/projects/projectsTelemetry'
 
 const PAGE_LIMIT = 100
+
+const MUTATION_REFUSAL_SURFACE: Partial<
+  Record<string, 'workflows' | 'workflow_copy'>
+> = {
+  createProjectWorkflow: 'workflows',
+  renameProjectWorkflow: 'workflows',
+  saveProjectWorkflowVersion: 'workflows',
+  deleteProjectWorkflow: 'workflows',
+  forkProjectWorkflow: 'workflow_copy'
+}
 
 function workflowPathId(id: string): string | undefined {
   if (id === '' || id === '.' || id === '..') return undefined
@@ -63,7 +74,10 @@ function handleWorkflowError(err: unknown, operation: string): Promise<never> {
   try {
     handleAxiosError(err, operation)
   } catch (handled) {
-    return Promise.reject(formatProjectWorkflowError(handled))
+    const formatted = formatProjectWorkflowError(handled)
+    const surface = MUTATION_REFUSAL_SURFACE[operation]
+    if (surface) trackProjectActionRefusedFromError(formatted, surface)
+    return Promise.reject(formatted)
   }
 }
 
