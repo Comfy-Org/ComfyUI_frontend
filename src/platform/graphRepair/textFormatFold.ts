@@ -7,13 +7,21 @@ export const textFormatFold: ExpressionFoldRule = {
     expressionWidget: 'f_string',
     inputGroup: 'values',
     variables: 'abcdefghijklmnopqrstuvwxyz'.split(''),
+    minInputs: 0,
     variable: (name) => `{${name}}`,
     literal: (value) =>
       typeof value === 'string'
         ? value.replaceAll('{', '{{').replaceAll('}', '}}')
-        : undefined
+        : undefined,
+    accepts: () => true,
+    embed: (text) => text
   },
   templates: {
-    StringConcatenate: '{string_a}{delimiter}{string_b}'
+    StringConcatenate: {
+      template: {
+        expression: '{string_a}{delimiter}{string_b}',
+        output: 0
+      }
+    }
   }
 }

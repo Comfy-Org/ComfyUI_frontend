@@ -267,7 +267,11 @@ describe('folding Concatenate Text chains into Format Text', () => {
 
     const plan = planExpressionFold(graph, graph.nodes, {
       ...textFormatFold,
-      templates: { StringConcatenate: '{string_a}{string_b}{string_a}' }
+      templates: {
+        StringConcatenate: {
+          template: { expression: '{string_a}{string_b}{string_a}', output: 0 }
+        }
+      }
     })
 
     expect(plan.rewrites.map((rewrite) => rewrite.remove)).toEqual([

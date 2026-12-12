@@ -5,7 +5,8 @@ import { createToastId } from '@/types/toastId'
 const reportToasts = {
   primitiveConversion: createToastId(),
   rerouteConversion: createToastId(),
-  textFormatFold: createToastId()
+  textFormatFold: createToastId(),
+  mathExpressionFold: createToastId()
 }
 
 interface RepairReport {
