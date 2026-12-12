@@ -94,12 +94,21 @@ function useFirstRunTourControllerInternal() {
       engine.step.selfAdvancing === true
   )
 
+  function runWasRefused() {
+    const diagnostics = executionErrorStore.viewedDiagnostics
+    return (
+      !!diagnostics &&
+      (diagnostics.nodeErrors !== null ||
+        executionErrorStore.promptErrorFor(diagnostics.rootGraphId) !== null)
+    )
+  }
+
   /** Recorded, not derived: the queue clears a status as soon as it turns terminal. */
   const runState = ref<RunState>('idle')
   watch(
     () => [
       executionStore.getWorkflowStatus(tourWorkflow.value),
-      executionErrorStore.hasNodeError || executionErrorStore.hasPromptError
+      runWasRefused()
     ],
     ([status, refused], previous) => {
       if (status !== undefined) stopAcceptDeadline()

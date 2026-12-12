@@ -1080,12 +1080,14 @@ watch(
 const executionErrorStore = useExecutionErrorStore()
 
 function surfaceAgentError(type: 'agent_api_failed', details: string): void {
-  executionErrorStore.recordPromptError({
+  const rootGraphId = canvasStore.rootGraphId
+  if (!rootGraphId) return
+  executionErrorStore.recordPromptError(rootGraphId, {
     type,
     message: t(`errorCatalog.promptErrors.${type}.desc`),
     details
   })
-  executionErrorStore.showErrorOverlay()
+  executionErrorStore.showErrorOverlay(rootGraphId)
 }
 
 let noticesSeen = 0

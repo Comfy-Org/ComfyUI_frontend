@@ -1,6 +1,5 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { storeToRefs } from 'pinia'
 
 import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -149,7 +148,6 @@ function shouldUseAggregateCopyForSingleGroup(
 export function useErrorOverlayState() {
   const { t } = useI18n()
   const executionErrorStore = useExecutionErrorStore()
-  const { isErrorOverlayOpen } = storeToRefs(executionErrorStore)
   const {
     allErrorGroups,
     missingPackGroups,
@@ -240,13 +238,16 @@ export function useErrorOverlayState() {
       : base
   })
 
-  const isVisible = computed(
-    () =>
-      isErrorOverlayOpen.value &&
+  const isVisible = computed(() => {
+    const viewedRootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    return (
+      viewedRootGraphId !== undefined &&
+      executionErrorStore.isErrorOverlayOpenFor(viewedRootGraphId) &&
       isIssuesTabEnabled() &&
       totalErrorCount.value > 0 &&
       overlayMessage.value.trim().length > 0
-  )
+    )
+  })
 
   return {
     hasError,

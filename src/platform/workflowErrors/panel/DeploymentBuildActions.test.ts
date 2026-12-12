@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
@@ -14,7 +15,9 @@ import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformF
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
 
@@ -149,7 +152,12 @@ describe('DeploymentBuildActions', () => {
     })
 
     it('opens the Build to add nodes the panel hides, not Models alone', async () => {
-      useMissingNodesErrorStore().setMissingNodeTypes(['QwenImage21Cache'])
+      const root = new LGraph()
+      root.id = toRootGraphId('3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b')
+      showGraphOnCanvas(root)
+      useMissingNodesErrorStore().setMissingNodeTypes(toRootGraphId(root.id), [
+        'QwenImage21Cache'
+      ])
       const user = renderActions({ missingPackGroups: [] })
 
       await user.click(

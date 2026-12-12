@@ -1,5 +1,5 @@
-import { markRaw, toRaw } from 'vue'
-import type { Raw } from 'vue'
+import { markRaw, shallowRef, toRaw } from 'vue'
+import type { Raw, ShallowRef } from 'vue'
 
 import { assert } from '@/base/assert'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -22,12 +22,24 @@ import {
 import { getLegacyWorkflowId } from '@/platform/workflow/core/utils/workflowId'
 import { generateUUID, isValidUuid } from '@/utils/formatUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
-const ownedGraph = Symbol('ownedGraph')
+const ownedGraphs = new WeakMap<ComfyWorkflow, ShallowRef<Raw<LGraph> | null>>()
+
+function ownedGraphOf(workflow: ComfyWorkflow): ShallowRef<Raw<LGraph> | null> {
+  const raw = toRaw(workflow)
+  const existing = ownedGraphs.get(raw)
+  if (existing) return existing
+  const owned = shallowRef<Raw<LGraph> | null>(null)
+  ownedGraphs.set(raw, owned)
+  return owned
+}
 const pendingLoads = new WeakMap<ComfyWorkflow, Promise<LoadedComfyWorkflow>>()
 
-function clearReleasedGraph(graph: LGraph | null): void {
-  if (!graph) return
+/** Releases `graph`'s per-root state and clears it. */
+export function disposeRootGraph(graph: LGraph): void {
+  releaseRootGraph(toRootGraphId(graph.id))
   try {
     withGraphIntentSourceForRootGraph('load', graph, () => graph.clear())
   } catch (error) {
@@ -459,8 +471,6 @@ function reconcilePostSaveDraft(
 }
 
 export class ComfyWorkflow extends UserFile {
-  [ownedGraph]: Raw<LGraph> | null = null
-
   static readonly basePath: string = 'workflows/'
   readonly tintCanvasBg?: string
   /** Unique, stable identity for this workflow instance in the current session. */
@@ -472,7 +482,7 @@ export class ComfyWorkflow extends UserFile {
   changeTracker: WorkflowChangeTracker | null = null
 
   get graph(): Raw<LGraph> | null {
-    return this[ownedGraph]
+    return ownedGraphOf(this).value
   }
   /**
    * Whether the workflow has been modified comparing to the initial state.
@@ -580,17 +590,19 @@ export class ComfyWorkflow extends UserFile {
 
   /** Take ownership of `graph`, disposing any previously owned instance. */
   adoptGraph(graph: LGraph): void {
-    if (this[ownedGraph] === graph) return
-    const previous = this[ownedGraph]
-    this[ownedGraph] = markRaw(graph)
-    clearReleasedGraph(previous)
+    const owned = ownedGraphOf(this)
+    if (owned.value === graph) return
+    const previous = owned.value
+    owned.value = markRaw(graph)
+    if (previous) disposeRootGraph(previous)
   }
 
   /** Dispose the owned graph instance and its per-root store state. */
   releaseGraph(): void {
-    const graph = this[ownedGraph]
-    this[ownedGraph] = null
-    clearReleasedGraph(graph)
+    const owned = ownedGraphOf(this)
+    const graph = owned.value
+    owned.value = null
+    if (graph) disposeRootGraph(graph)
   }
 
   override unload(): void {

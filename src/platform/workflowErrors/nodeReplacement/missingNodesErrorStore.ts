@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 
 import { isGraphLoading } from '@/core/graph/graphLoadState'
+import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
 import { st } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isCloud } from '@/platform/distribution/types'
 import { isMissingWarningVisible } from '@/platform/settings/missingWarningVisibility'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -14,12 +14,9 @@ import {
   removePendingMissingNodeTypesByType,
   updatePendingWarnings
 } from '@/platform/workflow/core/utils/pendingWarnings'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useApp } from '@/scripts/appInstance'
+import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { getAncestorExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 interface MissingNodesError {
   message: string
@@ -29,122 +26,146 @@ interface MissingNodesError {
 export const useMissingNodesErrorStore = defineStore(
   'missingNodesError',
   () => {
-    const missingNodesError = ref<MissingNodesError | null>(null)
+    const errorsByRoot = ref(new Map<RootGraphId, MissingNodesError>())
     const timesAppeared = ref(0)
 
-    /** Error to display; `null` while the missing nodes warning is off. */
-    const visibleMissingNodesError = computed(() =>
-      isMissingWarningVisible('nodes') ? missingNodesError.value : null
+    onScopeDispose(
+      onRootGraphReleased((rootGraphId) => {
+        errorsByRoot.value.delete(rootGraphId)
+      })
     )
 
-    function setMissingNodeTypes(types: MissingNodeType[]) {
+    function missingNodesErrorFor(
+      rootGraphId: RootGraphId
+    ): MissingNodesError | null {
+      return errorsByRoot.value.get(rootGraphId) ?? null
+    }
+
+    /** Error to display; `null` while the missing nodes warning is off. */
+    function visibleMissingNodesErrorFor(
+      rootGraphId: RootGraphId
+    ): MissingNodesError | null {
+      return isMissingWarningVisible('nodes')
+        ? missingNodesErrorFor(rootGraphId)
+        : null
+    }
+
+    function setMissingNodeTypes(
+      rootGraphId: RootGraphId,
+      types: MissingNodeType[]
+    ) {
       if (!types.length) {
-        missingNodesError.value = null
+        errorsByRoot.value.delete(rootGraphId)
         return
       }
-      const uniqueTypes = dedupeMissingNodeTypes(types)
-      if (missingNodesError.value === null) timesAppeared.value++
-      missingNodesError.value = {
+      if (!errorsByRoot.value.has(rootGraphId)) timesAppeared.value++
+      errorsByRoot.value.set(rootGraphId, {
         message: isCloud
           ? st(
               'rightSidePanel.missingNodePacks.unsupportedTitle',
               'Missing node packs'
             )
           : st('rightSidePanel.missingNodePacks.title', 'Missing Node Packs'),
-        nodeTypes: uniqueTypes
-      }
+        nodeTypes: dedupeMissingNodeTypes(types)
+      })
     }
 
     /** Set missing node types. Returns true if the Errors tab and the missing nodes warning are enabled and types were set. */
-    function surfaceMissingNodes(types: MissingNodeType[]): boolean {
-      setMissingNodeTypes(types)
+    function surfaceMissingNodes(
+      rootGraphId: RootGraphId,
+      types: MissingNodeType[]
+    ): boolean {
+      setMissingNodeTypes(rootGraphId, types)
       return (
-        hasMissingNodes.value &&
+        hasMissingNodes(rootGraphId) &&
         useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
       )
     }
 
     function removeMissingNodes(
+      rootGraphId: RootGraphId,
       remove: (
         types: readonly MissingNodeType[] | undefined
       ) => MissingNodeType[]
     ) {
-      const workflow = useWorkflowStore().activeWorkflow
+      const workflow = findWorkflowOwningRootGraph(rootGraphId)
       const pending = workflow?.pendingWarnings?.missingNodeTypes
-      if (pending && !isGraphLoading(useApp().rootGraphOrUndefined)) {
+      if (workflow && pending && !isGraphLoading(workflow.graph)) {
         updatePendingWarnings(workflow, { missingNodeTypes: remove(pending) })
       }
-      if (!missingNodesError.value) return
-      setMissingNodeTypes(remove(missingNodesError.value.nodeTypes))
+      const current = errorsByRoot.value.get(rootGraphId)
+      if (current) setMissingNodeTypes(rootGraphId, remove(current.nodeTypes))
     }
 
-    function removeMissingNodesByNodeId(nodeId: string) {
-      removeMissingNodes((types) =>
+    function removeMissingNodesByNodeId(
+      rootGraphId: RootGraphId,
+      nodeId: string
+    ) {
+      removeMissingNodes(rootGraphId, (types) =>
         removePendingMissingNodeTypesByNodeId(types, nodeId)
       )
     }
 
-    function removeMissingNodesByPrefix(prefix: string) {
-      removeMissingNodes((types) =>
-        removePendingMissingNodeTypesByExecutionIdPrefix(types, prefix)
+    function removeMissingNodesInContainer(
+      rootGraphId: RootGraphId,
+      executionId: string
+    ) {
+      removeMissingNodes(rootGraphId, (types) =>
+        removePendingMissingNodeTypesByExecutionIdPrefix(
+          types,
+          `${executionId}:`
+        )
       )
     }
 
-    function removeMissingNodesByType(typesToRemove: string[]) {
-      removeMissingNodes((types) =>
+    function removeMissingNodesByType(
+      rootGraphId: RootGraphId,
+      typesToRemove: string[]
+    ) {
+      removeMissingNodes(rootGraphId, (types) =>
         removePendingMissingNodeTypesByType(types, typesToRemove)
       )
     }
 
-    const hasMissingNodes = computed(() => !!visibleMissingNodesError.value)
+    function hasMissingNodes(rootGraphId: RootGraphId): boolean {
+      return !!visibleMissingNodesErrorFor(rootGraphId)
+    }
 
-    const missingNodeCount = computed(
-      () => visibleMissingNodesError.value?.nodeTypes.length ?? 0
-    )
+    function missingNodeCount(rootGraphId: RootGraphId): number {
+      return visibleMissingNodesErrorFor(rootGraphId)?.nodeTypes.length ?? 0
+    }
 
-    /**
-     * Set of all execution ID prefixes derived from missing node execution IDs,
-     * including the missing nodes themselves.
-     *
-     * Example: missing node at "65:70:63" → Set { "65", "65:70", "65:70:63" }
-     */
-    const missingAncestorExecutionIds = computed<Set<NodeExecutionId>>(() => {
-      const ids = new Set<NodeExecutionId>()
-      const error = visibleMissingNodesError.value
-      if (!error) return ids
-
-      for (const nodeType of error.nodeTypes) {
-        if (typeof nodeType === 'string') continue
-        if (nodeType.nodeId == null) continue
-        for (const id of getAncestorExecutionIds(String(nodeType.nodeId))) {
-          ids.add(id)
-        }
+    function missingNodeExecutionIds(rootGraphId: RootGraphId): Set<string> {
+      const ids = new Set<string>()
+      for (const nodeType of visibleMissingNodesErrorFor(rootGraphId)
+        ?.nodeTypes ?? []) {
+        if (typeof nodeType !== 'string' && nodeType.nodeId != null)
+          ids.add(String(nodeType.nodeId))
       }
-
       return ids
-    })
+    }
 
-    /** True if the node has a missing node inside it at any nesting depth. */
-    function isContainerWithMissingNode(node: LGraphNode): boolean {
-      if (!useApp().isGraphReady) return false
-      const execId = getExecutionIdByNode(useApp().rootGraph, node)
-      if (!execId) return false
-      return missingAncestorExecutionIds.value.has(execId)
+    function updateEveryMissingNodeType(
+      update: (nodeType: MissingNodeType) => MissingNodeType
+    ) {
+      for (const [rootGraphId, { nodeTypes }] of errorsByRoot.value) {
+        setMissingNodeTypes(rootGraphId, nodeTypes.map(update))
+      }
     }
 
     return {
-      missingNodesError,
+      missingNodesErrorFor,
+      visibleMissingNodesErrorFor,
       appearances: computed(() => timesAppeared.value),
-      visibleMissingNodesError,
       setMissingNodeTypes,
       surfaceMissingNodes,
       removeMissingNodesByNodeId,
-      removeMissingNodesByPrefix,
+      removeMissingNodesInContainer,
       removeMissingNodesByType,
       hasMissingNodes,
       missingNodeCount,
-      missingAncestorExecutionIds,
-      isContainerWithMissingNode
+      missingNodeExecutionIds,
+      updateEveryMissingNodeType
     }
   }
 )

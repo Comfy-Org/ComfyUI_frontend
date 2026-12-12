@@ -4,6 +4,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import type { ComfyDesktop2Bridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
 import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
@@ -560,6 +561,7 @@ describe('GraphView - missing nodes notice', () => {
   const nodeTypes: MissingNodeType[] = [
     { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false }
   ]
+  const rootGraphId = toRootGraphId('3d9a7b2c-1e4f-4c5d-8a6b-7c8d9e0f1a2b')
 
   afterEach(() => {
     distribution.isCloud = false
@@ -569,9 +571,10 @@ describe('GraphView - missing nodes notice', () => {
     distribution.isCloud = true
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes)
+    showMissingNodesNotice(rootGraphId, nodeTypes)
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
+      rootGraphId,
       nodeTypes,
       {
         markFor: expect.any(Function),
@@ -586,9 +589,10 @@ describe('GraphView - missing nodes notice', () => {
     distribution.isCloud = true
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes, 'reopened')
+    showMissingNodesNotice(rootGraphId, nodeTypes, 'reopened')
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
+      rootGraphId,
       nodeTypes,
       {
         markFor: expect.any(Function),
@@ -602,10 +606,12 @@ describe('GraphView - missing nodes notice', () => {
   it('shows only the error overlay on a local build', () => {
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes)
+    showMissingNodesNotice(rootGraphId, nodeTypes)
 
     expect(noticeMissingNodes).not.toHaveBeenCalled()
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId)).toBe(
+      true
+    )
   })
 })
 

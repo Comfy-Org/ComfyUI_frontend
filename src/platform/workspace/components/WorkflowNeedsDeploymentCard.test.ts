@@ -3,10 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { markRaw, nextTick } from 'vue'
 
 import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
 import type { useExternalLink } from '@/composables/useExternalLink'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
@@ -29,6 +30,8 @@ import {
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { testI18n } from '@/utils/__tests__/testI18n'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import WorkflowNeedsDeploymentCard from './WorkflowNeedsDeploymentCard.vue'
 
@@ -80,6 +83,8 @@ vi.mock(import('@/composables/useExternalLink'), () => ({
       buildDocsUrl: (path: string) => `https://docs.comfy.org${path}`
     })
 }))
+
+const ROOT = toRootGraphId('6c5d4e3f-2a1b-4c9d-8e7f-0a1b2c3d4e5f')
 
 const missingNodeTypes: MissingNodeType[] = [
   { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false },
@@ -142,8 +147,15 @@ function renderCard({
       items: Object.keys(checked).map(deployment)
     })
   )
-  useMissingNodesErrorStore(pinia).surfaceMissingNodes(nodeTypes)
-  useMissingModelStore(pinia).setMissingModels(models)
+  const graph = markRaw(new LGraph())
+  graph.id = ROOT
+  showGraphOnCanvas(graph)
+  useWorkflowStore(pinia).activeWorkflow = fromPartial({
+    path: 'workflows/needs-build.json',
+    graph
+  })
+  useMissingNodesErrorStore(pinia).surfaceMissingNodes(ROOT, nodeTypes)
+  useMissingModelStore(pinia).setMissingModels(ROOT, models)
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   render(WorkflowNeedsDeploymentCard, {
     props: entry ? { entry } : {},
@@ -634,7 +646,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
       screen.getByTestId('custom-deployment-missing')
     ).not.toHaveTextContent('missing model')
 
-    useMissingModelStore().setMissingModels([
+    useMissingModelStore().setMissingModels(ROOT, [
       checkpoint('sd_xl_base_1.0.safetensors')
     ])
     await nextTick()

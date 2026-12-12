@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode
@@ -8,17 +8,23 @@ import {
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { useErrorsTabIndicator } from './useErrorsTabIndicator'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
+
+function rootId() {
+  return toRootGraphId(app.rootGraph.id)
+}
 
 function addNode(id: number) {
   const node = new LGraphNode('CheckpointLoaderSimple')
@@ -28,7 +34,7 @@ function addNode(id: number) {
 }
 
 function missingCheckpointOn(nodeId: string) {
-  useMissingModelStore().setMissingModels([
+  useMissingModelStore().setMissingModels(rootId(), [
     {
       nodeId,
       nodeType: 'CheckpointLoaderSimple',
@@ -40,11 +46,14 @@ function missingCheckpointOn(nodeId: string) {
   ])
 }
 
-function indicatorFor(selectedNodes: LGraphNode[]) {
+function indicatorFor(
+  selectedNodes: LGraphNode[],
+  currentGraph: LGraph = app.rootGraph
+) {
   return useErrorsTabIndicator({
     hasSelection: selectedNodes.length > 0,
     selectedNodes,
-    currentGraph: () => app.rootGraph
+    currentGraph: () => currentGraph
   })
 }
 
@@ -63,7 +72,7 @@ describe('useErrorsTabIndicator', () => {
   it('ignores issues on nodes outside the selection', () => {
     addNode(1)
     const selected = addNode(2)
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(rootId(), {
       '1': nodeError(
         [validationError('value_not_in_list', 'ckpt_name')],
         'CheckpointLoaderSimple'
@@ -75,7 +84,7 @@ describe('useErrorsTabIndicator', () => {
 
   it('reports a blocking validation error on a selected node', () => {
     const selected = addNode(1)
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(rootId(), {
       '1': nodeError(
         [validationError('value_not_in_list', 'ckpt_name')],
         'CheckpointLoaderSimple'
@@ -86,6 +95,24 @@ describe('useErrorsTabIndicator', () => {
 
     expect(indicator.hasRelevantErrors.value).toBe(true)
     expect(indicator.hasBlockingError.value).toBe(true)
+  })
+
+  it('takes blocking severity from the graph whose issues it reports', () => {
+    addNode(1)
+    showGraphOnCanvas(app.rootGraph)
+    useExecutionErrorStore().recordNodeErrors(rootId(), {
+      '1': nodeError(
+        [validationError('value_not_in_list', 'ckpt_name')],
+        'CheckpointLoaderSimple'
+      )
+    })
+
+    const indicator = indicatorFor([], new LGraph())
+
+    expect({
+      hasRelevantErrors: indicator.hasRelevantErrors.value,
+      hasBlockingError: indicator.hasBlockingError.value
+    }).toEqual({ hasRelevantErrors: false, hasBlockingError: false })
   })
 
   it('reports a missing model on a selected node as setup, not blocking', () => {
@@ -102,14 +129,14 @@ describe('useErrorsTabIndicator', () => {
     {
       issue: 'missing node type',
       surface: (nodeId: string) =>
-        useMissingNodesErrorStore().setMissingNodeTypes([
+        useMissingNodesErrorStore().setMissingNodeTypes(rootId(), [
           { type: 'UnknownPackNode', nodeId }
         ])
     },
     {
       issue: 'missing media file',
       surface: (nodeId: string) =>
-        useMissingMediaStore().setMissingMedia([
+        useMissingMediaStore().setMissingMedia(rootId(), [
           {
             nodeId,
             nodeType: 'LoadImage',
@@ -136,7 +163,7 @@ describe('useErrorsTabIndicator', () => {
     const inner = new LGraphNode('KSampler')
     subgraph.add(inner)
     const sibling = addNode(9)
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(rootId(), {
       [`5:${inner.id}`]: nodeError(
         [validationError('value_not_in_list', 'sampler_name')],
         'KSampler'
@@ -147,10 +174,48 @@ describe('useErrorsTabIndicator', () => {
     expect(indicatorFor([sibling]).hasRelevantErrors.value).toBe(false)
   })
 
+  it.for([
+    {
+      issue: 'validation error',
+      surface: (executionId: string) =>
+        useExecutionErrorStore().recordNodeErrors(rootId(), {
+          [executionId]: nodeError(
+            [validationError('value_not_in_list', 'ckpt_name')],
+            'CheckpointLoaderSimple'
+          )
+        })
+    },
+    {
+      issue: 'missing model',
+      surface: missingCheckpointOn
+    }
+  ])(
+    'reports a $issue for a selection inside a subgraph only when it is on that subgraph’s node',
+    ({ surface }) => {
+      const [viewed, other] = [5, 7].map((containerId) => {
+        const subgraph = createTestSubgraph({ rootGraph: app.rootGraph })
+        app.rootGraph.add(createTestSubgraphNode(subgraph, { id: containerId }))
+        const inner = new LGraphNode('CheckpointLoaderSimple')
+        subgraph.add(inner)
+        return { subgraph, inner, executionId: `${containerId}:${inner.id}` }
+      })
+
+      surface(other.executionId)
+      expect(
+        indicatorFor([viewed.inner], viewed.subgraph).hasRelevantErrors.value
+      ).toBe(false)
+
+      surface(viewed.executionId)
+      expect(
+        indicatorFor([viewed.inner], viewed.subgraph).hasRelevantErrors.value
+      ).toBe(true)
+    }
+  )
+
   it('treats a node error absorbed by a missing model as setup', () => {
     const selected = addNode(1)
     missingCheckpointOn('1')
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(rootId(), {
       '1': nodeError(
         [validationError('value_not_in_list', 'ckpt_name')],
         'CheckpointLoaderSimple'
@@ -161,7 +226,7 @@ describe('useErrorsTabIndicator', () => {
   })
 
   it('treats a runtime error with an unnormalisable node id as blocking', () => {
-    useExecutionErrorStore().recordExecutionError({
+    useExecutionErrorStore().recordExecutionError(rootId(), {
       prompt_id: 'abc',
       node_id: 'not::a-node',
       node_type: 'KSampler',

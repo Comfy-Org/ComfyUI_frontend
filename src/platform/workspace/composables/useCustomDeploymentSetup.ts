@@ -1,11 +1,11 @@
 import { computed } from 'vue'
 
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useMissingNodeDeploymentOffer } from '@/platform/workspace/composables/useMissingNodeDeploymentOffer'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
@@ -25,9 +25,8 @@ export function useCustomDeploymentSetup() {
       needsDeployment.value &&
       (pickStore.deployments.length === 0 || offer.value?.kind === 'none')
   )
-  const missingNodesErrorStore = useMissingNodesErrorStore()
   const coversEveryMissingNode = computed(() => {
-    const nodeTypes = missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
+    const nodeTypes = viewedMissingNodeTypes()
     return (
       nodeTypes.length > 0 &&
       nodesNeedingDeployment(nodeTypes).filter(hasPackId).length ===

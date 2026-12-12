@@ -26,8 +26,12 @@ import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/mis
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { api } from '@/scripts/api'
 
+const ROOT_GRAPH_ID = toRootGraphId('2e8c5a1f-6b3d-4f9e-a0c7-5d1b8e4f2a9c')
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 const mockIsDesktop = vi.hoisted(() => ({ value: false }))
 const mockShowUploadDialog = vi.hoisted(() => vi.fn())
@@ -36,7 +40,7 @@ const mockDownloadModel = vi.mocked(downloadModel)
 const mockFetchModelMetadata = vi.mocked(fetchModelMetadata)
 const mockOpenGatedRepoPage = vi.mocked(openGatedRepoPage)
 const mockRootGraph = vi.hoisted<{
-  value: Record<string, never> | null
+  value: { id: string } | null
 }>(() => ({ value: null }))
 const mockGetNodeByExecutionId = vi.hoisted(() => vi.fn())
 const mockApiListeners = vi.hoisted(
@@ -66,7 +70,6 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 vi.mock(import('@/scripts/api'))
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  getActiveGraphNodeIds: vi.fn(() => new Set()),
   getNodeByExecutionId: mockGetNodeByExecutionId
 }))
 
@@ -426,7 +429,7 @@ describe('MissingModelRow', () => {
   })
 
   it('applies the completed imported model to every referencing node', async () => {
-    const graph = {}
+    const graph = { id: ROOT_GRAPH_ID }
     const firstWidget = {
       name: 'ckpt_name',
       value: 'old-first.safetensors',
@@ -504,7 +507,7 @@ describe('MissingModelRow', () => {
     const secondWidget = { name: 'ckpt_name', value: 'model.safetensors' }
     const firstOnWidgetChanged = vi.fn()
     const secondOnWidgetChanged = vi.fn()
-    mockRootGraph.value = {}
+    mockRootGraph.value = { id: ROOT_GRAPH_ID }
     mockGetNodeByExecutionId.mockImplementation((_graph, nodeId) =>
       nodeId === '1'
         ? { widgets: [firstWidget], onWidgetChanged: firstOnWidgetChanged }
@@ -521,7 +524,7 @@ describe('MissingModelRow', () => {
       name: 'other.safetensors'
     }
     const store = useMissingModelStore()
-    store.setMissingModels([
+    store.setMissingModels(ROOT_GRAPH_ID, [
       { ...model.representative, nodeId: '1' },
       { ...model.representative, nodeId: '2' },
       unrelated
@@ -545,7 +548,7 @@ describe('MissingModelRow', () => {
       'model_bf16.safetensors',
       'model_bf16.safetensors'
     ])
-    expect(store.missingModelCandidates).toEqual([unrelated])
+    expect(store.missingModelCandidatesFor(ROOT_GRAPH_ID)).toEqual([unrelated])
     expect(recordedValues).toEqual([
       ['model_bf16.safetensors', 'model_bf16.safetensors']
     ])
@@ -955,7 +958,12 @@ describe('MissingModelRow', () => {
 
     it('marks the model downloaded and re-checks missing models once the download completes', async () => {
       const missingModelStore = useMissingModelStore()
-      missingModelStore.setMissingModels([
+      showGraphOnCanvas(
+        fromPartial<LGraph>({
+          rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID })
+        })
+      )
+      missingModelStore.setMissingModels(ROOT_GRAPH_ID, [
         fromPartial<MissingModelCandidate>({
           name: 'model.safetensors',
           directory: 'checkpoints',
@@ -980,7 +988,12 @@ describe('MissingModelRow', () => {
 
     it('offers Download again when the model is still missing after the re-check', async () => {
       const missingModelStore = useMissingModelStore()
-      missingModelStore.setMissingModels([
+      showGraphOnCanvas(
+        fromPartial<LGraph>({
+          rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID })
+        })
+      )
+      missingModelStore.setMissingModels(ROOT_GRAPH_ID, [
         fromPartial<MissingModelCandidate>({
           name: 'model.safetensors',
           directory: 'checkpoints',

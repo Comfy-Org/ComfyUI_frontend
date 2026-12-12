@@ -35,6 +35,7 @@ import { getAssetType } from '@comfyorg/assets-core/metadata'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useMediaAssetActions as createMediaAssetActions } from './useMediaAssetActions'
 
 // Use vi.hoisted to create a mutable reference for isCloud
@@ -150,9 +151,10 @@ beforeEach(() => {
   api.user = 'test-user'
 })
 
-const mockAppGraph = vi.hoisted(() => ({
-  value: { nodes: [] as unknown[] }
-}))
+const mockAppGraph = vi.hoisted(() => {
+  const value: { id?: string; nodes: unknown[] } = { nodes: [] }
+  return { value }
+})
 const mockCanvas = vi.hoisted(() => ({
   selectedItems: new Set<unknown>(),
   read_only: false
@@ -204,6 +206,8 @@ vi.mock(
   }
 )
 const mockMarkMissingMedia = vi.mocked(markDeletedAssetsAsMissingMedia)
+
+const ROOT_GRAPH_ID = toRootGraphId('7c1e4a9b-2d3f-4b6a-8e5c-9f0a1b2c3d4e')
 
 function createMockAsset(overrides: Partial<AssetItem> = {}): AssetItem {
   return fromPartial({
@@ -2154,6 +2158,7 @@ describe('useMediaAssetActions', () => {
         })
       )
       mockAppGraph.value = {
+        id: ROOT_GRAPH_ID,
         nodes: successfulNodes
       }
       mockScanNodeMediaCandidates.mockImplementation((_graph, node) => [
@@ -2179,7 +2184,9 @@ describe('useMediaAssetActions', () => {
         mockAppGraph.value,
         new Set(['shared.png'])
       )
-      expect(useMissingMediaStore().missingMediaCandidates).toEqual(
+      expect(
+        useMissingMediaStore().missingMediaCandidatesFor(ROOT_GRAPH_ID)
+      ).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'shared.png',
@@ -2187,7 +2194,9 @@ describe('useMediaAssetActions', () => {
           })
         ])
       )
-      expect(useMissingMediaStore().missingMediaCandidates).not.toEqual(
+      expect(
+        useMissingMediaStore().missingMediaCandidatesFor(ROOT_GRAPH_ID)
+      ).not.toEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'failed.png' })
         ])
@@ -2390,7 +2399,11 @@ describe('useMediaAssetActions', () => {
         outputsRemoved: mockRemoveNodeOutputsForNode.mock.calls.some(
           ([removed]) => removed === node
         ),
-        missingNames: (useMissingMediaStore().missingMediaCandidates ?? [])
+        missingNames: (
+          useMissingMediaStore().missingMediaCandidatesFor(
+            toRootGraphId(graph.id)
+          ) ?? []
+        )
           .filter(
             (candidate) =>
               candidate.nodeId === String(node.id) && candidate.isMissing

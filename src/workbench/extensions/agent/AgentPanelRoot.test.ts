@@ -81,6 +81,7 @@ import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -3308,6 +3309,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 describe('AgentPanelRoot session notices', () => {
   it('surfaces a session error notice via the host error modal, not a toast', async () => {
     executionErrors.showErrorOverlay.mockClear()
+    const rootGraphId = showRootGraphOnCanvas()
     vi.mocked(fetch).mockImplementation(
       async () =>
         new Response('{"threads":[]}', {
@@ -3323,7 +3325,7 @@ describe('AgentPanelRoot session notices', () => {
 
     expect(toast.toasts).toHaveLength(0)
     expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(1)
-    expect(executionErrors.lastPromptError).toMatchObject({
+    expect(executionErrors.promptErrorFor(rootGraphId)).toMatchObject({
       type: 'agent_api_failed',
       details: i18n.global.t('agent.malformedEvent')
     })
@@ -3554,6 +3556,12 @@ function setupOwnedSelectionCanvas() {
     currentHostPath: [toNodeId(1)]
   })
   return { canvas, rootGraph, subgraph, rootNode, subgraphNode }
+}
+
+function showRootGraphOnCanvas(): RootGraphId {
+  const rootGraph = new LGraph()
+  canvasStore.currentGraph = rootGraph
+  return toRootGraphId(rootGraph.id)
 }
 
 function viewGraph(canvas: LGraphCanvas, graph: LGraph): void {
@@ -8133,6 +8141,7 @@ describe('AgentPanelRoot history', () => {
     ])(
       'shows $overlays overlay for a failed history load while the follow list is $followList',
       async ({ followList, overlays }) => {
+        showRootGraphOnCanvas()
         workflowStore.activeWorkflow = addTab('workflows/first.json')
         const second = addTab('workflows/second.json')
         let failMountList!: () => void
@@ -12757,6 +12766,7 @@ describe('AgentPanelRoot history', () => {
 
   it('surfaces a thread-list failure via the host error modal', async () => {
     executionErrors.showErrorOverlay.mockClear()
+    const rootGraphId = showRootGraphOnCanvas()
     telemetry.trackAgentError.mockClear()
     vi.mocked(fetch).mockImplementation(
       async () => new Response('{}', { status: 500 })
@@ -12767,7 +12777,7 @@ describe('AgentPanelRoot history', () => {
     await vi.waitFor(() =>
       expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(1)
     )
-    expect(executionErrors.lastPromptError).toMatchObject({
+    expect(executionErrors.promptErrorFor(rootGraphId)).toMatchObject({
       type: 'agent_api_failed'
     })
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
@@ -12941,6 +12951,7 @@ describe('AgentPanelRoot history', () => {
 
     it('leaves an ordinary auth refusal on the run-error overlay', async () => {
       executionErrors.showErrorOverlay.mockClear()
+      showRootGraphOnCanvas()
       respondToFetch(threadListRoute, () => json(403, { error: 'no access' }))
 
       renderWithSelectedTarget()

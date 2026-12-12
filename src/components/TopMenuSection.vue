@@ -359,7 +359,6 @@ const shouldShowRedDot = computed((): boolean => {
   return shouldShowConflictRedDot.value
 })
 
-const { hasAnyError, isErrorOverlayOpen } = storeToRefs(executionErrorStore)
 const { viewErrorsInGraph } = useViewErrorsInGraph()
 
 const isErrorsTabEnabled = computed(() =>
@@ -367,14 +366,18 @@ const isErrorsTabEnabled = computed(() =>
 )
 
 const hasErrorsToShow = computed(
-  () => isErrorsTabEnabled.value && hasAnyError.value
+  () =>
+    isErrorsTabEnabled.value &&
+    !!executionErrorStore.viewedDiagnostics?.hasAnyError
 )
 
 const showErrorIndicatorOnPanelButton = computed(
   () =>
     hasErrorsToShow.value &&
     !isPropertiesPanelOpen.value &&
-    !isErrorOverlayOpen.value
+    !executionErrorStore.isErrorOverlayOpenFor(
+      executionErrorStore.viewedDiagnostics?.rootGraphId
+    )
 )
 
 const { isOpen: isPropertiesPanelOpen } = storeToRefs(propertiesPanelStore)

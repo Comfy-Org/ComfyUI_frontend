@@ -1,5 +1,6 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import type { PromptError } from '@comfyorg/api-client/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
@@ -333,6 +334,7 @@ export class QueueSubmission {
       | ComfyWorkflow
       | undefined
     const queueingGraph = queueingWorkflow?.graph ?? this.app.rootGraph
+    const queueingRootGraphId = toRootGraphId(queueingGraph.id)
     const imageRun = startRunImageOutput(
       batchCount,
       options,
@@ -373,7 +375,7 @@ export class QueueSubmission {
     const executionStore = useExecutionStore()
     const executionErrorStore = useExecutionErrorStore()
     const telemetry = useTelemetry()
-    executionErrorStore.clearRunErrors()
+    executionErrorStore.clearRunErrors(queueingRootGraphId)
     let queueResultOverride: boolean | null = null
 
     let activeSubmission: QueuePromptOptions['submission']
@@ -496,7 +498,9 @@ export class QueueSubmission {
 
           const queuedWorkflow = useWorkspaceStore().workflow
             .activeWorkflow as ComfyWorkflow
-          const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
+          const queuedRootGraphId = toRootGraphId(queueingGraph.id)
+          const queueingGraphKeepsId = () =>
+            queueingGraph.id === queuedRootGraphId
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
           const p = await this.app
@@ -584,7 +588,7 @@ export class QueueSubmission {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
             api.loadedReleaseId = loadedReleaseId()
-            executionErrorStore.recordNodeErrors(null, queuedRunErrorKey)
+            executionErrorStore.recordNodeErrors(queuedRootGraphId, null)
             imageRun?.beginSubmission(
               queueingGraph._nodes
                 .filter(isActiveSaveImage)
@@ -620,11 +624,12 @@ export class QueueSubmission {
                 ...(workflowContext && { workflowContext })
               })
             }
-            executionErrorStore.recordSubmissionNodeErrors(
-              res.node_errors,
-              queuedRunErrorKey,
-              res.prompt_id
-            )
+            if (queueingGraphKeepsId())
+              executionErrorStore.recordSubmissionNodeErrors(
+                queuedRootGraphId,
+                res.node_errors,
+                res.prompt_id
+              )
             queueResultOverride = null
             try {
               if (res.prompt_id) {
@@ -646,10 +651,13 @@ export class QueueSubmission {
                 error
               })
             }
-            if (executionErrorStore.hasNodeError) {
-              if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-                executionErrorStore.showErrorOverlay()
-              }
+            if (
+              queueingGraphKeepsId() &&
+              executionErrorStore.nodeErrorsFor(queuedRootGraphId)
+            ) {
+              executionErrorStore.showErrorOverlayIfErrorsTabShown(
+                queuedRootGraphId
+              )
               this.app.canvas.draw(true, true)
             }
           } catch (error: unknown) {
@@ -770,7 +778,8 @@ export class QueueSubmission {
               error instanceof PromptExecutionError &&
               promptError?.type === 'missing_node_type'
             ) {
-              rescanAndSurfaceMissingNodes(this.app.rootGraph)
+              if (queueingGraphKeepsId())
+                rescanAndSurfaceMissingNodes(queueingGraph)
             } else if (
               error instanceof PromptExecutionError &&
               error.status === 403 &&
@@ -804,11 +813,14 @@ export class QueueSubmission {
             }
             console.error(error)
 
-            if (error instanceof PromptExecutionError) {
+            if (
+              error instanceof PromptExecutionError &&
+              queueingGraphKeepsId()
+            ) {
               const nodeErrors = error.response.node_errors
               executionErrorStore.recordNodeErrors(
-                nodeErrors ?? null,
-                queuedRunErrorKey
+                queuedRootGraphId,
+                nodeErrors ?? null
               )
 
               if (
@@ -823,14 +835,14 @@ export class QueueSubmission {
                   })
                 }
                 executionErrorStore.recordSubmissionRefusal(
-                  refusal,
-                  queuedRunErrorKey
+                  queuedRootGraphId,
+                  refusal
                 )
               }
 
-              if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-                executionErrorStore.showErrorOverlay()
-              }
+              executionErrorStore.showErrorOverlayIfErrorsTabShown(
+                queuedRootGraphId
+              )
               this.app.canvas.draw(true, true)
             }
             break
@@ -888,6 +900,9 @@ export class QueueSubmission {
       })
       this.processingQueue = false
     }
-    return queueResultOverride ?? !executionErrorStore.lastNodeErrors
+    return (
+      queueResultOverride ??
+      !executionErrorStore.nodeErrorsFor(queueingRootGraphId)
+    )
   }
 }

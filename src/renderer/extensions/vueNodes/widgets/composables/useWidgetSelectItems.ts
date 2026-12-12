@@ -7,6 +7,7 @@ import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import {
   filterItemByBaseModels,
@@ -97,12 +98,16 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
   const { modelValue, assetData } = options
 
   const missingMediaStore = useMissingMediaStore()
-  const missingMediaValues = computed<ReadonlySet<string>>(
-    () =>
-      new Set(
-        missingMediaStore.missingMediaCandidates?.map((c) => c.name) ?? []
-      )
-  )
+  const executionErrorStore = useExecutionErrorStore()
+  const missingMediaValues = computed<ReadonlySet<string>>(() => {
+    const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    if (rootGraphId === undefined) return new Set()
+    return new Set(
+      missingMediaStore
+        .missingMediaCandidatesFor(rootGraphId)
+        ?.map((c) => c.name) ?? []
+    )
+  })
 
   const filterOptions = computed<FilterOption[]>(() => {
     if (toValue(options.isAssetMode)) {

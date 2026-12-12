@@ -347,6 +347,7 @@ import { getNodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeE
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { useApp } from '@/scripts/appInstance'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
 import {
@@ -404,6 +405,7 @@ const { handleNodeCollapse, handleNodeTitleUpdate, handleNodeRightClick } =
 const nodeId = computed(() => nodeData.id)
 
 const canvasStore = useCanvasStore()
+const executionErrorStore = useExecutionErrorStore()
 const transformState = useTransformState()
 
 const { isGhostPlacing } = storeToRefs(useCanvasStore())
@@ -417,7 +419,11 @@ const nodeLocatorId = computed(
 )
 const { executing, progress } = useNodeExecutionState(nodeLocatorId)
 const errorSeverity = computed(() =>
-  getNodeErrorSeverity(nodeData, canvasStore.rootGraphId, lgraphNode.value)
+  getNodeErrorSeverity(
+    nodeData,
+    executionErrorStore.viewedDiagnostics,
+    lgraphNode.value
+  )
 )
 
 const hasAnyError = computed(() => errorSeverity.value !== 'none')

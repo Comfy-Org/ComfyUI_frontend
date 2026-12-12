@@ -35,14 +35,18 @@ const inputNodeIds = computed(() => {
   return ids
 })
 
+const surfacedNodeErrors = computed(
+  () => executionErrorStore.viewedDiagnostics?.surfacedNodeErrors ?? null
+)
+
 const accessibleNodeErrors = computed(() =>
-  Object.keys(executionErrorStore.surfacedNodeErrors ?? {}).filter((k) =>
+  Object.keys(surfacedNodeErrors.value ?? {}).filter((k) =>
     inputNodeIds.value.has(k)
   )
 )
 const accessibleErrors = computed(() =>
   accessibleNodeErrors.value.flatMap((k) => {
-    const nodeError = executionErrorStore.surfacedNodeErrors?.[k]
+    const nodeError = surfacedNodeErrors.value?.[k]
     if (!nodeError) return []
 
     return nodeError.errors.flatMap((error) => {

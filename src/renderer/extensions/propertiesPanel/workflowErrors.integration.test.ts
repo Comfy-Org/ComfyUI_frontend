@@ -26,6 +26,8 @@ import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platfo
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   createTestCanvasElement,
   createTestDragAndScale
@@ -42,6 +44,7 @@ import type {
   LGraphCanvas,
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   nodeError,
@@ -129,6 +132,7 @@ const SUBGRAPH = fromPartial<Subgraph>({
   rootGraph: ROOT_GRAPH
 })
 app.rootGraph.subgraphs.set(SUBGRAPH.id, SUBGRAPH)
+const ROOT_ID = toRootGraphId(ROOT_GRAPH.id)
 const SAMPLER_BOUNDS = [10, 20, 30, 40] as const
 const LOADER_BOUNDS = [50, 60, 70, 80] as const
 
@@ -153,7 +157,7 @@ let LOADER_NODE: LGraphNode
 
 function seedTwoErrorGroups(pinia: Pinia) {
   const executionErrorStore = useExecutionErrorStore(pinia)
-  executionErrorStore.recordNodeErrors({
+  executionErrorStore.recordNodeErrors(ROOT_ID, {
     '1': {
       class_type: 'KSampler',
       dependent_outputs: [],
@@ -182,6 +186,10 @@ function seedTwoErrorGroups(pinia: Pinia) {
 
 function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
   const user = userEvent.setup()
+  useWorkflowStore(pinia).activeWorkflow = createMockLoadedWorkflow({
+    graph: ROOT_GRAPH
+  })
+  useCanvasStore(pinia).currentGraph = ROOT_GRAPH
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/', component: { template: '<div />' } }]
@@ -270,7 +278,7 @@ describe('ErrorGroupList selection emphasis', () => {
   it('opens cloud deployment from a reported out-of-memory issue', async () => {
     const pinia = getActivePinia()!
     vi.mocked(useFeatureFlags().flags).openOnCloudEnabled = true
-    useExecutionErrorStore(pinia).recordExecutionError({
+    useExecutionErrorStore(pinia).recordExecutionError(ROOT_ID, {
       ...runtimeError('1'),
       exception_type: 'torch.OutOfMemoryError',
       exception_message: 'CUDA out of memory'
@@ -430,7 +438,7 @@ describe('ErrorGroupList selection emphasis', () => {
     })
     const pinia = getActivePinia()!
     useDeploymentPickStore(pinia).bootDeployment = bootDeployment
-    useMissingModelStore(pinia).setMissingModels([
+    useMissingModelStore(pinia).setMissingModels(ROOT_ID, [
       {
         nodeId: '1',
         nodeType: 'VAELoader',
@@ -582,7 +590,7 @@ describe('ErrorGroupList selection emphasis', () => {
       buildsVisible: true
     }
     pickStore.bootDeployment = null
-    useMissingNodesErrorStore(pinia).setMissingNodeTypes([
+    useMissingNodesErrorStore(pinia).setMissingNodeTypes(ROOT_ID, [
       {
         type: 'VHS_VideoCombine',
         cnrId: 'comfyui-videohelpersuite',
@@ -628,7 +636,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
   it('keeps the general setup line beside the offer when other setup is also missing', () => {
     const pinia = showMissingCustomNodesOnComfyCloud()
-    useMissingModelStore(pinia).setMissingModels([
+    useMissingModelStore(pinia).setMissingModels(ROOT_ID, [
       {
         nodeId: '1',
         nodeType: 'VAELoader',
@@ -767,7 +775,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
   it('labels a missing-only selection as an issue', async () => {
     const pinia = getActivePinia()!
-    useMissingModelStore(pinia).setMissingModels([
+    useMissingModelStore(pinia).setMissingModels(ROOT_ID, [
       {
         nodeId: '1',
         nodeType: 'CheckpointLoaderSimple',
@@ -872,7 +880,7 @@ it.for([
   'blocked-run badge count is $badgeCount when $name',
   ({ nodeErrors, badgeCount }) => {
     const pinia = getActivePinia()!
-    useMissingModelStore(pinia).setMissingModels([
+    useMissingModelStore(pinia).setMissingModels(ROOT_ID, [
       {
         nodeId: '1',
         nodeType: 'CheckpointLoaderSimple',
@@ -883,7 +891,7 @@ it.for([
         isAssetSupported: false
       }
     ])
-    useExecutionErrorStore(pinia).recordNodeErrors(nodeErrors)
+    useExecutionErrorStore(pinia).recordNodeErrors(ROOT_ID, nodeErrors)
 
     renderList(pinia)
 

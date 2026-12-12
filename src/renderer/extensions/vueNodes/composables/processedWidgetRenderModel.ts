@@ -1,4 +1,6 @@
 import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
+import type { NodeError } from '@comfyorg/api-client/types'
 
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -25,6 +27,8 @@ import {
   useWidgetValueStore
 } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -93,31 +97,43 @@ function isWidgetVisible(
 
 function hasWidgetError(
   widget: { name: string; errorTarget?: WidgetErrorTarget },
-  nodeExecId: NodeExecutionId | null,
-  nodeErrors:
-    | { errors: { extra_info?: { input_name?: string } }[] }
-    | undefined,
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>,
-  missingModelStore: ReturnType<typeof useMissingModelStore>,
-  missingMediaStore: ReturnType<typeof useMissingMediaStore>
+  {
+    nodeExecId,
+    rootGraphId,
+    nodeErrors: rootNodeErrors,
+    missingModelStore,
+    missingMediaStore
+  }: WidgetProcessingContext
 ): boolean {
+  if (!rootGraphId) return false
+  const nodeErrors = rootNodeErrors.value
+  const hostErrors = nodeExecId ? nodeErrors?.[nodeExecId] : undefined
   const hasHostError =
-    !!nodeErrors?.errors.some(
+    !!hostErrors?.errors.some(
       (e) => e.extra_info?.input_name === widget.name
     ) ||
     (nodeExecId !== null &&
-      (missingModelStore.isWidgetMissingModel(nodeExecId, widget.name) ||
-        missingMediaStore.isWidgetMissingMedia(nodeExecId, widget.name)))
+      (missingModelStore.isWidgetMissingModel(
+        rootGraphId,
+        nodeExecId,
+        widget.name
+      ) ||
+        missingMediaStore.isWidgetMissingMedia(
+          rootGraphId,
+          nodeExecId,
+          widget.name
+        )))
   const target = widget.errorTarget
   if (!target) return hasHostError
 
-  const sourceErrors = executionErrorStore.lastNodeErrors?.[target.executionId]
+  const sourceErrors = nodeErrors?.[target.executionId]
   return (
     hasHostError ||
     !!sourceErrors?.errors.some(
       (e) => e.extra_info?.input_name === target.widgetName
     ) ||
     missingModelStore.isWidgetMissingModel(
+      rootGraphId,
       target.executionId,
       target.widgetName
     )
@@ -142,9 +158,9 @@ interface WidgetProcessingContext {
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
   nodeExecId: NodeExecutionId | null
-  nodeErrors: Parameters<typeof hasWidgetError>[2]
+  rootGraphId: RootGraphId | undefined
+  nodeErrors: ComputedRef<Record<string, NodeError> | null>
   widgetValueStore: ReturnType<typeof useWidgetValueStore>
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>
   missingModelStore: ReturnType<typeof useMissingModelStore>
   missingMediaStore: ReturnType<typeof useMissingMediaStore>
   ui: WidgetUiCallbacks
@@ -201,16 +217,7 @@ function processWidget(
     )
   )
 
-  const error = computed(() =>
-    hasWidgetError(
-      { name, errorTarget },
-      ctx.nodeExecId,
-      ctx.nodeErrors,
-      ctx.executionErrorStore,
-      ctx.missingModelStore,
-      ctx.missingMediaStore
-    )
-  )
+  const error = computed(() => hasWidgetError({ name, errorTarget }, ctx))
 
   const vueComponent = resolveWidgetComponent(type, renderState)
   const rendersTextarea = vueComponent === getComponent('textarea')
@@ -275,6 +282,7 @@ export function computeProcessedWidgets({
       : createNodeExecutionId([nodeData.id])
 
   const hostNode = getHostNode(rootGraph, nodeData)
+  const rootGraphId = rootGraph ? toRootGraphId(rootGraph.id) : undefined
   const ids = resolveWidgetIds(
     graphId,
     nodeData.id,
@@ -292,11 +300,11 @@ export function computeProcessedWidgets({
     showAdvanced,
     slotMetadata,
     nodeExecId,
-    nodeErrors: nodeExecId
-      ? executionErrorStore.lastNodeErrors?.[nodeExecId]
-      : undefined,
+    rootGraphId,
+    nodeErrors: computed(() =>
+      rootGraphId ? executionErrorStore.nodeErrorsFor(rootGraphId) : null
+    ),
     widgetValueStore,
-    executionErrorStore,
     missingModelStore,
     missingMediaStore,
     ui

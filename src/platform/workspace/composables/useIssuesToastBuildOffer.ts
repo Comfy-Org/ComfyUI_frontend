@@ -1,12 +1,12 @@
 import type { CustomDeploymentOfferBasis } from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
@@ -24,21 +24,17 @@ export type IssuesToastBuildOffer =
 export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()
-  const missingNodesErrorStore = useMissingNodesErrorStore()
   const { markFor, isChecking, failedCheckNodeTypes, retryPending } =
     useDeploymentCompatibility()
 
   function offerFromCheck(
     deployments: readonly WorkspaceDeployment[]
   ): IssuesToastBuildOffer | null {
+    const missingNodeTypes = viewedMissingNodeTypes()
     const workflowOffer = workflowDeploymentOffer(
       deployments,
       markFor,
-      openWorkflowForCheck(
-        nodesNeedingDeployment(
-          missingNodesErrorStore.missingNodesError?.nodeTypes ?? []
-        )
-      ),
+      openWorkflowForCheck(nodesNeedingDeployment(missingNodeTypes)),
       { failedCheckNodeTypes: failedCheckNodeTypes.value }
     )
     if (workflowOffer.kind === 'switch') {

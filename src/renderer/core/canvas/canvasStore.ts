@@ -22,7 +22,7 @@ import { resolveSelectable } from '@/renderer/core/canvas/litegraph/selectionAda
 import { useSelectionStore } from '@/core/selection/selectionStore'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { createPositionBounds } from '@/utils/positionBounds'
@@ -133,7 +133,10 @@ export const useCanvasStore = defineStore('canvas', () => {
   }
 
   const currentGraph = shallowRef<LGraph | null>(null)
-  const rootGraphId = computed(() => currentGraph.value?.rootGraph.id)
+  const rootGraphId = computed(() => {
+    const rootGraph = currentGraph.value?.rootGraph
+    return rootGraph ? toRootGraphId(rootGraph.id) : undefined
+  })
   const isInSubgraph = ref(false)
   const isGhostPlacing = ref(false)
   const isPickingNodes = ref(false)

@@ -49,7 +49,7 @@ const workflowStore = useWorkflowStore()
 const { isBuilderMode } = useAppMode()
 const appModeStore = useAppModeStore()
 const { hasOutputs } = storeToRefs(appModeStore)
-const { hasAnyError, hasMissingError } = storeToRefs(useExecutionErrorStore())
+const executionErrorStore = useExecutionErrorStore()
 const missingMediaStore = useMissingMediaStore()
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const { overlayMessage } = useErrorOverlayState()
@@ -71,8 +71,12 @@ const widgetListRef = useTemplateRef('widgetListRef')
 const linearRunButtonTestId = 'linear-run-button'
 const linearInputDownloadStatusId = 'linear-input-download-status'
 const requiredInputDownloads = computed(() => {
+  const viewedRootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
   const requiredFilenames = new Set(
-    (missingMediaStore.missingMediaCandidates ?? []).map(({ name }) => name)
+    (viewedRootGraphId === undefined
+      ? []
+      : (missingMediaStore.missingMediaCandidatesFor(viewedRootGraphId) ?? [])
+    ).map(({ name }) => name)
   )
   return templateInputDownloadStore.downloads.filter(({ filename }) =>
     requiredFilenames.has(filename)
@@ -107,13 +111,13 @@ const inputDownloadLabel = computed(() =>
 const runButtonIconClass = computed(() =>
   isPreparingInputDownloads.value
     ? 'icon-[lucide--loader-circle] animate-spin'
-    : hasMissingError.value
+    : executionErrorStore.viewedDiagnostics?.hasMissingError
       ? 'icon-[lucide--triangle-alert]'
       : 'icon-[lucide--play]'
 )
 const showRunErrorWarning = computed(
   () =>
-    hasAnyError.value &&
+    !!executionErrorStore.viewedDiagnostics?.hasAnyError &&
     toValue(canRunWorkflows) &&
     toValue(overlayMessage).trim().length > 0
 )

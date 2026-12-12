@@ -22,10 +22,12 @@ import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWar
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { api } from '@/scripts/api'
-import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
+import type { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import {
   getNodeByExecutionId,
@@ -41,15 +43,16 @@ function endOnAbort(work: Promise<void>, signal: AbortSignal): Promise<void> {
   return Promise.race([work, aborted])
 }
 
-interface MissingModelPipelineStore {
-  missingModelCandidates: MissingModelCandidate[] | null
-  createVerificationAbortController: () => AbortController
-  endScan: (controller: AbortController) => void
-  untilScanEnds: () => Promise<void>
-  setFolderPaths: (paths: Record<string, string[]>) => void
-  setFileSize: (url: string, size: number) => void
-  setGatedRepoUrl: (url: string, repoUrl: string) => void
-}
+type MissingModelPipelineStore = Pick<
+  ReturnType<typeof useMissingModelStore>,
+  | 'missingModelCandidatesFor'
+  | 'restartVerification'
+  | 'endVerification'
+  | 'untilScanEnds'
+  | 'setFolderPaths'
+  | 'setFileSize'
+  | 'setGatedRepoUrl'
+>
 
 interface RunMissingModelPipelineOptions {
   graph: LGraph
@@ -62,7 +65,7 @@ interface RunMissingModelPipelineOptions {
 }
 
 interface RefreshMissingModelPipelineOptions {
-  graph?: LGraph
+  resolveGraph: () => LGraph
   reloadNodeDefs?: () => Promise<void>
   missingModelStore: MissingModelPipelineStore
   silent?: boolean
@@ -84,10 +87,11 @@ function cacheModelCandidates(
 }
 
 function clearMissingModels(
+  rootGraphId: RootGraphId,
   wf: Pick<ComfyWorkflow, 'pendingWarnings'> | null | undefined,
   silent: boolean
 ) {
-  useExecutionErrorStore().surfaceMissingModels([], { silent })
+  useExecutionErrorStore().surfaceMissingModels(rootGraphId, [], { silent })
   cacheModelCandidates(wf, [])
 }
 
@@ -108,10 +112,12 @@ function toModelFile(candidate: MissingModelCandidateWithDownloadMetadata) {
 }
 
 function getCurrentMissingModelMetadata(
-  missingModelStore: MissingModelPipelineStore
+  missingModelStore: MissingModelPipelineStore,
+  rootGraphId: RootGraphId
 ): ModelFile[] {
   return (
-    missingModelStore.missingModelCandidates
+    missingModelStore
+      .missingModelCandidatesFor(rootGraphId)
       ?.filter(hasDownloadMetadata)
       .map(toModelFile) ?? []
   )
@@ -120,11 +126,15 @@ function getCurrentMissingModelMetadata(
 export async function runMissingModelPipeline(
   options: RunMissingModelPipelineOptions
 ): Promise<MissingModelPipelineResult> {
-  const { missingModelStore } = options
-  const controller = missingModelStore.createVerificationAbortController()
+  const { missingModelStore, graph } = options
+  const rootGraphId = toRootGraphId(graph.id)
+  const controller = missingModelStore.restartVerification(rootGraphId)
   const run = scanAndVerify(controller, options)
-  const endScan = () => missingModelStore.endScan(controller)
-  void run.then(({ surfaced }) => surfaced).then(endScan, endScan)
+  const endVerification = () =>
+    missingModelStore.endVerification(rootGraphId, controller)
+  void run
+    .then(({ surfaced }) => surfaced)
+    .then(endVerification, endVerification)
   return run
 }
 
@@ -154,13 +164,6 @@ async function scanAndVerify(
 
   const enrichedAll = enrichWithEmbeddedMetadata(candidates, graphData)
 
-  // Drop candidates whose active scope is muted/bypassed. Normal candidates
-  // use nodeId; promoted host candidates use sourceExecutionId so host-keyed
-  // errors still respect inactive interior subgraph containers.
-  // Asymmetric on purpose: a candidate dropped here is not resurrected if
-  // the user un-bypasses the container mid-verification. The realtime
-  // mode-change path (handleNodeModeChange → scanAndAddNodeErrors) is
-  // responsible for surfacing errors after an un-bypass.
   const enrichedCandidates = enrichedAll.filter((c) =>
     isCandidateScopeActive(graph, c)
   )
@@ -173,7 +176,8 @@ async function scanAndVerify(
 
   const missingModels: ModelFile[] = downloadableCandidates.map(toModelFile)
 
-  const activeWf = useWorkspaceStore().workflow.activeWorkflow
+  const rootGraphId = toRootGraphId(graph.id)
+  const activeWf = findWorkflowOwningRootGraph(rootGraphId)
   const committed = new Set<MissingModelCandidate>()
   const commitRewrites = () => {
     const uncommitted = enrichedAll.filter(
@@ -190,7 +194,7 @@ async function scanAndVerify(
   })
 
   if (!enrichedCandidates.length) {
-    clearMissingModels(activeWf, silent)
+    clearMissingModels(rootGraphId, activeWf, silent)
     onVerified?.([])
     return { missingModels, confirmedCandidates, surfaced: Promise.resolve() }
   }
@@ -206,7 +210,9 @@ async function scanAndVerify(
       (c) => isMissingCandidateActive(graph, c) && isStillSelected(c)
     )
     commitRewrites()
-    useExecutionErrorStore().surfaceMissingModels(confirmed, { silent })
+    useExecutionErrorStore().surfaceMissingModels(rootGraphId, confirmed, {
+      silent
+    })
     cacheModelCandidates(activeWf, confirmed)
     onVerified?.(
       enrichedCandidates.filter(
@@ -317,18 +323,22 @@ async function scanAndVerify(
 }
 
 export async function refreshMissingModelPipeline({
-  graph,
+  resolveGraph,
   reloadNodeDefs,
   missingModelStore,
   silent = true
 }: RefreshMissingModelPipelineOptions): Promise<MissingModelPipelineResult> {
   await reloadNodeDefs?.()
-  await missingModelStore.untilScanEnds()
-  const scannedGraph = graph ?? useApp().rootGraph
+  await missingModelStore.untilScanEnds(toRootGraphId(resolveGraph().id))
+  const scannedGraph = resolveGraph()
+  const rootGraphId = toRootGraphId(scannedGraph.id)
   const graphData: MissingModelWorkflowData = scannedGraph.serialize()
   const activeWorkflowState =
-    useWorkspaceStore().workflow.activeWorkflow?.activeState
-  const currentModelMetadata = getCurrentMissingModelMetadata(missingModelStore)
+    findWorkflowOwningRootGraph(rootGraphId)?.activeState
+  const currentModelMetadata = getCurrentMissingModelMetadata(
+    missingModelStore,
+    rootGraphId
+  )
   const models = activeWorkflowState?.models?.length
     ? activeWorkflowState.models
     : currentModelMetadata
