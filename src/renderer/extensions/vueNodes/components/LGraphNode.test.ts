@@ -1,6 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 
@@ -24,6 +32,12 @@ import type {
   INodeOutputSlot,
   LGraphNode as LiteGraphNode
 } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphNode as GraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
+import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
@@ -41,6 +55,7 @@ import { useTransformState } from '@/renderer/core/layout/transform/useTransform
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
@@ -1264,5 +1279,80 @@ describe('LGraphNode', () => {
       expect(parentListener).toHaveBeenCalled()
       expect(app.dragOverNode).toBe(mockData.mockLgraphNode)
     })
+  })
+})
+
+describe('LGraphNode after its graph node is replaced under the same id', () => {
+  function renderInGraph() {
+    LiteGraph.registerNodeType('OutputNode', class extends GraphNode {})
+    LiteGraph.registerNodeType('OtherOutputNode', class extends GraphNode {})
+    vi.mocked(getNodeByLocatorId).mockImplementation((graph, locatorId) =>
+      graph.getNodeById(toNodeId(locatorId))
+    )
+    const graph = new LGraph()
+    const node = LiteGraph.createNode('OutputNode')
+    assert.exists(node)
+    node.hideOutputImages = true
+    graph.add(node)
+    node.last_serialization = node.serialize()
+    const shown = {
+      rootGraph: app.rootGraph,
+      rootGraphOrUndefined: app.rootGraphOrUndefined
+    }
+    Object.assign(app, { rootGraph: graph, rootGraphOrUndefined: graph })
+    onTestFinished(() => {
+      Object.assign(app, shown)
+    })
+    useCanvasStore().currentGraph = graph
+    const nodeData = useNodeDataStore().getNode(graph.id, node.id)
+    assert.exists(nodeData)
+    seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
+    renderLGraphNode({ nodeData })
+    return { graph, node }
+  }
+
+  function replaceWith(type: string) {
+    return (_graph: LGraph, node: LiteGraphNode) =>
+      useNodeReplacement().replaceNodesInPlace([
+        {
+          type: 'OutputNode',
+          nodeId: node.id,
+          isReplaceable: true,
+          replacement: {
+            new_node_id: type,
+            old_node_id: 'OutputNode',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null
+          }
+        }
+      ])
+  }
+
+  it.for([
+    ['replaced by another type', replaceWith('OtherOutputNode')],
+    ['replaced by its own type', replaceWith('OutputNode')],
+    [
+      'removed and added again',
+      (graph: LGraph, node: LiteGraphNode) => {
+        graph.remove(node)
+        const recreated = LiteGraph.createNode('OutputNode')
+        assert.exists(recreated)
+        recreated.id = node.id
+        graph.add(recreated)
+      }
+    ]
+  ] as const)('reads the new node once %s', async ([, swap]) => {
+    const { graph, node } = renderInGraph()
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(0)
+
+    swap(graph, node)
+    const replacement = graph.getNodeById(node.id)
+    assert.exists(replacement)
+    replacement.hideOutputImages = false
+    await nextTick()
+
+    expect(replacement).not.toBe(node)
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(1)
   })
 })
