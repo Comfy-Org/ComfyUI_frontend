@@ -1,0 +1,47 @@
+# ADR-BILLING-WEB-0097: Full-page checkout keeps planless checkout links
+
+Date: 2026-12-06
+
+## Status
+
+Accepted
+
+Amends [ADR-BILLING-WEB-0038](BILLING-WEB-0038-checkout-only-hosts-own-plan-selection.md) rule 3.
+
+## Context
+
+ADR-BILLING-WEB-0038 rule 3 sends every planless `/v1/checkout` to plan
+selection in the host app. The full-page checkout (the `full_page` checkout
+UI variant) can explain a missing plan and let the customer complete
+checkout without leaving billing-web, so a redirect throws away a link it
+could finish.
+
+## Decision
+
+`apps/billing-web` keeps a planless `/v1/checkout` link only when both hold:
+
+- the tab is already signed in when the link is routed, and
+- that customer's checkout UI variant is `full_page`.
+
+Everyone else is still sent synchronously to plan selection in the host
+app, as rule 3 says. `/v1/pricing` always goes to the host. Plan selection
+still belongs to host apps (rule 2), and removing the full-page variant
+returns planless links to the original rule 3.
+
+## Considered Options
+
+- **Keep rule 3 unchanged.** Rejected: full-page customers would bounce to
+  the host for a step the page they landed on can do.
+- **Keep every planless link and decide after sign-in.** Rejected: a
+  signed-out visitor has no customer flag to read yet, so the link would
+  wait on sign-in before anyone knows whether billing-web can complete it.
+  A link that needs a plan chosen goes where one is picked before any
+  session is asked for.
+
+## Consequences
+
+- A planless link behaves differently by customer, so support and tests
+  must name the variant when they describe what the link does.
+- The detailed routing constraints (the unbound tab while the flag is
+  unanswered, stale answers after a newer navigation) live in
+  `docs/architecture/domains/notes/billing.md`.
