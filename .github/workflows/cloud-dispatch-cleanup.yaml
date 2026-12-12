@@ -1,10 +1,16 @@
 ---
-# Dispatches a frontend-preview-cleanup event to the cloud repo when a
-# frontend PR with a preview label is closed or has its preview label
-# removed. The cloud repo handles the actual environment teardown.
+# Tells Comfy-Org/cloud to tear down what a frontend PR left behind. Two
+# independent fire-and-forget dispatches; the cloud repo does the deleting and
+# shows its status in its own Actions tab.
 #
-# This is fire-and-forget — it does NOT wait for the cloud workflow to
-# complete. Status is visible in the cloud repo's Actions tab.
+# - frontend-preview-cleanup: the full ephemeral environment of the `preview`,
+#   `preview-cpu` and `preview-gpu` labels, on close or when the label goes.
+# - frontend-static-preview-cleanup: the static preview prefix
+#   versions/preview-<PR>-*/ in the test bucket, on close or merge of any
+#   same-repo PR. The cloud reconcile cron removes whatever this misses.
+#
+# The PR number is the only payload field. It is checked to be a positive
+# integer and the JSON is built with jq, never by interpolating into a string.
 
 name: Cloud Frontend Preview Cleanup Dispatch
 
@@ -16,9 +22,6 @@ permissions: {}
 
 jobs:
   dispatch:
-    # Only dispatch when:
-    # - PR closed AND had a preview label
-    # - Preview label specifically removed
     if: >
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.pull_request.head.repo.fork == false &&
@@ -29,12 +32,52 @@ jobs:
        (github.event.action == 'unlabeled' &&
         contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name)))
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
+      - name: Build payload
+        id: payload
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$PR_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error title=Invalid PR number::expected a positive integer"
+            exit 1
+          fi
+          echo "json=$(jq -cn --arg pr "$PR_NUMBER" '{pr_number: $pr}')" >> "$GITHUB_OUTPUT"
+
       - name: Dispatch to cloud repo
         uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
         with:
           token: ${{ secrets.CLOUD_DISPATCH_TOKEN }}
           repository: Comfy-Org/cloud
           event-type: frontend-preview-cleanup
-          client-payload: >-
-            {"pr_number": "${{ github.event.pull_request.number }}"}
+          client-payload: ${{ steps.payload.outputs.json }}
+
+  static-preview:
+    if: >
+      github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Build payload
+        id: payload
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$PR_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error title=Invalid PR number::expected a positive integer"
+            exit 1
+          fi
+          echo "json=$(jq -cn --arg pr "$PR_NUMBER" '{pr_number: $pr}')" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch to cloud repo
+        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
+        with:
+          token: ${{ secrets.CLOUD_DISPATCH_TOKEN }}
+          repository: Comfy-Org/cloud
+          event-type: frontend-static-preview-cleanup
+          client-payload: ${{ steps.payload.outputs.json }}
