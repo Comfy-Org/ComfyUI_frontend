@@ -1021,20 +1021,21 @@ const nodeMedia = computed(() => {
 
   if (shouldHideLinkedCoreMediaInputPreview(node, outputs)) return undefined
 
+  const outputItems = nodeOutputs.getNodeOutputItems(node, outputs)
+  const videoItems = outputItems.filter(isVideoResult)
   const type =
     isVideoOutput(outputs) ||
     node.previewMediaType === 'video' ||
-    (!node.previewMediaType && hasVideoInput.value)
+    (!node.previewMediaType && hasVideoInput.value && videoItems.length > 0)
       ? 'video'
       : 'image'
 
   if (type === 'video' && hasVideoPreviewWidget.value) return undefined
 
-  const items = nodeOutputs
-    .getNodeOutputItems(node, outputs)
-    .filter((item) =>
-      type === 'video' ? isVideoResult(item) : item.mediaType === 'images'
-    )
+  const items =
+    type === 'video'
+      ? videoItems
+      : outputItems.filter((item) => item.mediaType === 'images')
   if (!items.length) return undefined
 
   return { type, items } as const

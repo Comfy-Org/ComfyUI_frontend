@@ -214,7 +214,7 @@ function renderLGraphNode(props: ComponentProps<typeof LGraphNode>) {
         NodeContent: {
           props: ['media'],
           template:
-            '<div data-testid="node-content">{{ media?.items?.map((item) => item.filename).join(",") }}</div>'
+            '<div data-testid="node-content" :data-media-type="media?.type">{{ media?.items?.map((item) => item.filename).join(",") }}</div>'
         },
         SlotConnectionDot: true
       }
@@ -595,6 +595,36 @@ describe('LGraphNode', () => {
     expect(screen.getByTestId('node-content')).toHaveTextContent(
       /^output\.mp4$/
     )
+  })
+
+  it('previews images from a node that declares an unconnected VIDEO input', () => {
+    seedNodeOutputs([{ filename: 'slate.png', type: 'output' }])
+
+    renderLGraphNode({
+      nodeData: {
+        ...mockNodeData,
+        inputs: [fromPartial({ name: 'video', type: 'VIDEO' })]
+      }
+    })
+
+    const preview = screen.getByTestId('node-content')
+    expect(preview).toHaveTextContent(/^slate\.png$/)
+    expect(preview).toHaveAttribute('data-media-type', 'image')
+  })
+
+  it('previews video files from a node with a VIDEO input', () => {
+    seedNodeOutputs([{ filename: 'saved.mp4', type: 'output' }])
+
+    renderLGraphNode({
+      nodeData: {
+        ...mockNodeData,
+        inputs: [fromPartial({ name: 'video', type: 'VIDEO' })]
+      }
+    })
+
+    const preview = screen.getByTestId('node-content')
+    expect(preview).toHaveTextContent(/^saved\.mp4$/)
+    expect(preview).toHaveAttribute('data-media-type', 'video')
   })
 
   it('keeps an executed output preview when the LoadImage selector is linked', () => {
