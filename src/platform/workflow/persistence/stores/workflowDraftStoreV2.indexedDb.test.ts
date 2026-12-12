@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import type { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
@@ -326,6 +334,7 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     store.saveDraft(path, '{"v":1}', { name: 'other', isTemporary: true })
 
     const otherTab = new BroadcastChannel('comfy-workflow-drafts')
+    onTestFinished(() => otherTab.close())
     otherTab.postMessage({
       type: 'put',
       id: payloadId(path),
@@ -343,7 +352,6 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     await flushPromises()
     await flushPromises()
     expect(store.getDraft(path, { fresh: true })?.data).toBe('{"v":2}')
-    otherTab.close()
   })
 
   it('copies writes IndexedDB has not committed into localStorage for unload', async () => {
@@ -380,6 +388,7 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     const hydrated = hydrateDraftPayloads(async () => backend)
 
     const otherTab = new BroadcastChannel('comfy-workflow-drafts')
+    onTestFinished(() => otherTab.close())
     otherTab.postMessage({
       type: 'put',
       id: payloadId(path),
@@ -390,7 +399,6 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     await flushPromises()
     releaseLoad()
     await hydrated
-    otherTab.close()
 
     expect(readMirroredPayload(payloadId(path))?.data).toBe('{"late":true}')
   })
