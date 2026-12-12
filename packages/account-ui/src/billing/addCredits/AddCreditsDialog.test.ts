@@ -143,6 +143,86 @@ const summary = () => screen.getByTestId('add-credits-summary')
 const notice = () => screen.getByTestId('add-credits-notice')
 
 describe('AddCreditsDialog amount step', () => {
+  it.for([
+    { maxTopupCents: 2000, opening: '20', summary: '$20.00' },
+    { maxTopupCents: 500, opening: '5', summary: '$5.00' }
+  ])(
+    'uses the served $opening maximum when it arrives after mount',
+    async (row) => {
+      const { rerender } = renderDialog()
+      expect(preset('$50')).toHaveAttribute('aria-checked', 'true')
+
+      await rerender({ maxTopupCents: row.maxTopupCents })
+
+      expect(field()).toHaveValue(row.opening)
+      expect(preset('$25')).toBeDisabled()
+      expect(preset('$50')).toBeDisabled()
+      expect(preset('$100')).toBeDisabled()
+      expect(
+        await within(summary()).findByText(`${row.summary}, paid at checkout`)
+      ).toBeVisible()
+      expect(continueButton()).toBeEnabled()
+    }
+  )
+
+  it('returns to the default preset when a later maximum allows it', async () => {
+    const { rerender } = renderDialog({ maxTopupCents: 2000 })
+    expect(field()).toHaveValue('20')
+
+    await rerender({ maxTopupCents: 5000 })
+
+    expect(field()).toHaveValue('')
+    expect(preset('$50')).toHaveAttribute('aria-checked', 'true')
+    expect(
+      await within(summary()).findByText('$50.00, paid at checkout')
+    ).toBeVisible()
+    expect(continueButton()).toBeEnabled()
+  })
+
+  it.for([
+    {
+      edit: 'typed',
+      choose: (user: ReturnType<typeof userEvent.setup>) =>
+        user.type(field(), '17'),
+      fieldValue: '17',
+      summary: '$17.00'
+    },
+    {
+      edit: 'preset',
+      choose: (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(preset('$10')),
+      fieldValue: '',
+      summary: '$10.00'
+    }
+  ])('keeps the $edit amount when a maximum arrives', async (row) => {
+    const { user, rerender } = renderDialog()
+    await row.choose(user)
+
+    await rerender({ maxTopupCents: 2000 })
+
+    expect(field()).toHaveValue(row.fieldValue)
+    expect(
+      await within(summary()).findByText(`${row.summary}, paid at checkout`)
+    ).toBeVisible()
+    expect(continueButton()).toBeEnabled()
+  })
+
+  it.for([
+    { maxTopupCents: 2000, opening: '20', summary: '$20.00' },
+    { maxTopupCents: 500, opening: '5', summary: '$5.00' }
+  ])('opens at the served $opening maximum', async (row) => {
+    renderDialog({ maxTopupCents: row.maxTopupCents })
+
+    expect(field()).toHaveValue(row.opening)
+    expect(preset('$25')).toBeDisabled()
+    expect(preset('$50')).toBeDisabled()
+    expect(preset('$100')).toBeDisabled()
+    expect(
+      await within(summary()).findByText(`${row.summary}, paid at checkout`)
+    ).toBeVisible()
+    expect(continueButton()).toBeEnabled()
+  })
+
   it('opens on $50 with its quoted credits', async () => {
     const { ports } = renderDialog()
 
@@ -339,20 +419,54 @@ describe('AddCreditsDialog amount step', () => {
     expect(ports.quotes).toEqual([11400, 11400])
   })
 
+  it('leads the plan callout with the Cloud plan requirement', async () => {
+    const { user, emitted } = renderDialog({
+      planLine: 'no_plan',
+      canChoosePlan: true
+    })
+
+    const callout = screen.getByTestId('add-credits-plan-line')
+    expect(callout.textContent).toMatch(
+      /^\s*You need a Cloud plan to run workflows on Cloud/
+    )
+    expect(callout).toHaveTextContent("Buying credits doesn't start a plan.")
+
+    await user.click(screen.getByRole('button', { name: 'Choose a plan' }))
+
+    expect(emitted('choosePlan')).toHaveLength(1)
+  })
+
+  it('offers no Choose a plan without the can_open_plans fact', () => {
+    renderDialog({ planLine: 'ended' })
+
+    expect(screen.getByTestId('add-credits-plan-line')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
+  })
+
   it('renders the plan line it is given', () => {
     renderDialog({ planLine: 'ended' })
 
     expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
-      "Buying credits doesn't restart your Cloud plan."
+      'You need an active Cloud plan to run workflows on Cloud'
+    )
+    expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
+      "Buying credits doesn't restart your plan."
     )
   })
 
   it('tells an ended sales-managed workspace to contact sales', () => {
-    renderDialog({ planLine: 'ended_sales_managed' })
+    renderDialog({ planLine: 'ended_sales_managed', canChoosePlan: true })
 
     expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
-      "Buying credits doesn't restart your Cloud plan. Contact sales to renew it."
+      "Buying credits doesn't restart your plan. Contact sales to renew it."
     )
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
+  })
+
+  it('shows no plan callout without a plan line', () => {
+    renderDialog()
+
+    expect(screen.queryByTestId('add-credits-plan-line')).toBeNull()
   })
 
   it('shows a skeleton while the quote is pending', async () => {
@@ -571,6 +685,26 @@ describe('AddCreditsDialog with a single-use checkout', () => {
 })
 
 describe('AddCreditsDialog refusals', () => {
+  it('shows the above-limit notice without a numeric limit', async () => {
+    const { ports, user } = renderDialog()
+    ports.refuse({ kind: 'amount_above_max' })
+
+    await user.click(continueButton())
+
+    expect(
+      within(notice()).getByText(
+        "This amount is above your workspace's top-up limit."
+      )
+    ).toBeVisible()
+    expect(
+      within(notice()).getByText(
+        'Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.'
+      )
+    ).toBeVisible()
+    expect(notice()).not.toHaveTextContent('$')
+    expect(ports.tabs[0].closed).toBe(true)
+  })
+
   it.for<{ refusal: AddCreditsRefusal; wait: string }>([
     {
       refusal: { kind: 'rate_limited', retryAfterSeconds: 2400 },

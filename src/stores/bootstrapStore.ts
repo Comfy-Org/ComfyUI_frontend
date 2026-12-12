@@ -3,15 +3,17 @@ import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
 
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
+import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
 import { isCloud } from '@/platform/distribution/types'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { api } from '@/scripts/api'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 
 /**
  * Backends that vendor no custom-node locale files do not implement
@@ -118,7 +120,11 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
       const apiKeyAuthStore = useApiKeyAuthStore()
       await bootstrapTracer.settle('auth-gate/sign-in', () =>
         until(
-          () => authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated
+          () =>
+            !needsWorkspaceAccountChoice() &&
+            (authStore.isAuthenticated ||
+              apiKeyAuthStore.isAuthenticated ||
+              isSignedOutPreview())
         ).toBe(true)
       )
     }

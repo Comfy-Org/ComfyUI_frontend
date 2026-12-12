@@ -37,6 +37,7 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
           can_view_pending_invites: false,
           can_view_team_usage: false,
           can_view_workspace_usage: false,
+          can_view_unallocated_usage: false,
           can_edit_workspace: false,
           can_manage_auto_top_up: false,
           can_view_auto_top_up: false,
@@ -170,6 +171,7 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
       total: 0,
       totalPages: 0
     }),
+    cancelBillingOp: async () => undefined,
     getBillingOpStatus: async (id) => ({
       id,
       started_at: '2026-01-01T00:00:00Z',

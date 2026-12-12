@@ -1,80 +1,57 @@
 <template>
-  <Message
-    :severity="statusSeverity"
-    class="w-fit rounded-xl px-2 py-0.5 text-xs wrap-break-word"
-  >
-    <i
-      class="pi pi-circle-fill mr-1.5 text-[0.6rem]"
-      :style="{ opacity: 0.8 }"
-    />
-    {{ $t(`manager.status.${statusLabel}`) }}
-  </Message>
+  <div class="flex items-center gap-2">
+    <Message
+      :severity="statusSeverity"
+      class="w-fit rounded-xl px-2 py-0.5 text-xs wrap-break-word"
+    >
+      <i
+        class="pi pi-circle-fill mr-1.5 text-[0.6rem]"
+        :style="{ opacity: 0.8 }"
+      />
+      {{ $t(`manager.status.${statusLabel}`) }}
+    </Message>
+    <Tooltip v-if="isVersionVerified && statusLabel === 'active'">
+      <TooltipTrigger as-child>
+        <VerifiedIcon role="img" :aria-label="$t('manager.status.verified')" />
+      </TooltipTrigger>
+      <TooltipContent>{{
+        $t('manager.status.verifiedTooltip')
+      }}</TooltipContent>
+    </Tooltip>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { MessageVariants } from '@comfyorg/design-system/lib/message/message.variants'
+import VerifiedIcon from '@comfyorg/design-system/icon/VerifiedIcon'
 import Message from '@comfyorg/design-system/message/Message'
-import type { components } from '@/types/comfyRegistryTypes'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import type { PackStatusType } from '@/platform/customNodes/manager/utils/packStatusPresentation'
+import { resolvePackStatusPresentation } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 
-type PackVersionStatus = components['schemas']['NodeVersionStatus']
-type PackStatus = components['schemas']['NodeStatus']
-type Status = PackVersionStatus | PackStatus
-
-type StatusProps = {
-  label: string
-  severity: MessageVariants['severity']
-}
-
-const { statusType, hasCompatibilityIssues, hasImportFailed } = defineProps<{
-  statusType: Status
+const {
+  statusType,
+  hasCompatibilityIssues,
+  hasImportFailed,
+  isVersionVerified = false
+} = defineProps<{
+  statusType: PackStatusType
   hasCompatibilityIssues?: boolean
   hasImportFailed?: boolean
+  isVersionVerified?: boolean
 }>()
 
-const statusPropsMap: Record<Status, StatusProps> = {
-  NodeStatusActive: {
-    label: 'active',
-    severity: 'success'
-  },
-  NodeStatusDeleted: {
-    label: 'deleted',
-    severity: 'warning'
-  },
-  NodeStatusBanned: {
-    label: 'banned',
-    severity: 'error'
-  },
-  NodeVersionStatusActive: {
-    label: 'active',
-    severity: 'success'
-  },
-  NodeVersionStatusPending: {
-    label: 'pending',
-    severity: 'warning'
-  },
-  NodeVersionStatusDeleted: {
-    label: 'deleted',
-    severity: 'warning'
-  },
-  NodeVersionStatusFlagged: {
-    label: 'flagged',
-    severity: 'error'
-  },
-  NodeVersionStatusBanned: {
-    label: 'banned',
-    severity: 'error'
-  }
-}
+const presentation = computed(() =>
+  resolvePackStatusPresentation({
+    statusType,
+    hasCompatibilityIssues,
+    importFailed: hasImportFailed
+  })
+)
 
-const statusLabel = computed(() => {
-  if (hasImportFailed) return 'importFailed'
-  if (hasCompatibilityIssues) return 'conflicting'
-  return statusPropsMap[statusType]?.label || 'unknown'
-})
-const statusSeverity = computed(() => {
-  if (hasCompatibilityIssues || hasImportFailed) return 'error'
-  return statusPropsMap[statusType]?.severity || 'secondary'
-})
+const statusLabel = computed(() => presentation.value.label)
+const statusSeverity = computed(() => presentation.value.severity)
 </script>

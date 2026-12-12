@@ -4,6 +4,8 @@ import { computed, ref } from 'vue'
 
 import {
   BUILT_IN_THEME_PRESETS,
+  DEFAULT_DARK_THEME_PRESET,
+  DEFAULT_LIGHT_THEME_PRESET,
   DEFAULT_THEME_PRESET
 } from '@comfyorg/theme-core/builtInThemePresets'
 import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
@@ -24,6 +26,11 @@ interface RegisteredTheme extends ProvidedTheme {
   source: string
 }
 
+const SELECTABLE_BUILT_IN_PRESET_IDS = [
+  DEFAULT_DARK_THEME_PRESET.id,
+  DEFAULT_LIGHT_THEME_PRESET.id
+]
+
 export const useThemeStore = defineStore('theme', () => {
   const customPresets = ref<ThemePresets>({})
   const providedThemes = ref<Partial<Record<string, RegisteredTheme>>>({})
@@ -35,7 +42,12 @@ export const useThemeStore = defineStore('theme', () => {
   }))
   const presets = computed(() =>
     Object.values(presetsLookup.value).filter(
-      (preset): preset is ThemePreset => preset !== undefined
+      (preset): preset is ThemePreset =>
+        preset !== undefined &&
+        (SELECTABLE_BUILT_IN_PRESET_IDS.includes(preset.id) ||
+          preset.id in customPresets.value ||
+          isProvidedTheme(preset.id) ||
+          preset.id === activePresetId.value)
     )
   )
   const activeTheme = computed(() =>

@@ -72,6 +72,52 @@ describe('WidgetInputNumberInput Value Binding', () => {
     expect(emitted()['update:modelValue']).toEqual([[123456789]])
   })
 
+  it("accepts the browser locale's decimal comma when the UI is English", async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE'])
+    const user = userEvent.setup()
+    const { emitted } = renderComponent(
+      createNumberInputWidget(0, 'float', { precision: 2 }),
+      0
+    )
+    const input = screen.getByRole('spinbutton')
+
+    await user.clear(input)
+    await user.type(input, '1,25{Enter}')
+
+    expect(emitted()['update:modelValue']).toEqual([[1.25]])
+  })
+
+  it.for([
+    { typed: '1.000', emitted: [[1000]] },
+    { typed: '1.000.000', emitted: [[1000000]] },
+    { typed: '.', emitted: undefined }
+  ])(
+    'commits grouped "$typed" in a German UI as $emitted',
+    async ({ typed, emitted: expected }) => {
+      const user = userEvent.setup()
+      const { emitted } = render(WidgetInputNumberInput, {
+        global: {
+          plugins: [
+            createI18n({ legacy: false, locale: 'de', messages: { de: en } })
+          ]
+        },
+        props: {
+          widgetId: createNumberInputWidget(5, 'int', {
+            useGrouping: true,
+            max: 10_000_000
+          }),
+          modelValue: 5
+        }
+      })
+      const input = screen.getByRole('spinbutton')
+
+      await user.clear(input)
+      await user.type(input, `${typed}{Enter}`)
+
+      expect(emitted()['update:modelValue']).toEqual(expected)
+    }
+  )
+
   it.for([
     {
       pointer: 'MouseLeft',

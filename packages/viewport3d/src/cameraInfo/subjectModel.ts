@@ -1,11 +1,7 @@
 import * as THREE from 'three'
 
 import { MeshModelAdapter } from '#/load3d/MeshModelAdapter'
-import {
-  fetchModelData,
-  isNotFoundError,
-  ModelTooLargeError
-} from '#/load3d/ModelAdapter'
+import { fetchModelData, isNotFoundError } from '#/load3d/ModelAdapter'
 import type { ModelLoadContext } from '#/load3d/ModelAdapter'
 import type { Load3dHost } from '#/load3d/interfaces'
 
@@ -86,7 +82,7 @@ function createLoadContext(): ModelLoadContext {
 
 export type SubjectModelLoad =
   | { status: 'loaded'; object: THREE.Object3D }
-  | { status: 'unsupported' | 'empty' | 'not-found' | 'too-large' }
+  | { status: 'unsupported' | 'empty' | 'not-found' }
   | { status: 'cancelled' }
   | { status: 'failed'; cause: unknown }
 
@@ -122,7 +118,6 @@ export async function loadSubjectModel(
       : { status: 'empty' }
   } catch (cause) {
     if (signal?.aborted) return { status: 'cancelled' }
-    if (cause instanceof ModelTooLargeError) return { status: 'too-large' }
     if (isNotFoundError(cause)) return { status: 'not-found' }
     return { status: 'failed', cause }
   }

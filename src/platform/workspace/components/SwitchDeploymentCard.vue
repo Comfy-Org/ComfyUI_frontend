@@ -40,7 +40,11 @@
   >
     <section class="flex flex-col gap-7 px-6 pt-9 pb-6 @xl:px-9 @xl:pb-8">
       <div class="flex flex-col gap-3">
-        <DialogTitle class="my-0 pr-8 text-xl @xl:text-2xl">
+        <DialogTitle
+          class="my-0 pr-8 text-xl outline-none @xl:text-2xl"
+          tabindex="-1"
+          autofocus
+        >
           {{ $t('deploymentSwitcher.workflowNeedsDeployment.title') }}
         </DialogTitle>
         <MissingItemsTable v-if="missing.length > 0" :rows="missing" />
@@ -138,7 +142,11 @@ import {
   openPlatformFrameOnClick
 } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import {
+  DEPLOYMENT_SWITCH_CANCELLED,
+  useDeploymentPickStore
+} from '@/platform/workspace/stores/deploymentPickStore'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { canSwitchTo } from '@/platform/workspace/workflowDeploymentOffer'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
@@ -151,6 +159,8 @@ const { choices, missing } = defineProps<{
 const emit = defineEmits<{
   done: []
   dismiss: []
+  createClicked: []
+  switchClicked: []
 }>()
 
 const { t } = useI18n()
@@ -196,6 +206,7 @@ const isSettling = ref(false)
 const isSwitching = computed(() => isSettling.value || isPicking.value)
 
 function createOnPlatform(event: MouseEvent) {
+  if (!isSwitching.value) emit('createClicked')
   if (
     !isSwitching.value &&
     !openPlatformFrameOnClick(
@@ -211,6 +222,8 @@ function createOnPlatform(event: MouseEvent) {
 async function switchDeployment() {
   const deployment = selected.value?.deployment
   if (!deployment || isSwitching.value) return
+  emit('switchClicked')
+  trackDeploymentSwitchClicked('build_offer', deployment.deployment_id)
   isSettling.value = true
   try {
     const confirmed = await confirmUnsavedWorkBeforeSwitch(
@@ -220,6 +233,7 @@ async function switchDeployment() {
     const refusal = await withoutLeavePrompt(() =>
       pickStore.pick(deployment.deployment_id)
     )
+    if (refusal === DEPLOYMENT_SWITCH_CANCELLED) return
     if (refusal === null) {
       landWhenAlreadyPicked()
       return

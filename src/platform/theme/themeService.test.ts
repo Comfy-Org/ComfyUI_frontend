@@ -349,16 +349,49 @@ describe('useThemeService theme variables', () => {
     expect(existsSync(join(process.cwd(), 'public', image))).toBe(true)
   })
 
-  it('lists every shipped palette file as a selectable palette', () => {
+  it('can load every shipped palette file', () => {
     const shipped = readdirSync(
       join(process.cwd(), 'packages/theme-core/src/presets')
     )
       .filter((file) => file.endsWith('.json'))
       .map((file) => basename(file, '.json'))
 
-    expect(useThemeStore().presets.map(({ id }) => id)).toEqual(
+    expect(Object.keys(useThemeStore().presetsLookup)).toEqual(
       expect.arrayContaining(shipped)
     )
+  })
+
+  it.for([
+    { activeId: 'dark', selectable: ['dark', 'light', 'my-theme'] },
+    { activeId: 'light', selectable: ['dark', 'light', 'my-theme'] },
+    { activeId: 'nord', selectable: ['dark', 'light', 'nord', 'my-theme'] },
+    {
+      activeId: 'morning-class',
+      selectable: ['dark', 'light', 'morning-class', 'my-theme']
+    }
+  ])(
+    'offers Dark, Light, custom palettes, and the active $activeId palette',
+    ({ activeId, selectable }) => {
+      const store = useThemeStore()
+      const light = store.presetsLookup.light
+      assert.exists(light)
+      store.addCustomPreset({ ...light, id: 'my-theme', name: 'My theme' })
+      store.activePresetId = activeId
+
+      expect(store.presets.map(({ id }) => id)).toEqual(selectable)
+    }
+  )
+
+  it('offers a provided theme in the pickers while another palette is active', async () => {
+    await useThemeService().registerProvidedThemes('Chalk.Extension', [
+      { preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS } }
+    ])
+
+    expect(useThemeStore().presets.map(({ id }) => id)).toEqual([
+      'dark',
+      'light',
+      'chalk'
+    ])
   })
 
   it('imports the stylesheet of every built-in palette that names one', () => {

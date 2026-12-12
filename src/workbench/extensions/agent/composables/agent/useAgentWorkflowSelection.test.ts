@@ -1357,6 +1357,64 @@ describe('historical workflow restoration', () => {
       )
     })
 
+    const sparseNode = {
+      id: 1,
+      type: 'KSampler',
+      pos: [0, 0],
+      size: [200, 100]
+    }
+    const sparseDraft = {
+      version: 0.4,
+      last_node_id: 1,
+      last_link_id: 0,
+      nodes: [sparseNode],
+      links: []
+    }
+
+    it.for([
+      ['groups is not an array', { ...sparseDraft, groups: {} }],
+      ['a link is null', { ...sparseDraft, links: [null] }],
+      [
+        'node inputs is not an array',
+        { ...sparseDraft, nodes: [{ ...sparseNode, inputs: {} }] }
+      ]
+    ] as const)('calls a sparse draft invalid when %s', async ([, draft]) => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', draft)
+
+      expect(
+        (await selection.restoreTarget('wf-draft', () => true))
+          .committedWorkflowId
+      ).toBeNull()
+
+      expect(panel.targetUnavailable).toBe(true)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
+      )
+    })
+
+    it('rebuilds from a sparse agent projection the canvas can load', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 0.4,
+        last_node_id: 1,
+        last_link_id: 0,
+        nodes: [{ id: 1, type: 'KSampler', pos: [0, 0], size: [200, 100] }],
+        links: []
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft'
+      })
+
+      expect(panel.selectedWorkflow?.isTemporary).toBe(true)
+      expect(panel.targetUnavailable).toBe(false)
+      expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
     it('rebuilds an out-of-sync saved workflow from the server instead of calling it unavailable', async () => {
       const {
         selection,
@@ -1537,6 +1595,62 @@ describe('historical workflow restoration', () => {
       expect(panel.targetUnavailable).toBe(false)
       expect(workflows.activeWorkflow?.path).toBe(current.path)
     })
+
+    it.for([
+      {
+        label: '409 no_sidebar_path',
+        error: () =>
+          new AgentApiError('workflow out of sync', 409, {
+            code: 'WORKFLOW_OUT_OF_SYNC',
+            details: { reason: 'no_sidebar_path' }
+          })
+      },
+      {
+        label: '404 missing endpoint',
+        error: () => new AgentApiError('not found', 404, undefined)
+      }
+    ])(
+      'restores a saved tab still bound to its unpromoted draft without failing on sidebar-file $label',
+      async ({ error }) => {
+        const {
+          selection,
+          workflows,
+          bindings,
+          panel,
+          listCloudWorkflows,
+          getWorkflowSidebarFile,
+          getWorkflowDraft,
+          warnRestoreFailed
+        } = setup()
+        const savedAfterDraft = createMockLoadedWorkflow({
+          path: 'workflows/Saved by user.json',
+          filename: 'Saved by user',
+          isTemporary: false
+        })
+        savedAfterDraft.load = vi.fn(async () => savedAfterDraft)
+        workflows.attachWorkflow(savedAfterDraft)
+        workflows.openWorkflowsInBackground({ right: [savedAfterDraft.path] })
+        bindings.bind('wf-draft', savedAfterDraft.path)
+        listCloudWorkflows.mockResolvedValueOnce(
+          listing([{ id: 'wf-saved-new', name: 'Saved by user' }])
+        )
+        getWorkflowSidebarFile.mockRejectedValue(error())
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: true,
+          committedWorkflowId: 'wf-draft'
+        })
+
+        expect(getWorkflowSidebarFile).not.toHaveBeenCalled()
+        expect(getWorkflowDraft).not.toHaveBeenCalled()
+        expect(panel.targetUnavailable).toBe(false)
+        expect(panel.selectedWorkflow?.path).toBe(savedAfterDraft.path)
+        expect(workflows.activeWorkflow?.path).toBe(savedAfterDraft.path)
+        expect(bindings.tabPathFor('wf-draft')).toBe(savedAfterDraft.path)
+        expect(warnRestoreFailed).not.toHaveBeenCalled()
+        expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
+      }
+    )
   })
 })
 

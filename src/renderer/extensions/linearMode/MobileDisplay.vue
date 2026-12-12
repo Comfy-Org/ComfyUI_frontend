@@ -5,11 +5,11 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { APP_MODE_FEEDBACK_FORM_URL } from '@/platform/surveys/appModeFeedback'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -19,8 +19,9 @@ import LinearPreview from '@/renderer/extensions/linearMode/LinearPreview.vue'
 import MobileError from '@/renderer/extensions/linearMode/MobileError.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
-import { useQueueStore } from '@/stores/queueStore'
-import { useMenuItemStore } from '@/stores/menuItemStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { isSeparatorVisible, useMenuItemStore } from '@/stores/menuItemStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -94,6 +95,26 @@ const activeWorkflowPath = computed({
   }
 })
 
+const fileMenuItems = computed<MenuItem[]>(() => {
+  const items: MenuItem[] = [
+    commandIdToMenuItem('Comfy.RenameWorkflow'),
+    commandIdToMenuItem('Comfy.DuplicateWorkflow'),
+    { separator: true },
+    commandIdToMenuItem('Comfy.SaveWorkflow'),
+    commandIdToMenuItem('Comfy.SaveWorkflowAs'),
+    { separator: true },
+    commandIdToMenuItem('Comfy.ExportWorkflow'),
+    commandIdToMenuItem('Comfy.ExportWorkflowAPI')
+  ]
+  for (const item of items) {
+    if (item.separator) {
+      item.visible = () =>
+        !useProjectsStore().available || isSeparatorVisible(items, item)
+    }
+  }
+  return items
+})
+
 const menuEntries = computed<MenuItem[]>(() => [
   {
     ...commandIdToMenuItem('Comfy.BrowseTemplates'),
@@ -103,16 +124,7 @@ const menuEntries = computed<MenuItem[]>(() => [
   { separator: true },
   {
     label: t('icon.file'),
-    items: [
-      commandIdToMenuItem('Comfy.RenameWorkflow'),
-      commandIdToMenuItem('Comfy.DuplicateWorkflow'),
-      { separator: true },
-      commandIdToMenuItem('Comfy.SaveWorkflow'),
-      commandIdToMenuItem('Comfy.SaveWorkflowAs'),
-      { separator: true },
-      commandIdToMenuItem('Comfy.ExportWorkflow'),
-      commandIdToMenuItem('Comfy.ExportWorkflowAPI')
-    ]
+    items: fileMenuItems.value
   },
   {
     label: t('g.edit'),
