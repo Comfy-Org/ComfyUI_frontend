@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "أنشئ تدوين ABC وخطة YAML. يمكن تعديل كليهما أو توصيلهما بعقدة إنشاء الموسيقى.",
+    "display_name": "إنشاء ABC لموسيقى ACE Flash",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "عدد الرموز المميزة الحديثة التي يُتحقق منها بحثًا عن التكرار. يؤدي الصفر إلى تعطيل العقوبة."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "وصف"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد الإنشاء"
+      },
+      "duration": {
+        "name": "المدة"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "عدد مرات المرور عبر الطبقات المشتركة لنموذج اللغة لكل رمز مميز مُنشأ."
+      },
+      "lyrics": {
+        "name": "كلمات الأغنية"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "plan",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "إضافة طبقة",
     "inputs": {
@@ -6029,6 +6104,22 @@
       }
     }
   },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "صوت latent فارغ لـ ACE Music Flash",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "الثواني"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "EmptyAceStep1_5LatentAudio": {
     "display_name": "Empty Ace Step 1.5 Latent Audio",
     "inputs": {
@@ -6902,6 +6993,148 @@
       "seed": {
         "name": "البذرة",
         "tooltip": "تتحكم البذرة في ما إذا كانت العقدة ستُشغَّل مجدداً؛ والنتائج غير حتمية بغض النظر عن البذرة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "يحرّك صورة باستخدام FLUX 3.1: إذ تصبح الإطار الافتتاحي لمقطع مع صوت متزامن.",
+    "display_name": "Flux 3.1 من صورة إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "نسبة أبعاد المخرجات. يُختار 'auto' من الموجّه وأي مدخلات."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "طول المقطع بالثواني."
+      },
+      "mode": {
+        "name": "الوضع",
+        "tooltip": "يمنح 'quality' أفضل نتيجة، وخصوصًا مع المراجع؛ بينما يعيد 'fast' النتيجة أسرع وتكون تكلفته أقل لكل ثانية."
+      },
+      "prompt": {
+        "name": "الموجّه",
+        "tooltip": "كيفية حركة المشهد وصوته؛ يُفسَّر الموجّه ويُوسَّع قبل الإنشاء."
+      },
+      "resolution": {
+        "name": "الدقة",
+        "tooltip": "دقة الإخراج. الأحجام مضاعفات للعدد 32، لذا فإن 720p بنسبة 16:9 هي 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "تحمّل الإشراف؛ القيمة 0 هي الأكثر صرامة."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "بذرة لتحديد ما إذا كان ينبغي للعقدة إعادة التشغيل؛ يختار FLUX بذرته الخاصة، لذا تكون النتائج الفعلية غير حتمية بغض النظر عن هذه القيمة."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "الإطار الافتتاحي للمقطع."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "يولّد فيديو بصوت متزامن من 1 إلى 8 مراجع عبر FLUX 3.1: تحمل الصور الموضوعات والإعدادات، ويمنح مقطعٌ حركته أو يُحرَّر في مكانه، ويصبح الصوت الموسيقى التصويرية أو الصوت البشري. أشر إليها في المطالبة بوصفها {'@'}Image1 و{'@'}Video1 و{'@'}Audio1.",
+    "display_name": "Flux 3.1 من مرجع إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "نسبة أبعاد الإخراج. يُختار 'auto' من المطالبة وأي مدخلات."
+      },
+      "audios": {
+        "name": "المقاطع الصوتية",
+        "tooltip": "صوت مرجعي لمدة تصل إلى 60 ثانية لكل مقطع، يُشار إليه بصيغة @Audio1 و@Audio2 وهكذا."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "طول المقطع بالثواني."
+      },
+      "images": {
+        "name": "الصور",
+        "tooltip": "صور مرجعية، يُشار إليها في المطالبة بصيغة @Image1 و@Image2 وهكذا."
+      },
+      "mode": {
+        "name": "الوضع",
+        "tooltip": "يمنح 'quality' أفضل نتيجة، خصوصًا مع المراجع؛ ويُرجع 'fast' النتيجة أسرع وتكلفته أقل لكل ثانية."
+      },
+      "prompt": {
+        "name": "المطالبة",
+        "tooltip": "ما ينبغي أن يعرضه المقطع وأن يبدو عليه صوته، والغرض من كل مرجع؛ أشر إليها بصيغة @Image1 و@Video1 و@Audio1. لتحرير مقطع، وصّله كفيديو وحدد ما الذي يتغير وما الذي يبقى."
+      },
+      "resolution": {
+        "name": "الدقة",
+        "tooltip": "دقة الإخراج. الأحجام مضاعفات للعدد 32، لذا فإن 720p بنسبة 16:9 هي 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "تحمّل الإشراف؛ القيمة 0 هي الأكثر صرامة."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "بذرة لتحديد ما إذا كان ينبغي للعقدة إعادة التشغيل؛ يختار FLUX بذرته الخاصة، لذا تكون النتائج الفعلية غير حتمية بغض النظر عن هذه القيمة."
+      },
+      "videos": {
+        "name": "الفيديوهات",
+        "tooltip": "مقاطع مرجعية، يُشار إليها بصيغة @Video1 و@Video2 وهكذا. يُستخدم أول 20 ثانية فقط من كل منها."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "يولّد فيديو بصوت متزامن من مطالبة نصية عبر FLUX 3.1.",
+    "display_name": "Flux 3.1 من نص إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "نسبة أبعاد الإخراج. يُختار 'auto' من المطالبة وأي مدخلات."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "طول المقطع بالثواني."
+      },
+      "mode": {
+        "name": "الوضع",
+        "tooltip": "يمنح 'quality' أفضل نتيجة، خصوصًا مع المراجع؛ ويُرجع 'fast' النتيجة أسرع وتكلفته أقل لكل ثانية."
+      },
+      "prompt": {
+        "name": "المطالبة",
+        "tooltip": "ما تريده، بلغة بسيطة؛ تُفسَّر المطالبة وتُوسَّع قبل التوليد. صف الصوت المحيط والموسيقى والكلام كلًّا على حدة للحصول على صوت متعدد الطبقات."
+      },
+      "resolution": {
+        "name": "الدقة",
+        "tooltip": "دقة الإخراج. الأحجام من مضاعفات 32، لذا فإن 720p بنسبة 16:9 هي 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "سماحية الإشراف؛ 0 هو الأكثر صرامة."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "بذرة لتحديد ما إذا كان ينبغي إعادة تشغيل العقدة؛ يختار FLUX بذرته الخاصة، لذا تكون النتائج الفعلية غير حتمية بغض النظر عن هذه القيمة."
       }
     },
     "outputs": {
@@ -16384,6 +16617,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "أعِد تشكيل نموذج Meshy غير مكسو بنسيج باستخدام مطالبة من جملة واحدة. النتيجة هي ملف GLB جديد عالي المضلعات وغير مكسو بنسيج.",
+    "display_name": "Meshy: تحرير النموذج",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "معرّف مهمة لنموذج Meshy غير مكسو بنسيج: «النص إلى نموذج» أو «الصورة إلى نموذج» أو «صور متعددة إلى نموذج» مع إيقاف النسيج، أو تحرير سابق. تُرفض النماذج المكسوة بنسيج، والنماذج ذات الطوبولوجيا الذكية، والنماذج منخفضة المضلعات. صِل هذا أو model_3d فقط."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "ملف GLB غير مكسو بنسيج ومحكم الإغلاق لتحريره بدلًا من معرّف مهمة؛ يرفض Meshy الملفات المكسوة بنسيج والملفات ذات الثقوب. صِل هذا أو meshy_task_id فقط."
+      },
+      "prompt": {
+        "name": "المطالبة",
+        "tooltip": "جملة واحدة تصف تغييرًا في الشكل: أضف جزءًا أو أزِله أو كبّره أو أعد تشكيله. قد يتغير النموذج بأكمله. للألوان أو المواد، استخدم نموذج النسيج."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "حتى 5 صور توضح الشكل الذي ينبغي أن يبدو عليه التغيير."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "لا يُرسل إلى Meshy. غيّره لتشغيل التحرير مرة أخرى بالمدخلات نفسها."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "ملف GLB عالي المضلعات وغير مكسو بنسيج. يأخذه نموذج النسيج كما هو؛ وهو يتجاوز حد الهيكلة العظمية، لذا يرفضه نموذج الهيكلة العظمية."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: من صورة إلى نموذج",
     "inputs": {
@@ -16719,6 +16991,10 @@
     "description": "يوفر شخصية مجهزة بالحركة بصيغ قياسية. التجهيز التلقائي غير مناسب حاليًا للنماذج غير المكسوة، أو الأصول غير البشرية، أو الأصول البشرية ذات البنية غير الواضحة للأطراف والجسم.",
     "display_name": "Meshy: تجهيز النموذج بالحركة",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped للشخصيات البشرية، وquadruped للحيوانات رباعية الأرجل. يحدد فحص الهيكلة العظمية الخيار المناسب منهما."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "الارتفاع التقريبي لنموذج الشخصية بالمتر. يساعد ذلك في دقة القياس والتجهيز."
@@ -16747,6 +17023,34 @@
       "3": {
         "name": "FBX",
         "tooltip": null
+      }
+    }
+  },
+  "MeshyRiggingCheckNode": {
+    "description": "اسأل Meshy عمّا إذا كان يمكن تجهيز نموذج مكتمل بهيكل عظمي وتحريكه، وعن نوع الحركة المناسب، قبل تشغيل نموذج الهيكلة العظمية.",
+    "display_name": "Meshy: فحص الهيكلة العظمية",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "معرّف مهمة لنموذج Meshy مكتمل: مخرج «النص إلى نموذج» أو «الصورة إلى نموذج» أو «صور متعددة إلى نموذج» أو نموذج النسيج أو تحرير النموذج."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "قابل للتجهيز بهيكل عظمي",
+        "tooltip": null
+      },
+      "1": {
+        "name": "قابل للتحريك",
+        "tooltip": "ما إذا كان نموذج التحريك يستطيع تحريك النموذج بعد تجهيزه بهيكل عظمي."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped أو quadruped أو other. عيّن animation_type في نموذج الهيكلة العظمية إلى quadruped عندما يشير إلى ذلك."
+      },
+      "3": {
+        "name": "الأسباب",
+        "tooltip": "سبب عدم إمكانية تجهيز النموذج بهيكل عظمي أو تحريكه، سبب واحد في كل سطر. يكون فارغًا عندما يكون ذلك ممكنًا."
       }
     }
   },
@@ -26152,6 +26456,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "مُعيِّن عينات ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "التكييف"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "sampler": {
+        "name": "أخذ العينات"
+      },
+      "seed": {
+        "name": "البذرة"
+      },
+      "steps": {
+        "name": "الخطوات"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29039,6 +29371,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "إنشاء رموز الموسيقى والتكييف باستخدام ACE Music v1 Flash (https://acemusic.ai). صِل الثواني بعقدة الصوت الكامن الفارغ لـ ACE Music Flash.",
+    "display_name": "توليد الموسيقى باستخدام ACE Music Flash",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "صِل Generate ABC، أو الصق نوتة موسيقية، أو اتركه فارغًا لموسيقى من دون نوتة."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "عدد الرموز الحديثة التي يُتحقق فيها من التكرار. يعطّل الصفر العقوبة."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "الوصف"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "المدة القصوى بالثواني. قد تنتهي الأغنية في وقت أبكر."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "عدد مرات المرور عبر الطبقات المشتركة لنموذج اللغة لكل رمز مُولَّد."
+      },
+      "lyrics": {
+        "name": "كلمات الأغنية"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "عدد الرموز الحديثة التي يُتحقق فيها من التكرار. يعطّل الصفر العقوبة."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "البذرة"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "أنشئ نوتة موسيقية هنا إذا كان إدخال ABC فارغًا."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ثوانٍ",
         "tooltip": null
       }
     }

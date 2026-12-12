@@ -106,6 +106,15 @@
   "Comfy_EnableWorkflowViewRestore": {
     "name": "Salva e ripristina posizione e livello di zoom del canvas nei workflow"
   },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "Sostituisci automaticamente i modelli mancanti",
+    "options": {
+      "Alternative quantization": "Quantizzazione alternativa",
+      "Exact name": "Nome esatto",
+      "Never": "Mai"
+    },
+    "tooltip": "Quando un workflow fa riferimento a un modello che non viene trovato e corrisponde esattamente a un solo modello disponibile, usalo ed elenca la modifica in una notifica. \"Nome esatto\" corrisponde allo stesso nome file spostato all'interno o all'esterno di una sottocartella. \"Quantizzazione alternativa\" corrisponde anche allo stesso modello con una quantizzazione diversa."
+  },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "Mostra i modelli mancanti nella scheda Problemi",
     "tooltip": "Se disabilitato, i file dei modelli non trovati non vengono elencati nella scheda Problemi e i relativi nodi non vengono evidenziati."
@@ -559,6 +568,10 @@
   },
   "LiteGraph_Node_TooltipDelay": {
     "name": "Ritardo tooltip"
+  },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Usa i reindirizzamenti dei collegamenti invece dei nodi Reroute",
+    "tooltip": "Converte i nodi Reroute supportati in reindirizzamenti dei collegamenti quando viene caricato un workflow, nasconde il nodo Reroute dalla ricerca dei nodi e fa sì che le scorciatoie di reindirizzamento creino reindirizzamenti dei collegamenti."
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Offset della spline di reroute",

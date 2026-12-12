@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "Nuevo flujo de trabajo en blanco"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Enfocar la búsqueda de la pantalla de inicio"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "Repetir la introducción"
   },

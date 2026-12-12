@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "Génère une partition ABC et un plan YAML. Les deux peuvent être modifiés ou connectés à Générer de la musique.",
+    "display_name": "Générer ABC avec ACE Music Flash",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Nombre de jetons récents vérifiés pour détecter les répétitions. Zéro désactive la pénalité."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "légende"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "duration": {
+        "name": "durée"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Nombre de passages dans les couches partagées du modèle de langage pour chaque jeton généré."
+      },
+      "lyrics": {
+        "name": "paroles"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "graine"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "plan",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "Ajouter un calque",
     "inputs": {
@@ -6029,6 +6104,22 @@
       }
     }
   },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "Audio latent ACE Music Flash vide",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "secondes"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "EmptyAceStep1_5LatentAudio": {
     "display_name": "Empty Ace Step 1.5 Latent Audio",
     "inputs": {
@@ -6902,6 +6993,148 @@
       "seed": {
         "name": "graine",
         "tooltip": "La graine contrôle si le nœud doit être relancé ; les résultats ne sont pas déterministes, quelle que soit la graine."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "Anime une image avec FLUX 3.1 : elle devient la première image d’un clip avec audio synchronisé.",
+    "display_name": "Flux 3.1 Image vers vidéo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Format d’image de sortie. « auto » est choisi à partir de l’invite et des éventuelles entrées."
+      },
+      "control_after_generate": {
+        "name": "contrôle après génération"
+      },
+      "duration": {
+        "name": "durée",
+        "tooltip": "Durée du clip en secondes."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "« quality » donne le meilleur résultat, en particulier avec des références ; « fast » produit un résultat plus vite et coûte moins par seconde."
+      },
+      "prompt": {
+        "name": "invite",
+        "tooltip": "La manière dont la scène doit bouger et sonner ; l’invite est interprétée et développée avant la génération."
+      },
+      "resolution": {
+        "name": "résolution",
+        "tooltip": "Résolution de sortie. Les dimensions sont des multiples de 32 ; ainsi, le 720p au format 16:9 correspond à 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Tolérance de modération : 0 est le niveau le plus strict."
+      },
+      "seed": {
+        "name": "graine",
+        "tooltip": "Graine permettant de déterminer si le nœud doit être réexécuté ; FLUX choisit sa propre graine, les résultats réels sont donc non déterministes quelle que soit cette valeur."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "La première image du clip."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "Génère une vidéo avec audio synchronisé à partir de 1 à 8 références via FLUX 3.1 : les images apportent les sujets et les décors, un clip fournit son mouvement ou est modifié sur place, et l’audio devient la bande-son ou la voix. Faites-y référence dans le prompt sous la forme {'@'}Image1, {'@'}Video1 et {'@'}Audio1.",
+    "display_name": "Flux 3.1 Références vers vidéo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Format d’image de sortie. « auto » est choisi à partir du prompt et des éventuelles entrées."
+      },
+      "audios": {
+        "name": "audios",
+        "tooltip": "Audio de référence d’une durée maximale de 60 secondes chacun, désigné par @Audio1, @Audio2, etc."
+      },
+      "control_after_generate": {
+        "name": "contrôle après génération"
+      },
+      "duration": {
+        "name": "durée",
+        "tooltip": "Durée du clip en secondes."
+      },
+      "images": {
+        "name": "images",
+        "tooltip": "Images de référence, désignées dans le prompt par @Image1, @Image2, etc."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "« quality » donne le meilleur résultat, surtout avec des références ; « fast » est plus rapide et coûte moins par seconde."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Ce que le clip doit montrer et sonner, ainsi que le rôle de chaque référence ; désignez-les par @Image1, @Video1 et @Audio1. Pour modifier un clip, connectez-le comme vidéo et indiquez ce qui change et ce qui reste."
+      },
+      "resolution": {
+        "name": "résolution",
+        "tooltip": "Résolution de sortie. Les dimensions sont des multiples de 32 ; ainsi, le 720p au format 16:9 correspond à 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Tolérance de modération : 0 est le niveau le plus strict."
+      },
+      "seed": {
+        "name": "graine",
+        "tooltip": "Graine permettant de déterminer si le nœud doit être réexécuté ; FLUX choisit sa propre graine, les résultats réels sont donc non déterministes quelle que soit cette valeur."
+      },
+      "videos": {
+        "name": "vidéos",
+        "tooltip": "Clips de référence, désignés par @Video1, @Video2, etc. Seules les 20 premières secondes de chacun sont utilisées."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "Génère une vidéo avec audio synchronisé à partir d’un prompt textuel via FLUX 3.1.",
+    "display_name": "Flux 3.1 Texte vers vidéo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Format d’image de sortie. « auto » est choisi à partir du prompt et des éventuelles entrées."
+      },
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "duration": {
+        "name": "durée",
+        "tooltip": "Durée du clip en secondes."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "« quality » donne le meilleur résultat, surtout avec des références ; « fast » est plus rapide et coûte moins par seconde."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Ce que vous voulez, en langage naturel ; le prompt est interprété et développé avant la génération. Décrivez séparément le son ambiant, la musique et la parole pour un audio en couches."
+      },
+      "resolution": {
+        "name": "résolution",
+        "tooltip": "Résolution de sortie. Les dimensions sont des multiples de 32, donc le 720p au format 16:9 correspond à 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Tolérance de modération ; 0 est le niveau le plus strict."
+      },
+      "seed": {
+        "name": "graine",
+        "tooltip": "Graine utilisée pour déterminer si le nœud doit être réexécuté ; FLUX choisit sa propre graine, les résultats réels sont donc non déterministes quelle que soit cette valeur."
       }
     },
     "outputs": {
@@ -16384,6 +16617,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "Remodelez un modèle Meshy non texturé à partir d'une invite d'une phrase. Le résultat est un nouveau GLB haute densité non texturé.",
+    "display_name": "Meshy : Modifier le modèle",
+    "inputs": {
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "ID de tâche d'un modèle Meshy non texturé : Texte vers modèle, Image vers modèle ou Multi-Image vers modèle avec la texture désactivée, ou une modification précédente. Les modèles texturés, à topologie intelligente et basse densité sont refusés. Connectez ceci ou model_3d."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Un fichier GLB non texturé et étanche à modifier au lieu d'un ID de tâche ; Meshy refuse les fichiers texturés et les fichiers comportant des trous. Connectez ceci ou meshy_task_id."
+      },
+      "prompt": {
+        "name": "invite",
+        "tooltip": "Une phrase décrivant une modification de forme : ajoutez, retirez, agrandissez ou remodelez une partie. Le modèle entier peut changer. Pour la couleur ou le matériau, utilisez Modèle de texture."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Jusqu'à 5 images montrant l'apparence que doit avoir la modification."
+      },
+      "seed": {
+        "name": "graine",
+        "tooltip": "Non envoyée à Meshy. Modifiez-la pour relancer la modification avec les mêmes entrées."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "GLB haute densité non texturé. Modèle de texture l'accepte tel quel ; il dépasse la limite de rigging, donc Modèle de rigging le refuse."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy : Image vers modèle",
     "inputs": {
@@ -16719,6 +16991,10 @@
     "description": "Fournit un personnage riggé dans des formats standards. L’auto-rigging n’est actuellement pas adapté aux maillages non texturés, aux assets non humanoïdes ou aux assets humanoïdes avec une structure de membres et de corps peu claire.",
     "display_name": "Meshy : Rig du modèle",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped pour un humanoïde, quadruped pour un animal à quatre pattes. Vérification du rigging indique lequel convient."
+      },
       "height_meters": {
         "name": "hauteur_mètres",
         "tooltip": "La hauteur approximative du modèle de personnage en mètres. Cela aide à l’échelle et à la précision du rigging."
@@ -16747,6 +17023,34 @@
       "3": {
         "name": "FBX",
         "tooltip": null
+      }
+    }
+  },
+  "MeshyRiggingCheckNode": {
+    "description": "Demandez à Meshy si un modèle finalisé peut être riggé et animé, ainsi que le type d'animation approprié, avant d'exécuter Modèle de rigging.",
+    "display_name": "Meshy : Vérification du rigging",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "ID de tâche d'un modèle Meshy finalisé : sortie de Texte vers modèle, Image vers modèle, Multi-Image vers modèle, Modèle de texture ou Modifier le modèle."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggable",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animatable",
+        "tooltip": "Indique si Modèle d'animation peut animer le modèle une fois qu'il est riggé."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped, quadruped ou autre. Définissez animation_type sur quadruped dans Modèle de rigging lorsque cela est indiqué."
+      },
+      "3": {
+        "name": "reasons",
+        "tooltip": "Pourquoi le modèle ne peut pas être riggé ou animé, avec une raison par ligne. Vide lorsqu'il le peut."
       }
     }
   },
@@ -26152,6 +26456,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "Échantillonneur ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "conditionnement"
+      },
+      "control_after_generate": {
+        "name": "contrôle après génération"
+      },
+      "model": {
+        "name": "modèle"
+      },
+      "sampler": {
+        "name": "échantillonneur"
+      },
+      "seed": {
+        "name": "graine"
+      },
+      "steps": {
+        "name": "étapes"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29039,6 +29371,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "Générez des jetons musicaux et du conditionnement avec ACE Music v1 Flash (https://acemusic.ai). Connectez la sortie secondes à Audio latent ACE Music Flash vide.",
+    "display_name": "ACE Music Flash — Générer de la musique",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "Connectez Générer ABC, collez une partition ou laissez vide pour de la musique sans partition."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "Nombre de jetons récents vérifiés pour détecter les répétitions. Zéro désactive la pénalité."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "légende"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "contrôle après génération"
+      },
+      "duration": {
+        "name": "durée",
+        "tooltip": "Durée maximale en secondes. La chanson peut se terminer plus tôt."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "Nombre de passages dans les couches partagées du modèle de langage pour chaque jeton généré."
+      },
+      "lyrics": {
+        "name": "paroles"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "Nombre de jetons récents vérifiés pour détecter les répétitions. Zéro désactive la pénalité."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "graine"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "Générez une partition ici si l'entrée ABC est vide."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "secondes",
         "tooltip": null
       }
     }

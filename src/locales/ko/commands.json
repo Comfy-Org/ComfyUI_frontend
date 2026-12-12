@@ -245,6 +245,9 @@
   "Comfy_NewBlankWorkflow": {
     "label": "새로운 빈 워크플로"
   },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "시작 화면 검색창에 포커스 맞추기"
+  },
   "Comfy_Onboarding_Replay": {
     "label": "온보딩 다시 보기"
   },

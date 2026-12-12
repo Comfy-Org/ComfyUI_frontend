@@ -106,6 +106,15 @@
   "Comfy_EnableWorkflowViewRestore": {
     "name": "Sauvegarder et restaurer la position et le niveau de zoom du canevas dans les flux de travail"
   },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "Remplacer automatiquement les modèles manquants",
+    "options": {
+      "Alternative quantization": "Quantification alternative",
+      "Exact name": "Nom exact",
+      "Never": "Jamais"
+    },
+    "tooltip": "Lorsqu’un workflow référence un modèle introuvable et qu’exactement un modèle disponible correspond, l’utiliser et indiquer le changement dans une notification. « Nom exact » correspond au même nom de fichier déplacé dans un sous-dossier ou hors d’un sous-dossier. « Quantification alternative » correspond également au même modèle avec une quantification différente."
+  },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "Afficher les modèles manquants dans l’onglet Problèmes",
     "tooltip": "Lorsqu’ils sont désactivés, les fichiers de modèles introuvables ne sont pas répertoriés dans l’onglet Problèmes et leurs nœuds ne sont pas mis en évidence."
@@ -559,6 +568,10 @@
   },
   "LiteGraph_Node_TooltipDelay": {
     "name": "Délai d'infobulle"
+  },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Utiliser des reroutages de lien au lieu de nœuds Reroute",
+    "tooltip": "Convertit les nœuds Reroute pris en charge en reroutages de lien lors du chargement d’un workflow, masque le nœud Reroute dans la recherche de nœuds et fait en sorte que les raccourcis de reroutage créent des reroutages de lien."
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Réacheminement décalage de spline",
