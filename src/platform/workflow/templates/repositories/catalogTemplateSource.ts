@@ -16,6 +16,7 @@ import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
 import { api } from '@/scripts/api'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 /** Whether the endpoint accepts this search text; a longer one would be refused with 400. */
 export function isSendableSearch(q: string): boolean {
@@ -150,6 +151,15 @@ function retryAfterMs(header: string | null): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now())
 }
 
+function cloudComfyuiVersion(): EndpointQuery['comfyui_version'] {
+  if (!isCloud) return undefined
+  const running = useSystemStatsStore().systemStats?.system.comfyui_version
+  const parsed = zListCatalogTemplatesQuery.shape.comfyui_version.safeParse(
+    running?.replace(/^v/, '')
+  )
+  return parsed.success ? parsed.data : undefined
+}
+
 async function fetchCatalog<T>(
   query: Record<string, unknown>,
   schema: z.ZodType<T>,
@@ -170,7 +180,10 @@ async function fetchCatalog<T>(
   let response: Response
   try {
     response = await fetch(
-      `${catalogTemplatesEndpoint()}?${searchParams(query)}`,
+      `${catalogTemplatesEndpoint()}?${searchParams({
+        ...query,
+        comfyui_version: cloudComfyuiVersion()
+      })}`,
       {
         credentials: 'omit',
         headers: { 'Comfy-Usage-Source': catalogTemplatesUsageSource() },
