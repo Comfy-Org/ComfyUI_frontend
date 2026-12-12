@@ -327,7 +327,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       comfyPage,
       getWebSocket
     }) => {
-      const { task } = await queueFlaggedInstall(comfyPage)
+      const { task, manager } = await queueFlaggedInstall(comfyPage)
       const timestamp = new Date().toISOString()
       const failed: ManagerComponents['schemas']['TaskHistoryItem'] = {
         ui_id: task.ui_id,
@@ -372,6 +372,10 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       await expect(
         comfyPage.toast.panels.getByText('1 task failed', { exact: true })
       ).toBeVisible()
+      await expect(async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(manager).toBeHidden({ timeout: 1000 })
+      }).toPass({ timeout: 5000 })
       await expect(
         comfyPage.page.getByRole('button', { name: 'Apply Changes' })
       ).toBeVisible()
