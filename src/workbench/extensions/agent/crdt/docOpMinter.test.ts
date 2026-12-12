@@ -4938,6 +4938,33 @@ describe('attachDocOpMinter', () => {
       )
     })
 
+    it('is cancelled when the restore rebuilds the definition', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => subgraph.add(sink))
+      const withSink = graph.serialize()
+      subgraph.remove(sink)
+      const withoutSink = await workflowJson(graph)
+      withGraphIntentSource('load', () => graph.configure(withSink))
+      expect(graph.subgraphs.get(subgraph.id)).not.toBe(subgraph)
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous: withoutSink,
+        next: await workflowJson(graph)
+      })
+      await afterFlush()
+
+      boundDoc = { identity: doc, caughtUp: true }
+      unechoedInterior = () => true
+      docRoutesInterior = () => true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([])
+    })
+
     it('is dropped and surfaced when the document is replaced', async () => {
       removeUnechoedInterior()
       await afterFlush()

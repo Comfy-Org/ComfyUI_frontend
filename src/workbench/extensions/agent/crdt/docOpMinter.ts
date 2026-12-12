@@ -1131,7 +1131,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     nodeId: NodeId | string
   ): void {
     heldInteriorDeletes = heldInteriorDeletes.filter(
-      (held) => held.graph !== graph || String(held.nodeId) !== String(nodeId)
+      (held) =>
+        held.rootGraphId !== graph.rootGraph.id ||
+        held.graph.id !== graph.id ||
+        String(held.nodeId) !== String(nodeId)
     )
   }
 
@@ -1144,7 +1147,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function retryHeldInteriorDelete(entry: HeldInteriorDelete): void {
-    const { graph, nodeId, removedLinks } = entry
+    const { nodeId, removedLinks } = entry
+    const graph =
+      entry.graph.rootGraph.subgraphs.get(entry.graph.id) ?? entry.graph
     if (graph.getNodeById(toNodeId(String(nodeId)))) return
     const doc = deps.boundDoc?.()
     const sameDoc =
