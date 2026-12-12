@@ -156,6 +156,8 @@
               :aria-activedescendant="activeDescendant"
               data-testid="widget-select-default-search-input"
               class="w-full border-none bg-transparent text-xs outline-none"
+              @keydown.left.exact="browseToParentDirectory"
+              @keydown.right.exact="browseIntoHighlightedFolder"
             />
           </div>
 
@@ -290,7 +292,7 @@ import {
   ComboboxTrigger,
   ComboboxVirtualizer
 } from 'reka-ui'
-import { maxBy } from 'es-toolkit'
+import { isEqual, maxBy } from 'es-toolkit'
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -470,11 +472,32 @@ async function handleOptionSelect(event: Event, option: ComboItem) {
   await browseDirectory(option.directory)
 }
 
+function browseToParentDirectory(event: KeyboardEvent) {
+  const parent = parentDirectory.value
+  if (event.isComposing || !parent) return
+  event.preventDefault()
+  void browseDirectory(parent)
+}
+
+function browseIntoHighlightedFolder(event: KeyboardEvent) {
+  const index = combobox.value?.highlightedElement?.dataset.index
+  const item = index === undefined ? undefined : browseOptions.value[+index]
+  if (event.isComposing || item?.kind !== 'folder') return
+  event.preventDefault()
+  void browseDirectory(item.directory)
+}
+
 async function browseDirectory(path: string[]) {
+  const departedFolder = directory.value.slice(0, path.length + 1)
   directory.value = path
   await nextTick()
   focusSearchInput()
-  combobox.value?.highlightFirstItem?.()
+  const folderRow = browseOptions.value.find(
+    (option) =>
+      option.kind === 'folder' && isEqual(option.directory, departedFolder)
+  )
+  if (folderRow) combobox.value?.highlightItem?.(folderRow)
+  else combobox.value?.highlightFirstItem?.()
 }
 
 function selectOption(option: ComboItem | null) {

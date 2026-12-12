@@ -1,0 +1,36 @@
+diff --git a/dist/Listbox/ListboxVirtualizer.cjs b/dist/Listbox/ListboxVirtualizer.cjs
+index a8edad737f2f7864279931fb3738c8403dbb17cf..4befdf4913e18b349ee44b110533a7ec1bac86a0 100644
+--- a/dist/Listbox/ListboxVirtualizer.cjs
++++ b/dist/Listbox/ListboxVirtualizer.cjs
+@@ -124,10 +124,11 @@ var ListboxVirtualizer_vue_vue_type_script_setup_true_lang_default = /* @__PURE_
+ 			const index = props.options.findIndex((option) => {
+ 				return require_Listbox_utils.compare(option, value, rootContext.by);
+ 			});
++			if (index === -1) return;
+ 			virtualizer.value.scrollToIndex(index, { align: "start" });
+ 			requestAnimationFrame(() => {
+-				const item = require_Listbox_utils.queryCheckedElement(parentEl.value);
+-				if (item) rootContext.changeHighlight(item);
++				const item = getItems().find((i) => require_Listbox_utils.compare(i.value, value, rootContext.by));
++				if (item) rootContext.changeHighlight(item.ref);
+ 			});
+ 		});
+ 		const search = (0, __vueuse_shared.refAutoReset)("", 1e3);
+diff --git a/dist/Listbox/ListboxVirtualizer.js b/dist/Listbox/ListboxVirtualizer.js
+index 032a1d63727409511fa0a4c94c5330ae2447ff94..e1f42441d69a3593e8a924d70837c2724a431c29 100644
+--- a/dist/Listbox/ListboxVirtualizer.js
++++ b/dist/Listbox/ListboxVirtualizer.js
+@@ -123,10 +123,11 @@ var ListboxVirtualizer_vue_vue_type_script_setup_true_lang_default = /* @__PURE_
+ 			const index = props.options.findIndex((option) => {
+ 				return compare(option, value, rootContext.by);
+ 			});
++			if (index === -1) return;
+ 			virtualizer.value.scrollToIndex(index, { align: "start" });
+ 			requestAnimationFrame(() => {
+-				const item = queryCheckedElement(parentEl.value);
+-				if (item) rootContext.changeHighlight(item);
++				const item = getItems().find((i) => compare(i.value, value, rootContext.by));
++				if (item) rootContext.changeHighlight(item.ref);
+ 			});
+ 		});
+ 		const search = refAutoReset$1("", 1e3);
