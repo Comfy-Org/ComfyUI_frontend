@@ -2504,6 +2504,17 @@ export const zCccPageRow = z.object({
 })
 
 /**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export const zCccEditorRecord = z.object({
+  draft: zCccjson,
+  live: zCccjson.nullable(),
+  media: z.array(zCccjson),
+  page: zCccPageRow.nullable(),
+  state: zCccCatalogState
+})
+
+/**
  * Live and Draft revisions this page was read from.
  */
 export const zCccPagesState = z.object({
@@ -2548,6 +2559,17 @@ export const zCccPagesState = z.object({
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     })
     .nullable()
+})
+
+/**
+ * Page counts of the admin quick views. Read the counts; do not rebuild them from /pages rows.
+ */
+export const zCccPageViewCounts = z.object({
+  attention: z.int().gte(0),
+  my_drafts: z.int().gte(0),
+  showcases: z.int().gte(0),
+  state: zCccPagesState,
+  templates: z.int().gte(0)
 })
 
 /**
@@ -2758,14 +2780,46 @@ export const zCccStagingRow = z.object({
 })
 
 /**
+ * One Drafts screen row. kind page holds a pending page and every pending file it uses; kind orphans holds pending files that no pending page uses.
+ */
+export const zCccStagingGroup = z.object({
+  files: z.array(zCccStagingRow).max(1000),
+  kind: z.enum(['page', 'orphans']),
+  owner: z
+    .object({
+      title: z.string().optional(),
+      uid: z.uuid().optional()
+    })
+    .optional(),
+  page: zCccStagingRow.optional(),
+  shared_file_uids: z.array(z.uuid()).optional()
+})
+
+/**
  * Staging read. Page and selection rows are sparse; detail and the legacy read return full content.
  */
 export const zCccStagingReview = z.object({
+  counts: z
+    .object({
+      mine: z.int(),
+      pages: z.int()
+    })
+    .optional(),
+  groups: z.array(zCccStagingGroup).max(5000).optional(),
   items: z.array(zCccStagingRow).max(5000).optional(),
-  representation: z.enum(['page', 'selection', 'detail']).optional(),
+  pending: z
+    .object({
+      count: z.int(),
+      selection_digest: z.string()
+    })
+    .optional(),
+  representation: z
+    .enum(['page', 'selection', 'detail', 'groups', 'groups_selection'])
+    .optional(),
   selection_digest: z.string().optional(),
   state: zCccCatalogState.optional(),
-  unresolved_count: z.int().optional()
+  unresolved_count: z.int().optional(),
+  who: z.enum(['everyone', 'mine']).optional()
 })
 
 /**
@@ -4670,6 +4724,31 @@ export const zOAuthAuthorizeRedirectResponse = z.object({
 })
 
 /**
+ * Present when the user approves this sign-in for their whole account,
+ * not for one workspace, so the consent page asks for no workspace. The
+ * page then shows only the app, the account (`user_email`) and one
+ * Continue button: no workspace list, scopes or redirect URI. Continue
+ * posts `workspace_id` below with the usual decision, and the POST
+ * checks it as it checks a pick. The click stays: the app is a public
+ * client, so it is the only sign that the user started this sign-in.
+ *
+ * Set only for a first-party app whose grant may mint workspace tokens
+ * for every workspace the user belongs to: the client is on
+ * `WORKSPACE_MINT_OAUTH_CLIENTS` (Comfy Desktop), the request holds
+ * `comfy-cloud:workspace-token:mint` for the `comfy-cloud` audience, and
+ * `IngestConfig.OAuthCrossWorkspaceMintDisabled` is off. The app opens
+ * and switches workspaces itself. Absent for every other client, for a
+ * Desktop build that does not ask for the mint scope, while
+ * cross-workspace mints are switched off, and when the account has
+ * neither a personal workspace the page would list nor exactly one
+ * workspace: show the full consent screen with the workspace list.
+ *
+ */
+export const zOAuthConsentAccountSignIn = z.object({
+  workspace_id: z.string()
+})
+
+/**
  * One workspace option presented in the OAuth consent challenge. Promoted to a named schema so the generated Go type is referenceable in handlers and tests rather than re-declared as an anonymous struct at every callsite.
  *
  */
@@ -4708,6 +4787,7 @@ export const zOAuthConsentVerifiedClient = z.object({
  *
  */
 export const zOAuthConsentChallenge = z.object({
+  account_sign_in: zOAuthConsentAccountSignIn.optional(),
   client_display_name: z.string(),
   client_provenance: z.enum(['first_party', 'dynamic']),
   csrf_token: z.string(),
@@ -4715,6 +4795,8 @@ export const zOAuthConsentChallenge = z.object({
   redirect_uri: z.url(),
   resource_display_name: z.string(),
   scopes: z.array(z.string()),
+  user_display_name: z.string().optional(),
+  user_email: z.string().optional(),
   verified_client: zOAuthConsentVerifiedClient.optional(),
   workspaces: z.array(zOAuthConsentChallengeWorkspace)
 })
@@ -4858,6 +4940,7 @@ export const zPendingInvite = z.object({
   expires_at: z.iso.datetime(),
   id: z.string(),
   invited_at: z.iso.datetime(),
+  status: z.enum(['pending', 'expired']).optional(),
   token: z.string().optional()
 })
 
@@ -7545,6 +7628,7 @@ export const zWorkspaceDeploymentList = z.object({
   gone_default_deployment_id: z.string().optional(),
   gone_picked_deployment_id: z.string().optional(),
   items: z.array(zWorkspaceDeployment),
+  pick_required: z.boolean(),
   pick_source: z.enum(['browser', 'workspace_default']).optional(),
   picked_deployment_id: z.string().optional()
 })
@@ -7684,6 +7768,16 @@ export const zAssetCreatedWritable = zAssetWritable.and(
     created_new: z.boolean()
   })
 )
+
+/**
+ * What the content editor reads to open one record, from one snapshot.
+ */
+export const zCccEditorRecordWritable = z.object({
+  live: z.unknown(),
+  media: z.array(z.unknown()),
+  page: zCccPageRow.nullable(),
+  state: zCccCatalogState
+})
 
 /**
  * One immutable save: the flat CCCJSON read plus the status of the catalog revision that holds it and its save time.
@@ -7871,9 +7965,9 @@ export const zMediaWorkspaceId = z.string()
  * The project a request acts in. The operations that list it are the
  * ones that read it: they list workflows, runs or assets, count asset
  * tags, check an asset hash, create one, export assets, clear the
- * caller's queue or History, pick the deployment a browser runs on, or
- * serve the editor that deployment (the node, extension and model
- * lists). Absent means
+ * caller's queue or History, pick the deployment a browser runs on or
+ * list the deployments it may pick, or serve the editor that deployment
+ * (the node, extension and model lists). Absent means
  * the workspace's default project, which is how existing clients keep
  * working.
  *
@@ -9768,6 +9862,34 @@ export const zUpdateSettingByIdResponse = z.object({
   value: z.unknown().optional()
 })
 
+export const zGetSignedOutNodeInfoQuery = z.object({
+  share_id: z.string()
+})
+
+/**
+ * Success
+ */
+export const zGetSignedOutNodeInfoResponse = z.record(z.string(), zNodeInfo)
+
+export const zGetSignedOutSharePath = z.object({
+  share_id: z.string()
+})
+
+/**
+ * The published workflow, with no asset statuses
+ */
+export const zGetSignedOutShareResponse = zPublishedWorkflowDetail
+
+export const zGetSignedOutShareSnapshotPath = z.object({
+  share_id: z.string(),
+  variant: z.enum(['desktop', 'phone'])
+})
+
+/**
+ * The saved copy, as stored
+ */
+export const zGetSignedOutShareSnapshotResponse = z.string()
+
 /**
  * Success
  */
@@ -10204,6 +10326,15 @@ export const zReplaceCccItemPath = z.object({
  */
 export const zReplaceCccItemResponse = zCccjson
 
+export const zGetCccEditorRecordPath = z.object({
+  uid: z.uuid()
+})
+
+/**
+ * Draft, Live, list row and referenced media of one record from one snapshot
+ */
+export const zGetCccEditorRecordResponse = zCccEditorRecord
+
 export const zRestoreCccItemVersionBody = z.object({
   expected_draft_rev: z.coerce
     .bigint()
@@ -10314,14 +10445,22 @@ export const zPublishCccDraftHeaders = z.object({
 })
 
 /**
- * New Live, previous Live and fresh Draft state after atomic commit
+ * New Live, previous Live and Draft state after atomic commit. The Draft is a new one, or the same one when Live advanced below it.
  */
 export const zPublishCccDraftResponse = zCccjson
 
 export const zGetCccStagingQuery = z.object({
   representation: z
-    .enum(['page', 'selection', 'detail', 'publication'])
+    .enum([
+      'page',
+      'selection',
+      'detail',
+      'publication',
+      'groups',
+      'groups_selection'
+    ])
     .optional(),
+  who: z.enum(['everyone', 'mine']).optional(),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().max(2048).optional(),
   sort: z.enum(['name', 'latest']).optional().default('name'),
@@ -10537,6 +10676,15 @@ export const zListCccAdminItemsQuery = z.object({
  * One page of staff page rows, the per-type counts and the optional opaque next_cursor
  */
 export const zListCccAdminItemsResponse = zCccPagesPage
+
+export const zGetCccPageViewCountsQuery = z.object({
+  q: z.string().max(300).optional()
+})
+
+/**
+ * The quick-view counts at the returned catalog state; private no-store
+ */
+export const zGetCccPageViewCountsResponse = zCccPageViewCounts
 
 /**
  * Current website permission records
@@ -11402,6 +11550,10 @@ export const zGetWorkspaceDeploymentCpuServerPath = z.object({
 export const zGetWorkspaceDeploymentCpuServerResponse =
   zWorkspaceDeploymentCpuServer
 
+export const zListWorkspaceDeploymentsHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zListWorkspaceDeploymentsPath = z.object({
   id: z.string()
 })
@@ -11412,7 +11564,7 @@ export const zListWorkspaceDeploymentsQuery = z.object({
 })
 
 /**
- * The workspace's live deployments, newest first
+ * The selected project's live deployments, newest first
  */
 export const zListWorkspaceDeploymentsResponse = zWorkspaceDeploymentList
 
