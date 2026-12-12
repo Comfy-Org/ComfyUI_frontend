@@ -16,7 +16,6 @@ function wheelOn(
     bubbles: true,
     cancelable: true
   })
-  // The DOM test environment drops modifier keys from WheelEventInit.
   Object.defineProperty(event, 'ctrlKey', { value: !!init.ctrlKey })
   target.dispatchEvent(event)
   return event
@@ -89,6 +88,16 @@ describe('useChromeZoomForwarding', () => {
     '<div class="p-popover"><input /></div>'
   ])('keeps browser handling inside an open overlay: %s', (html) => {
     const event = wheelOn(chrome(html))
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(forwarded).toHaveLength(0)
+  })
+
+  it('keeps browser handling on a modal backdrop outside the dialog card', () => {
+    const modal = document.createElement('div')
+    modal.setAttribute('aria-modal', 'true')
+    document.body.append(modal)
+    const event = wheelOn(chrome('<div class="scrim"><input /></div>'))
 
     expect(event.defaultPrevented).toBe(false)
     expect(forwarded).toHaveLength(0)
