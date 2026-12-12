@@ -116,6 +116,9 @@
   "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
     "label": "Convert Set/Get Nodes to Named Links"
   },
+  "Comfy_Canvas_ConvertUseEverywhereToNamedLinks": {
+    "label": "Convert Use Everywhere Broadcasts to Named Links"
+  },
   "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
     "label": "Convert Outputs of Selected Nodes to Named Links"
   },
