@@ -1,3 +1,4 @@
+import { uniqBy } from 'es-toolkit'
 import type {
   LGraph,
   LGraphNode,
@@ -338,10 +339,9 @@ export function presentAsGetter(
   linkId: LinkId,
   label: string
 ): void {
-  const name = label && claimName(graph, output, label)
   useLinkPresentationStore().patch(graphScopeOf(graph), linkId, {
     hidden: true,
-    label: name || undefined
+    label: (label && claimName(graph, output, label)) || undefined
   })
 }
 
@@ -464,17 +464,21 @@ export function renameNamedLinks(
       store.patch(scope, linkId, { label })
       return node ? [{ node, slot: link.origin_slot, previous }] : []
     })
+    if (!label) return
     for (const { previous, ...output } of renamed) {
       if (
-        label &&
         previous &&
         previous !== label &&
         getOutputLabels(graph, output).includes(previous) &&
         !getters(graph, { ...output, label: previous }).length
       )
         removeName(graph, output, previous)
-      if (label) claimName(graph, output, label)
     }
+    for (const output of uniqBy(
+      renamed,
+      ({ node, slot }) => `${node.id}:${slot}`
+    ))
+      claimName(graph, output, label)
   })
 }
 
