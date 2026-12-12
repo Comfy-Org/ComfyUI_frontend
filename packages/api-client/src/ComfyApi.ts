@@ -23,6 +23,7 @@ import { trimEnd } from 'es-toolkit'
 import { ref } from 'vue'
 
 import { combineAbortSignals } from './abortSignal'
+import { createConcurrencyLimit } from './concurrencyLimit'
 import defaultClientFeatureFlags from './clientFeatureFlags.json' with { type: 'json' }
 import type { ApiAuthProvider, AuthTokenRequest } from './apiAuthProvider'
 import { anonymousApiAuthProvider } from './apiAuthProvider'
@@ -106,6 +107,8 @@ import { resumeHeldJobs } from './resumeHeldJobs'
 import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
+/** Matches a browser's HTTP/1.1 per-host connection limit. */
+const GLOBAL_SUBGRAPH_FETCH_CONCURRENCY = 6
 const POLICY_VIOLATION_CLOSE_CODE = 1008
 
 interface QueuePromptRequestBody {
@@ -2145,8 +2148,12 @@ export class ComfyApi extends EventTarget {
     const resp = await this.fetchApi('/global_subgraphs')
     if (resp.status !== 200) return {}
     const subgraphs: Record<string, GlobalSubgraphData> = await resp.json()
+    // One request per blueprint (115 on Cloud). Fired all at once, a slow
+    // connection could not get headers back for most of them within the
+    // per-request timeout, so queue them instead.
+    const limit = createConcurrencyLimit(GLOBAL_SUBGRAPH_FETCH_CONCURRENCY)
     for (const [k, v] of Object.entries(subgraphs)) {
-      if (!v.data) v.data = this.getGlobalSubgraphData(k)
+      if (!v.data) v.data = limit(() => this.getGlobalSubgraphData(k))
     }
     return subgraphs
   }
