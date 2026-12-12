@@ -72,7 +72,7 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
   }
 
   trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
-    datadogRum.addAction(TelemetryEvents.UNROUTABLE_JOB_FRAME, metadata)
+    datadogRum.addAction(TelemetryEvents.JOB_FRAME_UNROUTED, metadata)
   }
 
   trackUnifiedAuthRetry(metadata: UnifiedAuthRetryMetadata): void {

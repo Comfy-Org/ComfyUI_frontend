@@ -361,7 +361,7 @@ describe('DatadogRumTelemetryProvider', () => {
     })
 
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
-      TelemetryEvents.UNROUTABLE_JOB_FRAME,
+      TelemetryEvents.JOB_FRAME_UNROUTED,
       { predates_load: false }
     )
   })

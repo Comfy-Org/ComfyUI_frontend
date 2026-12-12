@@ -2853,7 +2853,7 @@ export const TelemetryEvents = {
   FETCH_STATUS_RETRY: 'app:fetch_status_retry',
 
   // Execution routing
-  UNROUTABLE_JOB_FRAME: 'app:unroutable_job_frame',
+  JOB_FRAME_UNROUTED: 'app:job_frame_unrouted',
 
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
