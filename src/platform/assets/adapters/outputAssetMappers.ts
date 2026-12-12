@@ -1,5 +1,6 @@
 import type { AssetContext } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import {
   getOutputSubfolder,
   getAssetType as getAssetSourceType
@@ -79,14 +80,17 @@ function isTempOutput(asset: AssetItem): boolean {
 
 const NON_OUTPUT_TAGS = new Set(['input', 'models'])
 
-/** Whether an asset added to a workflow lives in the temp root: its stored output identity, else temp evidence on a generated output. */
-export function isGeneratedTempOutput(asset: AssetItem): boolean {
+export function getKnownAssetRoot(
+  asset: AssetItem
+): ResultItemType | undefined {
   const storedType = getStoredOutputIdentity(asset)?.type
-  if (storedType) return storedType === 'temp'
-  if (getAssetSourceType(asset) === 'input') return false
-  return (
-    !asset.tags.some((tag) => NON_OUTPUT_TAGS.has(tag)) && isTempOutput(asset)
+  if (storedType) return storedType
+  if (getAssetSourceType(asset) === 'input') return undefined
+  if (
+    !asset.tags.some((tag) => NON_OUTPUT_TAGS.has(tag)) &&
+    isTempOutput(asset)
   )
+    return 'temp'
 }
 
 const byIsTemp = (a: AssetItem, b: AssetItem): number =>

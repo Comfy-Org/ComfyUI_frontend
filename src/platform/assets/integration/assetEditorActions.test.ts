@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { useAssetEditorActions } from '@/platform/assets/integration/assetEditorActions'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
@@ -63,6 +64,30 @@ beforeEach(() => {
 })
 
 describe('loadAssetIntoSelectedNode', () => {
+  it('loads a generated asset from its stored input root', async () => {
+    const { node, widget } = createNodeWithFileWidget('LoadImage', 'image')
+    app.canvas.selectedItems.add(node)
+    const [asset] = await resolveOutputAssetItems({
+      jobId: 'job',
+      nodeId: '1',
+      subfolder: '',
+      allOutputs: [
+        {
+          filename: 'photo.png',
+          nodeId: '1',
+          subfolder: '',
+          type: 'input',
+          mediaType: 'images',
+          url: '/view?filename=photo.png'
+        }
+      ]
+    })
+
+    useAssetEditorActions().loadAssetIntoSelectedNode(asset)
+
+    expect(widget.value).toBe('photo.png')
+  })
+
   it('sets the file on the single selected loader, then records an undo step', () => {
     const { node, widget, callback } = createNodeWithFileWidget(
       'LoadImage',
