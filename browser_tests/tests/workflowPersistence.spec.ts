@@ -7,6 +7,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { dismissErrorOverlay } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { generateSameHashWorkflowNames } from '@e2e/fixtures/utils/sameHashWorkflowNames'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -1169,6 +1170,232 @@ test.describe('Workflow Persistence', () => {
     await test.step('the second restored tab reopens as saved', async () => {
       await comfyPage.workflow.expectTabOpensAsSaved(second)
     })
+  })
+
+  test.describe('Back at the saved graph', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.UseNewMenu': 'Top',
+        'Comfy.Workflow.Persist': true,
+        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
+      }
+    })
+
+    async function addAndUndoNode(comfyPage: ComfyPage): Promise<number> {
+      const undone = await comfyPage.nodeOps.addNode('KSampler')
+      await checkState(comfyPage)
+      await expect
+        .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+        .toBe(true)
+
+      await comfyPage.keyboard.undo()
+      await expect
+        .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+        .toBe(false)
+      return Number(undone.id)
+    }
+
+    async function checkState(comfyPage: ComfyPage): Promise<void> {
+      await comfyPage.page.evaluate(() =>
+        (
+          window.app!.extensionManager as WorkspaceStore
+        ).workflow.activeWorkflow!.changeTracker.checkState()
+      )
+    }
+
+    async function saveThenAddAndDeleteNode(
+      comfyPage: ComfyPage,
+      workflowName: string
+    ): Promise<number> {
+      await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
+      await comfyPage.menu.topbar.saveWorkflow(workflowName)
+      const added = await comfyPage.nodeOps.addNode('KSampler')
+      await checkState(comfyPage)
+      await expect
+        .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+        .toBe(true)
+
+      await comfyPage.page.evaluate((id) => {
+        const graph = window.app!.graph
+        graph.remove(graph.getNodeById(id)!)
+      }, added.id)
+      await checkState(comfyPage)
+      await expect
+        .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+        .toBe(false)
+      return Number(added.id)
+    }
+
+    async function saveThenAddAndUndoNode(
+      comfyPage: ComfyPage,
+      workflowName: string
+    ): Promise<number> {
+      await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
+      await comfyPage.menu.topbar.saveWorkflow(workflowName)
+      return addAndUndoNode(comfyPage)
+    }
+
+    test('keeps issued node ids after a reload', async ({ comfyPage }) => {
+      const workflowName = generateUniqueFilename()
+      const undoneId = await saveThenAddAndUndoNode(comfyPage, workflowName)
+
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.workflow.expectTabOpensAsSaved(workflowName)
+
+      const added = await comfyPage.nodeOps.addNode('KSampler')
+      expect(Number(added.id)).toBeGreaterThan(undoneId)
+    })
+
+    test('keeps issued node ids after switching tabs and a reload', async ({
+      comfyPage
+    }) => {
+      const workflowName = generateUniqueFilename()
+      const undoneId = await saveThenAddAndUndoNode(comfyPage, workflowName)
+
+      await comfyPage.workflow.newBlankWorkflow()
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.workflow.expectTabOpensAsSaved(workflowName)
+
+      const added = await comfyPage.nodeOps.addNode('KSampler')
+      expect(Number(added.id)).toBeGreaterThan(undoneId)
+    })
+
+    test('keeps issued node ids through a second reload after switching tabs', async ({
+      comfyPage
+    }) => {
+      const workflowName = generateUniqueFilename()
+      const undoneId = await saveThenAddAndUndoNode(comfyPage, workflowName)
+
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.workflow.newBlankWorkflow()
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.workflow.expectTabOpensAsSaved(workflowName)
+
+      const added = await comfyPage.nodeOps.addNode('KSampler')
+      expect(Number(added.id)).toBeGreaterThan(undoneId)
+    })
+
+    test('keeps issued node ids after closing and reopening the workflow', async ({
+      comfyPage
+    }) => {
+      const workflowName = generateUniqueFilename()
+      const undoneId = await saveThenAddAndUndoNode(comfyPage, workflowName)
+
+      await comfyPage.workflow.newBlankWorkflow()
+      await comfyPage.menu.topbar.closeWorkflowTab(workflowName)
+      await expect(
+        comfyPage.menu.topbar.getWorkflowTab(workflowName)
+      ).toHaveCount(0)
+      await comfyPage.workflow.openPersistedWorkflow(workflowName)
+      await comfyPage.workflow.expectTabOpensAsSaved(workflowName)
+
+      const added = await comfyPage.nodeOps.addNode('KSampler')
+      expect(Number(added.id)).toBeGreaterThan(undoneId)
+    })
+
+    test('keeps issued node ids after deleting an added node and a reload', async ({
+      comfyPage
+    }) => {
+      const workflowName = generateUniqueFilename()
+      const deletedId = await saveThenAddAndDeleteNode(comfyPage, workflowName)
+
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.workflow.expectTabOpensAsSaved(workflowName)
+
+      const added = await comfyPage.nodeOps.addNode('KSampler')
+      expect(Number(added.id)).toBeGreaterThan(deletedId)
+    })
+
+    test('keeps issued node ids after deleting an added node and closing the workflow at once', async ({
+      comfyPage
+    }) => {
+      const workflowName = generateUniqueFilename()
+      const deletedId = await saveThenAddAndDeleteNode(comfyPage, workflowName)
+
+      await comfyPage.menu.topbar.closeWorkflowTab(workflowName)
+      await expect(
+        comfyPage.menu.topbar.getWorkflowTab(workflowName)
+      ).toHaveCount(0)
+      await comfyPage.workflow.openPersistedWorkflow(workflowName)
+      await comfyPage.workflow.expectTabOpensAsSaved(workflowName)
+
+      const added = await comfyPage.nodeOps.addNode('KSampler')
+      expect(Number(added.id)).toBeGreaterThan(deletedId)
+    })
+
+    test('reopens a file saved in an older format as saved, keeping issued node ids', async ({
+      comfyPage
+    }) => {
+      const workflowName = generateUniqueFilename()
+      const olderFormatFile = readFileSync(
+        'browser_tests/assets/nodes/single_ksampler.json',
+        'utf8'
+      )
+      await comfyPage.page.evaluate(
+        async ([name, content]) => {
+          await window.app!.api.storeUserData(
+            `workflows/${name}.json`,
+            content,
+            {
+              overwrite: true,
+              stringify: false
+            }
+          )
+        },
+        [workflowName, olderFormatFile] as const
+      )
+      await comfyPage.workflow.openPersistedWorkflow(workflowName)
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.workflow.switchToTab(workflowName)
+      const undoneId = await addAndUndoNode(comfyPage)
+
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.workflow.switchToTab(workflowName)
+
+      await expect
+        .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+        .toBe(false)
+      const added = await comfyPage.nodeOps.addNode('KSampler')
+      expect(Number(added.id)).toBeGreaterThan(undoneId)
+    })
+
+    for (const listRefreshed of [true, false]) {
+      test(`opens a file saved elsewhere after Undo as saved, with its changes, ${listRefreshed ? 'after' : 'before'} the workflow list refreshes`, async ({
+        comfyPage
+      }) => {
+        const workflowName = generateUniqueFilename()
+        await saveThenAddAndUndoNode(comfyPage, workflowName)
+
+        await comfyPage.page.evaluate(
+          async ([name, refreshList]) => {
+            const path = `workflows/${name}.json`
+            const saved = await (await window.app!.api.getUserData(path)).json()
+            saved.nodes[0].title = 'Saved elsewhere'
+            await window.app!.api.storeUserData(path, JSON.stringify(saved), {
+              overwrite: true,
+              stringify: false
+            })
+            if (refreshList)
+              await (
+                window.app!.extensionManager as WorkspaceStore
+              ).workflow.syncWorkflows()
+          },
+          [workflowName, listRefreshed] as const
+        )
+        await comfyPage.workflow.newBlankWorkflow()
+        await comfyPage.workflow.reloadAndWaitForApp()
+        await comfyPage.workflow.switchToTab(workflowName)
+
+        await expect
+          .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+          .toBe(false)
+        await expect
+          .poll(() =>
+            comfyPage.page.evaluate(() => window.app!.graph.nodes[0].title)
+          )
+          .toBe('Saved elsewhere')
+      })
+    }
   })
 
   test.describe('restored draft', () => {

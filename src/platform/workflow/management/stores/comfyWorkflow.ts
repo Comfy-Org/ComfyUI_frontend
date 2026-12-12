@@ -3,6 +3,7 @@ import type { Raw } from 'vue'
 
 import { assert } from '@/base/assert'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
 import { withGraphIntentSourceForRootGraph } from '@/lib/litegraph/src/graphIntents'
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { UserFile } from '@/stores/userFileStore'
@@ -77,6 +78,7 @@ export interface WorkflowChangeTracker {
   leftEmpty: boolean
   nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
   reset(state?: ComfyWorkflowJSON): void
+  keepIssuedIds(issued: LGraphState | null): void
   store(): void
   deactivate(): void
   prepareForSave(): void
