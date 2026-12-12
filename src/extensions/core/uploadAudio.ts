@@ -22,6 +22,7 @@ import type { NodeLocatorId } from '@/types'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -57,9 +58,12 @@ async function uploadFile(
     const body = new FormData()
     body.append('image', file)
     if (pasted) body.append('subfolder', 'pasted')
+    // Size-scaled deadline, as image uploads use: the default response timeout
+    // would abort a large file on a slow link before the server can answer.
     const resp = await api.fetchApi('/upload/image', {
       method: 'POST',
-      body
+      body,
+      timeoutMs: uploadTimeoutMs([file])
     })
 
     if (resp.status === 200) {
@@ -89,11 +93,15 @@ async function uploadFile(
       return false
     }
   } catch (error) {
-    useToast().warning(
-      t('g.uploadFailed', {
-        reason: getErrorMessage(error) ?? t('g.unknownError')
-      })
-    )
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      useToast().warning(t('g.uploadTimedOut'))
+    } else {
+      useToast().warning(
+        t('g.uploadFailed', {
+          reason: getErrorMessage(error) ?? t('g.unknownError')
+        })
+      )
+    }
     return false
   }
 }
