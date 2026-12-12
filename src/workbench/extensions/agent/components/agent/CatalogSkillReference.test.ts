@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
@@ -9,7 +9,18 @@ import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { BuiltinSkill, SkillPack } from '@/platform/skills/types'
 import CatalogSkillReference from './CatalogSkillReference.vue'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
+
+beforeEach(() => {
+  distribution.isCloud = false
+})
 
 function pack(id: string, name: string): SkillPack {
   return {
@@ -162,6 +173,77 @@ it.for([
   expect(reference).toHaveClass('underline')
   expect(reference).toHaveAccessibleDescription(scenario.accessibleDescription)
 })
+
+it.for([
+  {
+    backend: 'local',
+    isCloud: false,
+    packs: [pack('cased-id', 'Old-Name')],
+    builtins: [builtinSameName],
+    caseLabel: 'a clashing user pack and built-in',
+    expected: 'available',
+    accessibleDescription: 'Original description'
+  },
+  {
+    backend: 'local',
+    isCloud: false,
+    packs: [],
+    builtins: [builtinSameName],
+    caseLabel: 'only a case-variant built-in',
+    expected: 'available',
+    accessibleDescription: 'Original description'
+  },
+  {
+    backend: 'local',
+    isCloud: false,
+    packs: [pack('lower-id', 'old-name')],
+    builtins: [],
+    caseLabel: 'only a case-variant non-colliding user pack',
+    expected: 'unavailable',
+    accessibleDescription: 'Not available'
+  },
+  {
+    backend: 'cloud',
+    isCloud: true,
+    packs: [pack('cased-id', 'Old-Name')],
+    builtins: [builtinSameName],
+    caseLabel: 'an exact-name user pack beside a case-variant built-in',
+    expected: 'available',
+    accessibleDescription: 'Original description'
+  },
+  {
+    backend: 'cloud',
+    isCloud: true,
+    packs: [],
+    builtins: [builtinSameName],
+    caseLabel: 'only a case-variant built-in',
+    expected: 'unavailable',
+    accessibleDescription: 'Not available'
+  }
+])(
+  'marks a mixed-case reference $expected on $backend with $caseLabel',
+  ({ isCloud, packs, builtins, accessibleDescription }) => {
+    distribution.isCloud = isCloud
+    Object.assign(useSkillPacksStore(), {
+      flagsEnabled: true,
+      catalogConfirmed: true,
+      packs
+    })
+    Object.assign(useBuiltinSkillsStore(), {
+      skills: builtins,
+      catalogConfirmed: true
+    })
+    render(CatalogSkillReference, {
+      props: {
+        skill: { name: 'Old-Name', description: 'Original description' }
+      },
+      global: { plugins: [i18n] }
+    })
+    expect(screen.getByTestId('skill-reference')).toHaveAccessibleDescription(
+      accessibleDescription
+    )
+  }
+)
 
 it('stays available when a user deletes a shadowing pack for a built-in skill', async () => {
   const reference = renderReference({

@@ -260,7 +260,7 @@ describe('AgentSkillList', () => {
     expect(screen.getByRole('button', { name: 'Back to chat' })).toBeVisible()
   })
 
-  it('shows why the local agent refused the page instead of the generic error', async () => {
+  it('shows why the local agent refused the page without Retry instead of the generic error', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError(
         'Open http://127.0.0.1:8188 to use the agent.',
@@ -275,9 +275,10 @@ describe('AgentSkillList', () => {
       'Open http://127.0.0.1:8188 to use the agent.'
     )
     expect(screen.queryByText('Could not load skills. Try again.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
-  it('uses the generic error when the local refusal reason is blank', async () => {
+  it('uses the generic error without Retry when the local refusal reason is blank', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError('   ', 403, 'agent_loopback_only')
     )
@@ -287,6 +288,7 @@ describe('AgentSkillList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load skills. Try again.'
     )
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
   it('does not ask the server when skills are not enabled', () => {
