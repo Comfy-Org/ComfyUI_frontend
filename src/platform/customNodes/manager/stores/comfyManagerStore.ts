@@ -168,7 +168,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     for (const task of Object.values(taskHistory.value)) {
       if (task.status?.status_str === 'success') {
         successTasksIds.push(task.ui_id)
-      } else {
+      } else if (task.status?.status_str !== 'skip') {
         failTasksIds.push(task.ui_id)
       }
     }
