@@ -303,6 +303,17 @@ export class VueNodeHelpers {
     return root.getByTestId(TestIds.widgets.widget).filter({ has: widgetLabel })
   }
 
+  getWidgetInputSlot(node: string | Locator, widgetName: string): Locator {
+    return this.getWidgetRowByLabel(node, widgetName).locator('.lg-slot--input')
+  }
+
+  /** The wrapper that reveals a widget row's input socket while it is not hovered. */
+  getWidgetSocketReveal(node: string | Locator, widgetName: string): Locator {
+    return this.getWidgetRowByLabel(node, widgetName).locator(
+      '[data-part="row-slot"]'
+    )
+  }
+
   /**
    * Select an option from a combo widget on a node.
    */

@@ -303,6 +303,7 @@
     "feedback": "Feedback",
     "continue": "Continue",
     "control_after_generate": "control after generate",
+    "options_filter": "options_filter",
     "control_before_generate": "control before generate",
     "choose_file_to_upload": "choose file to upload",
     "uploadAlreadyInProgress": "Upload already in progress",
@@ -2647,6 +2648,11 @@
     "lockRatio": "Lock aspect ratio",
     "unlockRatio": "Unlock aspect ratio",
     "custom": "Custom"
+  },
+  "primitiveCombo": {
+    "chooseSource": "Choose options source",
+    "clearSource": "Clear source",
+    "corePack": "Comfy Core"
   },
   "painter": {
     "tool": "Tool",
