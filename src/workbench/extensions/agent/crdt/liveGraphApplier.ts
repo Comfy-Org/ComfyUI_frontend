@@ -1557,12 +1557,7 @@ export class LiveGraphApplier {
     const docNode = this.readDocNode(doc, id)
     if (!docNode) return 'skipped'
     const live = graph.getNodeById(toNodeId(id))
-    if (!live) {
-      if (this.isHeldBySubgraphInterior(graph, docNode, context))
-        return 'skipped'
-      this.createNode(graph, docNode, mode, context)
-      return 'created'
-    }
+    if (!live) return this.createAbsentNode(graph, docNode, mode, context)
     const replacement = this.createPlaceholderReplacement(graph, live, docNode)
     if (live.type === docNode.type && !replacement) {
       this.updateLiveNode(live, docNode, mode)
@@ -1598,6 +1593,17 @@ export class LiveGraphApplier {
       this.createNode(graph, docNode, mode, context)
     }
     return 'recreated'
+  }
+
+  private createAbsentNode(
+    graph: LGraph,
+    docNode: DocNode,
+    mode: ApplyMode,
+    context: RemoteApplyContext
+  ): 'created' | 'skipped' {
+    if (this.isHeldBySubgraphInterior(graph, docNode, context)) return 'skipped'
+    this.createNode(graph, docNode, mode, context)
+    return 'created'
   }
 
   /**
