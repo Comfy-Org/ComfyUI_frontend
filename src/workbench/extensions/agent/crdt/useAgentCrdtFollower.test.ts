@@ -4002,7 +4002,8 @@ describe('useAgentCrdtFollower', () => {
 
       expect(projectionState.settleLocalWrites).toHaveBeenCalledWith(
         [expect.objectContaining(setWidget)],
-        'wf-1'
+        'wf-1',
+        { readBack: true }
       )
       unmount()
     })

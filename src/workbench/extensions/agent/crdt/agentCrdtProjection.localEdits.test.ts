@@ -522,7 +522,9 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
     expect(steps.value).toBe(25)
 
-    projection.settleLocalWrites([localWrite], WORKFLOW_ID)
+    projection.settleLocalWrites([localWrite], WORKFLOW_ID, {
+      readBack: true
+    })
     expect({
       live: steps.value,
       serialized: graph.serialize().nodes[0].widgets_values
@@ -548,12 +550,30 @@ describe('AgentCrdtProjection with a local widget write in flight', () => {
     hostApplies([remoteWrite])
     expect(steps.value).toBe(25)
 
-    projection.settleLocalWrites([localWrite], WORKFLOW_ID)
+    projection.settleLocalWrites([localWrite], WORKFLOW_ID, {
+      readBack: true
+    })
     hostEchoes([localWrite])
     expect({
       live: steps.value,
       serialized: graph.serialize().nodes[0].widgets_values
     }).toEqual({ live: 25, serialized: [25] })
+    destroy()
+  })
+  it('only lifts the hold, with no read-back, when the batch was not acknowledged', () => {
+    const { graph, source } = buildLiveGraph()
+    const { projection, hostApplies, destroy } = bindFollower(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    const steps = source.widgets![0]
+    const localWrite = setStepsOp(source, 25)
+
+    steps.value = 25
+    projection.noteLocalWrites([localWrite], WORKFLOW_ID)
+    hostApplies([localWrite, setStepsOp(source, 40, AGENT_ACTOR)])
+    expect(projection.settleLocalWrites([localWrite], WORKFLOW_ID)).toBeNull()
+    expect(steps.value).toBe(25)
     destroy()
   })
 })

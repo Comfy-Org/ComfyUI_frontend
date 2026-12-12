@@ -20,7 +20,6 @@ type SetWidgetOp = Extract<GraphOperation, { op: 'set_widget' }>
  */
 export class LocalWidgetWrites {
   private readonly pending = new Map<string, unknown>()
-  /** Registers whose hold has turned a frame's value away. */
   private readonly turnedAway = new Set<string>()
 
   note(operations: readonly GraphOperation[]): void {
@@ -71,7 +70,6 @@ export class LocalWidgetWrites {
     this.turnedAway.clear()
   }
 
-  /** Ends the in-flight write when `value` is its latest local value. */
   private lift(key: string, value: unknown): boolean {
     if (!this.pending.has(key) || !isEqual(this.pending.get(key), value))
       return false

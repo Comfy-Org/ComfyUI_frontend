@@ -153,20 +153,27 @@ export class AgentCrdtProjection {
   }
 
   /**
-   * The host has answered for these ops, or they will never reach it. A frame
-   * the hold turned away is gone, so when the document already holds a
-   * settled op and the register has moved on past it, the document value is
-   * put back on the canvas. When the ack beats the op's own echo the document
-   * has not got the op yet, and the echo (or the frames after it) settles it.
+   * The host has answered for these ops, or they will never reach it. With
+   * `readBack` (an acknowledged batch on the active workflow), a register whose
+   * hold turned a frame away is replayed from the document when the document
+   * already holds the settled op: the turned-away frame carried a newer value.
+   * When the ack beats the op's own echo the document lacks the op, and the
+   * echo settles it instead.
+   * @returns the read-back projection, or null when nothing was replayed.
    */
-  settleLocalWrites(operations: readonly Op[], workflowId: string): void {
+  settleLocalWrites(
+    operations: readonly Op[],
+    workflowId: string,
+    { readBack = false }: { readBack?: boolean } = {}
+  ): Extract<FrameOutcome, { applied: true }> | null {
     const turnedAway = this.localWrites.get(workflowId)?.settle(operations)
     const target = this.targets.get(workflowId)
-    if (!turnedAway?.length || !target || !this.getGraph()) return
+    if (!readBack || !turnedAway?.length || !target || !this.getGraph())
+      return null
     const doc = target.follower.doc
     const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
-    if (missed.length === 0) return
-    this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
+    if (missed.length === 0) return null
+    return this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
       actor: 'agent:settle',
       opIds: []
     })
