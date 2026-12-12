@@ -75,13 +75,14 @@ describe('ComfyApi.getGlobalSubgraphs', () => {
           const stalled = Number(route.split('bp-')[1]) < 6
           if (!stalled) return Response.json({ data: '{}' })
           const signal = options?.signal
-          return {
-            status: 200,
-            json: () =>
-              new Promise((_, reject) =>
-                signal?.addEventListener('abort', () => reject(signal.reason))
+          const stalledBody = new ReadableStream({
+            start(controller) {
+              signal?.addEventListener('abort', () =>
+                controller.error(signal.reason)
               )
-          } as Response
+            }
+          })
+          return new Response(stalledBody, { status: 200 })
         }
       )
 
