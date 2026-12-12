@@ -14,7 +14,7 @@ import type {
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   askIdOf,
-  hidesTurnWait,
+  isOpenOrDismissedAskPart,
   isOpenAskPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { classifyTurnWaitReason } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
@@ -119,7 +119,9 @@ const replyAssets = computed(() =>
 )
 
 const hasOpenAsk = computed(() => message.parts.some(isOpenAskPart))
-const askHidesWait = computed(() => message.parts.some(hidesTurnWait))
+const askHidesWait = computed(() =>
+  message.parts.some(isOpenOrDismissedAskPart)
+)
 
 const composing = computed(
   () =>

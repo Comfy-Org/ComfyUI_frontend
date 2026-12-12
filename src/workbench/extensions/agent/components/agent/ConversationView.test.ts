@@ -144,8 +144,20 @@ describe('ConversationView', () => {
   it.for<{
     name: string
     reply: Partial<AssistantMessage>
+    newer?: ConversationEntry
     disabled: boolean
   }>([
+    {
+      name: 'a newer message is being sent',
+      reply: {},
+      newer: fromPartial<ConversationEntry>({
+        role: 'user',
+        id: toTurnId('cm-2'),
+        text: 'something new',
+        pending: { clientMessageId: 'cm-2', status: 'sending' }
+      }),
+      disabled: true
+    },
     { name: 'nothing is running', reply: {}, disabled: false },
     {
       name: 'the turn waits behind the dismissed card',
@@ -161,8 +173,8 @@ describe('ConversationView', () => {
       disabled: true
     }
   ])(
-    'locks Check again only while another reply runs: $name',
-    ({ reply, disabled }) => {
+    'locks Check again only while another message or reply is under way: $name',
+    ({ reply, newer, disabled }) => {
       render(ConversationView, {
         props: {
           conversationId: 'th',
@@ -183,7 +195,8 @@ describe('ConversationView', () => {
                   check: 'ready'
                 }
               }
-            })
+            }),
+            ...(newer ? [newer] : [])
           ]
         },
         global: { plugins: [i18n] }

@@ -20,7 +20,7 @@ import type {
   AgentPaywallAction,
   AgentPaywallPresentation
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
-import { hidesTurnWait } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import { isOpenOrDismissedAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -68,14 +68,15 @@ const replyRunning = computed(() =>
     (entry) =>
       entry.role === 'assistant' &&
       entry.streaming &&
-      !entry.parts.some(hidesTurnWait)
+      !entry.parts.some(isOpenOrDismissedAskPart)
   )
 )
 
 function isRetryDisabled(entry: ConversationEntry): boolean {
   if (retryBlocked) return true
   if (entry.role !== 'user' || entry.pending?.status !== 'failed') return false
-  if (entry.pending.failure?.check !== undefined) return replyRunning.value
+  if (entry.pending.failure?.check !== undefined)
+    return hasSendingMessage.value || replyRunning.value
   const pending = conversation.getPendingSend(entry.pending.clientMessageId)
   return pending ? conversation.isOriginBusy(pending.origin) : false
 }

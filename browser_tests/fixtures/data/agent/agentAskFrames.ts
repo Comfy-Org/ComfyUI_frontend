@@ -111,7 +111,7 @@ export function lostSendTranscript(
   ): AgentMessage => ({
     id: role === 'assistant' ? turn : `${turn}-user`,
     thread_id: ASK_THREAD_ID,
-    turn_id: turn,
+    turn_id: `${turn}-turn`,
     seq,
     role,
     status: 'complete',

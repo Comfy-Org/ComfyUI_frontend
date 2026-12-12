@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from 'vitest'
 
 import type { AskUserResolution, MessagePart } from './agentMessageParts'
 import {
-  hidesTurnWait,
+  isOpenOrDismissedAskPart,
   askExpiresAtMsOf,
   markAskParts,
   isCreditsStopPart,
@@ -423,7 +423,7 @@ describe('toAskOrNoticePart', () => {
   })
 })
 
-describe('hidesTurnWait', () => {
+describe('isOpenOrDismissedAskPart', () => {
   const question = {
     type: 'askUser',
     askId: 'q',
@@ -473,7 +473,7 @@ describe('hidesTurnWait', () => {
       hides: false
     }
   ])('$name: $hides', ({ part, hides }) => {
-    expect(hidesTurnWait(part)).toBe(hides)
+    expect(isOpenOrDismissedAskPart(part)).toBe(hides)
   })
 })
 

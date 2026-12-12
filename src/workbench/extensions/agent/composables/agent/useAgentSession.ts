@@ -630,20 +630,12 @@ function disownsWorkflow(error: unknown): boolean {
   )
 }
 
-function refusedBeforeAcceptance(error: unknown): boolean {
-  if (!(error instanceof AgentApiError)) return false
-  if (parseAdmissionError(error) !== undefined) return true
+function mayHaveReachedAgent(error: unknown, accepted: boolean): boolean {
+  if (parseTurnInProgress(error) !== undefined) return false
   return (
-    error.status >= 400 &&
-    error.status < 500 &&
-    parseTurnInProgress(error) === undefined
-  )
-}
-
-function refusedForCertain(error: unknown, accepted: boolean): boolean {
-  return (
-    parseTurnInProgress(error) !== undefined ||
-    (!accepted && refusedBeforeAcceptance(error))
+    accepted ||
+    !(error instanceof AgentApiError) ||
+    (error.status >= 500 && parseAdmissionError(error) === undefined)
   )
 }
 
@@ -2369,6 +2361,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     missedCause: RecoveryCause | null = null,
     clientMessageId?: string
   ): void {
+    acceptedTurns += 1
     transcripts.touch(ack.thread_id)
     const startsThread = conversationStore.threadId === null
     conversationStore.setThreadId(ack.thread_id)
@@ -2714,14 +2707,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
   async function rereadOpenChat(
     threadId: string,
     generation: number,
-    failureNotice?: 'inline_notice'
+    failureNotice?: 'inline_notice',
+    stillApplies: () => boolean = () => true
   ): Promise<{ loaded: boolean; current: boolean }> {
     const rereadGeneration = ++chatRereadGeneration
     const isCurrentReread = () =>
       rereadGeneration === chatRereadGeneration &&
       generation === loadGeneration &&
       ownedGeneration === sessionGeneration &&
-      conversationStore.threadId === threadId
+      conversationStore.threadId === threadId &&
+      stillApplies()
     const loaded = await Promise.race([
       hydrateFromServer(threadId, isCurrentReread, { failureNotice }),
       new Promise<false>((resolve) =>
@@ -2759,20 +2754,30 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (
       send?.failure?.check !== 'ready' ||
       send.origin.kind !== 'thread' ||
-      !canReattachRefusal(send.origin)
+      !canReattachRefusal(send.origin) ||
+      conversationStore.hasSendingForOrigin(send.origin)
     )
       return
+    const { origin, text, stopRequested } = send
+    const acceptedAtCheck = acceptedTurns
     conversationStore.failPendingSend(sendId, {
       ...send.failure,
       check: 'running'
     })
     const { loaded } = await rereadOpenChat(
-      send.origin.threadId,
+      origin.threadId,
       loadGeneration,
-      'inline_notice'
+      'inline_notice',
+      () =>
+        acceptedTurns === acceptedAtCheck &&
+        !conversationStore.hasSendingForOrigin(origin)
     )
     const unmatched = conversationStore.getPendingSend(sendId)?.failure
-    if (unmatched === undefined) return
+    if (unmatched === undefined) {
+      if (loaded && stopRequested && conversationStore.latestUserText === text)
+        void stopActiveTurn(stopRequested.method)
+      return
+    }
     conversationStore.failPendingSend(sendId, {
       ...unmatched,
       check: 'ready',
@@ -2900,7 +2905,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (isDeletedThreadOrigin(origin)) {
       conversationStore.takePendingSend(sendId)
     } else {
-      if (refusedForCertain(error, accepted))
+      const unconfirmed = mayHaveReachedAgent(error, accepted)
+      if (!unconfirmed)
         conversationStore.restoreAsks(dismissedAskIds, threadAtSend)
       conflict = await recoverTurnInProgress({
         sendId,
@@ -2914,7 +2920,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         recordFailedPendingSend(
           sendId,
           origin,
-          dismissedAskIds.length > 0 && !refusedForCertain(error, accepted)
+          unconfirmed && dismissedAskIds.length > 0
             ? unconfirmedSendOverCard()
             : classifySendFailure(error)
         )
@@ -4306,6 +4312,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   let loadGeneration = 0
   let chatRereadGeneration = 0
+  let acceptedTurns = 0
 
   function clearUnactivatedThread(blankChatId?: string): void {
     readyThreadId.value = null

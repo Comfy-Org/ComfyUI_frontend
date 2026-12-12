@@ -26,7 +26,7 @@ import type {
   AgentPaywallAction,
   AgentPaywallPresentation
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
-import { hidesTurnWait } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import { isOpenOrDismissedAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { isOwnLimitWait } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -208,7 +208,7 @@ function activeOwnLimitWait(
     !entry.streaming ||
     entry.waitHint === undefined ||
     !isOwnLimitWait(entry.waitHint) ||
-    entry.parts.some(hidesTurnWait)
+    entry.parts.some(isOpenOrDismissedAskPart)
   )
     return null
   const key = `${entry.waitHint.messageId ?? entry.id}:${entry.waitHint.episode}`

@@ -4453,35 +4453,8 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     })
 
-    it('keeps the card dismissed and offers no Retry after a gateway error over it', async () => {
-      const { session, rest } = await parkedOnApproval({
-        postMessage: refusedSend(
-          new AgentApiError('Bad Gateway', 502, { error: 'Bad Gateway' })
-        )
-      })
-      const loadsBefore = vi.mocked(rest.getMessages).mock.calls.length
-
-      expect(await sendOverCard(session, 'actually, do this instead')).toBe(
-        false
-      )
-
-      expect(vi.mocked(rest.getMessages).mock.calls).toHaveLength(loadsBefore)
-      expect(runCard()).toMatchObject({ dismissed: true })
-      expect(lastFailure(session)).toMatchObject({
-        message:
-          'Could not confirm whether the server received your message. Check your chat before sending again.',
-        uncertain: true,
-        retryable: false,
-        check: 'ready'
-      })
-    })
-
     describe('checking a send over a card whose response was lost', () => {
       const replacement = 'actually, do this instead'
-      const stillWaiting = (): AgentMessages => [
-        historyRow(1, 'user', 'turn-1', 'build it and run it'),
-        pendingApprovalRow(2, 'turn-1', 'msg-1', 'turn-1:call-1')
-      ]
       const takenAndAnswered = (): AgentMessages => [
         historyRow(1, 'user', 'turn-1', 'build it and run it'),
         historyRow(2, 'assistant', 'turn-1', 'Stopped for you.', 'msg-1'),
@@ -4519,6 +4492,14 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           name: 'a server error',
           error: new AgentApiError('Internal Server Error', 500, undefined)
+        },
+        {
+          name: 'a timeout',
+          error: new DOMException('Timed out', 'TimeoutError')
+        },
+        {
+          name: 'an unreadable acknowledgement',
+          error: new AgentResponseUnreadableError('unreadable body')
         }
       ])('offers a check and no Retry after $name', async ({ error }) => {
         const { session, rest } = await lostOverCard({
@@ -4538,7 +4519,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       it('reopens the card for an answer when the agent still waits on it', async () => {
         const { session, rest, pendingId } = await lostOverCard({
-          getMessages: vi.fn(async () => stillWaiting())
+          getMessages: waitingTurn('turn-1:call-1')
         })
 
         await session.checkUnconfirmedSend(pendingId())
@@ -4559,17 +4540,218 @@ describe('useAgentSession (v1 composition root)', () => {
         expect(rest.postMessage).toHaveBeenCalledTimes(2)
       })
 
-      it('closes the reopened card when the server takes the message after all', async () => {
-        const { session, emit, pendingId } = await lostOverCard({
-          getMessages: vi.fn(async () => stillWaiting())
-        })
+      it('finds the message on a later check when the server takes it after the card came back', async () => {
+        const getMessages = vi
+          .fn<AgentRestClient['getMessages']>()
+          .mockImplementationOnce(waitingTurn('turn-1:call-1'))
+          .mockImplementation(async () => takenAndAnswered())
+        const { session, emit, pendingId } = await lostOverCard({ getMessages })
         await session.checkUnconfirmedSend(pendingId())
         expectCardOpen()
 
         emit(askResolved('msg-1', 'turn-1:call-1', null, 'cancelled'))
-
+        emit(done('msg-1'))
         expect(runCard()).toBeUndefined()
+        await session.checkUnconfirmedSend(pendingId())
+
+        expect(lastFailure(session)).toBeUndefined()
+        expect(
+          session.entries.value.flatMap((entry) =>
+            entry.role === 'user' ? [entry.text] : []
+          )
+        ).toEqual(['build it and run it', replacement])
       })
+
+      it('keeps a message that repeats the prompt behind the card until the server has it', async () => {
+        const { session, rest } = await parkedOnApproval({
+          postMessage: refusedSend(new TypeError('Failed to fetch')),
+          getMessages: waitingTurn('turn-1:call-1')
+        })
+        expect(await sendOverCard(session, 'build it and run it')).toBe(false)
+        const failed = session.entries.value.findLast(
+          (entry) => entry.role === 'user' && entry.pending !== undefined
+        )
+        assert(failed?.role === 'user' && failed.pending !== undefined)
+
+        await session.checkUnconfirmedSend(failed.pending.clientMessageId)
+
+        expect(lastFailure(session)).toMatchObject({ check: 'ready' })
+        expect(rest.postMessage).toHaveBeenCalledTimes(2)
+      })
+
+      it('does not take a later message with the same text for the lost one', async () => {
+        const getMessages = vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'turn-1', 'build it and run it'),
+          historyRow(2, 'assistant', 'turn-1', 'Stopped for you.', 'msg-1'),
+          historyRow(3, 'user', 'turn-3', replacement),
+          historyRow(4, 'assistant', 'turn-3', 'Done.', 'msg-3')
+        ])
+        const { session, emit, pendingId } = await lostOverCard({
+          getMessages,
+          postMessage: refusedSend(
+            new TypeError('Failed to fetch')
+          ).mockResolvedValue({ thread_id: 'th-1', message_id: 'msg-3' })
+        })
+        const lost = pendingId()
+        emit(done('msg-1'))
+        expect(await session.sendMessage(replacement)).toBe(true)
+        emit(done('msg-3'))
+
+        await session.checkUnconfirmedSend(lost)
+
+        expect(
+          useAgentConversationStore().getPendingSend(lost)?.failure
+        ).toMatchObject({ check: 'ready' })
+      })
+
+      it('does not check while another message is being sent', async () => {
+        let accept = (_: AgentTurnAccepted) => {}
+        const { session, rest, emit, pendingId } = await lostOverCard({
+          postMessage: refusedSend(
+            new TypeError('Failed to fetch')
+          ).mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                accept = resolve
+              })
+          )
+        })
+        const lost = pendingId()
+        emit(done('msg-1'))
+        const sending = session.sendMessage('something new')
+        await vi.waitFor(() =>
+          expect(rest.postMessage).toHaveBeenCalledTimes(3)
+        )
+
+        await session.checkUnconfirmedSend(lost)
+
+        expect(rest.getMessages).not.toHaveBeenCalled()
+        accept({ thread_id: 'th-1', message_id: 'msg-3' })
+        expect(await sending).toBe(true)
+      })
+
+      it('keeps a newer turn accepted while the read was on its way', async () => {
+        let land = (_: AgentMessages) => {}
+        const { session, emit, pendingId } = await lostOverCard({
+          getMessages: vi.fn(
+            () =>
+              new Promise<AgentMessages>((resolve) => {
+                land = resolve
+              })
+          ),
+          postMessage: refusedSend(
+            new TypeError('Failed to fetch')
+          ).mockResolvedValue({ thread_id: 'th-1', message_id: 'msg-3' })
+        })
+        const lost = pendingId()
+        const checking = session.checkUnconfirmedSend(lost)
+        emit(done('msg-1'))
+        expect(await session.sendMessage('something new')).toBe(true)
+
+        land(await waitingTurn('turn-1:call-1')())
+        await checking
+
+        expect(useAgentConversationStore().activeTurnId).toBe('msg-3')
+        expect(
+          session.entries.value.filter(
+            (entry) => entry.role === 'user' && entry.text === 'something new'
+          )
+        ).toHaveLength(1)
+        expect(
+          useAgentConversationStore().getPendingSend(lost)?.failure
+        ).toMatchObject({ check: 'ready' })
+      })
+
+      it.for([
+        {
+          name: 'stops the replacement',
+          later: [],
+          cancels: ['msg-1', 'msg-2']
+        },
+        {
+          name: 'leaves a later turn from another tab running',
+          later: [
+            historyRow(5, 'user', 'turn-9', 'from another tab'),
+            {
+              ...historyRow(6, 'assistant', 'turn-9', '', 'msg-9'),
+              status: 'streaming' as const
+            }
+          ],
+          cancels: ['msg-1']
+        }
+      ])(
+        'applies a Stop pressed while the lost message was posting: $name',
+        async ({ later, cancels }) => {
+          let lose = () => {}
+          const { session, rest } = await parkedOnApproval({
+            postMessage: firstAccepted().mockImplementationOnce(
+              () =>
+                new Promise((_, reject) => {
+                  lose = () => reject(new TypeError('Failed to fetch'))
+                })
+            ),
+            getMessages: vi.fn(async (): Promise<AgentMessages> => [
+              ...takenAndAnswered().slice(0, 3),
+              {
+                ...historyRow(4, 'assistant', 'turn-2', '', 'msg-2'),
+                status: later.length === 0 ? 'streaming' : 'complete'
+              },
+              ...later
+            ])
+          })
+          const sending = sendOverCard(session, replacement)
+          await vi.waitFor(() =>
+            expect(rest.postMessage).toHaveBeenCalledTimes(2)
+          )
+          await session.stopTurn('button')
+          lose()
+          expect(await sending).toBe(false)
+          const failed = session.entries.value.findLast(
+            (entry) => entry.role === 'user' && entry.pending !== undefined
+          )
+          assert(failed?.role === 'user' && failed.pending !== undefined)
+
+          await session.checkUnconfirmedSend(failed.pending.clientMessageId)
+
+          expect(
+            vi.mocked(rest.cancelMessage).mock.calls.map(([, turn]) => turn)
+          ).toEqual(cancels)
+        }
+      )
+
+      it.for([
+        { name: 'still waits on the card', waits: true },
+        { name: 'closed the card', waits: false }
+      ])(
+        'keeps the card dismissed through a reconnect when the agent $name',
+        async ({ waits }) => {
+          vi.useFakeTimers()
+          try {
+            const { session, status } = await lostOverCard({
+              getMessages: waitingTurn(waits ? 'turn-1:call-1' : undefined)
+            })
+
+            status(false)
+            status(true)
+            await vi.advanceTimersByTimeAsync(5_000)
+
+            expect(
+              useAgentConversationStore().messages.flatMap((message) =>
+                message.parts.filter((part) => part.type === 'runApproval')
+              )
+            ).toEqual([expect.objectContaining({ dismissed: true })])
+            expect(lastFailure(session)).toMatchObject({ check: 'ready' })
+            expect(
+              telemetry.trackAgentRunApprovalRecoveryOutcome
+            ).not.toHaveBeenCalled()
+            useAgentConversationStore().restoreAsks(['turn-1:call-1'], 'th-1')
+            if (waits) expectCardOpen()
+            else expect(runCard()).toBeUndefined()
+          } finally {
+            vi.useRealTimers()
+          }
+        }
+      )
 
       it('shows the message and its reply when the server had taken it', async () => {
         const { session, rest, pendingId } = await lostOverCard({
@@ -4597,7 +4779,7 @@ describe('useAgentSession (v1 composition root)', () => {
         const getMessages = vi
           .fn<AgentRestClient['getMessages']>()
           .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-          .mockResolvedValue(stillWaiting())
+          .mockImplementation(waitingTurn('turn-1:call-1'))
         const { session, pendingId } = await lostOverCard({ getMessages })
 
         await session.checkUnconfirmedSend(pendingId())
@@ -4649,7 +4831,7 @@ describe('useAgentSession (v1 composition root)', () => {
         const checking = session.checkUnconfirmedSend(id)
 
         session.newChat()
-        land(stillWaiting())
+        land(await waitingTurn('turn-1:call-1')())
         await checking
 
         expect(session.entries.value).toEqual([])
@@ -4888,6 +5070,9 @@ describe('useAgentSession (v1 composition root)', () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 0))
 
       expect(stopClickTurns()).toEqual([])
+      expect(session.notices.value).toEqual([
+        expect.objectContaining({ level: 'error' })
+      ])
     })
 
     it('stops the replacement turn when Stop comes through a remounted panel', async () => {

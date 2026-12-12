@@ -222,7 +222,7 @@ export function isOpenAskPart(part: MessagePart): boolean {
   return isPendingAskPart(part) || part.type === 'askUnavailable'
 }
 
-export function hidesTurnWait(part: MessagePart): boolean {
+export function isOpenOrDismissedAskPart(part: MessagePart): boolean {
   if (isOpenAskPart(part)) return true
   return isAskPart(part) && part.type !== 'paused' && part.dismissed === true
 }
