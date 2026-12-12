@@ -1,8 +1,9 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { isModalOpen } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
@@ -10,6 +11,32 @@ import { consultEscapeOverride } from './escapeOverride'
 import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { zKeybinding } from '@comfyorg/keybindings/types'
+
+function readSavedBindings(saved: unknown[]) {
+  const valid = saved.flatMap((entry) => {
+    const parsed = zKeybinding.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  })
+  return {
+    bindings: valid
+      .filter((binding) => !isExcludedFromDistribution(binding))
+      .map((binding) => new KeybindingImpl(binding)),
+    invalidCount: saved.length - valid.length
+  }
+}
+
+function reportDegradedRestore(
+  message: string,
+  context: Record<string, unknown>
+) {
+  reportError(new Error(message), {
+    errorType: 'failure_restoring_user_keybindings',
+    surface: 'platform',
+    tags: { outcome: 'degraded' },
+    context
+  })
+}
 
 function isExcludedFromDistribution(keybinding: { commandId: string }) {
   return (
@@ -18,25 +45,11 @@ function isExcludedFromDistribution(keybinding: { commandId: string }) {
   )
 }
 
-function isGraphEditingCommand(
-  commandId: string,
-  targetElementId?: string
-): boolean {
-  return (
-    targetElementId === 'graph-canvas-container' ||
-    commandId === 'Comfy.Undo' ||
-    commandId === 'Comfy.Redo' ||
-    commandId.startsWith('Comfy.Canvas.') ||
-    commandId.startsWith('Comfy.Graph.')
-  )
-}
-
 export function useKeybindingService() {
   const keybindingStore = useKeybindingStore()
   const commandStore = useCommandStore()
   const settingStore = useSettingStore()
   const dialogStore = useDialogStore()
-  const fullPageSidebarVisible = useFullPageSidebarVisible()
 
   function getExecutableKeybinding(keyCombo: KeyComboImpl) {
     const keybinding = keybindingStore.getKeybinding(keyCombo)
@@ -48,7 +61,6 @@ export function useKeybindingService() {
   function executeCanvasKeybinding(event: KeyboardEvent): boolean {
     if (event.type !== 'keydown' || event.repeat) return false
     if (isModalOpen(dialogStore.dialogStack.length)) return false
-    if (fullPageSidebarVisible.value) return false
 
     const keybinding = getExecutableKeybinding(KeyComboImpl.fromEvent(event))
     if (keybinding?.targetElementId !== 'graph-canvas-container') return false
@@ -91,12 +103,6 @@ export function useKeybindingService() {
         keybinding.targetElementId === 'graph-canvas'
           ? 'graph-canvas-container'
           : keybinding.targetElementId
-      if (
-        fullPageSidebarVisible.value &&
-        isGraphEditingCommand(keybinding.commandId, targetElementId)
-      ) {
-        return
-      }
       if (targetElementId) {
         const container = document.getElementById(targetElementId)
         if (!container?.contains(target)) {
@@ -168,15 +174,31 @@ export function useKeybindingService() {
   }
 
   function registerUserKeybindings() {
-    const unsetBindings = settingStore.get('Comfy.Keybinding.UnsetBindings')
-    for (const keybinding of unsetBindings) {
-      if (isExcludedFromDistribution(keybinding)) continue
-      keybindingStore.addUserUnsetKeybinding(new KeybindingImpl(keybinding))
+    const unset = readSavedBindings(
+      settingStore.get('Comfy.Keybinding.UnsetBindings')
+    )
+    const added = readSavedBindings(
+      settingStore.get('Comfy.Keybinding.NewBindings')
+    )
+    const conflicts = keybindingStore.restoreSavedChoices({
+      unsetBindings: unset.bindings,
+      newBindings: added.bindings
+    })
+
+    const invalidCount = unset.invalidCount + added.invalidCount
+    if (invalidCount > 0) {
+      reportDegradedRestore('Saved keybindings contain malformed entries', {
+        invalidCount
+      })
     }
-    const newBindings = settingStore.get('Comfy.Keybinding.NewBindings')
-    for (const keybinding of newBindings) {
-      if (isExcludedFromDistribution(keybinding)) continue
-      keybindingStore.addUserKeybinding(new KeybindingImpl(keybinding))
+    const conflict = conflicts.at(0)
+    if (conflict) {
+      reportDegradedRestore('Saved keybindings claim the same key combo', {
+        combo: conflict.incoming.combo.serialize(),
+        existingCommandId: conflict.existing.commandId,
+        incomingCommandId: conflict.incoming.commandId,
+        conflictCount: conflicts.length
+      })
     }
   }
 

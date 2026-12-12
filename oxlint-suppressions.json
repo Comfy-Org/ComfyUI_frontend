@@ -71,7 +71,7 @@
   },
   "packages/api-client/src/jobs/fetchJobs.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/settings-core/src/settingStore.ts": {
@@ -145,6 +145,9 @@
   "src/components/graph/GraphCanvas.vue": {
     "comfy/no-new-error-throw": {
       "count": 4
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 9
     }
   },
   "src/components/graph/NodeTooltip.test.ts": {
@@ -175,11 +178,6 @@
   "src/components/sidebar/SideToolbar.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
-    }
-  },
-  "src/components/sidebar/tabs/BaseWorkflowsSidebarTab.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 2
     }
   },
   "src/components/sidebar/tabs/ModelLibrarySidebarTab.test.ts": {
@@ -260,11 +258,6 @@
   "src/core/graph/clipboard/graphTransfer.ts": {
     "comfy/no-new-error-throw": {
       "count": 6
-    }
-  },
-  "src/core/graph/loadSerialisedNode.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
     }
   },
   "src/core/graph/serialization/graphSerializer.ts": {
@@ -423,16 +416,16 @@
     "comfy/no-new-error-throw": {
       "count": 16
     },
-    "comfy/no-positional-boolean-params": {
-      "count": 7
-    },
     "comfy/no-reexports": {
       "count": 1
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 7
     }
   },
   "src/lib/litegraph/src/LGraphCanvas.ts": {
     "comfy/no-new-error-throw": {
-      "count": 82
+      "count": 66
     },
     "comfy/no-positional-boolean-params": {
       "count": 16
@@ -451,7 +444,7 @@
       "count": 18
     },
     "comfy/no-positional-boolean-params": {
-      "count": 28
+      "count": 29
     }
   },
   "src/lib/litegraph/src/LiteGraphGlobal.ts": {
@@ -560,7 +553,7 @@
   },
   "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.ts": {
     "comfy/no-new-error-throw": {
-      "count": 13
+      "count": 12
     }
   },
   "src/lib/litegraph/src/subgraph/Subgraph.ts": {
@@ -613,6 +606,11 @@
       "count": 2
     }
   },
+  "src/platform/assets/components/AssetFileTile.vue": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/platform/assets/composables/useAssetBrowser.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 2
@@ -623,6 +621,11 @@
       "count": 1
     }
   },
+  "src/platform/assets/composables/useImageZoom.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 2
+    }
+  },
   "src/platform/assets/composables/useMediaAssetActions.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 9
@@ -631,6 +634,11 @@
   "src/platform/assets/composables/useMediaAssetFiltering.test.ts": {
     "comfy/prefer-array-containing": {
       "count": 2
+    }
+  },
+  "src/platform/assets/composables/useOutputStacks.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
     }
   },
   "src/platform/assets/composables/useUploadModelFile.ts": {
@@ -681,11 +689,6 @@
   },
   "src/platform/auth/composables/useAuthActions.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
-  "src/platform/auth/composables/useAuthActions.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -830,6 +833,11 @@
     },
     "comfy/no-positional-boolean-params": {
       "count": 3
+    }
+  },
+  "src/platform/billing/composables/useSubscriptionPaymentRecovery.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
     }
   },
   "src/platform/billing/composables/useTeamPlan.test.ts": {
@@ -1022,6 +1030,11 @@
       "count": 2
     }
   },
+  "src/platform/extensions/services/loadSerialisedNode.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/platform/extensions/stores/extensionStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
@@ -1055,6 +1068,11 @@
       "count": 1
     }
   },
+  "src/platform/onboarding/onboardingTourStore.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/platform/openOnCloud/cloudCheckConsent.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 6
@@ -1069,6 +1087,11 @@
     }
   },
   "src/platform/openOnCloud/components/DeploySetupCard.vue": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/platform/openOnCloud/components/RunOnCloudDialog.vue": {
     "comfy/no-positional-boolean-params": {
       "count": 1
     }
@@ -1186,12 +1209,15 @@
       "count": 3
     },
     "comfy/no-positional-boolean-params": {
-      "count": 7
+      "count": 10
     }
   },
   "src/platform/workflow/management/stores/comfyWorkflow.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
     }
   },
   "src/platform/workflow/management/stores/workflowBookmarkStore.ts": {
@@ -1205,6 +1231,9 @@
     },
     "comfy/no-reexports": {
       "count": 2
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 2
     }
   },
   "src/platform/workflow/persistence/base/storageIO.ts": {
@@ -1215,11 +1244,14 @@
   "src/platform/workflow/persistence/composables/useWorkflowPersistenceV2.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
     }
   },
   "src/platform/workflow/persistence/stores/workflowDraftStoreV2.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 1
+      "count": 2
     }
   },
   "src/platform/workflow/sharing/components/ShareWorkflowDialogContent.test.ts": {
@@ -1247,6 +1279,11 @@
       "count": 1
     }
   },
+  "src/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 2
+    }
+  },
   "src/platform/workflow/sharing/services/comfyHubService.ts": {
     "comfy/no-new-error-throw": {
       "count": 7
@@ -1271,6 +1308,11 @@
     }
   },
   "src/platform/workflow/templates/composables/useTemplateQuery.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/templates/composables/useTemplateUrlLoader.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 1
     }
@@ -1360,6 +1402,11 @@
       "count": 1
     }
   },
+  "src/platform/workspace/components/DeploymentSwitcher.vue": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/platform/workspace/components/dialogs/settings/PartnerNodeAccessPanel.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
@@ -1370,8 +1417,43 @@
       "count": 2
     }
   },
+  "src/platform/workspace/composables/useUnreadyDeploymentRun.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/platform/workspace/openCustomDeploymentDialog.ts": {
     "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/workspace/projects/openCopiedWorkflow.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 3
+    }
+  },
+  "src/platform/workspace/projects/projectSwitchStore.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/platform/workspace/projects/projectsStore.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/platform/workspace/projects/reconcileProjectDeployment.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 2
+    }
+  },
+  "src/platform/workspace/projects/useProjectWorkflowUrlLoader.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 2
+    }
+  },
+  "src/platform/workspace/stores/deploymentPickStore.ts": {
+    "comfy/no-positional-boolean-params": {
       "count": 1
     }
   },
@@ -1390,10 +1472,10 @@
   },
   "src/platform/workspace/stores/teamWorkspaceStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 16
+      "count": 15
     },
     "comfy/no-positional-boolean-params": {
-      "count": 1
+      "count": 2
     }
   },
   "src/renderer/core/canvas/canvasStore.ts": {
@@ -1497,6 +1579,16 @@
     }
   },
   "src/renderer/extensions/minimap/minimapCanvasRenderer.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/newTabStart/startScreenShell.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/newTabStart/useStartScreenSidePanel.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 1
     }
@@ -1673,11 +1765,11 @@
     "comfy/no-new-error-throw": {
       "count": 12
     },
-    "comfy/no-positional-boolean-params": {
-      "count": 6
-    },
     "comfy/no-reexports": {
       "count": 1
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 6
     }
   },
   "src/scripts/appInstance.ts": {
@@ -1798,11 +1890,6 @@
       "count": 3
     }
   },
-  "src/stores/workspace/useFullPageSidebarVisible.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 4
-    }
-  },
   "src/types/extensionTypes.ts": {
     "comfy/no-reexports": {
       "count": 2
@@ -1878,14 +1965,6 @@
       "count": 4
     }
   },
-  "src/workbench/extensions/agent/AgentPanelRoot.vue": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 3
-    }
-  },
   "src/workbench/extensions/agent/components/agent/ConversationView.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 2
@@ -1893,6 +1972,11 @@
   },
   "src/workbench/extensions/agent/components/agent/DockedAgentPanel.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
+      "count": 1
+    }
+  },
+  "src/workbench/extensions/agent/composables/agent/useAgentChatHistoryCommands.ts": {
+    "comfy/no-positional-boolean-params": {
       "count": 1
     }
   },
@@ -1927,9 +2011,19 @@
       "count": 51
     }
   },
+  "src/workbench/extensions/agent/composables/agent/useAgentTurnDispatch.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 8
+    }
+  },
+  "src/workbench/extensions/agent/composables/agent/useAgentWorkflowNavigation.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 2
     }
   },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver.ts": {
@@ -1998,7 +2092,7 @@
       "count": 3
     },
     "comfy/no-positional-boolean-params": {
-      "count": 4
+      "count": 5
     }
   },
   "src/workbench/extensions/agent/crdt/loadImageLivePreview.test.ts": {
@@ -2022,11 +2116,11 @@
     }
   },
   "src/workbench/extensions/agent/crdt/useAgentCrdtFollower.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 5
-    },
     "comfy/no-reexports": {
       "count": 2
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 5
     }
   },
   "src/workbench/extensions/agent/services/agent/agentActivityRows.ts": {
@@ -2078,11 +2172,11 @@
     }
   },
   "src/workbench/extensions/agent/stores/agent/agentConversationStore.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 13
-    },
     "comfy/no-reexports": {
       "count": 1
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 13
     }
   },
   "src/workbench/extensions/agent/stores/agent/agentModelSelectionStore.ts": {

@@ -85,6 +85,7 @@ export const Default: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
@@ -97,6 +98,7 @@ export const Picked: Story = seeded({
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
@@ -109,6 +111,7 @@ export const FollowingWorkspaceDefault: Story = seeded({
   pickSource: 'workspace_default',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
@@ -121,6 +124,7 @@ export const OwnPickOverWorkspaceDefault: Story = seeded({
   pickSource: 'browser',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
@@ -136,6 +140,7 @@ export const DefaultGone: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: studioStaging.deployment_id,
   buildsVisible: true
 })
@@ -148,6 +153,7 @@ export const Empty: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })
@@ -180,6 +186,7 @@ export const BuildsHidden: Story = seeded({
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: false
 })
@@ -199,6 +206,7 @@ export const NamedDeployments: Story = seeded({
   pickSource: 'workspace_default',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 })

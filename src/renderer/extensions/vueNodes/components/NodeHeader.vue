@@ -23,8 +23,8 @@
       >
         <Button
           size="icon-sm"
-          variant="textonly"
-          class="mx-0.5 shrink-0 text-inherit hover:bg-transparent"
+          variant="inherit"
+          class="mx-0.5 shrink-0"
           data-testid="node-collapse-button"
           data-part="node-collapse-button"
           :aria-label="$t(collapsed ? 'g.expand' : 'g.collapse')"
@@ -52,14 +52,12 @@
           />
         </Button>
         <div
-          :data-node-tooltip="nodeDescription || undefined"
-          :data-node-tooltip-title="titleTooltipHeading"
+          :data-node-tooltip="nodeDescription"
           class="flex min-w-0 flex-1 items-center gap-2"
           data-part="node-title"
           data-testid="node-title"
-          @pointerenter="measureTitleTruncation"
         >
-          <div ref="titleText" class="flex-1 truncate">
+          <div class="flex-1 truncate" data-node-tooltip-heading>
             <EditableText
               :model-value="displayTitle"
               :is-editing="isEditing"
@@ -89,20 +87,26 @@
         "
         class="icon-[lucide--triangle-alert]"
       />
+      <NodeTitleButtons
+        :buttons="titleButtons"
+        @click="emit('titleButtonClick', $event)"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onErrorCaptured, ref, useTemplateRef } from 'vue'
+import { computed, onErrorCaptured, ref } from 'vue'
 
 import EditableText from '@comfyorg/design-system/common/EditableText'
 import Button from '@comfyorg/design-system/button/Button'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
+import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, RenderShape } from '@/lib/litegraph/src/litegraph'
 import NodeBadge from '@/renderer/extensions/vueNodes/components/NodeBadge.vue'
+import NodeTitleButtons from '@/renderer/extensions/vueNodes/components/NodeTitleButtons.vue'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -113,14 +117,20 @@ interface NodeHeaderProps {
   nodeData?: NodeState
   collapsed?: boolean
   showMissingWarning?: boolean
+  titleButtons?: LGraphButton[]
 }
 
-const { nodeData, collapsed, showMissingWarning } =
-  defineProps<NodeHeaderProps>()
+const {
+  nodeData,
+  collapsed,
+  showMissingWarning,
+  titleButtons = []
+} = defineProps<NodeHeaderProps>()
 
 const emit = defineEmits<{
   collapse: []
   'update:title': [newTitle: string]
+  titleButtonClick: [button: LGraphButton]
 }>()
 
 // Error boundary implementation
@@ -138,21 +148,8 @@ const isEditing = ref(false)
 
 const { getNodeDescription } = useNodeTooltips(() => nodeData?.type || '')
 
-const titleText = useTemplateRef<HTMLElement>('titleText')
-const isTitleTruncated = ref(false)
-
-function measureTitleTruncation() {
-  const el = titleText.value
-  isTitleTruncated.value = !!el && el.scrollWidth > el.clientWidth
-}
-
-const showFullTitle = computed(() => !isEditing.value && isTitleTruncated.value)
 const nodeDescription = computed(() =>
   isEditing.value ? '' : getNodeDescription.value
-)
-
-const titleTooltipHeading = computed(() =>
-  showFullTitle.value ? displayTitle.value : undefined
 )
 
 const resolveTitle = (info: NodeState | undefined) => {

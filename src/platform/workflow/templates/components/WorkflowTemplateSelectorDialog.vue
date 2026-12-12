@@ -365,7 +365,16 @@
                       <TooltipTrigger as-child>
                         <button
                           type="button"
-                          :aria-label="tags.hidden.join(', ')"
+                          :aria-label="
+                            $t(
+                              'templateWorkflows.moreTags',
+                              {
+                                count: tags.hidden.length,
+                                tags: tags.hidden.join(', ')
+                              },
+                              { escapeParameter: false }
+                            )
+                          "
                           class="cursor-pointer rounded-sm border-none bg-transparent p-0 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
                           @click.stop
                         >
@@ -474,7 +483,7 @@
 </template>
 
 <script setup lang="ts">
-import { useAsyncState, whenever } from '@vueuse/core'
+import { until, useAsyncState, whenever } from '@vueuse/core'
 import {
   computed,
   markRaw,
@@ -517,8 +526,7 @@ import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateF
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
 import { isCloud } from '@/platform/distribution/types'
-import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { isSelfHostedBrowser } from '@/utils/envUtil'
 import { loadFolderPathsOnce } from '@/platform/workflowErrors/missingModel/folderPathCache'
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
@@ -552,7 +560,6 @@ import type {
   TemplateAssetSetup
 } from '@/platform/workflow/templates/types/templateDetail'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
-import { getTemplateInputPlan } from '@/platform/workflow/templates/services/templateInputService'
 import {
   filterTemplatesByType,
   getTemplateTags,
@@ -573,9 +580,11 @@ import type {
   TemplateModelSetupRow
 } from '@/platform/workflow/templates/utils/templateModelSetup'
 import {
-  getPendingTemplateSampleInputs,
-  resolveTemplateInputAssets
-} from '@/platform/workflow/templates/utils/templateInputAssets'
+  getPreparedSampleInputs,
+  needsTemplateAssetSetup,
+  offersTemplateAssetChoice,
+  resolvePreparedInputAssets
+} from '@/platform/workflow/templates/utils/templateAssetSetup'
 import type {
   NavGroupData,
   NavItemData
@@ -586,9 +595,14 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
 
-const { onClose: originalOnClose, initialCategory = 'all' } = defineProps<{
+const {
+  onClose: originalOnClose,
+  initialCategory = 'all',
+  initialTemplate
+} = defineProps<{
   onClose: () => void
   initialCategory?: string
+  initialTemplate?: string
 }>()
 
 // Track session time for telemetry
@@ -1216,6 +1230,18 @@ function toModelDetailRow(
           label: t('templateWorkflows.detail.installed')
         }
       }
+    case 'replaced':
+      return {
+        ...detailRow,
+        status: {
+          kind: 'replaced',
+          label: t(
+            'templateWorkflows.detail.willUse',
+            { model: row.replacement },
+            { escapeParameter: false }
+          )
+        }
+      }
     case 'downloadable':
       return {
         ...detailRow,
@@ -1265,25 +1291,6 @@ function toInputDetailRow(asset: ComfyTemplateInputAsset): TemplateDetailRow {
       preview: { src: asset.previewUrl, mediaType: asset.mediaType }
     })
   }
-}
-
-function getPreparedSampleInputs(
-  prepared: PreparedWorkflowTemplate,
-  inputAssets: readonly ComfyTemplateInputAsset[] = []
-) {
-  const { data, sourceModule } = prepared
-  const inputs = data.template?.io?.inputs
-  if (sourceModule !== 'default' || !data.strict || !inputs?.length) return []
-
-  const { files } = getTemplateInputPlan(
-    data.json,
-    getPendingTemplateSampleInputs(inputs, inputAssets),
-    {
-      restoreNamed: useSettingStore().get('Comfy.Workflow.NamedValuesRestore'),
-      inputUrls: data.template?.inputUrls
-    }
-  )
-  return [...files.keys()]
 }
 
 function buildTemplateDetailGroups(
@@ -1466,16 +1473,12 @@ async function openPreparedTemplate(
 }
 
 async function resolveTemplateAssetInventory(
-  templateId: string,
   prepared: PreparedWorkflowTemplate
 ) {
   const requirements = extractTemplateModelRequirementDetails(
     prepared.data.json
   )
-  const inputAssetsPromise =
-    prepared.sourceModule === 'default'
-      ? resolveTemplateInputAssets(templateId, () => window.__comfyDesktop2)
-      : Promise.resolve<readonly ComfyTemplateInputAsset[]>([])
+  const inputAssetsPromise = resolvePreparedInputAssets(prepared)
   const [availability, loadedFolderPaths, inputAssets] = await Promise.all([
     resolveModelAvailability(requirements.map(({ model }) => model)),
     requirements.length > 0 && modelDownloadNeedsFolderPaths()
@@ -1485,10 +1488,6 @@ async function resolveTemplateAssetInventory(
   ])
   const folderPaths = loadedFolderPaths ?? {}
   return { requirements, availability, folderPaths, inputAssets }
-}
-
-function offersAssetChoice(): boolean {
-  return isLocalDesktopHost() || isSelfHostedBrowser()
 }
 
 function requestModelDownload(
@@ -1504,18 +1503,12 @@ async function showAssetSetupIfNeeded(
   prepared: PreparedWorkflowTemplate,
   generation: number
 ): Promise<boolean> {
-  if (!offersAssetChoice()) return false
+  if (!offersTemplateAssetChoice()) return false
 
   const { requirements, availability, folderPaths, inputAssets } =
-    await resolveTemplateAssetInventory(template.name, prepared)
+    await resolveTemplateAssetInventory(prepared)
   if (generation !== detailGeneration) return true
-  const hasSampleInputs =
-    getPreparedSampleInputs(prepared, inputAssets).length > 0
-  if (
-    !availability.some(({ status }) => status === 'missing') &&
-    !inputAssets.some(({ availability }) => availability === 'missing') &&
-    !hasSampleInputs
-  )
+  if (!needsTemplateAssetSetup(prepared, availability, inputAssets))
     return false
 
   const rowDownloads = useTemplateModelDownloads(
@@ -1577,13 +1570,13 @@ function handleTemplateSelectionError(
   })
 }
 
-async function onLoadWorkflow(template: TemplateInfo, event: MouseEvent) {
+async function onLoadWorkflow(template: TemplateInfo, event?: MouseEvent) {
   if (openPending.value) return
 
   invalidateDetailWork()
   const generation = detailGeneration
   detailOrigin =
-    event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+    event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
   listScrollTop = modalLayout.value?.getContentScrollTop() ?? 0
   const prepared = await prepareWorkflowTemplate(
     template.name,
@@ -1603,11 +1596,24 @@ async function onLoadWorkflow(template: TemplateInfo, event: MouseEvent) {
       generation
     )
     if (!didShowAssetSetup) {
-      await openPreparedTemplate(prepared, generation, !offersAssetChoice())
+      await openPreparedTemplate(
+        prepared,
+        generation,
+        !offersTemplateAssetChoice()
+      )
     }
   } catch (error) {
     handleTemplateSelectionError(error, prepared, generation)
   }
+}
+
+if (initialTemplate) {
+  void until(() => workflowTemplatesStore.isLoaded)
+    .toBe(true)
+    .then(() => {
+      const template = workflowTemplatesStore.getTemplateByName(initialTemplate)
+      if (template) void onLoadWorkflow(template)
+    })
 }
 
 async function onBackToTemplates() {

@@ -25,6 +25,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { app } from '@/scripts/app'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 const overlayMock = vi.hoisted(() => ({
   overlayMessage: 'KSampler is missing a required input: model',
@@ -32,6 +33,15 @@ const overlayMock = vi.hoisted(() => ({
 }))
 
 const distributionMock = vi.hoisted(() => ({ isCloud: true }))
+
+const guestMock = vi.hoisted(() => ({ blocked: false, asked: 0 }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
+  blockForSignUp: () => {
+    guestMock.asked += 1
+    return guestMock.blocked
+  }
+}))
 
 vi.mock(import('@/scripts/app'))
 
@@ -198,6 +208,20 @@ describe('LinearControls', () => {
     useTemplateInputDownloadStore().clear()
     overlayMock.overlayMessage = 'KSampler is missing a required input: model'
     overlayMock.overlayTitle = 'Required input missing'
+    guestMock.blocked = false
+    guestMock.asked = 0
+  })
+
+  it('asks a signed-out guest to sign up instead of queueing a run', async () => {
+    guestMock.blocked = true
+    const execute = vi.spyOn(useCommandStore(), 'execute')
+    const user = userEvent.setup()
+
+    renderControls()
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    expect(guestMock.asked).toBe(1)
+    expect(execute).not.toHaveBeenCalled()
   })
 
   it('shows a selected widget value on hover inside the App controls', async () => {
