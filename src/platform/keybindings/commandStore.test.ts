@@ -177,6 +177,49 @@ describe('commandStore', () => {
     })
   })
 
+  describe('setCommandGate', () => {
+    it('runs only the commands the gate lets through', async () => {
+      const store = useCommandStore()
+      const zoom = vi.fn()
+      const queue = vi.fn()
+      store.registerCommand({ id: 'gate.zoom', function: zoom })
+      store.registerCommand({ id: 'gate.queue', function: queue })
+      const gate = vi.fn((commandId: string) => commandId === 'gate.zoom')
+      store.setCommandGate(gate)
+
+      await store.execute('gate.zoom')
+      const refused = await store.execute('gate.queue')
+
+      expect(zoom).toHaveBeenCalledOnce()
+      expect(queue).not.toHaveBeenCalled()
+      expect(refused).toBeUndefined()
+      expect(gate.mock.calls).toEqual([['gate.zoom'], ['gate.queue']])
+    })
+
+    it('runs every command again once the gate is replaced', async () => {
+      const store = useCommandStore()
+      const queue = vi.fn()
+      store.registerCommand({ id: 'gate.queue', function: queue })
+      store.setCommandGate(() => false)
+      store.setCommandGate(() => true)
+
+      await store.execute('gate.queue')
+
+      expect(queue).toHaveBeenCalledOnce()
+    })
+
+    it('still throws for a command that does not exist', async () => {
+      const store = useCommandStore()
+      const gate = vi.fn(() => false)
+      store.setCommandGate(gate)
+
+      await expect(store.execute('missing')).rejects.toThrow(
+        'Command missing not found'
+      )
+      expect(gate).not.toHaveBeenCalled()
+    })
+  })
+
   describe('isRegistered', () => {
     it('returns false for unregistered command', () => {
       const store = useCommandStore()

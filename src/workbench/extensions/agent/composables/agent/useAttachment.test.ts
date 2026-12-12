@@ -1263,6 +1263,136 @@ describe('useAttachment', () => {
     }
   )
 
+  it('tags the backend error code and a file-free error detail for an HTTP failure', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        error:
+          'Invalid image file holiday-shot.png at /data/inputs/u1/x.png: cannot identify image',
+        code: 'invalid_image'
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('holiday-shot.png', 2048, 'image/png')])
+
+    const options = vi.mocked(reportError).mock.calls[0][1]
+    expect(options.tags).toMatchObject({
+      upload_failure_cause: 'http_400',
+      upload_error_code: 'invalid_image',
+      upload_error_detail:
+        'Invalid image file <file> at <redacted> cannot identify image'
+    })
+    expect(JSON.stringify(options.tags)).not.toContain('holiday-shot')
+    expect(JSON.stringify(options.tags)).not.toContain('/data/inputs')
+  })
+
+  it('tags the detail from an ingest upload error body with an empty code', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for holiday-shot.png: unexpected EOF'
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('holiday-shot.png', 2048, 'image/png')])
+
+    const tags = vi.mocked(reportError).mock.calls[0][1].tags
+    expect(tags).toMatchObject({
+      upload_failure_cause: 'http_400',
+      upload_error_detail: 'image decode failed for <file>: unexpected EOF'
+    })
+    expect(tags).not.toHaveProperty('upload_error_code')
+  })
+
+  it('bounds an overlong upload error message before redacting it', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `bad ${'!'.repeat(80_000)}x`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    const detail = String(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    )
+    expect(detail).toBe('bad')
+  })
+
+  it('never leaks a word split by the length bound', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `${' '.repeat(470)}decode failed ${'a'.repeat(460)} patient-confidential`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    const detail = String(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    )
+    expect(detail.startsWith('decode failed')).toBe(true)
+    expect(detail).not.toContain('patient')
+  })
+
+  it('redacts a file name that sits past the detail length cap', async () => {
+    const upload = vi.fn().mockRejectedValue(
+      new AgentApiError('rejected', 400, {
+        code: '',
+        message: `${'a'.repeat(460)}.png patient confidential.png`
+      })
+    )
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('patient confidential.png', 2048, 'image/png')])
+
+    expect(
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+    ).toBe('<redacted> <file>')
+  })
+
+  it.for([
+    {
+      label: 'a network failure',
+      cause: new TypeError('Failed to fetch')
+    },
+    {
+      label: 'an HTTP failure without a JSON error body',
+      cause: new AgentApiError(
+        'Agent request failed (HTTP 524)',
+        524,
+        undefined
+      )
+    },
+    {
+      label: 'an HTTP failure with a non-token code',
+      cause: new AgentApiError('x', 500, { code: 'Bad Code with spaces' })
+    }
+  ])(
+    'omits the backend error code and detail for $label',
+    async ({ cause }) => {
+      const upload = vi.fn().mockRejectedValue(cause)
+      const registry = chipRegistry()
+      const { addFiles } = useAttachment({ upload, ...registry })
+
+      await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+      const tags = vi.mocked(reportError).mock.calls[0][1].tags
+      expect(tags).not.toHaveProperty('upload_error_code')
+      expect(tags).not.toHaveProperty('upload_error_detail')
+    }
+  )
+
   it.for([
     { label: 'empty', fileType: '' },
     { label: 'overlong', fileType: `application/${'x'.repeat(128)}` }

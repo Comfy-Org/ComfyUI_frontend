@@ -7,8 +7,11 @@ interface WorkflowStep {
   name?: string
   if?: string
   uses?: string
+  run?: string
+  env?: Record<string, string>
   with?: {
     name?: string
+    path?: string
     github_token?: string
     run_id?: string
     if_no_artifact_found?: string
@@ -52,5 +55,62 @@ describe('fork Storybook artifact contract', () => {
     expect(download.with?.github_token).toBe('${{ secrets.GITHUB_TOKEN }}')
     expect(download.with?.run_id).toBe('${{ github.event.workflow_run.id }}')
     expect(download.with?.if_no_artifact_found).toBe('warn')
+  })
+
+  it('strips server-side code from the downloaded artifact before deploying it', () => {
+    const consumer = readWorkflow(
+      '.github/workflows/ci-tests-storybook-forks.yaml'
+    )
+    const steps = Object.values(consumer.jobs ?? {}).flatMap(
+      (job) => job.steps ?? []
+    )
+    const download = findStep(consumer, 'Download and Deploy Storybook')
+    const sanitize = findStep(
+      consumer,
+      'Strip server-side code from the fork artifact'
+    )
+    const deploy = findStep(
+      consumer,
+      'Handle Storybook Completion — deploy and generate section'
+    )
+
+    expect(sanitize.run).toContain('sanitize-fork-storybook-artifact.sh')
+    expect(sanitize.env?.FORK_STORYBOOK_DIR).toBe(download.with?.path)
+    expect(deploy.env?.STORYBOOK_DIR).toBe(download.with?.path)
+    expect(steps.indexOf(download)).toBeLessThan(steps.indexOf(sanitize))
+    expect(steps.indexOf(sanitize)).toBeLessThan(steps.indexOf(deploy))
+  })
+
+  it('deploys only to the branch derived from the verified PR number', () => {
+    const consumer = readWorkflow(
+      '.github/workflows/ci-tests-storybook-forks.yaml'
+    )
+    const deploy = findStep(
+      consumer,
+      'Handle Storybook Completion — deploy and generate section'
+    )
+
+    expect(deploy.env?.DEPLOY_BRANCH).toBe('${{ steps.target.outputs.branch }}')
+    expect(deploy.env).not.toHaveProperty('BRANCH_NAME')
+    const steps = Object.values(consumer.jobs ?? {}).flatMap(
+      (job) => job.steps ?? []
+    )
+    expect(JSON.stringify(steps)).not.toContain('head_branch')
+    expect(deploy.run).not.toContain('${{')
+  })
+
+  it('pins every remote action in the privileged job by commit SHA', () => {
+    const consumer = readWorkflow(
+      '.github/workflows/ci-tests-storybook-forks.yaml'
+    )
+    const remoteUses = Object.values(consumer.jobs ?? {})
+      .flatMap((job) => job.steps ?? [])
+      .flatMap((step) => (step.uses ? [step.uses] : []))
+      .filter((uses) => !uses.startsWith('./'))
+
+    expect(remoteUses.length).toBeGreaterThan(0)
+    for (const uses of remoteUses) {
+      expect(uses).toMatch(/@[0-9a-f]{40}$/)
+    }
   })
 })

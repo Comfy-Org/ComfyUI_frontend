@@ -1,3 +1,5 @@
+import type { AgentSyncRefusalCode } from '@comfyorg/telemetry/types'
+
 export const SERVER_DOC_FRAME_TYPES = [
   'doc_update',
   'doc_subscribed',
@@ -35,7 +37,9 @@ export function invalidatesConfirmedSubscribe(code: unknown): boolean {
 /** A document frame refused for the events socket's connect-time credential. */
 export const SOCKET_CREDENTIAL_REFUSED = 'unauthorized'
 
-const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES = [
+const TELEMETRY_REFUSAL_CODES: ReadonlySet<string> = new Set<
+  Exclude<AgentSyncRefusalCode, 'none' | 'other'>
+>([
   SOCKET_CREDENTIAL_REFUSED,
   'not_found',
   'doc_not_found',
@@ -43,32 +47,26 @@ const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES = [
   'resubscribe',
   'unavailable',
   'overloaded',
-  'error'
-] as const
+  'error',
+  'conflict',
+  'forbidden',
+  'too_many',
+  'too_large',
+  'engine_mismatch',
+  'invalid_frame'
+])
 
-type RetryableDocSubscribeRefusalCode =
-  (typeof RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES)[number]
+export type RetryableDocSubscribeRefusalTelemetryCode = AgentSyncRefusalCode
 
-const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODES: ReadonlySet<string> = new Set(
-  RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES
-)
-
-export type RetryableDocSubscribeRefusalTelemetryCode =
-  | RetryableDocSubscribeRefusalCode
-  | 'none'
-  | 'other'
-
-function isRetryableDocSubscribeRefusalCode(
-  code: string
-): code is RetryableDocSubscribeRefusalCode {
-  return RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODES.has(code)
+function isTelemetryRefusalCode(code: string): code is AgentSyncRefusalCode {
+  return TELEMETRY_REFUSAL_CODES.has(code)
 }
 
 export function retryableDocSubscribeRefusalTelemetryCode(
   code: string | undefined
 ): RetryableDocSubscribeRefusalTelemetryCode {
   if (code === undefined) return 'none'
-  return isRetryableDocSubscribeRefusalCode(code) ? code : 'other'
+  return isTelemetryRefusalCode(code) ? code : 'other'
 }
 
 export const STALE_SCHEMA_RESEED_REQUIRED = 'stale_schema_reseed_required'

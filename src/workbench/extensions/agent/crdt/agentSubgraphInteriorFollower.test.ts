@@ -177,6 +177,27 @@ function forwardDefinitionEdit(
   ).toMatchObject({ applied: true })
 }
 
+function interiorDelete(
+  state: ReturnType<typeof startFollower>
+): GraphOperation {
+  const removedLinks: string[] = []
+  state.hostDoc.getMap<Y.Map<unknown>>('definitions').forEach((definition) => {
+    const links = definition.get('links')
+    if (!(links instanceof Y.Map)) return
+    links.forEach((link, id) => {
+      const entry = link instanceof Y.Map ? link.toJSON() : link
+      if (String(entry?.target_id) === '7' || String(entry?.origin_id) === '7')
+        removedLinks.push(id)
+    })
+  })
+  return {
+    op: 'delete_node',
+    path: ['1'],
+    node_id: 7,
+    removed_links: removedLinks
+  }
+}
+
 function interiorOf(state: ReturnType<typeof startFollower>) {
   const node = state.instance.subgraph.nodes[0]
   assert.exists(node)
@@ -354,6 +375,24 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     ).toMatchObject({ applied: true })
 
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 88 })
+  })
+
+  it('removes a live interior node the document deleted', () => {
+    const state = startFollower()
+    deliver(state, interiorDelete(state), 1)
+
+    expect(state.instance.subgraph.nodes).toEqual([])
+    expect(state.graph.getNodeById(toNodeId(1))).toBe(state.instance)
+  })
+
+  it('removes the remapped live interior node, not the root node sharing its id', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const rootNode = state.graph.getNodeById(toNodeId(7))
+    assert.exists(rootNode)
+    deliver(state, interiorDelete(state), 1)
+
+    expect(state.instance.subgraph.nodes).toEqual([])
+    expect(state.graph.getNodeById(toNodeId(7))).toBe(rootNode)
   })
 
   it('updates every host of a shared definition on an interior edit', () => {

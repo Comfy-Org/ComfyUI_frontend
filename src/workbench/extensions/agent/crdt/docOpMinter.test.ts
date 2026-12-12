@@ -43,6 +43,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createUuidv4 } from '@/utils/uuid'
 
@@ -365,6 +366,12 @@ describe('attachDocOpMinter', () => {
   let mayWrite: boolean
   let preMint: boolean
   let docDefinitionIds: Set<string>
+  let docRoutesInterior: (
+    hostId: unknown,
+    definitionId: string,
+    interiorNodeId: unknown,
+    interiorLinkIds?: readonly unknown[]
+  ) => boolean
   let graphAvailable: boolean
   let unbound: boolean
   let refusals: Array<[string, string]>
@@ -373,6 +380,9 @@ describe('attachDocOpMinter', () => {
   let unboundLocalIntents: number
   let boundWorkflow: ComfyWorkflow
   let unboundVisibleIntentRootGraphIds: string[]
+  let backgroundWorkflowRootIds: Set<string>
+  let liveBoundGraph: LGraph | null
+  let heldByUnboundTab: boolean
 
   function registeredDynamicComboScenario() {
     const scenario = dynamicComboScenario(graph)
@@ -392,14 +402,20 @@ describe('attachDocOpMinter', () => {
     mayWrite = true
     preMint = false
     docDefinitionIds = new Set()
+    docRoutesInterior = () => false
     graphAvailable = true
     unbound = false
     refusals = []
     seededPromotedDocs = new Set()
     dynamicComboDocs = new Set()
     unboundLocalIntents = 0
-    boundWorkflow = fromPartial<ComfyWorkflow>({ path: 'workflows/bound.json' })
+    boundWorkflow = fromPartial<ComfyWorkflow>({
+      path: 'workflows/bound.json'
+    })
     unboundVisibleIntentRootGraphIds = []
+    backgroundWorkflowRootIds = new Set()
+    liveBoundGraph = null
+    heldByUnboundTab = false
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
       isDocBound: () => bound,
@@ -410,6 +426,10 @@ describe('attachDocOpMinter', () => {
       enqueue: (operations) => minted.push(...operations),
       getGraph: () => (graphAvailable ? graph : null),
       boundRootGraphId: () => (unbound ? null : rootGraphId),
+      isBackgroundWorkflowWrite: (graphId) =>
+        backgroundWorkflowRootIds.has(graphId),
+      boundGraph: () => liveBoundGraph,
+      isHeldByUnboundTab: () => heldByUnboundTab,
       docInputNames: (nodeId) => docInputNames(nodeId),
       docWidgetValue: (nodeId, widgetName) =>
         docWidgetValue(nodeId, widgetName),
@@ -417,6 +437,18 @@ describe('attachDocOpMinter', () => {
       mayWritePromotedHost: () => mayWrite,
       isPreMintBinding: () => preMint,
       docHasSubgraphDefinition: (id) => docDefinitionIds.has(id),
+      docRoutesInteriorThroughHost: (
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) =>
+        docRoutesInterior(
+          hostId,
+          definitionId,
+          interiorNodeId,
+          interiorLinkIds
+        ),
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName])
     })
@@ -768,7 +800,12 @@ describe('attachDocOpMinter', () => {
         act: ({ sink, link }: Seeded) => {
           sink.disconnectInput(0)
           return [
-            { op: 'disconnect', link_id: link.id, to_node: sink.id, to_slot: 0 }
+            {
+              op: 'disconnect',
+              link_id: link.id,
+              to_node: sink.id,
+              to_slot: 0
+            }
           ]
         }
       },
@@ -1033,6 +1070,30 @@ describe('attachDocOpMinter', () => {
       expect(
         vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
       ).toEqual(expected.reported)
+    })
+
+    it('mints a restored interior node removal through the routable host', async () => {
+      const { subgraph, host, sink } = seedSubgraphInterior()
+      docRoutesInterior = (hostId, definitionId) =>
+        hostId === host.id && definitionId === subgraph.id
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', () => subgraph.remove(sink))
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph)
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: String(sink.id)
+        })
+      ])
+      expect(reportError).not.toHaveBeenCalled()
     })
   })
 
@@ -3737,7 +3798,10 @@ describe('attachDocOpMinter', () => {
   it.for(['ImageScaleToTotalPixels', 'TestSource'])(
     'keeps document bookkeeping out of live and minted %s nodes',
     async (type) => {
-      const properties = { [NODE_INCARNATION_KEY]: 'user-owned', label: 'kept' }
+      const properties = {
+        [NODE_INCARNATION_KEY]: 'user-owned',
+        label: 'kept'
+      }
       const { doc, collector } = followedDoc(
         {
           nodes: [
@@ -3912,7 +3976,13 @@ describe('attachDocOpMinter', () => {
         context: expect.objectContaining({
           graphId: staleGraph.id,
           nodeId: stale.id,
-          widget: stale.widgets![0].name
+          widget: stale.widgets![0].name,
+          intentSource: 'local',
+          boundRootGraphId: rootGraphId,
+          visibleRootGraphId: graph.id,
+          ownerRootGraphId: null,
+          ownerResolved: false,
+          intentGraphRegistered: false
         })
       }),
       expect.objectContaining({
@@ -3930,6 +4000,189 @@ describe('attachDocOpMinter', () => {
         })
       })
     ])
+  })
+
+  it('skips a widget write in a background workflow tab without reporting it', async () => {
+    const backgroundGraph = new LGraph()
+    const { source } = seedGraph(backgroundGraph)
+    backgroundWorkflowRootIds.add(backgroundGraph.id)
+
+    source.widgets![0].value = 21
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportError).not.toHaveBeenCalled()
+    expect(unboundVisibleIntentRootGraphIds).toEqual([])
+  })
+
+  describe('an interior widget write while the bound tab is not on the canvas', () => {
+    function boundTabWithInterior() {
+      const boundGraph = new LGraph()
+      rootGraphId = toRootGraphId(boundGraph.id)
+      liveBoundGraph = boundGraph
+      const subgraph = createTestSubgraph({ rootGraph: boundGraph })
+      boundGraph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      const { source } = seedGraph(subgraph)
+      withGraphIntentSource('load', () => boundGraph.add(host))
+      return { boundGraph, subgraph, host, source }
+    }
+
+    it('mints the root-keyed write with the interior path from the bound tab graph', async () => {
+      const { boundGraph, host, source } = boundTabWithInterior()
+
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId: boundGraph.id,
+        nodeId: source.id,
+        name: 'steps',
+        value: 42,
+        previous: 20
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'set_widget',
+          node_id: source.id,
+          widget: 'steps',
+          value: 42,
+          path: [String(host.id), String(source.id)],
+          inner_widget: 'steps'
+        }
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('mints a subgraph-keyed write with the interior path from the bound tab graph', async () => {
+      const { subgraph, host, source } = boundTabWithInterior()
+
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId: subgraph.id,
+        nodeId: source.id,
+        name: 'steps',
+        value: 42,
+        previous: 20
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'set_widget',
+          node_id: source.id,
+          widget: 'steps',
+          value: 42,
+          path: [String(host.id), String(source.id)],
+          inner_widget: 'steps'
+        }
+      ])
+    })
+
+    function writeInteriorSteps(graphId: string, nodeId: NodeId) {
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId,
+        nodeId,
+        name: 'steps',
+        value: 42,
+        previous: 20
+      })
+    }
+
+    it('refuses the bound tab graph when it is not the bound document root', async () => {
+      const { boundGraph, source } = boundTabWithInterior()
+      rootGraphId = toRootGraphId(new LGraph().id)
+
+      writeInteriorSteps(boundGraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportError).toHaveBeenCalledOnce()
+    })
+
+    it('does not mint into the bound document when an unbound open tab also holds the node', async () => {
+      const { subgraph, source } = boundTabWithInterior()
+      heldByUnboundTab = true
+
+      writeInteriorSteps(subgraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+    })
+
+    it('lets the canvas graph answer before the bound tab graph', async () => {
+      const { subgraph, source } = boundTabWithInterior()
+      const visibleCopy = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, visibleCopy)
+      const visibleHost = createTestSubgraphNode(visibleCopy)
+      const visibleSource = new TestSource()
+      withGraphIntentSource('load', () => {
+        visibleCopy.add(visibleSource)
+        graph.add(visibleHost)
+      })
+      expect(visibleSource.id).toBe(source.id)
+
+      writeInteriorSteps(subgraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(unboundVisibleIntentRootGraphIds).toEqual([graph.id])
+    })
+  })
+
+  it('reports distinct bound and visible roots for a late widget write', async () => {
+    const boundGraph = new LGraph()
+    rootGraphId = toRootGraphId(boundGraph.id)
+    const staleGraph = new LGraph()
+    const { source } = seedGraph(staleGraph)
+
+    source.widgets![0].value = 21
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        errorType: 'agent_crdt_widget_owner_unresolved',
+        context: expect.objectContaining({
+          graphId: staleGraph.id,
+          boundRootGraphId: boundGraph.id,
+          visibleRootGraphId: graph.id
+        })
+      })
+    )
+  })
+
+  it('reports a registered widget owner without a subgraph instance', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const source = new TestSource()
+    withGraphIntentSource('load', () => subgraph.add(source))
+
+    emitGraphIntent({
+      type: 'set_widget',
+      graphId: subgraph.id,
+      nodeId: source.id,
+      name: 'steps',
+      value: 21,
+      previous: 20
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        errorType: 'agent_crdt_widget_owner_unresolved',
+        context: expect.objectContaining({
+          graphId: subgraph.id,
+          ownerRootGraphId: graph.id,
+          ownerResolved: true,
+          intentGraphRegistered: true
+        })
+      })
+    )
   })
 
   it('mints a set_widget that names a subgraph owner with the subgraph-node path', async () => {
@@ -3982,6 +4235,131 @@ describe('attachDocOpMinter', () => {
       'agent_crdt_unrepresentable_subgraph_connect',
       'agent_crdt_unrepresentable_subgraph_node_delete'
     ])
+  })
+
+  describe('subgraph-interior node removal', () => {
+    function seedRoutedInterior() {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        graph.add(host)
+        subgraph.add(source)
+        subgraph.add(sink)
+        source.connect(0, sink, 0)
+      })
+      return { subgraph, host, source, sink }
+    }
+
+    it('mints a delete_node routed through the sole host the document accepts', async () => {
+      const { subgraph, host, sink } = seedRoutedInterior()
+      const linkId = sink.inputs[0].link
+      docRoutesInterior = (hostId, definitionId) =>
+        hostId === host.id && definitionId === subgraph.id
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: sink.id,
+          removed_links: [linkId]
+        }
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('asks the document about the link ids the interior delete names', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+      const linkId = sink.inputs[0].link
+      const asked: unknown[] = []
+      docRoutesInterior = (_hostId, _definitionId, _interiorNodeId, links) => {
+        asked.push(links)
+        return false
+      }
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(asked).toEqual([[linkId]])
+      expect(minted).toEqual([])
+    })
+
+    it('mints the interior delete before the host delete in the same tick', async () => {
+      const { subgraph, host, sink } = seedRoutedInterior()
+      docRoutesInterior = (hostId, definitionId, interiorNodeId) =>
+        hostId === host.id &&
+        definitionId === subgraph.id &&
+        interiorNodeId === sink.id
+
+      subgraph.remove(sink)
+      graph.remove(host)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: sink.id
+        }),
+        expect.objectContaining({ op: 'delete_node', node_id: host.id })
+      ])
+      expect(minted[1]).not.toHaveProperty('path')
+    })
+
+    it('surfaces the removal inside a nested host', async () => {
+      const outer = createTestSubgraph({ rootGraph: graph })
+      const inner = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(outer.id, outer)
+      graph.subgraphs.set(inner.id, inner)
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        graph.add(createTestSubgraphNode(outer))
+        outer.add(createTestSubgraphNode(inner))
+        inner.add(sink)
+      })
+      docRoutesInterior = () => true
+
+      inner.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+    })
+
+    it('surfaces the removal when the document would reject the route', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+    })
+
+    it('surfaces the removal from a definition with two live instances', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+      withGraphIntentSource('load', () =>
+        graph.add(createTestSubgraphNode(subgraph))
+      )
+      docRoutesInterior = () => true
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+    })
   })
 
   it('surfaces a subgraph-interior node field write instead of minting it', async () => {

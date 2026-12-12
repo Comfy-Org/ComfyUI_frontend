@@ -27,7 +27,7 @@ import type {
   UpdateWorkspaceRequest,
   WorkspaceDeployment,
   WorkspaceDeploymentCpuServer,
-  WorkspaceDeploymentList,
+  WorkspaceDeploymentList as GeneratedWorkspaceDeploymentList,
   WorkspaceWithRole
 } from '@comfyorg/ingest-types'
 import {
@@ -39,6 +39,7 @@ import {
   zWorkspaceDeploymentCpuServer
 } from '@comfyorg/ingest-types/zod'
 import {
+  DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS,
   DEPLOYMENT_LISTING_TIMEOUT_MS,
   DEPLOYMENT_START_TIMEOUT_MS
 } from './deploymentListingTimeouts'
@@ -80,7 +81,9 @@ export type { ListWorkspacesResponse }
 export type { CurrentWorkspaceResponse }
 
 export type { WorkspaceDeployment }
-export type { WorkspaceDeploymentList }
+export type WorkspaceDeploymentList = GeneratedWorkspaceDeploymentList & {
+  pick_required?: boolean
+}
 
 export type { DeploymentCompatibility }
 
@@ -446,7 +449,7 @@ export const workspaceApi = {
       const response = await workspaceApiClient.post<unknown>(
         ingestApiUrl(`/workspaces/${workspaceId}/deployments/compatibility`),
         { node_types: nodeTypes } satisfies DeploymentCompatibilityRequest,
-        auth
+        { ...auth, timeout: DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS }
       )
       return zDeploymentCompatibility.parse(response.data)
     } catch (err) {

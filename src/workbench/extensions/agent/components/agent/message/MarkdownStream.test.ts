@@ -1,13 +1,24 @@
 import { render as renderComponent, screen } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 
+import { api } from '@/scripts/api'
+import { AGENT_TURN_COMPARE_PAIRS } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
+
 import MarkdownStream from './MarkdownStream.vue'
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  DISTRIBUTION: 'cloud' as const,
+  isDesktop: false,
+  isCloud: true,
+  isNightly: false
+}))
 
 function renderMarkdownStream(options: RenderOptions<typeof MarkdownStream>) {
   return renderComponent(MarkdownStream, {
@@ -20,6 +31,102 @@ describe('MarkdownStream', () => {
   it('renders markdown prose', () => {
     renderMarkdownStream({ props: { text: '**bold**' } })
     expect(screen.getByText('bold', { selector: 'strong' })).toBeInTheDocument()
+  })
+
+  it('renders a declared comparison under a prefixed API base', () => {
+    const originalBase = api.api_base
+    api.api_base = '/tenant-a'
+    onTestFinished(() => {
+      api.api_base = originalBase
+    })
+    const pairs: ComparePair[] = [
+      {
+        v: 1,
+        kind: 'upscale',
+        before: { filename: 'photo.png', subfolder: '', type: 'input' },
+        after: {
+          node_id: '9',
+          filename: 'up.png',
+          subfolder: '',
+          type: 'output'
+        },
+        align: 'exact',
+        job_id: 'job-1',
+        job_started_at: '2026-12-04T10:00:00Z'
+      }
+    ]
+
+    renderMarkdownStream({
+      props: { text: '![Upscaled](view?filename=up.png&type=output)' },
+      global: { provide: { [AGENT_TURN_COMPARE_PAIRS]: pairs } }
+    })
+
+    expect(screen.getByTestId('compare-image-before')).toHaveAttribute(
+      'src',
+      '/tenant-a/api/view?filename=photo.png&subfolder=&type=input'
+    )
+    expect(screen.getByTestId('compare-image-after')).toHaveAttribute(
+      'src',
+      `${window.location.origin}/tenant-a/api/view?filename=up.png&type=output`
+    )
+  })
+
+  it.for([
+    'The shot is set to ~81 frames @ 16fps (~5s).',
+    'The shot is set to ~81 frames @ 16fps~ (5s).'
+  ])('keeps single tildes as text instead of striking out: %s', (text) => {
+    const { container } = renderMarkdownStream({ props: { text } })
+
+    expect(
+      screen.queryByText(/81 frames/, { selector: 'del' })
+    ).not.toBeInTheDocument()
+    expect(container).toHaveTextContent(text)
+  })
+
+  it('keeps single tildes as text inside a table cell', () => {
+    renderMarkdownStream({
+      props: { text: '| Length |\n| --- |\n| ~81 frames (~5s) |' }
+    })
+
+    expect(
+      screen.getByRole('cell', { name: '~81 frames (~5s)' })
+    ).toBeInTheDocument()
+  })
+
+  it('keeps a code span that follows an earlier single tilde', () => {
+    renderMarkdownStream({
+      props: { text: 'Takes ~5 min, then open `~/ComfyUI/models`' }
+    })
+
+    expect(
+      screen.getByText('~/ComfyUI/models', { selector: 'code' })
+    ).toBeInTheDocument()
+  })
+
+  it('keeps a code span that starts right after a single tilde', () => {
+    const { container } = renderMarkdownStream({
+      props: { text: 'Use ~`0.5` denoise' }
+    })
+
+    expect(screen.getByText('0.5', { selector: 'code' })).toBeInTheDocument()
+    expect(container).toHaveTextContent('Use ~0.5 denoise')
+  })
+
+  it('keeps a link that follows an earlier single tilde', () => {
+    renderMarkdownStream({
+      props: { text: 'Takes ~5 min, see [docs](https://example.com/~user)' }
+    })
+
+    expect(screen.getByRole('link', { name: 'docs' })).toHaveAttribute(
+      'href',
+      'https://example.com/~user'
+    )
+  })
+
+  it('strikes out text wrapped in double tildes', () => {
+    renderMarkdownStream({ props: { text: 'Use ~~24fps~~ 16fps' } })
+
+    expect(screen.getByText('24fps', { selector: 'del' })).toBeInTheDocument()
   })
 
   it('renders empty text without error or content', () => {

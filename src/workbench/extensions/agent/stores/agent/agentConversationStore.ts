@@ -22,7 +22,8 @@ import type {
   AgentChatEvent,
   AgentEventTransport,
   CanvasConfirmation,
-  CanvasSyncEvidence
+  CanvasSyncEvidence,
+  TurnWaitEpisodeSeed
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type {
@@ -667,6 +668,7 @@ export const useAgentConversationStore = defineStore(
     >()
     const shownApprovalIds = new Set<string>()
     const reportedTurnCredits = new Map<TurnId, number>()
+    const turnWaitProgress = new Map<TurnId, TurnWaitEpisodeSeed>()
     const undeliverableAskReporter = createUndeliverableAskReporter()
     const departedTurns = new Map<
       string,
@@ -743,6 +745,20 @@ export const useAgentConversationStore = defineStore(
     ): void {
       if (message.creditsUsed !== undefined)
         reportedTurnCredits.set(turnId, message.creditsUsed)
+    }
+
+    function waitEpisodeSeedFor(
+      turnId: TurnId
+    ): TurnWaitEpisodeSeed | undefined {
+      return turnWaitProgress.get(turnId)
+    }
+
+    function rememberWaitEpisode(
+      turnId: TurnId,
+      transport: AgentEventTransport
+    ): void {
+      const seed = transport.waitEpisodeSeed()
+      if (seed.episode > 0) turnWaitProgress.set(turnId, seed)
     }
 
     function publishMessage(turnId: TurnId, message: AssistantMessage): void {
@@ -2000,6 +2016,7 @@ export const useAgentConversationStore = defineStore(
     // reason to stay reachable.
     function settleActiveTurn(activeTransport: AgentEventTransport): void {
       const slot = activeSlot.value
+      if (slot) turnWaitProgress.delete(slot.turnId)
       if (slot?.threadId !== null && slot?.threadId !== undefined)
         clearSettledAskState({
           threadId: slot.threadId,
@@ -2103,6 +2120,7 @@ export const useAgentConversationStore = defineStore(
       }
       if (event.type === 'agent_message_done') {
         if (entry.settled) return
+        turnWaitProgress.delete(entry.messageId)
         clearSettledAskState({
           threadId: entry.threadId,
           messageId: entry.messageId
@@ -2155,6 +2173,7 @@ export const useAgentConversationStore = defineStore(
     function abortActiveTurn(cause: TurnDepartureCause = 'abort'): void {
       const slot = activeSlot.value
       if (!slot) return
+      rememberWaitEpisode(slot.turnId, slot.transport)
       rememberDepartedActiveTurn('no-live-turn', cause)
       slot.transport.settle()
       // Not `settledActiveTransports`: an abort is not a natural completion
@@ -2499,6 +2518,8 @@ export const useAgentConversationStore = defineStore(
     ): void {
       const discarded = Array.from(backgroundTurns.values())
       for (const entry of discarded) {
+        if (!entry.settled)
+          rememberWaitEpisode(entry.messageId, entry.transport)
         rememberDepartedTurn(
           entry.threadId,
           entry.messageId,
@@ -2526,6 +2547,7 @@ export const useAgentConversationStore = defineStore(
         )
         entry.transport.settle()
         entry.transport.dispose()
+        turnWaitProgress.delete(entry.messageId)
         backgroundTurns.delete(turnId)
         discarded.push(entry)
       }
@@ -2549,8 +2571,11 @@ export const useAgentConversationStore = defineStore(
     }
 
     function dropTurnsForThread(targetThreadId: string): string[] {
-      if (activeSlot.value?.threadId === targetThreadId)
+      if (activeSlot.value?.threadId === targetThreadId) {
+        const activeId = activeSlot.value.turnId
         abortActiveTurn('thread-dropped')
+        turnWaitProgress.delete(activeId)
+      }
       dropBackgroundTurnsForThread(targetThreadId)
       const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
       discardAskState(targetThreadId)
@@ -2607,6 +2632,7 @@ export const useAgentConversationStore = defineStore(
         turn.threadId === slot.threadId &&
         turn.messageId === slot.turnId
       if (isActive) {
+        turnWaitProgress.delete(turn.messageId)
         clearSettledAskState(turn)
         finishActiveTurn(
           slot,
@@ -2623,6 +2649,7 @@ export const useAgentConversationStore = defineStore(
       }
       const entry = backgroundTurns.get(turn.messageId)
       if (!entry || entry.messageId !== turn.messageId || entry.settled) return
+      turnWaitProgress.delete(turn.messageId)
       clearSettledAskState(turn)
       finishWithPersistedParts(entry.message, persistedParts)
       entry.transport.settle()
@@ -2770,6 +2797,8 @@ export const useAgentConversationStore = defineStore(
     // and write a stale snapshot back over transcript content hydrate() has
     // since replaced under the same turn id.
     function disposeActiveAndSettledTransports(): void {
+      if (activeSlot.value)
+        rememberWaitEpisode(activeSlot.value.turnId, activeSlot.value.transport)
       activeSlot.value?.transport.dispose()
       for (const settledTransport of settledActiveTransports)
         settledTransport.dispose()
@@ -3017,6 +3046,7 @@ export const useAgentConversationStore = defineStore(
       const pending = unstashedLiveTurn(transcript)
       if (pending && options?.skipSnapshotTurns?.has(pending.messageId)) {
         settleLiveMessage(pending.message)
+        turnWaitProgress.delete(pending.messageId)
       } else if (pending) {
         activeSlot.value = {
           origin: 'snapshot',
@@ -3029,7 +3059,9 @@ export const useAgentConversationStore = defineStore(
             (snapshot) => publishMessage(pending.messageId, snapshot),
             (workflowId) => canvasSyncGate(workflowId),
             () => canvasSyncOutcomeCount(),
-            reportUndeliverableAskData
+            reportUndeliverableAskData,
+            undefined,
+            waitEpisodeSeedFor(pending.messageId)
           ),
           tab:
             replacedSlot !== null && replacedSlot.turnId === pending.messageId

@@ -52,6 +52,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { followedDoc } from './__fixtures__/followedDoc'
+import { MAX_SEPARATED_BATCH } from './batchPlacement'
 import { attachDocOpMinter } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import {
@@ -486,6 +487,10 @@ function sinkNode(id: number, pos: [number, number] = [400, 0]) {
     size: [200, 100],
     inputs: [{ name: 'image', type: 'IMAGE', link: null }]
   }
+}
+
+function framedSinkNode(_: unknown, index: number) {
+  return sinkNode(index + 1, [40, 40])
 }
 
 function storeRecord(target: Y.Doc, record: Record<string, unknown>) {
@@ -3853,6 +3858,124 @@ describe('LiveGraphApplier', () => {
     )
   })
 
+  describe('a document link whose id a subgraph link already holds', () => {
+    const FOUR_NODES = [sourceNode(1), sinkNode(2), sourceNode(3), sinkNode(4)]
+
+    function setupOccupiedLinkOne() {
+      const followed = setup({ nodes: FOUR_NODES, links: [] })
+      const { graph, applyCollected } = followed
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const interiorSource = new TestSource()
+      interiorSource.id = toNodeId(101)
+      const interiorSink = new TestSink()
+      interiorSink.id = toNodeId(102)
+      subgraph.add(interiorSource)
+      subgraph.add(interiorSink)
+      const interiorLink = interiorSource.connect(0, interiorSink, 0)
+      assert.exists(interiorLink)
+      expect(interiorLink.id).toBe(toLinkId(1))
+      applyCollected()
+
+      const liveInput = (id: number) =>
+        graph.getNodeById(toNodeId(id))?.getInputLink(0)
+      const expectInteriorLinkKept = () =>
+        expect(subgraph.links.get(toLinkId(1))).toBe(interiorLink)
+      return { ...followed, liveInput, expectInteriorLinkKept }
+    }
+
+    it('removes only the deleted node links from a shared document holding an unseen one', async () => {
+      const { graph, doc, applyEdit, expectInteriorLinkKept } =
+        setupOccupiedLinkOne()
+      const host = new Y.Doc()
+      onTestFinished(() => host.destroy())
+      applyEdit(() => linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE']))
+      Y.applyUpdate(host, Y.encodeStateAsUpdate(doc))
+      linksMap(host).set('2', [2, 3, 0, 4, 0, 'IMAGE'])
+
+      const minted: GraphOperation[] = []
+      const minter = attachDocOpMinter({
+        isEnabled: () => true,
+        isDocBound: () => true,
+        isBoundWorkflow: () => true,
+        getGraph: () => graph,
+        boundRootGraphId: () => toRootGraphId(graph.id),
+        docInputNames: () => ['image'],
+        docWidgetValue: () => undefined,
+        docPromotedWidgets: () => null,
+        mayWritePromotedHost: () => true,
+        docHasSubgraphDefinition: () => true,
+        onWidgetWriteRefused: () => {},
+        enqueue: (operations: GraphOperation[]) => minted.push(...operations)
+      })
+      onTestFinished(() => minter.detach())
+      const target = graph.getNodeById(toNodeId(2))
+      assert.exists(target)
+
+      graph.remove(target)
+      await new Promise<void>((resolve) => queueMicrotask(resolve))
+      const result = applyOps(
+        host,
+        mintWireOps(minted, { actor: 'human:test:tab', baseVersion: 1 }),
+        CATALOG
+      )
+
+      expect(minted).toEqual([
+        { op: 'delete_node', node_id: '2', removed_links: [] }
+      ])
+      expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(['applied'])
+      expect(linksMap(host).has('1')).toBe(false)
+      expect(linksMap(host).get('2')).toEqual([2, 3, 0, 4, 0, 'IMAGE'])
+      expectInteriorLinkKept()
+    })
+
+    it('leaves nothing attached for a later link to remove after the refused link is deleted', () => {
+      const { graph, doc, applyEdit, liveInput, expectInteriorLinkKept } =
+        setupOccupiedLinkOne()
+      applyEdit(() => linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE']))
+      expect(graph.links.size).toBe(0)
+
+      applyEdit(() => linksMap(doc).delete('1'))
+      applyEdit(() => linksMap(doc).set('2', [2, 3, 0, 4, 0, 'IMAGE']))
+
+      expect([...graph.links.keys()]).toEqual([toLinkId(2)])
+      expect(liveInput(2)).toBeNull()
+      expect(liveInput(4)?.id).toBe(toLinkId(2))
+      expectInteriorLinkKept()
+    })
+
+    it('applies or reports every link of one frame without writing the document', () => {
+      const {
+        graph,
+        doc,
+        collector,
+        applier,
+        liveInput,
+        expectInteriorLinkKept
+      } = setupOccupiedLinkOne()
+      doc.transact(() => {
+        linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE'])
+        linksMap(doc).set('2', [2, 3, 0, 4, 0, 'IMAGE'])
+      })
+      const before = Y.encodeStateAsUpdate(doc)
+
+      applier.applyChanges(doc, collector.take(), CONTEXT)
+
+      expect(Y.encodeStateAsUpdate(doc)).toEqual(before)
+      expect([...graph.links.keys()]).toEqual([toLinkId(2)])
+      expect(liveInput(2)).toBeNull()
+      expect(liveInput(4)?.id).toBe(toLinkId(2))
+      expectInteriorLinkKept()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_graph_link_refused',
+          context: { linkId: toLinkId(1) }
+        })
+      )
+    })
+  })
+
   it('mints a later local link above every document link id', () => {
     const { graph, applyCollected } = setup({
       nodes: [sourceNode(1), sinkNode(2), sourceNode(3), sinkNode(4)],
@@ -4019,7 +4142,250 @@ describe('LiveGraphApplier', () => {
     addOnTopOfNode1(3, { ...CONTEXT, liveAgentTurn: true })
 
     expect(positionOf(2)).toEqual([50, 20])
-    expect(positionOf(3)).toEqual([330, 0])
+    expect(positionOf(3)).toEqual([50, 230])
+  })
+
+  it.for<{
+    name: string
+    link: boolean
+    groups: { id: number; title: string; bounding: number[] }[]
+    expected: number[][]
+  }>([
+    {
+      name: 'node by node when a link ties it to the graph',
+      link: true,
+      groups: [],
+      expected: [
+        [-400, 200],
+        [350, 210],
+        [1000, 550]
+      ]
+    },
+    {
+      name: 'as one block when nothing links it to the graph',
+      link: false,
+      groups: [],
+      expected: [
+        [-400, 210],
+        [350, 220],
+        [1000, 560]
+      ]
+    },
+    {
+      name: 'as one block when it brings a group, even with a link',
+      link: true,
+      groups: [{ id: 1, title: 'New', bounding: [-420, 20, 300, 200] }],
+      expected: [
+        [-400, 210],
+        [350, 220],
+        [1000, 560]
+      ]
+    }
+  ])(
+    'clears a live-turn batch that lands on a node $name',
+    ({ link, groups, expected }) => {
+      const { graph, doc, collector, applier, applyCollected } = setup({
+        nodes: [sourceNode(1), sourceNode(9, { pos: [300, 0] })],
+        links: []
+      })
+      applyCollected()
+
+      doc.transact(() => {
+        nodesMap(doc).set(
+          '2',
+          new Y.Map<unknown>(Object.entries(sinkNode(2, [-400, 50])))
+        )
+        nodesMap(doc).set(
+          '3',
+          new Y.Map<unknown>(Object.entries(sinkNode(3, [350, 60])))
+        )
+        nodesMap(doc).set(
+          '4',
+          new Y.Map<unknown>(Object.entries(sinkNode(4, [1000, 400])))
+        )
+        if (link) linksMap(doc).set('5', [5, 1, 0, 3, 0, 'IMAGE'])
+        doc.getMap('meta').set('groups', groups)
+      })
+      applier.applyChanges(doc, collector.take(), {
+        ...CONTEXT,
+        liveAgentTurn: true
+      })
+
+      expect(
+        [2, 3, 4].map((id) => [...(graph.getNodeById(toNodeId(id))?.pos ?? [])])
+      ).toEqual(expected)
+    }
+  )
+
+  it('keeps the relative layout of an unconnected live-turn template whose nodes do not overlap each other', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [sourceNode(1)],
+      links: []
+    })
+    applyCollected()
+    const planned: Record<number, [number, number]> = {
+      2: [50, 20],
+      3: [300, 20],
+      4: [50, 180]
+    }
+
+    doc.transact(() => {
+      for (const [id, pos] of Object.entries(planned))
+        nodesMap(doc).set(
+          id,
+          new Y.Map<unknown>(Object.entries(sinkNode(Number(id), pos)))
+        )
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const positionOf = (id: number) => [
+      ...(graph.getNodeById(toNodeId(id))?.pos ?? [])
+    ]
+    expect(positionOf(1)).toEqual([0, 0])
+    const [originX, originY] = positionOf(2)
+    expect([originX, originY]).not.toEqual(planned[2])
+    expect(
+      [3, 4].map((id) => {
+        const [x, y] = positionOf(id)
+        return [x - originX, y - originY]
+      })
+    ).toEqual([
+      [planned[3][0] - planned[2][0], planned[3][1] - planned[2][1]],
+      [planned[4][0] - planned[2][0], planned[4][1] - planned[2][1]]
+    ])
+  })
+
+  it('separates overlapping nodes of an unconnected live-turn batch on an empty tab', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [],
+      links: []
+    })
+    applyCollected()
+
+    doc.transact(() => {
+      nodesMap(doc).set(
+        '1',
+        new Y.Map<unknown>(Object.entries(sourceNode(1, { pos: [0, 0] })))
+      )
+      nodesMap(doc).set(
+        '2',
+        new Y.Map<unknown>(Object.entries(sinkNode(2, [0, 60])))
+      )
+      linksMap(doc).set('3', [3, 1, 0, 2, 0, 'IMAGE'])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const node = (id: number) => {
+      const found = graph.getNodeById(toNodeId(id))
+      if (!found) throw new Error(`node ${id} was not created`)
+      return found
+    }
+    expect([...node(1).pos]).toEqual([0, 0])
+    const [ax, ay] = node(1).pos
+    const [aw, ah] = node(1).size
+    const [bx, by] = node(2).pos
+    const [bw, bh] = node(2).size
+    expect(ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah).toBe(
+      false
+    )
+  })
+
+  it('separates live-turn nodes outside a new group and leaves the framed ones as planned', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [sourceNode(1)],
+      links: []
+    })
+    applyCollected()
+    const planned: Record<number, [number, number]> = {
+      2: [450, 40],
+      3: [450, 80],
+      4: [1200, 40],
+      5: [1200, 80]
+    }
+
+    doc.transact(() => {
+      for (const [id, pos] of Object.entries(planned))
+        nodesMap(doc).set(
+          id,
+          new Y.Map<unknown>(Object.entries(sinkNode(Number(id), pos)))
+        )
+      doc
+        .getMap('meta')
+        .set('groups', [
+          { id: 1, title: 'New', bounding: [400, -50, 400, 400] }
+        ])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const node = (id: number) => {
+      const found = graph.getNodeById(toNodeId(id))
+      if (!found) throw new Error(`node ${id} was not created`)
+      return found
+    }
+    expect([2, 3, 4].map((id) => [...node(id).pos])).toEqual([
+      planned[2],
+      planned[3],
+      planned[4]
+    ])
+    const [ax, ay] = node(4).pos
+    const [aw, ah] = node(4).size
+    const [bx, by] = node(5).pos
+    const [bw, bh] = node(5).size
+    expect(ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah).toBe(
+      false
+    )
+  })
+
+  it('keeps the planned layout of a live batch above the total-node separation cap', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [],
+      links: []
+    })
+    applyCollected()
+    const framed = Array.from(
+      { length: MAX_SEPARATED_BATCH - 1 },
+      framedSinkNode
+    )
+    const unframed = [
+      sinkNode(MAX_SEPARATED_BATCH, [1200, 40]),
+      sinkNode(MAX_SEPARATED_BATCH + 1, [1200, 80])
+    ]
+
+    doc.transact(() => {
+      framed
+        .concat(unframed)
+        .forEach((node) =>
+          nodesMap(doc).set(
+            String(node.id),
+            new Y.Map<unknown>(Object.entries(node))
+          )
+        )
+      doc
+        .getMap('meta')
+        .set('groups', [{ id: 1, title: 'New', bounding: [0, -50, 600, 600] }])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    expect(
+      unframed.map(({ id }) => [
+        ...(graph.getNodeById(toNodeId(id))?.pos ?? [])
+      ])
+    ).toEqual([
+      [1200, 40],
+      [1200, 80]
+    ])
   })
 
   it('scopes every write to the remote actor', () => {

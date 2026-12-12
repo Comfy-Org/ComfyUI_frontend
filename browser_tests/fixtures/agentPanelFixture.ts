@@ -6,6 +6,7 @@ import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSoc
 
 import type {
   AgentRunMode,
+  BillingBalanceResponse,
   BillingStatusResponse,
   GlobalSetting,
   ListAssetsResponse,
@@ -79,6 +80,7 @@ interface BootAgentAppOptions {
   assets?: ListAssetsResponse
   /** Replaces `mockBilling`'s default billing status. */
   billingStatus?: BillingStatusResponse
+  billingBalance?: BillingBalanceResponse
   beforeNavigate?: (page: Page) => Promise<void>
 }
 
@@ -91,6 +93,7 @@ async function mockAgentBoot(
     vueNodes,
     objectInfo,
     assets,
+    billingBalance,
     billingStatus
   }: { agentFlag: boolean } & BootAgentAppOptions
 ): Promise<void> {
@@ -109,7 +112,7 @@ async function mockAgentBoot(
     },
     objectInfo
   })
-  await mockBilling(page, { billingStatus })
+  await mockBilling(page, { billingBalance, billingStatus })
   await mockAgentIdentity(page)
   const storedConsent: GlobalSetting = {
     key: AGENT_CONSENT_SETTING_ID,
@@ -153,13 +156,22 @@ async function mockAgentBoot(
   )
 }
 
-export async function bootSubscribedAgentTab(
-  page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>,
-  turn: AgentTurnAccepted & { workflow_id: string },
+type BootSubscribedAgentTabOptions = Pick<BootAgentAppOptions, 'objectInfo'> & {
+  page: Page
+  getAgentSocket: () => Promise<WebSocketRoute>
+  turn: AgentTurnAccepted & { workflow_id: string }
   prompt: string
-) {
+}
+
+export async function bootSubscribedAgentTab({
+  page,
+  getAgentSocket,
+  turn,
+  prompt,
+  objectInfo
+}: BootSubscribedAgentTabOptions) {
   await bootAgentApp(page, true, {
+    objectInfo,
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, turn)
       await mockWorkflowPersistence(page, turn.workflow_id)

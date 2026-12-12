@@ -3,10 +3,8 @@
  */
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import {
-  isMediaRoute,
-  scopeMediaRoute
-} from '@comfyorg/api-client/sessionMediaUrl'
+import { isMediaRoute } from '@comfyorg/api-client/mediaRoute'
+import { scopeMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
