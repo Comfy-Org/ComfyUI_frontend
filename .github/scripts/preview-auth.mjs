@@ -13,26 +13,29 @@ function log(...fields) {
   process.stdout.write(fields.join(' ') + '\n')
 }
 
-function account() {
+function readAccounts() {
   let accounts
   try {
     accounts = JSON.parse(process.env.PREVIEW_AUTH_ACCOUNTS)
   } catch {
     throw new Error('Configure PREVIEW_AUTH_ACCOUNTS in preview-auth')
   }
-  if (
-    !Array.isArray(accounts) ||
-    !accounts[Number(AUTH_SLOT)]?.email ||
-    !accounts[Number(AUTH_SLOT)]?.password
-  )
+  if (!Array.isArray(accounts)) throw new Error('Invalid preview identities')
+  return accounts
+}
+
+function account() {
+  const accounts = readAccounts()
+  const selected = accounts[Number(AUTH_SLOT)] ?? {}
+  if (!selected.email || !selected.password)
     throw new Error('Missing preview account for this slot')
   if (
     process.env.GITHUB_ACTIONS &&
-    new Set(accounts.slice(0, 4).map((entry) => entry.email?.toLowerCase()))
+    new Set(accounts.slice(0, 4).map((entry) => entry.email.toLowerCase()))
       .size !== 4
   )
     throw new Error('Four distinct preview identities are required')
-  return accounts[Number(AUTH_SLOT)]
+  return selected
 }
 
 async function current(context, site) {
@@ -46,8 +49,9 @@ async function current(context, site) {
     throw new Error(site.origin + ' does not serve ' + HEAD_SHA)
 }
 
+const previewWait = Number(process.env.PREVIEW_WAIT_MS ?? 300000)
 async function ready(context, site) {
-  const end = Date.now() + Number(process.env.PREVIEW_WAIT_MS ?? 300000)
+  const end = Date.now() + previewWait
   for (;;) {
     try {
       await current(context, site)
@@ -82,67 +86,80 @@ async function run(browser, site, identity) {
     const page = await first.newPage()
     const url = site.origin + site.path
     const api = site.cloud + '/api/auth/session'
-    await page.goto(url, { waitUntil: 'domcontentloaded' })
-    log('Guest', new URL(page.url()).pathname)
-    await guest(page, site)
-    const before = await session(page, api)
-    if (before.status !== 401 || before.code !== 'no_session')
-      throw new Error('Expected an empty session on the PR preview')
-    await form(page, site)
-    if (new URL(page.url()).origin !== site.origin)
-      throw new Error('Login left the verified preview')
-    const observed = new Set()
-    page.on('response', (r) => {
-      if (r.url() === api && r.ok()) observed.add(r.request().method())
-    })
-    log('Signing in')
-    if (process.env.GITHUB_ACTIONS)
-      releaseAfter = Date.now() + 125000 * sites().length
-    await submit(page, identity)
-    await expect
-      .poll(() => observed.has('POST'), {
-        timeout: 45000,
-        message: 'Shared session creation'
-      })
-      .toBe(true)
-    const signed = await session(page, api)
-    if (signed.status !== 200 || signed.email !== identity.email)
-      throw new Error('Shared session identity mismatch')
-    const cookies = (await first.cookies(api)).filter(
-      (c) => c.httpOnly && c.secure && c.name === '__Host-comfy_session'
-    )
-    if (cookies.length !== 1)
-      throw new Error('Missing secure Cloud session cookie')
-    await restored.addCookies(cookies)
-    const other = await restored.newPage()
-    await other.goto(url, { waitUntil: 'domcontentloaded' })
-    log('Restoring session')
-    await signedIn(other, site, identity.email)
-    const ended = new Set()
-    other.on('response', (r) => {
-      if (r.url() === api && r.ok()) ended.add(r.request().method())
-    })
-    log('Signing out')
-    await logout(other, site)
-    await expect
-      .poll(() => ended.has('DELETE'), {
-        timeout: 30000,
-        message: 'Shared logout'
-      })
-      .toBe(true)
-    await guest(other, site)
-    const after = await session(page, api)
-    if (
-      after.status !== 401 ||
-      !['no_session', 'session_revoked'].includes(after.code)
-    )
-      throw new Error('Original session is still valid after logout')
+    await openLogin(page, site, api, url)
+    await signIn(page, api, identity)
+    const other = await restore(first, restored, api, site, url, identity)
+    await signOut(other, page, api, site)
     await current(first, site)
   } finally {
     await Promise.all([first.close(), restored.close()])
   }
 }
 
+async function openLogin(page, site, api, url) {
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  log('Guest', new URL(page.url()).pathname)
+  await guest(page, site)
+  const before = await session(page, api)
+  if (before.status !== 401 || before.code !== 'no_session')
+    throw new Error('Expected an empty session on the PR preview')
+  await form(page, site)
+  if (new URL(page.url()).origin !== site.origin)
+    throw new Error('Login left the verified preview')
+}
+async function signIn(page, api, identity) {
+  const observed = new Set()
+  page.on('response', (r) => {
+    if (r.url() === api && r.ok()) observed.add(r.request().method())
+  })
+  log('Signing in')
+  if (process.env.GITHUB_ACTIONS)
+    releaseAfter = Date.now() + 125000 * sites().length
+  await submit(page, identity)
+  await expect
+    .poll(() => observed.has('POST'), {
+      timeout: 45000,
+      message: 'Shared session creation'
+    })
+    .toBe(true)
+  const signed = await session(page, api)
+  if (signed.status !== 200 || signed.email !== identity.email)
+    throw new Error('Shared session identity mismatch')
+}
+async function restore(first, restored, api, site, url, identity) {
+  const cookies = (await first.cookies(api)).filter(
+    (c) => c.httpOnly && c.secure && c.name === '__Host-comfy_session'
+  )
+  if (cookies.length !== 1)
+    throw new Error('Missing secure Cloud session cookie')
+  await restored.addCookies(cookies)
+  const other = await restored.newPage()
+  await other.goto(url, { waitUntil: 'domcontentloaded' })
+  log('Restoring session')
+  await signedIn(other, site, identity.email)
+  return other
+}
+async function signOut(other, page, api, site) {
+  const ended = new Set()
+  other.on('response', (r) => {
+    if (r.url() === api && r.ok()) ended.add(r.request().method())
+  })
+  log('Signing out')
+  await logout(other, site)
+  await expect
+    .poll(() => ended.has('DELETE'), {
+      timeout: 30000,
+      message: 'Shared logout'
+    })
+    .toBe(true)
+  await guest(other, site)
+  const after = await session(page, api)
+  if (
+    after.status !== 401 ||
+    !['no_session', 'session_revoked'].includes(after.code)
+  )
+    throw new Error('Original session is still valid after logout')
+}
 async function password(field, identity) {
   try {
     await field.fill(identity.password)

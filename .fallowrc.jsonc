@@ -32,7 +32,7 @@
   },
 
   // Runtime entry points fallow cannot infer.
-  "entry": ["index.html", "src/main.ts"],
+  "entry": ["index.html", "src/main.ts", ".github/scripts/preview-auth.mjs"],
 
   // Keep tooling and test roots reachable without treating their imports as
   // production runtime dependencies.
