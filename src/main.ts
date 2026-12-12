@@ -219,7 +219,7 @@ async function bootstrap(pinia: Pinia): Promise<void> {
 
   const router = await bootstrapTracer.settle('startup/router', createAppRouter)
   if (workspaceLaunchUrl)
-    workspaceRunEntry.capture(workspaceLaunchUrl, window.history)
+    workspaceRunEntry.capture(workspaceLaunchUrl, window.history, router)
   installTranslationSafeDomOps()
   syncDocumentLanguage()
   const app = createApp(App)

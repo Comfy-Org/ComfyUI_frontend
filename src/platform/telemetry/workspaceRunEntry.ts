@@ -1,9 +1,11 @@
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { shallowRef } from 'vue'
+import type { RouteLocationNormalized, Router } from 'vue-router'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
 const consumedKey = 'workspaceRunEntryConsumed'
 const templateEntryKey = 'workspaceTemplateEntry'
@@ -168,8 +170,60 @@ function matchesLaunchContext(
   )
 }
 
+function isCloudOnboardingRoute(
+  route: Pick<RouteLocationNormalized, 'matched'>
+) {
+  return route.matched.some((record) => record.path === '/cloud')
+}
+
 export function createWorkspaceRunEntry() {
   const entry = shallowRef<Entry>({ kind: 'initial' })
+
+  function capture(url: URL, history?: EntryHistory, router?: Router): void {
+    if (entry.value.kind !== 'initial') return
+    const launch = readWorkspaceLaunch(url)
+    if (!launch && history && router) {
+      const initial = router.resolve(url.pathname + url.search + url.hash)
+      const previous = isCloudOnboardingRoute(initial)
+        ? getSafePreviousFullPath(initial.query)
+        : null
+      if (previous) {
+        const destination = new URL(previous, url)
+        if (readWorkspaceLaunch(destination)) {
+          const returnPath = router.resolve(previous).fullPath
+          const removeGuard = router.afterEach((to, _from, failure) => {
+            if (failure || isCloudOnboardingRoute(to)) return
+            removeGuard()
+            if (to.fullPath === returnPath) capture(destination, history)
+            else entry.value = { kind: 'closed' }
+          })
+          return
+        }
+      }
+    }
+    entry.value = { kind: 'closed' }
+    const state = readHistoryState(history)
+    if (!launch) return
+    const versions = url.searchParams.getAll(WORKSPACE_SHELL_VERSION_PARAM)
+    const targets = resolveWorkspaceLaunch(launch, state, versions)
+    if (!targets) return
+    if (
+      history &&
+      (versions.length > 0 ||
+        Object.values(launch).some((target) => target !== null))
+    )
+      writeHistoryState(history, {
+        [templateKey]: targets.template,
+        [workspaceKey]: targets.workspace,
+        [deploymentKey]: targets.deployment,
+        [productVersionKey]: targets.productVersion,
+        [consumedKey]: false
+      })
+    entry.value = {
+      kind: 'pending',
+      ...targets
+    }
+  }
 
   return {
     get isPending(): boolean {
@@ -196,32 +250,7 @@ export function createWorkspaceRunEntry() {
       const launch = entry.value
       return launch.kind === 'pending' && matchesLaunchContext(launch, context)
     },
-    capture(url: URL, history?: EntryHistory): void {
-      if (entry.value.kind !== 'initial') return
-      entry.value = { kind: 'closed' }
-      const state = readHistoryState(history)
-      const launch = readWorkspaceLaunch(url)
-      if (!launch) return
-      const versions = url.searchParams.getAll(WORKSPACE_SHELL_VERSION_PARAM)
-      const targets = resolveWorkspaceLaunch(launch, state, versions)
-      if (!targets) return
-      if (
-        history &&
-        (versions.length > 0 ||
-          Object.values(launch).some((target) => target !== null))
-      )
-        writeHistoryState(history, {
-          [templateKey]: targets.template,
-          [workspaceKey]: targets.workspace,
-          [deploymentKey]: targets.deployment,
-          [productVersionKey]: targets.productVersion,
-          [consumedKey]: false
-        })
-      entry.value = {
-        kind: 'pending',
-        ...targets
-      }
-    },
+    capture,
     bind(startup: EditorStartup): boolean {
       const launch = entry.value
       if (launch.kind !== 'pending') return false

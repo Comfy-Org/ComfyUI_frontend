@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
@@ -24,6 +25,63 @@ describe('Workspace run entry', () => {
   let editor: ReturnType<typeof createEditor>
   beforeEach(() => {
     editor = createEditor()
+  })
+
+  it.for([
+    {
+      name: 'attributes the original Workspace editor after reloading Cloud login',
+      firstEditorPath: null,
+      attribution: {
+        workspace_target: 'workspace_web',
+        product_version: '0.1.26'
+      }
+    },
+    {
+      name: 'ignores a late Workspace navigation after auth returns to the ordinary editor',
+      firstEditorPath: '/',
+      attribution: undefined
+    }
+  ])('$name', async ({ firstEditorPath, attribution }) => {
+    const component = { render: () => null }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component },
+        {
+          path: '/cloud',
+          component,
+          children: [
+            { path: 'login', component },
+            { path: 'workspace-account', component }
+          ]
+        }
+      ]
+    })
+    const previousFullPath =
+      '/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&workspace=team&workspace_shell_ui_version=0.1.26'
+    const login = router.resolve({
+      path: '/cloud/login',
+      query: {
+        previousFullPath: encodeURIComponent(previousFullPath),
+        switchAccount: 'true'
+      }
+    }).fullPath
+    const history = { state: {}, replaceState: vi.fn() }
+    const entry = createWorkspaceRunEntry()
+    entry.capture(new URL(login, launch), history, router)
+
+    await router.push(login)
+    expect(entry.isPending).toBe(false)
+    expect(history.replaceState).not.toHaveBeenCalled()
+    await router.replace({
+      path: '/cloud/workspace-account',
+      query: router.currentRoute.value.query
+    })
+    if (firstEditorPath) await router.replace(firstEditorPath)
+    await router.replace(previousFullPath)
+    entry.bind({ ...editor, activeWorkspaceId: 'team' })
+
+    expect(entry.forRun(editor.workflowId, editor.graph)).toEqual(attribution)
   })
 
   it('keeps a replacement template eligible on the same history entry', () => {
