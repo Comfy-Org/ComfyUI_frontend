@@ -988,6 +988,17 @@ export default defineConfig({
     // regardless of the contributor's local timezone (CI runs in UTC).
     env: { TZ: 'UTC' },
     retry: process.env.CI ? 2 : 0,
+    reporters: [
+      'default',
+      ...(process.env.CI ? ['blob'] : []),
+      [
+        '@flakiness/vitest',
+        {
+          flakinessProject: 'comfy-org/ComfyUI_frontend',
+          outputFolder: 'flakiness-report/vitest'
+        }
+      ]
+    ],
     projects: [
       {
         extends: true,
