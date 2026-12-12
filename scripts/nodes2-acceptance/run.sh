@@ -139,6 +139,7 @@ run_layout_shards() {
   for pid in "${shard_pids[@]}"; do wait "$pid" || status=$?; done
   (cd "$repo_root" && pnpm exec playwright test --project=nodes2-acceptance-layout \
     --grep 'no test has this title' --pass-with-no-tests \
+    --output="test-results/$NODES2_ACCEPTANCE_RUN/layout-report" \
     --reporter=./browser_tests/reporters/nodes2AcceptanceReporter.ts >/dev/null 2>&1) || true
 }
 
