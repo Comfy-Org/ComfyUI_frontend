@@ -41,6 +41,7 @@ import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
+import { drawNodeForegrounds } from '@/renderer/core/canvas/litegraph/drawNodeForegrounds'
 import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -4767,7 +4768,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (!LiteGraph.vueNodesMode || !this.overlayCtx) {
         this._drawConnectingLinks(ctx)
       } else {
-        this._drawOverlayLinks()
+        this._drawOverlay()
       }
 
       this._drawLinkTooltip(ctx)
@@ -4861,14 +4862,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
   }
 
-  private _drawOverlayLinks(): void {
+  private _drawOverlay(): void {
     const octx = this.overlayCtx
     const overlayCanvas = this.overlayCanvas
     if (!octx || !overlayCanvas) return
 
     octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height)
-
-    if (!this.linkConnector.isConnecting) return
 
     octx.save()
 
@@ -4877,7 +4876,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this.ds.toCanvasContext(octx)
 
-    this._drawConnectingLinks(octx)
+    drawNodeForegrounds(octx, this, {
+      nodeOpacity: LiteGraph.nodeOpacity,
+      outlineColor: LiteGraph.NODE_BOX_OUTLINE_COLOR
+    })
+    if (this.linkConnector.isConnecting) this._drawConnectingLinks(octx)
 
     octx.restore()
   }
