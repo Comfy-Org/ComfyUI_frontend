@@ -1415,7 +1415,10 @@ describe('nodeOutputStore syncLegacyNodeImgs', () => {
 
     store.syncLegacyNodeImgs(toNodeId('123'), mockImg, 0)
 
-    expect(litegraphUtil.resolveNode).toHaveBeenCalledWith('123')
+    expect(litegraphUtil.resolveNode).toHaveBeenCalledWith(
+      '123',
+      expect.anything()
+    )
     expect(mockNode.imgs).toEqual([mockImg])
   })
 

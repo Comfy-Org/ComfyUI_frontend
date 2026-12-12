@@ -79,6 +79,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useApp } from '@/scripts/appInstance'
 import { resolveNode } from '@/utils/litegraphUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -123,7 +124,7 @@ const showMarkdown = computed<boolean>(() => {
 
 const savedFile = computed(() => {
   if (nodeId === undefined) return undefined
-  const node = resolveNode(nodeId)
+  const node = resolveNode(nodeId, useApp().rootGraphOrUndefined)
   if (!node) return undefined
   const outputs = nodeOutputStore.nodeOutputs[nodeToNodeLocatorId(node)] as
     | SaveTextOutput
