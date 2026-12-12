@@ -4889,7 +4889,7 @@ describe('attachDocOpMinter', () => {
       const sink = new TestSink()
       withGraphIntentSource('load', () => subgraph.add(sink))
       subgraph.remove(sink)
-      return { host, sink }
+      return { subgraph, host, sink }
     }
 
     it('is held, then routed once the document has caught up', async () => {
@@ -4913,6 +4913,29 @@ describe('attachDocOpMinter', () => {
         })
       ])
       expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('is cancelled when the node is restored before the document catches up', async () => {
+      const { subgraph, sink } = removeUnechoedInterior()
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', () => subgraph.add(sink))
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph)
+      })
+      await afterFlush()
+
+      boundDoc = { identity: doc, caughtUp: true }
+      unechoedInterior = () => true
+      docRoutesInterior = () => true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'delete_node' })
+      )
     })
 
     it('is dropped and surfaced when the document is replaced', async () => {

@@ -51,6 +51,7 @@ import type { DynamicComboSelection } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import {
   findNodeInHierarchy,
@@ -1125,6 +1126,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     )
   }
 
+  function supersedeHeldInteriorDelete(
+    graph: LGraph,
+    nodeId: NodeId | string
+  ): void {
+    heldInteriorDeletes = heldInteriorDeletes.filter(
+      (held) => held.graph !== graph || String(held.nodeId) !== String(nodeId)
+    )
+  }
+
   function retryHeldInteriorDeletes(): void {
     heldDeleteRetryTimer = null
     if (detached) return
@@ -1135,6 +1145,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function retryHeldInteriorDelete(entry: HeldInteriorDelete): void {
     const { graph, nodeId, removedLinks } = entry
+    if (graph.getNodeById(toNodeId(String(nodeId)))) return
     const doc = deps.boundDoc?.()
     const sameDoc =
       doc?.identity === entry.doc &&
@@ -1862,6 +1873,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function mintAddNode(event: IntentOf<'add_node'>): void {
+    supersedeHeldInteriorDelete(event.graph, event.node.id)
     const route = addNodeRoute(event.graph, event.node)
     if (route === null) return
     pendingAdds.set(nodeKey(event.graph.id, event.node.id), event.node)
