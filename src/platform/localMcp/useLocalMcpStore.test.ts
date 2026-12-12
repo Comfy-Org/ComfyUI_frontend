@@ -115,6 +115,30 @@ describe('useLocalMcpStore', () => {
       })
     })
 
+    it('waits for a running MCP job to finish before reading its source', async () => {
+      // Running and pending job details carry no workflow, so the source
+      // can only be read once the job is in history.
+      vi.mocked(getJobDetail).mockImplementation(async (id) =>
+        id === 'job-1'
+          ? detailWithSource(LOCAL_MCP_USAGE_SOURCE)
+          : detailWithSource()
+      )
+      const store = useLocalMcpStore()
+      store.startWatching()
+
+      const queueStore = useQueueStore()
+      queueStore.runningTasks = [task('job-1')]
+      await flush()
+      expect(getJobDetail).not.toHaveBeenCalled()
+
+      queueStore.runningTasks = []
+      queueStore.historyTasks = [task('job-1')]
+      await flush()
+
+      expect(getJobDetail).toHaveBeenCalledExactlyOnceWith('job-1')
+      expect(store.connected).toBe(true)
+    })
+
     it('ignores jobs from other sources', async () => {
       vi.mocked(getJobDetail).mockResolvedValue(
         detailWithSource('comfyui-frontend')
