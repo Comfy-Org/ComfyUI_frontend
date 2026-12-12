@@ -102,6 +102,7 @@ import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDep
 import { setMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useChromeZoomForwarding } from '@/renderer/core/canvas/useChromeZoomForwarding'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -391,6 +392,7 @@ onBeforeUnmount(() => {
 })
 
 useEventListener(window, 'keydown', useKeybindingService().keybindHandler)
+useChromeZoomForwarding()
 
 const { wrapWithErrorHandling, wrapWithErrorHandlingAsync } = useErrorHandling()
 
