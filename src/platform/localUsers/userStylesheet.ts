@@ -6,7 +6,7 @@ export const USER_STYLESHEET_ID = 'comfy-user-stylesheet'
 
 function reportLoadFailure(cause: unknown, status?: number): void {
   reportError(cause, {
-    errorType: 'user_stylesheet_load_failed',
+    errorType: 'failure_loading_user_stylesheet',
     surface: 'platform',
     level: 'warning',
     tags: { status }
@@ -40,7 +40,6 @@ export async function loadUserStylesheet(): Promise<void> {
   const style = document.createElement('style')
   style.id = USER_STYLESHEET_ID
   style.textContent = css
-  // Keep the old cascade: after the legacy /user.css link, before app styles.
   const legacyLink = document.head.querySelector('link[href="user.css"]')
   if (legacyLink) legacyLink.after(style)
   else document.head.prepend(style)

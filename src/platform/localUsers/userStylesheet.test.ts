@@ -76,7 +76,10 @@ describe('loadUserStylesheet', () => {
     await loadUserStylesheet()
 
     expect(styleEl()?.textContent).toBe('a {}')
-    expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'failure_loading_user_stylesheet' })
+    )
   })
 
   it('reports a failed request', async () => {
@@ -84,6 +87,9 @@ describe('loadUserStylesheet', () => {
 
     await expect(loadUserStylesheet()).resolves.toBeUndefined()
     expect(styleEl()).toBeNull()
-    expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'failure_loading_user_stylesheet' })
+    )
   })
 })
