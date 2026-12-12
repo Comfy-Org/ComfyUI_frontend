@@ -31,20 +31,18 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
 
     await test.step('fail the next workflow draft payload write', async () => {
       await comfyPage.page.evaluate(() => {
-        const setItem = Storage.prototype.setItem
+        // Drafts live in IndexedDB; fail the next payload put there.
+        const put = IDBObjectStore.prototype.put
         let failNextDraftPayload = true
 
-        Storage.prototype.setItem = function (key, value) {
-          if (
-            failNextDraftPayload &&
-            key.startsWith('Comfy.Workflow.Draft.v2:')
-          ) {
+        IDBObjectStore.prototype.put = function (value, key) {
+          if (failNextDraftPayload && this.name === 'payloads') {
             failNextDraftPayload = false
             Reflect.set(window, 'workflowDraftQuotaFaultFired', true)
             throw new DOMException('Quota exceeded', 'QuotaExceededError')
           }
 
-          setItem.call(this, key, value)
+          return put.call(this, value, key)
         }
       })
 

@@ -424,9 +424,14 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
   db.onversionchange = () => db.close()
 
   function write(apply: (store: IDBObjectStore) => void): Promise<void> {
-    const transaction = db.transaction(DB_STORE, 'readwrite')
-    apply(transaction.objectStore(DB_STORE))
-    return transactionDone(transaction)
+    try {
+      const transaction = db.transaction(DB_STORE, 'readwrite')
+      apply(transaction.objectStore(DB_STORE))
+      return transactionDone(transaction)
+    } catch (error) {
+      // put/transaction can throw synchronously (closed connection, quota).
+      return Promise.reject(error)
+    }
   }
 
   return {
