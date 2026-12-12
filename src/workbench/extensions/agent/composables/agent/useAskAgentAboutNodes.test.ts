@@ -1,8 +1,16 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { render } from '@testing-library/vue'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { i18n } from '@/i18n'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useApp } from '@/scripts/appInstance'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
 import {
   createMockLGraphNode,
   createMockLoadedWorkflow
@@ -12,9 +20,29 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 import { useAskAgentAboutNodes } from './useAskAgentAboutNodes'
 
+function mountAskAgent() {
+  let result: ReturnType<typeof useAskAgentAboutNodes> | undefined
+  render(
+    defineComponent({
+      setup() {
+        result = useAskAgentAboutNodes()
+        return () => null
+      }
+    }),
+    { global: { plugins: [i18n] } }
+  )
+  assert(result)
+  return result
+}
+
 const consent = vi.hoisted(() => ({
   withConsent: vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>()
 }))
+
+vi.mock(import('@vueuse/router'), async () => {
+  const { ref } = await import('vue')
+  return { useRouteHash: () => ref('') }
+})
 
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
@@ -64,7 +92,7 @@ describe('useAskAgentAboutNodes', () => {
     const panel = useAgentPanelStore()
     panel.enabled = true
     const activeWorkflow = useWorkflowStore().activeWorkflow!
-    const { askAgentAboutNodes } = useAskAgentAboutNodes()
+    const { askAgentAboutNodes } = mountAskAgent()
 
     await askAgentAboutNodes('  What does this node do? ', [
       KSAMPLER,
@@ -93,7 +121,7 @@ describe('useAskAgentAboutNodes', () => {
     const panel = useAgentPanelStore()
     panel.enabled = true
     panel.open('topbar_button')
-    const { askAgentAboutNodes } = useAskAgentAboutNodes()
+    const { askAgentAboutNodes } = mountAskAgent()
 
     await askAgentAboutNodes(
       'Explain these settings',
@@ -108,9 +136,42 @@ describe('useAskAgentAboutNodes', () => {
     })
   })
 
+  it('captures the entered instance before consent changes the view', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const subgraph = createTestSubgraph()
+    const node = new LGraphNode('KSampler')
+    node.id = toNodeId(13)
+    subgraph.add(node)
+    vi.spyOn(useApp(), 'canvasOrUndefined', 'get').mockReturnValue(
+      createMockCanvas({ graph: subgraph })
+    )
+    Object.assign(useSubgraphNavigationStore(), {
+      currentHostPath: [toNodeId(71)]
+    })
+    consent.withConsent.mockImplementation(async (_trigger, onAccept) => {
+      Object.assign(useSubgraphNavigationStore(), {
+        currentHostPath: [toNodeId(70)]
+      })
+      onAccept()
+    })
+
+    await mountAskAgent().askAgentAboutNodes('Explain', [node])
+
+    expect(panel.pendingNodeAsk?.nodes).toEqual([
+      {
+        id: '13',
+        locatorId: 'root:13',
+        title: 'KSampler',
+        address: '71/13',
+        hostPath: ['71']
+      }
+    ])
+  })
+
   it('does nothing when the agent is unavailable', async () => {
     const panel = useAgentPanelStore()
-    const { canAskAgent, askAgentAboutNodes } = useAskAgentAboutNodes()
+    const { canAskAgent, askAgentAboutNodes } = mountAskAgent()
 
     await askAgentAboutNodes('What does this node do?', [KSAMPLER])
 
@@ -118,6 +179,33 @@ describe('useAskAgentAboutNodes', () => {
     expect(consent.withConsent).not.toHaveBeenCalled()
     expect(panel.isOpen).toBe(false)
     expect(panel.pendingNodeAsk).toBeNull()
+  })
+
+  it('refuses an unresolved nested target without dropping it from the question', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const subgraph = createTestSubgraph()
+    const node = new LGraphNode('KSampler')
+    subgraph.add(node)
+    vi.spyOn(useApp(), 'canvasOrUndefined', 'get').mockReturnValue(
+      createMockCanvas({ graph: subgraph })
+    )
+    vi.spyOn(
+      useSubgraphNavigationStore(),
+      'currentHostPath',
+      'get'
+    ).mockReturnValue(undefined)
+
+    await mountAskAgent().askAgentAboutNodes('Explain', [KSAMPLER, node])
+
+    expect(panel.pendingNodeAsk).toBeNull()
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({
+        kind: 'warning',
+        title:
+          'Cannot identify this node instance. Re-enter its subgraph and select it again.'
+      })
+    )
   })
 
   it.for([
@@ -130,7 +218,7 @@ describe('useAskAgentAboutNodes', () => {
   ])('ignores $label', async ({ text, nodes }) => {
     const panel = useAgentPanelStore()
     panel.enabled = true
-    const { askAgentAboutNodes } = useAskAgentAboutNodes()
+    const { askAgentAboutNodes } = mountAskAgent()
 
     await askAgentAboutNodes(text, nodes)
 
@@ -152,7 +240,7 @@ describe('useAskAgentAboutNodes', () => {
       })
       onAccept()
     })
-    const { askAgentAboutNodes } = useAskAgentAboutNodes()
+    const { askAgentAboutNodes } = mountAskAgent()
 
     await askAgentAboutNodes('What does this node do?', [KSAMPLER])
 
@@ -164,7 +252,7 @@ describe('useAskAgentAboutNodes', () => {
     const panel = useAgentPanelStore()
     panel.enabled = true
     consent.withConsent.mockResolvedValue(undefined)
-    const { askAgentAboutNodes } = useAskAgentAboutNodes()
+    const { askAgentAboutNodes } = mountAskAgent()
 
     await askAgentAboutNodes('What does this node do?', [KSAMPLER])
 

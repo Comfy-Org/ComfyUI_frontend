@@ -66,6 +66,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import CopyToProjectCarriedOver from '@/platform/workspace/projects/CopyToProjectCarriedOver.vue'
 import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackWorkflowCopied } from '@/platform/workspace/projects/projectsTelemetry'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
 import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
@@ -152,45 +153,73 @@ function handleCopyError(cause: unknown): void {
   )
 }
 
+function notifyCopySuccess(
+  target: { id: string; name: string },
+  copied: WorkflowResponse
+): void {
+  if (projectsStore.selectedProject?.id === target.id) {
+    void workflowStore.syncWorkflows()
+  }
+  let toastId: ToastId | undefined
+  let opening = false
+  toastId = toast.success(t('projects.copy.copied', { project: target.name }), {
+    description: t('projects.copy.copiedDescription', {
+      name: workflowName,
+      project: target.name
+    }),
+    ...(projectsStore.available
+      ? {
+          action: {
+            label: t('projects.copy.openCopy'),
+            onClick: () => {
+              if (opening) return
+              opening = true
+              void openCopiedWorkflow(target.id, copied, toastId).finally(
+                () => {
+                  opening = false
+                }
+              )
+            }
+          }
+        }
+      : {})
+  })
+}
+
 async function copy() {
   const target = destination.value
   if (!target || copying.value) return
   copying.value = true
+  let forked = false
   try {
     const copied = await forkIntoTarget(target.id)
-    if (!copied) return
-    if (projectsStore.selectedProject?.id === target.id) {
-      void workflowStore.syncWorkflows()
+    if (!copied) {
+      trackWorkflowCopied({
+        outcome: 'failed',
+        destinationIsDefault: target.is_default
+      })
+      return
     }
-    let toastId: ToastId | undefined
-    let opening = false
-    toastId = toast.success(
-      t('projects.copy.copied', { project: target.name }),
-      {
-        description: t('projects.copy.copiedDescription', {
-          name: workflowName,
-          project: target.name
-        }),
-        ...(projectsStore.available
-          ? {
-              action: {
-                label: t('projects.copy.openCopy'),
-                onClick: () => {
-                  if (opening) return
-                  opening = true
-                  void openCopiedWorkflow(target.id, copied, toastId).finally(
-                    () => {
-                      opening = false
-                    }
-                  )
-                }
-              }
-            }
-          : {})
-      }
-    )
+    forked = true
+    trackWorkflowCopied({
+      outcome: 'succeeded',
+      destinationIsDefault: target.is_default
+    })
+    notifyCopySuccess(target, copied)
     if (!disposed) close()
   } catch (cause) {
+    if (forked) {
+      reportError(cause, {
+        errorType: 'failure_copying_workflow',
+        surface: 'workspace'
+      })
+      if (!disposed) close()
+      return
+    }
+    trackWorkflowCopied({
+      outcome: 'failed',
+      destinationIsDefault: target.is_default
+    })
     handleCopyError(cause)
   } finally {
     copying.value = false

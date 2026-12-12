@@ -3,6 +3,7 @@ import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { useTimeoutFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type {
   AgentFreeUseNoticeMetadata,
@@ -10,6 +11,8 @@ import type {
   AgentStopMethod
 } from '@comfyorg/telemetry/types'
 
+import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
+import type { SkillPack } from '@/platform/skills/types'
 import type { FreeUseVariant } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
 import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
 import type { ActiveTab } from '@/workbench/extensions/agent/types/activeTab'
@@ -30,9 +33,10 @@ import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agent
 import { isOwnLimitWait } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
-import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentPanelView } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import AgentFeedbackCaption from './AgentFeedbackCaption.vue'
 import AgentPanelChatControls from './AgentPanelChatControls.vue'
@@ -196,7 +200,10 @@ const targetNotice = computed(() => {
   return undefined
 })
 
+const { t } = useI18n()
+const composerStore = useAgentComposerStore()
 const panelStore = useAgentPanelStore()
+const skillsStore = useSkillPacksStore()
 const { view } = storeToRefs(panelStore)
 
 function activeOwnLimitWait(
@@ -360,6 +367,48 @@ function onManageSkills(): void {
   view.value = { screen: 'skills' }
 }
 
+const SKILL_TOKEN_SENTINEL = '\u0000'
+
+function onCreateSkillWithAgent(): void {
+  onNewChat('new_chat_button')
+  composerStore.setText(t('agent.createSkillPrompt'))
+  composerStore.markSuggestedPrompt()
+  composerStore.focusAtEnd()
+}
+
+function onEditSkillWithAgent(pack: SkillPack): void {
+  onNewChat('new_chat_button')
+  const template = t('agent.editSkillPrompt', {
+    skill: SKILL_TOKEN_SENTINEL
+  })
+  const offset = template.indexOf(SKILL_TOKEN_SENTINEL)
+  if (offset === -1) {
+    composerStore.setText(template)
+  } else {
+    const scope = skillsStore.scope
+    const text = template.slice(0, offset) + template.slice(offset + 1)
+    composerStore.setSkillScope(scope)
+    composerStore.applyEditorPrompt({
+      text,
+      references: [
+        {
+          kind: 'skill',
+          name: pack.name,
+          description: pack.description,
+          scope,
+          textOffset: offset
+        }
+      ]
+    })
+    composerStore.setInsertionPoint({
+      textOffset: text.length,
+      referenceIndex: 1
+    })
+  }
+  composerStore.markSuggestedPrompt()
+  composerStore.focusAtEnd()
+}
+
 async function onBackFromSkills(): Promise<void> {
   view.value = { screen: 'chat' }
   await nextTick()
@@ -436,6 +485,8 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
       :inert="blocked"
       class="min-h-0 flex-1"
       @back="onBackFromSkills"
+      @create-with-agent="onCreateSkillWithAgent"
+      @edit-with-agent="onEditSkillWithAgent"
     />
 
     <template v-else>

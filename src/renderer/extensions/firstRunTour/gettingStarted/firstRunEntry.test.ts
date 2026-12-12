@@ -1,4 +1,8 @@
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -16,6 +20,7 @@ import {
   isFirstRunReplayRequested,
   requestOnboardingReplay
 } from '@/platform/onboarding/onboardingReplay'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
@@ -71,6 +76,7 @@ vi.mock<unknown>(import('@/services/useNewUserService'), () => ({
 }))
 
 vi.mock(import('@/platform/auth/firebaseIdentity'), { spy: true })
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock<unknown>(
   import('@/renderer/extensions/firstRunTour/tour/useFirstRunTourController'),
   () => ({
@@ -728,7 +734,7 @@ describe('useFirstRunEntry', () => {
       'Showing the screen must not persist completion; the user has not chosen anything yet'
     ).not.toHaveBeenCalled()
 
-    await entry.dismissGettingStarted()
+    await entry.dismissGettingStarted('start_blank')
 
     expect(entry.gettingStartedVisible.value).toBe(false)
     expect(useSettingStore().set).toHaveBeenCalledWith(
@@ -743,7 +749,7 @@ describe('useFirstRunEntry', () => {
       new TypeError('Failed to fetch')
     )
 
-    await entry.dismissGettingStarted()
+    await entry.dismissGettingStarted('start_blank')
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       surface: 'platform',
@@ -956,6 +962,137 @@ describe('useFirstRunEntry', () => {
       finishAccountB(false)
       await accountBHandoff
       expect(entry.firstRunHoldsScreen.value).toBe(false)
+    })
+
+    it('does not mark Comfy.TutorialCompleted for a viewer under projects, but still marks it for an editor or projects off', async () => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+
+        const entry = useFirstRunEntry()
+        await entry.handleStartupOutcome('fresh')
+        await entry.dismissGettingStarted('start_blank')
+
+        expect(useSettingStore().set).not.toHaveBeenCalledWith(
+          'Comfy.TutorialCompleted',
+          true
+        )
+
+        projectsStore.select('proj-default')
+        await entry.dismissGettingStarted('start_blank')
+
+        expect(useSettingStore().set).toHaveBeenCalledWith(
+          'Comfy.TutorialCompleted',
+          true
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+  })
+
+  describe('what it reports when the screen closes', () => {
+    it('reports nothing for a screen that is merely up', async () => {
+      const entry = useFirstRunEntry()
+
+      await entry.handleStartupOutcome('fresh')
+
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed,
+        'a standing screen reported per render would make the count a function of session length rather than of closes'
+      ).not.toHaveBeenCalled()
+    })
+
+    it('reports an escape close exactly once', async () => {
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+
+      await entry.dismissGettingStarted('escape')
+
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed
+      ).toHaveBeenCalledExactlyOnceWith({
+        method: 'escape',
+        visible_duration_ms: expect.any(Number)
+      })
+    })
+
+    it('reports a template pick as the close that hands off to the tour', async () => {
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+
+      await entry.dismissIntoFirstRunTour('template-a')
+
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed,
+        'a pick closes the screen into the tour, which is not the same exit as a dismissal that leaves the canvas clear'
+      ).toHaveBeenCalledExactlyOnceWith({
+        method: 'template_selected',
+        visible_duration_ms: expect.any(Number)
+      })
+    })
+
+    it('reports one close however many times the screen is dismissed', async () => {
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+
+      await entry.dismissGettingStarted('start_blank')
+      await entry.dismissGettingStarted('start_blank')
+      await entry.dismissGettingStarted('escape')
+
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed,
+        'this event is the denominator for the consent card held behind the screen, so a second report of the same close would inflate it'
+      ).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: expect.any(Number)
+      })
+    })
+
+    it('reports a close the user did not ask for as an account switch', async () => {
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+
+      Object.assign(useAuthStore(), { userId: 'account-b' })
+
+      expect(entry.gettingStartedVisible.value).toBe(false)
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed,
+        'an account switch closing the screen is not a dismissal and must not be counted as one'
+      ).toHaveBeenCalledExactlyOnceWith({
+        method: 'user_changed',
+        visible_duration_ms: expect.any(Number)
+      })
+    })
+
+    it('measures how long the screen was up', async () => {
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+      vi.advanceTimersByTime(4200)
+
+      await entry.dismissGettingStarted('start_blank')
+
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed
+      ).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 4200
+      })
+    })
+
+    it('reports nothing when there was no screen to close', async () => {
+      const entry = useFirstRunEntry()
+
+      await entry.dismissGettingStarted('start_blank')
+
+      expect(
+        useTelemetry()?.trackFirstRunScreenDismissed,
+        'nothing was on screen to close, so there is no close to report'
+      ).not.toHaveBeenCalled()
     })
   })
 })

@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs'
+import { readFile } from 'node:fs/promises'
 
 import { expect } from '@playwright/test'
 import { z } from 'zod'
@@ -101,6 +102,13 @@ export class WorkflowHelper {
     }
 
     return result
+  }
+
+  async readDownload(trigger: () => Promise<void>): Promise<unknown> {
+    const downloadPromise = this.comfyPage.page.waitForEvent('download')
+    await trigger()
+    const downloadPath = await (await downloadPromise).path()
+    return JSON.parse(await readFile(downloadPath, 'utf8'))
   }
 
   async setupWorkflowsDirectory(structure: FolderStructure) {

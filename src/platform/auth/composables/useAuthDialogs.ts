@@ -1,3 +1,4 @@
+import { leaveForSignUp } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const lazyApiNodesSignInContent = () =>
@@ -45,6 +46,7 @@ export function useAuthDialogs() {
   }
 
   async function showSignInDialog(): Promise<boolean> {
+    if (leaveForSignUp()) return false
     const [{ default: SignInContent }, { default: ComfyOrgHeader }] =
       await Promise.all([lazySignInContent(), lazyComfyOrgHeader()])
 

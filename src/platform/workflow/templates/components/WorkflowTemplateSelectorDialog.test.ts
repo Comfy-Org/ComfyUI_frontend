@@ -352,18 +352,20 @@ describe('template tags', () => {
     Object.assign(store, {
       enhancedTemplates: store.enhancedTemplates.map((template) => ({
         ...template,
-        tags: ['Image', 'Upscale', 'Video', 'Audio']
+        tags: ['Image', 'Upscale', 'Video', 'R&D']
       }))
     })
     renderPicker()
 
     await userEvent.pointer({
       keys: '[TouchA]',
-      target: await screen.findByRole('button', { name: 'Video, Audio' })
+      target: await screen.findByRole('button', {
+        name: '+2 more: Video, R&D'
+      })
     })
 
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Video, Audio'
+      'Video, R&D'
     )
     expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull()
   })

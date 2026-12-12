@@ -145,6 +145,10 @@ import type { ProjectFailure } from '@/platform/workspace/projects/projectFailur
 import type { ProjectOutcome } from '@/platform/workspace/projects/projectsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
+  trackProjectActionRefused,
+  trackProjectCreated
+} from '@/platform/workspace/projects/projectsTelemetry'
+import {
   MAX_UNTITLED_ATTEMPTS,
   nextUntitledNumber
 } from '@/platform/workspace/projects/untitledProjectName'
@@ -362,9 +366,26 @@ async function submit() {
   if (!canSubmit.value) return
   saving.value = true
   failure.value = null
+  const nameLeftDefault = name.value.trim() === ''
+  const memberCount = members.value.filter(
+    ({ user_id }) => user_id !== currentUserId.value
+  ).length
   const outcome = await saveProject()
   saving.value = false
+  if (!project) {
+    trackProjectCreated({
+      outcome: outcome.ok ? 'succeeded' : 'failed',
+      nameLeftDefault,
+      memberCount
+    })
+  }
   if (!outcome.ok) {
+    if (
+      outcome.failure.kind === 'permission_denied' ||
+      outcome.failure.kind === 'project_frozen'
+    ) {
+      trackProjectActionRefused(outcome.failure.kind, 'project_form')
+    }
     if (!disposed) applyFailure(outcome.failure)
     return
   }
