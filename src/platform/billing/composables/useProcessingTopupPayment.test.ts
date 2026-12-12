@@ -187,6 +187,21 @@ describe('useProcessingTopupPayment', () => {
     expect(screen.getByRole('status')).toHaveTextContent('none')
   })
 
+  it('keeps a checkout read that got no answer in Datadog only', async () => {
+    enableProcessingRead()
+    const dropped = new WorkspaceApiError('Failed to fetch')
+    vi.spyOn(billingApi, 'listTopupCheckouts').mockRejectedValue(dropped)
+    renderPayment(ref(true))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(dropped, {
+        errorType: 'failure_reading_topup_checkout',
+        surface: 'billing',
+        sentryMode: 'never'
+      })
+    )
+  })
+
   it('drops the processing notice when focus returns to a failed checkout', async () => {
     enableProcessingRead()
     serveCheckout('payment_processing')
