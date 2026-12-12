@@ -4,7 +4,7 @@ import {
   CollapsibleRoot,
   CollapsibleTrigger
 } from 'reka-ui'
-import { computed, inject, useId } from 'vue'
+import { computed, inject, onUnmounted, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { conversationFollowKey } from '@/workbench/extensions/agent/components/agent/conversationFollow'
@@ -18,6 +18,10 @@ const { parts } = defineProps<{ parts: readonly ActivityPart[] }>()
 
 const conversationFollow = inject(conversationFollowKey, undefined)
 const traceId = useId()
+
+onUnmounted(() => {
+  conversationFollow?.settleTrace(traceId)
+})
 
 const { t } = useI18n()
 
@@ -75,7 +79,7 @@ const workedLabel = computed(() => {
     <CollapsibleContent
       data-testid="agent-work-summary-content"
       class="agent-work-summary overflow-hidden"
-      @animationend="open && conversationFollow?.settleTrace(traceId)"
+      @after-enter="open && conversationFollow?.settleTrace(traceId)"
     >
       <ActivityTrace
         :parts

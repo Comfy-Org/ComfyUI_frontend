@@ -10,6 +10,11 @@ const pausedA = nextFollowIntent(latest, {
   traceId: 'a',
   open: true
 })
+const pausedAB = nextFollowIntent(pausedA, {
+  type: 'trace_toggled',
+  traceId: 'b',
+  open: true
+})
 
 describe('nextFollowIntent', () => {
   it.for<{
@@ -137,6 +142,12 @@ describe('nextFollowIntent', () => {
       intent: pausedA,
       event: { type: 'reset_to_latest' },
       expected: latest
+    },
+    {
+      name: 'unrelated trace settled',
+      intent: pausedAB,
+      event: { type: 'trace_settled', traceId: 'c', atBottom: true },
+      expected: pausedAB
     }
   ])('$intent.kind -> $expected.kind: $name', ({ intent, event, expected }) => {
     expect(nextFollowIntent(intent, event)).toBe(expected)
@@ -152,25 +163,37 @@ describe('nextFollowIntent', () => {
       name: 'opening trace',
       intent: latest,
       event: { type: 'trace_toggled', traceId: 'a', open: true },
-      expected: { kind: 'paused', traceId: 'a' }
+      expected: { kind: 'paused', traceIds: new Set(['a']) }
     },
     {
       name: 'opening trace',
       intent: reading,
       event: { type: 'trace_toggled', traceId: 'a', open: true },
-      expected: { kind: 'paused', traceId: 'a' }
+      expected: { kind: 'paused', traceIds: new Set(['a']) }
     },
     {
       name: 'collapsing trace',
       intent: reading,
       event: { type: 'trace_toggled', traceId: 'a', open: false },
-      expected: { kind: 'paused', traceId: 'a' }
+      expected: { kind: 'paused', traceIds: new Set(['a']) }
     },
     {
       name: 'another trace toggled',
       intent: pausedA,
       event: { type: 'trace_toggled', traceId: 'b', open: false },
-      expected: { kind: 'paused', traceId: 'b' }
+      expected: { kind: 'paused', traceIds: new Set(['a', 'b']) }
+    },
+    {
+      name: 'second trace settles first',
+      intent: pausedAB,
+      event: { type: 'trace_settled', traceId: 'b', atBottom: true },
+      expected: { kind: 'paused', traceIds: new Set(['a']) }
+    },
+    {
+      name: 'first trace settles first',
+      intent: pausedAB,
+      event: { type: 'trace_settled', traceId: 'a', atBottom: true },
+      expected: { kind: 'paused', traceIds: new Set(['b']) }
     }
   ])('$intent.kind -> $expected.kind: $name', ({ intent, event, expected }) => {
     expect(nextFollowIntent(intent, event)).toEqual(expected)
