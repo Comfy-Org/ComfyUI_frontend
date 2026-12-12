@@ -773,6 +773,7 @@
     "Connect to Named Output": "Connect to Named Output",
     "Connect to Input": "Connect to Input",
     "Name Output": "Name Output",
+    "Rename Slot": "Rename Slot",
     "Make Setter": "Make Setter",
     "Go to Setter": "Go to Setter",
     "Getters": "Getters",

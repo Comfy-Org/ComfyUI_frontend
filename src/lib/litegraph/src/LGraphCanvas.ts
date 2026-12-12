@@ -144,7 +144,10 @@ import {
   showLink,
   showLinks
 } from './canvas/linkVisibility'
-import { openLinkNameField } from '@/core/graph/namedOutputs/nameField'
+import {
+  openLinkNameField,
+  openSlotLabelField
+} from '@/core/graph/nameField/nameField'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
   clearLinkSelection,
@@ -8018,17 +8021,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (node) new LiteGraph.ContextMenu(menu_info, options)
     else showMenu(menu_info, options)
 
-    const createDialog = (options: IDialogOptions) =>
-      this.createDialog(
-        "<span class='name'>Name</span><input autofocus type='text'/><button>OK</button>",
-        options
-      )
-    const setDirty = () => this.setDirty(true)
+    const openSlotLabel = (
+      graph: LGraph,
+      socket: Parameters<typeof openSlotLabelField>[2]
+    ) => openSlotLabelField(this, graph, socket)
 
-    function inner_option_clicked(
-      v: IContextMenuValue,
-      options: IDialogOptions
-    ) {
+    function inner_option_clicked(v: IContextMenuValue) {
       if (v.content == 'Remove Slot') {
         if (!node?.graph) throw new NullGraphError()
 
@@ -8047,60 +8045,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         node.graph.afterChange()
         return
       } else if (v.content == 'Rename Slot') {
-        if (!node)
-          throw new TypeError(
-            '`node` was null when processing the context menu.'
-          )
-
         const info = v.slot
-        if (!info)
-          throw new TypeError(
-            'Found-slot info was null when processing context menu.'
-          )
-
-        const slot_info = info.input
-          ? node.getInputInfo(info.slot)
-          : node.getOutputInfo(info.slot)
-        const dialog = createDialog(options)
-
-        const input = dialog.querySelector('input')
-        if (input && slot_info) {
-          input.value = slot_info.label || ''
-        }
-        const inner = function () {
-          if (!node.graph) throw new NullGraphError()
-
-          node.graph.beforeChange()
-          if (input?.value) {
-            if (slot_info) {
-              slot_info.label = input.value
-            }
-            setDirty()
-          }
-          dialog.close()
-          node.graph.afterChange()
-        }
-        dialog.querySelector('button')?.addEventListener('click', inner)
-        if (!input)
-          throw new TypeError(
-            'Input element was null when processing context menu.'
-          )
-
-        input.addEventListener('keydown', function (e) {
-          dialog.is_modified = true
-          if (e.key == 'Escape') {
-            // ESC
-            dialog.close()
-          } else if (e.key == 'Enter') {
-            // save
-            inner()
-          } else if ((e.target as Element).localName != 'textarea') {
-            return
-          }
-          e.preventDefault()
-          e.stopPropagation()
+        if (!node?.graph || !info) return
+        openSlotLabel(node.graph, {
+          nodeId: node.id,
+          slot: info.slot,
+          direction: info.input ? 'input' : 'output'
         })
-        input.focus()
       }
     }
   }

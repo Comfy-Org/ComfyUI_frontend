@@ -213,7 +213,9 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
 import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { useNameFieldStore } from '@/core/graph/nameField/nameFieldStore'
+import { openSlotLabelField } from '@/core/graph/nameField/nameField'
+import type { LGraphCanvasEventMap } from '@/lib/litegraph/src/infrastructure/LGraphCanvasEventMap'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -610,6 +612,22 @@ whenever(
     )
   },
   { immediate: true }
+)
+useEventListener(
+  () => canvasStore.canvas?.canvas,
+  'litegraph:rename-io-slot',
+  ({
+    detail
+  }: CustomEvent<LGraphCanvasEventMap['litegraph:rename-io-slot']>) => {
+    const canvas = canvasStore.canvas
+    if (canvas)
+      openSlotLabelField(
+        canvas,
+        detail.subgraph,
+        detail.socket,
+        detail.position
+      )
+  }
 )
 useEventListener(
   () => canvasStore.canvas?.canvas,

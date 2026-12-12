@@ -198,7 +198,7 @@ export abstract class SubgraphIONodeBase<
     }
     pointer.onDragStart = () => this.dragNewLink(linkConnector, slot)
     pointer.onDragEnd = (eUp) => linkConnector.dropLinks(this.subgraph, eUp)
-    pointer.onDoubleClick = () => this.handleSlotDoubleClick(slot, e)
+    pointer.onDoubleClick = () => this.handleSlotDoubleClick(slot)
     pointer.finally = () => linkConnector.reset(true)
   }
 
@@ -280,15 +280,10 @@ export abstract class SubgraphIONodeBase<
   /**
    * Handles double-click on an IO slot to rename it.
    * @param slot The slot that was double-clicked.
-   * @param event The event that triggered the double-click.
    */
-  protected handleSlotDoubleClick(
-    slot: TSlot,
-    event: CanvasPointerEvent
-  ): void {
-    // Only allow renaming non-empty slots
+  protected handleSlotDoubleClick(slot: TSlot): void {
     if (slot !== this.emptySlot) {
-      this._promptForSlotRename(slot, event)
+      this._openSlotLabelField(slot)
     }
   }
 
@@ -305,7 +300,7 @@ export abstract class SubgraphIONodeBase<
       event,
       title: slot.name || 'Subgraph Output',
       callback: (item: IContextMenuValue) => {
-        this._onSlotMenuAction(item, slot, event)
+        this._onSlotMenuAction(item, slot)
       }
     })
   }
@@ -356,15 +351,12 @@ export abstract class SubgraphIONodeBase<
    * Handles the action for an IO slot context menu.
    * @param selectedItem The item that was selected from the context menu.
    * @param slot The slot
-   * @param event The event that triggered the context menu.
    */
   private _onSlotMenuAction(
     selectedItem: IContextMenuValue,
-    slot: TSlot,
-    event: CanvasPointerEvent
+    slot: TSlot
   ): void {
     switch (selectedItem.value) {
-      // Disconnect all links from this output
       case 'disconnect':
         slot.disconnect()
         break
@@ -378,17 +370,15 @@ export abstract class SubgraphIONodeBase<
         break
       }
 
-      // Remove the slot
       case 'remove':
         if (slot !== this.emptySlot) {
           this.removeSlot(slot)
         }
         break
 
-      // Rename the slot
       case 'rename':
         if (slot !== this.emptySlot) {
-          this._promptForSlotRename(slot, event)
+          this._openSlotLabelField(slot)
         }
         break
     }
@@ -396,21 +386,18 @@ export abstract class SubgraphIONodeBase<
     this.subgraph.setDirtyCanvas(true, true)
   }
 
-  /**
-   * Prompts the user to rename a slot.
-   * @param slot The slot to rename.
-   * @param event The event that triggered the rename.
-   */
-  private _promptForSlotRename(slot: TSlot, event: CanvasPointerEvent): void {
+  private _openSlotLabelField(slot: TSlot): void {
+    const [x, y] = slot.pos
     this.subgraph.canvasAction((c) =>
-      c.prompt(
-        'Slot name',
-        slot.displayName,
-        (newName: string) => {
-          if (newName) this.renameSlot(slot, newName)
+      c.dispatch('litegraph:rename-io-slot', {
+        subgraph: this.subgraph,
+        socket: {
+          nodeId: this.id,
+          slot: this.allSlots.indexOf(slot),
+          direction: this.slotDirection
         },
-        event
-      )
+        position: { x, y }
+      })
     )
   }
 
