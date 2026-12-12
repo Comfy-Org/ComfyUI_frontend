@@ -573,12 +573,14 @@ describe('ConversationView', () => {
 
     it('does not scroll to latest when an overflowing trace opens with CSS animations disabled', async () => {
       vi.mocked(globalThis.getComputedStyle).mockRestore()
-      const { geometry, scrollTo, summary } = await mountCompletedTurnAtEnd()
+      const { geometry, scroll, scrollTo, summary } =
+        await mountCompletedTurnAtEnd()
       geometry.trace = 200
 
       await clickSummary(summary)
       dispatchResize()
 
+      expect(scroll).not.toHaveClass('[overflow-anchor:none]')
       expect(scrollTo).not.toHaveBeenCalled()
       expect(screen.getByRole('button', { name: 'Latest' })).toBeInTheDocument()
     })
