@@ -744,7 +744,9 @@ function startAgentCrdtFollower(
   // reconcile so the result-to-effect window cannot resurrect them.
   const confirmedDeletes = new Set<string>()
   const rejectedOpNotifier = createRejectedOpNotifier((nodeId, workflowId) => {
-    if (workflowId !== subscribedWorkflowId.value) return undefined
+    const bound = subscribedWorkflowId.value
+    if (!isTargetActive.value || (workflowId ?? bound) !== bound)
+      return undefined
     const id = parseNodeId(nodeId)
     return (id !== null && getGraph()?.getNodeById(id)) || undefined
   })

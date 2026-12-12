@@ -4,6 +4,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
 import { recordDevEvent } from './crdtLog'
+import type { RefusedWidgetCause } from './refusedWidgetCause'
 
 /** Which caller invoked `OpSender.abortIfUnbound`: a refused resubscribe, or a tab-switch retarget. */
 export type UnboundAbortReason = 'subscribe_refused' | 'retarget'
@@ -26,8 +27,7 @@ export function reportLostEdit(
     nodeId?: string | number
     classType?: string
     widget?: string
-    /** `RefusedWidgetCause` token; also a tag so the Desktop path keeps it. */
-    widgetCause?: string
+    widgetCause?: RefusedWidgetCause
     message?: string
     failedIndex?: number
     intentSource?: string

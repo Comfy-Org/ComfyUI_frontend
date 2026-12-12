@@ -123,7 +123,10 @@ function answerWithOpsResult(detail: Record<string, unknown>): void {
  * sender emitted, so a caller can require that its operations rode a single
  * frame rather than inferring it from an id count.
  */
-function mountFollower(getGraph?: () => LGraph | null) {
+function mountFollower(
+  getGraph?: () => LGraph | null,
+  isTargetActive = ref(true)
+) {
   // The telemetry dedupe is per notifier and each mount makes a new one.
   vi.mocked(reportError).mockClear()
   agentSocket = createFakeAgentSocket()
@@ -140,7 +143,8 @@ function mountFollower(getGraph?: () => LGraph | null) {
       setup() {
         follower = useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
           transport: agentSocket.transport,
-          getGraph
+          getGraph,
+          isTargetActive
         })
         return () => null
       }
@@ -280,12 +284,17 @@ describe('a human edit the doc host rejects', () => {
     )
   })
 
-  it('reports the live class and a declared cause when the widget node is on the canvas', async () => {
+  function samplerGraph(): { graph: LGraph; node: LGraphNode } {
     useNodeDefStore().addNodeDef(samplerDef())
     const graph = new LGraph()
     const node = new LGraphNode('Sampler', 'Sampler')
     node.addWidget('number', 'seed', 1, () => {})
     graph.add(node)
+    return { graph, node }
+  }
+
+  it('reports the live class and a declared cause when the widget node is on the canvas', async () => {
+    const { graph, node } = samplerGraph()
     const { submit } = mountFollower(() => graph)
     const edit: GraphOperation = { ...WIDGET_EDIT, node_id: node.id }
 
@@ -302,6 +311,37 @@ describe('a human edit the doc host rejects', () => {
         })
       })
     )
+  })
+
+  it('does not read the visible graph for a late rejection after the workflow tab went inactive', async () => {
+    const { graph, node } = samplerGraph()
+    const active = ref(true)
+    const { submit } = mountFollower(() => graph, active)
+    const opId = await submit({ ...WIDGET_EDIT, node_id: node.id })
+    active.value = false
+    await nextTick()
+
+    answerWithOpsResult(rejection(opId, 'unknown_widget'))
+
+    await vi.waitFor(() =>
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          tags: expect.objectContaining({ widget_cause: 'no_live_node' }),
+          context: expect.not.objectContaining({ classType: 'Sampler' })
+        })
+      )
+    )
+  })
+
+  it('reports no widget cause when a widget write is refused for an unrelated reason', async () => {
+    const { submit } = mountFollower()
+
+    answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'malformed_op'))
+
+    const [, options] = vi.mocked(reportError).mock.calls[0]
+    expect(options.tags).not.toHaveProperty('widget_cause')
+    expect(options.context).not.toHaveProperty('widgetCause')
   })
 
   it('reports the rejected node id and class on the telemetry context when the rejected op added a node', async () => {

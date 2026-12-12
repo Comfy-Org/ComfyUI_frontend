@@ -57,6 +57,12 @@ describe('the cause reported for a refused widget write', () => {
     )
   })
 
+  it('names a frontend control widget before looking at the node', () => {
+    expect(refusedWidgetCause(undefined, 'control_after_generate')).toBe(
+      'control_widget'
+    )
+  })
+
   it('says when the node is not on the canvas', () => {
     expect(refusedWidgetCause(undefined, 'seed')).toBe('no_live_node')
   })
