@@ -59,7 +59,26 @@ export function snapToRound(
 
 const numberFormats = new Map<string, Intl.NumberFormat>()
 
-/** Intl options for `precision` decimals without -0, padded with trailing zeros unless `trimZeros`. */
+let negativeSignDisplay: boolean | undefined
+
+/**
+ * Whether this engine accepts `signDisplay: 'negative'` (Intl.NumberFormat v3).
+ * Firefox before 116 and Safari before 15.4 throw a RangeError for it, which
+ * would stop the canvas render loop.
+ */
+function supportsNegativeSignDisplay(): boolean {
+  if (negativeSignDisplay === undefined) {
+    try {
+      new Intl.NumberFormat('en-US', { signDisplay: 'negative' })
+      negativeSignDisplay = true
+    } catch {
+      negativeSignDisplay = false
+    }
+  }
+  return negativeSignDisplay
+}
+
+/** Intl options for `precision` decimals without -0 where supported, padded with trailing zeros unless `trimZeros`. */
 export function numericFormatOptions(
   precision?: number,
   { trimZeros = false } = {}
@@ -67,7 +86,7 @@ export function numericFormatOptions(
   return {
     minimumFractionDigits: trimZeros ? undefined : precision,
     maximumFractionDigits: precision,
-    signDisplay: 'negative'
+    ...(supportsNegativeSignDisplay() && { signDisplay: 'negative' as const })
   }
 }
 
@@ -89,5 +108,12 @@ export function formatNumericWidgetValue(
     })
     numberFormats.set(key, format)
   }
+  // Without signDisplay 'negative', a value that rounds to zero would show "-0".
+  if (
+    number <= 0 &&
+    !supportsNegativeSignDisplay() &&
+    format.format(-number) === format.format(0)
+  )
+    return format.format(0)
   return format.format(number)
 }

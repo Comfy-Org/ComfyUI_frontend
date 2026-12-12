@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   formatNumericWidgetValue,
@@ -57,6 +57,45 @@ describe('snapToRound', () => {
   })
 })
 
+const formatCases: [
+  string,
+  number,
+  number | undefined,
+  string,
+  boolean,
+  string,
+  string
+][] = [
+  ['whole number', 1, 1, 'en-US', false, '1.0', '1'],
+  ['all decimals used', 0.25, 2, 'en-US', false, '0.25', '0.25'],
+  ['one trailing zero', 0.5, 2, 'en-US', false, '0.50', '0.5'],
+  ['negative zero', -0.04, 1, 'en-US', false, '0.0', '0'],
+  ['float error', 0.1 + 0.2, 2, 'en-US', false, '0.30', '0.3'],
+  ['rounded at precision', 0.123456, 5, 'en-US', false, '0.12346', '0.12346'],
+  ['decimal half-up', 2.55, 1, 'en-US', false, '2.6', '2.6'],
+  ['integer precision', 7, 0, 'en-US', false, '7', '7'],
+  [
+    'unset precision',
+    1000.12345,
+    undefined,
+    'en-US',
+    false,
+    '1000.123',
+    '1000.123'
+  ],
+  [
+    'unset precision whole number',
+    1000,
+    undefined,
+    'en-US',
+    false,
+    '1000',
+    '1000'
+  ],
+  ['localized', 1234.5, 2, 'de', false, '1234,50', '1234,5'],
+  ['grouped', 12345.5, 2, 'en-US', true, '12,345.50', '12,345.5']
+]
+
 describe('formatNumericWidgetValue', () => {
   test.for<[string, unknown]>([
     ['symbol', Symbol('legacy')],
@@ -65,38 +104,7 @@ describe('formatNumericWidgetValue', () => {
     expect(formatNumericWidgetValue(value)).toBe('NaN')
   })
 
-  test.for<
-    [string, number, number | undefined, string, boolean, string, string]
-  >([
-    ['whole number', 1, 1, 'en-US', false, '1.0', '1'],
-    ['all decimals used', 0.25, 2, 'en-US', false, '0.25', '0.25'],
-    ['one trailing zero', 0.5, 2, 'en-US', false, '0.50', '0.5'],
-    ['negative zero', -0.04, 1, 'en-US', false, '0.0', '0'],
-    ['float error', 0.1 + 0.2, 2, 'en-US', false, '0.30', '0.3'],
-    ['rounded at precision', 0.123456, 5, 'en-US', false, '0.12346', '0.12346'],
-    ['decimal half-up', 2.55, 1, 'en-US', false, '2.6', '2.6'],
-    ['integer precision', 7, 0, 'en-US', false, '7', '7'],
-    [
-      'unset precision',
-      1000.12345,
-      undefined,
-      'en-US',
-      false,
-      '1000.123',
-      '1000.123'
-    ],
-    [
-      'unset precision whole number',
-      1000,
-      undefined,
-      'en-US',
-      false,
-      '1000',
-      '1000'
-    ],
-    ['localized', 1234.5, 2, 'de', false, '1234,50', '1234,5'],
-    ['grouped', 12345.5, 2, 'en-US', true, '12,345.50', '12,345.5']
-  ])(
+  test.for(formatCases)(
     'formats %s padded and trimmed',
     ([_label, value, precision, locale, useGrouping, padded, trimmed]) => {
       expect({
@@ -112,4 +120,76 @@ describe('formatNumericWidgetValue', () => {
       }).toEqual({ padded, trimmed })
     }
   )
+
+  test('omits the minus sign on a value that rounds to zero', () => {
+    expect(formatNumericWidgetValue(-0, 2)).toBe('0.00')
+    expect(formatNumericWidgetValue(-0.001, 2)).toBe('0.00')
+    expect(formatNumericWidgetValue(-0.25, 2)).toBe('-0.25')
+  })
+})
+
+describe("on engines without signDisplay 'negative'", () => {
+  // Intl.NumberFormat v3 option; Firefox before 116 and Safari before 15.4
+  // throw a RangeError for it.
+  async function loadWithoutNegativeSignDisplay() {
+    const NativeNumberFormat = Intl.NumberFormat
+    function LegacyNumberFormat(
+      locales?: string | string[],
+      options?: Intl.NumberFormatOptions
+    ) {
+      if (options?.signDisplay === 'negative')
+        throw new RangeError('invalid value "negative" for option signDisplay')
+      return new NativeNumberFormat(locales, options)
+    }
+    vi.stubGlobal('Intl', { ...Intl, NumberFormat: LegacyNumberFormat })
+    vi.resetModules()
+    return await import('@/lib/litegraph/src/utils/numericWidget')
+  }
+
+  afterEach(() => {
+    vi.resetModules()
+  })
+
+  test('leaves signDisplay out of the format options', async () => {
+    const { numericFormatOptions } = await loadWithoutNegativeSignDisplay()
+    const options = numericFormatOptions(2)
+    expect(options).not.toHaveProperty('signDisplay')
+    expect(() => new Intl.NumberFormat('en-US', options)).not.toThrow()
+  })
+
+  test.for(formatCases)(
+    'formats %s padded and trimmed',
+    async ([
+      _label,
+      value,
+      precision,
+      locale,
+      useGrouping,
+      padded,
+      trimmed
+    ]) => {
+      const { formatNumericWidgetValue } =
+        await loadWithoutNegativeSignDisplay()
+      expect({
+        padded: formatNumericWidgetValue(value, precision, {
+          locale,
+          useGrouping
+        }),
+        trimmed: formatNumericWidgetValue(value, precision, {
+          locale,
+          useGrouping,
+          trimZeros: true
+        })
+      }).toEqual({ padded, trimmed })
+    }
+  )
+
+  test('omits the minus sign on a value that rounds to zero', async () => {
+    const { formatNumericWidgetValue } = await loadWithoutNegativeSignDisplay()
+    expect(formatNumericWidgetValue(-0, 2)).toBe('0.00')
+    expect(formatNumericWidgetValue(-0.001, 2)).toBe('0.00')
+    expect(formatNumericWidgetValue(-0.001, 2, { trimZeros: true })).toBe('0')
+    expect(formatNumericWidgetValue(-0.25, 2)).toBe('-0.25')
+    expect(formatNumericWidgetValue(-3, 0)).toBe('-3')
+  })
 })
