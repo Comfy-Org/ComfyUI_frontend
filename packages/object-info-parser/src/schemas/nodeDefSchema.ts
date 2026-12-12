@@ -380,6 +380,8 @@ export const zComfyNodeDef = z.object({
    * or old names after renaming a node.
    */
   search_aliases: z.array(z.string()).optional(),
+  superseded_by: z.string().nullish(),
+  sunset_date: z.string().nullish(),
   /**
    * Price badge definition for API nodes.
    * Contains a JSONata expression to calculate pricing based on widget values

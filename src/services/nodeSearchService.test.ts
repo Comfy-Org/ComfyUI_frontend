@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { NodeSearchService } from '@/services/nodeSearchService'
+import {
+  NodeSearchService,
+  placeSupersededBelowReplacements
+} from '@/services/nodeSearchService'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
@@ -255,5 +258,256 @@ describe('input filtering for nested dynamic inputs', () => {
     expect(def.inputTypes.length).toBeGreaterThan(0)
     expect(def.inputTypes.filter((t) => /^COMFY_.*_V3$/.test(t))).toEqual([])
     expect(def.outputTypes.filter((t) => /^COMFY_.*_V3$/.test(t))).toEqual([])
+  })
+})
+
+describe('placeSupersededBelowReplacements', () => {
+  const node = (name: string, superseded_by?: string) => ({
+    name,
+    superseded_by
+  })
+  const names = (nodes: { name: string }[]) => nodes.map((n) => n.name)
+
+  it('moves a superseded node directly below its replacement', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('Legacy', 'Current'),
+          node('Other'),
+          node('Current'),
+          node('Last')
+        ])
+      )
+    ).toEqual(['Other', 'Current', 'Legacy', 'Last'])
+  })
+
+  it('pulls a superseded node up to sit directly below its replacement', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('Current'),
+          node('Other'),
+          node('Legacy', 'Current')
+        ])
+      )
+    ).toEqual(['Current', 'Legacy', 'Other'])
+  })
+
+  it('keeps order when the replacement is not among the results', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('Legacy', 'Current'),
+          node('Other')
+        ])
+      )
+    ).toEqual(['Legacy', 'Other'])
+  })
+
+  it('follows replacement chains', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('V1', 'V2'),
+          node('V2', 'V3'),
+          node('V3')
+        ])
+      )
+    ).toEqual(['V3', 'V2', 'V1'])
+  })
+
+  it('leaves nodes in place when replacements form a cycle', () => {
+    expect(
+      names(
+        placeSupersededBelowReplacements([
+          node('A', 'B'),
+          node('B', 'A'),
+          node('X', 'A'),
+          node('C'),
+          node('Self', 'Self')
+        ])
+      )
+    ).toEqual(['A', 'B', 'X', 'C', 'Self'])
+  })
+
+  it('ranks the superseded GPT Image node below GPT Image 2.6 in search', () => {
+    const defs = [
+      {
+        name: 'OpenAIGPTImageNodeV2',
+        display_name: 'OpenAI GPT Image',
+        superseded_by: 'OpenAIGPTImageNodeV3',
+        sunset_date: '2027-02-10'
+      },
+      { name: 'OpenAIGPTImageNodeV3', display_name: 'OpenAI GPT Image 2.6' }
+    ].map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        description: '',
+        python_module: 'comfy_api_nodes.nodes_openai',
+        category: 'partner/image/OpenAI',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+
+    for (const query of ['openai gpt image', 'gpt image', 'OpenAI GPT']) {
+      expect(names(service.searchNode(query))).toEqual([
+        'OpenAIGPTImageNodeV3',
+        'OpenAIGPTImageNodeV2'
+      ])
+    }
+  })
+
+  it('places a superseded exact match below its wildcard-matching replacement', () => {
+    const overridesList: Partial<ComfyNodeDef>[] = [
+      {
+        name: 'LegacyNode',
+        display_name: 'Legacy Node',
+        input: { required: { image: ['IMAGE'] } },
+        superseded_by: 'CurrentNode'
+      },
+      {
+        name: 'CurrentNode',
+        display_name: 'Legacy Node Current',
+        input: { required: { anything: ['*'] } }
+      }
+    ]
+    const defs = overridesList.map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        name: '',
+        display_name: '',
+        description: '',
+        python_module: 'nodes',
+        category: 'test',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+    const imageFilter = { filterDef: service.inputTypeFilter, value: 'IMAGE' }
+
+    expect(names(service.searchNode('legacy node', [imageFilter]))).toEqual([
+      'CurrentNode',
+      'LegacyNode'
+    ])
+  })
+
+  it('does not push a superseded node past the limit when its replacement is cut', () => {
+    const defs = [
+      {
+        name: 'LegacyNode',
+        display_name: 'Legacy Node',
+        superseded_by: 'CurrentNode'
+      },
+      { name: 'LegacyNodeHelper', display_name: 'Legacy Node Helper' },
+      { name: 'CurrentNode', display_name: 'Legacy Node Current Version' }
+    ].map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        description: '',
+        python_module: 'nodes',
+        category: 'test',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+
+    expect(names(service.searchNode('legacy node', [], { limit: 2 }))).toEqual([
+      'LegacyNode',
+      'LegacyNodeHelper'
+    ])
+    expect(names(service.searchNode('legacy node'))).toEqual([
+      'LegacyNodeHelper',
+      'CurrentNode',
+      'LegacyNode'
+    ])
+  })
+
+  it('does not demote a superseded node when filters remove its replacement', () => {
+    const defs = [
+      {
+        name: 'LegacyNode',
+        display_name: 'Legacy Node',
+        category: 'keep',
+        superseded_by: 'CurrentNode'
+      },
+      {
+        name: 'LegacyNodeHelper',
+        display_name: 'Legacy Node Helper',
+        category: 'keep'
+      },
+      {
+        name: 'CurrentNode',
+        display_name: 'Legacy Node Current',
+        category: 'drop'
+      }
+    ].map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        description: '',
+        python_module: 'nodes',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+    const categoryFilter = {
+      filterDef: service.nodeCategoryFilter,
+      value: 'keep'
+    }
+
+    expect(
+      names(
+        service.searchNode('legacy node', [categoryFilter], undefined, {
+          matchWildcards: false
+        })
+      )
+    ).toEqual(['LegacyNode', 'LegacyNodeHelper'])
+  })
+
+  it('does not demote a superseded node when the include predicate removes its replacement', () => {
+    const defs = [
+      {
+        name: 'LegacyNode',
+        display_name: 'Legacy Node',
+        category: 'keep',
+        superseded_by: 'CurrentNode'
+      },
+      {
+        name: 'LegacyNodeHelper',
+        display_name: 'Legacy Node Helper',
+        category: 'keep'
+      },
+      {
+        name: 'CurrentNode',
+        display_name: 'Legacy Node Current',
+        category: 'drop'
+      }
+    ].map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        description: '',
+        python_module: 'nodes',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+
+    expect(
+      names(
+        service.searchNode('legacy node', [], undefined, {
+          include: (node) => node.category === 'keep'
+        })
+      )
+    ).toEqual(['LegacyNode', 'LegacyNodeHelper'])
   })
 })

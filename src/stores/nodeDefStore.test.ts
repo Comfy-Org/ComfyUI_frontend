@@ -553,5 +553,24 @@ describe('useNodeDefStore', () => {
 
       expect(store.topNodeDefs.map(({ name }) => name)).toEqual(['TestNode'])
     })
+
+    it('places superseded top nodes below their replacement', async () => {
+      store.updateNodeDefs([
+        createMockNodeDef({ name: 'Legacy', superseded_by: 'Current' }),
+        createMockNodeDef({ name: 'Other' }),
+        createMockNodeDef({ name: 'Current' })
+      ])
+      vi.spyOn(axios, 'get').mockResolvedValueOnce({
+        data: { Legacy: 10, Other: 9, Current: 8 }
+      })
+
+      await useNodeFrequencyStore().loadNodeFrequencies()
+
+      expect(store.topNodeDefs.map(({ name }) => name)).toEqual([
+        'Other',
+        'Current',
+        'Legacy'
+      ])
+    })
   })
 })
