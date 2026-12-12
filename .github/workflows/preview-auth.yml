@@ -8,14 +8,36 @@ permissions:
   contents: read
 
 jobs:
-  wait-for-preview:
+  auth-scope:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       (contains(github.event.pull_request.labels.*.name, 'preview') ||
        contains(github.event.pull_request.labels.*.name, 'preview-cpu') ||
        contains(github.event.pull_request.labels.*.name, 'preview-gpu')) &&
       (github.event.action != 'labeled' ||
-       contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name))
+       contains(fromJSON('["preview","preview-cpu","preview-gpu","force-auth-e2e"]'), github.event.label.name))
+    runs-on: ubuntu-24.04
+    outputs:
+      required: ${{ steps.auth.outputs.required }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: .github/scripts/preview-auth-scope.sh
+          sparse-checkout-cone-mode: false
+      - name: Detect preview auth changes
+        id: auth
+        env:
+          FORCE_AUTH_E2E: ${{ contains(github.event.pull_request.labels.*.name, 'force-auth-e2e') }}
+        shell: bash
+        run: |
+          required=$(git diff --no-renames --name-only -z HEAD^1 HEAD | bash .github/scripts/preview-auth-scope.sh)
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+
+  wait-for-preview:
+    needs: auth-scope
+    if: needs.auth-scope.outputs.required == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

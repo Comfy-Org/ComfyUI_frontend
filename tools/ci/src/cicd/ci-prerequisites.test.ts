@@ -257,7 +257,12 @@ function verdict(
 describe('candidate prerequisites', () => {
   it('reports labeled Cloud preview auth independently of the E2E verdict', () => {
     const preview = workflow('preview-auth.yml')
-    const condition = preview.jobs['wait-for-preview'].if
+    const condition = preview.jobs['auth-scope'].if
+    expect(condition).toContain('force-auth-e2e')
+    expect(preview.jobs['wait-for-preview'].needs).toBe('auth-scope')
+    expect(preview.jobs['wait-for-preview'].if).toBe(
+      "needs.auth-scope.outputs.required == 'true'"
+    )
     expect(condition).toContain(
       'github.event.pull_request.head.repo.full_name == github.repository'
     )
@@ -403,4 +408,33 @@ describe('candidate prerequisites', () => {
       expect(Object.keys(called.on)).not.toContain('merge_group')
     }
   )
+})
+
+it('skips preview auth only for known low-risk changes', () => {
+  for (const [files, force, expected] of [
+    [
+      [
+        'README.md',
+        'docs/setup.md',
+        'src/platform/graphRepair/rerouteNodeRepair.ts'
+      ],
+      'false',
+      'false'
+    ],
+    [['src/platform/graphRepair/chart.css'], 'false', 'false'],
+    [['docs/setup.md'], 'true', 'true'],
+    [['README.md', 'unknown.ts'], 'false', 'true'],
+    [['docs/Auth.md'], 'false', 'true'],
+    [['packages/shared/index.ts'], 'false', 'true'],
+    [['.github/scripts/preview-auth.mjs'], 'false', 'true'],
+    [[], 'false', 'true']
+  ] as const) {
+    const run = spawnSync('bash', ['.github/scripts/preview-auth-scope.sh'], {
+      input: files.map((file) => file + '\0').join(''),
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, FORCE_AUTH_E2E: force }
+    })
+    expect(run.status).toBe(0)
+    expect(run.stdout.trim()).toBe(expected)
+  }
 })
