@@ -3,6 +3,8 @@ import { expect, mergeTests } from '@playwright/test'
 import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 const test = mergeTests(agentTest, webSocketFixture, hostTelemetryFixture)
 
@@ -21,7 +23,7 @@ test.describe(
       connectWebSocketToServer: false,
       initialFeatureFlags: { enable_telemetry: true },
       initialLocalStorage: {
-        'Comfy.Agent.WorkflowTabBindings:personal': 'null'
+        [StorageKeys.agentWorkflowTabBindings(agentStorageScope())]: 'null'
       }
     })
 

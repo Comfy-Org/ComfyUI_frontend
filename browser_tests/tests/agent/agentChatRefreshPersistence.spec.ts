@@ -5,6 +5,7 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 // PM-679: the transcript must survive a browser refresh with its content and
 // order intact. `promptHistory` mocks `/api/agent/threads*` statefully (POST
@@ -13,7 +14,7 @@ import { TestIds } from '@e2e/fixtures/selectors'
 // persisted workspace-scoped thread ID from localStorage and calls
 // `hydrateFromServer`, which re-fetches this same history and replays it
 // through `agentConversationStore.hydrate()`.
-const THREAD_KEY = StorageKeys.agentThread('personal')
+const THREAD_KEY = StorageKeys.agentThread(agentStorageScope())
 
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })
