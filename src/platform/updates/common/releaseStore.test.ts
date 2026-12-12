@@ -1,6 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createSharedComposable, until, useStorage } from '@vueuse/core'
 import { useTelemetry } from '@comfyorg/telemetry'
+import type { User } from 'firebase/auth'
 import { compare, valid } from 'semver'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
@@ -12,6 +13,7 @@ import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useReleaseService } from '@/platform/updates/common/releaseService'
+import { useAuthStore } from '@/stores/authStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 // Mock the dependencies
@@ -46,9 +48,15 @@ vi.mock(import('@/platform/updates/common/releaseService'), () => {
   }
 })
 
+vi.mock(import('firebase/auth'))
+
 vi.mock(import('@vueuse/core'), { spy: true })
 vi.mocked(useStorage).mockReturnValue(ref({}))
 vi.mocked(createSharedComposable).mockImplementation((fn) => fn)
+
+function signIn(uid: string | null) {
+  useAuthStore().currentUser = uid ? fromPartial<User>({ uid }) : null
+}
 
 beforeEach(() => {
   const get = vi.fn((key: string) => {
@@ -582,6 +590,132 @@ describe('useReleaseStore', () => {
         'Comfy.Release.Timestamp': expect.any(Number)
       })
     })
+
+    it('remembers the closed note by document ID, newest last and bounded', async () => {
+      const settingStore = useSettingStore()
+      const earlier = Array.from({ length: 20 }, (_, i) => `doc-${i}`)
+      vi.mocked(settingStore.get).mockImplementation((key: string) => {
+        if (key === 'Comfy.Notification.ShowVersionUpdates') return true
+        if (key === 'Comfy.Release.SeenNoteIds') return earlier
+        return null
+      })
+      const store = useReleaseStore()
+      store.releases = [{ ...mockRelease, document_id: 'doc-3' }]
+
+      await store.handleWhatsNewSeen('1.2.0')
+
+      const saved = vi.mocked(settingStore.setMany).mock.calls[0][0]
+      expect(saved['Comfy.Release.SeenNoteIds']).toEqual([
+        ...earlier.filter((id) => id !== 'doc-3'),
+        'doc-3'
+      ])
+    })
+  })
+
+  describe("What's New seen tracking", () => {
+    const general = {
+      ...mockRelease,
+      id: 3760,
+      document_id: 'doc-general',
+      targeted: false
+    }
+    const targeted = {
+      ...mockRelease,
+      id: 3761,
+      document_id: 'doc-targeted',
+      targeted: true
+    }
+
+    function seen(settings: {
+      version?: string
+      status?: string
+      noteIds?: string[]
+    }) {
+      vi.mocked(useSettingStore().get).mockImplementation((key: string) => {
+        if (key === 'Comfy.Notification.ShowVersionUpdates') return true
+        if (key === 'Comfy.Release.Version') return settings.version ?? null
+        if (key === 'Comfy.Release.Status') return settings.status ?? null
+        if (key === 'Comfy.Release.SeenNoteIds') return settings.noteIds ?? []
+        return null
+      })
+    }
+
+    beforeEach(() => {
+      useSystemStatsStore().systemStats!.system.comfyui_version = '1.2.0'
+      vi.mocked(compare).mockReturnValue(0)
+    })
+
+    it('hides a note the user already closed', () => {
+      seen({ noteIds: ['doc-general'] })
+      const store = useReleaseStore()
+      store.releases = [general]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
+
+    it('keeps a closed note hidden in another language (new id, same document)', () => {
+      seen({ noteIds: ['doc-general'] })
+      const store = useReleaseStore()
+      store.releases = [{ ...general, id: 3763 }]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
+
+    it('shows a targeted note to someone who closed that version before IDs were stored', () => {
+      seen({ version: '1.2.0', status: "what's new seen" })
+      const store = useReleaseStore()
+      store.releases = [targeted, general]
+
+      expect(store.shouldShowPopup).toBe(true)
+    })
+
+    it('still hides an untargeted note closed before IDs were stored', () => {
+      seen({ version: '1.2.0', status: "what's new seen" })
+      const store = useReleaseStore()
+      store.releases = [general]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
+
+    it('does not re-show the general note after a closed targeted note goes away', () => {
+      seen({
+        version: '1.2.0',
+        status: "what's new seen",
+        noteIds: ['doc-general', 'doc-targeted']
+      })
+      const store = useReleaseStore()
+      store.releases = [general]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
+
+    it('closing a targeted note records only its ID, not the version', async () => {
+      seen({})
+      const store = useReleaseStore()
+      store.releases = [targeted, general]
+
+      await store.handleWhatsNewSeen('1.2.0')
+
+      expect(useSettingStore().setMany).toHaveBeenCalledWith({
+        'Comfy.Release.SeenNoteIds': ['doc-targeted']
+      })
+    })
+
+    it('shows the unseen general note after a closed targeted note goes away', () => {
+      seen({ noteIds: ['doc-targeted'] })
+      const store = useReleaseStore()
+      store.releases = [general]
+
+      expect(store.shouldShowPopup).toBe(true)
+    })
+
+    it('falls back to the version when the API sends no document ID', () => {
+      seen({ version: '1.2.0', status: "what's new seen" })
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
   })
 
   describe('popup visibility', () => {
@@ -684,6 +818,142 @@ describe('useReleaseStore', () => {
   describe('isCloud environment (FE-1237)', () => {
     beforeEach(() => {
       mockData.isCloud = true
+      vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue(null)
+    })
+
+    it('sends the auth header so the server can target cohorts', async () => {
+      const store = useReleaseStore()
+      const releaseService = useReleaseService()
+      vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue({
+        Authorization: 'Bearer token'
+      })
+      vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
+
+      await store.initialize()
+
+      expect(releaseService.getReleases).toHaveBeenCalledWith(
+        expect.objectContaining({ project: 'cloud' }),
+        {
+          deployEnvironment: undefined,
+          authHeader: { Authorization: 'Bearer token' }
+        }
+      )
+    })
+
+    it('still fetches untargeted release notes when auth fails', async () => {
+      const store = useReleaseStore()
+      const releaseService = useReleaseService()
+      vi.mocked(useAuthStore().getAuthHeader).mockRejectedValue(
+        new Error('not signed in')
+      )
+      vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
+
+      await store.initialize()
+
+      expect(releaseService.getReleases).toHaveBeenCalledWith(
+        expect.objectContaining({ project: 'cloud' }),
+        { deployEnvironment: undefined }
+      )
+    })
+
+    describe('when the signed-in user changes', () => {
+      const userARelease = { ...mockRelease, id: 10, content: 'For user A' }
+      const userBRelease = { ...mockRelease, id: 11, content: 'For user B' }
+
+      beforeEach(() => {
+        signIn('user-a')
+      })
+
+      it("drops the previous user's notes and refetches on account switch", async () => {
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
+          userARelease
+        ])
+        await store.initialize()
+        expect(store.releases).toEqual([userARelease])
+
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
+          userBRelease
+        ])
+        signIn('user-b')
+        await nextTick()
+        expect(store.releases).not.toContainEqual(userARelease)
+
+        await vi.waitFor(() => expect(store.releases).toEqual([userBRelease]))
+        expect(releaseService.getReleases).toHaveBeenCalledTimes(2)
+      })
+
+      it("clears the previous user's notes on logout", async () => {
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
+          userARelease
+        ])
+        await store.initialize()
+
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([])
+        signIn(null)
+        await nextTick()
+
+        expect(store.releases).toEqual([])
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(2)
+        )
+        expect(store.releases).toEqual([])
+      })
+
+      it('discards a response that was requested for the previous user', async () => {
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        let resolveUserA: (value: ReleaseNote[] | null) => void = () => {}
+        vi.mocked(releaseService.getReleases)
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              resolveUserA = resolve
+            })
+          )
+          .mockResolvedValueOnce([userBRelease])
+
+        const userAFetch = store.fetchReleases()
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
+        )
+
+        signIn('user-b')
+        await nextTick()
+        await vi.waitFor(() => expect(store.releases).toEqual([userBRelease]))
+
+        resolveUserA([userARelease])
+        await userAFetch
+
+        expect(store.releases).toEqual([userBRelease])
+        expect(store.isLoading).toBe(false)
+      })
+
+      it('refetches once sign-in completes after the first fetch', async () => {
+        signIn(null)
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
+        await store.initialize()
+
+        vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue({
+          Authorization: 'Bearer token'
+        })
+        signIn('user-a')
+        await nextTick()
+
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenLastCalledWith(
+            expect.objectContaining({ project: 'cloud' }),
+            {
+              deployEnvironment: undefined,
+              authHeader: { Authorization: 'Bearer token' }
+            }
+          )
+        )
+      })
     })
 
     it('should use comfyui_version, not cloud_version, as the current version', async () => {
