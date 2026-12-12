@@ -471,6 +471,24 @@ describe('reportError', () => {
     )
   })
 
+  it('never sends the host a held report flushed while the user opted out', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    hostTelemetryEnabled.mockReturnValue(false)
+    installDesktopBridge()
+    const { reportError, flushErrorReports } = await loadReportError()
+
+    reportError(new Error('held while unknown'), eligible)
+    hostTelemetryOptedOut.mockReturnValue(true)
+    flushErrorReports()
+
+    hostTelemetryEnabled.mockReturnValue(true)
+    hostTelemetryOptedOut.mockReturnValue(false)
+    flushErrorReports()
+
+    expect(captureDesktopException).not.toHaveBeenCalled()
+  })
+
   it('keeps an opted-out report for the other sinks', async () => {
     sentryLive(false)
     datadogLive(false)

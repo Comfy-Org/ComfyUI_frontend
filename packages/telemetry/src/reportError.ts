@@ -48,7 +48,6 @@ interface DeliveryState {
   sentry: boolean
   datadog: boolean
   desktop: boolean
-  /** Raised or held during a host telemetry opt-out: never sent to the host. */
   desktopDeclined: boolean
 }
 interface PendingReport {
@@ -336,6 +335,11 @@ function hasLiveSink(): boolean {
 }
 export function flushErrorReports(): void {
   if (!pendingReports.length) return
+  if (isHostTelemetryOptedOut()) {
+    for (const report of pendingReports) {
+      report.delivered = { ...report.delivered, desktopDeclined: true }
+    }
+  }
   if (!hasLiveSink()) return
   const drained = pendingReports.splice(0, pendingReports.length)
   for (const report of drained) {
