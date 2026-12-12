@@ -22,6 +22,7 @@ import type {
   JobDetail,
   RawJobListItem
 } from '@comfyorg/api-client/jobs/jobTypes'
+import type { ListAssetsResponse } from '@comfyorg/ingest-types'
 
 const test = mergeTests(
   comfyPageFixture,
@@ -93,7 +94,7 @@ const multiOutputJobDetail: JobDetail = {
 }
 
 const previewableCountJob = createRouteMockJob({
-  id: 'previewable-count-job',
+  id: '00000000-0000-4000-a000-000000000004',
   create_time: routeMockJobTimestamp - 4_000,
   execution_start_time: routeMockJobTimestamp - 4_000,
   execution_end_time: routeMockJobTimestamp,
@@ -137,6 +138,20 @@ const previewableCountJobDetail: JobDetail = {
   }
 }
 
+const unmatchedJob = createRouteMockJob({
+  id: '00000000-0000-4000-a000-000000000005',
+  create_time: routeMockJobTimestamp - 5_000,
+  execution_start_time: routeMockJobTimestamp - 5_000,
+  execution_end_time: routeMockJobTimestamp,
+  preview_output: {
+    filename: 'unmatched-output.png',
+    subfolder: '',
+    type: 'output',
+    nodeId: '5',
+    mediaType: 'images'
+  }
+})
+
 const generatedJobs: RawJobListItem[] = [alphaJob, betaJob]
 
 const viewFiles = {
@@ -146,7 +161,47 @@ const viewFiles = {
   'multi-output-a.png': {},
   'multi-output-b.png': {},
   'previewable-count-a.png': {},
-  'previewable-count-b.png': {}
+  'previewable-count-b.png': {},
+  'unmatched-output.png': {}
+}
+
+const previewableCountCloudAssets: ListAssetsResponse = {
+  assets: ['previewable-count-a.png', 'previewable-count-b.png'].map(
+    (name, index) => ({
+      id: `00000000-0000-4000-b000-00000000000${index}`,
+      name,
+      job_id: previewableCountJob.id,
+      mime_type: 'image/png',
+      tags: ['output'],
+      preview_url: `/api/view?filename=${name}&type=output`,
+      created_at: new Date(
+        previewableCountJob.create_time - index
+      ).toISOString(),
+      updated_at: new Date(
+        previewableCountJob.create_time - index
+      ).toISOString()
+    })
+  ),
+  total: 2,
+  has_more: false
+}
+
+const touchControlsCloudAssets: ListAssetsResponse = {
+  assets: [
+    ...previewableCountCloudAssets.assets,
+    {
+      id: '00000000-0000-4000-b000-000000000010',
+      name: 'unmatched-output.png',
+      job_id: unmatchedJob.id,
+      mime_type: 'image/png',
+      tags: ['output'],
+      preview_url: '/api/view?filename=unmatched-output.png&type=output',
+      created_at: new Date(unmatchedJob.create_time).toISOString(),
+      updated_at: new Date(unmatchedJob.create_time).toISOString()
+    }
+  ],
+  total: 3,
+  has_more: false
 }
 
 async function mockInputFiles(page: Page, files: readonly string[]) {
@@ -360,7 +415,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
           await jobsRoutes.mockJobsQueue([])
           await jobsRoutes.mockJobsHistory([previewableCountJob])
           await jobsRoutes.mockJobDetail(
-            'previewable-count-job',
+            previewableCountJob.id,
             previewableCountJobDetail
           )
           await mockInputFiles(page, ['imported.png'])
@@ -384,6 +439,64 @@ test.describe('FE-130 assets sidebar route mocks', () => {
       await expect(tab.backToAssetsButton).toBeVisible()
       await expect(tab.assetCards).toHaveCount(2)
     })
+  })
+
+  test.describe('mobile touch controls', () => {
+    test.use({
+      assetMocks: {
+        setup: async (assets, page) => {
+          await assets.mockCloudAssets(touchControlsCloudAssets)
+          const jobsRoutes = new JobsRouteMocker(page)
+          await jobsRoutes.mockJobsQueue([])
+          await jobsRoutes.mockJobsHistory([previewableCountJob, unmatchedJob])
+          await jobsRoutes.mockJobDetail(
+            previewableCountJob.id,
+            previewableCountJobDetail
+          )
+          await mockInputFiles(page, ['imported.png'])
+          await mockViewFiles(page, viewFiles)
+        }
+      }
+    })
+
+    const touchControlNames = {
+      assetName: 'previewable-count-a',
+      groupedAssetName: 'previewable-count-b',
+      unmatchedAssetName: 'unmatched-output'
+    }
+
+    test('@mobile list, filter, group, select, and delete controls remain usable', async ({
+      comfyPage
+    }) => {
+      await comfyPage.menu.assetsTab.expectTouchControlsUsable(
+        touchControlNames
+      )
+    })
+
+    test('@mobile-ios @cloud list, filter, group, select, and delete controls remain usable', async ({
+      comfyPage
+    }) => {
+      await comfyPage.menu.assetsTab.expectTouchControlsUsable(
+        touchControlNames
+      )
+    })
+
+    for (const tag of ['@mobile', '@mobile-ios @cloud'] as const) {
+      test(`${tag} selection bar keeps the Delete action fully on screen`, async ({
+        comfyPage
+      }) => {
+        const tab = comfyPage.menu.assetsTab
+        await tab.open()
+
+        await tab.getAssetCardByName(touchControlNames.assetName).tap()
+        test.fail(
+          true,
+          'Known defect: at phone width the Delete button overflows the selection bar and the sidebar clips about a quarter of it'
+        )
+        await expect(tab.selectionFooter).toBeInViewport({ ratio: 1 })
+        await expect(tab.deleteSelectedButton).toBeInViewport({ ratio: 1 })
+      })
+    }
   })
 
   test('deletes a generated output asset through explicit history refresh', async ({
