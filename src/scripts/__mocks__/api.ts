@@ -81,6 +81,8 @@ const actions = vi.mockObject<
     | 'getRawLogs'
     | 'getShareableAssets'
     | 'socketAuthParams'
+    | 'freeMemory'
+    | 'interrupt'
   >
 >(
   {
@@ -149,7 +151,9 @@ const actions = vi.mockObject<
     async getShareableAssets() {
       assert.fail('Configure api.getShareableAssets for this test')
     },
-    socketAuthParams: async () => new URLSearchParams()
+    socketAuthParams: async () => new URLSearchParams(),
+    async freeMemory() {},
+    async interrupt() {}
   },
   { spy: true }
 )

@@ -17,7 +17,12 @@ import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscr
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCoreCommands } from '@/composables/useCoreCommands'
 import { useExternalLink } from '@/composables/useExternalLink'
-import { LGraphNode, LGraphGroup } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphEventMode,
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -37,7 +42,15 @@ import { app } from '@/scripts/app'
 import { useModelStore } from '@/stores/modelStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { resetOnboardingState } from '@/platform/onboarding/onboardingReset'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import {
+  useCanvasStore,
+  useTitleEditorStore
+} from '@/renderer/core/canvas/canvasStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import {
+  DEFAULT_DARK_THEME_PRESET,
+  DEFAULT_LIGHT_THEME_PRESET
+} from '@comfyorg/theme-core/builtInThemePresets'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -291,7 +304,7 @@ describe('useCoreCommands', () => {
 
     useSettingStore().settingValues['Comfy.ConfirmClear'] = false
 
-    global.confirm = vi.fn().mockReturnValue(true)
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
   })
 
   describe('ClearWorkflow command', () => {
@@ -334,7 +347,7 @@ describe('useCoreCommands', () => {
     it('should respect confirmation setting', async () => {
       useSettingStore().settingValues['Comfy.ConfirmClear'] = true
 
-      global.confirm = vi.fn().mockReturnValue(false)
+      vi.stubGlobal('confirm', vi.fn().mockReturnValue(false))
 
       const commands = useCoreCommands()
       const clearCommand = commands.find(
@@ -1496,6 +1509,361 @@ describe('useCoreCommands', () => {
 
       expect(useToast().warning).toHaveBeenCalled()
       expect(useToast().error).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('canvas, settings and help commands', () => {
+    function findCmd(id: string) {
+      const cmd = useCoreCommands().find((c) => c.id === id)
+      if (!cmd) expect.fail(`command ${id} is not registered`)
+      return cmd
+    }
+
+    function useSelectionCanvas(...items: (LGraphNode | LGraphGroup)[]) {
+      const graph = new LGraph()
+      for (const item of items) graph.add(item)
+      const previous = pick(app.canvas, ['graph', 'selectedItems'])
+      Object.assign(app.canvas, { graph, selectedItems: new Set(items) })
+      onTestFinished(() => {
+        Object.assign(app.canvas, previous)
+      })
+      return graph
+    }
+
+    function sizedNode(title: string, pos: [number, number] = [0, 0]) {
+      const node = new LGraphNode(title)
+      node.pos = pos
+      node.size = [200, 100]
+      return node
+    }
+
+    describe('Undo/Redo', () => {
+      it('Comfy.Undo undoes on the active workflow change tracker', async () => {
+        await findCmd('Comfy.Undo').function()
+
+        expect(mockChangeTracker.undo).toHaveBeenCalledOnce()
+      })
+
+      it('Comfy.Redo redoes on the active workflow change tracker', async () => {
+        await findCmd('Comfy.Redo').function()
+
+        expect(mockChangeTracker.redo).toHaveBeenCalledOnce()
+      })
+    })
+
+    describe('Comfy.Canvas.ToggleLinkVisibility', () => {
+      it('hides links when they are visible', async () => {
+        const settings = useSettingStore()
+        settings.settingValues['Comfy.LinkRenderMode'] = LiteGraph.LINEAR_LINK
+
+        await findCmd('Comfy.Canvas.ToggleLinkVisibility').function()
+
+        expect(settings.get('Comfy.LinkRenderMode')).toBe(LiteGraph.HIDDEN_LINK)
+      })
+
+      it('restores the render mode that was visible before hiding', async () => {
+        const settings = useSettingStore()
+        settings.settingValues['Comfy.LinkRenderMode'] = LiteGraph.LINEAR_LINK
+        const toggle = findCmd('Comfy.Canvas.ToggleLinkVisibility')
+
+        await toggle.function()
+        await toggle.function()
+
+        expect(settings.get('Comfy.LinkRenderMode')).toBe(LiteGraph.LINEAR_LINK)
+      })
+    })
+
+    it.for([
+      ['Comfy.Canvas.ToggleMinimap', 'Comfy.Minimap.Visible'],
+      ['Comfy.ToggleQPOV2', 'Comfy.Queue.QPOV2']
+    ] as const)('%s flips %s', async ([id, setting]) => {
+      const settings = useSettingStore()
+      settings.settingValues[setting] = false
+
+      await findCmd(id).function()
+      expect(settings.get(setting)).toBe(true)
+
+      await findCmd(id).function()
+      expect(settings.get(setting)).toBe(false)
+    })
+
+    describe('Comfy.Canvas.MoveSelectedNodes', () => {
+      beforeEach(() => {
+        useSettingStore().settingValues['Comfy.SnapToGrid.GridSize'] = 10
+      })
+
+      it.for([
+        { id: 'Comfy.Canvas.MoveSelectedNodes.Up', pos: [100, 190] },
+        { id: 'Comfy.Canvas.MoveSelectedNodes.Down', pos: [100, 210] },
+        { id: 'Comfy.Canvas.MoveSelectedNodes.Left', pos: [90, 200] },
+        { id: 'Comfy.Canvas.MoveSelectedNodes.Right', pos: [110, 200] }
+      ])(
+        '$id moves the selection one grid step to $pos',
+        async ({ id, pos }) => {
+          const node = sizedNode('Moved', [100, 200])
+          useSelectionCanvas(node)
+
+          await findCmd(id).function()
+
+          expect([...node.pos]).toEqual(pos)
+        }
+      )
+
+      it('leaves unselected nodes where they are', async () => {
+        const unselected = sizedNode('Unselected', [100, 200])
+        const graph = useSelectionCanvas()
+        graph.add(unselected)
+
+        await findCmd('Comfy.Canvas.MoveSelectedNodes.Up').function()
+
+        expect([...unselected.pos]).toEqual([100, 200])
+      })
+    })
+
+    describe('Comfy.ToggleLinear', () => {
+      it('enters app mode and records the default keybind source', async () => {
+        useCanvasStore().linearMode = false
+
+        await findCmd('Comfy.ToggleLinear').function()
+
+        expect(useCanvasStore().linearMode).toBe(true)
+        expect(useTelemetry()?.trackEnterLinear).toHaveBeenCalledWith({
+          source: 'keybind'
+        })
+      })
+
+      it('records the caller-supplied source', async () => {
+        useCanvasStore().linearMode = false
+
+        await findCmd('Comfy.ToggleLinear').function({ source: 'menu' })
+
+        expect(useTelemetry()?.trackEnterLinear).toHaveBeenCalledWith({
+          source: 'menu'
+        })
+      })
+
+      it('leaves app mode without recording another entry', async () => {
+        useCanvasStore().linearMode = true
+
+        await findCmd('Comfy.ToggleLinear').function()
+
+        expect(useCanvasStore().linearMode).toBe(false)
+        expect(useTelemetry()?.trackEnterLinear).not.toHaveBeenCalled()
+      })
+    })
+
+    describe('Memory commands', () => {
+      it.for([
+        ['Comfy.Memory.UnloadModels', false],
+        ['Comfy.Memory.UnloadModelsAndExecutionCache', true]
+      ] as const)(
+        '%s frees memory with freeExecutionCache=%s when manual unload is allowed',
+        async ([id, freeExecutionCache]) => {
+          useSettingStore().settingValues['Comfy.Memory.AllowManualUnload'] =
+            true
+
+          await findCmd(id).function()
+
+          expect(api.freeMemory).toHaveBeenCalledWith({ freeExecutionCache })
+        }
+      )
+
+      it.for([
+        'Comfy.Memory.UnloadModels',
+        'Comfy.Memory.UnloadModelsAndExecutionCache'
+      ])('%s refuses when manual unload is disabled', async (id) => {
+        useSettingStore().settingValues['Comfy.Memory.AllowManualUnload'] =
+          false
+
+        await findCmd(id).function()
+
+        expect(api.freeMemory).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalled()
+      })
+    })
+
+    describe('Comfy.Canvas.FitView', () => {
+      function useFitCanvas(empty: boolean) {
+        const fitViewToSelectionAnimated = vi.fn()
+        Object.assign(app.canvas, { empty, fitViewToSelectionAnimated })
+        Object.assign(app.canvas.ds, { getViewportSize: () => [800, 600] })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app.canvas, 'empty')
+          Reflect.deleteProperty(app.canvas, 'fitViewToSelectionAnimated')
+          Reflect.deleteProperty(app.canvas.ds, 'getViewportSize')
+        })
+        return fitViewToSelectionAnimated
+      }
+
+      it('reports an empty canvas instead of fitting the view', async () => {
+        const fit = useFitCanvas(true)
+
+        await findCmd('Comfy.Canvas.FitView').function()
+
+        expect(fit).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalled()
+      })
+
+      it('fits to the visible viewport when the canvas has content', async () => {
+        const fit = useFitCanvas(false)
+
+        await findCmd('Comfy.Canvas.FitView').function()
+
+        expect(fit).toHaveBeenCalledWith({ viewport: [0, 0, 800, 600] })
+      })
+    })
+
+    it('Comfy.Interrupt interrupts the requested job and tells the user', async () => {
+      await findCmd('Comfy.Interrupt').function({ jobId: 'job-1' })
+
+      expect(api.interrupt).toHaveBeenCalledWith('job-1')
+      expect(useToast().info).toHaveBeenCalled()
+    })
+
+    it('Comfy.ToggleTheme alternates between the dark and light presets', async () => {
+      const settings = useSettingStore()
+      const theme = useThemeStore()
+      const toggleTheme = findCmd('Comfy.ToggleTheme')
+      theme.activePresetId = DEFAULT_DARK_THEME_PRESET.id
+
+      await toggleTheme.function()
+      expect(settings.get('Comfy.ColorPalette')).toBe(
+        DEFAULT_LIGHT_THEME_PRESET.id
+      )
+
+      theme.activePresetId = DEFAULT_LIGHT_THEME_PRESET.id
+      await toggleTheme.function()
+      expect(settings.get('Comfy.ColorPalette')).toBe(
+        DEFAULT_DARK_THEME_PRESET.id
+      )
+    })
+
+    describe('selected node commands', () => {
+      it.for([
+        ['Comfy.Canvas.ToggleSelectedNodes.Mute', LGraphEventMode.NEVER],
+        ['Comfy.Canvas.ToggleSelectedNodes.Bypass', LGraphEventMode.BYPASS]
+      ] as const)('%s puts the selection into mode %s', async ([id, mode]) => {
+        const node = sizedNode('Toggled')
+        useSelectionCanvas(node)
+
+        await findCmd(id).function()
+
+        expect(node.mode).toBe(mode)
+      })
+
+      it('Pin pins every selected node', async () => {
+        const node = sizedNode('Pinned')
+        useSelectionCanvas(node)
+
+        await findCmd('Comfy.Canvas.ToggleSelectedNodes.Pin').function()
+
+        expect(node.pinned).toBe(true)
+      })
+
+      it('Collapse collapses every selected node', async () => {
+        const node = sizedNode('Collapsed')
+        useSelectionCanvas(node)
+
+        await findCmd('Comfy.Canvas.ToggleSelectedNodes.Collapse').function()
+
+        expect(node.collapsed).toBe(true)
+      })
+
+      it('Resize sizes every selected node to its computed size', async () => {
+        const node = sizedNode('Resized')
+        node.size = [999, 999]
+        useSelectionCanvas(node)
+
+        await findCmd('Comfy.Canvas.Resize').function()
+
+        expect([...node.size]).toEqual([...node.computeSize()])
+      })
+    })
+
+    describe('Comfy.Graph.GroupSelectedNodes', () => {
+      it('reports an empty selection instead of creating a group', async () => {
+        const graph = useSelectionCanvas()
+
+        await findCmd('Comfy.Graph.GroupSelectedNodes').function()
+
+        expect(graph.groups).toHaveLength(0)
+        expect(useToast().error).toHaveBeenCalled()
+      })
+
+      it('adds a group around the selection and opens its title editor', async () => {
+        const node = sizedNode('Grouped', [100, 100])
+        const graph = useSelectionCanvas(node)
+
+        await findCmd('Comfy.Graph.GroupSelectedNodes').function()
+
+        expect(graph.groups).toHaveLength(1)
+        const [group] = graph.groups
+        expect(group.nodes).toContain(node)
+        expect(useTitleEditorStore().titleEditorTarget).toBe(group)
+      })
+    })
+
+    it('Comfy.Graph.ConvertToSubgraph selects the node the conversion produced', async () => {
+      const produced = {}
+      const graph = app.canvas.graph
+      if (!graph) expect.fail('the test canvas has no graph')
+      vi.mocked(graph.convertToSubgraph).mockReturnValue(
+        fromPartial<ReturnType<LGraph['convertToSubgraph']>>({
+          node: produced
+        })
+      )
+
+      await findCmd('Comfy.Graph.ConvertToSubgraph').function()
+
+      expect(app.canvas.select).toHaveBeenCalledWith(produced)
+    })
+
+    it('Comfy.ContactSupport opens the support form in a disowned tab', async () => {
+      const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+
+      await findCmd('Comfy.ContactSupport').function()
+
+      expect(openSpy).toHaveBeenCalledWith(
+        expect.stringContaining('/forms/question'),
+        '_blank',
+        'noopener,noreferrer'
+      )
+    })
+
+    describe('Help links', () => {
+      let openSpy: ReturnType<typeof vi.spyOn>
+
+      beforeEach(() => {
+        openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+      })
+
+      it('Comfy.Help.OpenComfyUIDocs opens the localised docs and tracks the click', async () => {
+        const { buildDocsUrl } = useExternalLink()
+
+        await findCmd('Comfy.Help.OpenComfyUIDocs').function()
+
+        expect(useTelemetry()?.trackHelpResourceClicked).toHaveBeenCalledWith(
+          expect.objectContaining({ resource_type: 'docs', source: 'menu' })
+        )
+        expect(openSpy).toHaveBeenCalledWith(
+          buildDocsUrl('/', { campaign: 'help_menu', includeLocale: true }),
+          '_blank'
+        )
+      })
+
+      it('Comfy.Help.OpenComfyUIForum opens the forum and tracks the click', async () => {
+        const { staticUrls } = useExternalLink()
+
+        await findCmd('Comfy.Help.OpenComfyUIForum').function()
+
+        expect(useTelemetry()?.trackHelpResourceClicked).toHaveBeenCalledWith(
+          expect.objectContaining({
+            resource_type: 'help_feedback',
+            source: 'menu'
+          })
+        )
+        expect(openSpy).toHaveBeenCalledWith(staticUrls.forum, '_blank')
+      })
     })
   })
 })
