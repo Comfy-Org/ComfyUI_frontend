@@ -6,9 +6,12 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { createToastId } from '@/types/toastId'
 
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+
 import type { DocOpFailure } from './docFrameClient'
 import { createReportBudget } from './opSender'
 import type { OpsResultView } from './opSender'
+import { refusedWidgetCause } from './refusedWidgetCause'
 import { reportLostEdit } from './reportLostEdit'
 
 const NOTICE_LIFE_MS = 10_000
@@ -89,12 +92,32 @@ function rejectedTarget(op: Op | undefined): string | undefined {
   }
 }
 
-function rejectedOpContext(op: Op | undefined): {
+type FindLiveNode = (nodeId: string | number) => LGraphNode | undefined
+
+/**
+ * A refused `set_widget` also carries the widget, the live node's class and
+ * a cause token, so refusals can be attributed (FRONT-3704): Desktop forwards
+ * only the token, the other sinks get the names too.
+ */
+function rejectedOpContext(
+  op: Op | undefined,
+  findLiveNode: FindLiveNode
+): {
   nodeId?: string | number
   classType?: string
+  widget?: string
+  widgetCause?: string
 } {
   switch (op?.op) {
-    case 'set_widget':
+    case 'set_widget': {
+      const node = findLiveNode(op.node_id)
+      return {
+        nodeId: op.node_id,
+        widget: op.widget,
+        widgetCause: refusedWidgetCause(node, op.widget),
+        ...(node?.type ? { classType: node.type } : {})
+      }
+    }
     case 'set_node_field':
     case 'delete_node':
       return { nodeId: op.node_id }
@@ -146,7 +169,9 @@ function noticeKey(widgetWrite: boolean, partial: boolean): string {
     : 'agent.editRejected.generic'
 }
 
-export function createRejectedOpNotifier() {
+export function createRejectedOpNotifier(
+  findLiveNode: FindLiveNode = () => undefined
+) {
   const throttledToasts = new Map<
     string,
     ThrottledFunction<(description: string) => void>
@@ -188,7 +213,7 @@ export function createRejectedOpNotifier() {
         errorType: widgetWrite
           ? 'error_applying_agent_widget_edit'
           : 'error_applying_agent_graph_edit',
-        ...rejectedOpContext(failed && rejectedOp(ops, failed))
+        ...rejectedOpContext(failed && rejectedOp(ops, failed), findLiveNode)
       }
     )
   }

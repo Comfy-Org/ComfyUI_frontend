@@ -243,6 +243,25 @@ describe('a human edit the doc host rejects', () => {
     )
   })
 
+  // Desktop forwards tags but not context, so the cause rides as a tag.
+  it('reports the refused widget and a cause tag for a refused widget write', async () => {
+    const { submit } = mountFollower()
+
+    answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'unknown_widget'))
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: expect.objectContaining({ widget_cause: 'no_live_node' }),
+        context: expect.objectContaining({
+          nodeId: WIDGET_EDIT.node_id,
+          widget: WIDGET_EDIT.widget,
+          widgetCause: 'no_live_node'
+        })
+      })
+    )
+  })
+
   it('reports the rejected node id and class on the telemetry context when the rejected op added a node', async () => {
     const { submit } = mountFollower()
 

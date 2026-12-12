@@ -26,6 +26,8 @@ export function reportLostEdit(
     nodeId?: string | number
     classType?: string
     widget?: string
+    /** `RefusedWidgetCause` token; also a tag so the Desktop path keeps it. */
+    widgetCause?: string
     message?: string
     failedIndex?: number
     intentSource?: string
@@ -57,7 +59,8 @@ export function reportLostEdit(
         tab: api.clientId,
         outcome: kind,
         code: cause.code,
-        ...(cause.reason ? { reason: cause.reason } : {})
+        ...(cause.reason ? { reason: cause.reason } : {}),
+        ...(cause.widgetCause ? { widget_cause: cause.widgetCause } : {})
       },
       context
     })
