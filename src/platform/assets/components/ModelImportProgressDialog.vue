@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { unrefElement, whenever } from '@vueuse/core'
+import { unrefElement, useEventListener, whenever } from '@vueuse/core'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
@@ -140,8 +140,20 @@ async function restoreFocusAfterCancel() {
 }
 
 async function cancelDownload(taskId: TaskId) {
-  const focusWasInJobList = jobList.value?.contains(document.activeElement)
-  const result = await assetDownloadStore.cancelDownload(taskId)
+  const focusedControl = document.activeElement
+  const focusWasInJobList = jobList.value?.contains(focusedControl)
+  let focusMoved = false
+  const stopTrackingFocus = useEventListener(
+    document,
+    'focusin',
+    (event) => {
+      focusMoved = event.target !== focusedControl
+    },
+    true
+  )
+  const result = await assetDownloadStore
+    .cancelDownload(taskId)
+    .finally(stopTrackingFocus)
   if (!result.ok) {
     reportError(result.error, {
       surface: 'assets',
@@ -150,7 +162,7 @@ async function cancelDownload(taskId: TaskId) {
     })
     toastErrorHandler(result.error)
   }
-  if (focusWasInJobList) await restoreFocusAfterCancel()
+  if (focusWasInJobList && !focusMoved) await restoreFocusAfterCancel()
 }
 </script>
 
