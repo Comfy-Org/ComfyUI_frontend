@@ -968,4 +968,56 @@ describe('interior node reads', () => {
     expect(readInteriorInputNames(doc, definition.id, '1')).toEqual([])
     expect(readInteriorInputNames(doc, definition.id, '7')).toBeNull()
   })
+
+  it('accepts an interior connect routed through the sole host at the document slot', () => {
+    const { definition, doc } = seedHosts(1)
+    const stamp = (n: number) => ({
+      actor: 'human:test:tab',
+      base_version: 1,
+      stamp: [n, 'human:test:tab'] as [number, string]
+    })
+
+    const result = applyOps(
+      doc,
+      [
+        {
+          op: 'add_node',
+          path: ['10'],
+          node_id: 7,
+          class_type: 'dummy',
+          pos: [0, 0],
+          node: {
+            id: 7,
+            type: 'dummy',
+            pos: [0, 0],
+            inputs: [],
+            outputs: [{ name: 'image', type: 'IMAGE', links: [] }]
+          },
+          op_id: 'd'.repeat(32),
+          ...stamp(1)
+        },
+        {
+          op: 'connect',
+          path: ['10'],
+          link_id: 8,
+          from_node: 7,
+          from_slot: 0,
+          to_node: 2,
+          to_slot: 0,
+          link_type: 'IMAGE',
+          op_id: 'e'.repeat(32),
+          ...stamp(2)
+        }
+      ],
+      CATALOG
+    )
+
+    expect(outcomesOf(result)).toEqual(['applied', 'applied'])
+    const links = storedDefinition(doc, definition.id).get('links')
+    assert.instanceOf(links, Y.Map)
+    expect(links.get('8')).toEqual(
+      expect.objectContaining({ origin_id: 7, target_id: 2, target_slot: 0 })
+    )
+    expect(doc.getMap<unknown>('links').has('8')).toBe(false)
+  })
 })
