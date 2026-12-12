@@ -87,7 +87,7 @@ function reportWidgetRefusal(
   })
 }
 
-/** Loads a node's saved components into their stores, renaming any output name another same-type output in the graph already holds. */
+/** Loads a node's saved components into their stores, renaming any output name another output in the graph already holds. */
 export function adoptNodeComponents(
   graph: LGraph | Subgraph,
   node: LGraphNode
