@@ -1,5 +1,5 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
@@ -12,6 +12,7 @@ import {
   applyViewport,
   measureViewportFromElement
 } from '@/renderer/core/canvas/canvasViewport'
+import { useCanvasResize } from '@/renderer/core/canvas/useCanvasResize'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 
@@ -1204,11 +1205,7 @@ export class ComfyApp implements IComfyApp {
       }
     )
 
-    useResizeObserver(this.canvasElRef, ([canvasEl]) => {
-      if (canvasEl.target instanceof HTMLCanvasElement) {
-        this.resizeCanvas(canvasEl.target)
-      }
-    })
+    useCanvasResize(this.canvasElRef, (canvasEl) => this.resizeCanvas(canvasEl))
 
     await useSettingStore().activateExtensionSettingCallbacks()
 
