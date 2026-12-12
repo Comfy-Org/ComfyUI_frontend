@@ -464,21 +464,28 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
           .getByRole('button', { name: 'image', exact: true })
       )
       await expect(dropdown.trigger).toContainText(selectedName)
+      const selectedImage = dropdown.menu.getByRole('img', {
+        name: selectedName,
+        exact: true
+      })
 
-      await dropdown.open()
-      await dropdown.expectItemShownWhole(selectedName)
+      await test.step('Open the image picker', async () => {
+        await dropdown.open()
+        await dropdown.expectItemShownWhole(selectedName)
+      })
 
-      await test.step('reopening after scrolling away shows it again', async () => {
-        const selectedImage = dropdown.menu.getByRole('img', {
-          name: selectedName,
-          exact: true
-        })
+      await test.step('Scroll to the top', async () => {
         await selectedImage.hover()
         await comfyPage.page.mouse.wheel(0, -100_000)
         await expect(selectedImage).toBeHidden()
+      })
+
+      await test.step('Close the picker', async () => {
         await comfyPage.page.keyboard.press('Escape')
         await expect(dropdown.menu).toBeHidden()
+      })
 
+      await test.step('Open it again', async () => {
         await dropdown.open()
         await dropdown.expectItemShownWhole(selectedName)
       })
