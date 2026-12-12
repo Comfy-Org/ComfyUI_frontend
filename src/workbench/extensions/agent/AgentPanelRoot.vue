@@ -48,6 +48,7 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { markDropEventHandled } from '@/utils/eventUtils'
 import { AGENT_ATTACH_ACCEPT, isFileDrag } from './utils/attachableFiles'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -2228,6 +2229,12 @@ function onPanelDragOver(event: DragEvent): void {
   if (isAttachableDrag(event)) event.preventDefault()
 }
 
+function claimPanelDrop(event: DragEvent): void {
+  event.preventDefault()
+  event.stopPropagation()
+  markDropEventHandled(event)
+}
+
 async function onPanelDrop(event: DragEvent): Promise<void> {
   clearAssetDrag()
   if (hostFenced.value) {
@@ -2236,7 +2243,7 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
     return
   }
   if ((event.dataTransfer?.files.length ?? 0) === 0 && isAssetDrag(event)) {
-    event.preventDefault()
+    claimPanelDrop(event)
     void attachments.attachDroppedAsset(event.dataTransfer).then(
       (attached) => {
         if (attached)
@@ -2255,7 +2262,7 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
   }
   const files = Array.from(event.dataTransfer?.files ?? [])
   if (files.length === 0) return
-  event.preventDefault()
+  claimPanelDrop(event)
   if (await attachments.addFiles(files))
     useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
 }
