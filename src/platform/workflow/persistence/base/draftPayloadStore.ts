@@ -493,7 +493,9 @@ async function hydrate(
     await opened.clear().catch(reportPersistFailure)
   }
   storage = 'indexedDB'
-  for (const message of bufferedMessages.splice(0)) onMessage(message)
+  for (const message of bufferedMessages.splice(0)) {
+    if (message.type !== 'delete') onMessage(message)
+  }
   if (typeof window !== 'undefined')
     window.addEventListener('pagehide', () => {
       secureUnconfirmedPayloads()

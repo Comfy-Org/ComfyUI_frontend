@@ -349,8 +349,16 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
       id: payloadId(path),
       payload: { data: '{"v":0}', updatedAt: 1 }
     })
-    await flushPromises()
-    await flushPromises()
+    otherTab.postMessage({
+      type: 'put',
+      id: payloadId('workflows/delivered.json'),
+      payload: { data: '{}', updatedAt: 1 }
+    })
+    await vi.waitFor(() =>
+      expect(
+        readMirroredPayload(payloadId('workflows/delivered.json'))
+      ).not.toBeNull()
+    )
     expect(store.getDraft(path, { fresh: true })?.data).toBe('{"v":2}')
   })
 

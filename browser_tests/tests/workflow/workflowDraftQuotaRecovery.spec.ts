@@ -31,7 +31,6 @@ test.describe('Workflow draft quota recovery', { tag: ['@slow'] }, () => {
 
     await test.step('fail the next workflow draft payload write', async () => {
       await comfyPage.page.evaluate(() => {
-        // Drafts live in IndexedDB; fail the next payload put there.
         const put = IDBObjectStore.prototype.put
         let failNextDraftPayload = true
 
