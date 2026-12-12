@@ -75,6 +75,16 @@ describe('removeShareSnapshot', () => {
     expect(window.__SHARE_SNAPSHOT__.status).toBe('done')
   })
 
+  it("lets go of the loader's window listeners", () => {
+    const release = vi.fn()
+    window.__SHARE_SNAPSHOT__ = { status: 'shown', release }
+    savedCopy()
+
+    removeShareSnapshot()
+
+    expect(release).toHaveBeenCalledOnce()
+  })
+
   it('fades the copy out and lets clicks through while it fades', async () => {
     window.__SHARE_SNAPSHOT__ = { status: 'shown' }
     const host = savedCopy()
@@ -343,6 +353,25 @@ describe('the saved copy loader in index.html', () => {
       expect(page?.style.transform).toBe(`scale(${scale})`)
     }
   )
+
+  it.for([
+    { case: 'the app takes over', end: () => removeShareSnapshot() },
+    {
+      case: 'the copy times out',
+      end: () => vi.advanceTimersByTimeAsync(15_000)
+    }
+  ])('stops listening for window size changes when $case', async ({ end }) => {
+    const removed = vi.spyOn(window, 'removeEventListener')
+    onTestFinished(() => removed.mockRestore())
+    serve(listed, () => Promise.resolve(reply(200, copyHtml)))
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+    expect(removed).not.toHaveBeenCalledWith('resize', expect.any(Function))
+
+    await end()
+
+    expect(removed).toHaveBeenCalledWith('resize', expect.any(Function))
+  })
 
   it('refits the copy when the window changes size, until the copy is gone', async () => {
     windowOf(1920, 1080)

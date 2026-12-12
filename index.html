@@ -254,11 +254,12 @@
             if (documentStyle) document.head.appendChild(documentStyle)
             document.body.appendChild(host)
             var refit = function () {
-              if (!host.isConnected)
-                return window.removeEventListener('resize', refit)
               meta.style.transform = fitted()
             }
             window.addEventListener('resize', refit)
+            served.release = function () {
+              window.removeEventListener('resize', refit)
+            }
             root
               .querySelectorAll('[data-share-snapshot-scroll]')
               .forEach(function (el) {
@@ -271,6 +272,7 @@
             served.status = 'shown'
             setTimeout(function () {
               served.status = 'done'
+              served.release()
               host.remove()
             }, 15000)
           })
