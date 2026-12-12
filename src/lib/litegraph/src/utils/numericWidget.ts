@@ -61,11 +61,6 @@ const numberFormats = new Map<string, Intl.NumberFormat>()
 
 let negativeSignDisplay: boolean | undefined
 
-/**
- * Whether this engine accepts `signDisplay: 'negative'` (Intl.NumberFormat v3).
- * Firefox before 116 and Safari before 15.4 throw a RangeError for it, which
- * would stop the canvas render loop.
- */
 function supportsNegativeSignDisplay(): boolean {
   if (negativeSignDisplay === undefined) {
     try {
@@ -108,7 +103,6 @@ export function formatNumericWidgetValue(
     })
     numberFormats.set(key, format)
   }
-  // Without signDisplay 'negative', a value that rounds to zero would show "-0".
   if (
     number <= 0 &&
     !supportsNegativeSignDisplay() &&

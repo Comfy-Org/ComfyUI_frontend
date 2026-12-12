@@ -129,8 +129,6 @@ describe('formatNumericWidgetValue', () => {
 })
 
 describe("on engines without signDisplay 'negative'", () => {
-  // Intl.NumberFormat v3 option; Firefox before 116 and Safari before 15.4
-  // throw a RangeError for it.
   async function loadWithoutNegativeSignDisplay() {
     const NativeNumberFormat = Intl.NumberFormat
     function LegacyNumberFormat(
