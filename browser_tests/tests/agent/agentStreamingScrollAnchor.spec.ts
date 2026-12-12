@@ -76,7 +76,7 @@ test.describe(
       const before = await agentPanel.workSummaryTop()
 
       await test.step('expand the long Worked trace without moving the summary', async () => {
-        await agentStreamingScroll.openWorkSummary()
+        await agentStreamingScroll.openWorkSummaryAndSettle()
         await expect(
           agentPanel.root.getByText('Step 80: check the graph.')
         ).toBeAttached()
@@ -85,7 +85,7 @@ test.describe(
       })
 
       await test.step('collapse the trace and keep the summary in place', async () => {
-        await agentStreamingScroll.closeWorkSummary()
+        await agentStreamingScroll.closeWorkSummaryAndSettle()
         expect(await agentPanel.workSummaryTop()).toBeCloseTo(before, 0)
         await expect(agentPanel.latestButton).toBeHidden()
       })
@@ -103,8 +103,8 @@ test.describe(
       await expect(agentPanel.latestButton).toBeHidden()
       const before = await agentPanel.workSummaryTop()
 
-      await test.step('expand the Worked trace at the bottom without moving the summary', async () => {
-        await agentStreamingScroll.openWorkSummaryWithoutFocus()
+      await test.step('expand the Worked trace without focusing the trigger so browser scroll anchoring is exercised', async () => {
+        await agentStreamingScroll.openWorkSummaryWithoutFocusAndSettle()
         await expect(
           agentPanel.root.getByText('Step 3: check the graph.')
         ).toBeVisible()
@@ -113,7 +113,7 @@ test.describe(
       })
 
       await test.step('collapse the trace back to the bottom', async () => {
-        await agentStreamingScroll.closeWorkSummary()
+        await agentStreamingScroll.closeWorkSummaryAndSettle()
         expect(await agentPanel.workSummaryTop()).toBeCloseTo(before, 0)
         await expect(agentPanel.latestButton).toBeHidden()
       })
@@ -144,7 +144,7 @@ test.describe(
         await agentStreamingScroll.finishWorkedTurn(3)
 
         await test.step('expand the fitting Worked trace until its animation settles', async () => {
-          await agentStreamingScroll.openWorkSummary()
+          await agentStreamingScroll.openWorkSummaryAndSettle()
           await expect(
             agentPanel.root.getByText('Step 3: check the graph.')
           ).toBeVisible()

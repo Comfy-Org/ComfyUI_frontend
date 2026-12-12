@@ -11,6 +11,7 @@ import type { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { finishFiniteAnimations } from '@e2e/fixtures/utils/finiteAnimations'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 type AgentAttachmentOutcome =
@@ -551,20 +552,12 @@ export class AgentPanel {
   }
 
   async waitForAnimationsToFinish(): Promise<void> {
-    await expect
-      .poll(() =>
-        this.conversationScroll.evaluate(
-          (element) =>
-            element
-              .getAnimations({ subtree: true })
-              .filter(
-                (animation) =>
-                  animation.playState === 'running' &&
-                  animation.effect?.getTiming().iterations !== Infinity
-              ).length
-        )
-      )
-      .toBe(0)
+    const documentHandle = await this.page.evaluateHandle(() => document)
+    try {
+      await documentHandle.evaluate(finishFiniteAnimations)
+    } finally {
+      await documentHandle.dispose()
+    }
   }
 
   async openWorkSummary(): Promise<void> {

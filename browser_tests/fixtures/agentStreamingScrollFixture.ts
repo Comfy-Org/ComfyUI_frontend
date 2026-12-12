@@ -47,12 +47,12 @@ class AgentStreamingScrollDriver {
     return messageId
   }
 
-  async openWorkSummary(): Promise<void> {
+  async openWorkSummaryAndSettle(): Promise<void> {
     await this.agentPanel.openWorkSummary()
     await this.agentPanel.waitForAnimationsToFinish()
   }
 
-  async openWorkSummaryWithoutFocus(): Promise<void> {
+  async openWorkSummaryWithoutFocusAndSettle(): Promise<void> {
     await this.agentPanel.workSummary.dispatchEvent('click')
     await expect(this.agentPanel.workSummary).toHaveAttribute(
       'aria-expanded',
@@ -61,7 +61,7 @@ class AgentStreamingScrollDriver {
     await this.agentPanel.waitForAnimationsToFinish()
   }
 
-  async closeWorkSummary(): Promise<void> {
+  async closeWorkSummaryAndSettle(): Promise<void> {
     await this.agentPanel.closeWorkSummary()
     await this.agentPanel.waitForAnimationsToFinish()
   }
