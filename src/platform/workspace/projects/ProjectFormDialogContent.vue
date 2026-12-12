@@ -20,6 +20,9 @@
       scope="workspace"
     />
     <Message v-else-if="failureMessage" :id="ERROR_ID" severity="error">
+      <template #icon>
+        <i class="icon-[lucide--circle-alert]" />
+      </template>
       {{ failureMessage }}
     </Message>
 
@@ -64,10 +67,30 @@
 
       <div v-if="!project" class="flex flex-col gap-2">
         <span class="font-semibold">{{ $t('projects.form.members') }}</span>
-        <p class="m-0 text-sm text-muted-foreground">
-          {{ $t('projects.members.ownersSeeOutputs') }}
-        </p>
+        <div
+          v-if="ownersNoteShown"
+          role="note"
+          class="flex items-center gap-2 rounded-lg border border-border/50 bg-secondary p-3"
+        >
+          <i
+            class="icon-[lucide--info] text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 flex-1">
+            {{ $t('projects.members.ownersSeeOutputs') }}
+          </span>
+          <Button
+            variant="textonly"
+            size="icon"
+            :tooltip="$t('g.close')"
+            :aria-label="$t('g.close')"
+            @click="dismissOwnersNote"
+          >
+            <i class="icon-[lucide--x]" aria-hidden="true" />
+          </Button>
+        </div>
         <ProjectMembersField
+          ref="membersField"
           v-model="members"
           :disabled="saving"
           :candidates
@@ -189,6 +212,7 @@ const workspaceStore = useTeamWorkspaceStore()
 const { userDisplayName, userEmail, resolvedUserInfo } = useCurrentUser()
 
 const nameInput = useTemplateRef<InstanceType<typeof Input>>('nameInput')
+const membersField = useTemplateRef('membersField')
 
 const name = ref(project?.name ?? '')
 const description = ref(project?.description ?? '')
@@ -197,6 +221,7 @@ const runOn = ref<typeof SHARED | typeof OWN>(
 )
 const members = ref<ProjectMemberInput[]>([])
 const saving = ref(false)
+const ownersNoteShown = ref(true)
 const failure = ref<ProjectFailure | null>(null)
 const departedNames = ref<string[]>([])
 let disposed = false
@@ -305,6 +330,11 @@ function dropDepartedMembers(userIds: string[]) {
   )
   dropMembers((id) => gone.has(id))
   void workspaceStore.fetchMembers().catch(() => [])
+}
+
+function dismissOwnersNote() {
+  ownersNoteShown.value = false
+  membersField.value?.focus()
 }
 
 function close() {
