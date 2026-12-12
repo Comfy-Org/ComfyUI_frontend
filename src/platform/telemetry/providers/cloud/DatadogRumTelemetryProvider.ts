@@ -193,8 +193,8 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     const { started_at_unix_ms, duration_ms, phase, ...context } = metadata
     datadogRum.addDurationVital(
       phase === 'started'
-        ? TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_STARTED
-        : TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED,
+        ? 'app_workflow_run_image_output_started'
+        : 'app_workflow_run_image_output_resolved',
       { startTime: started_at_unix_ms, duration: duration_ms, context }
     )
   }

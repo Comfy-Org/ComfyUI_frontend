@@ -202,6 +202,74 @@ describe('useComfyRegistryStore', () => {
     )
   })
 
+  describe('getPackByVersion', () => {
+    const packVersion: components['schemas']['NodeVersion'] = {
+      node_id: 'test-pack-id',
+      version: '1.0.0',
+      status: 'NodeVersionStatusActive'
+    }
+    const requestedVersions = () =>
+      mockRegistryService.getPackByVersion.mock.calls.map(
+        ([nodeId, versionId]) => `${nodeId}@${versionId}`
+      )
+
+    it('requests each pack version once and serves repeats from the cache', async () => {
+      mockRegistryService.getPackByVersion.mockResolvedValue(packVersion)
+      const store = useComfyRegistryStore()
+
+      await store.getPackByVersion.call({
+        nodeId: 'test-pack-id',
+        versionId: '1.0.0'
+      })
+      const repeated = await store.getPackByVersion.call({
+        nodeId: 'test-pack-id',
+        versionId: '1.0.0'
+      })
+      await store.getPackByVersion.call({
+        nodeId: 'test-pack-id',
+        versionId: '1.1.0'
+      })
+
+      expect(repeated).toEqual(packVersion)
+      expect(requestedVersions()).toEqual([
+        'test-pack-id@1.0.0',
+        'test-pack-id@1.1.0'
+      ])
+    })
+
+    it('requests the version again after clearCache', async () => {
+      mockRegistryService.getPackByVersion.mockResolvedValue(packVersion)
+      const store = useComfyRegistryStore()
+      const path = { nodeId: 'test-pack-id', versionId: '1.0.0' }
+
+      await store.getPackByVersion.call(path)
+      store.clearCache()
+      await store.getPackByVersion.call(path)
+
+      expect(requestedVersions()).toEqual([
+        'test-pack-id@1.0.0',
+        'test-pack-id@1.0.0'
+      ])
+    })
+
+    it('aborts an in-flight version request on cancelRequests', () => {
+      mockRegistryService.getPackByVersion.mockReturnValue(
+        new Promise(() => {})
+      )
+      const store = useComfyRegistryStore()
+
+      void store.getPackByVersion.call({
+        nodeId: 'test-pack-id',
+        versionId: '1.0.0'
+      })
+      store.cancelRequests()
+
+      const [, , signal] = mockRegistryService.getPackByVersion.mock.calls[0]
+      expect(signal).toBeInstanceOf(AbortSignal)
+      expect(signal.aborted).toBe(true)
+    })
+  })
+
   describe('inferPackFromNodeName', () => {
     it('should fetch a pack by comfy node name', async () => {
       const store = useComfyRegistryStore()

@@ -638,7 +638,8 @@ function promotedInputNames(
   })
 }
 
-function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
+/** Input names the document's own copy of a subgraph definition declares. */
+export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return []
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []

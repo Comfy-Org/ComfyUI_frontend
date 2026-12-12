@@ -95,6 +95,10 @@ export interface DocOpMinterDeps {
   boundRootGraphId(): RootGraphId | null
   /** Whether a widget write's node lives only in background, non-bound tabs. */
   isBackgroundWorkflowWrite?(graphId: string, nodeId: NodeId): boolean
+  /** The bound workflow's own live root graph, on the canvas or not. */
+  boundGraph?(): LGraph | null
+  /** Whether an open tab other than the bound workflow holds this node. */
+  isHeldByUnboundTab?(graphId: string, nodeId: NodeId): boolean
   /**
    * The bound document's input slot names for a node, in document order, or
    * null when the document holds no such node (its `add_node` is still in
@@ -1071,6 +1075,23 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return null
   }
 
+  function widgetIntentScope(
+    graph: LGraph,
+    event: IntentOf<'set_widget'>
+  ): { ownerRoot: LGraph; eventGraph: LGraph | Subgraph | null } {
+    const visible = reachableIntentGraph(graph, event.graphId)
+    if (visible) return { ownerRoot: graph, eventGraph: visible }
+    const bound = deps.boundGraph?.() ?? null
+    const reached =
+      bound !== null &&
+      bound.id === deps.boundRootGraphId() &&
+      !deps.isHeldByUnboundTab?.(event.graphId, event.nodeId)
+        ? reachableIntentGraph(bound, event.graphId)
+        : null
+    if (!bound || !reached) return { ownerRoot: graph, eventGraph: null }
+    return { ownerRoot: bound, eventGraph: reached }
+  }
+
   function routeSetWidget(
     event: IntentOf<'set_widget'>,
     retried: HeldPromotedWrite | null
@@ -1079,14 +1100,20 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (pendingAdds.has(nodeKey(event.graphId, event.nodeId))) return
     const graph = deps.getGraph()
     if (!graph) return
-    const eventGraph = reachableIntentGraph(graph, event.graphId)
+    const { ownerRoot, eventGraph } = widgetIntentScope(graph, event)
     const owner = eventGraph
       ? findNodeInHierarchy(eventGraph, event.nodeId)
       : null
     if (!isValueWidgetWrite(owner, event)) return
     const rootGraphId = rootGraphIdForWidgetWrite(owner, eventGraph, graph)
     if (rootGraphId === null) return
-    const routed = routedWidgetOperation(graph, rootGraphId, event, owner, deps)
+    const routed = routedWidgetOperation(
+      ownerRoot,
+      rootGraphId,
+      event,
+      owner,
+      deps
+    )
     if ('unresolvedGraphId' in routed) {
       if (
         owner === null &&
@@ -1099,7 +1126,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         ownerRootGraphId:
           owner?.graph?.rootGraph.id ?? eventGraph?.rootGraph.id ?? null,
         ownerResolved: owner !== null,
-        intentGraphRegistered: findSubgraphByUuid(graph, event.graphId) !== null
+        intentGraphRegistered:
+          findSubgraphByUuid(ownerRoot, event.graphId) !== null
       })
       return
     }

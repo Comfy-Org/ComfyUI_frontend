@@ -16,15 +16,11 @@ const isEnabled = vi.fn()
 const addError = vi.fn()
 const getInitConfiguration = vi.fn()
 const mockIsCloud = { value: false }
-const mockFrontendBucket = {
-  value: undefined as 'canary' | 'stable' | undefined
-}
 const captureDesktopException = vi.fn()
 const hostTelemetryEnabled = vi.fn(() => true)
 let desktopTelemetry: unknown
 
 vi.mock(import('@comfyorg/telemetry/rumContext'), () => ({
-  getFrontendBucket: () => mockFrontendBucket.value,
   getDatadogRum: () =>
     fromPartial<DatadogRum>({
       addError: (...args: unknown[]) => addError(...args),
@@ -88,7 +84,6 @@ const datadogMessages = () =>
 describe('reportError', () => {
   beforeEach(() => {
     mockIsCloud.value = false
-    mockFrontendBucket.value = undefined
     desktopTelemetry = undefined
     hostTelemetryEnabled.mockReturnValue(true)
     sentryLive(true)
@@ -122,75 +117,6 @@ describe('reportError', () => {
         }
       })
     )
-  })
-
-  it('tags Sentry and Datadog with the resolved canary bucket', async () => {
-    mockFrontendBucket.value = 'canary'
-    installDesktopBridge()
-    const { reportError } = await loadReportError()
-    const error = new Error('boom')
-
-    reportError(error, {
-      surface: 'platform',
-      errorType: 'workspace_auth_gate_initialization_failure',
-      fingerprint: ['workspace_auth_gate_initialization_failure']
-    })
-
-    expect(captureException).toHaveBeenCalledWith(
-      error,
-      expect.objectContaining({
-        fingerprint: ['workspace_auth_gate_initialization_failure'],
-        tags: expect.objectContaining({ bucket: 'canary' })
-      })
-    )
-    expect(addError).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ bucket: 'canary' })
-    )
-    expect(captureDesktopException).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ bucket: 'canary' })
-    )
-  })
-
-  it('never lets a caller tag override the resolved bucket', async () => {
-    mockFrontendBucket.value = 'canary'
-    installDesktopBridge()
-    const { reportError } = await loadReportError()
-    const error = new Error('boom')
-
-    reportError(error, {
-      surface: 'platform',
-      errorType: 'workspace_auth_gate_initialization_failure',
-      tags: { bucket: 'stable' }
-    })
-
-    expect(captureException).toHaveBeenCalledWith(
-      error,
-      expect.objectContaining({
-        tags: expect.objectContaining({ bucket: 'canary' })
-      })
-    )
-    expect(captureDesktopException).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ bucket: 'canary' })
-    )
-  })
-
-  it('omits the bucket tag before it resolves', async () => {
-    const { reportError } = await loadReportError()
-    const error = new Error('boom')
-
-    reportError(error, {
-      surface: 'platform',
-      errorType: 'workspace_auth_gate_initialization_failure'
-    })
-
-    const [, sentryOptions] = captureException.mock.calls[0] as [
-      unknown,
-      { tags: Record<string, unknown> }
-    ]
-    expect(sentryOptions.tags).not.toHaveProperty('bucket')
   })
 
   it('reaches both Sentry and Datadog from a single call', async () => {
