@@ -132,6 +132,59 @@ export function extensionValue<T>(value: T): T | null | undefined {
   return value
 }
 
+/**
+ * Reports a widget value that has just changed, as the canvas does: syncs the
+ * bound property, calls the widget callback and the node's `onWidgetChanged`,
+ * and bumps the graph version.
+ */
+export function notifyWidgetValueChanged(
+  widget: IBaseWidget,
+  value: IBaseWidget['value'],
+  oldValue: unknown,
+  { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point }
+): void {
+  syncBoundProperty(widget, value, node)
+  widget.callback?.(widget.value, canvas, node, pos, e)
+  reportChangeToNode(widget, value, oldValue, node)
+}
+
+/** Reports a committed edit whose callback already ran on each input. */
+export function notifyWidgetEditCommitted(
+  widget: IBaseWidget,
+  value: IBaseWidget['value'],
+  oldValue: unknown,
+  node: LGraphNode
+): void {
+  syncBoundProperty(widget, value, node)
+  reportChangeToNode(widget, value, oldValue, node)
+}
+
+function syncBoundProperty(
+  widget: IBaseWidget,
+  value: IBaseWidget['value'],
+  node: LGraphNode
+) {
+  const property = extensionValue(widget.options)?.property
+  if (property && node.properties[property] !== undefined) {
+    node.setProperty(property, value)
+  }
+}
+
+function reportChangeToNode(
+  widget: IBaseWidget,
+  value: IBaseWidget['value'],
+  oldValue: unknown,
+  node: LGraphNode
+) {
+  node.onWidgetChanged?.(
+    extensionValue(widget.name) ?? '',
+    value,
+    oldValue,
+    widget
+  )
+  if (node.graph) node.graph.incrementVersion()
+}
+
 export interface BaseWidget extends IBaseWidget {}
 
 export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
@@ -843,13 +896,11 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     if (v === oldValue || (isNumber && Number.isNaN(v))) return
 
     this.value = v
-    const property = extensionValue(this.options)?.property
-    if (property && node.properties[property] !== undefined) {
-      node.setProperty(property, v)
-    }
-    this.callback?.(this.value, canvas, node, canvas?.graph_mouse, e)
-
-    node.onWidgetChanged?.(extensionValue(this.name) ?? '', v, oldValue, this)
-    if (node.graph) node.graph.incrementVersion()
+    notifyWidgetValueChanged(this, v, oldValue, {
+      e,
+      node,
+      canvas,
+      pos: canvas?.graph_mouse
+    })
   }
 }

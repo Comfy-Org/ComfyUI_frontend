@@ -9,6 +9,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import {
+  beginWidgetValueEdit,
   setWidgetValue,
   widgetControl,
   widgetLinkedUpstream,
@@ -185,6 +186,8 @@ describe('widgetEntity', () => {
     const seed = node.widgets?.[0]
     assert.exists(seed)
     seed.linkedWidgets = [control]
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
     const id = widgetId(graph.id, node.id, 'steps')
 
     expect(widgetControl(id)?.value).toBe('fixed')
@@ -193,6 +196,12 @@ describe('widgetEntity', () => {
 
     expect(control.value).toBe('increment')
     expect(widgetControl(id)?.value).toBe('increment')
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'control_after_generate',
+      'increment',
+      'fixed',
+      control
+    )
   })
 
   it('finds the control widget when the node joins the graph after its widgets are linked', () => {
@@ -232,7 +241,164 @@ describe('widgetEntity', () => {
 
     expect(widgetValue(id)).toBe(42)
     expect(steps.value).toBe(42)
-    expect(callback).toHaveBeenCalledWith(42, app.canvas, node)
+    expect(callback).toHaveBeenCalledWith(
+      42,
+      app.canvas,
+      node,
+      undefined,
+      undefined
+    )
+  })
+
+  it('reports a changed value to the node as the canvas does', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Target')
+    node.properties.bound = 1.5
+    const steps = node.addWidget('number', 'steps', 1.5, () => {}, {
+      property: 'bound'
+    })
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const versionBefore = graph._version
+
+    setWidgetValue(widgetId(graph.id, node.id, 'steps'), 1.51)
+
+    expect(onWidgetChanged).toHaveBeenCalledOnce()
+    expect(onWidgetChanged).toHaveBeenCalledWith('steps', 1.51, 1.5, steps)
+    expect(graph._version).toBeGreaterThan(versionBefore)
+    expect(node.properties.bound).toBe(1.51)
+  })
+
+  it('calls only the callback when the value written is unchanged', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Loader')
+    const callback = vi.fn()
+    node.addWidget('combo', 'image', 'a.png', callback, {
+      values: ['a.png']
+    })
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const versionBefore = graph._version
+
+    setWidgetValue(widgetId(graph.id, node.id, 'image'), 'a.png')
+
+    expect(callback).toHaveBeenCalledOnce()
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    expect(graph._version).toBe(versionBefore)
+  })
+
+  it('reports a text edit to the node when it is committed, not on each input', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    const callback = vi.fn()
+    const prompt = node.addWidget('text', 'prompt', 'a', callback)
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+    const versionBefore = graph._version
+
+    const commitEdit = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    setWidgetValue(id, 'abc')
+
+    expect(widgetValue(id)).toBe('abc')
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    expect(graph._version).toBe(versionBefore)
+
+    commitEdit({ keepEditing: true })
+    setWidgetValue(id, 'abcd')
+    commitEdit()
+
+    expect(onWidgetChanged.mock.calls).toEqual([
+      ['prompt', 'abc', 'a', prompt],
+      ['prompt', 'abcd', 'abc', prompt]
+    ])
+    expect(graph._version).toBeGreaterThan(versionBefore)
+  })
+
+  it('reports nothing when a committed text edit ends where it started', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    node.addWidget('text', 'prompt', 'a', () => {})
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+
+    const commitEdit = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    setWidgetValue(id, 'a')
+    commitEdit()
+
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+  })
+
+  it('holds a text edit until every editor of the widget has committed', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Prompt')
+    const prompt = node.addWidget('text', 'prompt', 'a', () => {})
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'prompt')
+
+    const commitInline = beginWidgetValueEdit(id)
+    const commitDialog = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    commitDialog()
+    commitDialog()
+    setWidgetValue(id, 'abc')
+
+    expect(onWidgetChanged.mock.calls).toEqual([['prompt', 'ab', 'a', prompt]])
+
+    commitInline()
+    setWidgetValue(id, 'abcd')
+
+    expect(onWidgetChanged.mock.calls).toEqual([
+      ['prompt', 'ab', 'a', prompt],
+      ['prompt', 'abc', 'ab', prompt],
+      ['prompt', 'abcd', 'abc', prompt]
+    ])
+  })
+
+  it('reports an object value only when its contents change', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Boxes')
+    const box = {
+      x: 0,
+      y: 0,
+      width: 8,
+      height: 8,
+      metadata: { type: 'obj' as const, text: '', desc: '', palette: [] }
+    }
+    const callback = vi.fn()
+    node.addWidget('boundingboxes', 'bboxes', [box], callback)
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    graph.add(node)
+    const id = widgetId(graph.id, node.id, 'bboxes')
+
+    setWidgetValue(id, [{ ...box }])
+    expect(callback).toHaveBeenCalledOnce()
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+
+    setWidgetValue(id, [{ ...box, width: 16 }])
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'bboxes',
+      [{ ...box, width: 16 }],
+      [box],
+      expect.anything()
+    )
   })
 
   it('shows combo options a sibling widget callback replaced in place', async () => {

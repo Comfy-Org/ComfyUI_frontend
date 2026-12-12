@@ -3,6 +3,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
 import {
   BaseWidget,
@@ -773,6 +774,27 @@ describe('BaseWidget.setValue', () => {
 
     expect(widget.value).toBe(7)
     expect(callbackValues).toEqual([7])
+  })
+
+  it('reports a change to the bound property, the callback, the node and the graph version', () => {
+    node.properties.bound = 42
+    const widget = createTestWidget(node, {
+      options: { min: 0, max: 100, property: 'bound' }
+    })
+    const callbackPositions: unknown[] = []
+    widget.callback = (_value, _canvas, _node, pos) =>
+      callbackPositions.push(pos)
+    const changes: unknown[][] = []
+    node.onWidgetChanged = (...args) => changes.push(args)
+    const versionBefore = node.graph!._version
+    const canvas = fromPartial<LGraphCanvas>({ graph_mouse: [3, 4] })
+
+    widget.setValue(7, { node, canvas })
+
+    expect(node.properties.bound).toBe(7)
+    expect(callbackPositions).toEqual([[3, 4]])
+    expect(changes).toEqual([['testWidget', 7, 42, widget]])
+    expect(node.graph!._version).toBeGreaterThan(versionBefore)
   })
 
   it('keeps the value and skips the callback when a number widget receives NaN', () => {
