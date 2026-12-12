@@ -891,7 +891,7 @@ export const useLitegraphService = () => {
       ) {
         const selected = selectedCanvasNodes(canvas)
         options.push({
-          content: 'Convert to Named Links',
+          content: t('contextMenu.Convert to Named Links'),
           callback: () => {
             convertOutputsToNamedLinks(
               canvas,
