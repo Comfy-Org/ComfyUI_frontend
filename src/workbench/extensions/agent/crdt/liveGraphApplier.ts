@@ -1606,13 +1606,6 @@ export class LiveGraphApplier {
     return 'created'
   }
 
-  /**
-   * A document root node whose id and type a live subgraph interior holds is
-   * that same node, moved into a subgraph while the document did not see it
-   * (e.g. converted while no agent chat was bound). Outside a live agent turn
-   * the document is the stale side, so the node is left where the canvas has
-   * it rather than added again at root under a new id.
-   */
   private isHeldBySubgraphInterior(
     graph: LGraph,
     docNode: DocNode,
