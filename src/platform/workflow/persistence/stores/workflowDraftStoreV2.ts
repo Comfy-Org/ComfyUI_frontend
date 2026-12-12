@@ -45,6 +45,11 @@ import {
   writeIndex,
   writePayload
 } from '@/platform/workflow/persistence/base/storageIO'
+import {
+  draftPayloadStorage,
+  isDraftPayloadStoreReady,
+  mirroredPayloadBytes
+} from '@/platform/workflow/persistence/base/draftPayloadStore'
 
 interface DraftMeta {
   name: string
@@ -149,6 +154,9 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
    * Loads the index from localStorage or creates empty.
    */
   function loadIndex(): DraftIndexV2 {
+    // Before payloads are hydrated every entry would look orphaned; never
+    // cache (and later persist) that view.
+    if (!isDraftPayloadStoreReady()) return createEmptyIndex()
     const workspaceId = currentWorkspaceId()
 
     const cached = getCachedIndex(workspaceId)
@@ -250,7 +258,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     meta: DraftMeta,
     { evict = true, minUpdatedAt = 0, evictionPolicy }: SaveDraftOptions = {}
   ): boolean {
-    if (!isStorageAvailable()) return false
+    if (!isStorageAvailable() || !isDraftPayloadStoreReady()) return false
 
     const workspaceId = currentWorkspaceId()
     const now = Date.now()
@@ -438,6 +446,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
           incomingPayloadBytes: payloadBytes,
           writeTarget,
           evictedDrafts,
+          draftStorage: draftPayloadStorage(),
+          draftStoreBytes: mirroredPayloadBytes(),
           ...measureLocalStorage()
         }
       }

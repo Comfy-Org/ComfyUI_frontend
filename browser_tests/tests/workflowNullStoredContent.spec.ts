@@ -5,6 +5,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
 /**
@@ -26,28 +27,44 @@ interface DraftCopy {
   payload: string
 }
 
+/**
+ * Finds the draft for {@link WORKFLOW_PATH} in whichever index holds it (v3
+ * with IndexedDB payloads, or v2 with localStorage payloads). The returned keys
+ * are the v2 localStorage layout, which the app migrates on its next load.
+ */
 async function readDraft(page: Page): Promise<DraftCopy | null> {
-  return page.evaluate((path) => {
-    for (const indexKey of Object.keys(localStorage)) {
-      if (!indexKey.startsWith('Comfy.Workflow.DraftIndex.v2:')) continue
-      const index = JSON.parse(localStorage.getItem(indexKey)!)
-      for (const [draftKey, entry] of Object.entries(index.entries)) {
-        if ((entry as { path: string }).path !== path) continue
-        const workspace = indexKey.slice('Comfy.Workflow.DraftIndex.v2:'.length)
-        const payloadKey = `Comfy.Workflow.Draft.v2:${workspace}:${draftKey}`
-        const payload = localStorage.getItem(payloadKey)
-        if (!payload) return null
-        return {
-          indexKey,
-          draftKey,
-          entry: entry as Record<string, unknown>,
-          payloadKey,
-          payload
+  const payloads = await readPersistedDraftPayloads(page)
+  const indexes = await page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter(
+        (key) =>
+          key.startsWith('Comfy.Workflow.DraftIndex.v2:') ||
+          key.startsWith('Comfy.Workflow.DraftIndex.v3:')
+      )
+      .map((key) => ({
+        workspace: key.slice('Comfy.Workflow.DraftIndex.vN:'.length),
+        index: JSON.parse(localStorage.getItem(key)!) as {
+          entries: Record<string, Record<string, unknown>>
         }
+      }))
+  )
+  for (const { workspace, index } of indexes) {
+    for (const [draftKey, entry] of Object.entries(index.entries)) {
+      if (entry.path !== WORKFLOW_PATH) continue
+      const stored = payloads.find(
+        ({ id }) => id === `${workspace}:${draftKey}`
+      )
+      if (!stored) return null
+      return {
+        indexKey: `Comfy.Workflow.DraftIndex.v2:${workspace}`,
+        draftKey,
+        entry,
+        payloadKey: `Comfy.Workflow.Draft.v2:${workspace}:${draftKey}`,
+        payload: JSON.stringify(stored.payload)
       }
     }
-    return null
-  }, WORKFLOW_PATH)
+  }
+  return null
 }
 
 test.afterEach(async ({ comfyPage }) => {
@@ -98,7 +115,10 @@ async function seedNullStoredWorkflowWithDraft(comfyPage: ComfyPage) {
         draft.payloadKey,
         JSON.stringify({ ...payload, updatedAt })
       )
-      const index = JSON.parse(localStorage.getItem(draft.indexKey)!)
+      const index = JSON.parse(
+        localStorage.getItem(draft.indexKey) ??
+          '{"v":2,"updatedAt":0,"order":[],"entries":{}}'
+      )
       index.entries[draft.draftKey] = { ...draft.entry, updatedAt }
       if (!index.order.includes(draft.draftKey))
         index.order.push(draft.draftKey)

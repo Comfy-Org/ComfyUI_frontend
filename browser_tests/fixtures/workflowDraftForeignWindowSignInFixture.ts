@@ -7,6 +7,7 @@ import {
   cloudAppFixture,
   waitForCloudApp
 } from '@e2e/fixtures/cloudAppFixture'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
@@ -47,50 +48,33 @@ class WorkflowDraftForeignWindowSignInHelper {
     })
   }
 
-  getDraftKeys(): Promise<string[]> {
-    return this.page.evaluate(() => {
-      const keys: string[] = []
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (key?.startsWith('Comfy.Workflow.Draft.v2:')) keys.push(key)
-      }
-      return keys.sort()
-    })
+  async getDraftKeys(): Promise<string[]> {
+    const drafts = await readPersistedDraftPayloads(this.page)
+    return drafts.map(({ id }) => id).sort()
   }
 
-  hasPersistedTouch(e2eTouch: string): Promise<boolean> {
-    return this.page.evaluate((expectedTouch) => {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (!key?.startsWith('Comfy.Workflow.Draft.v2:')) continue
+  async hasPersistedTouch(e2eTouch: string): Promise<boolean> {
+    const drafts = await readPersistedDraftPayloads(this.page)
+    return drafts.some(({ payload }) => {
+      if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !('data' in payload) ||
+        typeof payload.data !== 'string'
+      )
+        return false
 
-        const rawPayload = localStorage.getItem(key)
-        if (!rawPayload) continue
-
-        const payload: unknown = JSON.parse(rawPayload)
-        if (
-          typeof payload !== 'object' ||
-          payload === null ||
-          !('data' in payload) ||
-          typeof payload.data !== 'string'
-        )
-          continue
-
-        const graph: unknown = JSON.parse(payload.data)
-        if (
-          typeof graph === 'object' &&
-          graph !== null &&
-          'extra' in graph &&
-          typeof graph.extra === 'object' &&
-          graph.extra !== null &&
-          'e2eTouch' in graph.extra &&
-          graph.extra.e2eTouch === expectedTouch
-        )
-          return true
-      }
-
-      return false
-    }, e2eTouch)
+      const graph: unknown = JSON.parse(payload.data)
+      return (
+        typeof graph === 'object' &&
+        graph !== null &&
+        'extra' in graph &&
+        typeof graph.extra === 'object' &&
+        graph.extra !== null &&
+        'e2eTouch' in graph.extra &&
+        graph.extra.e2eTouch === e2eTouch
+      )
+    })
   }
 
   hasWorkspaceContext(): Promise<boolean> {

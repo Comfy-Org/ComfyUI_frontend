@@ -1069,6 +1069,8 @@ describe('workflowDraftStoreV2', () => {
           incomingPayloadBytes: expect.any(Number),
           writeTarget: 'payload',
           evictedDrafts: 0,
+          draftStorage: 'localStorage',
+          draftStoreBytes: 0,
           storageTotalBytes: expect.any(Number),
           storageDraftBytes: expect.any(Number),
           storageKeyCount: 2,

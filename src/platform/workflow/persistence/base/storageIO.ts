@@ -1,7 +1,8 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 /**
- * V2 Storage I/O - localStorage read/write with error handling.
+ * V2 Storage I/O - draft index and pointers in localStorage, draft payloads in
+ * IndexedDB (see draftPayloadStore), with error handling.
  *
  * Handles quota management, orphan cleanup, and graceful degradation.
  */
@@ -23,6 +24,17 @@ import type {
 } from './draftTypes'
 import { KEPT_BUILD_KEY } from '@/platform/workspace/platformFrame/platformFrameBuild'
 
+import {
+  clearMirroredPayloads,
+  deleteMirroredPayload,
+  deleteMirroredPayloads,
+  draftIndexKey,
+  draftPayloadStorage,
+  isDraftPayloadStoreReady,
+  mirroredPayloadIds,
+  readMirroredPayload,
+  writeMirroredPayload
+} from './draftPayloadStore'
 import { StorageKeys } from './storageKeys'
 
 type StorageAvailability = 'available' | 'unavailable'
@@ -148,10 +160,10 @@ function isValidIndex(value: unknown): value is DraftIndexV2 {
  * Reads and parses the draft index from localStorage.
  */
 export function readIndex(workspaceId: string): DraftIndexV2 | null {
-  if (!isStorageReadable()) return null
+  if (!isStorageReadable() || !isDraftPayloadStoreReady()) return null
 
   try {
-    const key = StorageKeys.draftIndex(workspaceId)
+    const key = draftIndexKey(workspaceId)
     const json = safeLocalStorage.getItem(key)
     if (!json) return null
 
@@ -168,20 +180,29 @@ export function readIndex(workspaceId: string): DraftIndexV2 | null {
  * Writes the draft index to localStorage.
  */
 export function writeIndex(workspaceId: string, index: DraftIndexV2): boolean {
-  if (!isStorageAvailable()) return false
+  if (!isStorageAvailable() || !isDraftPayloadStoreReady()) return false
 
-  const key = StorageKeys.draftIndex(workspaceId)
+  const key = draftIndexKey(workspaceId)
   return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(index)))
 }
 
+function payloadId(workspaceId: string, draftKey: string): string {
+  return `${workspaceId}:${draftKey}`
+}
+
 /**
- * Reads a draft payload from localStorage.
+ * Reads a draft payload from the IndexedDB mirror, or from localStorage when
+ * IndexedDB is unavailable.
  */
 export function readPayload(
   workspaceId: string,
   draftKey: string
 ): DraftPayloadV2 | null {
   if (!isStorageReadable()) return null
+  const storage = draftPayloadStorage()
+  if (storage === 'pending') return null
+  if (storage === 'indexedDB')
+    return readMirroredPayload(payloadId(workspaceId, draftKey))
 
   try {
     const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
@@ -195,7 +216,7 @@ export function readPayload(
 }
 
 /**
- * Writes a draft payload to localStorage.
+ * Writes a draft payload. Returns false when storage refuses it (quota).
  */
 export function writePayload(
   workspaceId: string,
@@ -203,15 +224,25 @@ export function writePayload(
   payload: DraftPayloadV2
 ): boolean {
   if (!isStorageAvailable()) return false
+  const storage = draftPayloadStorage()
+  if (storage === 'pending') return false
+  if (storage === 'indexedDB')
+    return writeMirroredPayload(payloadId(workspaceId, draftKey), payload)
 
   const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
   return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(payload)))
 }
 
 /**
- * Deletes a draft payload from localStorage.
+ * Deletes a draft payload.
  */
 export function deletePayload(workspaceId: string, draftKey: string): void {
+  const storage = draftPayloadStorage()
+  if (storage === 'pending') return
+  if (storage === 'indexedDB') {
+    deleteMirroredPayload(payloadId(workspaceId, draftKey))
+    return
+  }
   const key = `${StorageKeys.prefixes.draftPayload}${workspaceId}:${draftKey}`
   safeLocalStorage.removeItem(key)
 }
@@ -226,10 +257,16 @@ export function deletePayloads(workspaceId: string, draftKeys: string[]): void {
 }
 
 /**
- * Gets all draft payload keys for a workspace from localStorage.
+ * Gets all draft payload keys for a workspace.
  */
 export function getPayloadKeys(workspaceId: string): string[] {
   if (!isStorageReadable()) return []
+  const storage = draftPayloadStorage()
+  if (storage === 'pending') return []
+  if (storage === 'indexedDB') {
+    const idPrefix = `${workspaceId}:`
+    return mirroredPayloadIds(idPrefix).map((id) => id.slice(idPrefix.length))
+  }
 
   const prefix = `${StorageKeys.prefixes.draftPayload}${workspaceId}:`
   return safeLocalStorage
@@ -250,7 +287,9 @@ export interface LocalStorageUsage {
 export function measureLocalStorage(): LocalStorageUsage | null {
   const draftPrefixes = [
     StorageKeys.prefixes.draftIndex,
-    StorageKeys.prefixes.draftPayload
+    StorageKeys.prefixes.draftPayload,
+    StorageKeys.prefixes.draftIndexV3,
+    StorageKeys.prefixes.draftPayloadRescue
   ]
   const usage: LocalStorageUsage = {
     storageTotalBytes: 0,
@@ -759,10 +798,13 @@ export function clearV1DraftStorage(): void {
 
 /** Removes V1 and pre-account-scope draft keys, which cloud never reads. */
 export function clearUnscopedDraftStorage(): void {
-  const { draftIndex, draftPayload } = StorageKeys.prefixes
+  const { draftIndex, draftPayload, draftIndexV3, draftPayloadRescue } =
+    StorageKeys.prefixes
   const scopedSegments = [
     [draftIndex, 2],
-    [draftPayload, 3]
+    [draftPayload, 3],
+    [draftIndexV3, 2],
+    [draftPayloadRescue, 3]
   ] as const
   for (const key of safeLocalStorage.keys()) {
     const unscoped =
@@ -774,12 +816,15 @@ export function clearUnscopedDraftStorage(): void {
       )
     if (unscoped) safeLocalStorage.removeItem(key)
   }
+  deleteMirroredPayloads((id) => id.split(':').length < 3)
 }
 
 export function clearAllWorkflowStorage(): void {
   const localPrefixes = [
     StorageKeys.prefixes.draftIndex,
     StorageKeys.prefixes.draftPayload,
+    StorageKeys.prefixes.draftIndexV3,
+    StorageKeys.prefixes.draftPayloadRescue,
     StorageKeys.prefixes.lastActivePath,
     StorageKeys.prefixes.lastOpenPaths,
     'Comfy.Workflow.Drafts:',
@@ -792,6 +837,7 @@ export function clearAllWorkflowStorage(): void {
     sessionRestoreKeys,
     sessionRestorePrefixes
   )
+  clearMirroredPayloads()
 }
 
 export function clearAllWorkspaceStorage(): void {

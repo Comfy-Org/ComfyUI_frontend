@@ -35,6 +35,10 @@ import {
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
 import { PERSIST_DEBOUNCE_MS } from '@/platform/workflow/persistence/base/draftTypes'
+import {
+  hydrateDraftPayloads,
+  isDraftPayloadStoreReady
+} from '@/platform/workflow/persistence/base/draftPayloadStore'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   clearAllWorkspaceStorage,
@@ -70,6 +74,8 @@ const PERSIST_RETRY_BACKOFF_MS = 5_000
 async function clearAfterNewUserCheck(clear: () => void): Promise<void> {
   const newUserService = useNewUserService()
   await until(() => newUserService.isNewUser() !== null).toBe(true)
+  // Clear after the localStorage-to-IndexedDB move so both copies are seen.
+  if (!isDraftPayloadStoreReady()) await hydrateDraftPayloads()
   clear()
 }
 
@@ -242,7 +248,10 @@ export function useWorkflowPersistenceV2() {
     )
   }
 
+  void hydrateDraftPayloads()
+
   async function waitForRestoreIdentity(): Promise<() => boolean> {
+    if (!isDraftPayloadStoreReady()) await hydrateDraftPayloads()
     if (isCloud && !isAuthInitialized.value)
       await until(isAuthInitialized).toBe(true)
     const restoreVersion = authTransitionVersion

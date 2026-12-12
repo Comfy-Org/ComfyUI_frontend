@@ -3,7 +3,9 @@
  *
  * Two-layer state system:
  * - sessionStorage: Per-tab pointers (tiny, scoped by clientId)
- * - localStorage: Persistent drafts (per-workspace, per-draft keys)
+ * - localStorage: draft index (per-workspace)
+ * - IndexedDB: draft payloads, mirrored in memory (localStorage when
+ *   IndexedDB is unavailable); see draftPayloadStore.ts
  */
 
 /**
