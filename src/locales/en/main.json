@@ -6799,6 +6799,7 @@
     "inviteDirectoryManaged": "Your organization's admin manages membership",
     "inviteDirectoryManagedDetail": "This workspace's members are managed through your organization's directory, so invite links can't be used to join it. Ask your organization's admin to add you.",
     "viewWorkspace": "View workspace",
+    "home": "Workspace Home",
     "switchFailed": "Failed to switch workspace. Please try again.",
     "openCloudChoose": "Choose a workspace",
     "openCloudUnavailable": "This account couldn't open the requested workspace.",

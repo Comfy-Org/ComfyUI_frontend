@@ -1,4 +1,5 @@
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import {
   expect,
   workflowLinkFixture as test,
@@ -6,6 +7,28 @@ import {
 } from '@e2e/fixtures/workflowLinkFixture'
 
 test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
+  test('returns to Workspace Home with the current workspace', async ({
+    page,
+    workflowLink
+  }) => {
+    await workflowLink.mockSignedIn()
+    const team = workspace('team', 'owner')
+    await mockWorkspace(page, team, [])
+    await workflowLink.open(new URL('/', workflowLink.linkUrl).href)
+    await page.route('https://testapp.comfy.org/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<h1>Workspace Home</h1>'
+      })
+    )
+
+    await page.getByRole('link', { name: 'Workspace Home' }).click()
+
+    await expect(page).toHaveURL(
+      `https://testapp.comfy.org/?utm_source=comfy_cloud&utm_medium=product&utm_campaign=editor_header&workspace=${team.id}`
+    )
+  })
+
   test.describe('when Cloud finds the sidebar file', () => {
     test.beforeEach(async ({ workflowLink }) => {
       await workflowLink.mockSignedIn()
@@ -27,6 +50,9 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
         workflowLinkScenario.tabName
       )
       await expect.poll(() => workflowLink.hasLinkInUrl()).toBe(false)
+      await expect(
+        page.getByRole('link', { name: 'Workspace Home' })
+      ).toBeVisible()
 
       await topbar.triggerTopbarCommand(['File', 'Save'])
 

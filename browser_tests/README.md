@@ -322,6 +322,15 @@ against the `frontend-dist-cloud` artifact. Locally, run
 `PLAYWRIGHT_LOCAL=1 PLAYWRIGHT_TEST_URL=http://127.0.0.1:8188 DISTRIBUTION=cloud`
 and `--project=mobile-safari`.
 
+### Workspace Home in Cloud tests
+
+Start the Cloud frontend with the same Workspace origin as the CI test build.
+The browser test intercepts the return to that origin.
+
+```bash
+DISTRIBUTION=cloud VITE_STAGING_WORKSPACE_ORIGIN=https://testapp.comfy.org pnpm dev:test
+```
+
 ### Slowing the browser down
 
 With `--headed` or `--ui`, set `SLOW_MO` (ms) to slow every action. Applies only
