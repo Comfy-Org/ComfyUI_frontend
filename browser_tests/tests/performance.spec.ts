@@ -11,6 +11,10 @@ import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
 import { alignCanvasWithExport } from '@e2e/fixtures/utils/workflowImageExport'
 
 test.describe('Performance', { tag: ['@perf'] }, () => {
+  // Most scenarios record metrics without inline assertions. Regression detection
+  // happens in tools/ci/src/perf-report.ts, which compares measurements against
+  // baselines and reports deltas on PRs. Scenarios that verify behavior or visual
+  // output keep their explicit assertions.
   test('canvas idle style recalculations', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.perf.startMeasuring()
