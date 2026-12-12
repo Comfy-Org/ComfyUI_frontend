@@ -40,7 +40,6 @@ interface AgentOnboardingPresentationOptions {
   linearMode: () => boolean
   coach: () => InstanceType<typeof OnboardingCoach> | null | undefined
   proactiveAssignment: () => AgentGreetingAssignment | undefined
-  /** Whether the chat surface would render a greeting right now. */
   greetingVisible: () => boolean
   getUsageStatus: ProactiveGreetingOptions['getUsageStatus']
 }

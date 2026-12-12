@@ -1365,8 +1365,6 @@ describe('proactive greeting host delivery', () => {
     }
 
     expect(trackHostProactiveGreetingMessage(message)).toBe(false)
-    // The sink then tries its plain host capture, which throws for the
-    // registry's per-provider guard to contain.
     expect(() =>
       new HostTelemetrySink().trackAgentMessageSent(message)
     ).toThrow('IPC unavailable')

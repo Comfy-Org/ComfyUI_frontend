@@ -380,8 +380,22 @@ describe('exposure only when the greeting can be seen', () => {
     await vi.waitFor(() =>
       expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'workflow' })
     )
-    // Becoming visible enrolls from the cached eligibility, no new query.
     expect(state.getUsageStatus).toHaveBeenCalledTimes(queries)
+  })
+
+  it('reads the canvas after same-tick updates when the greeting becomes visible', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.visible.value = false
+    state.assignment.value = assigned
+    await state.refresh()
+
+    state.visible.value = true
+    state.canvas.value = 'workflow'
+    await vi.waitFor(() => expect(state.onEnrolled).toHaveBeenCalledOnce())
+    expect(state.onEnrolled.mock.calls[0][0]).toMatchObject({
+      canvas_state: 'workflow'
+    })
   })
 
   it('does not enroll a hidden greeting after the panel closes', async () => {

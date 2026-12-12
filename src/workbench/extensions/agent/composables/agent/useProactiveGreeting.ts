@@ -27,11 +27,6 @@ interface Options {
   assignment: () => AgentGreetingAssignment | undefined
   identity: () => { userId: string | null; workspaceId: string | null }
   active: () => boolean
-  /**
-   * Whether the panel would render the greeting right now (empty chat, no
-   * chat opening, no follow landing). Exposure waits until this is true so
-   * it only records greetings a user could actually see. Defaults to true.
-   */
   visible?: () => boolean
   canvas: () => AgentGreeting['canvas']
   copyLocale?: (greeting: AgentGreeting) => string | undefined
@@ -204,7 +199,7 @@ export function useProactiveGreeting(options: Options) {
     (visible) => {
       if (visible) void enrollIfVisible()
     },
-    { flush: 'sync' }
+    { flush: 'post' }
   )
   onScopeDispose(() => {
     disposed = true
@@ -218,7 +213,6 @@ export function useProactiveGreeting(options: Options) {
       state.value.scope !== scope.value
     )
       return
-    // The exposure row recorded this canvas state, so the copy uses it too.
     const { canvas, copyLocale } = state.value
     return {
       variant: assignment.value.variant,

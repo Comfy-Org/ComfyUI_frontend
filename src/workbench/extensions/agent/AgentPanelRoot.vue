@@ -624,8 +624,6 @@ function runPanelTeardown(
 }
 const { withConsent } = useAgentConsent()
 const workspaceStore = teamWorkspaceStore
-// Mirrors AgentPanel's visibleGreeting gate. Bridged through a ref because
-// the chat-follow state it reads is set up further down this component.
 const greetingSurfaceVisible = ref(false)
 const onboardingCoach =
   useTemplateRef<InstanceType<typeof OnboardingCoach>>('onboardingCoach')
