@@ -468,6 +468,24 @@ describe('Hide input', () => {
     expect(a.host.isInputHidden('value')).toBe(true)
   })
 
+  it('stops hit-testing the slot of a hidden input on the legacy canvas', () => {
+    const { subgraph } = createTextSubgraph()
+    const a = addHost(subgraph, 'edited-73')
+    a.host.arrange()
+    const slotPos = a.host.getInputPos(0)
+    expect(a.host.getInputOnPos(slotPos)).toBe(a.host.inputs[0])
+
+    a.host.hideInput('value')
+    a.host.arrange()
+
+    expect(a.host.getInputOnPos(slotPos)).toBeUndefined()
+    expect(a.host.getSlotInPosition(slotPos[0], slotPos[1])).toBeNull()
+
+    a.host.showInput('value')
+    a.host.arrange()
+    expect(a.host.getInputOnPos(a.host.getInputPos(0))).toBe(a.host.inputs[0])
+  })
+
   it('refuses to hide an input fed by an upstream cable', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
@@ -2563,6 +2581,21 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     expect(
       useWidgetValueStore().getWidgetVisibility(id)?.suppression.byExtension
     ).toBe(true)
+  })
+
+  it('clears a Hide on the multiline host when its input gets a cable', () => {
+    const { hostNode, domHost } = createLinkedDomHost()
+    hostNode.hideInput('text')
+    expect(hostNode.isWidgetRowVisible(domHost)).toBe(false)
+
+    const upstream = new LGraphNode('Upstream')
+    upstream.addOutput('text', 'STRING')
+    hostNode.graph!.add(upstream)
+    upstream.connect(0, hostNode, 0)
+    hostNode.updateComputedDisabled()
+
+    expect(hostNode.isInputHidden('text')).toBe(false)
+    expect(hostNode.isWidgetRowVisible(domHost)).toBe(true)
   })
 
   it('keeps a cabled multiline host shown in the store and disabled on canvas', () => {

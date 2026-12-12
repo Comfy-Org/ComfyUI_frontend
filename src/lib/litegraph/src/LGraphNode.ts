@@ -33,6 +33,7 @@ import {
 } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import type { SlotPositionContext } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 import {
   nodeGeometryBuffer,
   nodePositionBuffer,
@@ -2691,7 +2692,7 @@ export class LGraphNode
     const { inputs, outputs } = this
 
     for (const [i, input] of inputs.entries()) {
-      if (isHiddenAutogrowGroupInput(this, input)) continue
+      if (isHiddenInputSlot(this, input)) continue
       const pos = this.getInputPos(i)
       if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, 20, 20)) {
         return { input, slot: i, link_pos: pos }
@@ -4119,10 +4120,7 @@ export class LGraphNode
   ) {
     for (const slot of [...this._concreteInputs, ...this._concreteOutputs]) {
       if (!slot) continue
-      if (
-        slot instanceof NodeInputSlot &&
-        isHiddenAutogrowGroupInput(this, slot)
-      )
+      if (slot instanceof NodeInputSlot && isHiddenInputSlot(this, slot))
         continue
       const isValidTarget = fromSlot && slot.isValidTarget(fromSlot)
       const isMouseOverSlot = this._isMouseOverSlot(slot)
@@ -4207,7 +4205,7 @@ export class LGraphNode
       // Note: the name-map is ambiguous if two promoted inputs share a label;
       // _widget avoids this since it is a direct reference.
       const widget = slot._widget ?? widgetByName.get(slot.widget.name)
-      if (!widget) continue
+      if (!widget || isHiddenInputSlot(this, slot)) continue
 
       const offset = LiteGraph.NODE_SLOT_HEIGHT * 0.5
       const x = offset

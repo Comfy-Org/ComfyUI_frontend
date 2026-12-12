@@ -3037,7 +3037,6 @@ function applyProperties(
   for (const [key, value] of Object.entries(properties ?? {})) {
     if (node.properties[key] !== value) node.setProperty(key, value)
   }
-  // Serialize omits an empty Hide list, so a missing key means every input shows.
   if (node.isSubgraphNode() && !(HIDDEN_INPUTS_PROPERTY in (properties ?? {})))
     node.setProperty(HIDDEN_INPUTS_PROPERTY, [])
 }

@@ -34,7 +34,6 @@ import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
-/** A user's per-instance Hide is not part of a published blueprint. */
 function withoutHiddenInputs<T extends { properties?: object }>(node: T): T {
   if (!node.properties || !(HIDDEN_INPUTS_PROPERTY in node.properties))
     return node
@@ -362,7 +361,12 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       nodes: nodes.map(withoutHiddenInputs),
       links: [] as never[],
       version: 0.4,
-      definitions: { subgraphs }
+      definitions: {
+        subgraphs: subgraphs.map((definition) => ({
+          ...definition,
+          nodes: definition.nodes?.map(withoutHiddenInputs)
+        }))
+      }
     }
     const name =
       providedName ??

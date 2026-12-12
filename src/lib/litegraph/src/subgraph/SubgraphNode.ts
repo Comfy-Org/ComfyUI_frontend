@@ -138,10 +138,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    */
   invalidatePromotedViews(): void {}
 
-  /**
-   * Saved Hide names (`properties.hiddenInputs`) not yet applied because this
-   * node had no real id when it was configured; {@link onAdded} applies them.
-   */
   private _pendingHiddenInputs: ReadonlySet<string> | undefined
 
   private _hostWidgetVisibility(
@@ -189,7 +185,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     return true
   }
 
-  /** Sets every promoted input's Hide to match `names`; absent names are shown. */
   private _applyHiddenInputNames(names: ReadonlySet<string>): void {
     for (const input of this.inputs)
       this._setInputHidden(input, names.has(input.name))
@@ -890,7 +885,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget)
     )
     visibility.suppression.byConnection = false
-    // An interior host's Hide belongs to that instance; this host keeps its own.
     visibility.suppression.byUser =
       store.getWidgetVisibility(id)?.suppression.byUser ?? false
     const registered = store.registerWidget(
