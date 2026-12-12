@@ -1039,6 +1039,27 @@ describe('WidgetSelectDefault', () => {
       expect(onUpdate).toHaveBeenCalledWith('alpine')
     })
 
+    it.for([
+      { current: 'alpha', key: 'ArrowUp', expected: 'echo' },
+      { current: 'echo', key: 'ArrowDown', expected: 'alpha' }
+    ])(
+      'wraps $key from $current to $expected',
+      async ({ current, key, expected }) => {
+        const { onUpdate, user } = renderComponent(
+          createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),
+          current
+        )
+
+        await openDropdown(user)
+        await expectHighlightedOption(current)
+        await user.keyboard(`{${key}}`)
+        await expectHighlightedOption(expected)
+        await user.keyboard('{Enter}')
+
+        expect(onUpdate).toHaveBeenCalledWith(expected)
+      }
+    )
+
     it('does not emit a blank value when Escape closes the dropdown', async () => {
       const { onUpdate, user } = renderComponent(
         createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),
