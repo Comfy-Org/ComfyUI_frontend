@@ -1,6 +1,7 @@
 import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
+import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { isImageResult } from '@comfyorg/api-client/results/resultItem'
@@ -23,6 +24,7 @@ export function resultItemUrl(item: AugmentedResultItem): string {
 
 interface ResultItemPreviewUrlOptions {
   fullRes?: boolean
+  localThumbnailSize?: number
   previewFormat?: string
   rand?: string
 }
@@ -40,7 +42,18 @@ export function resultItemPreviewUrl(
   if (item.previewUrl !== undefined) return item.previewUrl
   if (item.url !== undefined) return item.url
   const params = resultItemUrlParams(item)
-  if (isImageResult(item)) appendCloudResParam(params, item.filename)
+  if (isImageResult(item)) {
+    if (
+      !isCloud &&
+      options.localThumbnailSize &&
+      /\.(?:jpe?g|png)$/i.test(item.filename) &&
+      api.serverSupportsFeature('view_image_resize')
+    ) {
+      params.set('res', String(options.localThumbnailSize))
+    } else {
+      appendCloudResParam(params, item.filename)
+    }
+  }
   const url = item.filename ? api.apiURL('/view?' + params) : ''
   return url + (options.previewFormat ?? '') + (options.rand ?? '')
 }
