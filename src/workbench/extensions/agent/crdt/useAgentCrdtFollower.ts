@@ -743,7 +743,13 @@ function startAgentCrdtFollower(
   // frame has not yet removed them from the doc. Kept pending for the
   // reconcile so the result-to-effect window cannot resurrect them.
   const confirmedDeletes = new Set<string>()
-  const rejectedOpNotifier = createRejectedOpNotifier()
+  const rejectedOpNotifier = createRejectedOpNotifier((nodeId, workflowId) => {
+    const bound = subscribedWorkflowId.value
+    if (!isTargetActive.value || (workflowId ?? bound) !== bound)
+      return undefined
+    const id = parseNodeId(nodeId)
+    return (id !== null && getGraph()?.getNodeById(id)) || undefined
+  })
   const sentAddsByDoc = new WeakMap<typeof bridge.follower.doc, Set<string>>()
   const sentAddsToCurrentDoc = (): Set<string> => {
     const doc = bridge.follower.doc

@@ -6,9 +6,13 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { createToastId } from '@/types/toastId'
 
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+
 import type { DocOpFailure } from './docFrameClient'
 import { createReportBudget } from './opSender'
 import type { OpsResultView } from './opSender'
+import { refusedWidgetCause } from './refusedWidgetCause'
+import type { RefusedWidgetCause } from './refusedWidgetCause'
 import { reportLostEdit } from './reportLostEdit'
 
 const NOTICE_LIFE_MS = 10_000
@@ -89,12 +93,49 @@ function rejectedTarget(op: Op | undefined): string | undefined {
   }
 }
 
-function rejectedOpContext(op: Op | undefined): {
+type FindLiveNode = (
+  nodeId: string | number,
+  workflowId: string | undefined
+) => LGraphNode | undefined
+
+function widgetCauseOf(
+  op: Extract<Op, { op: 'set_widget' }>,
+  findLiveNode: FindLiveNode,
+  workflowId: string | undefined
+): { node?: LGraphNode; widgetCause?: RefusedWidgetCause } {
+  if (op.path != null) return { widgetCause: 'subgraph_widget' }
+  try {
+    const node = findLiveNode(op.node_id, workflowId)
+    return { node, widgetCause: refusedWidgetCause(node, op.widget) }
+  } catch {
+    return {}
+  }
+}
+
+function rejectedOpContext(
+  op: Op | undefined,
+  widgetWrite: { findLiveNode: FindLiveNode; workflowId?: string } | undefined
+): {
   nodeId?: string | number
   classType?: string
+  widget?: string
+  widgetCause?: RefusedWidgetCause
 } {
   switch (op?.op) {
-    case 'set_widget':
+    case 'set_widget': {
+      if (!widgetWrite) return { nodeId: op.node_id }
+      const { node, widgetCause } = widgetCauseOf(
+        op,
+        widgetWrite.findLiveNode,
+        widgetWrite.workflowId
+      )
+      return {
+        nodeId: op.node_id,
+        widget: op.widget,
+        ...(widgetCause ? { widgetCause } : {}),
+        ...(node?.type ? { classType: node.type } : {})
+      }
+    }
     case 'set_node_field':
     case 'delete_node':
       return { nodeId: op.node_id }
@@ -146,7 +187,9 @@ function noticeKey(widgetWrite: boolean, partial: boolean): string {
     : 'agent.editRejected.generic'
 }
 
-export function createRejectedOpNotifier() {
+export function createRejectedOpNotifier(
+  findLiveNode: FindLiveNode = () => undefined
+) {
   const throttledToasts = new Map<
     string,
     ThrottledFunction<(description: string) => void>
@@ -188,7 +231,12 @@ export function createRejectedOpNotifier() {
         errorType: widgetWrite
           ? 'error_applying_agent_widget_edit'
           : 'error_applying_agent_graph_edit',
-        ...rejectedOpContext(failed && rejectedOp(ops, failed))
+        ...rejectedOpContext(
+          failed && rejectedOp(ops, failed),
+          widgetWrite
+            ? { findLiveNode, workflowId: result.workflowId }
+            : undefined
+        )
       }
     )
   }
