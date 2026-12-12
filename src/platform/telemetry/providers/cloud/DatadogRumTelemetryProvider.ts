@@ -35,6 +35,7 @@ import type {
   TelemetryProvider,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
+  UnroutableJobFrameMetadata,
   WorkspaceScopeMismatchMetadata,
   WorkspaceTelemetryContext
 } from '@comfyorg/telemetry/types'
@@ -68,6 +69,10 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
 
   trackFetchStatusRetry(metadata: FetchStatusRetryMetadata): void {
     datadogRum.addAction(TelemetryEvents.FETCH_STATUS_RETRY, metadata)
+  }
+
+  trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
+    datadogRum.addAction(TelemetryEvents.JOB_FRAME_UNROUTED, metadata)
   }
 
   trackUnifiedAuthRetry(metadata: UnifiedAuthRetryMetadata): void {

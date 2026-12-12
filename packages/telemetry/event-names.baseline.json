@@ -198,6 +198,7 @@
     "TelemetryEvents.PAGE_VIEW": "app:page_view",
     "TelemetryEvents.FETCH_TIMEOUT": "app:fetch_timeout",
     "TelemetryEvents.FETCH_STATUS_RETRY": "app:fetch_status_retry",
+    "TelemetryEvents.JOB_FRAME_UNROUTED": "app:job_frame_unrouted",
     "TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN": "app:run_on_cloud_dialog_shown",
     "TelemetryEvents.RUN_ON_CLOUD_CHECK_FAILED": "app:run_on_cloud_check_failed",
     "TelemetryEvents.RUN_ON_CLOUD_SAVE_FIRST_BLOCKED": "app:run_on_cloud_save_first_blocked",
