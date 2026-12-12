@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { NodeSearchService } from '@/services/nodeSearchService'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
+import { useNodeSearchCurationStore } from '@/stores/nodeSearchCurationStore'
 
 const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
   [
@@ -255,5 +257,131 @@ describe('input filtering for nested dynamic inputs', () => {
     expect(def.inputTypes.length).toBeGreaterThan(0)
     expect(def.inputTypes.filter((t) => /^COMFY_.*_V3$/.test(t))).toEqual([])
     expect(def.outputTypes.filter((t) => /^COMFY_.*_V3$/.test(t))).toEqual([])
+  })
+})
+
+describe('node search curation', () => {
+  const createDefs = () =>
+    [
+      ['OpenAIGPTImageNodeV2', 'OpenAI GPT Image'],
+      ['OpenAIGPTImageNodeV3', 'OpenAI GPT Image 2.6'],
+      ['CheckpointLoaderSimple', 'Load Checkpoint']
+    ].map(
+      ([name, display_name]) =>
+        new ComfyNodeDefImpl({
+          name,
+          display_name,
+          description: '',
+          python_module: 'nodes',
+          category: 'test',
+          output_node: false
+        })
+    )
+  const names = (nodes: ComfyNodeDefImpl[]) => nodes.map((n) => n.name)
+
+  it('ranks the exact match first without curation', () => {
+    useNodeSearchCurationStore().setCuration({})
+    const service = new NodeSearchService(createDefs())
+
+    expect(names(service.searchNode('openai gpt image'))).toEqual([
+      'OpenAIGPTImageNodeV2',
+      'OpenAIGPTImageNodeV3'
+    ])
+  })
+
+  it('demotes a node below a worse text match with a tier shift', () => {
+    useNodeSearchCurationStore().setCuration({
+      nodes: { OpenAIGPTImageNodeV2: { tierShift: 2 } }
+    })
+    const service = new NodeSearchService(createDefs())
+
+    for (const query of ['openai gpt image', 'gpt image', 'OpenAI GPT']) {
+      expect(names(service.searchNode(query))).toEqual([
+        'OpenAIGPTImageNodeV3',
+        'OpenAIGPTImageNodeV2'
+      ])
+    }
+  })
+
+  it('keeps frequency order for filter-only searches without a query', () => {
+    useNodeSearchCurationStore().setCuration({
+      nodes: { OpenAIGPTImageNodeV2: { tierShift: 2 } }
+    })
+    vi.spyOn(
+      useNodeFrequencyStore(),
+      'getNodeFrequencyByName'
+    ).mockImplementation((name) => (name === 'OpenAIGPTImageNodeV2' ? 10 : 0))
+    const service = new NodeSearchService(createDefs())
+
+    expect(names(service.searchNode('')).at(0)).toBe('OpenAIGPTImageNodeV2')
+  })
+
+  it('boosts a node with a negative tier shift', () => {
+    useNodeSearchCurationStore().setCuration({
+      nodes: { OpenAIGPTImageNodeV3: { tierShift: -2 } }
+    })
+    const service = new NodeSearchService(createDefs())
+
+    expect(names(service.searchNode('openai gpt image'))).toEqual([
+      'OpenAIGPTImageNodeV3',
+      'OpenAIGPTImageNodeV2'
+    ])
+  })
+
+  it('pins nodes to the top for a curated query, even without a text match', () => {
+    useNodeSearchCurationStore().setCuration({
+      pins: [{ query: 'gpt image', nodes: ['CheckpointLoaderSimple'] }]
+    })
+    const service = new NodeSearchService(createDefs())
+
+    expect(names(service.searchNode('GPT Image'))).toEqual([
+      'CheckpointLoaderSimple',
+      'OpenAIGPTImageNodeV2',
+      'OpenAIGPTImageNodeV3'
+    ])
+    expect(names(service.searchNode('gpt'))).not.toContain(
+      'CheckpointLoaderSimple'
+    )
+  })
+
+  it('keeps a wildcard-matching pin ahead of strict matches under a limit', () => {
+    useNodeSearchCurationStore().setCuration({
+      pins: [{ query: 'gpt image', nodes: ['AnyOutputNode'] }]
+    })
+    const overridesList: Partial<ComfyNodeDef>[] = [
+      { name: 'ImageNode', display_name: 'GPT Image', output: ['IMAGE'] },
+      { name: 'AnyOutputNode', display_name: 'Any Output', output: ['*'] }
+    ]
+    const service = new NodeSearchService(
+      overridesList.map(
+        (overrides) =>
+          new ComfyNodeDefImpl({
+            name: '',
+            display_name: '',
+            description: '',
+            python_module: 'nodes',
+            category: 'test',
+            output_node: false,
+            ...overrides
+          })
+      )
+    )
+    const imageOutput = { filterDef: service.outputTypeFilter, value: 'IMAGE' }
+
+    expect(
+      names(service.searchNode('gpt image', [imageOutput], { limit: 1 }))
+    ).toEqual(['AnyOutputNode'])
+  })
+
+  it('ignores pinned nodes that are not available', () => {
+    useNodeSearchCurationStore().setCuration({
+      pins: [{ query: 'gpt image', nodes: ['NotInstalled'] }]
+    })
+    const service = new NodeSearchService(createDefs())
+
+    expect(names(service.searchNode('gpt image'))).toEqual([
+      'OpenAIGPTImageNodeV2',
+      'OpenAIGPTImageNodeV3'
+    ])
   })
 })

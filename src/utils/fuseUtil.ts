@@ -72,7 +72,10 @@ export class FuseFilter<T, O = string> {
 }
 
 export interface FuseSearchable {
-  postProcessSearchScores: (scores: SearchAuxScore) => SearchAuxScore
+  postProcessSearchScores: (
+    scores: SearchAuxScore,
+    query: string
+  ) => SearchAuxScore
 }
 
 function isFuseSearchable(item: unknown): item is FuseSearchable {
@@ -152,7 +155,7 @@ export class FuseSearch<T> {
     )
     result[0] += deprecated && result[0] !== 0 ? 5 : 0
     if (isFuseSearchable(entry)) {
-      result = entry.postProcessSearchScores(result)
+      result = entry.postProcessSearchScores(result, query)
     }
     return result
   }

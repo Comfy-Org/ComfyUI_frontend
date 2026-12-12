@@ -1,8 +1,23 @@
 import type { FuseSearchOptions } from 'fuse.js'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeSearchCurationStore } from '@/stores/nodeSearchCurationStore'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
+
+function leadWithPins(
+  pinnedNames: string[],
+  nodes: ComfyNodeDefImpl[]
+): ComfyNodeDefImpl[] {
+  if (pinnedNames.length === 0) return nodes
+  const pinned = new Set(pinnedNames)
+  const byName = new Map(nodes.map((node) => [node.name, node]))
+  const leading = [...pinned].flatMap((name) => {
+    const node = byName.get(name)
+    return node ? [node] : []
+  })
+  return [...leading, ...nodes.filter((node) => !pinned.has(node.name))]
+}
 
 export class NodeSearchService {
   public readonly nodeFuseSearch: FuseSearch<ComfyNodeDefImpl>
@@ -73,7 +88,11 @@ export class NodeSearchService {
   ): ComfyNodeDefImpl[] {
     const { matchWildcards = true } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = this.nodeFuseSearch.search(query)
+    const pinnedNames = useNodeSearchCurationStore().getPinnedNodeNames(query)
+    const matchedNodes = this.admitPins(
+      pinnedNames,
+      this.nodeFuseSearch.search(query)
+    )
 
     const results = matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {
@@ -95,7 +114,20 @@ export class NodeSearchService {
       )
     }
 
-    return options?.limit ? results.slice(0, options.limit) : results
+    const ordered = leadWithPins(pinnedNames, results)
+    return options?.limit ? ordered.slice(0, options.limit) : ordered
+  }
+
+  private admitPins(
+    pinnedNames: string[],
+    matchedNodes: ComfyNodeDefImpl[]
+  ): ComfyNodeDefImpl[] {
+    if (pinnedNames.length === 0) return matchedNodes
+    const matchedNames = new Set(matchedNodes.map((node) => node.name))
+    const unmatchedPins = this.nodeFuseSearch.data.filter(
+      (node) => pinnedNames.includes(node.name) && !matchedNames.has(node.name)
+    )
+    return [...matchedNodes, ...unmatchedPins]
   }
 
   get nodeFilters(): FuseFilter<ComfyNodeDefImpl>[] {

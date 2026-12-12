@@ -1,0 +1,6 @@
+{
+  "nodes": {
+    "OpenAIGPTImageNodeV2": { "tierShift": 2 }
+  },
+  "pins": []
+}
