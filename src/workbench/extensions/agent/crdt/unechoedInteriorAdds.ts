@@ -21,9 +21,27 @@ export interface UnechoedInteriorAdds {
   readds(doc: Y.Doc, route: InteriorNodeRoute): boolean
 }
 
-interface SentInteriorOps {
-  adds: Map<string, string>
-  deletes: Map<string, string>
+type SentKind = 'add_node' | 'delete_node'
+
+/** This tab's routed interior adds and deletes for one document: node id to host id. */
+class SentInteriorOps {
+  private readonly hosts = {
+    add_node: new Map<string, string>(),
+    delete_node: new Map<string, string>()
+  }
+
+  note(kind: SentKind, nodeId: string, hostId: string): void {
+    this.hosts[kind === 'add_node' ? 'delete_node' : 'add_node'].delete(nodeId)
+    this.hosts[kind].set(nodeId, hostId)
+  }
+
+  hostOf(kind: SentKind, nodeId: string): string | undefined {
+    return this.hosts[kind].get(nodeId)
+  }
+
+  forget(kind: SentKind, nodeId: string): void {
+    this.hosts[kind].delete(nodeId)
+  }
 }
 
 function isOwnIdOnly(doc: Y.Doc, route: InteriorNodeRoute): boolean {
@@ -42,17 +60,12 @@ function isOwnIdOnly(doc: Y.Doc, route: InteriorNodeRoute): boolean {
 export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
   const byDoc = new WeakMap<Y.Doc, SentInteriorOps>()
 
-  function sentTo(doc: Y.Doc): SentInteriorOps {
-    const sent = byDoc.get(doc) ?? { adds: new Map(), deletes: new Map() }
-    byDoc.set(doc, sent)
-    return sent
-  }
-
   function holds(doc: Y.Doc, route: InteriorNodeRoute): boolean {
-    const adds = byDoc.get(doc)?.adds
-    if (adds?.get(route.interiorNodeId) !== route.hostId) return false
+    const sent = byDoc.get(doc)
+    if (sent?.hostOf('add_node', route.interiorNodeId) !== route.hostId)
+      return false
     if (docHoldsInteriorNode(doc, route.definitionId, route.interiorNodeId)) {
-      adds.delete(route.interiorNodeId)
+      sent.forget('add_node', route.interiorNodeId)
       return false
     }
     return docAdmitsInteriorHost(doc, route.hostId, route.definitionId)
@@ -64,13 +77,13 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
         if (operation.op !== 'add_node' && operation.op !== 'delete_node')
           continue
         if (operation.path?.length !== 1) continue
-        const { adds, deletes } = sentTo(doc)
-        const nodeId = String(operation.node_id)
-        const hostId = String(operation.path[0])
-        const [noted, superseded] =
-          operation.op === 'add_node' ? [adds, deletes] : [deletes, adds]
-        superseded.delete(nodeId)
-        noted.set(nodeId, hostId)
+        const sent = byDoc.get(doc) ?? new SentInteriorOps()
+        byDoc.set(doc, sent)
+        sent.note(
+          operation.op,
+          String(operation.node_id),
+          String(operation.path[0])
+        )
       }
     },
     settle(doc, outcome) {
@@ -80,27 +93,26 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
         outcome.state === 'acknowledged'
           ? new Set([...outcome.result.applied, ...outcome.result.skipped])
           : new Set<string>()
-      const sent = byDoc.get(doc)
       for (const op of outcome.ops) {
         if (op.op !== 'add_node' && op.op !== 'delete_node') continue
         if (!op.path || accepted.has(op.op_id)) continue
-        const sentOps = op.op === 'add_node' ? sent?.adds : sent?.deletes
-        sentOps?.delete(String(op.node_id))
+        byDoc.get(doc)?.forget(op.op, String(op.node_id))
       }
     },
     holds,
     take(doc, route) {
       if (!holds(doc, route)) return false
-      byDoc.get(doc)?.adds.delete(route.interiorNodeId)
+      byDoc.get(doc)?.forget('add_node', route.interiorNodeId)
       return true
     },
     readds(doc, route) {
-      const deletes = byDoc.get(doc)?.deletes
-      if (deletes?.get(route.interiorNodeId) !== route.hostId) return false
+      const sent = byDoc.get(doc)
+      if (sent?.hostOf('delete_node', route.interiorNodeId) !== route.hostId)
+        return false
       if (
         !docHoldsInteriorNode(doc, route.definitionId, route.interiorNodeId)
       ) {
-        deletes.delete(route.interiorNodeId)
+        sent.forget('delete_node', route.interiorNodeId)
         return false
       }
       return (
