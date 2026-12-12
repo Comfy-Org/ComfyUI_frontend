@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "أنشئ نوتة ABC وخطة YAML. يمكن تحرير كليهما أو توصيلهما بعقدة توليد الموسيقى.",
+    "display_name": "ACE Music Flash: توليد ABC",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "عدد الرموز المميزة الحديثة التي يُتحقق من تكرارها. يؤدي الصفر إلى تعطيل العقوبة."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "التعليق"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "عدد مرات المرور عبر الطبقات المشتركة لنموذج اللغة لكل رمز مميز يتم إنشاؤه."
+      },
+      "lyrics": {
+        "name": "كلمات الأغنية"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "الخطة",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "إضافة طبقة",
     "inputs": {
@@ -6021,6 +6096,22 @@
       },
       "width": {
         "name": "العرض"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "صوت latent فارغ لـ ACE Music Flash",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "الثواني"
       }
     },
     "outputs": {
@@ -16500,12 +16591,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "تطبيق حركة أنيميشن محددة على شخصية تم تجهيزها مسبقًا.",
+    "description": "طبّق حركة من المكتبة أو مقطع فيديو إلى حركة على شخصية جرى إعداد هيكلها مسبقًا.",
     "display_name": "Meshy: تحريك النموذج",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "قم بزيارة https://docs.meshy.ai/en/api/animation-library للاطلاع على قائمة القيم المتاحة."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "مقطع فيديو إلى حركة لتشغيله بدلًا من action_id. يجب أن يكون الهيكل ثنائي الأرجل."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16575,7 +16670,8 @@
         "name": "image"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "يعمل meshy-7 على meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16609,7 +16705,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "لا يُرسل إلى Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16786,7 +16883,8 @@
         "name": "images"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "يعمل meshy-7 على meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16820,7 +16918,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "لا يُرسل إلى Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16862,7 +16961,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "يعمل meshy-7 على meshy-7.1."
       },
       "texture_image": {
         "name": "texture_image",
@@ -16913,7 +17013,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "صورة الإكساء الأساسية (UV-unwrapped) للنموذج."
+        "tooltip": "لا يُرسل إلى Meshy."
       }
     },
     "outputs": {
@@ -16970,7 +17070,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "يعمل meshy-7 على meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -17165,7 +17266,8 @@
         "name": "معرّف مهمة Meshy"
       },
       "model": {
-        "name": "النموذج"
+        "name": "النموذج",
+        "tooltip": "تطبّق كل الخيارات خامة باستخدام meshy-7."
       },
       "pbr": {
         "name": "PBR"
@@ -17194,6 +17296,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "يحوّل فيديو لشخص واحد إلى مقطع حركة لـ Animate Model. صوّر شخصًا واحدًا مع ظهور الجسم كاملًا في الإطار، لمدة من ثانيتين إلى 60 ثانية.",
+    "display_name": "Meshy: فيديو إلى حركة",
+    "inputs": {
+      "video": {
+        "name": "فيديو"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -26365,6 +26486,34 @@
       }
     }
   },
+  "SampleAceMusicFlash": {
+    "display_name": "أداة أخذ عينات ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "التكييف"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "sampler": {
+        "name": "أداة أخذ العينات"
+      },
+      "seed": {
+        "name": "البذرة"
+      },
+      "steps": {
+        "name": "الخطوات"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "SamplerARVideo": {
     "display_name": "Sampler AR Video",
     "inputs": {
@@ -29252,6 +29401,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "أنشئ رموز الموسيقى والتكييف باستخدام ACE Music v1 Flash (https://acemusic.ai). صِل الثواني بعقدة الصوت الكامن الفارغ لـ ACE Music Flash.",
+    "display_name": "توليد الموسيقى باستخدام ACE Music Flash",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "صِل Generate ABC، أو الصق تدوينًا موسيقيًا، أو اتركه فارغًا للحصول على موسيقى دون تدوين موسيقي."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "عدد الرموز الحديثة التي يُتحقق منها للتكرار. يؤدي الصفر إلى تعطيل العقوبة."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "التسمية التوضيحية"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "المدة القصوى بالثواني. قد تنتهي الأغنية قبل ذلك."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "عدد مرات المرور عبر الطبقات المشتركة لنموذج اللغة لكل رمز مُولَّد."
+      },
+      "lyrics": {
+        "name": "كلمات الأغنية"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "عدد الرموز الحديثة التي يُتحقق منها للتكرار. يؤدي الصفر إلى تعطيل العقوبة."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "البذرة"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "أنشئ تدوينًا موسيقيًا هنا إذا كان إدخال ABC فارغًا."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ثوانٍ",
         "tooltip": null
       }
     }
