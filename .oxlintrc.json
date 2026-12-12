@@ -89,7 +89,11 @@
     "vitest/no-standalone-expect": "off",
     "vitest/valid-title": "off",
     "vitest/require-to-throw-message": "off",
-    "typescript/ban-ts-comment": ["error", { "ts-expect-error": true }],
+    "comfy/ts-expect-error-asserts-compiler-error": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      { "ts-expect-error": false, "ts-ignore": true, "ts-nocheck": true }
+    ],
     "typescript/consistent-type-imports": "error",
     "typescript/no-namespace": "error",
     "typescript/no-require-imports": "error",
@@ -170,11 +174,7 @@
       "rules": {
         "comfy/no-import-actual": "error",
         "comfy/no-statically-disabled-test": "error",
-        "comfy/use-global-pinia": "error",
-        "typescript/ban-ts-comment": [
-          "error",
-          { "ts-expect-error": "allow-with-description" }
-        ]
+        "comfy/use-global-pinia": "error"
       }
     },
     {
@@ -673,6 +673,36 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["**/*.tsx"],
+      "excludeFiles": ["**/*.test.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@sentry/vue",
+                "importNames": ["captureException"],
+                "allowTypeImports": true,
+                "message": "Use reportError() from '@comfyorg/telemetry/reportError'. A raw captureException reaches Sentry only, so the failure stays invisible to every Datadog dashboard and alert."
+              },
+              {
+                "name": "@datadog/browser-rum",
+                "importNames": ["datadogRum"],
+                "message": "Use reportError() from '@comfyorg/telemetry/reportError'. A raw datadogRum.addError reaches Datadog only, and skips the pre-init buffer that keeps early-boot failures from being dropped."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.test.{ts,tsx}"],
+      "rules": {
+        "comfy/no-direct-error-sink-call": "error"
       }
     },
     {
