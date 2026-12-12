@@ -178,7 +178,23 @@ describe('report source safety', () => {
     expect(sanitizeDiagnosticText(text)).toBe(expected)
   })
 
-  it('redacts a long unterminated quoted value within a subprocess deadline', () => {
+  it.for([
+    {
+      label: 'an unterminated quoted value',
+      input: 'token="' + '\\'.repeat(10_000),
+      expected: `token="${REDACTED}"`
+    },
+    {
+      label: 'repeated path starts',
+      input: '/x '.repeat(30_000),
+      expected: `${REDACTED} `.repeat(30_000)
+    },
+    {
+      label: 'a dotted run',
+      input: 'a.'.repeat(200_000),
+      expected: 'a.'.repeat(200_000)
+    }
+  ])('sanitizes $label within a subprocess deadline', ({ input, expected }) => {
     const result = spawnSync(
       process.execPath,
       [
@@ -186,17 +202,39 @@ describe('report source safety', () => {
         'tsx',
         '--input-type=module',
         '--eval',
-        `import { sanitizeDiagnosticText } from "./src/platform/telemetry/redact.ts"
-         process.stdout.write(sanitizeDiagnosticText(process.argv[1]))`,
-        'token="' + '\\'.repeat(10_000)
+        `import { readFileSync } from "node:fs"
+           import { sanitizeDiagnosticText } from "./src/platform/telemetry/redact.ts"
+           process.stdout.write(sanitizeDiagnosticText(readFileSync(0, "utf8")))`
       ],
-      { encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL' }
+      {
+        input,
+        encoding: 'utf8',
+        maxBuffer: 4 * 1024 * 1024,
+        timeout: 3000,
+        killSignal: 'SIGKILL'
+      }
     )
 
     expect(result.error).toBeUndefined()
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
-    expect(result.stdout).toBe(`token="${REDACTED}"`)
+    expect(result.stdout).toBe(expected)
+  })
+
+  it.for([
+    [`open /home/a b/model.bin: denied`, `open ${REDACTED}: denied`],
+    [`open C:\\Users\\a b\\m.bin: denied`, `open ${REDACTED}: denied`],
+    [`(path=./a b/c: x) at /d/e:12`, `(path=${REDACTED}: x) at ${REDACTED}`]
+  ])('redacts the local path in %s', ([text, expected]) => {
+    expect(sanitizeDiagnosticText(text)).toBe(expected)
+  })
+
+  it('redacts a URL whose scheme is longer than 64 characters', () => {
+    const url = `${'a'.repeat(65)}://alice:pass@host/data?key=query`
+
+    expect(sanitizeDiagnosticText(`open ${url} failed`)).toBe(
+      `open ${REDACTED} failed`
+    )
   })
 
   it('keeps log fences intact and truncates at a character boundary', () => {

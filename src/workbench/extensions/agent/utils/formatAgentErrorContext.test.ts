@@ -34,6 +34,76 @@ function manyProblems(n: number) {
   }))
 }
 
+describe('formatAgentErrorContext redaction', () => {
+  it.for([
+    { category: 'validation', reportAttached: false },
+    { category: 'validation', reportAttached: true },
+    { category: 'execution_failure', reportAttached: true }
+  ] as const)(
+    'redacts secrets, URLs and local paths from messages and details ($category, report attached: $reportAttached)',
+    (options) => {
+      const ctx = context({
+        problems: [
+          {
+            category: options.category,
+            message: 'Request failed: api_key=sk-live-123456',
+            details:
+              'File "/home/robin/ComfyUI/nodes.py"\nGET https://host.test/v1?sig=abc123'
+          }
+        ]
+      })
+
+      const block = formatAgentErrorContext(ctx, '', options)
+
+      expect(block).toContain('Request failed: api_key=')
+      expect(block).not.toContain('sk-live-123456')
+      expect(block).not.toContain('/home/robin')
+      expect(block).not.toContain('abc123')
+    }
+  )
+
+  it.for([
+    {
+      field: 'message',
+      message: `${'x '.repeat(243)}Bearer abcdefghijklmnopqrstuvwxyz`
+    },
+    {
+      field: 'details',
+      message: 'Request failed',
+      details: `${'x '.repeat(743)}Bearer abcdefghijklmnopqrstuvwxyz`
+    }
+  ])(
+    'redacts a secret that straddles the $field cap',
+    ({ message, details }) => {
+      const ctx = context({
+        problems: [{ category: 'validation', message, details }]
+      })
+
+      expect(formatAgentErrorContext(ctx)).not.toContain('abcdefg')
+    }
+  )
+
+  it('leaves typed text and workflow and node names unchanged', () => {
+    const typed = 'why does /home/robin/model.bin fail?'
+    const ctx = context({
+      workflowName: '/home/robin/flow.json',
+      problems: [
+        {
+          category: 'validation',
+          message: 'Request failed',
+          nodeTitle: '/home/robin/node.bin'
+        }
+      ]
+    })
+
+    const block = formatAgentErrorContext(ctx, typed)
+
+    expect(block).toContain(typed)
+    expect(block).toContain('/home/robin/flow.json')
+    expect(block).toContain('/home/robin/node.bin')
+  })
+})
+
 describe('formatAgentErrorContext with the report attached as a file', () => {
   it('lists more than 40 short problems', () => {
     const ctx = context({ count: 45, problems: manyProblems(45) })
