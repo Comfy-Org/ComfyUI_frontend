@@ -151,4 +151,74 @@ describe('createUnechoedInteriorAdds', () => {
     expect(adds.take(doc, route)).toBe(true)
     expect(adds.take(doc, route)).toBe(false)
   })
+
+  describe('a re-add after an unechoed delete', () => {
+    const DELETE = {
+      op: 'delete_node',
+      path: ['10'],
+      node_id: 1,
+      removed_links: []
+    } satisfies GraphOperation
+    const SENT_DELETE: Op = {
+      ...DELETE,
+      op_id: 'b'.repeat(32),
+      actor: 'human:test:tab',
+      base_version: 1,
+      stamp: [1, 'human:test:tab']
+    }
+    const READD: Op = {
+      ...ADD,
+      node_id: 1,
+      node: { ...ADD.node, id: 1 },
+      op_id: 'c'.repeat(32),
+      actor: 'human:test:tab',
+      base_version: 1,
+      stamp: [2, 'human:test:tab']
+    }
+
+    it('lands after the delete it follows, until the document echoes that delete', () => {
+      const { doc, route } = seedDoc()
+      const node = { ...route, interiorNodeId: '1' }
+      const adds = createUnechoedInteriorAdds()
+
+      adds.noteSent(doc, [DELETE])
+      expect(adds.readds(doc, node)).toBe(true)
+
+      const result = applyOps(doc, [SENT_DELETE, READD], CATALOG)
+      expect(result.outcomes.map((outcome) => outcome.outcome)).toEqual([
+        'applied',
+        'applied'
+      ])
+
+      const echoed = seedDoc()
+      adds.noteSent(echoed.doc, [DELETE])
+      applyOps(echoed.doc, [SENT_DELETE], CATALOG)
+      expect(adds.readds(echoed.doc, node)).toBe(false)
+    })
+
+    it('retires a delete the host refused', () => {
+      const { doc, route } = seedDoc()
+      const adds = createUnechoedInteriorAdds()
+
+      adds.noteSent(doc, [DELETE])
+      adds.settle(doc, {
+        state: 'acknowledged',
+        ops: [SENT_DELETE],
+        result: { ok: false, seq: 2, applied: [], skipped: [], lwwDropped: [] }
+      })
+
+      expect(adds.readds(doc, { ...route, interiorNodeId: '1' })).toBe(false)
+    })
+
+    it('forgets the delete once the re-add is sent', () => {
+      const { doc, route } = seedDoc()
+      const adds = createUnechoedInteriorAdds()
+
+      adds.noteSent(doc, [DELETE])
+      adds.noteSent(doc, [{ ...ADD, node_id: 1, node: { ...ADD.node, id: 1 } }])
+
+      expect(adds.readds(doc, { ...route, interiorNodeId: '1' })).toBe(false)
+      expect(adds.holds(doc, { ...route, interiorNodeId: '1' })).toBe(false)
+    })
+  })
 })

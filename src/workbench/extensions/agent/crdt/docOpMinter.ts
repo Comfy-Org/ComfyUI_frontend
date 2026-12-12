@@ -1808,7 +1808,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         .map((link) => link.id)
       const route = deleteNodeRoute(graph, id, removedLinks)
       if (route === null) continue
-      forgetPendingNodeState(id)
+      if (graph.isRootGraph) forgetPendingNodeState(id)
       schedule({
         kind: 'op',
         operation: deleteNodeOperation(route, id, removedLinks)

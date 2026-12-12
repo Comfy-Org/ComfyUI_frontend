@@ -1802,9 +1802,14 @@ function startAgentCrdtFollower(
         String(interiorNodeId),
         interiorLinkIds.map(String)
       ),
-    docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
-      bridge.isSubscribeBaselineIntegrated &&
-      docAddsInteriorThroughHost(bridge.follower.doc, interiorRoute(address)),
+    docAddsInteriorThroughHost: (address: InteriorNodeAddress) => {
+      if (!bridge.isSubscribeBaselineIntegrated) return false
+      const route = interiorRoute(address)
+      return (
+        docAddsInteriorThroughHost(bridge.follower.doc, route) ||
+        unechoedInteriorAdds.readds(bridge.follower.doc, route)
+      )
+    },
     unechoedInteriorAdd: (address: InteriorNodeAddress, take = false) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
       const route = interiorRoute(address)
