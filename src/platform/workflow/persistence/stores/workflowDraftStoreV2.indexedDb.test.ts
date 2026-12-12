@@ -11,6 +11,7 @@ import {
   DRAFT_PAYLOAD_BUDGET_BYTES,
   draftPayloadStorage,
   hydrateDraftPayloads,
+  readMirroredPayload,
   resetDraftPayloadStoreForTests,
   secureUnconfirmedPayloads
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
@@ -358,5 +359,34 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
       throw new DOMException('Quota exceeded', 'QuotaExceededError')
     })
     expect(secureUnconfirmedPayloads()).toBe(false)
+  })
+
+  it('keeps a draft another tab writes while this tab is hydrating', async () => {
+    const path = 'workflows/during-hydration.json'
+    let releaseLoad = () => {}
+    const { backend } = createMemoryBackend()
+    vi.mocked(backend.loadAll).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseLoad = () => resolve(new Map())
+        })
+    )
+    resetDraftPayloadStoreForTests('pending')
+    const hydrated = hydrateDraftPayloads(async () => backend)
+
+    const otherTab = new BroadcastChannel('comfy-workflow-drafts')
+    otherTab.postMessage({
+      type: 'put',
+      id: payloadId(path),
+      payload: { data: '{"late":true}', updatedAt: Date.now() }
+    })
+    await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
+    await flushPromises()
+    await flushPromises()
+    releaseLoad()
+    await hydrated
+    otherTab.close()
+
+    expect(readMirroredPayload(payloadId(path))?.data).toBe('{"late":true}')
   })
 })

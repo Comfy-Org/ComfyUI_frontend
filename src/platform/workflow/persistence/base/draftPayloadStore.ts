@@ -247,7 +247,14 @@ function parseStored<T>(
   }
 }
 
+/** Messages received while hydrating; replayed over the loaded payloads. */
+const bufferedMessages: DraftPayloadMessage[] = []
+
 function onMessage(message: DraftPayloadMessage): void {
+  if (storage === 'pending') {
+    bufferedMessages.push(message)
+    return
+  }
   if (storage !== 'indexedDB') return
   if (message.type === 'clear') {
     clearMirror()
@@ -263,15 +270,21 @@ function onMessage(message: DraftPayloadMessage): void {
     setMirror(message.id, message.payload)
 }
 
+/**
+ * Listens before loading so a write another tab makes during hydration is not
+ * missed (a missing payload would make this tab prune its index entry).
+ */
 function openChannel(): void {
-  if (typeof window !== 'undefined')
-    window.addEventListener('pagehide', () => {
-      secureUnconfirmedPayloads()
-    })
   if (typeof BroadcastChannel === 'undefined') return
   channel = new BroadcastChannel(CHANNEL_NAME)
   channel.onmessage = (event: MessageEvent<DraftPayloadMessage>) =>
     onMessage(event.data)
+}
+
+function closeChannel(): void {
+  channel?.close()
+  channel = null
+  bufferedMessages.length = 0
 }
 
 /**
@@ -442,6 +455,7 @@ async function hydrate(
 ): Promise<void> {
   let opened: DraftPayloadBackend
   let stored: Map<string, DraftPayloadV2>
+  openChannel()
   try {
     opened = await open()
     stored = await opened.loadAll()
@@ -452,6 +466,7 @@ async function hydrate(
       level: 'warning',
       tags: { store: 'workflowDraftStoreV2' }
     })
+    closeChannel()
     storage = 'localStorage'
     return
   }
@@ -459,7 +474,11 @@ async function hydrate(
   backend = opened
   for (const [id, payload] of stored) setMirror(id, payload)
   storage = 'indexedDB'
-  openChannel()
+  for (const message of bufferedMessages.splice(0)) onMessage(message)
+  if (typeof window !== 'undefined')
+    window.addEventListener('pagehide', () => {
+      secureUnconfirmedPayloads()
+    })
   try {
     await migrateLocalStorageDrafts(opened)
   } catch (error) {
@@ -484,8 +503,7 @@ export function hydrateDraftPayloads(
 export function resetDraftPayloadStoreForTests(
   next: DraftPayloadStorage = initialStorage()
 ): void {
-  channel?.close()
-  channel = null
+  closeChannel()
   backend = null
   hydration = null
   reportedPersistFailure = false
