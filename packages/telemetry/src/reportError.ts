@@ -29,6 +29,12 @@ export interface ErrorReporterDependencies {
   isSentryEnabled: typeof Sentry.isEnabled
   isCloud: () => boolean
   isHostTelemetryEnabled: () => boolean
+  /**
+   * True only when the host has said telemetry is off (not merely unknown yet).
+   * A report raised or still held while this is true never reaches the host,
+   * even after telemetry turns on; the other sinks still get it.
+   */
+  isHostTelemetryOptedOut?: () => boolean
   getDesktopTelemetry: () => unknown
   frontendVersion?: string
 }
@@ -42,6 +48,8 @@ interface DeliveryState {
   sentry: boolean
   datadog: boolean
   desktop: boolean
+  /** Raised or held during a host telemetry opt-out: never sent to the host. */
+  desktopDeclined: boolean
 }
 interface PendingReport {
   error: Error
@@ -51,7 +59,8 @@ interface PendingReport {
 const NO_DELIVERY: DeliveryState = {
   sentry: false,
   datadog: false,
-  desktop: false
+  desktop: false,
+  desktopDeclined: false
 }
 const pendingReports: PendingReport[] = []
 const MAX_PENDING_REPORTS = 25
@@ -107,6 +116,14 @@ function desktopExceptionSink(): DesktopCaptureException | undefined {
   if (typeof capture !== 'function') return
   return (error, properties) => {
     Reflect.apply(capture, telemetry, [error, properties])
+  }
+}
+function isHostTelemetryOptedOut(): boolean {
+  try {
+    return dependencies?.isHostTelemetryOptedOut?.() === true
+  } catch (probeFailure) {
+    console.error('[reportError] host consent probe failed', probeFailure)
+    return false
   }
 }
 function dispatchToDesktop(
@@ -269,13 +286,18 @@ function dispatch(
   } finally {
     dispatching = false
   }
+  const desktopDeclined =
+    alreadyDelivered.desktopDeclined ||
+    (!alreadyDelivered.desktop && isHostTelemetryOptedOut())
   const desktopDelivered =
     alreadyDelivered.desktop ||
-    dispatchToDesktop(error, errorType, surface, tags, level)
+    (!desktopDeclined &&
+      dispatchToDesktop(error, errorType, surface, tags, level))
   return {
     sentry: sentryDelivered,
     datadog: datadogDelivered,
-    desktop: desktopDelivered
+    desktop: desktopDelivered,
+    desktopDeclined
   }
 }
 function isSentryExcluded({ options }: PendingReport): boolean {

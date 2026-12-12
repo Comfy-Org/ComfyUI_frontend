@@ -18,6 +18,7 @@ const getInitConfiguration = vi.fn()
 const mockIsCloud = { value: false }
 const captureDesktopException = vi.fn()
 const hostTelemetryEnabled = vi.fn(() => true)
+const hostTelemetryOptedOut = vi.fn(() => false)
 let desktopTelemetry: unknown
 
 vi.mock(import('@comfyorg/telemetry/rumContext'), () => ({
@@ -41,6 +42,7 @@ function configureReporter(configure: typeof configureErrorReporter) {
     isSentryEnabled: isEnabled,
     isCloud: () => mockIsCloud.value,
     isHostTelemetryEnabled: hostTelemetryEnabled,
+    isHostTelemetryOptedOut: hostTelemetryOptedOut,
     getDesktopTelemetry: () => desktopTelemetry
   })
 }
@@ -86,6 +88,7 @@ describe('reportError', () => {
     mockIsCloud.value = false
     desktopTelemetry = undefined
     hostTelemetryEnabled.mockReturnValue(true)
+    hostTelemetryOptedOut.mockReturnValue(false)
     sentryLive(true)
     datadogLive(true)
   })
@@ -428,7 +431,7 @@ describe('reportError', () => {
     expect(addError).toHaveBeenCalledOnce()
   })
 
-  it('honors the host telemetry kill switch', async () => {
+  it('delivers a report held while host consent is unknown once telemetry turns on', async () => {
     sentryLive(false)
     datadogLive(false)
     hostTelemetryEnabled.mockReturnValue(false)
@@ -444,6 +447,44 @@ describe('reportError', () => {
     hostTelemetryEnabled.mockReturnValue(true)
     flushErrorReports()
     expect(captureDesktopException).toHaveBeenCalledOnce()
+  })
+
+  it('never sends the host a report raised while the user opted out of telemetry', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    hostTelemetryEnabled.mockReturnValue(false)
+    hostTelemetryOptedOut.mockReturnValue(true)
+    installDesktopBridge()
+    const { reportError, flushErrorReports } = await loadReportError()
+
+    reportError(new Error('opted out'), eligible)
+
+    hostTelemetryEnabled.mockReturnValue(true)
+    hostTelemetryOptedOut.mockReturnValue(false)
+    flushErrorReports()
+    reportError(new Error('after opt-in'), eligible)
+
+    expect(captureDesktopException).toHaveBeenCalledOnce()
+    expect(captureDesktopException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'after opt-in' }),
+      expect.anything()
+    )
+  })
+
+  it('keeps an opted-out report for the other sinks', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    hostTelemetryEnabled.mockReturnValue(false)
+    hostTelemetryOptedOut.mockReturnValue(true)
+    installDesktopBridge()
+    const { reportError, flushErrorReports } = await loadReportError()
+
+    reportError(new Error('opted out'), eligible)
+    datadogLive(true)
+    flushErrorReports()
+
+    expect(datadogMessages()).toEqual(['opted out'])
+    expect(captureDesktopException).not.toHaveBeenCalled()
   })
 
   it('ignores a non-callable Desktop captureException', async () => {
