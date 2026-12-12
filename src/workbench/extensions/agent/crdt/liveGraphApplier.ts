@@ -124,6 +124,8 @@ export interface RemoteApplyContext {
   actor: string
   opIds: readonly string[]
   liveAgentTurn?: boolean
+  /** The subscribe's one-time catch-up frame: the document as stored. */
+  catchUp?: boolean
 }
 
 export interface LiveGraphApplierDeps {
@@ -1557,10 +1559,7 @@ export class LiveGraphApplier {
     const docNode = this.readDocNode(doc, id)
     if (!docNode) return 'skipped'
     const live = graph.getNodeById(toNodeId(id))
-    if (!live) {
-      this.createNode(graph, docNode, mode, context)
-      return 'created'
-    }
+    if (!live) return this.createAbsentNode(graph, docNode, mode, context)
     const replacement = this.createPlaceholderReplacement(graph, live, docNode)
     if (live.type === docNode.type && !replacement) {
       this.updateLiveNode(live, docNode, mode)
@@ -1596,6 +1595,60 @@ export class LiveGraphApplier {
       this.createNode(graph, docNode, mode, context)
     }
     return 'recreated'
+  }
+
+  private createAbsentNode(
+    graph: LGraph,
+    docNode: DocNode,
+    mode: ApplyMode,
+    context: RemoteApplyContext
+  ): 'created' | 'skipped' {
+    if (
+      mode === 'merge' &&
+      this.isHeldBySubgraphInterior(graph, docNode, context)
+    )
+      return 'skipped'
+    this.reported.delete(`held-by-subgraph:${docNode.id}`)
+    this.createNode(graph, docNode, mode, context)
+    return 'created'
+  }
+
+  private isHeldBySubgraphInterior(
+    graph: LGraph,
+    docNode: DocNode,
+    context: RemoteApplyContext
+  ): boolean {
+    if (context.catchUp !== true) return false
+    const nodeId = toNodeId(docNode.id)
+    const holder = [...graph.rootGraph.subgraphs.values()].find(
+      (subgraph) => subgraph.getNodeById(nodeId)?.type === docNode.type
+    )
+    if (!holder) return false
+    const key = `held-by-subgraph:${docNode.id}`
+    if (!this.reported.has(key)) {
+      this.reported.add(key)
+      reportError(
+        new Error(
+          `Live subgraph interior holds document root node ${docNode.id}`
+        ),
+        {
+          surface: 'agent',
+          errorType: 'agent_graph_node_held_by_subgraph',
+          level: 'warning',
+          sentryMode: 'never',
+          tags: { ...AGENT_APPLY_TAGS, outcome: 'skipped' },
+          context: boundedContext({
+            nodeId: docNode.id,
+            nodeType: docNode.type,
+            existingOwnerKind: 'subgraph',
+            existingOwnerGraphId: holder.id,
+            ...diagnosticApplyContext(context),
+            catchUp: true
+          })
+        }
+      )
+    }
+    return true
   }
 
   private createPlaceholderReplacement(
