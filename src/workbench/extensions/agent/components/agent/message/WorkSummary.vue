@@ -20,7 +20,7 @@ const conversationFollow = inject(conversationFollowKey, undefined)
 const traceId = useId()
 
 onUnmounted(() => {
-  conversationFollow?.settleTrace(traceId)
+  conversationFollow?.traceSettled(traceId)
 })
 
 const { t } = useI18n()
@@ -79,11 +79,11 @@ const workedLabel = computed(() => {
     <CollapsibleContent
       data-testid="agent-work-summary-content"
       class="agent-work-summary overflow-hidden"
-      @after-enter="open && conversationFollow?.settleTrace(traceId)"
+      @after-enter="open && conversationFollow?.traceSettled(traceId)"
     >
       <ActivityTrace
         :parts
-        @vue:unmounted="conversationFollow?.settleTrace(traceId)"
+        @vue:unmounted="conversationFollow?.traceSettled(traceId)"
       />
     </CollapsibleContent>
   </CollapsibleRoot>

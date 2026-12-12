@@ -34,11 +34,14 @@ import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema
 import type { PromptSnapshot } from '@/workbench/extensions/agent/types/workflowReference'
 
 import {
-  INITIAL_FOLLOW_INTENT,
+  LATEST_INTENT,
   conversationFollowKey,
-  nextFollowIntent
+  reduceConversationFollow
 } from './conversationFollow'
-import type { FollowEvent, FollowIntent } from './conversationFollow'
+import type {
+  ConversationFollowEvent,
+  ConversationFollowIntent
+} from './conversationFollow'
 import AgentMessage from './message/AgentMessage.vue'
 import UserMessage from './message/UserMessage.vue'
 
@@ -111,7 +114,7 @@ watch([() => skills.enabled, () => skills.scope], () => {
 
 const scrollContainer = ref<HTMLElement>()
 const content = ref<HTMLElement>()
-const followIntent = shallowRef<FollowIntent>(INITIAL_FOLLOW_INTENT)
+const followIntent = shallowRef<ConversationFollowIntent>(LATEST_INTENT)
 const atBottom = ref(true)
 const withinFollowTolerance = ref(true)
 const bottomGracePx = 16
@@ -126,8 +129,8 @@ useIntersectionObserver(top, ([entry]) => {
   atTop.value = entry?.isIntersecting ?? true
 })
 
-function dispatchFollow(event: FollowEvent): void {
-  followIntent.value = nextFollowIntent(followIntent.value, event)
+function dispatchFollow(event: ConversationFollowEvent): void {
+  followIntent.value = reduceConversationFollow(followIntent.value, event)
 }
 
 function clearPendingProgrammaticScroll(): void {
@@ -136,19 +139,16 @@ function clearPendingProgrammaticScroll(): void {
   pendingProgrammaticScroll = undefined
 }
 
-function distanceFromBottom(element: HTMLElement): number {
-  return element.scrollHeight - element.scrollTop - element.clientHeight
-}
-
 function isWithinBottom(element: HTMLElement, tolerancePx: number): boolean {
-  return distanceFromBottom(element) <= tolerancePx
+  return (
+    element.scrollHeight - element.scrollTop - element.clientHeight <=
+    tolerancePx
+  )
 }
 
-function syncBottomFlags(element: HTMLElement): number {
-  const distance = distanceFromBottom(element)
-  atBottom.value = distance <= bottomGracePx
-  withinFollowTolerance.value = distance <= followIntentTolerancePx
-  return distance
+function syncBottomFlags(element: HTMLElement): void {
+  atBottom.value = isWithinBottom(element, bottomGracePx)
+  withinFollowTolerance.value = isWithinBottom(element, followIntentTolerancePx)
 }
 
 const TRANSCRIPT_INTERACTION_EVENTS = new Set([
@@ -198,9 +198,9 @@ function traceToggled(traceId: string, open: boolean): void {
   dispatchFollow({ type: 'trace_toggled', traceId, open })
 }
 
-function settleTrace(traceId: string): void {
+function traceSettled(traceId: string): void {
   const element = scrollContainer.value
-  if (followIntent.value.kind !== 'paused' || !element) return
+  if (!element) return
   dispatchFollow({
     type: 'trace_settled',
     traceId,
@@ -208,7 +208,7 @@ function settleTrace(traceId: string): void {
   })
 }
 
-provide(conversationFollowKey, { traceToggled, settleTrace })
+provide(conversationFollowKey, { traceToggled, traceSettled })
 
 function scrollToLatest(): void {
   const element = scrollContainer.value
@@ -232,7 +232,7 @@ function scrollToLatest(): void {
 useEventListener(scrollContainer, 'scroll', () => {
   const element = scrollContainer.value
   if (!element) return
-  const distance = syncBottomFlags(element)
+  syncBottomFlags(element)
   if (
     pendingProgrammaticScroll &&
     Math.abs(element.scrollTop - pendingProgrammaticScroll.target) <=
@@ -243,7 +243,7 @@ useEventListener(scrollContainer, 'scroll', () => {
   }
   dispatchFollow({
     type: 'scrolled',
-    atBottom: distance <= followIntentTolerancePx
+    atEnd: isWithinBottom(element, followIntentTolerancePx)
   })
   clearPendingProgrammaticScroll()
 })

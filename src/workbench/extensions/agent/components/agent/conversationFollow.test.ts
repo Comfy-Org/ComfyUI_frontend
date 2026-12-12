@@ -1,32 +1,35 @@
 import { describe, expect, it } from 'vitest'
 
-import { INITIAL_FOLLOW_INTENT, nextFollowIntent } from './conversationFollow'
-import type { FollowEvent, FollowIntent } from './conversationFollow'
+import { reduceConversationFollow } from './conversationFollow'
+import type {
+  ConversationFollowEvent,
+  ConversationFollowIntent
+} from './conversationFollow'
 
-const latest = INITIAL_FOLLOW_INTENT
-const reading = nextFollowIntent(latest, { type: 'scrolled', atBottom: false })
-const pausedA = nextFollowIntent(latest, {
-  type: 'trace_toggled',
-  traceId: 'a',
-  open: true
-})
-const pausedAB = nextFollowIntent(pausedA, {
-  type: 'trace_toggled',
-  traceId: 'b',
-  open: true
-})
+type Transition = {
+  name: string
+  intent: ConversationFollowIntent
+  event: ConversationFollowEvent
+  expected: ConversationFollowIntent
+}
 
-describe('nextFollowIntent', () => {
-  it.for<{
-    name: string
-    intent: FollowIntent
-    event: FollowEvent
-    expected: FollowIntent
-  }>([
+const latest: ConversationFollowIntent = { kind: 'latest' }
+const reading: ConversationFollowIntent = { kind: 'reading' }
+const pausedA: ConversationFollowIntent = {
+  kind: 'paused',
+  traceIds: new Set(['a'])
+}
+const pausedAB: ConversationFollowIntent = {
+  kind: 'paused',
+  traceIds: new Set(['a', 'b'])
+}
+
+describe('reduceConversationFollow', () => {
+  it.for<Transition>([
     {
       name: 'scrolled at bottom',
       intent: latest,
-      event: { type: 'scrolled', atBottom: true },
+      event: { type: 'scrolled', atEnd: true },
       expected: latest
     },
     {
@@ -56,13 +59,13 @@ describe('nextFollowIntent', () => {
     {
       name: 'scrolled away',
       intent: latest,
-      event: { type: 'scrolled', atBottom: false },
+      event: { type: 'scrolled', atEnd: false },
       expected: reading
     },
     {
       name: 'scrolled away repeatedly',
       intent: reading,
-      event: { type: 'scrolled', atBottom: false },
+      event: { type: 'scrolled', atEnd: false },
       expected: reading
     },
     {
@@ -80,7 +83,7 @@ describe('nextFollowIntent', () => {
     {
       name: 'scrolled back to bottom',
       intent: reading,
-      event: { type: 'scrolled', atBottom: true },
+      event: { type: 'scrolled', atEnd: true },
       expected: latest
     },
     {
@@ -92,13 +95,13 @@ describe('nextFollowIntent', () => {
     {
       name: 'scrolled at bottom',
       intent: pausedA,
-      event: { type: 'scrolled', atBottom: true },
+      event: { type: 'scrolled', atEnd: true },
       expected: pausedA
     },
     {
       name: 'scrolled away',
       intent: pausedA,
-      event: { type: 'scrolled', atBottom: false },
+      event: { type: 'scrolled', atEnd: false },
       expected: pausedA
     },
     {
@@ -108,7 +111,7 @@ describe('nextFollowIntent', () => {
       expected: pausedA
     },
     {
-      name: 'same trace toggled',
+      name: 'same trace collapsed',
       intent: pausedA,
       event: { type: 'trace_toggled', traceId: 'a', open: false },
       expected: pausedA
@@ -149,16 +152,16 @@ describe('nextFollowIntent', () => {
       event: { type: 'trace_settled', traceId: 'c', atBottom: true },
       expected: pausedAB
     }
-  ])('$intent.kind -> $expected.kind: $name', ({ intent, event, expected }) => {
-    expect(nextFollowIntent(intent, event)).toBe(expected)
-  })
+  ])(
+    '$intent.kind -> same $expected.kind object: $name',
+    ({ intent, event, expected }) => {
+      const next = reduceConversationFollow(intent, event)
+      expect(next).toEqual(expected)
+      expect(reduceConversationFollow(intent, event)).toBe(next)
+    }
+  )
 
-  it.for<{
-    name: string
-    intent: FollowIntent
-    event: FollowEvent
-    expected: FollowIntent
-  }>([
+  it.for<Transition>([
     {
       name: 'opening trace',
       intent: latest,
@@ -178,9 +181,15 @@ describe('nextFollowIntent', () => {
       expected: { kind: 'paused', traceIds: new Set(['a']) }
     },
     {
-      name: 'another trace toggled',
+      name: 'pause adds collapsing trace b',
       intent: pausedA,
       event: { type: 'trace_toggled', traceId: 'b', open: false },
+      expected: { kind: 'paused', traceIds: new Set(['a', 'b']) }
+    },
+    {
+      name: 'pause adds opening trace b',
+      intent: pausedA,
+      event: { type: 'trace_toggled', traceId: 'b', open: true },
       expected: { kind: 'paused', traceIds: new Set(['a', 'b']) }
     },
     {
@@ -196,6 +205,6 @@ describe('nextFollowIntent', () => {
       expected: { kind: 'paused', traceIds: new Set(['b']) }
     }
   ])('$intent.kind -> $expected.kind: $name', ({ intent, event, expected }) => {
-    expect(nextFollowIntent(intent, event)).toEqual(expected)
+    expect(reduceConversationFollow(intent, event)).toEqual(expected)
   })
 })
