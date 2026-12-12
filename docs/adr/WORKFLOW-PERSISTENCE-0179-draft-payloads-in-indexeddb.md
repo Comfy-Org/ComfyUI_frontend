@@ -28,8 +28,8 @@ synchronously whether recovery is certain.
   in localStorage.
 - An in-memory mirror, hydrated from IndexedDB before workflow restore, serves
   all payload reads synchronously; writes go to the mirror and through to
-  IndexedDB. Until hydration finishes, draft reads and writes are refused
-  (nothing may prune or persist an index against an empty mirror).
+  IndexedDB. Until hydration and migration finish, draft reads and writes are
+  refused (nothing may prune or persist an index against an incomplete mirror).
 - The IndexedDB-backed index uses a new key, `Comfy.Workflow.DraftIndex.v3:`.
   A tab still running an older build reads the v2 index against localStorage
   payloads and prunes entries whose payload is missing, so sharing the v2 key
@@ -38,7 +38,9 @@ synchronously whether recovery is certain.
   including ones an older tab wrote later) into IndexedDB and the v3 index,
   newest `updatedAt` winning. localStorage keys are removed only after
   IndexedDB committed the payload and the v3 index was written, so each draft
-  is always in at least one durable store.
+  is always in at least one durable store; a key whose value changed while
+  migrating is kept for the next load. If the first migration fails (no v3
+  index yet), the session uses the v2 localStorage layout instead.
 - Cross-tab: writes and deletes are broadcast on a `BroadcastChannel`; a tab
   applies a received payload unless its own copy is newer.
 - A write IndexedDB has not committed yet, or one it refused, is copied to a
@@ -65,10 +67,12 @@ synchronously whether recovery is certain.
 
 ## Consequences
 
-- Each tab holds the mirrored payloads in memory (bounded by the cap).
+- Each tab holds the mirrored payloads in memory. The cap bounds this tab's own
+  writes; payloads from IndexedDB or other tabs are never dropped (that would
+  orphan index entries), so concurrent tabs can overshoot it.
 - Cross-tab updates arrive asynchronously instead of through the shared
   localStorage view, so eviction compare-and-swap can briefly see a stale
-  payload from another tab.
+  payload from another tab. Eviction in IndexedDB mode only runs past the cap.
 - An IndexedDB-only session that later falls back to localStorage (IndexedDB
   blocked) does not see the IndexedDB drafts until IndexedDB works again; it
   never deletes them.
