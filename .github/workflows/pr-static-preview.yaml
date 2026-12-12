@@ -28,7 +28,7 @@ jobs:
     steps:
       - name: Check the PR author
         id: author
-        uses: Comfy-Org/ComfyUI_frontend/.github/actions/preview-gate@acc036ea4a95fa8bc2636481ad56b2e5fe3db787 # FRONT-5209 #25383
+        uses: Comfy-Org/ComfyUI_frontend/.github/actions/preview-gate@06f20cd09f40235d6d65167819496d4e41260f6a # FRONT-5209 #25383
         with:
           sender-login: ${{ github.event.pull_request.user.login }}
           sender-type: ${{ github.event.pull_request.user.type }}
@@ -39,7 +39,7 @@ jobs:
 
       - name: Check the pusher
         id: pusher
-        uses: Comfy-Org/ComfyUI_frontend/.github/actions/preview-gate@acc036ea4a95fa8bc2636481ad56b2e5fe3db787 # FRONT-5209 #25383
+        uses: Comfy-Org/ComfyUI_frontend/.github/actions/preview-gate@06f20cd09f40235d6d65167819496d4e41260f6a # FRONT-5209 #25383
         with:
           sender-login: ${{ github.event.sender.login }}
           sender-type: ${{ github.event.sender.type }}
