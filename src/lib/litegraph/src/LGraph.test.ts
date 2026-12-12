@@ -2589,6 +2589,16 @@ describe('Zero UUID handling in configure', () => {
     expect(graph.subgraphs.has(zeroUuid)).toBe(false)
   })
 
+  it('gives a root graph a new ID on clear()', () => {
+    const graph = new LGraph()
+    const { id } = graph
+
+    graph.clear()
+
+    expect(graph.id).not.toBe(id)
+    expect(graph.id).not.toBe(zeroUuid)
+  })
+
   it('creates a subgraph exposing IO without warning', () => {
     const graph = new LGraph()
 
