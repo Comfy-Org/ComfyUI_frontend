@@ -5238,6 +5238,18 @@ export type CccPagesState = {
   previous_live_rev: number | null
 }
 
+export type CccPendingCounts = {
+  /**
+   * Of those pages, the ones whose pending save the caller made last (saved_by_uid), not the credited author.
+   */
+  mine: number
+  /**
+   * Pending pages the unfiltered staging read lists. Media files are not counted.
+   */
+  pages: number
+  state: CccCatalogState
+}
+
 /**
  * A model or service provider row and its logo pin, for catalog staff.
  */
@@ -26007,6 +26019,45 @@ export type StageCccChangesResponses = {
 
 export type StageCccChangesResponse =
   StageCccChangesResponses[keyof StageCccChangesResponses]
+
+export type GetCccPendingCountsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/draft/staging/counts'
+}
+
+export type GetCccPendingCountsErrors = {
+  /**
+   * Unsupported query parameters; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Dedicated catalog unavailable
+   */
+  503: unknown
+}
+
+export type GetCccPendingCountsError =
+  GetCccPendingCountsErrors[keyof GetCccPendingCountsErrors]
+
+export type GetCccPendingCountsResponses = {
+  /**
+   * Pending page counts at the returned catalog state
+   */
+  200: CccPendingCounts
+}
+
+export type GetCccPendingCountsResponse =
+  GetCccPendingCountsResponses[keyof GetCccPendingCountsResponses]
 
 export type ListContentCatalogItemsData = {
   body?: never
