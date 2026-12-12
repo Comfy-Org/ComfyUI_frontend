@@ -1,14 +1,15 @@
-import { isString, sortBy } from 'es-toolkit'
+import { partition, sortBy } from 'es-toolkit'
 
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 
-import { createTermSearch } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/base/common/termSearch'
 import { st, t } from '@/i18n'
 import { getAddNodeMenuContext } from '@/lib/litegraph/src/canvas/addNodeMenu'
 import type { IContextMenuValue } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
+import { RankedSearch } from '@/utils/rankedSearch'
 
 import {
   setLegacyMenuFilter,
@@ -23,19 +24,26 @@ function searchNodeTypes({
   types,
   addNode
 }: AddNodeMenuContext): (query: string) => MenuItem[] {
-  const search = createTermSearch(
-    sortBy(types, [(type) => type.title ?? type.type]),
-    (type) => [type.title, type.type, type.category].filter(isString)
+  const nodes = new RankedSearch(
+    sortBy(types, [(type) => type.title ?? type.type]).map(
+      ({ title, type, category }) => ({ title, type, category })
+    ),
+    { keys: ['title', 'type', 'category'], advancedScoring: true }
   )
-  return (query) =>
-    search(query).map((type) => ({
-      key: type.type,
-      label: type.title ?? type.type,
-      description: type.category,
+  return (query) => {
+    const titleMatches = createTermMatcher(query)
+    const [inTitle, elsewhere] = partition(nodes.search(query), ({ title }) =>
+      Boolean(title && titleMatches?.([title]))
+    )
+    return [...inTitle, ...elsewhere].map(({ title, type, category }) => ({
+      key: type,
+      label: title ?? type,
+      description: category,
       command: () => {
-        if (type.type) addNode(type.type)
+        if (type) addNode(type)
       }
     }))
+  }
 }
 
 function isCanvasPointerEvent(event: MouseEvent): event is CanvasPointerEvent {

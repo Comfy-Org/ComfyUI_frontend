@@ -21,10 +21,10 @@ import { NODE_TO_ESSENTIALS_CATEGORY } from '@/constants/essentialsNodes'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import { CORE_NODE_MODULES, getNodeSource } from '@/types/nodeSource'
 import type { NodeSource } from '@/types/nodeSource'
-import type { FuseSearchable, SearchAuxScore } from '@/utils/fuseUtil'
+import type { RankedSearchable, SearchAuxScore } from '@/utils/rankedSearch'
 
 export class ComfyNodeDefImpl
-  implements ComfyNodeDefV1, ComfyNodeDefV2, FuseSearchable
+  implements ComfyNodeDefV1, ComfyNodeDefV2, RankedSearchable
 {
   // ComfyNodeDef fields (V1)
   readonly name: string

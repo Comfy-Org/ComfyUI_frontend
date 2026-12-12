@@ -75,7 +75,7 @@ import { RootCategory } from '@/components/searchbox/v2/rootCategories'
 import type { RootCategoryId } from '@/components/searchbox/v2/rootCategories'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilter, OptionFilterWithValue } from '@/utils/rankedSearch'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -88,7 +88,7 @@ const {
   hasPartnerNodes = false,
   hasCustomNodes = false
 } = defineProps<{
-  filters?: FuseFilterWithValue<ComfyNodeDefImpl, string>[]
+  filters?: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
   activeCategory?: string | null
   hasFavorites?: boolean
   hasEssentialNodes?: boolean
@@ -100,7 +100,10 @@ const {
 const isSidebarOpen = defineModel<boolean>('isSidebarOpen', { default: true })
 
 const emit = defineEmits<{
-  toggleFilter: [filterDef: FuseFilter<ComfyNodeDefImpl, string>, value: string]
+  toggleFilter: [
+    filterDef: OptionFilter<ComfyNodeDefImpl, string>,
+    value: string
+  ]
   clearFilterGroup: [filterId: string]
   focusSearch: []
   selectCategory: [category: RootCategoryId]

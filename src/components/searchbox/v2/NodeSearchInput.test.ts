@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import NodeSearchInput from '@/components/searchbox/v2/NodeSearchInput.vue'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilter, OptionFilterWithValue } from '@/utils/rankedSearch'
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
   getLinkTypeColor: vi.fn((type: string) =>
@@ -16,12 +16,14 @@ vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
 function createFilter(
   id: string,
   value: string
-): FuseFilterWithValue<ComfyNodeDefImpl> {
+): OptionFilterWithValue<ComfyNodeDefImpl> {
   return {
     filterDef: {
       id,
       matches: vi.fn(() => true)
-    } as Partial<FuseFilter<ComfyNodeDefImpl>> as FuseFilter<ComfyNodeDefImpl>,
+    } as Partial<
+      OptionFilter<ComfyNodeDefImpl>
+    > as OptionFilter<ComfyNodeDefImpl>,
     value
   }
 }
@@ -29,7 +31,7 @@ function createFilter(
 describe('NodeSearchInput', () => {
   function createRender(
     props: Partial<{
-      filters: FuseFilterWithValue<ComfyNodeDefImpl>[]
+      filters: OptionFilterWithValue<ComfyNodeDefImpl>[]
       searchQuery: string
     }> = {}
   ) {
