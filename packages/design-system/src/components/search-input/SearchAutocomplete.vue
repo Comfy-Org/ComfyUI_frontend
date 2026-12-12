@@ -2,6 +2,8 @@
   <ComboboxRoot
     ref="comboboxRef"
     v-model:open="isOpen"
+    v-model="selectedKeys"
+    :multiple
     ignore-filter
     :reset-search-term-on-blur="false"
     :reset-search-term-on-select="false"
@@ -69,6 +71,12 @@
         "
         :placeholder
         :aria-label="accessibleLabel"
+        v-bind="
+          activeDescendantId && {
+            'aria-activedescendant': activeDescendantId,
+            'aria-owns': activeDescendantOwnerId ?? activeDescendantId
+          }
+        "
         :auto-focus="autofocus"
         @compositionstart="isComposing = true"
         @compositionend="isComposing = false"
@@ -81,6 +89,7 @@
         v-if="suggestions.length > 0"
         position="popper"
         :side-offset="4"
+        :collision-padding="8"
         :style="contentStyle"
         :class="
           cn(
@@ -92,20 +101,30 @@
         <ComboboxItem
           v-for="(suggestion, index) in suggestions"
           :key="suggestionKey(suggestion, index)"
-          :value="suggestionValue(suggestion)"
+          :value="suggestionValue(suggestion, index)"
           :data-suggestion-index="index"
-          :aria-label="suggestionLabel(suggestion)"
+          :aria-label="multiple ? undefined : suggestionLabel(suggestion)"
           :class="
             cn(
               'cursor-pointer rounded-sm px-3 py-2 text-sm outline-none',
-              'data-highlighted:bg-accent'
+              'data-highlighted:bg-accent',
+              multiple && 'flex items-center gap-2'
             )
           "
-          @select.prevent="onSelectSuggestion(suggestion)"
+          @select="onSelectSuggestion(suggestion, $event)"
         >
           <slot name="suggestion" :suggestion>
             {{ suggestionLabel(suggestion) }}
           </slot>
+          <ComboboxItemIndicator
+            v-if="multiple"
+            class="ml-auto flex shrink-0 items-center justify-center"
+          >
+            <i
+              class="icon-[lucide--check] text-foreground"
+              aria-hidden="true"
+            />
+          </ComboboxItemIndicator>
         </ComboboxItem>
       </ComboboxContent>
     </ComboboxPortal>
@@ -121,6 +140,7 @@ import {
   ComboboxContent,
   ComboboxInput,
   ComboboxItem,
+  ComboboxItemIndicator,
   ComboboxRoot,
   ComboboxPortal
 } from 'reka-ui'
@@ -151,6 +171,8 @@ const {
   class: className,
   anchorClass,
   inputClass,
+  activeDescendantId,
+  activeDescendantOwnerId,
   contentStyle
 } = defineProps<{
   placeholder?: string
@@ -170,6 +192,10 @@ const {
   class?: HTMLAttributes['class']
   anchorClass?: HTMLAttributes['class']
   inputClass?: HTMLAttributes['class']
+  /** Id of an outside element (such as a chip) to own and report as the input's active descendant instead of the highlighted option. */
+  activeDescendantId?: string
+  /** Id of the element the input owns when it differs from the active descendant, such as a list that contains the active item. */
+  activeDescendantOwnerId?: string
   contentStyle?: StyleValue
 }>()
 
@@ -179,16 +205,23 @@ const emit = defineEmits<{
 }>()
 
 const sizeConfig = computed(() => searchInputSizeConfig[size])
+const selectedKeys = defineModel<string[]>('selectedKeys')
+const multiple = computed(() => selectedKeys.value !== undefined)
 
 const modelValue = defineModel<string>({ required: true })
 
 const comboboxRef = useTemplateRef('comboboxRef')
 const inputRef = ref<InstanceType<typeof ComboboxInput> | null>(null)
 const isOpen = ref(false)
+let stayClosed = false
+let lastPicked: T | undefined
 const isComposing = ref(false)
 
-function focus() {
+function focus({ keepClosed = false }: { keepClosed?: boolean } = {}) {
   inputRef.value?.$el?.focus()
+  if (!keepClosed) return
+  isOpen.value = false
+  stayClosed = true
 }
 
 function open() {
@@ -219,13 +252,21 @@ function suggestionKey(item: T, index: number): string {
   return `${suggestionLabel(item)}-${index}`
 }
 
-function suggestionValue(item: T): string {
-  return suggestionLabel(item)
+function suggestionValue(item: T, index: number): string {
+  return multiple.value ? suggestionKey(item, index) : suggestionLabel(item)
 }
 
-function onSelectSuggestion(item: T) {
+function isInputFocused() {
+  return document.activeElement === inputRef.value?.$el
+}
+
+function onSelectSuggestion(item: T, event: Event) {
+  if (!multiple.value) {
+    event.preventDefault()
+    isOpen.value = false
+  }
+  lastPicked = modelValue.value ? item : undefined
   if (updateModelOnSelect) modelValue.value = suggestionLabel(item)
-  isOpen.value = false
   emit('select', item)
 }
 
@@ -246,14 +287,30 @@ function onEnterKey(e: KeyboardEvent) {
   }
 }
 
+watch(isOpen, (open) => {
+  if (open) stayClosed = false
+})
+
 watch(
   () => suggestions,
   async (items) => {
-    isOpen.value = items.length > 0 && (openOnFocus || !!modelValue.value)
-    if (isOpen.value) {
-      await nextTick()
-      comboboxRef.value?.highlightFirstItem?.()
-    }
+    isOpen.value =
+      items.length > 0 &&
+      !stayClosed &&
+      (!multiple.value || isInputFocused()) &&
+      (!!modelValue.value || openOnFocus)
+    if (!isOpen.value) return
+    const pickedIndex =
+      lastPicked === undefined || modelValue.value
+        ? -1
+        : items.indexOf(lastPicked)
+    lastPicked = undefined
+    await nextTick()
+    if (multiple.value && pickedIndex >= 0)
+      comboboxRef.value?.highlightItem?.(
+        suggestionValue(items[pickedIndex], pickedIndex)
+      )
+    else comboboxRef.value?.highlightFirstItem?.()
   }
 )
 </script>
