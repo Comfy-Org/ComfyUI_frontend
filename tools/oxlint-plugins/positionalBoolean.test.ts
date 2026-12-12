@@ -22,14 +22,12 @@ export function legacy(node: Node, options?: unknown) {}
 `
     },
     {
-      name: 'functions and methods outside the public surface',
+      name: 'callbacks whose signature the caller owns, accessors, and constructors',
       code: `
-function local(node: Node, append: boolean) {}
+watch(source, (value: string, immediate: boolean) => {})
+items.forEach(function (item: Item, last: boolean) {})
 export const helpers = { toggle(id: string, on: boolean) {} }
 class Canvas {
-  private draw(fg: boolean, bg: boolean) {}
-  protected clear(all: boolean, emit: boolean) {}
-  #reset(hard: boolean, emit: boolean) {}
   set flag(value: boolean) {}
   constructor(id: string, visible: boolean) {}
 }
@@ -51,14 +49,35 @@ export default function (name: string, strict: boolean | undefined) {}
       ]
     },
     {
-      name: 'a public method with optional flags reports each flag',
+      name: 'module-private and nested functions with a flag beside other parameters',
+      code: `
+function makeBadge(text: string, color: string, outlined: boolean) {}
+const toggle = function (id: string, on: boolean) {}
+function outer() {
+  const inner = (node: Node, append = true) => {}
+}
+`,
+      errors: [
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' }
+      ]
+    },
+    {
+      name: 'methods of any visibility report each flag',
       code: `
 export class Canvas {
   deselectAll(keep?: Node, sendEvent?: boolean, redraw?: true) {}
   static create(id: string, debug: boolean) {}
+  private draw(fg: boolean, bg: string) {}
+  protected clear(all: boolean, emit: string) {}
+  #reset(hard: boolean, reason: string) {}
 }
 `,
       errors: [
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' }
