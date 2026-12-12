@@ -11,12 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 type Identity = { email: string; password: string }
 type Site = ReturnType<typeof sites>[number]
 
-const {
-  PR_NUMBER = '',
-  HEAD_SHA = '',
-  AUTH_SLOT,
-  REPETITIONS = '1'
-} = process.env
+const { PR_NUMBER = '', HEAD_SHA = '', REPETITIONS = '1' } = process.env
 if (
   !/^[1-9]\d*$/.test(PR_NUMBER) ||
   !/^[a-f0-9]{40}$/.test(HEAD_SHA) ||
@@ -28,39 +23,16 @@ function log(...fields: (string | number)[]) {
   process.stdout.write(fields.join(' ') + '\n')
 }
 
-function isIdentity(value: unknown): value is Identity {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'email' in value &&
-    typeof value.email === 'string' &&
-    value.email.length > 0 &&
-    'password' in value &&
-    typeof value.password === 'string' &&
-    value.password.length > 0
-  )
-}
-
 function account(): Identity {
-  let accounts: unknown
-  try {
-    accounts = JSON.parse(process.env.PREVIEW_AUTH_ACCOUNTS ?? '')
-  } catch {
-    throw new Error('Configure PREVIEW_AUTH_ACCOUNTS in preview-auth')
-  }
-  if (!Array.isArray(accounts) || !accounts.every(isIdentity))
-    throw new Error('Invalid preview identities')
-  if (!AUTH_SLOT || !/^[0-3]$/.test(AUTH_SLOT))
-    throw new Error('Invalid preview slot')
-  const selected = accounts.at(Number(AUTH_SLOT))
-  if (!selected) throw new Error('Missing preview account for this slot')
-  if (
-    process.env.GITHUB_ACTIONS &&
-    new Set(accounts.slice(0, 4).map((entry) => entry.email.toLowerCase()))
-      .size !== 4
-  )
-    throw new Error('Four distinct preview identities are required')
-  return selected
+  const email = process.env.SMOKE_UNIFIED_AUTH_TEST_EMAIL
+  const password = process.env.SMOKE_UNIFIED_AUTH_TEST_PASSWORD
+  delete process.env.SMOKE_UNIFIED_AUTH_TEST_EMAIL
+  delete process.env.SMOKE_UNIFIED_AUTH_TEST_PASSWORD
+  if (!email || !password)
+    throw new Error(
+      'Configure the site smoke credentials in the preview environment'
+    )
+  return { email, password }
 }
 
 async function current(context: BrowserContext, site: Site) {
@@ -150,8 +122,7 @@ async function signIn(page: Page, api: string, identity: Identity) {
     if (r.url() === api && r.ok()) observed.add(r.request().method())
   })
   log('Signing in')
-  if (process.env.GITHUB_ACTIONS)
-    releaseAfter = Date.now() + 125000 * sites().length
+  if (process.env.GITHUB_ACTIONS) releaseAfter = Date.now() + 125000
   await submit(page, identity)
   await expect
     .poll(() => observed.has('POST'), {
@@ -213,7 +184,6 @@ async function password(field: Locator, identity: Identity) {
 
 let releaseAfter = 0
 const identity = account()
-delete process.env.PREVIEW_AUTH_ACCOUNTS
 const browser = await chromium.launch({
   env: {
     PATH: process.env.PATH ?? '',

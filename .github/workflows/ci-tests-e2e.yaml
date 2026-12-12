@@ -495,8 +495,6 @@ jobs:
     timeout-minutes: 40
     permissions:
       pull-requests: read
-    outputs:
-      slot: ${{ steps.select.outputs.slot }}
     steps:
       - name: Check preview request
         env:
@@ -523,16 +521,14 @@ jobs:
           done
           echo "::error::Preview revision or shared auth is unavailable"
           exit 1
-      - id: select
-        run: echo "slot=$((GITHUB_RUN_NUMBER % 4))" >> "$GITHUB_OUTPUT"
 
   unified-auth:
     needs: preview-slot
-    environment: preview-auth
+    environment: preview-auth-cloud
     permissions:
       contents: read
     concurrency:
-      group: preview-auth-${{ needs.preview-slot.outputs.slot }}
+      group: preview-auth-cloud
       queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -558,8 +554,8 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          AUTH_SLOT: ${{ needs.preview-slot.outputs.slot }}
-          PREVIEW_AUTH_ACCOUNTS: ${{ secrets.PREVIEW_AUTH_ACCOUNTS }}
+          SMOKE_UNIFIED_AUTH_TEST_EMAIL: ${{ secrets.SMOKE_UNIFIED_AUTH_TEST_EMAIL }}
+          SMOKE_UNIFIED_AUTH_TEST_PASSWORD: ${{ secrets.SMOKE_UNIFIED_AUTH_TEST_PASSWORD }}
         run: node --experimental-strip-types preview-auth.mts
 
   # Gate job — single required check that passes whether the matrix ran or was
