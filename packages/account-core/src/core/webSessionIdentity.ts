@@ -24,7 +24,7 @@ export interface RememberedLogin {
   currentUserId: (
     sessionUserId: string | null
   ) => Promise<string | null | undefined>
-  /** Null when the provider has no usable login; a throw is transient. */
+  /** Null when the provider has no usable login; a throw is transient unless its code is terminal. */
   getProof: () => Promise<string | null>
   signOutLocally: () => Promise<void>
 }
@@ -76,7 +76,13 @@ export type WebSessionIdentityEvent =
       readonly result: WebSessionResult
       readonly rememberedUserId: string | null
     }
-  | { readonly type: 'proof_missing' | 'proof_errored' | 'login_errored' }
+  | {
+      readonly type:
+        | 'proof_missing'
+        | 'proof_revoked'
+        | 'proof_errored'
+        | 'login_errored'
+    }
   | { readonly type: 'retry_due' }
   /** A heartbeat answer, this tab's or one a sibling tab published. */
   | {
@@ -272,6 +278,8 @@ function transitionSignedIn(
       return replaceSession(state.session, event.session)
     case 'proof_missing':
       return leaveAccount('restore_failed')
+    case 'proof_revoked':
+      return leaveAccount('revoked', [signOutLocally])
     case 'sign_out_requested':
       return leaveAccount('signed_out', [signOutLocally])
     default:
@@ -297,6 +305,8 @@ function transitionRestoring(
       )
     case 'proof_missing':
       return settleSignedOut('restore_failed')
+    case 'proof_revoked':
+      return settleSignedOut('revoked')
     case 'proof_errored':
     case 'login_errored':
       return waitToRetry(state.failures + 1)
@@ -453,6 +463,28 @@ const HEARTBEAT_KEY = '@comfyorg/account-core web-session heartbeat'
 const HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000
 const PROOF_TIMEOUT_MS = 15_000
 
+const TERMINAL_PROOF_ERROR_CODES: ReadonlySet<string> = new Set([
+  'auth/user-token-expired',
+  'auth/user-disabled',
+  'auth/invalid-user-token',
+  'auth/invalid-refresh-token'
+])
+
+function isTerminalProofError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    TERMINAL_PROOF_ERROR_CODES.has(error.code)
+  )
+}
+
+type ProofOutcome =
+  | { readonly kind: 'ok'; readonly value: string | null }
+  | { readonly kind: 'revoked' }
+  | { readonly kind: 'errored' }
+
 const zSharedResult = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('ok'),
@@ -542,6 +574,7 @@ function createAccountIdentity(
   const listeners = new Set<(state: WebSessionIdentityState) => void>()
   let state: WebSessionIdentityState = { phase: 'idle' }
   let epoch = 0
+  let restoreGeneration = 0
   let signOuts = 0
   let signIns = 0
   let liveSignIn = 0
@@ -555,12 +588,18 @@ function createAccountIdentity(
   let cancelBeat: (() => void) | undefined
   let releaseLeadership: (() => void) | undefined
   let stopWatching: (() => void)[] = []
-  let restoring = { epoch, settled: Promise.resolve(), inFlight: false }
+  let restoring = {
+    epoch,
+    generation: restoreGeneration,
+    settled: Promise.resolve(),
+    inFlight: false
+  }
 
   function dispatch(event: WebSessionIdentityEvent): void {
     const next = transitionWebSessionIdentity(state, event)
     const changed = next.state !== state
     if (changed) {
+      restoreGeneration += 1
       cancelProofRetry?.()
       cancelProofRetry = undefined
     }
@@ -719,17 +758,24 @@ function createAccountIdentity(
     ]
   }
 
-  function proofWithinTimeout(): Promise<{ value: string | null } | undefined> {
+  function proofWithinTimeout(): Promise<ProofOutcome> {
     return new Promise((resolve) => {
-      const cancel = schedule(() => resolve(undefined), PROOF_TIMEOUT_MS)
+      const cancel = schedule(
+        () => resolve({ kind: 'errored' }),
+        PROOF_TIMEOUT_MS
+      )
       login.getProof().then(
         (value) => {
           cancel()
-          resolve({ value })
+          resolve({ kind: 'ok', value })
         },
-        () => {
+        (error: unknown) => {
           cancel()
-          resolve(undefined)
+          resolve(
+            isTerminalProofError(error)
+              ? { kind: 'revoked' }
+              : { kind: 'errored' }
+          )
         }
       )
     })
@@ -737,6 +783,7 @@ function createAccountIdentity(
 
   async function restore(
     started: number,
+    generation: number,
     expectedUserId: string,
     retried: boolean
   ): Promise<void> {
@@ -747,12 +794,20 @@ function createAccountIdentity(
     if (signInAtStart !== signIns || signInsInFlight > 0) {
       return dispatch({ type: 'proof_errored' })
     }
-    if (proof === undefined) {
+    if (generation !== restoreGeneration) return
+    if (proof.kind === 'revoked') {
+      return dispatch({ type: 'proof_revoked' })
+    }
+    if (proof.kind === 'errored') {
       if (!retried && state.phase === 'signed_in') {
         cancelProofRetry?.()
         cancelProofRetry = schedule(() => {
           cancelProofRetry = undefined
-          if (started === epoch && state.phase === 'signed_in') {
+          if (
+            started === epoch &&
+            generation === restoreGeneration &&
+            state.phase === 'signed_in'
+          ) {
             startRestore(expectedUserId, true)
           }
         }, retryBaseMs)
@@ -773,13 +828,22 @@ function createAccountIdentity(
   }
 
   function startRestore(expectedUserId: string, retried: boolean): void {
-    if (restoring.inFlight && restoring.epoch === epoch) return
-    const settled = restore(epoch, expectedUserId, retried).finally(() => {
-      if (restoring.settled === settled) {
-        restoring = { ...restoring, inFlight: false }
+    if (
+      restoring.inFlight &&
+      restoring.epoch === epoch &&
+      restoring.generation === restoreGeneration
+    ) {
+      return
+    }
+    const generation = restoreGeneration
+    const settled = restore(epoch, generation, expectedUserId, retried).finally(
+      () => {
+        if (restoring.settled === settled) {
+          restoring = { ...restoring, inFlight: false }
+        }
       }
-    })
-    restoring = { epoch, settled, inFlight: true }
+    )
+    restoring = { epoch, generation, settled, inFlight: true }
   }
 
   function run(effect: WebSessionIdentityEffect): void {
@@ -900,12 +964,18 @@ function createAccountIdentity(
         return state
       }
       await beat()
-      if (restoring.epoch === epoch) await restoring.settled
+      if (
+        restoring.epoch === epoch &&
+        restoring.generation === restoreGeneration
+      ) {
+        await restoring.settled
+      }
       return state
     },
     getEpoch: () => epoch,
     dispose: () => {
       epoch += 1
+      restoreGeneration += 1
       cancelRetry?.()
       cancelRetry = undefined
       cancelProofRetry?.()

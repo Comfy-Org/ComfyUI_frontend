@@ -12,6 +12,7 @@ import type {
   RememberedLogin,
   ScheduleRetry,
   VisibilityPort,
+  WebSessionBootstrapEvent,
   WebSessionIdentity,
   WebSessionIdentityOptions,
   WebSessionIdentityState,
@@ -139,6 +140,7 @@ function openTab({
   const visibility = createFakeVisibility(visible)
   const login = fakeRememberedLogin(remembered)
   const changes: AccountChange[] = []
+  const reports: WebSessionBootstrapEvent[] = []
   const remoteSignOuts: { origin: string }[] = []
   const identity = createWebSessionIdentity({
     session: { apiBaseUrl: API, fetchImpl },
@@ -146,11 +148,20 @@ function openTab({
     origin: ORIGIN,
     heartbeat: { visibility: visibility.port, crossTab: site?.() },
     schedule: scheduler.schedule,
+    onBootstrap: (event) => reports.push(event),
     onAccountChanged: (change) => changes.push(change),
     onSignedOutRemotely: (event) => remoteSignOuts.push(event)
   })
   identity.boot()
-  return { scheduler, visibility, login, changes, remoteSignOuts, identity }
+  return {
+    scheduler,
+    visibility,
+    login,
+    changes,
+    reports,
+    remoteSignOuts,
+    identity
+  }
 }
 
 function liveEndpoint(
@@ -936,6 +947,27 @@ describe('refresh', () => {
     expect(methods(endpoint)).not.toContain('POST')
   })
 
+  it('signs out locally without retrying when a signed-in restore hits a terminal proof error', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    tab.login.getProof.mockRejectedValueOnce(
+      Object.assign(new Error('token expired'), {
+        code: 'auth/user-token-expired'
+      })
+    )
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+
+    const state = await tab.identity.refresh()
+
+    expect(summarize(state)).toBe('signed_out:revoked')
+    expect(tab.login.signOutLocally).toHaveBeenCalledTimes(1)
+    expect(tab.scheduler.delays()).toEqual([])
+    expect(tab.changes).toEqual([
+      { reason: 'signed_out', outcome: 'revoked', epoch: 1 }
+    ])
+  })
+
   it('tries the restore once more after a stalled proof while signed in', async () => {
     const endpoint = createFakeWebSessionEndpoint({
       state: { kind: 'live', user: USER_1 },
@@ -1070,6 +1102,134 @@ describe('refresh', () => {
     const refreshed = await tab.identity.refresh('user-2')
 
     expect(summarize(refreshed)).toBe('signed_in:user-2')
+  })
+
+  it('ignores a terminal proof rejection that lands after the account changes', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    let rejectStaleProof: (error: unknown) => void = () => {}
+    const staleProof = new Promise<string>((_resolve, reject) => {
+      rejectStaleProof = reject
+    })
+    tab.login.getProof.mockReturnValueOnce(staleProof)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+    tab.scheduler.fire(HEARTBEAT_MS)
+    await vi.waitFor(() => expect(tab.login.getProof).toHaveBeenCalledOnce())
+    await tab.identity.signedIn(async () => 'interactive-proof')
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-2')
+
+    rejectStaleProof(
+      Object.assign(new Error('invalid refresh token'), {
+        code: 'auth/invalid-refresh-token'
+      })
+    )
+    await settle()
+
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-2')
+    expect(tab.login.signOutLocally).not.toHaveBeenCalled()
+    expect(tab.changes).toEqual([
+      {
+        reason: 'user_changed',
+        session: expect.objectContaining({
+          user: expect.objectContaining({ id: 'user-2' })
+        }),
+        epoch: 1
+      }
+    ])
+  })
+
+  it('ignores a terminal proof rejection from boot restore after an interactive sign-in', async () => {
+    const endpoint = createFakeWebSessionEndpoint({
+      state: { kind: 'dead', code: 'no_session' },
+      signInUser: USER_1
+    })
+    const tab = openTab({ endpoint })
+    let rejectStaleProof: (error: unknown) => void = () => {}
+    const staleProof = new Promise<string>((_resolve, reject) => {
+      rejectStaleProof = reject
+    })
+    tab.login.getProof.mockReturnValueOnce(staleProof)
+    await vi.waitFor(() => expect(tab.login.getProof).toHaveBeenCalledOnce())
+    await tab.identity.signedIn(async () => 'interactive-proof')
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+
+    rejectStaleProof(
+      Object.assign(new Error('invalid refresh token'), {
+        code: 'auth/invalid-refresh-token'
+      })
+    )
+    await settle()
+
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+    expect(tab.login.signOutLocally).not.toHaveBeenCalled()
+    expect(tab.changes).toEqual([])
+    expect(tab.reports).toEqual([])
+  })
+
+  it('ignores a terminal proof rejection after a same-account interactive sign-in during heartbeat restore', async () => {
+    const endpoint = createFakeWebSessionEndpoint({
+      state: { kind: 'live', user: USER_1 },
+      signInUser: USER_1
+    })
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    let rejectStaleProof: (error: unknown) => void = () => {}
+    const staleProof = new Promise<string>((_resolve, reject) => {
+      rejectStaleProof = reject
+    })
+    tab.login.getProof.mockReturnValueOnce(staleProof)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+    tab.scheduler.fire(HEARTBEAT_MS)
+    await vi.waitFor(() => expect(tab.login.getProof).toHaveBeenCalledOnce())
+    await tab.identity.signedIn(async () => 'interactive-proof')
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+
+    rejectStaleProof(
+      Object.assign(new Error('invalid refresh token'), {
+        code: 'auth/invalid-refresh-token'
+      })
+    )
+    await settle()
+
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
+    expect(tab.login.signOutLocally).not.toHaveBeenCalled()
+    expect(tab.changes).toEqual([])
+    expect(tab.reports).toEqual([{ outcome: 'signed_in', origin: ORIGIN }])
+  })
+
+  it('ignores a terminal proof rejection after adopting a same-account sibling session', async () => {
+    const endpoint = liveEndpoint()
+    const site = createFakeSiteBus()
+    const leader = openTab({ endpoint, site })
+    const follower = openTab({ endpoint, site })
+    await Promise.all([booted(leader.identity), booted(follower.identity)])
+    let rejectStaleProof: (error: unknown) => void = () => {}
+    const staleProof = new Promise<string>((_resolve, reject) => {
+      rejectStaleProof = reject
+    })
+    follower.login.getProof.mockReturnValueOnce(staleProof)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+    void follower.identity.refresh()
+    await vi.waitFor(() =>
+      expect(follower.login.getProof).toHaveBeenCalledOnce()
+    )
+    endpoint.state = { kind: 'live', user: USER_1 }
+    leader.scheduler.fire(HEARTBEAT_MS)
+    await settle()
+    expect(summarize(follower.identity.getState())).toBe('signed_in:user-1')
+
+    rejectStaleProof(
+      Object.assign(new Error('invalid refresh token'), {
+        code: 'auth/invalid-refresh-token'
+      })
+    )
+    await settle()
+
+    expect(summarize(follower.identity.getState())).toBe('signed_in:user-1')
+    expect(follower.login.signOutLocally).not.toHaveBeenCalled()
+    expect(follower.changes).toEqual([])
+    expect(follower.reports).toEqual([{ outcome: 'signed_in', origin: ORIGIN }])
   })
 
   it.for<{ name: string; initial: FakeWebSessionState; expected?: string }>([
@@ -1210,7 +1370,8 @@ describe('a heartbeat answer while signed in', () => {
 
   it.for([
     { event: 'proof_errored', phase: 'signed_in' },
-    { event: 'proof_missing', phase: 'signed_out' }
+    { event: 'proof_missing', phase: 'signed_out' },
+    { event: 'proof_revoked', phase: 'signed_out' }
   ] as const)(
     'a heartbeat restore whose proof is $event leaves the tab $phase',
     ({ event, phase }) => {
