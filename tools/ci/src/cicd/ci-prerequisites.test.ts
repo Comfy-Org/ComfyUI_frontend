@@ -255,24 +255,19 @@ function verdict(
 }
 
 describe('candidate prerequisites', () => {
-  it('requires live auth only for same-repository E2E candidates on main', () => {
-    const condition = pipeline.jobs['e2e-status'].steps?.find(
-      (step) => step.id === 'preview-verdict'
-    )?.if
-    expect(condition).toBe(
-      "github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && needs.changes.outputs.should-run == 'true'"
+  it('reports labeled Cloud preview auth independently of the E2E verdict', () => {
+    const preview = workflow('preview-auth.yml')
+    const condition = preview.jobs['wait-for-preview'].if
+    expect(condition).toContain(
+      'github.event.pull_request.head.repo.full_name == github.repository'
     )
-    expect(pipeline.jobs['preview-slot'].if).toContain(condition)
+    expect(condition).toContain('github.event.pull_request.labels')
+    expect(preview.jobs['unified-auth'].needs).toBe('wait-for-preview')
+    expect(preview.jobs['unified-auth'].steps?.at(-1)?.env?.HEAD_SHA).toBe(
+      '${{ github.event.pull_request.head.sha }}'
+    )
+    expect(pipeline.jobs['e2e-status'].needs).not.toContain('unified-auth')
   })
-
-  it.for(['success', 'failure', 'skipped', 'cancelled'])(
-    'checks eligible preview result %s',
-    (result) => {
-      expect(verdict('e2e-status', { RESULT: result }, 'preview-verdict')).toBe(
-        result === 'success' ? 0 : 1
-      )
-    }
-  )
 
   it.for([
     ['PR succeeds', {}, 0],
