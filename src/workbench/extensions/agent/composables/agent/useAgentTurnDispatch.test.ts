@@ -182,7 +182,7 @@ describe('useAgentTurnDispatch', () => {
       expect(args[0]).toBe('hi')
       expect(args[4]?.()).toBe('wf-1')
       expect(args[5]).toBe('send-1')
-      expect(args.slice(7)).toEqual(['workflows/a.json', 'tab-a'])
+      expect(args.slice(7)).toEqual(['workflows/a.json', 'tab-a', false])
       expect(releaseGate).toHaveBeenCalledOnce()
       expect(clear).toHaveBeenCalledWith('send-1')
       expect(proactive.accepted).toHaveBeenCalledWith('scope-1')

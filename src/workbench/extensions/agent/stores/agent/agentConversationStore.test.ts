@@ -19,7 +19,10 @@ import type {
   AgentChatEvent,
   CanvasSyncEvidence
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
-import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import type {
+  AskUserResolution,
+  AssistantMessage
+} from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { askIdOf } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 import type { TurnTab } from './agentConversationStore'
@@ -4022,6 +4025,259 @@ describe('useAgentConversationStore', () => {
       'assistant'
     ])
   })
+  describe('a card the running turn waits on', () => {
+    it('greys out when a new turn is sent, and stays through its resolution', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+      expect(store.activeAskOpen).toBe(true)
+
+      store.dismissAsks('th')
+      expect(store.activeAskOpen).toBe(false)
+      store.startTurn(T2)
+      store.retireAsk('turn-1:call-1', { status: 'closed' })
+
+      expect(store.messages[0].parts).toContainEqual(
+        expect.objectContaining({ type: 'runApproval', dismissed: true })
+      )
+    })
+
+    it('stays dismissed when another tab approves the run', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+
+      store.dismissAsks('th')
+      store.retireAsk('turn-1:call-1', {
+        status: 'answered',
+        selected: ['run']
+      })
+
+      expect(store.messages[0].parts).toContainEqual(
+        expect.objectContaining({ type: 'runApproval', dismissed: true })
+      )
+    })
+
+    it('reopens a dismissed card on a settled turn still waiting for the canvas', () => {
+      const store = useAgentConversationStore()
+      const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
+      store.setThreadId('th')
+      store.setCanvasSyncGate(() => 'awaiting')
+      store.startTurn(T1)
+      store.ingest(
+        toolCall('t1', 'add_node', 'success', {
+          workflow_id: workflowId,
+          op_ids: ['op-add']
+        })
+      )
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+      const askIds = store.dismissAsks('th')
+      store.ingest(done('t1'))
+
+      store.restoreAsks(askIds, 'th')
+      store.notifyCanvasCaughtUp(
+        liveCanvasEvidence(workflowId.toUpperCase(), ['op-add'])
+      )
+
+      const card = store.messages[0].parts.find(
+        (part) => part.type === 'runApproval'
+      )
+      expect(card).toBeDefined()
+      expect(card).not.toMatchObject({ dismissed: true })
+    })
+
+    it('reopens a dismissed card kept in a known chat the user left', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.recordUser(T1, 'Run it')
+      store.startTurn(T1)
+      store.recordAcceptedTurn({
+        threadId: 'th',
+        turnId: T1,
+        createdHere: true,
+        workflowId: 'wf-1',
+        text: 'Run it'
+      })
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+      const askIds = store.dismissAsks('th')
+      store.ingest(done('t1'))
+      store.setThreadId('th-other')
+      store.hydrate([])
+
+      store.restoreAsks(askIds, 'th')
+      store.setThreadId('th')
+
+      expect(store.hydrateKnownChat('th')).toBe(true)
+      const card = store.messages
+        .flatMap((message) => message.parts)
+        .find((part) => part.type === 'runApproval')
+      expect(card).toBeDefined()
+      expect(card).not.toMatchObject({ dismissed: true })
+    })
+
+    it('dismisses and reopens only the cards of the chat it is given', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('b')
+      store.startTurn(toTurnId('tb'))
+      store.ingest(runApproval('tb', 'b:call-1', { thread_id: 'b' }))
+      store.stashActiveTurn()
+      store.setThreadId('a')
+      store.hydrate([])
+      store.startTurn(toTurnId('ta'))
+      store.ingest(runApproval('ta', 'a:call-1', { thread_id: 'a' }))
+      expect(store.pendingAskIds).toEqual(['a:call-1', 'b:call-1'])
+
+      const askIds = store.dismissAsks('a')
+
+      expect(askIds).toEqual(['a:call-1'])
+      expect(store.pendingAskIds).toEqual(['b:call-1'])
+      store.restoreAsks(askIds, 'a')
+      expect(store.pendingAskIds).toEqual(['a:call-1', 'b:call-1'])
+    })
+
+    it('offers no Send over a credits pause card', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.ingest(
+        runApproval('t1', 'turn-1:call-1', {
+          kind: 'paused',
+          prompt: 'Paused until credits are added.',
+          options: [{ id: 'resume', label: 'Resume' }],
+          context: {
+            message: 'Paused until credits are added.',
+            reason: 'no_funds',
+            recheck_after_seconds: 60
+          }
+        })
+      )
+
+      expect(store.messages[0].parts).toContainEqual(
+        expect.objectContaining({ type: 'paused' })
+      )
+      expect(store.activeAskOpen).toBe(false)
+      expect(store.dismissAsks('th')).toEqual([])
+    })
+
+    it('reopens the cards a refused send dismissed, keeping answers another tab gave', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+      store.ingest(runApproval('t1', 'turn-1:call-2', { kind: 'ask_user' }))
+      store.ingest(runApproval('t1', 'turn-1:call-3', { kind: 'ask_user' }))
+      store.ingest(
+        runApproval('t1', 'turn-1:call-4', {
+          kind: 'delete_approval',
+          options: [
+            { id: 'delete', label: 'Delete' },
+            { id: 'keep', label: 'Keep' }
+          ],
+          context: {
+            action: 'delete_nodes',
+            nodes: [{ id: '12', type: 'KSampler', title: 'Hero sampler' }]
+          }
+        })
+      )
+      const askIds = store.dismissAsks('th')
+      const answered: AskUserResolution = {
+        status: 'answered',
+        selected: ['run']
+      }
+      store.retireAsk('turn-1:call-1', answered)
+      store.retireAsk('turn-1:call-2', answered)
+      store.retireAsk('turn-1:call-4', answered)
+
+      store.restoreAsks(askIds, 'th')
+
+      const card = (askId: string) =>
+        store.messages[0].parts.find(
+          (part) => 'askId' in part && part.askId === askId
+        )
+      expect(card('turn-1:call-1')).toBeUndefined()
+      expect(card('turn-1:call-2')).toMatchObject({
+        dismissed: false,
+        resolution: answered
+      })
+      expect(card('turn-1:call-3')).toMatchObject({ dismissed: false })
+      expect(card('turn-1:call-4')).toMatchObject({
+        dismissed: false,
+        resolution: answered
+      })
+      expect(store.activeAskOpen).toBe(true)
+    })
+
+    it('does not offer or dismiss a card that is already answered', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.ingest(runApproval('t1', 'turn-1:call-1', { kind: 'ask_user' }))
+      store.retireAsk('turn-1:call-1', {
+        status: 'answered',
+        selected: ['run']
+      })
+
+      expect(store.activeAskOpen).toBe(false)
+      expect(store.dismissAsks('th')).toEqual([])
+    })
+
+    it('leaves a card whose answer is in flight alone', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+      store.setAskAnswering('turn-1:call-1', true)
+
+      expect(store.activeAskOpen).toBe(false)
+      store.dismissAsks('th')
+
+      expect(
+        store.messages[0].parts.find((part) => part.type === 'runApproval')
+      ).not.toHaveProperty('dismissed')
+    })
+
+    it('leaves a card left on a finished turn alone', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+      store.ingest(done('t1'))
+      store.startTurn(T2)
+
+      expect(store.activeAskOpen).toBe(false)
+      store.dismissAsks('th')
+
+      expect(
+        store.messages[0].parts.find((part) => part.type === 'runApproval')
+      ).not.toHaveProperty('dismissed')
+    })
+
+    it.for<{ name: string; persisted: AssistantMessage['parts'] | undefined }>([
+      {
+        name: 'a persisted reply',
+        persisted: [{ type: 'text', text: 'done', state: 'done' }]
+      },
+      { name: 'an empty terminal row', persisted: undefined }
+    ])(
+      'keeps a dismissed card when $name settles the turn',
+      ({ persisted }) => {
+        const store = useAgentConversationStore()
+        store.setThreadId('th')
+        store.startTurn(T1)
+        store.ingest(runApproval('t1', 'turn-1:call-1'))
+        store.dismissAsks('th')
+
+        store.settleTurn({ threadId: 'th', messageId: T1 }, persisted)
+
+        expect(store.messages[0].parts).toContainEqual(
+          expect.objectContaining({ type: 'runApproval', dismissed: true })
+        )
+      }
+    )
+  })
+
   describe('a dropped approval ask is reported', () => {
     it.for<{
       departedBy: string
@@ -4788,6 +5044,41 @@ describe('useAgentConversationStore', () => {
         expect(store.awaitingApproval).toBe(false)
       }
     )
+
+    it('awaits approval again when the card is restored after its turn moved to the background', () => {
+      openTab('workflows/a.json')
+      const store = storeWithTurnOn(knownTab('workflows/a.json'), false)
+      store.ingest(runApproval('t1', 'ask-1'))
+      const askIds = store.dismissAsks('th')
+      store.stashActiveTurn()
+      store.setThreadId('th-other')
+      store.hydrate([])
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/a.json', awaitingApproval: false }
+      ])
+
+      store.restoreAsks(askIds, 'th')
+
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/a.json', awaitingApproval: true }
+      ])
+    })
+
+    it('stops awaiting approval while Send has dismissed the run card', () => {
+      openTab('workflows/a.json')
+      const store = storeWithTurnOn(knownTab('workflows/a.json'), false)
+      store.ingest(runApproval('t1', 'ask-1'))
+
+      const askIds = store.dismissAsks('th')
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/a.json', awaitingApproval: false }
+      ])
+
+      store.restoreAsks(askIds, 'th')
+      expect(store.turnTabs).toEqual([
+        { path: 'workflows/a.json', awaitingApproval: true }
+      ])
+    })
 
     it.for([false, true])(
       'follows the tab of a live turn through a move, a rename and a close (stashed: %s)',

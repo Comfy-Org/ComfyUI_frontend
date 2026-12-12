@@ -46,14 +46,15 @@ function costEstimate(
   }
 }
 
-function renderCard(next: RunCostEstimateState) {
+function renderCard(next: RunCostEstimateState, dismissed?: boolean) {
   estimateState = ref(next)
   return render(RunApprovalCard, {
     props: {
       part: {
         type: 'runApproval' as const,
         askId: 'ask-1',
-        workflowId: BOUND_WORKFLOW_ID
+        workflowId: BOUND_WORKFLOW_ID,
+        dismissed
       }
     },
     global: {
@@ -239,6 +240,69 @@ describe('RunApprovalCard cost estimate telemetry', () => {
       estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 })
     }
     await nextTick()
+
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledOnce()
+  })
+
+  it('reports nothing for a dismissed card', () => {
+    renderCard(
+      {
+        status: 'available',
+        estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 })
+      },
+      true
+    )
+
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).not.toHaveBeenCalled()
+  })
+
+  it('reports once per ask when the card is redrawn while dismissed and then restored', async () => {
+    const shown: RunCostEstimateState = {
+      status: 'available',
+      estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 })
+    }
+    const open = renderCard(shown)
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledOnce()
+    open.unmount()
+
+    const { rerender } = renderCard(shown, true)
+    await rerender({
+      part: {
+        type: 'runApproval' as const,
+        askId: 'ask-1',
+        workflowId: BOUND_WORKFLOW_ID,
+        dismissed: false
+      }
+    })
+
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledOnce()
+  })
+
+  it('reports once when a dismissed card is restored with the same estimate', async () => {
+    const { rerender } = renderCard(
+      {
+        status: 'available',
+        estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 })
+      },
+      true
+    )
+
+    await rerender({
+      part: {
+        type: 'runApproval' as const,
+        askId: 'ask-1',
+        workflowId: BOUND_WORKFLOW_ID,
+        dismissed: false
+      }
+    })
 
     expect(
       useTelemetry()!.trackAgentRunCostEstimateShown
