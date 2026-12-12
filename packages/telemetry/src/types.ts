@@ -2363,6 +2363,16 @@ export interface FetchStatusRetryMetadata {
 }
 
 /**
+ * A job whose execution frames this tab could not place in any workflow: no
+ * tab instance or session path mapping, and no `workflow_id` stamp. Sent once
+ * per job per page load, so a rising count means the backend stopped stamping.
+ */
+export interface UnroutableJobFrameMetadata {
+  /** Whether the job already existed when this page loaded. */
+  predates_load: boolean
+}
+
+/**
  * Telemetry provider interface for individual providers.
  * All methods are optional - providers only implement what they need.
  */
@@ -2609,6 +2619,9 @@ export interface TelemetryProvider {
   // Network error events
   trackFetchTimeout?(metadata: FetchTimeoutMetadata): void
   trackFetchStatusRetry?(metadata: FetchStatusRetryMetadata): void
+
+  // Execution routing
+  trackUnroutableJobFrame?(metadata: UnroutableJobFrameMetadata): void
 }
 
 /**
@@ -2839,6 +2852,9 @@ export const TelemetryEvents = {
   FETCH_TIMEOUT: 'app:fetch_timeout',
   FETCH_STATUS_RETRY: 'app:fetch_status_retry',
 
+  // Execution routing
+  UNROUTABLE_JOB_FRAME: 'app:unroutable_job_frame',
+
   RUN_ON_CLOUD_DIALOG_SHOWN: 'app:run_on_cloud_dialog_shown',
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
@@ -2994,4 +3010,5 @@ export type TelemetryEventProperties =
   | AgentCreditTransitionNoticeMetadata
   | FetchTimeoutMetadata
   | FetchStatusRetryMetadata
+  | UnroutableJobFrameMetadata
   | WorkspaceScopeMismatchMetadata
