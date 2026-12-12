@@ -64,7 +64,8 @@ async function session(page: Page, api: string) {
   return page.evaluate(async (url) => {
     const response = await fetch(url, {
       credentials: 'include',
-      cache: 'no-store'
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000)
     })
     const data: unknown = await response.json()
     if (!data || typeof data !== 'object')
