@@ -10,6 +10,7 @@ import {
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
@@ -38,7 +39,7 @@ import { commonType } from './utils/type'
 export function connect(
   node: LGraphNode,
   slot: number | string,
-  target_node: LGraphNode | number | null,
+  target_node: LGraphNode | NodeId | number | null,
   target_slot: number | string,
   afterRerouteId?: RerouteId,
   options?: { requestedId: LinkId }
@@ -65,13 +66,16 @@ export function connect(
     return null
   }
 
-  if (typeof target_node === 'number') {
-    const nodeById = graph.getNodeById(toNodeId(target_node))
-    if (!nodeById) throw 'target node is null'
+  if (typeof target_node === 'number' || typeof target_node === 'string') {
+    const targetId =
+      typeof target_node === 'number' ? toNodeId(target_node) : target_node
+    const nodeById = graph.getNodeById(targetId)
+    if (!nodeById)
+      throw new Error(`Connect: no node with id ${targetId} in this graph`)
 
     target_node = nodeById
   }
-  if (!target_node) throw 'target node is null'
+  if (!target_node) throw new Error('Connect: target node is null')
 
   if (target_node == node) return null
 
