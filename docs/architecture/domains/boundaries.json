@@ -1434,6 +1434,7 @@
           "src/extensions/core/nodeTemplates.test.ts",
           "src/services/__mocks__/litegraphService.ts",
           "src/services/litegraphService.ts",
+          "src/services/litegraphService.contextMenu.test.ts",
           "src/services/litegraphService.lateRegistration.test.ts",
           "src/services/litegraphService.test.ts",
           "src/services/subgraphService.ts",
