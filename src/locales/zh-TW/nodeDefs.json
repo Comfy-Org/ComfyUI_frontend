@@ -6910,6 +6910,148 @@
       }
     }
   },
+  "Flux31ImageToVideoNode": {
+    "description": "使用 FLUX 3.1 為圖像製作動畫：圖像會成為具有同步音訊之影片片段的起始影格。",
+    "display_name": "Flux 3.1 圖像轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "輸出長寬比。「auto」會根據提示詞與任何輸入內容選擇。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長",
+        "tooltip": "影片片段的長度，以秒為單位。"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "「quality」可提供最佳結果，尤其是在使用參考資料時；「fast」可更快傳回結果，且每秒成本較低。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "場景應如何移動與發出何種聲音；提示詞會在生成前經過解讀與擴充。"
+      },
+      "resolution": {
+        "name": "解析度",
+        "tooltip": "輸出解析度。尺寸為 32 的倍數，因此 16:9 的 720p 為 1280x704。"
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "審核容許度，0 為最嚴格。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "用於判定節點是否應重新執行的種子；FLUX 會自行選擇種子，因此無論此值為何，實際結果都不具確定性。"
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "影片片段的起始影格。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "透過 FLUX 3.1 根據 1 至 8 個參考資料生成具有同步音訊的影片：圖像可提供主體與場景設定，影片片段可提供其動作或直接在原片段上編輯，音訊可成為配樂或人聲。在提示詞中請將它們稱為 {'@'}Image1、{'@'}Video1 與 {'@'}Audio1。",
+    "display_name": "Flux 3.1 參考資料轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "輸出長寬比。「auto」會根據提示詞與任何輸入內容選擇。"
+      },
+      "audios": {
+        "name": "音訊",
+        "tooltip": "每段最長 60 秒的參考音訊，以 @Audio1、@Audio2 等方式指定。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長",
+        "tooltip": "影片片段的長度，以秒為單位。"
+      },
+      "images": {
+        "name": "圖像",
+        "tooltip": "參考圖像，在提示詞中以 @Image1、@Image2 等方式指定。"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "「quality」可提供最佳結果，尤其是在使用參考資料時；「fast」可更快傳回結果，且每秒成本較低。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "影片片段應呈現的畫面與聲音，以及各參考資料的用途；請以 @Image1、@Video1 與 @Audio1 指定它們。若要編輯影片片段，請將其連接為影片，並說明要變更與保留的內容。"
+      },
+      "resolution": {
+        "name": "解析度",
+        "tooltip": "輸出解析度。尺寸為 32 的倍數，因此 16:9 的 720p 為 1280x704。"
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "審核容許度，0 為最嚴格。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "用於判定節點是否應重新執行的種子；FLUX 會自行選擇種子，因此無論此值為何，實際結果皆不具決定性。"
+      },
+      "videos": {
+        "name": "影片",
+        "tooltip": "參考影片片段，以 @Video1、@Video2 等方式指定。每個片段僅會使用前 20 秒。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "透過 FLUX 3.1 根據文字提示生成音訊同步的影片。",
+    "display_name": "Flux 3.1 文字轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "輸出長寬比。'auto' 會根據提示詞及任何輸入內容選擇。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長",
+        "tooltip": "片段長度，以秒為單位。"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "'quality' 可提供最佳結果，尤其是在使用參考資料時；'fast' 回傳速度較快，且每秒成本較低。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "以自然語言描述你想要的內容；提示詞會在生成前經過解讀與擴寫。若要產生分層音訊，請分別描述環境音、音樂與語音。"
+      },
+      "resolution": {
+        "name": "解析度",
+        "tooltip": "輸出解析度。尺寸為 32 的倍數，因此 16:9 的 720p 為 1280x704。"
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "內容審核容許度，0 為最嚴格。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "用於判定節點是否應重新執行的種子；FLUX 會自行選擇種子，因此無論此值為何，實際結果皆不具決定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Flux3ImageNode": {
     "description": "使用提示詞透過 FLUX 3 Image 生成影像，或編輯及合併最多 10 張參考影像。在提示詞中以影像 1、影像 2 等方式指稱參考影像。",
     "display_name": "FLUX 3 影像",
@@ -16384,6 +16526,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "根據一句提示詞重塑未貼圖的 Meshy 模型。結果為新的未貼圖高面數 GLB。",
+    "display_name": "Meshy：編輯模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "未貼圖 Meshy 模型的任務 ID：關閉貼圖的文字轉模型、圖像轉模型或多圖像轉模型，或先前的編輯結果。不接受已貼圖、智慧拓撲及低面數模型。請連接此項或 model_3d 其中之一。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "用於編輯的未貼圖、無孔洞 GLB 檔案，可取代任務 ID；Meshy 不接受已貼圖的檔案或有孔洞的檔案。請連接此項或 meshy_task_id 其中之一。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "以一句話描述形狀變更：新增、移除、放大或重塑某個部分。整個模型可能會改變。若要變更顏色或材質，請使用 Texture Model。"
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "最多 5 張顯示變更後應有外觀的圖像。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "不會傳送至 Meshy。變更此值可使用相同輸入再次執行編輯。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "未貼圖高面數 GLB。Texture Model 可直接使用；其面數超過綁定限制，因此 Rig Model 不接受。"
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy：圖片轉模型",
     "inputs": {
@@ -16719,6 +16900,10 @@
     "description": "提供標準格式的骨架綁定角色。目前自動綁定不適用於無材質網格、非人形資產，或肢體結構不明確的人形資產。",
     "display_name": "Meshy：骨架綁定模型",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped 用於人形模型，quadruped 用於四足動物。Rigging Check 會告知適合哪一種。"
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "角色模型的約略高度（公尺）。有助於縮放與骨架綁定精度。"
@@ -16747,6 +16932,34 @@
       "3": {
         "name": "FBX",
         "tooltip": null
+      }
+    }
+  },
+  "MeshyRiggingCheckNode": {
+    "description": "在執行 Rig Model 前，向 Meshy 詢問完成的模型是否可進行骨架綁定與動畫製作，以及適合哪種動畫類型。",
+    "display_name": "Meshy：綁定檢查",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "已完成 Meshy 模型的任務 ID：文字轉模型、圖像轉模型、多圖像轉模型、Texture Model 或 Edit Model 的輸出。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "可綁定",
+        "tooltip": null
+      },
+      "1": {
+        "name": "可製作動畫",
+        "tooltip": "模型完成綁定後，Animate Model 是否能為該模型製作動畫。"
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped、quadruped 或 other。若顯示為 quadruped，請將 Rig Model 的 animation_type 設為 quadruped。"
+      },
+      "3": {
+        "name": "原因",
+        "tooltip": "模型無法綁定或製作動畫的原因，每行一個原因。若可以，則為空白。"
       }
     }
   },

@@ -196,7 +196,6 @@
     "coachBody": "ایده‌های خود را شرح دهید و از آن بخواهید workflowها را بسازد و اجرا کند. canvas و فایل‌های شما را می‌بیند.",
     "coachHistoryBody": "گفت‌وگوهای قبلی اینجا ذخیره می‌شوند. یکی را باز کنید تا آن را مرور کنید یا کار با agent را ادامه دهید.",
     "coachHistoryTitle": "از همان‌جا که رها کردید ادامه دهید",
-    "coachHoldNotice": "پیام شما پس از پایان دادن یا رد کردن راهنما ارسال خواهد شد.",
     "coachProgress": "{current} از {total}",
     "coachTitle": "با Comfy Agent خود آشنا شوید",
     "coachWorkflowBody": "هر زبانهٔ workflow گفت‌وگوهای خودش را دارد. با تغییر زبانه، به گفت‌وگوی همان زبانه منتقل می‌شوید.",
@@ -313,6 +312,7 @@
       "noOriginWorkflow": "این خطاها از workflow باز ایجاد نشده‌اند؛ بنابراین چیزی پیوست نشد.",
       "problemCount": "{count} مشکل | {count} مشکل",
       "remove": "حذف مشکل پیوست‌شده",
+      "reportUnavailable": "امکان پیوست کردن گزارش کامل خطا وجود نداشت. عامل فقط خلاصهٔ خطا را دریافت خواهد کرد.",
       "workflowChanged": "workflow دارای این خطاها دیگر باز نیست، بنابراین چیزی پیوست نشد."
     },
     "extensionChange": {
@@ -2192,6 +2192,13 @@
         "toastMessage": "این درخواست توسط سیستم مدیریت محتوا مسدود شد. متن یا ورودی‌ها را تغییر دهید.",
         "toastTitle": "محتوا مسدود شد"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "دیسک شما پر است. مقداری فضا خالی کنید، سپس دوباره اجرا کنید.",
+        "title": "دیسک پر است",
+        "toastMessage": "دیسک شما پر است. مقداری فضا خالی کنید، سپس دوباره اجرا کنید.",
+        "toastTitle": "دیسک پر است"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "گره در هنگام اجرا با خطا مواجه شد.",
@@ -2199,12 +2206,26 @@
         "toastMessage": "این گره در هنگام اجرا با خطا مواجه شد. ورودی‌ها را بررسی کنید یا پیکربندی دیگری را امتحان نمایید.",
         "toastTitle": "{nodeName} ناموفق بود"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "فایل موردنیاز این اجرا پیدا نشد. مسیر فایل را بررسی کنید یا فایل را دوباره انتخاب کنید.",
+        "title": "فایل پیدا نشد",
+        "toastMessage": "فایل موردنیاز این اجرا پیدا نشد. مسیر فایل را بررسی کنید یا فایل را دوباره انتخاب کنید.",
+        "toastTitle": "فایل پیدا نشد"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "این workflow پیشرفتی نداشت. دوباره اجرا کنید.",
         "title": "تولید متوقف شد",
         "toastMessage": "این workflow پیشرفتی نداشت. دوباره اجرا کنید.",
         "toastTitle": "تولید متوقف شد"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "کارت گرافیک یا درایور آن خطایی گزارش کرد. درایور GPU خود را به‌روزرسانی کنید، ComfyUI را مجدداً راه‌اندازی کنید و دوباره اجرا کنید.",
+        "title": "خطای GPU",
+        "toastMessage": "کارت گرافیک یا درایور آن خطایی گزارش کرد. درایور GPU خود را به‌روزرسانی کنید، ComfyUI را مجدداً راه‌اندازی کنید و دوباره اجرا کنید.",
+        "toastTitle": "خطای GPU"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2234,12 +2255,33 @@
         "toastMessage": "قبل از اجرای این workflow یک متن وارد کنید.",
         "toastTitle": "متن خالی است"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "ورودی VAE وجود ندارد. این checkpoint فاقد VAE است: یکی را با بارگذار VAE بارگذاری و متصل کنید.",
+        "title": "ورودی VAE نامعتبر است",
+        "toastMessage": "{nodeName} ورودی VAE ندارد.",
+        "toastTitle": "ورودی VAE نامعتبر است"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "درخواست workflow نامعتبر است. workflow را بررسی و دوباره امتحان کنید.",
         "title": "درخواست workflow نامعتبر است",
         "toastMessage": "درخواست workflow نامعتبر است. workflow را بررسی و دوباره امتحان کنید.",
         "toastTitle": "درخواست workflow نامعتبر است"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} نتوانست مدل موردنیازش را پیدا کند. مدل را در پوشهٔ درست models دانلود کنید، سپس دوباره اجرا کنید.",
+        "title": "مدل پیدا نشد",
+        "toastMessage": "{nodeName} نتوانست مدل موردنیازش را پیدا کند. مدل را در پوشهٔ درست models دانلود کنید، سپس دوباره اجرا کنید.",
+        "toastTitle": "مدل پیدا نشد"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} به یک بستهٔ Python نصب‌نشده نیاز دارد. وابستگی‌های بستهٔ node سفارشی را نصب کنید، سپس ComfyUI را راه‌اندازی مجدد کنید.",
+        "title": "بستهٔ Python موجود نیست",
+        "toastMessage": "{nodeName} به یک بستهٔ Python نصب‌نشده نیاز دارد.",
+        "toastTitle": "بستهٔ Python موجود نیست"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2248,12 +2290,47 @@
         "toastMessage": "یک یا چند مدل مورد نیاز قابل دسترسی نیست.",
         "toastTitle": "دسترسی به مدل لازم است"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "کامپایلر مدل ComfyUI در این اجرا ناموفق بود. ComfyUI را با گزینهٔ --disable-comfy-compiler راه‌اندازی کنید و دوباره اجرا کنید.",
+        "title": "کامپایلر مدل ناموفق بود",
+        "toastMessage": "کامپایلر مدل ComfyUI در این اجرا ناموفق بود. ComfyUI را با گزینهٔ --disable-comfy-compiler راه‌اندازی کنید و دوباره اجرا کنید.",
+        "toastTitle": "کامپایلر مدل ناموفق بود"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "یک مدل دانلود نشد. دوباره امتحان کنید.",
         "title": "دانلود مدل ناموفق بود",
         "toastMessage": "یک مدل دانلود نشد. دوباره امتحان کنید.",
         "toastTitle": "دانلود مدل ناموفق بود"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "یک فایل مدل آسیب‌دیده است یا فقط بخشی از آن دانلود شده است. آن را حذف کنید و دوباره دانلود کنید.",
+        "title": "فایل مدل آسیب‌دیده است",
+        "toastMessage": "یک فایل مدل آسیب‌دیده است یا فقط بخشی از آن دانلود شده است. آن را حذف کنید و دوباره دانلود کنید.",
+        "toastTitle": "فایل مدل آسیب‌دیده است"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "این فایل مدل بارگذاری شد، اما نوع آن برای این node نادرست است یا این نسخه از ComfyUI از آن پشتیبانی نمی‌کند. نوع مدل را بررسی کنید یا ComfyUI و بستهٔ node را به‌روزرسانی کنید.",
+        "title": "مدل پشتیبانی نمی‌شود",
+        "toastMessage": "این فایل مدل بارگذاری شد، اما نوع آن برای این node نادرست است یا این نسخه از ComfyUI از آن پشتیبانی نمی‌کند. نوع مدل را بررسی کنید یا ComfyUI و بستهٔ node را به‌روزرسانی کنید.",
+        "toastTitle": "مدل پشتیبانی نمی‌شود"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI نتوانست از طریق شبکه به یک سرور دسترسی پیدا کند. اتصال خود را بررسی کنید و دوباره اجرا کنید.",
+        "title": "خطای شبکه",
+        "toastMessage": "ComfyUI نتوانست از طریق شبکه به یک سرور دسترسی پیدا کند. اتصال خود را بررسی کنید و دوباره اجرا کنید.",
+        "toastTitle": "خطای شبکه"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} در کد خودش با یک باگ مواجه شد. بستهٔ node سفارشی آن را به‌روزرسانی کنید یا خطا را به نویسنده‌اش گزارش دهید.",
+        "title": "خطای node",
+        "toastMessage": "{nodeName} در کد خودش با یک باگ مواجه شد. بستهٔ node سفارشی آن را به‌روزرسانی کنید یا خطا را به نویسنده‌اش گزارش دهید.",
+        "toastTitle": "خطای node"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2297,6 +2374,13 @@
         "toastMessage": "درخواست قبل از اتمام اجرا ناموفق بود. دوباره امتحان کنید.",
         "toastTitle": "درخواست ناموفق بود"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "اجرا پیش از اتمام لغو شد.",
+        "title": "اجرا لغو شد",
+        "toastMessage": "اجرا پیش از اتمام لغو شد.",
+        "toastTitle": "اجرا لغو شد"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "اجرا به طور غیرمنتظره پایان یافت. دوباره امتحان کنید.",
@@ -2310,6 +2394,13 @@
         "title": "اجرا شروع نشد",
         "toastMessage": "اجرا شروع نشد. دوباره امتحان کنید.",
         "toastTitle": "اجرا شروع نشد"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} عمداً اجرا را متوقف کرد؛ برای مثال، چون یک batch کامل شده است.",
+        "title": "اجرا توسط یک node متوقف شد",
+        "toastMessage": "{nodeName} عمداً اجرا را متوقف کرد؛ برای مثال، چون یک batch کامل شده است.",
+        "toastTitle": "اجرا توسط یک node متوقف شد"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2353,6 +2444,13 @@
         "title": "ارتقای اشتراک لازم است",
         "toastMessage": "برای استفاده از این مدل‌های خصوصی اشتراک خود را ارتقا دهید: {modelNames}.",
         "toastTitle": "ارتقای اشتراک لازم است"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "دو بخش از این workflow با هم سازگار نیستند؛ معمولاً یک مدل، LoRA یا رمزگذار متن از خانوادهٔ مدل دیگری است. بررسی کنید که همه با checkpoint مطابقت داشته باشند.",
+        "title": "مدل‌ها مطابقت ندارند",
+        "toastMessage": "دو بخش از این workflow با هم سازگار نیستند؛ معمولاً یک مدل، LoRA یا رمزگذار متن از خانوادهٔ مدل دیگری است. بررسی کنید که همه با checkpoint مطابقت داشته باشند.",
+        "toastTitle": "مدل‌ها مطابقت ندارند"
       },
       "timeout": {
         "itemLabel": "{nodeName}",

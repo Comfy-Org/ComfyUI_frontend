@@ -196,7 +196,6 @@
     "coachBody": "아이디어를 설명하고 워크플로를 구축하고 실행하도록 요청하세요. 에이전트는 캔버스와 파일을 볼 수 있습니다.",
     "coachHistoryBody": "이전 채팅은 여기에 저장됩니다. 채팅을 열어 검토하거나 에이전트와 계속 작업하세요.",
     "coachHistoryTitle": "중단한 지점부터 계속하기",
-    "coachHoldNotice": "둘러보기를 완료하거나 건너뛰면 메시지가 전송됩니다.",
     "coachProgress": "{total}개 중 {current}",
     "coachTitle": "Comfy Agent 만나기",
     "coachWorkflowBody": "각 워크플로 탭에는 자체 채팅이 있습니다. 탭을 전환하면 해당 탭의 채팅으로 전환됩니다.",
@@ -313,6 +312,7 @@
       "noOriginWorkflow": "이 오류는 열려 있는 워크플로에서 발생한 것이 아니므로 아무것도 첨부되지 않았습니다.",
       "problemCount": "문제 {count}개 | 문제 {count}개",
       "remove": "첨부된 문제 제거",
+      "reportUnavailable": "전체 오류 보고서를 첨부할 수 없습니다. 에이전트에는 오류 요약만 전달됩니다.",
       "workflowChanged": "이 오류가 있는 워크플로가 더 이상 열려 있지 않아 아무것도 첨부되지 않았습니다."
     },
     "extensionChange": {
@@ -2192,6 +2192,13 @@
         "toastMessage": "이 요청은 콘텐츠 검열 시스템에 의해 차단되었습니다. 프롬프트나 입력값을 변경해보세요.",
         "toastTitle": "콘텐츠 차단됨"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "디스크가 가득 찼습니다. 공간을 확보한 후 다시 실행하세요.",
+        "title": "디스크 공간 부족",
+        "toastMessage": "디스크가 가득 찼습니다. 공간을 확보한 후 다시 실행하세요.",
+        "toastTitle": "디스크 공간 부족"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "노드가 실행 중 오류를 발생시켰습니다.",
@@ -2199,12 +2206,26 @@
         "toastMessage": "이 노드는 실행 중 오류를 발생시켰습니다. 입력값을 확인하거나 다른 설정으로 시도해보세요.",
         "toastTitle": "{nodeName} 실패"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "이번 실행에 필요한 파일을 찾을 수 없습니다. 파일 경로를 확인하거나 파일을 다시 선택하세요.",
+        "title": "파일을 찾을 수 없음",
+        "toastMessage": "이번 실행에 필요한 파일을 찾을 수 없습니다. 파일 경로를 확인하거나 파일을 다시 선택하세요.",
+        "toastTitle": "파일을 찾을 수 없음"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "이 워크플로우가 더 이상 진행되지 않습니다. 다시 실행해보세요.",
         "title": "생성 중단됨",
         "toastMessage": "이 워크플로우가 더 이상 진행되지 않습니다. 다시 실행해보세요.",
         "toastTitle": "생성 중단됨"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "그래픽 카드 또는 해당 드라이버에서 오류를 보고했습니다. GPU 드라이버를 업데이트하고 ComfyUI를 다시 시작한 후 다시 실행하세요.",
+        "title": "GPU 오류",
+        "toastMessage": "그래픽 카드 또는 해당 드라이버에서 오류를 보고했습니다. GPU 드라이버를 업데이트하고 ComfyUI를 다시 시작한 후 다시 실행하세요.",
+        "toastTitle": "GPU 오류"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2234,12 +2255,33 @@
         "toastMessage": "워크플로우 실행 전에 프롬프트를 입력하세요.",
         "toastTitle": "프롬프트가 비어 있음"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "VAE 입력이 없습니다. 이 체크포인트에는 VAE가 없습니다. VAE 로더로 VAE를 로드하고 연결하세요.",
+        "title": "잘못된 VAE 입력",
+        "toastMessage": "{nodeName}에 VAE 입력이 없습니다.",
+        "toastTitle": "잘못된 VAE 입력"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "워크플로우 요청이 잘못되었습니다. 워크플로우를 확인하고 다시 시도하세요.",
         "title": "잘못된 워크플로우 요청",
         "toastMessage": "워크플로우 요청이 잘못되었습니다. 워크플로우를 확인하고 다시 시도하세요.",
         "toastTitle": "잘못된 워크플로우 요청"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}에서 필요한 모델을 찾을 수 없습니다. 올바른 models 폴더에 모델을 다운로드한 후 다시 실행하세요.",
+        "title": "모델을 찾을 수 없음",
+        "toastMessage": "{nodeName}에서 필요한 모델을 찾을 수 없습니다. 올바른 models 폴더에 모델을 다운로드한 후 다시 실행하세요.",
+        "toastTitle": "모델을 찾을 수 없음"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}에 설치되지 않은 Python 패키지가 필요합니다. 커스텀 노드 팩의 요구 사항을 설치한 후 ComfyUI를 다시 시작하세요.",
+        "title": "Python 패키지 누락",
+        "toastMessage": "{nodeName}에 설치되지 않은 Python 패키지가 필요합니다.",
+        "toastTitle": "Python 패키지 누락"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2248,12 +2290,47 @@
         "toastMessage": "하나 이상의 필수 모델에 접근할 수 없습니다.",
         "toastTitle": "모델 접근 필요"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "이번 실행에서 ComfyUI의 모델 컴파일러가 실패했습니다. --disable-comfy-compiler 옵션으로 ComfyUI를 시작한 후 다시 실행하세요.",
+        "title": "모델 컴파일러 실패",
+        "toastMessage": "이번 실행에서 ComfyUI의 모델 컴파일러가 실패했습니다. --disable-comfy-compiler 옵션으로 ComfyUI를 시작한 후 다시 실행하세요.",
+        "toastTitle": "모델 컴파일러 실패"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "모델을 다운로드할 수 없습니다. 다시 시도하세요.",
         "title": "모델 다운로드 실패",
         "toastMessage": "모델을 다운로드할 수 없습니다. 다시 시도하세요.",
         "toastTitle": "모델 다운로드 실패"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "모델 파일이 손상되었거나 일부만 다운로드되었습니다. 삭제한 후 다시 다운로드하세요.",
+        "title": "손상된 모델 파일",
+        "toastMessage": "모델 파일이 손상되었거나 일부만 다운로드되었습니다. 삭제한 후 다시 다운로드하세요.",
+        "toastTitle": "손상된 모델 파일"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "이 모델 파일은 로드되었지만 이 노드에 맞지 않는 유형이거나, 이 버전의 ComfyUI에서 지원하지 않습니다. 모델 유형을 확인하거나 ComfyUI와 노드 팩을 업데이트하세요.",
+        "title": "지원되지 않는 모델",
+        "toastMessage": "이 모델 파일은 로드되었지만 이 노드에 맞지 않는 유형이거나, 이 버전의 ComfyUI에서 지원하지 않습니다. 모델 유형을 확인하거나 ComfyUI와 노드 팩을 업데이트하세요.",
+        "toastTitle": "지원되지 않는 모델"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI가 네트워크를 통해 서버에 연결하지 못했습니다. 연결 상태를 확인한 후 다시 실행하세요.",
+        "title": "네트워크 오류",
+        "toastMessage": "ComfyUI가 네트워크를 통해 서버에 연결하지 못했습니다. 연결 상태를 확인한 후 다시 실행하세요.",
+        "toastTitle": "네트워크 오류"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}의 자체 코드에서 버그가 발생했습니다. 노드의 커스텀 노드 팩을 업데이트하거나 작성자에게 오류를 보고하세요.",
+        "title": "노드 오류",
+        "toastMessage": "{nodeName}의 자체 코드에서 버그가 발생했습니다. 커스텀 노드 팩을 업데이트하거나 작성자에게 오류를 보고하세요.",
+        "toastTitle": "노드 오류"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2297,6 +2374,13 @@
         "toastMessage": "실행이 완료되기 전에 요청이 실패했습니다. 다시 시도하세요.",
         "toastTitle": "요청 실패"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "실행이 완료되기 전에 취소되었습니다.",
+        "title": "실행 취소됨",
+        "toastMessage": "실행이 완료되기 전에 취소되었습니다.",
+        "toastTitle": "실행 취소됨"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "실행이 예기치 않게 종료되었습니다. 다시 시도하세요.",
@@ -2310,6 +2394,13 @@
         "title": "실행 시작 실패",
         "toastMessage": "실행을 시작할 수 없습니다. 다시 시도하세요.",
         "toastTitle": "실행 시작 실패"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}에서 배치 완료 등의 이유로 의도적으로 실행을 중지했습니다.",
+        "title": "노드에 의해 실행 중지됨",
+        "toastMessage": "{nodeName}에서 배치 완료 등의 이유로 의도적으로 실행을 중지했습니다.",
+        "toastTitle": "노드에 의해 실행 중지됨"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2353,6 +2444,13 @@
         "title": "구독 업그레이드 필요",
         "toastMessage": "이 프라이빗 모델을 사용하려면 구독을 업그레이드하세요: {modelNames}.",
         "toastTitle": "구독 업그레이드 필요"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "이 워크플로의 두 부분이 서로 맞지 않습니다. 일반적으로 다른 모델 계열의 모델, LoRA 또는 텍스트 인코더를 사용한 경우입니다. 모두 체크포인트와 일치하는지 확인하세요.",
+        "title": "모델이 일치하지 않음",
+        "toastMessage": "이 워크플로의 두 부분이 서로 맞지 않습니다. 일반적으로 다른 모델 계열의 모델, LoRA 또는 텍스트 인코더를 사용한 경우입니다. 모두 체크포인트와 일치하는지 확인하세요.",
+        "toastTitle": "모델이 일치하지 않음"
       },
       "timeout": {
         "itemLabel": "{nodeName}",

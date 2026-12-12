@@ -6910,6 +6910,148 @@
       }
     }
   },
+  "Flux31ImageToVideoNode": {
+    "description": "Animiert ein Bild mit FLUX 3.1: Es wird zum Eröffnungsframe eines Clips mit synchronisiertem Audio.",
+    "display_name": "Flux 3.1 Bild zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Ausgabe-Seitenverhältnis. 'auto' wird anhand des Prompts und aller Eingaben ausgewählt."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "duration": {
+        "name": "duration",
+        "tooltip": "Cliplänge in Sekunden."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "'quality' liefert das beste Ergebnis, insbesondere mit Referenzen; 'fast' ist schneller verfügbar und kostet pro Sekunde weniger."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Wie sich die Szene bewegen und klingen soll; der Prompt wird vor der Generierung interpretiert und erweitert."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Ausgabeauflösung. Größen sind Vielfache von 32, daher ist 720p bei 16:9 gleich 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderationstoleranz, 0 ist am strengsten."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, um zu bestimmen, ob der Node erneut ausgeführt werden soll; FLUX wählt seinen eigenen Seed, daher sind die tatsächlichen Ergebnisse unabhängig von diesem Wert nicht deterministisch."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "Der Eröffnungsframe des Clips."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "Generiert mit FLUX 3.1 ein Video mit synchronisiertem Audio aus 1 bis 8 Referenzen: Bilder liefern Motive und Umgebungen, ein Clip steuert seine Bewegung bei oder wird direkt bearbeitet, und Audio wird zur musikalischen Untermalung oder Stimme. Beziehen Sie sich im Prompt auf sie als {'@'}Image1, {'@'}Video1 und {'@'}Audio1.",
+    "display_name": "Flux 3.1 Referenz zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Ausgabe-Seitenverhältnis. 'auto' wird anhand des Prompts und aller Eingaben ausgewählt."
+      },
+      "audios": {
+        "name": "Audio",
+        "tooltip": "Referenz-Audio mit jeweils bis zu 60 Sekunden, auf das als @Audio1, @Audio2 usw. Bezug genommen wird."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "duration": {
+        "name": "duration",
+        "tooltip": "Cliplänge in Sekunden."
+      },
+      "images": {
+        "name": "Bilder",
+        "tooltip": "Referenzbilder, auf die im Prompt als @Image1, @Image2 usw. Bezug genommen wird."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "'quality' liefert das beste Ergebnis, insbesondere mit Referenzen; 'fast' ist schneller verfügbar und kostet pro Sekunde weniger."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Was der Clip zeigen und wie er klingen soll sowie wofür jede Referenz verwendet wird; beziehen Sie sich auf sie als @Image1, @Video1 und @Audio1. Um einen Clip zu bearbeiten, verbinden Sie ihn als Video und geben Sie an, was sich ändern und was bleiben soll."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Ausgabeauflösung. Größen sind Vielfache von 32, daher ist 720p bei 16:9 gleich 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderationstoleranz, 0 ist am strengsten."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, um festzulegen, ob der Node erneut ausgeführt werden soll; FLUX wählt seinen eigenen Seed, daher sind die tatsächlichen Ergebnisse unabhängig von diesem Wert nicht deterministisch."
+      },
+      "videos": {
+        "name": "Videos",
+        "tooltip": "Referenzclips, auf die als @Video1, @Video2 usw. Bezug genommen wird. Es werden nur die ersten 20 Sekunden jedes Clips verwendet."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "Generiert über FLUX 3.1 ein Video mit synchronisiertem Audio aus einem Text-Prompt.",
+    "display_name": "Flux 3.1 Text zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "Seitenverhältnis der Ausgabe. „auto“ wird anhand des Prompts und etwaiger Eingaben ausgewählt."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "duration": {
+        "name": "Dauer",
+        "tooltip": "Clipdauer in Sekunden."
+      },
+      "mode": {
+        "name": "Modus",
+        "tooltip": "„quality“ liefert das beste Ergebnis, insbesondere mit Referenzen; „fast“ liefert schneller Ergebnisse und kostet pro Sekunde weniger."
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Was Sie möchten, in natürlicher Sprache; der Prompt wird vor der Generierung interpretiert und erweitert. Beschreiben Sie Umgebungsgeräusche, Musik und Sprache getrennt für mehrschichtiges Audio."
+      },
+      "resolution": {
+        "name": "Auflösung",
+        "tooltip": "Ausgabeauflösung. Größen sind Vielfache von 32, daher entspricht 720p bei 16:9 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "Moderationstoleranz; 0 ist die strengste Einstellung."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Seed, um festzulegen, ob der Node erneut ausgeführt werden soll; FLUX wählt seinen eigenen Seed, daher sind die tatsächlichen Ergebnisse unabhängig von diesem Wert nicht deterministisch."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "Flux3ImageNode": {
     "description": "Generiert mit FLUX 3 Image ein Bild aus einem Prompt oder bearbeitet und kombiniert bis zu 10 Referenzbilder. Verweisen Sie im Prompt auf die Referenzen als Bild 1, Bild 2 usw.",
     "display_name": "FLUX 3 Image",
@@ -16384,6 +16526,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "Formt ein untexturiertes Meshy-Modell anhand eines einzeiligen Prompts um. Das Ergebnis ist ein neues untexturiertes High-Poly-GLB.",
+    "display_name": "Meshy: Modell bearbeiten",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "Task-ID eines untexturierten Meshy-Modells: Text to Model, Image oder Multi-Image to Model mit deaktivierter Textur oder eine frühere Bearbeitung. Texturierte Modelle, Smart Topology- und Low-Poly-Modelle werden abgelehnt. Verbinden Sie entweder dieses oder model_3d."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Eine untexturierte, wasserdichte GLB-Datei, die anstelle einer Task-ID bearbeitet werden soll; Meshy lehnt texturierte Dateien und Dateien mit Löchern ab. Verbinden Sie entweder diese oder meshy_task_id."
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Ein Satz, der eine Formänderung beschreibt: einen Teil hinzufügen, entfernen, vergrößern oder umformen. Das gesamte Modell kann sich ändern. Verwenden Sie für Farbe oder Material Texture Model."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Bis zu 5 Bilder, die zeigen, wie die Änderung aussehen soll."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Wird nicht an Meshy gesendet. Ändern Sie ihn, um die Bearbeitung mit denselben Eingaben erneut auszuführen."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "Untexturiertes High-Poly-GLB. Texture Model übernimmt es unverändert; es liegt über der Rigging-Grenze, daher lehnt Rig Model es ab."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: Bild zu Modell",
     "inputs": {
@@ -16719,6 +16900,10 @@
     "description": "Stellt einen geriggten Charakter in Standardformaten bereit. Auto-Rigging ist derzeit nicht für untexturierte Meshes, nicht-humanoide Assets oder humanoide Assets mit unklarer Gliedmaßen- und Körperstruktur geeignet.",
     "display_name": "Meshy: Modell riggen",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "biped für einen Humanoiden, quadruped für ein vierbeiniges Tier. Rigging Check gibt an, welches passt."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "Die ungefähre Höhe des Charaktermodells in Metern. Dies unterstützt die Skalierung und die Genauigkeit des Riggings."
@@ -16747,6 +16932,34 @@
       "3": {
         "name": "FBX",
         "tooltip": null
+      }
+    }
+  },
+  "MeshyRiggingCheckNode": {
+    "description": "Fragt Meshy vor dem Ausführen von Rig Model, ob ein fertiges Modell geriggt und animiert werden kann und welcher Animationstyp geeignet ist.",
+    "display_name": "Meshy: Rigging-Prüfung",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "Task-ID eines fertigen Meshy-Modells: Ausgabe von Text, Image oder Multi-Image to Model, Texture Model oder Edit Model."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggbar",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animierbar",
+        "tooltip": "Ob Animate Model das Modell nach dem Rigging animieren kann."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "biped, quadruped oder other. Setzen Sie animation_type bei Rig Model auf quadruped, wenn dies angegeben ist."
+      },
+      "3": {
+        "name": "Gründe",
+        "tooltip": "Warum das Modell nicht geriggt oder animiert werden kann, ein Grund pro Zeile. Leer, wenn dies möglich ist."
       }
     }
   },
