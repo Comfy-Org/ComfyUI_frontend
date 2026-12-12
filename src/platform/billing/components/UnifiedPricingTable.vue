@@ -146,12 +146,12 @@
               </span>
               <div
                 v-for="feature in tier.features"
-                :key="feature"
+                :key="feature.label"
                 class="flex items-start gap-2"
               >
-                <i class="mt-0.5 icon-[lucide--check] size-3" />
-                <span class="text-sm font-normal text-muted-foreground">
-                  {{ feature }}
+                <i :class="featureIconClass(feature)" />
+                <span :class="featureLabelClass(feature)">
+                  {{ feature.label }}
                 </span>
               </div>
             </div>
@@ -474,7 +474,9 @@ import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/u
 import {
   ENTERPRISE_URL,
   TIER_PRICING,
+  TEAM_MAX_PARALLEL_JOBS,
   amountForBillingCycle,
+  getTierFeatures,
   toTierKey
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type {
@@ -603,8 +605,13 @@ interface PricingTierConfig {
   pricing: TierPricing
   /** "What's included:" (Standard) or "Everything in {prev}, plus:". */
   featuresHeader: string
-  features: string[]
+  features: PlanFeature[]
   isPopular?: boolean
+}
+
+interface PlanFeature {
+  label: string
+  included: boolean
 }
 
 const allPlanScopeOptions: PlanScopeOption[] = [
@@ -620,10 +627,33 @@ const billingCycleOptions: BillingCycleOption[] = [
 /** Team-plan "Details" column perks (DES-197), shown under "Everything in Pro". */
 const teamDetailPerks: string[] = [
   t('subscription.teamPlan.perkInviteMembers'),
-  t('subscription.teamPlan.perkConcurrentRuns'),
+  t('subscription.teamParallelGenerations', { count: TEAM_MAX_PARALLEL_JOBS }),
   t('subscription.teamPlan.perkSharedPool'),
   t('subscription.teamPlan.perkRolePermissions')
 ]
+
+const included = (label: string): PlanFeature => ({ label, included: true })
+
+const featureIconClass = (feature: PlanFeature): string =>
+  cn(
+    'mt-0.5 size-3',
+    feature.included ? 'icon-[lucide--check]' : 'icon-[lucide--x]'
+  )
+
+const featureLabelClass = (feature: PlanFeature): string =>
+  cn(
+    'text-sm font-normal text-muted-foreground',
+    !feature.included && 'line-through'
+  )
+
+function parallelGenerationsFeature(key: CheckoutTierKey): PlanFeature {
+  const { maxParallelJobs } = getTierFeatures(key)
+  return maxParallelJobs > 1
+    ? included(
+        t('subscription.parallelGenerations', { count: maxParallelJobs })
+      )
+    : { label: t('subscription.parallelGenerationsLabel'), included: false }
+}
 
 const tiers: PricingTierConfig[] = [
   {
@@ -633,8 +663,9 @@ const tiers: PricingTierConfig[] = [
     pricing: TIER_PRICING.standard,
     featuresHeader: t('subscription.whatsIncluded'),
     features: [
-      t('subscription.tiers.standard.feature1'),
-      t('subscription.tiers.standard.feature2')
+      included(t('subscription.tiers.standard.feature1')),
+      included(t('subscription.tiers.standard.feature2')),
+      parallelGenerationsFeature('standard')
     ],
     isPopular: false
   },
@@ -646,7 +677,10 @@ const tiers: PricingTierConfig[] = [
     featuresHeader: t('subscription.everythingInPlus', {
       plan: t('subscription.tiers.standard.name')
     }),
-    features: [t('subscription.tiers.creator.feature1')],
+    features: [
+      included(t('subscription.tiers.creator.feature1')),
+      parallelGenerationsFeature('creator')
+    ],
     isPopular: true
   },
   {
@@ -657,7 +691,10 @@ const tiers: PricingTierConfig[] = [
     featuresHeader: t('subscription.everythingInPlus', {
       plan: t('subscription.tiers.creator.name')
     }),
-    features: [t('subscription.tiers.pro.feature1')],
+    features: [
+      included(t('subscription.tiers.pro.feature1')),
+      parallelGenerationsFeature('pro')
+    ],
     isPopular: false
   }
 ]

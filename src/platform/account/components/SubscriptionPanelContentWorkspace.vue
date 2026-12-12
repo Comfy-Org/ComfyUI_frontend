@@ -411,6 +411,7 @@ import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscr
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import {
+  TEAM_MAX_PARALLEL_JOBS,
   hasEndingNoticeStarted,
   isSalesManagedTier
 } from '@/platform/billing/subscription/constants/tierPricing'
@@ -729,21 +730,35 @@ const tierKey = computed(() =>
   resolveSubscriptionTierKey(subscription.value?.tier)
 )
 
-const TEAM_PERK_KEYS = [
-  'inviteMembers',
-  'concurrentRuns',
-  'sharedCreditPool',
-  'rolePermissions'
-] as const
+const teamPerks: TierBenefit[] = [
+  {
+    key: 'inviteMembers',
+    type: 'feature',
+    label: t('subscription.teamPerks.inviteMembers')
+  },
+  {
+    key: 'parallelGenerations',
+    type: 'feature',
+    label: t('subscription.teamParallelGenerations', {
+      count: TEAM_MAX_PARALLEL_JOBS
+    })
+  },
+  {
+    key: 'sharedCreditPool',
+    type: 'feature',
+    label: t('subscription.teamPerks.sharedCreditPool')
+  },
+  {
+    key: 'rolePermissions',
+    type: 'feature',
+    label: t('subscription.teamPerks.rolePermissions')
+  }
+]
 
 const tierBenefits = computed((): TierBenefit[] => {
   if (isNonCatalogPlan.value) return []
   if (isTeamActive.value || showInactiveTeamSubscription.value) {
-    return TEAM_PERK_KEYS.map((key) => ({
-      key,
-      type: 'feature',
-      label: t(`subscription.teamPerks.${key}`)
-    }))
+    return teamPerks
   }
   if (isPersonalFree.value) {
     return [
