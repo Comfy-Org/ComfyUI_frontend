@@ -95,3 +95,17 @@ describe('drainPageFeatureMerges', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+describe('FeatureFlagHelper.clearMocks', () => {
+  it('removes every mock when an in-flight merge fails', async () => {
+    const { page, handlers, unroute } = routedPage()
+    const helper = new FeatureFlagHelper(page)
+    await helper.mergeServerFeatures({ assets: false })
+    await helper.mockServerFeatures({ queue: false })
+    const failed = failMerge(handlers[0])
+
+    await expect(helper.clearMocks()).rejects.toThrow('down')
+    await failed
+    expect(unroute).toHaveBeenCalledWith('**/api/features', handlers[1])
+  })
+})

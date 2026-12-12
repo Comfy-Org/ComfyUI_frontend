@@ -270,7 +270,8 @@ export class FeatureFlagHelper {
   }
 
   async clearMocks(): Promise<void> {
-    for (const remove of this.featuresRouteRemovals.splice(0)) await remove()
+    const removals = this.featuresRouteRemovals.splice(0)
+    await settleAll(removals.map((remove) => remove()))
   }
 }
 
