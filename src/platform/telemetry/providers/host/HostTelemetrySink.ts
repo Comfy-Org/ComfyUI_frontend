@@ -171,7 +171,7 @@ export async function enrollHostProactiveGreeting(
   }
 }
 
-/** Returns true when the host owns this event's delivery. */
+/** Returns true when the host accepted this event; false lets the caller retry. */
 export function trackHostProactiveGreetingMessage(
   metadata: AgentMessageSentMetadata
 ): boolean {
@@ -187,10 +187,11 @@ export function trackHostProactiveGreetingMessage(
         ...hostProactiveGreetingProperties(context)
       })
     )
+    return true
   } catch {
     reportHostProactiveGreetingFailure('capture')
+    return false
   }
-  return true
 }
 
 export class HostTelemetrySink implements TelemetryProvider {
