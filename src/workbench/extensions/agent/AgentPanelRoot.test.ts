@@ -5939,8 +5939,6 @@ describe('AgentPanelRoot attach flow', () => {
         upload_error_detail: 'disk full'
       }
     })
-    // JSON.stringify renders an Error as {}, so read its message and stack
-    // directly; otherwise interpolated context would pass unseen.
     const serializedReport = vi
       .mocked(reportError)
       .mock.calls.map(([error, context]) =>
@@ -5948,6 +5946,7 @@ describe('AgentPanelRoot attach flow', () => {
           error instanceof Error
             ? `${error.message}\n${error.stack ?? ''}`
             : String(error),
+          JSON.stringify(error),
           JSON.stringify(context)
         ].join('\n')
       )
