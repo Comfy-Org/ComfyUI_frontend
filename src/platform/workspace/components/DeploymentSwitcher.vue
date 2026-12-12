@@ -18,7 +18,7 @@
           variant="secondary"
           size="unset"
           :disabled="isSwitching"
-          :tooltip="buildStatus?.text ?? hoverTooltip"
+          :tooltip="triggerTooltip"
           tooltip-side="bottom"
           :aria-label="triggerLabel"
           class="group h-8 gap-1 rounded-lg pr-1.5 pl-2 data-[state=open]:bg-accent"
@@ -27,6 +27,7 @@
           <span class="relative flex">
             <DeploymentStatusIcon
               :tone="currentTone"
+              :warning="hasNoPick"
               icon-class="size-4"
               ring-class="ring-2 ring-secondary group-hover:ring-accent group-data-[state=open]:ring-accent"
             />
@@ -67,6 +68,7 @@
       <DeploymentSwitcherList
         :switching-to
         :on-team-plan
+        :can-set-budgets
         @choose="choose"
         @follow="follow"
         @set-default="changeDefault"
@@ -112,6 +114,7 @@ import {
   COMFY_CLOUD_ROW,
   useDeploymentLabels
 } from '@/platform/workspace/composables/useDeploymentLabels'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymentRows'
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { useDeploymentVersionWatch } from '@/platform/workspace/composables/useDeploymentVersionWatch'
@@ -127,16 +130,27 @@ import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platfo
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
+import {
+  DEPLOYMENT_SWITCH_CANCELLED,
+  useDeploymentPickStore
+} from '@/platform/workspace/stores/deploymentPickStore'
 
-const { onTeamPlan = false } = defineProps<{
+const { onTeamPlan = false, canSetBudgets = false } = defineProps<{
   onTeamPlan?: boolean
+  canSetBudgets?: boolean
 }>()
 
 const { t } = useI18n()
 const store = useDeploymentPickStore()
+const projectsStore = useProjectsStore()
 const {
   pickedDeployment,
+  goneDeployment,
+  isDefaultProject,
+  noPickReason,
   isVisible,
   isSwitching,
   listingRefused,
@@ -245,12 +259,19 @@ watch(
   { immediate: true }
 )
 
+const hasNoPick = computed(() => noPickReason.value !== null)
+const isDefaultProjectPickGone = computed(
+  () => isDefaultProject.value && goneDeployment.value === 'pick'
+)
 const currentTone = computed(() => pickedRow.value?.tone)
 const isReady = computed(
-  () => currentTone.value === undefined || currentTone.value === 'ready'
+  () =>
+    !hasNoPick.value &&
+    (currentTone.value === undefined || currentTone.value === 'ready')
 )
-const statusLabel = computed(() =>
-  isReady.value
+const statusLabel = computed(() => {
+  if (hasNoPick.value) return hoverTooltip.value
+  return isReady.value
     ? t(
         'deploymentSwitcher.triggerLabel',
         { deployment: currentLabel.value },
@@ -261,7 +282,7 @@ const statusLabel = computed(() =>
         { status: hoverTooltip.value },
         { escapeParameter: false }
       )
-)
+})
 const triggerLabel = computed(() =>
   isNew.value
     ? t(
@@ -284,17 +305,35 @@ function tooltipKey(): string {
     ? 'deploymentSwitcher.stoppedTooltip'
     : 'deploymentSwitcher.notReadyTooltip'
 }
-const hoverTooltip = computed(() =>
-  t(
+const hoverTooltip = computed(() => {
+  if (noPickReason.value === 'noTargets') {
+    const project = projectsStore.selectedProject
+    return t(
+      'deploymentSwitcher.projectNoTargets',
+      { project: project ? projectLabel(project) : '' },
+      { escapeParameter: false }
+    )
+  }
+  if (noPickReason.value === 'needsPick') {
+    return t('deploymentSwitcher.pickNeeded')
+  }
+  if (noPickReason.value === 'pickGone') {
+    return t('deploymentSwitcher.pickGone')
+  }
+  if (isDefaultProjectPickGone.value) {
+    return t('deploymentSwitcher.defaultProjectPickGone')
+  }
+  return t(
     tooltipKey(),
     { deployment: currentLabel.value },
     { escapeParameter: false }
   )
-)
+})
 
-function report(summary: string, refusal: string | null) {
+function report(summary: string, refusal: DeploymentSwitchOutcome) {
   if (refusal === null) return
   switchingTo.value = null
+  if (refusal === DEPLOYMENT_SWITCH_CANCELLED) return
   isOpen.value = false
   useToast().error(summary, { description: refusal, duration: 8000 })
 }
@@ -307,9 +346,31 @@ async function confirmSwitchTo(
   return confirmUnsavedWorkBeforeSwitch(deployment, prompt)
 }
 
+function menuRepickSnapshot() {
+  return {
+    repick: store.needsPickAfterSwitch,
+    optionCount: store.deployments.length + (store.sharedCloudAllowed ? 1 : 0)
+  }
+}
+
+function recordMenuRepick(
+  { repick, optionCount }: ReturnType<typeof menuRepickSnapshot>,
+  confirmed: boolean
+) {
+  if (!repick) return
+  trackRunTargetRepicked({
+    source: 'menu',
+    optionCount,
+    outcome: confirmed ? 'picked' : 'not_now'
+  })
+}
+
 async function choose(deploymentId: string | null) {
   trackDeploymentSwitchClicked('run_on', deploymentId)
-  if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
+  const snapshot = menuRepickSnapshot()
+  const confirmed = await confirmSwitchTo(targetLabel(deploymentId))
+  recordMenuRepick(snapshot, confirmed)
+  if (!confirmed) return
   switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
   report(
     t('deploymentSwitcher.failedToSwitch'),
@@ -318,9 +379,13 @@ async function choose(deploymentId: string | null) {
 }
 
 async function follow(deploymentId: string) {
+  const snapshot = menuRepickSnapshot()
   const reloads = deploymentId !== pickedDeployment.value?.deployment_id
   if (reloads) trackDeploymentSwitchClicked('run_on', deploymentId)
-  if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
+  const confirmed =
+    !reloads || (await confirmSwitchTo(targetLabel(deploymentId)))
+  recordMenuRepick(snapshot, confirmed)
+  if (!confirmed) return
   switchingTo.value = deploymentId
   report(
     t('deploymentSwitcher.failedToSwitch'),
@@ -364,7 +429,13 @@ const buildStatus = computed(() => {
   return { stage, step, text: step ? `${stage} ${step}` : stage }
 })
 
-const triggerBuildName = computed(() => pickedDeployment.value?.build_name)
+const triggerTooltip = computed(() =>
+  isOpen.value ? '' : (buildStatus.value?.text ?? hoverTooltip.value)
+)
+
+const triggerBuildName = computed(() =>
+  hasNoPick.value ? undefined : pickedDeployment.value?.build_name
+)
 
 const switcher = useTemplateRef<HTMLElement>('switcher')
 

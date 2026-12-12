@@ -8,7 +8,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -16,6 +16,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type {
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   OnboardingTourStage,
   RunButtonProperties,
   RunOnCloudTelemetryEvent
@@ -24,6 +25,7 @@ import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 const hoisted = vi.hoisted(() => {
   const mockCapture = vi.fn()
+  const mockHasOptedOutCapturing = vi.fn(() => false)
   const mockInit = vi.fn<PostHog['init']>()
   const mockIdentify = vi.fn()
   const mockPeopleSet = vi.fn()
@@ -53,6 +55,7 @@ const hoisted = vi.hoisted(() => {
 
   return {
     mockCapture,
+    mockHasOptedOutCapturing,
     mockInit,
     mockIdentify,
     mockPeopleSet,
@@ -68,6 +71,7 @@ const hoisted = vi.hoisted(() => {
       default: {
         init: mockInit,
         capture: mockCapture,
+        has_opted_out_capturing: mockHasOptedOutCapturing,
         identify: mockIdentify,
         register: mockRegister,
         get_property: mockGetProperty,
@@ -79,7 +83,7 @@ const hoisted = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock<unknown>(import('posthog-js'), () => hoisted.mockPosthog)
 
@@ -679,6 +683,36 @@ describe('PostHogTelemetryProvider', () => {
       ])
     })
 
+    it('captures the new-tab start screen events', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      const context = { has_recents: false }
+      provider.trackNewTabScreenShown({ ...context, is_return: false })
+      provider.trackNewTabAction({
+        action: 'search_result',
+        section: 'templates',
+        position: 2,
+        ...context
+      })
+
+      expect(hoisted.mockCapture.mock.calls).toEqual([
+        [
+          TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
+          { ...context, is_return: false }
+        ],
+        [
+          TelemetryEvents.NEW_TAB_ACTION,
+          {
+            action: 'search_result',
+            section: 'templates',
+            position: 2,
+            ...context
+          }
+        ]
+      ])
+    })
+
     it('captures the agent message with its thread, workflow and origin', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -693,7 +727,10 @@ describe('PostHogTelemetryProvider', () => {
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
         starter_prompt_click_id: 'click-1',
-        canvas_stale_cause: null
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       })
 
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
@@ -708,7 +745,10 @@ describe('PostHogTelemetryProvider', () => {
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
           starter_prompt_click_id: 'click-1',
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }
       )
     })
@@ -807,6 +847,41 @@ describe('PostHogTelemetryProvider', () => {
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
         TelemetryEvents.LINK_DEDUP_DROP,
         { droppedLinkId: 7, survivorLinkId: 3, target: '12:0' }
+      )
+    })
+
+    it('captures payment recovery impressions and clicks by surface', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackPaymentRecoveryShown({
+        surface: 'paused_dialog',
+        workspace_id: 'ws-paused',
+        can_manage_billing: true,
+        renewal_invoice_available: null
+      })
+      provider.trackPaymentRecoveryClicked({
+        surface: 'paused_dialog',
+        workspace_id: 'ws-paused',
+        action: 'update_payment'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:payment_recovery_shown',
+        {
+          surface: 'paused_dialog',
+          workspace_id: 'ws-paused',
+          can_manage_billing: true,
+          renewal_invoice_available: null
+        }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:payment_recovery_clicked',
+        {
+          surface: 'paused_dialog',
+          workspace_id: 'ws-paused',
+          action: 'update_payment'
+        }
       )
     })
 
@@ -987,6 +1062,32 @@ describe('PostHogTelemetryProvider', () => {
           workspace_id: 'ws-1',
           deployment_id: null
         }
+      )
+    })
+
+    it('captures projects telemetry events with and without properties', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const withProps: ProjectsTelemetryEvent = {
+        name: 'projects:switcher_opened',
+        properties: { project_count_bucket: '2-5' }
+      }
+      const withoutProps: ProjectsTelemetryEvent = {
+        name: 'projects:owner_notice_viewed'
+      }
+
+      provider.trackProjectsEvent(withProps)
+      provider.trackProjectsEvent(withoutProps)
+
+      expect(hoisted.mockCapture).toHaveBeenNthCalledWith(
+        1,
+        'projects:switcher_opened',
+        { project_count_bucket: '2-5' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenNthCalledWith(
+        2,
+        'projects:owner_notice_viewed',
+        {}
       )
     })
 
@@ -1370,6 +1471,18 @@ describe('PostHogTelemetryProvider', () => {
         track: (provider: PostHogTelemetryProvider) =>
           provider.trackAgentConsentNotOffered({ reason: 'tour_active' }),
         properties: { reason: 'tour_active' }
+      },
+      {
+        event: TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackFirstRunScreenDismissed({
+            method: 'template_selected',
+            visible_duration_ms: 8400
+          }),
+        properties: {
+          method: 'template_selected',
+          visible_duration_ms: 8400
+        }
       },
       {
         event: TelemetryEvents.AGENT_PANEL_RENDER_STALLED,
@@ -2025,6 +2138,32 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures compare slider events and their metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' })
+      provider.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' })
+      provider.trackAgentCompareInspected({
+        kind: 'edit',
+        surface: 'chat',
+        max_zoom_bucket: '2-4'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_SHOWN,
+        { kind: 'upscale', surface: 'chat' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_DRAGGED,
+        { kind: 'edit', surface: 'chat' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_INSPECTED,
+        { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' }
+      )
+    })
+
     it('captures a close_button agent panel close through the normal queue', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -2416,6 +2555,250 @@ describe('PostHogTelemetryProvider', () => {
   })
 
   describe('before_send', () => {
+    const enrollment = {
+      user_id: 'user-before',
+      workspace_id: 'workspace-a',
+      group_key: '["user-before","workspace-a"]',
+      variant: 'generic' as const,
+      canvas_state: 'empty' as const,
+      copy_locale: 'en'
+    }
+
+    beforeEach(() => {
+      hoisted.mockCapture.mockImplementation((event, properties) => ({
+        uuid: 'accepted',
+        event,
+        properties
+      }))
+    })
+
+    const captureFailures = [
+      { failure: 'filtered', capture: () => undefined },
+      {
+        failure: 'throws',
+        capture: () => {
+          throw new Error('capture failed')
+        }
+      }
+    ]
+
+    it.for(captureFailures)(
+      'allows enrollment retry after immediate $failure capture',
+      async ({ capture }) => {
+        const provider = createProvider()
+        await vi.dynamicImportSettled()
+        hoisted.mockCapture.mockImplementationOnce(capture)
+        expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+          false
+        )
+        expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+          true
+        )
+        expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+          true
+        )
+        expect(hoisted.mockCapture).toHaveBeenCalledTimes(2)
+        expect(hoisted.mockCapture).toHaveBeenLastCalledWith(
+          TelemetryEvents.EXPERIMENT_EXPOSURE,
+          expect.objectContaining({
+            $groups: { user_workspace: enrollment.group_key },
+            copy_locale: 'en'
+          })
+        )
+      }
+    )
+
+    it('waits for initialization before deciding whether to admit exposure', async () => {
+      const provider = createProvider()
+      const admission = provider.trackProactiveGreetingEnrolled(enrollment)
+      expect(hoisted.mockCapture).not.toHaveBeenCalled()
+      await vi.dynamicImportSettled()
+
+      await expect(admission).resolves.toBe(true)
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        true
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledOnce()
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.EXPERIMENT_EXPOSURE,
+        expect.objectContaining({
+          $groups: { user_workspace: enrollment.group_key }
+        })
+      )
+    })
+
+    it('drops an exposure cancelled while initialization is pending', async () => {
+      const provider = createProvider()
+      const controller = new AbortController()
+      const admission = provider.trackProactiveGreetingEnrolled(
+        enrollment,
+        controller.signal
+      )
+      controller.abort()
+      await vi.dynamicImportSettled()
+
+      await expect(admission).resolves.toBe(false)
+      expect(hoisted.mockCapture).not.toHaveBeenCalled()
+    })
+
+    it('rejects enrollment while disabled even for an already enrolled pair', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        true
+      )
+      hoisted.mockCapture.mockClear()
+      useRemoteConfigStore().acceptConfig(
+        { telemetry_disabled_events: [TelemetryEvents.EXPERIMENT_EXPOSURE] },
+        false
+      )
+      await nextTick()
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        false
+      )
+      expect(hoisted.mockCapture).not.toHaveBeenCalled()
+      useRemoteConfigStore().acceptConfig(
+        { telemetry_disabled_events: [] },
+        false
+      )
+      await nextTick()
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        true
+      )
+      expect(hoisted.mockCapture).not.toHaveBeenCalled()
+    })
+
+    it('rejects an already enrolled pair after SDK opt-out', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        true
+      )
+
+      hoisted.mockHasOptedOutCapturing.mockReturnValue(true)
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        false
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledOnce()
+    })
+
+    it('drops unqualified proactive flag reads but preserves other experiment exposures', async () => {
+      createProvider()
+      await vi.dynamicImportSettled()
+      for (const event of ['$feature_flag_called', '$experiment_exposure']) {
+        expect(
+          runBeforeSend({
+            uuid: 'auto',
+            event,
+            properties: {
+              $feature_flag: 'agent-proactive-greeting-v1',
+              $feature_flag_response: 'generic'
+            }
+          })
+        ).toBeNull()
+      }
+      expect(
+        runBeforeSend({
+          uuid: 'other',
+          event: '$experiment_exposure',
+          properties: { $feature_flag: 'another-experiment' }
+        })
+      ).not.toBeNull()
+      const send = runBeforeSend({
+        uuid: 'ordinary',
+        event: 'app:agent_message_sent',
+        properties: { '$feature/agent-proactive-greeting-v1': 'generic' }
+      })
+      expect(send?.properties).not.toHaveProperty(
+        '$feature/agent-proactive-greeting-v1'
+      )
+    })
+
+    it('enrolls each pair once and pins delayed sends to the originating user', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const context = {
+        user_id: 'user-before',
+        workspace_id: 'workspace-a',
+        group_key: '["user-before","workspace-a"]',
+        variant: 'generic' as const
+      }
+      await provider.trackProactiveGreetingEnrolled({
+        ...context,
+        canvas_state: 'empty'
+      })
+      await provider.trackProactiveGreetingEnrolled({
+        ...context,
+        canvas_state: 'empty'
+      })
+      await provider.trackProactiveGreetingEnrolled({
+        ...context,
+        canvas_state: 'workflow'
+      })
+      const exposures = hoisted.mockCapture.mock.calls.filter(
+        ([event]) => event === TelemetryEvents.EXPERIMENT_EXPOSURE
+      )
+      expect(exposures).toHaveLength(1)
+      expect(exposures[0][1]).toEqual(
+        expect.objectContaining({
+          distinct_id: 'user-before',
+          $feature_flag: 'agent-proactive-greeting-v1',
+          $feature_flag_response: 'generic',
+          $groups: { user_workspace: context.group_key },
+          canvas_state: 'empty'
+        })
+      )
+      expect(
+        runBeforeSend({
+          uuid: 'enrolled',
+          event: exposures[0][0],
+          properties: exposures[0][1]
+        })
+      ).not.toBeNull()
+      const onResolved = vi
+        .mocked(useCurrentUser().onUserResolved)
+        .mock.calls.at(-1)?.[0]
+      assert.exists(onResolved)
+      onResolved({ id: 'user-after' })
+      expect(hoisted.mockIdentify).toHaveBeenLastCalledWith('user-after')
+      provider.trackAgentMessageSent({
+        attachment_count: 0,
+        node_tag_count: 0,
+        thread_id: null,
+        workflow_id: null,
+        client_message_id: 'send-before',
+        input_method: 'typed',
+        starter_prompt_id: null,
+        starter_prompt_click_id: null,
+        skill_count: 0,
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false,
+        proactive_greeting: context
+      })
+      expect(hoisted.mockCapture).toHaveBeenLastCalledWith(
+        TelemetryEvents.AGENT_MESSAGE_SENT,
+        expect.objectContaining({
+          distinct_id: 'user-before',
+          workspace_id: 'workspace-a',
+          $groups: { user_workspace: context.group_key },
+          '$feature/agent-proactive-greeting-v1': 'generic'
+        })
+      )
+      expect(hoisted.mockIdentify).toHaveBeenLastCalledWith('user-after')
+      await provider.trackProactiveGreetingEnrolled({
+        ...context,
+        workspace_id: 'workspace-b',
+        group_key: '["user-before","workspace-b"]',
+        canvas_state: 'workflow'
+      })
+      expect(
+        hoisted.mockCapture.mock.calls.filter(
+          ([event]) => event === TelemetryEvents.EXPERIMENT_EXPOSURE
+        )
+      ).toHaveLength(2)
+    })
     it('preserves dropped events through the callback chain', async () => {
       createProvider()
       await vi.dynamicImportSettled()

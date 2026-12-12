@@ -2,7 +2,7 @@ import { tryOnScopeDispose, useEventListener, whenever } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -42,7 +42,6 @@ import {
   takePendingSignInAccept
 } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { useDialogStore } from '@/stores/dialogStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
@@ -64,7 +63,10 @@ export function registerAgentPanelExtension(): void {
       if (!rootGraph) return
       composer.setNodes(
         composer.nodes.flatMap((reference) => {
-          const node = getNodeByLocatorId(rootGraph, selectedNodeKey(reference))
+          const node = getNodeByLocatorId(
+            rootGraph,
+            reference.locatorId ?? reference.id
+          )
           return node ? [{ ...reference, title: node.title }] : []
         })
       )
@@ -493,7 +495,9 @@ function setupFlagGate(
   watch(
     () =>
       [
-        devForcedOn || agentPanelStore.comfyAgent?.state === 'ready',
+        devForcedOn ||
+          (agentPanelStore.comfyAgent?.state === 'ready' &&
+            !agentPanelStore.onCustomDeployment),
         agentPanelStore.comfyAgent
       ] as const,
     ([enabled]) => {

@@ -11,6 +11,11 @@ export type BookmarkCustomization = {
 
 export type PreviewMethod = 'default' | 'none' | 'auto' | 'latent2rgb' | 'taesd'
 
+export type AutomaticModelReplacement =
+  | 'Never'
+  | 'Exact name'
+  | 'Alternative quantization'
+
 export type Settings = {
   'Comfy.AgentPanel.OnboardedScopes': Array<string>
   'Comfy.ColorPalette': string
@@ -23,6 +28,7 @@ export type Settings = {
   'Comfy.UI.TabBarLayout': 'Default' | 'Legacy'
   'Comfy.Workflow.ShowMissingModelsWarning': boolean
   'Comfy.ErrorSystem.ShowMissingModels': boolean
+  'Comfy.ErrorSystem.AutoReplaceMissingModels': AutomaticModelReplacement
   'Comfy.ErrorSystem.ShowMissingNodes': boolean
   'Comfy.Workflow.ShowMissingMediaWarning': boolean
   'Comfy.Workflow.WarnBlueprintOverwrite': boolean
@@ -36,6 +42,7 @@ export type Settings = {
   'Comfy.EnableTooltips': boolean
   'Comfy.EnableWorkflowViewRestore': boolean
   'Comfy.FloatRoundingPrecision': number
+  'Comfy.TrimFloatTrailingZeros': boolean
   'Comfy.Graph.AutoPanSpeed': number
   'Comfy.Graph.CanvasInfo': boolean
   'Comfy.Graph.CanvasMenu': boolean
@@ -96,6 +103,11 @@ export type Settings = {
   'Comfy.Workflow.NamedValuesRestore': boolean
   'Comfy.Execution.PreviewMethod': PreviewMethod
   'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' | 'Topbar'
+  'Comfy.Workflow.DefaultGraph':
+    | 'Default'
+    | 'Empty'
+    | 'Stable Diffusion 1.5'
+    | 'Z-Image Turbo'
   'Comfy.Node.DoubleClickTitleToEdit': boolean
   'Comfy.WidgetControlMode': 'before' | 'after'
   'Comfy.Window.UnloadConfirmation': boolean
@@ -128,6 +140,7 @@ export type Settings = {
   'Comfy.Canvas.SelectionToolbox': boolean
   'LiteGraph.Node.TooltipDelay': number
   'LiteGraph.ContextMenu.Scaling': boolean
+  'LiteGraph.Reroute.PreferLinkReroutes': boolean
   'LiteGraph.Reroute.SplineOffset': number
   'LiteGraph.Canvas.LowQualityRenderingZoomThreshold': number
   'Comfy.Toast.DisableReconnectingToast': boolean

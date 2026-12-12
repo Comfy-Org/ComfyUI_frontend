@@ -26,6 +26,16 @@ import { SubgraphSlotReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { getAllHostPromotedWidgets } from '@e2e/fixtures/utils/promotedWidgets'
 import type { PromotedWidgetEntry } from '@e2e/fixtures/utils/promotedWidgets'
 
+export interface GraphTopology {
+  nodes: string[]
+  links: [string, number, string, number][]
+}
+
+export interface SubgraphHostIdentity {
+  type: string
+  subgraphId: string
+}
+
 type ComfyPageHost = ComfyPageCore & {
   readonly vueNodes: VueNodeHelpers
   readonly contextMenu: ContextMenu
@@ -50,6 +60,7 @@ type SubgraphDefinitionInventory = SubgraphDefinitionRow[]
 export class SubgraphHelper {
   public readonly editor: SubgraphEditor
   public readonly inputPanel: Locator
+  public readonly outputPanel: Locator
   public readonly inputPorts: Locator
   public readonly outputPorts: Locator
   public readonly addInputSocket: Locator
@@ -59,13 +70,13 @@ export class SubgraphHelper {
     this.editor = new SubgraphEditor(comfyPage)
     const { subgraphIo, node } = TestIds
     this.inputPanel = comfyPage.page.getByTestId(subgraphIo.inputPanel)
-    const outputPanel = comfyPage.page.getByTestId(subgraphIo.outputPanel)
+    this.outputPanel = comfyPage.page.getByTestId(subgraphIo.outputPanel)
     this.inputPorts = this.inputPanel.getByTestId(subgraphIo.inputPort)
-    this.outputPorts = outputPanel.getByTestId(subgraphIo.outputPort)
+    this.outputPorts = this.outputPanel.getByTestId(subgraphIo.outputPort)
     this.addInputSocket = this.inputPanel
       .getByTestId(subgraphIo.addInput)
       .getByTestId(node.slotConnectionDot)
-    this.addOutputSocket = outputPanel
+    this.addOutputSocket = this.outputPanel
       .getByTestId(subgraphIo.addOutput)
       .getByTestId(node.slotConnectionDot)
   }
@@ -321,15 +332,43 @@ export class SubgraphHelper {
   }
 
   async getInputBounds(): Promise<Position & Size> {
-    return await this.comfyPage.page.evaluate(() => {
+    return await this.getIoNodeBounds('input')
+  }
+
+  private async getIoNodeBounds(
+    side: 'input' | 'output'
+  ): Promise<Position & Size> {
+    return await this.page.evaluate((side) => {
       const graph = app!.canvas.graph as Subgraph
-      const inputNode = graph.inputNode
-      const { pos, size } = inputNode.boundingRect
+      const ioNode = side === 'input' ? graph.inputNode : graph.outputNode
+      const { pos, size } = ioNode.boundingRect
       const [x, y] = app!.canvas.ds.convertOffsetToCanvas(pos)
       const width = size[0] * app!.canvas.ds.scale
       const height = size[1] * app!.canvas.ds.scale
       return { x, y, width, height }
-    })
+    }, side)
+  }
+
+  /** Asserts each canvas IO node spans exactly its Vue IO panel. */
+  async expectIoNodesOnPanels(when: string): Promise<void> {
+    await expect(async () => {
+      const canvas = await this.comfyPage.canvas.boundingBox()
+      if (!canvas) throw new Error(`Canvas has no box ${when}`)
+      for (const side of ['input', 'output'] as const) {
+        const locator = side === 'input' ? this.inputPanel : this.outputPanel
+        const panel = await locator.boundingBox()
+        if (!panel) throw new Error(`${side} panel has no box ${when}`)
+        const node = await this.getIoNodeBounds(side)
+        const label = `${side} node`
+        expect(node.x, `${label} x ${when}`).toBeCloseTo(panel.x - canvas.x, 0)
+        expect(node.y, `${label} y ${when}`).toBeCloseTo(panel.y - canvas.y, 0)
+        expect(node.width, `${label} width ${when}`).toBeCloseTo(panel.width, 0)
+        expect(node.height, `${label} height ${when}`).toBeCloseTo(
+          panel.height,
+          0
+        )
+      }
+    }).toPass({ timeout: 5000 })
   }
 
   /**
@@ -464,6 +503,33 @@ export class SubgraphHelper {
       .then((m) => m.clickMenuItemExact(`Promote Widget: ${widgetName}`))
   }
 
+  async createWithPromotedAdvancedWidget({
+    nodeType,
+    widgetName
+  }: {
+    nodeType: string
+    widgetName: string
+  }): Promise<NodeReference> {
+    await this.comfyPage.nodeOps.clearGraph()
+    await this.comfyPage.nodeOps.waitForGraphNodes(0)
+    const node = await this.comfyPage.nodeOps.addNode(
+      nodeType,
+      {},
+      { x: 500, y: 200 }
+    )
+    await expect(
+      this.comfyPage.vueNodes.getNodeLocator(String(node.id))
+    ).toBeVisible()
+    await node.click('title')
+    const host = await node.convertToSubgraph()
+    await this.comfyPage.vueNodes.enterSubgraph(String(host.id))
+    const interior = this.comfyPage.vueNodes.getNodeByTitle(nodeType)
+    await interior.getByText('Show advanced inputs', { exact: true }).click()
+    await this.promoteWidget(interior, widgetName)
+    await this.exitViaBreadcrumb()
+    return host
+  }
+
   async unpromoteWidget(
     nodeLocator: Locator,
     widgetName: string
@@ -536,6 +602,24 @@ export class SubgraphHelper {
     }
   }
 
+  async enterSubgraph(node: NodeReference): Promise<void> {
+    const subgraphId = await this.page.evaluate((id) => {
+      const host = window.app!.canvas.graph?.getNodeById(id)
+      if (!host?.isSubgraphNode()) {
+        throw new Error(`Expected visible subgraph node ${id}`)
+      }
+      return host.subgraph.id
+    }, node.id)
+
+    if (this.comfyPage.isVueNodes) {
+      await this.comfyPage.vueNodes.enterSubgraph(String(node.id))
+      await this.comfyPage.vueNodes.waitForNodes()
+    } else {
+      await node.navigateIntoSubgraph()
+    }
+    await expect.poll(() => this.getActiveGraphId()).toBe(subgraphId)
+  }
+
   async isInSubgraph(): Promise<boolean> {
     return this.page.evaluate(() => {
       const graph = window.app!.canvas.graph
@@ -603,6 +687,87 @@ export class SubgraphHelper {
     return getAllHostPromotedWidgets(this.comfyPage)
   }
 
+  async getHostIdentity(node: NodeReference): Promise<SubgraphHostIdentity> {
+    return this.page.evaluate((id) => {
+      const host = window.app!.rootGraph.getNodeById(id)
+      if (!host?.isSubgraphNode()) {
+        throw new Error(`Subgraph host ${id} not found`)
+      }
+      return { type: host.type, subgraphId: host.subgraph.id }
+    }, node.id)
+  }
+
+  async expectPromotedWidget(
+    node: NodeReference,
+    name: string,
+    expected: SubgraphHostIdentity & { label: string | null; value: unknown }
+  ): Promise<void> {
+    await expect
+      .poll(() =>
+        this.page.evaluate(
+          ([id, widgetName]) => {
+            const host = window.app!.rootGraph.getNodeById(id)
+            if (!host?.isSubgraphNode()) return null
+            const widget = host.widgets.find(
+              (candidate) => candidate.name === widgetName
+            )
+            return {
+              type: host.type,
+              subgraphId: host.subgraph.id,
+              label: widget?.label ?? null,
+              value: widget?.value
+            }
+          },
+          [node.id, name] as const
+        )
+      )
+      .toEqual(expected)
+  }
+
+  async expectPersistedHostIds(
+    workflowName: string,
+    expectedIds: string[]
+  ): Promise<void> {
+    const workflow =
+      await this.comfyPage.workflow.getPersistedWorkflow(workflowName)
+    this.expectHostIds(workflow, expectedIds)
+  }
+
+  expectHostIds(workflow: ComfyWorkflowJSON, expectedIds: string[]): void {
+    const hostIds = workflow.nodes
+      .filter((node) =>
+        workflow.definitions?.subgraphs.some(
+          (subgraph) => subgraph.id === node.type
+        )
+      )
+      .map((node) => String(node.id))
+    expect(hostIds).toEqual(expectedIds)
+  }
+
+  async getActiveTopology(): Promise<GraphTopology> {
+    return this.page.evaluate(() => {
+      const graph = window.app!.canvas.graph
+      if (!graph) throw new Error('Canvas graph was not loaded')
+      return {
+        nodes: graph.nodes
+          .map((node) => String(node.id))
+          .sort((a, b) => a.localeCompare(b)),
+        links: [...graph.links.values()]
+          .map<[string, number, string, number]>((link) => [
+            String(link.origin_id),
+            link.origin_slot,
+            String(link.target_id),
+            link.target_slot
+          ])
+          .sort((a, b) => a.join(':').localeCompare(b.join(':')))
+      }
+    })
+  }
+
+  async expectActiveTopology(expected: GraphTopology): Promise<void> {
+    await expect.poll(() => this.getActiveTopology()).toEqual(expected)
+  }
+
   /** Reads from `window.app.canvas.graph` (viewed root or nested subgraph). */
   async getNodeCount(): Promise<number> {
     return this.page.evaluate(() => {
@@ -656,7 +821,7 @@ export class SubgraphHelper {
     } else {
       await this.rightClickOutputSlot(slotName)
     }
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Remove Slot')
+    await this.comfyPage.contextMenu.clickMenuEntry('Remove Slot')
     await this.comfyPage.contextMenu.waitForHidden()
   }
 

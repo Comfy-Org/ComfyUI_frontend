@@ -3,6 +3,8 @@
     "dockToTop": "Закрепить сверху",
     "feedback": "Обратная связь",
     "feedbackTooltip": "Обратная связь",
+    "freeTierMaxDuration": "максимум @:subscription.maxDuration.free за один запуск",
+    "freeTierMaxDurationHint": "Каждый запуск останавливается через @:subscription.maxDuration.free и всё равно засчитывается как запуск",
     "freeTierPartner": "Партнёрские узлы требуют платного плана",
     "freeTierRuns": "{available} / {MAX_AVAILABLE} запусков осталось",
     "partnerRunGate": {
@@ -12,6 +14,10 @@
     "shareTooltip": "Поделиться рабочим процессом"
   },
   "addCreditsDialog": {
+    "amountAboveMax": {
+      "body": "С вас ничего не списано. Выберите меньшую сумму или обратитесь в поддержку, чтобы увеличить лимит.",
+      "title": "Эта сумма превышает лимит пополнения вашего рабочего пространства."
+    },
     "amountError": {
       "above_max": "Максимальная сумма пополнения — {amount}. Чтобы добавить больше, выполните ещё одно пополнение.",
       "below_min": "Минимальная сумма — {amount}.",
@@ -72,6 +78,7 @@
       "body": "Средства не списывались. Повторите попытку.",
       "title": "Не удалось открыть страницу оплаты"
     },
+    "choosePlan": "Выберите тарифный план",
     "close": "Закрыть",
     "continue": "Продолжить",
     "credits": "{credits} кредитов",
@@ -109,11 +116,18 @@
     "opening": "Открытие…",
     "paidAtCheckout": "{amount}, оплачивается при оформлении",
     "planLine": {
-      "ended": "Покупка кредитов не возобновляет ваш тарифный план Cloud. Повторно оформите подписку, чтобы запускать рабочие процессы в Cloud.",
-      "ended_sales_managed": "Покупка кредитов не возобновляет ваш тарифный план Cloud. Свяжитесь с отделом продаж, чтобы продлить его.",
-      "free_runs": "Покупка кредитов не запускает тарифный план Cloud. Оформите подписку, чтобы продолжать запускать рабочие процессы, когда бесплатные запуски закончатся.",
-      "no_plan": "Покупка кредитов не запускает тарифный план Cloud. Оформите подписку, чтобы запускать рабочие процессы в Cloud."
+      "ended": "Покупка кредитов не возобновляет ваш тарифный план.",
+      "ended_sales_managed": "Покупка кредитов не возобновляет ваш тарифный план. Чтобы продлить его, свяжитесь с отделом продаж.",
+      "free_runs": "Покупка кредитов не активирует тарифный план. После использования бесплатных запусков для запуска рабочих процессов потребуется тарифный план.",
+      "no_plan": "Покупка кредитов не активирует тарифный план."
     },
+    "planTitle": {
+      "ended": "Чтобы запускать рабочие процессы в Cloud, вам нужен активный тарифный план Cloud",
+      "ended_sales_managed": "Чтобы запускать рабочие процессы в Cloud, вам нужен активный тарифный план Cloud",
+      "free_runs": "Чтобы продолжать запускать рабочие процессы в Cloud, вам нужен тарифный план Cloud",
+      "no_plan": "Чтобы запускать рабочие процессы в Cloud, вам нужен тарифный план Cloud"
+    },
+    "plansOpenFailed": "Не удалось открыть тарифные планы. Попробуйте ещё раз.",
     "processing": {
       "body": "Не нужно платить повторно.",
       "title": "Платёж на сумму {amount} всё ещё обрабатывается",
@@ -186,16 +200,26 @@
     "canvasIsEmptyAfterTurn": "Этот холст пуст — на него ничего не добавлено. Здесь пока нечего запускать, сохранять или экспортировать.",
     "canvasNotReadyForSend": "Холст на этой вкладке ещё не готов, поэтому ваше сообщение не было отправлено. Повторите попытку через мгновение.",
     "chatOptions": "Параметры чата",
-    "chooseWorkflow": "Выберите рабочий процесс",
     "close": "Закрыть",
     "coachBody": "Опишите свои идеи, попросите его создать и запустить рабочие процессы. Он видит ваш холст и файлы.",
     "coachHistoryBody": "Предыдущие чаты сохраняются здесь. Откройте один из них, чтобы просмотреть его или продолжить работу с агентом.",
     "coachHistoryTitle": "Продолжите с того места, где остановились",
-    "coachHoldNotice": "Ваше сообщение будет отправлено, когда вы завершите или пропустите ознакомительный тур.",
     "coachProgress": "{current} из {total}",
     "coachTitle": "Познакомьтесь с вашим агентом Comfy",
     "coachWorkflowBody": "У каждой вкладки рабочего процесса есть собственные чаты. При переключении вкладок открывается чат соответствующей вкладки.",
     "coachWorkflowTitle": "Агент редактирует только один рабочий процесс за раз",
+    "comfySkills": "Навыки Comfy",
+    "comfySkillsLoadError": "Не удалось загрузить навыки Comfy. Повторите попытку.",
+    "comfySkillsLoading": "Загрузка навыков Comfy…",
+    "compare": {
+      "after": "После",
+      "before": "До",
+      "divider": "Разделитель «до и после» для {name}",
+      "inspect": "Просмотреть до и после",
+      "lightboxDescription": "Прокручивайте или сведите пальцы для масштабирования, перетаскивайте для панорамирования и перетаскивайте разделитель для сравнения.",
+      "lightboxTitle": "До и после: {name}",
+      "openResult": "Открыть результат: {name}"
+    },
     "consent": {
       "accept": "Начать использовать Comfy Agent",
       "agreeAndContinue": "Согласиться и продолжить вход",
@@ -207,6 +231,7 @@
       "errorTitle": "Не удалось запустить Comfy Agent",
       "loadError": "Не удалось загрузить настройки Agent. Попробуйте снова.",
       "loadErrorTitle": "Не удалось загрузить настройки вашего агента",
+      "paidBadge": "Платная функция · использует кредиты",
       "readDocs": "Открыть документацию",
       "reject": "Пропустить пока",
       "saveError": "Не удалось сохранить настройки. Попробуйте снова.",
@@ -218,6 +243,7 @@
     "copied": "Скопировано!",
     "copy": "Копировать",
     "copyMarkdown": "Копировать как markdown",
+    "copyTable": "Копировать таблицу",
     "copyUnavailable": "В этой версии можно скопировать только текущий разговор",
     "creditTransitionNotice": "Вы использовали бесплатные кредиты агента. Дальнейшая работа агента использует кредиты вашего рабочего пространства, которые могут включать платные кредиты.",
     "creditsUsed": "Агент использовал {credits} кредит | Агент использовал {credits} кредита | Агент использовал {credits} кредитов | Агент использовал {credits} кредита",
@@ -235,6 +261,7 @@
       "retired": "Этот запрос здесь больше не открыт.",
       "unconfirmed": "Не удалось подтвердить ваш ответ. Проверьте холст, прежде чем пытаться снова."
     },
+    "deleteFailed": "Не удалось удалить чат",
     "deleteSkillMessage": "Вы уверены, что хотите удалить «{name}»? Это действие нельзя отменить.",
     "deleteSkillTitle": "Удалить навык",
     "diagnosticReport": {
@@ -273,6 +300,29 @@
     "entryButton": "Агент",
     "entryFailed": "Агент недоступен",
     "entryFailedReason": "ComfyUI не удалось запустить агента: {reason}",
+    "entryPoints": {
+      "download_failure": {
+        "ask": "Почему эта загрузка не удалась? | Почему эти загрузки не удались?"
+      },
+      "job_failure": {
+        "ask": "Почему это не удалось?",
+        "label": "Неудачное задание"
+      },
+      "model_search": {
+        "ask": "Найдите эту модель и скачайте её.",
+        "askCloud": "Найдите похожую модель, которую я могу использовать."
+      },
+      "node_search": {
+        "ask": "Найдите пакет нод для этого и установите его.",
+        "askCloud": "Найдите альтернативу, которую я могу использовать здесь."
+      },
+      "template_search": {
+        "ask": "Помогите мне найти или создать workflow для этого."
+      },
+      "workflow_issues": {
+        "ask": "Исправить эту проблему. | Исправить эти проблемы."
+      }
+    },
     "entryStarting": "Агент запускается…",
     "entryStartingReason": "ComfyUI запускает агента: {reason}",
     "errorContext": {
@@ -280,8 +330,10 @@
       "noOriginWorkflow": "Эти ошибки не относятся к открытому рабочему процессу, поэтому ничего не было прикреплено.",
       "problemCount": "{count} проблема | {count} проблем",
       "remove": "Удалить прикреплённую проблему",
+      "reportUnavailable": "Не удалось прикрепить полный отчёт об ошибке. Агент получит только сводку ошибки.",
       "workflowChanged": "Workflow с этими ошибками больше не открыт, поэтому ничего не было прикреплено."
     },
+    "expandTable": "Развернуть таблицу",
     "extensionChange": {
       "disabled": "Отключён пакет нод {pack}",
       "enabled": "Включён пакет нод {pack}",
@@ -290,6 +342,7 @@
     },
     "feedbackCaption": "Отправить отзыв",
     "firstChatFreeNotice": "Попробуйте первый чат бесплатно!",
+    "fixIssuesPrompt": "Исправить {count} проблему в этом workflow | Исправить {count} проблем в этом workflow",
     "focusNode": "Показать на холсте",
     "focusNodeLabel": "Показать {node} на холсте",
     "followedChatOpenFailed": "Не удалось открыть чат для {workflowName}.",
@@ -310,12 +363,29 @@
     "latest": "Последние",
     "loadFailed": "Не удалось загрузить панель агента.",
     "loadingWorkflowChats": "Загрузка чатов для {workflowName}",
+    "lowAllowanceNotice": "Ваш бесплатный лимит Agent почти исчерпан. Следующий запрос может быть прерван, если вы не добавите кредиты.",
+    "lowAllowanceNoticeLabel": "Бесплатный лимит Agent почти исчерпан",
+    "lowAllowanceNoticeMember": "Ваш бесплатный лимит Agent почти исчерпан. Следующий запрос может быть прерван.",
     "malformedEvent": "Агент отправил событие, которое эта панель не смогла прочитать",
     "manageSkills": "Управление навыками",
     "maximize": "Развернуть панель",
     "mention": "Упомянуть узел",
     "minimize": "Свернуть панель",
+    "model": "Модель",
     "modelAuto": "Авто",
+    "modelGroupModels": "Модели",
+    "modelGroupRecommended": "Рекомендуемые",
+    "modelOptionDefault": "По умолчанию",
+    "modelOptionDefaultDescription": "Рекомендуется, высокий интеллект",
+    "modelOptionFast": "Быстрая",
+    "modelOptionFastDescription": "На 90 % дешевле",
+    "modelRunControlTooltip": "Разрешения для модели и запуска",
+    "modelRunModeAsk": "Спрашивать сначала",
+    "modelRunModeAskDescription": "Подтверждать каждый запуск workflow",
+    "modelRunModeAuto": "Автозапуск",
+    "modelRunModeAutoDescription": "Запускает workflow без запроса",
+    "modelSaveFailed": "Не удалось сохранить выбор модели. Попробуйте ещё раз.",
+    "modelSelectionDisabled": "Выбор модели сейчас недоступен.",
     "newChat": "Новый чат",
     "newChatTitle": "Без названия",
     "noNodesToMention": "В этом рабочем процессе нет узлов",
@@ -324,6 +394,38 @@
     "noSkillsHint": "Добавьте навык, чтобы научить агента предпочтению, которое вы постоянно повторяете.",
     "noSkillsYet": "Навыков пока нет",
     "noWorkflowsToReference": "Нет доступных рабочих процессов для ссылки",
+    "nodeAsk": {
+      "busy": "Comfy Agent всё ещё работает. Отправьте вопрос, когда он закончит.",
+      "button": "Спросить агента",
+      "examplePrompts": "Примеры запросов",
+      "examples": {
+        "animate": "Анимируй это",
+        "buildAround": "Создай workflow на основе этого",
+        "combine": "Объединить их в один рабочий процесс",
+        "describeResult": "Опиши этот результат",
+        "editImage": "Отредактируй это изображение",
+        "explainGroup": "Объяснить эту группу",
+        "explainSettings": "Объясни эти настройки",
+        "fixError": "Исправь эту ошибку",
+        "howConnect": "Как они соединяются?",
+        "improvePrompt": "Улучши этот запрос",
+        "looksOff": "Почему это выглядит неправильно?",
+        "makeSharper": "Сделай чётче",
+        "moreCinematic": "Сделай более кинематографичным",
+        "rightModel": "Подходит ли мне эта модель?",
+        "shorten": "Сократи",
+        "suggestSettings": "Предложи более подходящие настройки",
+        "upscale": "Увеличь разрешение",
+        "whatCanIDo": "Что можно делать с этой моделью?",
+        "whatDoesNode": "Что делает этот узел?",
+        "whatMissing": "Что я упускаю?",
+        "whyFailing": "Почему это не работает?"
+      },
+      "notSent": "Ваш вопрос не был отправлен, потому что у вас уже есть черновик в чате.",
+      "placeholder": "Спросите о выбранных узлах",
+      "send": "Отправить",
+      "workflowChanged": "Workflow с этими узлами больше не открыт, поэтому ничего не было отправлено."
+    },
     "nodeSelection": {
       "bannerSubtitle": "Выберите один или несколько узлов для добавления в качестве ссылки",
       "bannerTitle": "Упомянуть узлы из графа",
@@ -436,9 +538,10 @@
     "runNoticeExpanded": "Агент может изменять ваш рабочий процесс. Используйте разрешения на запуск на панели инструментов компоновщика, чтобы указать, должен ли он запрашивать подтверждение перед выполнением.",
     "runPermissions": "Разрешения на запуск",
     "runPermissionsDescription": "Выберите, когда агенту требуется ваше согласие",
+    "savedWorkflowNotReadyForSend": "ComfyUI не удалось определить этот сохранённый workflow. Попробуйте ещё раз через некоторое время.",
     "savingWorkflow": "Сохранение рабочего процесса",
+    "scrollableTable": "Таблица с прокруткой",
     "selectWorkflowForNodes": "Сначала выберите рабочий процесс",
-    "selectWorkflowToGenerate": "Выберите рабочий процесс для генерации",
     "send": "Отправить",
     "sendBlockedByInvalidAttachments": "{count} файлов нельзя отправить. Удалите их, чтобы отправить сообщение.",
     "sendBlockedByInvalidVideo": "{name} не является допустимым видео. Удалите его, чтобы отправить сообщение.",
@@ -509,6 +612,7 @@
       }
     },
     "switchWorkflowForNodes": "Перейдите в {workflowName}, чтобы добавить узлы.",
+    "table": "Таблица",
     "takeTour": "Пройти ознакомление",
     "targetNavigationUnavailable": "Эта цель рабочего процесса больше недоступна.",
     "targetWorkflowOpenFailed": "Не удалось открыть целевой рабочий процесс.",
@@ -518,6 +622,8 @@
     "title": "Comfy Agent",
     "toolDownloadedModel": "Загружено {file}",
     "toolDownloadingModel": "Загрузка {file}",
+    "toolDownloadingModelBytes": "Загрузка {file} ({size})",
+    "toolDownloadingModelPercent": "Загрузка {file} ({percent}%)",
     "toolFailed": "Сбой инструмента {tool}",
     "toolFailedDownload": "Не удалось загрузить {file}",
     "toolFailedSkill": "Не удалось загрузить {skill}",
@@ -531,12 +637,19 @@
     "toolOutcomeUnknown": "{tool} — результат неизвестен",
     "toolRemovedNodePack": "Удалён пакет нод",
     "toolRemovingNodePack": "Удаление пакета нод",
+    "toolRunApprovalBlocked": "Запуск workflow заблокирован, так как не удалось подтвердить одобрение",
     "toolSavedPreference": "Сохранена настройка",
     "toolSavingPreference": "Сохранение настройки",
     "toolSwitchedNodePack": "Переключён пакет нод",
     "toolSwitchedTabs": "Переключены вкладки",
     "toolSwitchingNodePack": "Переключение пакета нод",
     "toolSwitchingTabs": "Переключение вкладок",
+    "turnWaitBusy": "Агент занят. Скоро начнётся…",
+    "turnWaitLimitHeading": "{count} агент работает. | {count} агентов работают.",
+    "turnWaitLimitHeadingFallback": "Все ваши агенты заняты.",
+    "turnWaitLimitNotice": "{heading} Запустится, когда он завершит работу. | {heading} Запустится, когда один из них завершит работу.",
+    "turnWaitLimitNoticeFallback": "{heading} Запустится, когда один из них завершит работу.",
+    "turnWaitStarting": "Ожидание запуска…",
     "typeToSearch": "введите для поиска",
     "unavailableWorkflowReference": "{name} (недоступен)",
     "unsavedWorkflow": "Не сохранено",
@@ -551,7 +664,6 @@
     "workedForMinutes": "Работал {minutes} мин {seconds} с",
     "workedForSeconds": "Работал {seconds} с",
     "workedNotConfirmedOnCanvas": "Изменения не подтверждены на вашем холсте",
-    "workflowEditNotice": "Теперь агент может редактировать {workflow}. Одновременно он работает только с 1 рабочим процессом.",
     "workflowReferenceUnavailableReason": "Этот рабочий процесс, на который дана ссылка, больше недоступен или у вас нет к нему доступа.",
     "workflowSyncFailedDetail": "Этот рабочий процесс был создан с несовместимой версией документа. Ваш холст не был изменён.",
     "workflowSyncFailedDetailCatalogMismatch": "Узел в этом рабочем процессе изменился с тех пор, как агент видел его в последний раз. Ваш холст остался без изменений. В следующем сообщении будет отправлен ваш холст, чтобы агент мог заново создать свою копию рабочего процесса.",
@@ -559,11 +671,13 @@
     "workflowSyncFailedDetailStaleHost": "Эта страница обновлена раньше, чем служба агента, поэтому изменения агента пока нельзя здесь показать. Перезагрузите страницу, когда служба завершит обновление, чтобы увидеть их.",
     "workflowSyncFailedTitle": "Не удаётся синхронизировать этот рабочий процесс",
     "workflows": "Рабочие процессы",
-    "working": "Выполняется..."
+    "working": "Выполняется...",
+    "yourSkills": "Ваши навыки"
   },
   "apiNodesSignInDialog": {
     "message": "Партнёрские ноды запускаются в сторонних сервисах и используют средства с вашего аккаунта. Войдите, чтобы подключить аккаунт.",
     "partnerNodesInWorkflow": "Партнёрские ноды в этом рабочем процессе",
+    "sessionRefreshed": "Ваш вход был обновлён. Запустите рабочий процесс снова.",
     "signIn": "Войти",
     "title": "Войдите, чтобы запускать партнёрские ноды",
     "tooltip": "Партнёрские ноды запускаются в сторонних сервисах. Они используют средства — единственную платную часть Comfy.",
@@ -585,6 +699,11 @@
     "ariaLabel": {
       "assetCard": "{name} - ресурс типа {type}",
       "loadingAsset": "Загрузка ресурса"
+    },
+    "askAgent": {
+      "findAndDownload": "попросить агента найти и скачать его",
+      "findSimilar": "попросить агента найти похожий",
+      "orAsk": "Или {askAgent}."
     },
     "assetCollection": "Коллекция ассетов",
     "assets": "Ресурсы",
@@ -721,6 +840,7 @@
     "missingModelImportUnknownType": "другой тип модели",
     "missingModelImportWillReplace": "Этот импорт заменит {model} в:",
     "modelAssociatedWithLink": "Модель, связанная с предоставленной вами ссылкой:",
+    "modelAvailableInAllProjects": "Доступно во всех проектах этого рабочего пространства",
     "modelInfo": {
       "addBaseModel": "Добавить базовую модель...",
       "addTag": "Добавить тег...",
@@ -838,7 +958,32 @@
       "whitelistInfo": "О не включённых в белый список сайтах"
     },
     "deleteAccount": {
-      "contactSupport": "Чтобы удалить свою учетную запись, пожалуйста, свяжитесь с {email}"
+      "blockedIntro": "Прежде чем удалить аккаунт:",
+      "blockers": {
+        "billing_active": "Отмените платный тариф и дождитесь его окончания. Если платёж ожидает обработки или не прошёл, сначала завершите его.",
+        "managed_by_organization": "Ваша компания управляет этим аккаунтом через единый вход. Свяжитесь со службой поддержки: support{'@'}comfy.org, чтобы удалить его.",
+        "self_serve_unavailable": "Свяжитесь со службой поддержки: support{'@'}comfy.org, чтобы завершить удаление аккаунта.",
+        "team_workspace_owner": "Удалите командные рабочие пространства, которыми вы владеете."
+      },
+      "button": "Удалить аккаунт",
+      "confirmLabel": "Введите {email} для подтверждения",
+      "contactSupport": "Чтобы удалить свою учетную запись, пожалуйста, свяжитесь с {email}",
+      "deletedMessage": "Мы выполнили выход из аккаунта и начали удаление ваших данных. Вы больше не сможете войти в этот аккаунт.",
+      "deletedTitle": "Ваш аккаунт удаляется",
+      "emailMismatch": "Этот адрес электронной почты не соответствует вашему аккаунту.",
+      "failed": "Не удалось удалить ваш аккаунт",
+      "irreversible": "Это действие нельзя отменить.",
+      "keptNote": "Мы сохраняем платёжные и налоговые записи, требуемые законом.",
+      "loadFailed": "Не удалось проверить, можно ли удалить ваш аккаунт. Повторите попытку позже.",
+      "publishedNote": "Опубликованные вами рабочие процессы останутся доступными без указания вашего имени.",
+      "removesApiKeys": "Ваши ключи API",
+      "removesContent": "Загруженные и сгенерированные результаты в вашем личном рабочем пространстве",
+      "removesCredits": "Все неиспользованные кредиты",
+      "removesIntro": "Удаление вашего аккаунта Comfy удалит его из Comfy Cloud и реестра Comfy. Будет удалено:",
+      "removesSignIn": "Ваши данные для входа и профиль",
+      "teamNote": "Рабочие процессы и файлы, созданные вами в командных рабочих пространствах, останутся у команды без указания вашего имени.",
+      "title": "Удалить ваш аккаунт?",
+      "workflowsNote": "Мы сохраняем содержимое сохранённых вами рабочих процессов без их названий и вашего имени."
     },
     "desktopHost": {
       "continueInBrowser": "Завершите вход в браузере",
@@ -1175,6 +1320,39 @@
     },
     "zoomLabel": "Крупность плана"
   },
+  "chat": {
+    "assistant": "Ассистент",
+    "connectGenerator": "Подключите Generate Text.text к Chat.text.",
+    "connectInput": "Подключите Chat Input.text к Generate Text.prompt.",
+    "conversation": "Беседа",
+    "executionFailed": "Сбой запуска беседы. Подробности смотрите в ошибках workflow.",
+    "generatedImage": "Сгенерированное изображение",
+    "historyFailed": "Не удалось загрузить историю беседы.",
+    "image": "[Изображение]",
+    "keyboardHint": "Enter — отправить · Shift+Enter — новая строка",
+    "loading": "Загрузка истории…",
+    "message": "Сообщение",
+    "messagePlaceholder": "Сообщение…",
+    "oneTurn": "Один запуск = один ход",
+    "queueFailed": "Сервер не принял workflow.",
+    "queueUnknown": "Не удалось подтвердить запуск. Перед повторной попыткой нажмите «Остановить» для проверки.",
+    "renderingImage": "⏳ Рендеринг изображения…",
+    "reset": "Сбросить",
+    "resetFailed": "Не удалось сбросить беседу.",
+    "resetMessage": "Будут удалены история беседы и сохранённое состояние модели для {filename}. Другие workflow, использующие это имя файла, также потеряют это состояние.",
+    "resetTitle": "Удалить сохранённую беседу?",
+    "resetting": "Сброс…",
+    "resumeFailed": "Не удалось повторно подключиться к беседе.",
+    "running": "Выполняется…",
+    "send": "Отправить",
+    "sendFailed": "Не удалось отправить сообщение. Попробуйте ещё раз.",
+    "stop": "Остановить",
+    "stopFailed": "Не удалось остановить запуск беседы.",
+    "title": "Чат",
+    "useSend": "Чтобы запустить эту беседу, используйте «Отправить» в узле Chat.",
+    "you": "Вы",
+    "yourTurn": "Ваш ход"
+  },
   "clipboard": {
     "errorMessage": "Не удалось скопировать в буфер обмена",
     "errorNotSupported": "API буфера обмена не поддерживается в вашем браузере",
@@ -1438,7 +1616,6 @@
     "Add Group For Selected Nodes": "Добавить группу для выбранных узлов",
     "Add Node": "Добавить узел",
     "Add Subgraph to Library": "Добавить подграф в библиотеку",
-    "Adjust Size": "Настроить размер",
     "Align Selected To": "Выровнять выделенные по",
     "Bottom": "Низ",
     "Bypass": "Обход",
@@ -1459,7 +1636,10 @@
     "Expand Node": "Развернуть ноду",
     "Extensions": "Расширения",
     "FavoriteWidget": "Добавить в избранное",
+    "Fit Height": "Подогнать по высоте",
+    "Hide Advanced": "Скрыть дополнительные параметры",
     "Hide Link": "Скрыть связь",
+    "Hide Links": "Скрыть связи",
     "Horizontal": "Горизонтально",
     "Inputs": "Входы",
     "Left": "Влево",
@@ -1472,6 +1652,7 @@
     "Open in Mask Editor": "Открыть в редакторе масок",
     "Outputs": "Выходы",
     "Paste": "Вставить",
+    "Paste (Clipspace)": "Вставить (пространство clip)",
     "Paste Image": "Вставить изображение",
     "Pin": "Закрепить",
     "Properties": "Свойства",
@@ -1488,8 +1669,8 @@
     "Search": "Поиск",
     "Shape": "Форма",
     "Shapes": "Формы",
-    "Show Downscaled Preview": "Показать уменьшенный предпросмотр",
-    "Show Full Resolution": "Показать в полном разрешении",
+    "Show Advanced": "Показать дополнительные параметры",
+    "Show Full Resolution": "Всегда показывать в полном разрешении",
     "Show Link": "Показать связь",
     "Show Links": "Показать связи",
     "Title": "Заголовок",
@@ -1497,6 +1678,7 @@
     "UnfavoriteWidget": "Удалить из избранного",
     "Unpack Subgraph": "Распаковать подграф",
     "Unpin": "Открепить",
+    "Use Automatic Preview": "Использовать автоматический предпросмотр",
     "Vertical": "Вертикально",
     "deprecated": "устаревший",
     "new": "новый"
@@ -1558,6 +1740,7 @@
     "topUp": {
       "addMoreCredits": "Добавить больше кредитов",
       "addMoreCreditsToRun": "Добавить больше кредитов для запуска",
+      "amountAboveMax": "Эта сумма превышает лимит пополнения вашего рабочего пространства. С вас ничего не списано. Выберите меньшую сумму или обратитесь в поддержку, чтобы повысить лимит.",
       "amountToPayLabel": "Сумма к оплате в долларах",
       "autoTopUp": {
         "prompt": "Заканчиваются кредиты? Включите автоматическое пополнение.",
@@ -1604,6 +1787,16 @@
       "paymentProcessingFlyout": "Платёж обрабатывается. Повторно платить не нужно.",
       "paymentProcessingTitle": "Платёж на сумму {amount} всё ещё обрабатывается",
       "paymentProcessingTitleNoAmount": "Платёж всё ещё обрабатывается",
+      "planCallout": {
+        "bodyContactSales": "Покупка кредитов не возобновляет ваш тариф. Чтобы продлить его, обратитесь в отдел продаж.",
+        "bodyEnded": "Покупка кредитов не возобновляет ваш тариф.",
+        "bodyFreeRuns": "Покупка кредитов не активирует тариф. Когда бесплатные запуски закончатся, для запуска рабочих процессов потребуется тариф.",
+        "bodyNoPlan": "Покупка кредитов не активирует тариф.",
+        "choosePlan": "Выбрать тариф",
+        "titleEnded": "Для запуска рабочих процессов в Cloud необходим активный тариф Cloud",
+        "titleFreeRuns": "Чтобы продолжить запускать рабочие процессы в Cloud, необходим тариф Cloud",
+        "titleNoPlan": "Для запуска рабочих процессов в Cloud необходим тариф Cloud"
+      },
       "planRequiredContactSales": "Покупка кредитов не возобновляет ваш тарифный план Cloud. Свяжитесь с отделом продаж, чтобы продлить его.",
       "planRequiredFreeRuns": "Покупка кредитов не запускает тариф Cloud. Оформите подписку, чтобы продолжать запускать workflow после использования бесплатных запусков.",
       "planRequiredResubscribe": "Покупка кредитов не возобновляет ваш тариф Cloud. Повторно оформите подписку, чтобы запускать workflow в Cloud.",
@@ -1721,6 +1914,7 @@
     "MHR_POSE_DATA": "MHR_POSE_DATA",
     "MODEL": "МОДЕЛЬ",
     "MODEL_PATCH": "ПАТЧ_МОДЕЛИ",
+    "MODEL_STATE": "СОСТОЯНИЕ_МОДЕЛИ",
     "MODEL_TASK_ID": "ID_ЗАДАЧИ_МОДЕЛИ",
     "MOGE_GEOMETRY": "MOGE_ГЕОМЕТРИЯ",
     "MOGE_MODEL": "MOGE_МОДЕЛЬ",
@@ -1782,7 +1976,7 @@
   },
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
-    "compatibleEnvironments": "Совместимые окружения",
+    "compatibleEnvironments": "Совместимые сборки",
     "createCustomDeployment": "Создать пользовательскую сборку",
     "currentTooltip": "Работает на {deployment}",
     "customDeployment": {
@@ -1807,7 +2001,7 @@
     "failedToSetDefault": "Не удалось изменить развёртывание по умолчанию для рабочего пространства",
     "failedToSwitch": "Не удалось переключиться",
     "fullLabel": "{build} · {deployment}",
-    "incompatibleEnvironments": "Несовместимые окружения",
+    "incompatibleEnvironments": "Несовместимые сборки",
     "labelWithDetail": "{label} · {detail}",
     "landed": "Работает на {deployment}",
     "later": "Позже",
@@ -1819,6 +2013,7 @@
     "manageBuilds": "Управление сборками",
     "manageDeploymentsTooltip": "Управляйте своими сборками и их развёртываниями на платформе для разработчиков.",
     "membersStartOn": "Участники без собственного выбора начинают работу на",
+    "minutesLeft": "Осталось ~{count} мин.",
     "missingNodes": "Отсутствует {count} узел | Отсутствует {count} узлов",
     "missingNodesAfterReason": "Оно не может запустить этот рабочий процесс. Отсутствуют: {nodes}.",
     "missingNodesNamed": "{deployment} не может запустить этот рабочий процесс. В нём отсутствуют: {nodes}.",
@@ -1829,6 +2024,8 @@
     "notCheckedAfterReason": "Не удалось проверить, может ли оно запустить этот рабочий процесс.",
     "notCheckedNamed": "Не удалось проверить, может ли {deployment} запустить этот рабочий процесс.",
     "notReadyTooltip": "Работает на {deployment}. Оно ещё не готово, поэтому задачи не будут выполняться, пока не будет готово.",
+    "openBuildOnPlatform": "Открыть {deployment} на Platform",
+    "openShortcut": "Нажмите O, чтобы открыть на Platform.",
     "pickFailed": "{deployment} завершилось с ошибкой, поэтому задания не будут выполняться. Запустите его снова или выберите готовое развёртывание.",
     "pickGone": "Выбранное вами развёртывание больше не существует.",
     "pickGoneDetail": "Этот браузер теперь работает в Comfy Cloud. Снова выберите развёртывание, чтобы использовать его.",
@@ -1869,12 +2066,14 @@
     "startOnPlatformLabel": "Запустить {deployment} на платформе для разработчиков",
     "status": {
       "building": "Сборка",
+      "deploying": "Развёртывание",
       "failed": "Сбой",
       "notReady": "Не готово",
       "provisioning": "Запускается",
       "starting": "Запускается",
       "stopped": "Остановлено",
-      "stopping": "Остановка"
+      "stopping": "Остановка",
+      "updating": "Обновление"
     },
     "stoppedStartTooltip": "Выполняется на {deployment}. Оно остановлено, поэтому задания не будут выполняться. Откройте это меню, чтобы запустить его.",
     "stoppedTooltip": "Работает на {deployment}. Оно остановлено, поэтому задачи не будут выполняться, пока вы не запустите его на платформе для разработчиков.",
@@ -1896,6 +2095,8 @@
       "tabsReturn": "Ваши открытые вкладки в любом случае вернутся после перезагрузки.",
       "title": "Сохранить workflow перед переключением?"
     },
+    "updatingTo": "Обновление до v{next}",
+    "updatingVersion": "v{version}, обновление до v{next}",
     "version": "v{version}",
     "versionChanged": "{deployment} теперь запускает v{version}. Перезагрузите страницу, чтобы использовать его узлы.",
     "versionChangedNoVersion": "{deployment} теперь запускает другую версию. Перезагрузите страницу, чтобы использовать его узлы.",
@@ -1989,6 +2190,7 @@
         "toastTitleOne": "Отсутствует медиа-вход"
       },
       "missing_model": {
+        "displayMessageBuild": "Эти модели отсутствуют в {build}. Добавьте их в неё или откройте ноду, чтобы выбрать модель, которая в ней есть.",
         "displayMessageCloud": "Импортируйте модель или откройте узел для замены.",
         "displayMessageDeployment": "Эти модели отсутствуют в {deployment}. Добавьте их в его сборку или откройте узел и выберите доступную в нём модель.",
         "displayMessageOss": "Скачайте модель или откройте узел для замены.",
@@ -2006,6 +2208,7 @@
         "toastTitleOneOss": "{modelName} отсутствует"
       },
       "missing_node": {
+        "displayMessageBuild": "Эти ноды отсутствуют в {build}. Добавьте в неё их пакеты или замените их.",
         "displayMessageCloud": "Требуемые пользовательские узлы не поддерживаются в облаке. Замените их на поддерживаемые.",
         "displayMessageDeployment": "Эти узлы отсутствуют в {deployment}. Добавьте их пакеты в его сборку или замените их.",
         "displayMessageOss": "Установите отсутствующие пакеты для использования этого рабочего процесса.",
@@ -2083,6 +2286,41 @@
         "title": "Требуется доступ",
         "toastMessage": "Для этого запуска требуется доступ, который недоступен для текущего аккаунта.",
         "toastTitle": "Требуется доступ"
+      },
+      "budget_exceeded": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_apiKey": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_deployment": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.deployment",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.deployment",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_user": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_workspace": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
       },
       "content_blocked": {
         "itemLabel": "{nodeName}",
@@ -2412,6 +2650,7 @@
     "defaultTitle": "Произошла ошибка",
     "executionFailedWhileDisconnected": "Задача завершилась сбоем, когда подключение в реальном времени было недоступно.",
     "extensionFileHint": "Это может быть связано со следующим скриптом",
+    "jobWorkflowUnavailableForAgent": "Не удалось открыть рабочий процесс, который выполняла эта задача, поэтому агент не может его проверить.",
     "loadWorkflowTitle": "Загрузка прервана из-за ошибки при перезагрузке данных рабочего процесса",
     "noStackTrace": "Стек вызовов недоступен",
     "promptExecutionError": "Ошибка выполнения запроса",
@@ -2420,6 +2659,7 @@
   },
   "errorOverlay": {
     "askAgent": "Спросить агента",
+    "checkingBuilds": "Проверяем, какие сборки могут запустить этот workflow",
     "createCustomBuild": "Создать пользовательскую сборку",
     "missingMedia": "Некоторым узлам не хватает необходимых входных данных",
     "missingModels": "{count} необходимая модель отсутствует | {count} необходимых моделей отсутствуют",
@@ -2498,6 +2738,7 @@
     "addNode": "Добавить узел...",
     "addNodeFilterCondition": "Добавить условие фильтрации узла",
     "agentCreated": "Создано агентом",
+    "agentEditNotSent": "Ваше изменение ещё не дошло до агента",
     "agentExtensionAdded": "Ваш агент добавил {name}",
     "agentExtensionDisableFailed": "Не удалось отключить расширение. Попробуйте ещё раз.",
     "agentFinishedUnseen": "Агент ответил",
@@ -3031,6 +3272,7 @@
     "recentReleases": "Недавние релизы"
   },
   "helpCenter": {
+    "askAgent": "Спросить агента",
     "clickToLearnMore": "Нажмите, чтобы узнать больше →",
     "desktopUserGuide": "Руководство пользователя для Desktop",
     "docs": "Документация",
@@ -4098,6 +4340,12 @@
       "title": "В этом рабочем процессе отсутствуют узлы"
     }
   },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "Попросить агента найти и скачать её",
+      "findSimilar": "Попросить агента найти похожую модель"
+    }
+  },
   "nightly": {
     "badge": {
       "label": "Предварительная версия",
@@ -4162,6 +4410,7 @@
     "VEED": "VEED",
     "Veo": "Veo",
     "Vidu": "Vidu",
+    "Viggle": "Viggle",
     "Wan": "Wan",
     "WaveSpeed": "WaveSpeed",
     "ace": "ace",
@@ -4193,6 +4442,7 @@
     "dancer": "танцор",
     "debug": "отладка",
     "detection": "детекция",
+    "direct3d_v3": "direct3d_v3",
     "experimental": "экспериментальное",
     "fal": "fal",
     "fibo": "fibo",
@@ -4232,6 +4482,7 @@
     "mochi": "mochi",
     "model": "модель",
     "model specific": "модель-специфичный",
+    "model_state": "состояние_модели",
     "moss_image": "moss_image",
     "move": "move",
     "multigpu": "multigpu",
@@ -4243,6 +4494,7 @@
     "photomaker": "photomaker",
     "pixart": "pixart",
     "post-processors": "постпроцессоры",
+    "postprocessing": "постобработка",
     "pre-processors": "препроцессоры",
     "preprocessors": "предобработчики",
     "primitive": "примитив",
@@ -4344,6 +4596,16 @@
     "unknownNode": "Неизвестно",
     "willBeReplacedBy": "Этот узел будет заменён на:"
   },
+  "nodeSearch": {
+    "askAgent": {
+      "badge": "Агент",
+      "findAlternative": "Попросить агента найти альтернативу",
+      "findAlternativeDescription": "Находит узлы, выполняющие ту же задачу",
+      "findAndInstall": "Попросить агента найти и установить его",
+      "findAndInstallDescription": "Находит пакет узлов и устанавливает его"
+    },
+    "noMatch": "Нет узлов, соответствующих «{query}»"
+  },
   "nodeTemplates": {
     "enterName": "Введите название",
     "notLoaded": "Не удалось загрузить сохранённые шаблоны, поэтому изменения не были сохранены, чтобы не перезаписать их. Перезагрузите страницу и попробуйте снова.",
@@ -4378,7 +4640,6 @@
       "loginRequired": "Войдите, чтобы продолжить.",
       "missingRequest": "Этот запрос авторизации отсутствует. Пожалуйста, перезапустите из клиентского приложения.",
       "noWorkspaces": "Нет доступных рабочих пространств для этого запроса.",
-      "notYou": "Это не вы?",
       "permissionsHeader": "Разрешения",
       "redirectNotice": "Вы будете перенаправлены на",
       "resourceFallback": "это приложение",
@@ -4553,7 +4814,8 @@
     "deploySetup": "Развернуть вашу конфигурацию в Comfy Cloud",
     "deploySetupDialog": {
       "body": "Разверните свою локальную установку в Comfy Cloud как сборку, затем используйте её в ComfyUI или вызывайте как автомасштабируемый API.",
-      "missingNodesBody": "В Comfy Cloud отсутствуют некоторые узлы, используемые этим рабочим процессом. Разверните вашу локальную установку в Comfy Cloud как Build, затем используйте её в ComfyUI или вызывайте как автоматически масштабируемый API.",
+      "missingBody": "Сборка содержит ваши пользовательские узлы и модели, поэтому этот рабочий процесс просто запускается.",
+      "missingTitle": "Разверните сборку, чтобы запустить это в Comfy Cloud",
       "platformTabBlocked": "Рабочий процесс сохранён. Чтобы продолжить, снова нажмите «Развернуть на платформе».",
       "pointGpu": "Работайте на мощных облачных GPU",
       "pointNodes": "Перенесите свои пользовательские ноды и модели",
@@ -4682,6 +4944,20 @@
   },
   "platformFrame": {
     "buildFailed": "Сборка не удалась. {deployment} не было развёрнуто.",
+    "buildFailure": {
+      "comfyuiStart": "ComfyUI не запустился с этими пользовательскими узлами.",
+      "commitMissing": "Пользовательский узел закреплён за коммитом, которого нет в его репозитории.",
+      "dependencies": "Не удалось установить зависимости пользовательских узлов одновременно.",
+      "download": "Не удалось скачать пользовательский узел или модель.",
+      "nodeTest": "Пользовательский узел не прошёл тест.",
+      "packUnavailable": "Не удалось получить {pack}.",
+      "packageIndex": "Индекс пакетов Python был недоступен. Повторите попытку через несколько минут.",
+      "repositoryNotFound": "Не удалось найти {repository}. Проверьте адрес и убедитесь, что репозиторий общедоступен.",
+      "repositoryPrivate": "GitHub-репозиторий пользовательского узла отсутствует или является приватным.",
+      "stopped": "Сборка была остановлена.",
+      "tooLong": "Сборка выполнялась слишком долго и была остановлена.",
+      "versionNotFound": "У {pack} нет версии {version}."
+    },
     "buildStep": "Шаг {step} из {of}",
     "buildTakesMinutes": "Это займёт несколько минут. Вы можете продолжать работать.",
     "building": "Сборка {deployment}",
@@ -4694,7 +4970,7 @@
     "nothingChanged": "Ничего не изменилось: {deployment} по-прежнему работает на v{version}.",
     "nothingChangedNoVersion": "Ничего не изменилось: {deployment} по-прежнему работает как раньше.",
     "openOnPlatform": "Открыть на платформе",
-    "preinstallTitle": "Предустановите модели для запуска этого рабочего процесса",
+    "preinstallTitle": "Установите модели, чтобы запустить этот рабочий процесс",
     "readyNew": "{deployment} готово",
     "readyUpdate": "{deployment} теперь работает на v{version}.",
     "readyUpdateReload": "{deployment} теперь работает на v{version}. Перезагрузите страницу, чтобы использовать его узлы.",
@@ -4709,6 +4985,7 @@
     "viewDetails": "Подробнее"
   },
   "profileMenu": {
+    "balanceHiddenFromMembers": "Только владельцы и администраторы рабочего пространства могут видеть баланс.",
     "balanceUnavailable": "Не удалось загрузить ваш баланс.",
     "billingSettings": "Настройки оплаты",
     "credits": "Кредиты",
@@ -4726,6 +5003,9 @@
   },
   "progressToast": {
     "allDownloadsCompleted": "Все загрузки завершены",
+    "building": "Сборка",
+    "buildingStep": "Сборка шага {step} из {of}",
+    "deploying": "Развёртывание",
     "downloadingModel": "Загрузка модели...",
     "downloadsFailed": "{count} загрузок не удалось | {count} загрузка не удалась | {count} загрузок не удалось",
     "failed": "Не удалось",
@@ -4736,21 +5016,159 @@
     },
     "finished": "Завершено",
     "importingModels": "Импорт моделей",
+    "modelsInBuild": "{name} находится в вашей сборке | {count} моделей находятся в вашей сборке",
     "noImportsInQueue": "Нет {filter} в очереди",
     "pending": "В ожидании",
     "progressCount": "{completed} из {total}",
+    "ready": "Готово",
     "taskUnavailable": "Задача скачивания больше недоступна.",
     "uploadsInLibrary": "{name} в вашей библиотеке | {count} моделей в вашей библиотеке"
+  },
+  "projects": {
+    "assetOpenError": "Не удалось открыть этот элемент",
+    "assetsVisibilityNotice": "Администраторы могут просматривать загруженные и сгенерированные файлы в этом проекте.",
+    "copy": {
+      "copied": "Скопировано в {project}",
+      "copiedDescription": "{name} теперь находится в {project}. Исходный вариант не изменён.",
+      "copiedHeading": "Скопировано",
+      "hint": "В списке отображаются только проекты, в которые можно добавлять рабочие процессы.",
+      "intro": "Копировать «{name}» в проект. Оригинал останется без изменений.",
+      "menuItem": "Копировать в проект…",
+      "noProjects": "Нет доступных проектов",
+      "noProjectsMessage": "Вы можете скопировать рабочий процесс в проект, где вы являетесь Builder или администратором проекта. Вы пока не состоите ни в одном проекте.",
+      "notCopiedHeading": "Не скопировано",
+      "notSynced": "Этот рабочий процесс ещё не сохранён в вашей учётной записи. Сохраните его и попробуйте снова.",
+      "openCopy": "Открыть копию",
+      "outputs": "результаты",
+      "project": "Проект",
+      "runs": "запуски",
+      "search": "Поиск проектов",
+      "selectProject": "Выберите проект",
+      "shareLinks": "ссылки для общего доступа",
+      "theWorkflow": "рабочий процесс",
+      "title": "Копировать в проект"
+    },
+    "create": {
+      "created": "Проект создан",
+      "submit": "Создать проект",
+      "title": "Создать проект"
+    },
+    "deleteWorkflow": {
+      "confirm": "Удалить рабочий процесс",
+      "restoreNotice": "Вы можете обратиться в поддержку, чтобы восстановить его в течение 30 дней. После этого он будет удалён безвозвратно."
+    },
+    "edit": {
+      "saved": "Проект обновлён",
+      "submit": "Сохранить",
+      "title": "Редактировать проект"
+    },
+    "errors": {
+      "contentNotPublishable": "Контент в проекте нельзя публиковать. Для публикации перейдите в проект по умолчанию.",
+      "invalidRequest": "Проверьте сведения о проекте и повторите попытку.",
+      "nameTaken": "Проект с таким именем уже существует. Выберите другое имя.",
+      "notFound": "Этот проект не найден. Возможно, он был удалён или у вас больше нет к нему доступа.",
+      "notWorkspaceMember": "Эти пользователи больше не входят в рабочее пространство и были удалены из списка: {names}. Проверьте участников и повторите попытку.",
+      "notWorkspaceMemberUnknown": "Некоторые из выбранных пользователей больше не входят в рабочее пространство. Проверьте участников и повторите попытку.",
+      "permissionDenied": "У вас нет разрешения на выполнение этого действия в данном рабочем пространстве.",
+      "plansUnavailable": "Не удалось открыть тарифы. Повторите попытку.",
+      "unknown": "Что-то пошло не так. Повторите попытку."
+    },
+    "form": {
+      "description": "Описание",
+      "descriptionPlaceholder": "Для чего этот проект?",
+      "members": "Участники",
+      "name": "Название",
+      "namePlaceholder": "Без названия",
+      "runOn": "Запускать на",
+      "runOnOwn": "Только на собственных машинах",
+      "runOnShared": "Облако Comfy",
+      "untitledDefault": "Без названия {number}",
+      "workspace": "Рабочее пространство"
+    },
+    "frozen": {
+      "manage": "Управление тарифом",
+      "message": "Вы можете просматривать свою работу, но редактирование и запуск недоступны, пока этот проект заморожен.",
+      "title": "Этот проект доступен только для чтения",
+      "workspaceMessage": "Ваш тариф больше не включает проекты, поэтому вы не можете создавать новые. Перейдите на более высокий тариф, чтобы снова создавать проекты.",
+      "workspaceTitle": "Проекты доступны только для чтения"
+    },
+    "limit": {
+      "message": "Ваш тариф включает один проект. Перейдите на более высокий тариф, чтобы создавать больше. | Ваш тариф включает {count} проектов. Перейдите на более высокий тариф, чтобы создавать больше.",
+      "messageNoCount": "Достигнут лимит проектов в вашем тарифе. Перейдите на более высокий тариф, чтобы создавать больше.",
+      "notNow": "Не сейчас",
+      "title": "Вы достигли лимита проектов",
+      "upgrade": "Улучшить тариф"
+    },
+    "members": {
+      "clearSearch": "Очистить поиск",
+      "invite": "Пригласить",
+      "inviteRole": "Роль для приглашённых участников",
+      "noMatches": "Нет подходящих участников",
+      "owner": "Владелец",
+      "ownersSeeOutputs": "Владельцы рабочего пространства могут просматривать результаты участников",
+      "remove": "Удалить {name}",
+      "roleFor": "Роль для {name}",
+      "roles": {
+        "admin": "Администратор проекта",
+        "editor": "Редактор",
+        "viewer": "Наблюдатель"
+      },
+      "searchLabel": "Поиск участников рабочего пространства",
+      "searchPlaceholder": "Пригласить по адресу эл. почты"
+    },
+    "newProject": "Новый проект",
+    "notFound": {
+      "itemMessage": "Этот элемент мог быть удалён или недоступен для вас.",
+      "itemTitle": "Элемент не найден"
+    },
+    "switcher": {
+      "defaultBadge": "По умолчанию",
+      "defaultName": "Проект",
+      "disabledReason": "Переключение проекта…",
+      "escHint": "ESC",
+      "label": "Переключить проект, текущий проект: {name}",
+      "manageProject": "Управление проектом",
+      "noResults": "Нет проектов, соответствующих запросу «{query}».",
+      "searchPlaceholder": "Поиск проектов",
+      "unsaved": {
+        "message": "В этих рабочих процессах есть ещё не сохранённые изменения.",
+        "tabsStayWithProject": "Открытые вкладки остаются в каждом проекте."
+      }
+    }
   },
   "queue": {
     "completedIn": "Завершено за {duration}",
     "downloadedOfTotal": "{downloaded} из {total}",
     "downloadingModel": "Скачивание {name}",
     "downloadingModelOf": "Скачивание {name} ({index} из {count})",
+    "failedToClearJobs": "Не удалось очистить задания. Повторите попытку.",
+    "held": {
+      "cardDescription": "Приостановленные задания не запускаются сами, даже после увеличения бюджета или начала нового месяца. Возобновите их, когда будете готовы.",
+      "cardDescriptionNoResume": "Приостановленные задания не запускаются сами. Обратитесь к владельцу рабочего пространства, чтобы возобновить их.",
+      "cardTitle": "Приостановлено {n} задание | Приостановлено {n} заданий",
+      "checkUnavailable": "Не удалось проверить бюджеты. Повторите попытку через некоторое время.",
+      "deselectAll": "Снять выделение со всех",
+      "dismiss": "Закрыть",
+      "noFreeSlot": "Слишком много заданий выполняется одновременно. Возобновите снова, когда завершится одно из выполняющихся заданий.",
+      "notMoved": "Некоторые задания не удалось возобновить. Повторите попытку через некоторое время.",
+      "resultResumed": "{n} задача возобновлена. | {n} задачи возобновлены.",
+      "resultStillHeld": "{n} задача всё ещё удерживается. | {n} задачи всё ещё удерживаются.",
+      "resume": "Возобновить",
+      "resumeAll": "Возобновить все",
+      "resumeFailed": "Не удалось возобновить задания. Повторите попытку через некоторое время.",
+      "resumeSelected": "Возобновить выбранные",
+      "select": "Выбрать задание",
+      "selectedCount": "Выбрано: {count}",
+      "spendDenied": "Это рабочее пространство сейчас не может тратить кредиты. Проверьте его кредиты и биллинг, затем возобновите задания.",
+      "stillOnHold": "Задания всё ещё приостановлены"
+    },
+    "heldBudgetCheckUnavailable": "Приостановлено, пока не удалось проверить бюджеты",
+    "heldBudgetUsedUp": "Бюджет исчерпан",
     "inQueue": "В очереди...",
     "initializingAlmostReady": "Инициализация — почти готово",
     "jobAddedToQueue": "Задача добавлена в очередь",
     "jobDetails": {
+      "askAgent": "Спросить агента",
       "computeHoursUsed": "Использовано вычислительных часов",
       "errorMessage": "Сообщение об ошибке",
       "estimatedFinishIn": "Ожидаемое завершение через",
@@ -4782,6 +5200,7 @@
     },
     "jobMenu": {
       "addToCurrentWorkflow": "Добавить в текущий рабочий процесс",
+      "askAgentAboutFailure": "Спросить агента об этой ошибке",
       "cancelJob": "Отменить задачу",
       "copyErrorMessage": "Скопировать сообщение об ошибке",
       "copyJobId": "Скопировать ID задачи",
@@ -4789,6 +5208,7 @@
       "download": "Скачать",
       "exportWorkflow": "Экспортировать рабочий процесс",
       "inspectAsset": "Просмотреть ресурс",
+      "noWorkflowData": "Не удалось открыть эту задачу как рабочий процесс. Повторите попытку через некоторое время.",
       "openAsWorkflowNewTab": "Открыть как рабочий процесс в новой вкладке",
       "openWorkflowNewTab": "Открыть рабочий процесс в новой вкладке",
       "removeJob": "Удалить задачу",
@@ -4796,6 +5216,7 @@
     },
     "jobQueueing": "Задача ставится в очередь",
     "onBuild": "{detail} · {build}",
+    "onHold": "Приостановлено",
     "toggleJobHistory": "Показать/скрыть историю задач"
   },
   "releaseToast": {
@@ -4809,16 +5230,21 @@
     "addFavorite": "В избранное",
     "addMissingItems": "Добавить отсутствующие элементы в сборку",
     "addMissingModelsToBuild": "Добавить отсутствующие модели в сборку",
+    "addModelsToBuild": "Добавьте эти модели в {build}.",
+    "addModelsToDeploymentBuild": "Добавьте эти модели в сборку развертывания {deployment}.",
+    "addToBuild": "Добавьте их в {build}, затем разверните новую версию.",
     "addToDeploymentBuild": "Добавьте их в сборку {deployment} на Platform, затем разверните новую версию.",
     "advancedInputs": "РАСШИРЕННЫЕ ВХОДНЫЕ ДАННЫЕ",
     "askAgent": "Спросить агента",
     "askAgentAbout": "Спросить агента о: {title}",
     "askAgentAboutAll": "Спросить агента о проблеме ({count}) | Спросить агента обо всех проблемах ({count})",
     "blockedLastRun": "Заблокировано в последнем запуске",
+    "buildingVersion": "Сборка v{version}",
     "bypass": "Обход",
     "cloudLacksCustomNodes": "В Comfy Cloud нет этих пользовательских узлов",
     "collapse": "Свернуть",
     "color": "Цвет узла",
+    "deployingVersion": "Развертывание v{version}",
     "editBuildOnPlatform": "Изменить сборку на платформе",
     "editSubgraph": "Редактировать подграф",
     "editTitle": "Редактировать название",
@@ -4933,7 +5359,7 @@
       "unknownPack": "Неизвестный пакет",
       "unsupportedOnBuild": "Не поддерживается в этой сборке: {cause}",
       "unsupportedOnBuildNoCause": "Не поддерживается в этой сборке",
-      "unsupportedTitle": "Неподдерживаемые пакеты узлов",
+      "unsupportedTitle": "Отсутствуют пакеты нод",
       "viewInManager": "Просмотреть в менеджере"
     },
     "missingResourcesWarning": "Отсутствующие ресурсы",
@@ -5206,6 +5632,7 @@
     "Canvas": "Холст",
     "Canvas Navigation": "Навигация по холсту",
     "ColorPalette": "Цветовая палитра",
+    "Combo Widget": "Виджет выпадающего списка",
     "Comfy": "Comfy",
     "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Десктопный Comfy",
@@ -5386,6 +5813,9 @@
     },
     "modelLibrary": "Библиотека моделей",
     "modelLibraryLoadFailed": "Не удалось загрузить модели. Проверьте соединение с сервером и используйте «Обновить» для повторной попытки.",
+    "modelLibraryTab": {
+      "noMatch": "Нет моделей, соответствующих запросу «{query}»"
+    },
     "newBlankWorkflow": "Создайте новый пустой рабочий процесс",
     "noFilesFound": "Файлы не найдены",
     "noFilesFoundMessage": "Загрузите файлы или сгенерируйте контент, чтобы увидеть их здесь",
@@ -5395,6 +5825,7 @@
     "nodeLibraryTab": {
       "allNodes": "Все узлы",
       "blueprints": "Чертежи",
+      "bookmarksStillSaving": "Ваши закладки всё ещё сохраняются. Повторите попытку через некоторое время.",
       "custom": "Пользовательские",
       "essentials": "Основное",
       "filterOptions": {
@@ -5513,6 +5944,7 @@
       "status": {
         "agentReplied": "Агент ответил",
         "agentWorking": "Агент работает",
+        "editNotSent": "Изменение ещё не отправлено агенту",
         "runFailed": "Запуск не выполнен",
         "runFinished": "Запуск завершён",
         "unsavedChanges": "Несохранённые изменения",
@@ -5820,12 +6252,57 @@
     "plansLink": {
       "blockedBody": "Ваш браузер заблокировал новую вкладку. Откройте страницу планов, чтобы выбрать план.",
       "blockedTitle": "Страница планов не открылась",
+      "budgetRefused": {
+        "apiKey": "API-ключ, который вы используете, израсходовал свой бюджет на этот месяц. Его можно будет снова использовать начиная с {resetDate}, или обратитесь к владельцу рабочего пространства, чтобы повысить бюджет.",
+        "apiKeyNoDate": "API-ключ, который вы используете, израсходовал свой бюджет на этот месяц. Обратитесь к владельцу рабочего пространства, чтобы повысить бюджет.",
+        "batchNotRun": "Не удалось выполнить {n}.",
+        "batchQueued": "{queued} из {n} запусков поставлен в очередь. | {queued} из {n} запусков поставлены в очередь.",
+        "deployment": "Это развёртывание израсходовало свой бюджет на этот месяц, поэтому оно приостановлено. Обратитесь к владельцу рабочего пространства, чтобы повысить бюджет, затем запустите его снова.",
+        "owner": {
+          "apiKey": "Используемый вами ключ API исчерпал свой бюджет: в этом месяце использовано {spent} из {limit} кредитов. Увеличьте его, чтобы запустить сейчас, или подождите до {resetDate}.",
+          "cannotRaise": {
+            "apiKey": "Используемый вами ключ API исчерпал свой бюджет: в этом месяце использовано {spent} из {limit} кредитов. Его можно будет снова запустить {resetDate}.",
+            "deployment": "Это развёртывание исчерпало свой бюджет: в этом месяце использовано {spent} из {limit} кредитов, поэтому оно приостановлено. Снова запустите его {resetDate}.",
+            "heldApiKey": "Ключ API этого задания исчерпал свой бюджет: в этом месяце использовано {spent} из {limit} кредитов. Его можно будет снова запустить {resetDate}.",
+            "user": "Вы исчерпали свой бюджет: в этом месяце использовано {spent} из {limit} кредитов. Вы сможете снова запустить {resetDate}.",
+            "workspace": "Это рабочее пространство исчерпало свой бюджет: в этом месяце использовано {spent} из {limit} кредитов. Его можно будет снова запустить {resetDate}."
+          },
+          "creditsDontRaiseBudget": "Покупка кредитов не увеличивает бюджет.",
+          "deployment": "Это развёртывание исчерпало свой бюджет: в этом месяце использовано {spent} из {limit} кредитов, поэтому оно приостановлено. Увеличьте бюджет, затем снова запустите развёртывание.",
+          "heldApiKey": "Ключ API этого задания исчерпал свой бюджет: в этом месяце использовано {spent} из {limit} кредитов. Увеличьте его, чтобы запустить сейчас, или подождите до {resetDate}.",
+          "heldJobTitle": "Это задание всё ещё приостановлено",
+          "moreBudgets": "Показать ещё {n} бюджет, достигший лимита | Показать ещё {n} бюджетов, достигших лимита",
+          "ofLimit": "из {limit} кредитов",
+          "raiseBudget": "Увеличить бюджет",
+          "scope": {
+            "api_key": "Ключ API",
+            "deployment": "Развёртывание",
+            "member": "Участник",
+            "workspace": "Рабочее пространство"
+          },
+          "user": "Вы исчерпали свой бюджет: в этом месяце использовано {spent} из {limit} кредитов. Увеличьте его, чтобы запустить сейчас, или подождите до {resetDate}.",
+          "workspace": "Это рабочее пространство исчерпало свой бюджет: в этом месяце использовано {spent} из {limit} кредитов. Увеличьте бюджет, чтобы запустить сейчас, или подождите до {resetDate}."
+        },
+        "runningJobsMayStop": "Уже выполняющиеся задачи также могут остановиться, если им потребуется больше средств из этого бюджета.",
+        "unavailable": {
+          "body": "Сейчас не удалось проверить бюджеты. Проблема на нашей стороне, а не в вашем бюджете.",
+          "tryAgain": "Попробовать снова",
+          "tryAgainIn": "Попробовать снова через {seconds} с"
+        },
+        "unscopedNoDate": "Бюджет в этом рабочем пространстве израсходован на этот месяц. Обратитесь к владельцу рабочего пространства, чтобы повысить бюджет.",
+        "user": "Вы израсходовали свой бюджет в этом рабочем пространстве на этот месяц. Вы сможете снова запускать рабочие процессы начиная с {resetDate} или можете обратиться к владельцу рабочего пространства, чтобы повысить бюджет.",
+        "userNoDate": "Вы израсходовали свой бюджет в этом рабочем пространстве на этот месяц. Обратитесь к владельцу рабочего пространства, чтобы повысить бюджет.",
+        "workspace": "Рабочее пространство израсходовало бюджет на этот месяц. Вы сможете снова запускать рабочие процессы начиная с {resetDate} или можете обратиться к владельцу рабочего пространства, чтобы повысить бюджет.",
+        "workspaceNoDate": "Рабочее пространство израсходовало бюджет на этот месяц. Обратитесь к владельцу рабочего пространства, чтобы повысить бюджет."
+      },
       "checkoutUnfinishedBody": "Откройте страницу тарифов, чтобы повторить попытку. Браузер заблокировал её автоматическое открытие.",
       "checkoutUnfinishedTitle": "Оформление покупки не завершено",
       "choosePlan": "Выберите план",
       "openPlansPage": "Открыть страницу планов",
       "runRefusedEnded": "Срок действия вашего плана закончился. Оформите подписку снова, чтобы продолжать запускать workflows в Cloud.",
       "runRefusedFreeRunsUsed": "Вы использовали все {total} бесплатных запусков. Подпишитесь, чтобы продолжать запускать workflows в Cloud.",
+      "runRefusedGoogleSignIn": "Бесплатные запуски в Cloud доступны только для аккаунтов, вошедших через Google. Войдите через Google или выберите тариф, чтобы запускать рабочие процессы в Cloud.",
+      "runRefusedGoogleSignInTitle": "Для бесплатных запусков требуется вход через Google",
       "runRefusedManualBlock": "Это рабочее пространство заблокировано. Обратитесь в службу поддержки.",
       "runRefusedNoPlan": "Для запуска workflows в Cloud нужен план.",
       "runRefusedProjectCap": "Этот проект достиг лимита расходов.",
@@ -5932,6 +6409,12 @@
     "pricingBlurbEnterprise": "корпоративным обсуждениям",
     "pricingBlurbQuestions": "вопросам",
     "pricingBlurbSeeDetails": "подробнее",
+    "projectChange": {
+      "freezesIntro": "Этот проект станет доступен только для чтения: | Количество проектов, которые станут доступны только для чтения: {count}.",
+      "freezesOutro": "Вы по-прежнему сможете их просматривать, но не сможете ничего редактировать или запускать. Ничего не будет удалено.",
+      "limitBlocked": "Вы не сможете создавать новые проекты, пока достигли или превышаете лимит нового тарифа. Пока что проекты нельзя закрыть или удалить. Каждый проект учитывается в лимите.",
+      "limitIntro": "Все ваши проекты останутся активными. Ничего не будет заморожено или удалено."
+    },
     "reactivatePlan": "Возобновить подписку",
     "reactivateToUseCredits": "Активируйте ваш план, чтобы использовать эти кредиты",
     "refillsAfterPayment": "Пополняется после проведения платежа",
@@ -6135,6 +6618,13 @@
   },
   "templateWorkflows": {
     "allTemplates": "Все шаблоны",
+    "askAgentForHelp": "обратитесь за помощью к агенту",
+    "catalogNotice": {
+      "bundled": "Не удаётся связаться с каталогом шаблонов. Показаны шаблоны, поставляемые с ComfyUI.",
+      "cache": "Не удаётся связаться с каталогом шаблонов. Показаны шаблоны от {date}.",
+      "cacheUndated": "Не удаётся связаться с каталогом шаблонов. Показаны ранее сохранённые шаблоны.",
+      "retry": "Повторить попытку"
+    },
     "categories": "Категории",
     "category": {
       "3D": "3D",
@@ -6160,17 +6650,21 @@
     },
     "clearAllFilters": "Сбросить все фильтры",
     "detail": {
+      "askAgentAboutFailure": "Спросить агента об этой ошибке",
+      "askAgentAboutFailures": "Спросить агента об этих ошибках",
       "backToTemplates": "Назад к {category}",
       "breadcrumbLabel": "Навигация по шаблонам",
+      "cancelledShort": "Отменено",
       "cloudUpsellDescription": "Запускайте на облачных GPU без локальной настройки и скачиваний.",
       "cloudUpsellTitle": "Запустить этот шаблон в Comfy Cloud",
       "descriptionLess": "Показать меньше",
       "descriptionMore": "Показать больше",
       "downloadAssetsAndOpen": "Скачать ресурсы и открыть",
       "downloadAssetsAndOpenWithSize": "Скачать ресурсы и открыть ({size})",
-      "downloadCancelled": "Скачивание отменено",
-      "downloadFailed": "Не удалось скачать",
-      "downloadFailedHint": "Не удалось завершить загрузку. Нажмите «Повторить», чтобы попробовать снова.",
+      "downloadCancelledNamed": "Скачивание {model} отменено",
+      "downloadFailedNamed": "Не удалось скачать {model}",
+      "downloadFailedReason": "Не удалось завершить скачивание.",
+      "downloadFailedStatus": "Скачивание не удалось",
       "downloadModel": "Скачать модель",
       "downloadModelNamed": "Скачать {model}",
       "downloadPaused": "Приостановлено",
@@ -6181,6 +6675,7 @@
       "downloaded": "Скачано",
       "downloading": "Скачивание",
       "downloadingModel": "Скачивание {model}",
+      "downloadsFailed": "Не удалось скачать {count} модель | Не удалось скачать {count} моделей",
       "getItManually": "Получить вручную",
       "inputAssets": "Входные ресурсы",
       "inputMediaTypes": {
@@ -6190,12 +6685,15 @@
       },
       "installed": "Установлено",
       "justOpen": "Просто открыть",
+      "modelDownloads": "Скачивание моделей",
       "models": "Модели",
+      "moreFailureOptions": "Дополнительные варианты для {model}",
       "open": "Открыть",
       "openInCloud": "Открыть в Cloud",
       "partnerNodeDescription": "Выберите, запускать ли этот рабочий процесс локально или в Comfy Cloud.",
       "partnerNodeTitle": "Этот рабочий процесс использует партнёрские узлы",
       "requirements": "Требования шаблона",
+      "retryAllDownloads": "Повторить всё",
       "retryDownload": "Повторить",
       "retryDownloadNamed": "Повторить скачивание {model}",
       "unavailable": "Недоступно",
@@ -6215,6 +6713,7 @@
     "modelFilter": "Фильтр моделей",
     "modelsSelected": "{count} моделей",
     "noResults": "Шаблоны не найдены",
+    "noResultsAskAgent": "Попробуйте другие слова или {askAgent}",
     "noResultsHint": "Попробуйте изменить параметры поиска или фильтры",
     "paidTemplate": {
       "badgeLabel": "Партнёрский API",
@@ -6256,6 +6755,7 @@
   "toastMessages": {
     "a1111CoreNodesUnavailable": "Не удалось загрузить рабочий процесс, так как в этой установке ComfyUI отсутствуют основные узлы. Проверьте, что сервер запущен корректно.",
     "a1111EmbeddingsUnavailable": "Не удалось загрузить embeddings с сервера. Рабочий процесс импортирован, но имена embeddings оставлены в виде обычного текста.",
+    "altDropHint": "Совет: удерживайте Alt (Option на Mac) при перетаскивании, чтобы добавить файл как узел Load, а не открыть его рабочий процесс.",
     "assetDropFailed": "Не удалось загрузить добавленный ресурс",
     "batchStoppedOnWorkflowChange": "В очередь добавлено {queued} из {requested}. Остановлено, потому что вы переключили рабочий процесс — остальные были бы выполнены для неверного процесса.",
     "cannotCreateSubgraph": "Невозможно создать подграф",
@@ -6314,7 +6814,6 @@
     "missingMediaVerificationFailed": "Не удалось проверить отсутствующие медиафайлы. Некоторые входные данные могут не отображаться на вкладке «Проблемы».",
     "missingModelVerificationFailed": "Не удалось проверить отсутствующие модели. Некоторые модели могут не отображаться на вкладке «Проблемы».",
     "modelLoadedSuccessfully": "3D-модель успешно загружена",
-    "modelTooLargeToPreview": "Модель слишком велика для предпросмотра (максимум {maxSize} МБ)",
     "modelsAndCacheCleared": "Модели и кэш выполнения очищены.",
     "modelsUnloaded": "Модели выгружены.",
     "no3dScene": "Нет 3D сцены для применения текстуры",
@@ -6477,6 +6976,7 @@
     },
     "browseToLockFolder": "Откройте папку, чтобы закрепить её",
     "folderLocked": "Закреплено за папкой: {name}",
+    "goToFolder": "Перейти в папку: {name}",
     "lockFolder": "Закрепить папку: {name}",
     "node2only": "Только Node 2.0",
     "precisionLimit": "Увеличение/уменьшение отключено: значение превышает предел точности JavaScript (±2^53)",
@@ -6496,11 +6996,6 @@
       "resizeLeftCorner": "Изменить размер с левого угла",
       "resizeRightCorner": "Изменить размер с правого угла",
       "thumbnailSize": "Размер миниатюры",
-      "thumbnailSizes": {
-        "compact": "Компактный",
-        "large": "Большой",
-        "standard": "Стандартный"
-      },
       "topResult": "Лучший результат: {result}"
     },
     "valueControl": {
@@ -6517,6 +7012,8 @@
       },
       "increment": "Увеличить значение",
       "incrementDesc": "Увеличивает значение на 1 или выбирает следующий вариант",
+      "incrementWrap": "Увеличить и перейти к началу",
+      "incrementWrapDesc": "Выбирает следующий вариант, возвращаясь к первому после последнего",
       "linkToGlobal": "Связать с",
       "linkToGlobalDesc": "Уникальное значение, связанное с настройкой глобального значения",
       "linkToGlobalSeed": "Глобальное значение",
@@ -6729,8 +7226,10 @@
         "addCredits": "Добавить кредиты",
         "available": "Доступно",
         "availableUntil": "Доступно до {date}",
+        "hiddenFromMembers": "Баланс кредитов могут видеть только владельцы и администраторы рабочего пространства.",
         "inUse": "Сейчас используется",
         "overdrawn": "Вы использовали на {count} кредит больше, чем у вас было. Пополните баланс, чтобы продолжить работу. | Вы использовали на {count} кредитов больше, чем у вас было. Пополните баланс, чтобы продолжить работу.",
+        "pendingUsage": "Уже вычтен {count} кредит за недавние запуски | Уже вычтено {count} кредитов за недавние запуски",
         "plan": "Тариф",
         "planOfPool": "{remaining} из {total}",
         "planTooltip": "Сначала расходуются кредиты плана, затем — кредиты пополнения.",
@@ -6806,6 +7305,11 @@
           "title": "Ваш план"
         }
       },
+      "projectsOwnerNotice": {
+        "body": "Когда для этого рабочего пространства будет включена функция «Проекты», только владельцы и администраторы рабочего пространства будут видеть баланс кредитов и расходы рабочего пространства. Участники по-прежнему будут видеть данные о собственном использовании. От вас ничего не требуется.",
+        "dismiss": "Закрыть",
+        "title": "Участники перестанут видеть баланс кредитов"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Ваши кредиты добавляются. С вас не спишут оплату повторно.",
@@ -6826,7 +7330,7 @@
     },
     "changeRoleDialog": {
       "demoteConfirm": "Понизить до участника",
-      "demoteMessage": "Он(а) потеряет права администратора.",
+      "demoteMessage": "Пользователь потеряет доступ владельца.",
       "demoteTitle": "Понизить {name} до участника?",
       "error": "Не удалось обновить роль",
       "promoteConfirm": "Сделать владельцем",
@@ -6908,7 +7412,9 @@
         "cancelInvite": "Отменить приглашение",
         "changeRole": "Изменить роль",
         "copyInviteLink": "Скопировать ссылку-приглашение",
+        "makeWorkspaceAdmin": "Назначить администратором рабочего пространства",
         "removeMember": "Удалить участника",
+        "removeWorkspaceAdmin": "Снять роль администратора рабочего пространства",
         "resendInvite": "Повторно отправить приглашение",
         "setCreditLimit": "Установить лимит кредитов"
       },
@@ -7063,7 +7569,27 @@
         "message": "Детали рабочего пространства сохранены.",
         "title": "Рабочее пространство обновлено"
       }
+    },
+    "workspaceAdminDialog": {
+      "error": "Не удалось обновить администратора рабочего пространства",
+      "grantConfirm": "Назначить администратором рабочего пространства",
+      "grantMessage": "Администраторы рабочего пространства могут просматривать результаты в каждом проекте и создавать проекты. Они не могут изменять оплату или роли, а также выполнять действия в отношении владельца или другого администратора рабочего пространства.",
+      "grantSuccess": "Администратор рабочего пространства добавлен",
+      "grantTitle": "Сделать {name} администратором рабочего пространства?",
+      "revokeConfirm": "Удалить администратора рабочего пространства",
+      "revokeMessage": "Этот пользователь станет участником и сохранит доступ к проектам, в которых он состоит.",
+      "revokeSuccess": "Администратор рабочего пространства удалён",
+      "revokeTitle": "Удалить {name} из администраторов рабочего пространства?"
     }
+  },
+  "workspaceSignIn": {
+    "chooseAccount": "Выберите учётную запись Cloud",
+    "continueWithAccount": "Продолжить как {email}",
+    "continueWithApiKey": "Продолжить с сохранённым API-ключом",
+    "failedDetail": "Cloud не удалось подтвердить вашу учётную запись Comfy Workspace.",
+    "reload": "Перезагрузить Cloud",
+    "reloadDetail": "Вход в Workspace занял слишком много времени. Перезагрузите Cloud, чтобы безопасно выбрать учётную запись.",
+    "signIn": "Войти с учётной записью Workspace"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "Сейчас вы не можете создать рабочее пространство для этой учётной записи.",
@@ -7078,6 +7604,7 @@
     "personal": "Личное",
     "roleMember": "Участник",
     "roleOwner": "Владелец",
+    "roleWorkspaceAdmin": "Администратор рабочего пространства",
     "scopeCaption": "Рабочие пространства влияют только на то, какие кредиты вы используете.",
     "scopeTooltip": "Запуски с использованием партнёрских узлов расходуют кредиты этого рабочего пространства. В отличие от Cloud, каждое рабочее пространство сохраняет результаты в вашу обычную папку вывода.",
     "searchPlaceholder": "Поиск рабочего пространства...",

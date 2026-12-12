@@ -3,19 +3,39 @@ import type {
   Meta,
   StoryObj
 } from '@storybook/vue3-vite'
+import { fn } from 'storybook/test'
 
 import Badge from './Badge.vue'
 
-const meta: Meta<ComponentPropsAndSlots<typeof Badge>> = {
+const severities = [
+  'default',
+  'contrast',
+  'primary',
+  'secondary',
+  'muted',
+  'danger',
+  'info',
+  'success',
+  'warning'
+] as const
+
+const meta = {
   title: 'Components/Badge',
   component: Badge,
   tags: ['autodocs'],
   args: {
     default: 'Badge',
     variant: 'tag',
-    severity: 'secondary'
+    severity: 'secondary',
+    removable: false,
+    removeLabel: 'Remove badge',
+    onRemove: fn()
   },
   argTypes: {
+    default: { control: 'text' },
+    icon: { control: false },
+    removable: { control: 'boolean' },
+    removeLabel: { control: 'text', if: { arg: 'removable' } },
     variant: {
       control: 'select',
       options: [
@@ -23,6 +43,7 @@ const meta: Meta<ComponentPropsAndSlots<typeof Badge>> = {
         'chip',
         'badge',
         'compact',
+        'status',
         'label',
         'circle',
         'outline',
@@ -33,17 +54,7 @@ const meta: Meta<ComponentPropsAndSlots<typeof Badge>> = {
     },
     severity: {
       control: 'select',
-      options: [
-        'default',
-        'contrast',
-        'primary',
-        'secondary',
-        'muted',
-        'danger',
-        'info',
-        'success',
-        'warning'
-      ]
+      options: severities
     }
   },
   render: (args) => ({
@@ -51,36 +62,58 @@ const meta: Meta<ComponentPropsAndSlots<typeof Badge>> = {
     setup: () => ({ args }),
     template: '<Badge v-bind="args">{{ args.default }}</Badge>'
   })
-}
+} satisfies Meta<ComponentPropsAndSlots<typeof Badge>>
 
 export default meta
-type Story = StoryObj<ComponentPropsAndSlots<typeof Badge>>
+type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 export const RemovableChip: Story = {
   args: {
     variant: 'chip',
     removable: true,
-    removeLabel: 'Remove',
     default: 'Filter'
   }
 }
-export const Count: Story = { args: { variant: 'badge', default: '12' } }
-export const Dot: Story = { args: { variant: 'dot', default: '' } }
-export const Compact: Story = {
-  args: { variant: 'compact', default: 'Downloaded' }
-}
 export const Severities: Story = {
-  render: () => ({
+  parameters: {
+    controls: { exclude: ['severity', 'default'] }
+  },
+  render: (args) => ({
     components: { Badge },
+    setup: () => ({ args, severities }),
     template: `
-      <div class="flex gap-2">
-        <Badge severity="primary">Primary</Badge>
-        <Badge severity="secondary">Secondary</Badge>
-        <Badge severity="danger">Danger</Badge>
-        <Badge severity="info">Info</Badge>
-        <Badge severity="success">Success</Badge>
-        <Badge severity="warning">Warning</Badge>
+      <div class="flex flex-wrap gap-2">
+        <Badge
+          v-for="severity in severities"
+          :key="severity"
+          v-bind="args"
+          :severity="severity"
+        >{{ severity }}</Badge>
+      </div>`
+  })
+}
+export const Status: Story = {
+  args: { variant: 'status' },
+  parameters: {
+    controls: { exclude: ['severity', 'default'] },
+    docs: {
+      description: {
+        story:
+          'Use `status` for state labels (running, failed, warning) where every severity should carry the same weight. `compact` keeps solid danger and warning fills for alerts.'
+      }
+    }
+  },
+  render: (args) => ({
+    components: { Badge },
+    setup: () => ({ args }),
+    template: `
+      <div class="flex flex-wrap gap-2">
+        <Badge v-bind="args" severity="success">Running</Badge>
+        <Badge v-bind="args" severity="danger">Install failed</Badge>
+        <Badge v-bind="args" severity="warning">Warning</Badge>
+        <Badge v-bind="args" severity="info">Updating</Badge>
+        <Badge v-bind="args" severity="muted">Stopped</Badge>
       </div>`
   })
 }

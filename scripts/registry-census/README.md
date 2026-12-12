@@ -92,7 +92,7 @@ python3 -m unittest discover -s scripts/registry-census         # verdict unit t
 ```
 
 **`deps:audit` cruises `src`, and `build_matrix.py` writes ~1.1GB of
-third-party pack JS into src/\_\_ecs_matrix\_\_/.** `tsconfig.json`,
+third-party pack JS into the gitignored src/\_\_ecs\_matrix\_\_/ directory.** `tsconfig.json`,
 `.oxfmtrc.json`, `.oxlintrc.json` and `knip.config.ts` already exclude that
 path; `.dependency-cruiser.ts` does too, as of the widget-form census.
 Without it, following the instructions above makes the repo unpushable with an
@@ -437,7 +437,7 @@ The producer is `classifyWidgetValuesForm` in
 it directly rather than keeping its own copy, so the census always measures the
 code that ships. It declares `widgets_values_form.order` only when it can prove
 the order against the post-hook serialisation (see
-`docs/adr/WIDGET-SERIALIZATION-agent-wire-widget-form-is-proven-not-derived.md`),
+`docs/adr/WIDGET-SERIALIZATION-0047-agent-wire-widget-form-is-proven-not-derived.md`),
 and otherwise returns a suppression reason. A node that carries a form consults
 no catalogue on any leg, so a wrong form is authoritative and strictly worse
 than no form. **That asymmetry is why this is a breakdown and not a pass rate**:
@@ -547,7 +547,7 @@ only after all expensive dependencies report skipped.
 
 ## Detection proof (counter-evidence)
 
-`detection-proof/corpus/` is a synthetic corpus of eight poison packs, each
+`detection-proof/corpus/` is a synthetic corpus of nine poison packs, each
 broken in exactly one measured way, plus three clean controls. The
 `matrix-detection-proof` job runs the real matrix over it and passes only if
 `verify_detection.py` sees every channel fire with its exact poison message
@@ -567,6 +567,8 @@ delta criteria are exempted there and covered by verdict unit tests.
 | poison-customnodes-throw | `registerCustomNodes` throws    | `hookErrors` (app containment)   |
 | poison-op-break          | `onNodeCreated` throws          | `load`/`addNode` op errs (gated) |
 | poison-serialize-throw   | `onSerialize` throws            | `serialize` op err (gated)       |
+| poison-reload-loss       | restored graph drops values     | `reload` op err (gated)          |
+| poison-reload-positional | drops values, no named map      | `reload` op err (gated)          |
 | poison-desync            | drops a live widget's store row | signature drift (`wn`, counts)   |
 | poison-foreign-widget    | erases prototype methods        | operation error (gated)          |
 | poison-store-read-throw  | widget-store read throws        | operation desync (gated)         |
