@@ -1,6 +1,10 @@
 <template>
   <div ref="root" class="flex flex-col gap-3">
-    <div class="flex items-start gap-2">
+    <div
+      class="flex items-start gap-2"
+      @keydown="onSearchKeydown"
+      @focusout="highlightedId = undefined"
+    >
       <SearchAutocomplete
         ref="search"
         v-model="query"
@@ -14,6 +18,8 @@
         :input-class="
           cn('text-sm', pendingMembers.length > 0 && 'min-w-16 pl-0')
         "
+        :active-descendant-id="highlightedId && chipDomId(highlightedId)"
+        :active-descendant-owner-id="highlightedId && chipListId"
         size="lg"
         :placeholder="
           pendingMembers.length > 0
@@ -25,20 +31,45 @@
         :suggestions="disabled ? [] : matches"
         option-label="name"
         option-key="id"
+        :selected-keys="pendingIds"
+        open-on-focus
         :update-model-on-select="false"
         :disabled
-        @select="pick"
+        @update:selected-keys="setPending"
+        @select="query = ''"
       >
         <template #leading>
-          <Tag
-            v-for="member in pendingMembers"
-            :key="member.id"
-            :data-pending-id="member.id"
-            :label="member.name"
-            removable
-            :remove-label="$t('projects.members.remove', { name: member.name })"
-            @remove="removePending(member.id, $event)"
-          />
+          <span
+            v-if="pendingMembers.length > 0"
+            :id="chipListId"
+            role="list"
+            data-testid="project-member-chip-list"
+            class="contents"
+          >
+            <Tag
+              v-for="member in pendingMembers"
+              :id="chipDomId(member.id)"
+              :key="member.id"
+              role="listitem"
+              :aria-label="member.name"
+              :data-pending-id="member.id"
+              data-testid="project-member-chip"
+              :label="member.name"
+              :aria-current="member.id === highlightedId"
+              :class="
+                member.id === highlightedId &&
+                'outline-1 outline-offset-1 outline-ring'
+              "
+              removable
+              :remove-label="
+                $t('projects.members.remove', { name: member.name })
+              "
+              :remove-tooltip="
+                $t('projects.members.remove', { name: member.name })
+              "
+              @remove="removePending(member.id, $event)"
+            />
+          </span>
         </template>
         <template #suggestion="{ suggestion }">
           <MemberIdentity :name="suggestion.name" :email="suggestion.email" />
@@ -116,7 +147,7 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import type { ProjectMemberInput } from '@comfyorg/ingest-types'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -125,6 +156,7 @@ import SearchAutocomplete from '@comfyorg/design-system/search-input/SearchAutoc
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 
 import MemberIdentity from '@/platform/workspace/projects/MemberIdentity.vue'
+import { chipKeyOutcome } from '@/platform/workspace/projects/chipKeyboard'
 import {
   DEFAULT_PROJECT_ROLE,
   projectRoleOptions,
@@ -151,6 +183,13 @@ const query = ref('')
 const search = useTemplateRef('search')
 const root = useTemplateRef<HTMLElement>('root')
 const pendingIds = ref<string[]>([])
+const highlightedId = ref<string>()
+const chipIdPrefix = useId()
+const chipListId = `${chipIdPrefix}-chips`
+
+function chipDomId(memberId: string) {
+  return `${chipIdPrefix}-chip-${memberId}`
+}
 
 const roleOptions = computed(() =>
   projectRoleOptions.map(({ key, value }) => ({
@@ -179,10 +218,7 @@ const pendingMembers = computed(() =>
 
 const matches = computed(() => {
   const needle = query.value.trim().toLowerCase()
-  const taken = new Set([
-    ...members.value.map((member) => member.user_id),
-    ...pendingIds.value
-  ])
+  const taken = new Set(members.value.map((member) => member.user_id))
   return candidates.filter(
     ({ id, name, email }) =>
       !taken.has(id) &&
@@ -191,14 +227,45 @@ const matches = computed(() => {
   )
 })
 
-function pick(candidate: { id: string }) {
+function setPending(ids: string[] | undefined) {
   if (disabled) return
-  if (!pendingIds.value.includes(candidate.id)) {
-    pendingIds.value = [...pendingIds.value, candidate.id]
-  }
-  query.value = ''
-  search.value?.focus()
+  pendingIds.value = ids ?? []
 }
+
+function isCaretAtStart(target: EventTarget | null) {
+  return (
+    target instanceof HTMLInputElement &&
+    target.selectionStart === 0 &&
+    target.selectionEnd === 0
+  )
+}
+
+function onSearchKeydown(event: KeyboardEvent) {
+  if (
+    event.isComposing ||
+    query.value !== '' ||
+    !isCaretAtStart(event.target)
+  ) {
+    highlightedId.value = undefined
+    return
+  }
+  const outcome = chipKeyOutcome(
+    pendingIds.value,
+    highlightedId.value,
+    event.key
+  )
+  highlightedId.value = outcome.highlighted
+  if (outcome.kind === 'ignored') return
+  event.preventDefault()
+  const { removed } = outcome
+  if (removed) setPending(pendingIds.value.filter((id) => id !== removed))
+}
+
+function focusPicker() {
+  search.value?.focus({ keepClosed: true })
+}
+
+defineExpose({ focus: focusPicker })
 
 function findInField(selector: string) {
   return root.value?.querySelector<HTMLElement>(selector) ?? null
@@ -220,7 +287,7 @@ async function focusAfterRemoval(nextSelector: string | undefined) {
   await nextTick()
   const next = nextSelector ? findInField(nextSelector) : null
   if (next) next.focus()
-  else search.value?.focus()
+  else focusPicker()
 }
 
 function removePending(id: string, event: Event) {
@@ -238,7 +305,7 @@ async function revealInvited(id: string) {
   await nextTick()
   const row = findInField(memberRowSelector(id))
   row?.scrollIntoView({ block: 'nearest' })
-  if (matches.value.length > 0) search.value?.focus()
+  if (matches.value.length > 0) focusPicker()
   else row?.querySelector<HTMLElement>('[data-member-role]')?.focus()
 }
 

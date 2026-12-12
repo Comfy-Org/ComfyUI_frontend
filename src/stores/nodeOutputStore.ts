@@ -106,6 +106,24 @@ const isResultItem = (
   image: ResultItem | null | undefined
 ): image is ResultItem => image != null
 
+/**
+ * Output entries can carry non-string fields (ComfyUI adds a `metadata`
+ * object with media properties). Only scalar fields belong on a `/view`
+ * query; objects would serialize as `[object Object]`.
+ */
+function viewQueryParams(image: Record<string, unknown>): URLSearchParams {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(image)) {
+    if (
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+    )
+      params.set(key, String(value))
+  }
+  return params
+}
+
 type RuntimeOutput = Pick<NodeExecutionOutput, 'animated'> & {
   images?: (ResultItem | null)[]
 }
@@ -222,7 +240,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return outputs.images.filter(isResultItem).map((image) => {
       const filename = image.filename ?? ''
       const { filepath, rootFolder } = parseAnnotatedPath(filename, image.type)
-      const params = new URLSearchParams({
+      const params = viewQueryParams({
         ...image,
         filename: node.comfyClass === 'LoadImageOutput' ? filename : filepath,
         type: rootFolder
