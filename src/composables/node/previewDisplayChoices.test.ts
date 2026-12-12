@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { setPreviewDisplay } from '@/systems/nodePreviewSystem'
 import type { PreviewDisplay } from '@/systems/nodePreviewSystem'
 
@@ -26,4 +27,28 @@ describe(previewDisplayChoices, () => {
       expect(previewDisplayChoices(node).map(({ id }) => id)).toEqual(choices)
     }
   )
+
+  it('offers to reserve or hide the preview of a SaveVideo node before it runs', () => {
+    useNodeDefStore().addNodeDef({
+      name: 'SaveVideo',
+      display_name: 'Save Video',
+      category: 'video',
+      python_module: 'comfy_extras.nodes_video',
+      description: '',
+      input: { required: { video: ['VIDEO', {}] } },
+      output: ['VIDEO'],
+      output_is_list: [false],
+      output_name: ['video'],
+      output_node: true
+    })
+    const rootGraph = createTestRootGraph()
+    const node = new LGraphNode('SaveVideo', 'SaveVideo')
+    rootGraph.add(node)
+    Object.assign(app, { rootGraph })
+
+    expect(previewDisplayChoices(node).map(({ id }) => id)).toEqual([
+      'previewShown',
+      'previewHidden'
+    ])
+  })
 })
