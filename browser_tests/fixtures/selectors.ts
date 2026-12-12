@@ -77,6 +77,7 @@ export const TestIds = {
     missingModelImport: 'missing-model-import',
     missingModelImportableRows: 'missing-model-importable-rows',
     missingModelLocate: 'missing-model-locate',
+    missingModelUseReplacement: 'missing-model-use-replacement',
     missingModelReferenceCount: 'missing-model-reference-count',
     missingModelUnsupportedSection:
       'missing-model-import-not-supported-section',
@@ -98,6 +99,7 @@ export const TestIds = {
     cloudNotification: 'cloud-notification-dialog',
     openSharedWorkflow: 'open-shared-workflow-dialog',
     openSharedWorkflowTitle: 'open-shared-workflow-title',
+    openSharedWorkflowAssets: 'open-shared-workflow-assets',
     openSharedWorkflowErrorClose: 'open-shared-workflow-error-close',
     openSharedWorkflowCancel: 'open-shared-workflow-cancel',
     openSharedWorkflowOpenWithoutImporting:

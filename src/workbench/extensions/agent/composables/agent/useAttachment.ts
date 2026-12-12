@@ -116,9 +116,11 @@ function uploadErrorCode(cause: unknown): string | undefined {
 function backendErrorText(body: Record<string, unknown>): string | undefined {
   const { error } = body
   if (typeof error === 'string') return error
-  if (typeof error !== 'object' || error === null) return undefined
-  const { message } = error as { message?: unknown }
-  return typeof message === 'string' ? message : undefined
+  if (typeof error === 'object' && error !== null) {
+    const { message } = error as { message?: unknown }
+    if (typeof message === 'string') return message
+  }
+  return typeof body.message === 'string' ? body.message : undefined
 }
 
 function isIdentifyingWord(word: string): boolean {
@@ -132,7 +134,15 @@ function uploadErrorDetail(
   const body = backendErrorBody(cause)
   const text = body ? backendErrorText(body) : undefined
   if (!text?.trim()) return undefined
-  const words = (fileName ? text.replaceAll(fileName, '<file>') : text)
+  const named = (
+    fileName ? text.replaceAll(fileName, '<file>') : text
+  ).trimStart()
+  const limit = MAX_UPLOAD_ERROR_DETAIL_LENGTH * 4
+  const cut =
+    named.length > limit ? named.slice(0, limit + 1).search(/\s\S*$/) : -1
+  const bounded =
+    named.length > limit ? named.slice(0, Math.max(cut, 0)) : named
+  const words = bounded
     .split(/\s+/)
     .filter(Boolean)
     .map((word) =>

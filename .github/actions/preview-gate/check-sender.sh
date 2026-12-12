@@ -11,13 +11,14 @@ decide() {
 }
 
 github_get() {
-  local token="$1" path="$2" body="$3"
-  curl --silent --show-error --max-time 20 \
+  local token="$1" path="$2" body="$3" status
+  status="$(curl --silent --show-error --max-time 20 \
     --output "${body}" --write-out '%{http_code}' \
     --config <(printf 'header = "Authorization: Bearer %s"\n' "${token}") \
     --header 'Accept: application/vnd.github+json' \
     --header 'X-GitHub-Api-Version: 2022-11-28' \
-    "${API_URL}/${path}" || true
+    "${API_URL}/${path}")" || return 0
+  printf '%s' "${status}"
 }
 
 is_listed() {
@@ -34,6 +35,11 @@ is_listed() {
 [ "${HEAD_REPO}" = "${REPOSITORY}" ] ||
   decide false "head repository ${HEAD_REPO} is not ${REPOSITORY}"
 [ -n "${SENDER_LOGIN:-}" ] || decide false 'sender is unknown'
+
+case "${GATE_MODE:-}" in
+  org-member | repo-writer) ;;
+  *) decide false "GitHub App is half-configured or gate mode '${GATE_MODE:-}' is unknown" ;;
+esac
 
 if [ "${SENDER_TYPE:-}" = 'Bot' ] || [[ "${SENDER_LOGIN}" == *'[bot]' ]]; then
   if is_listed "${SENDER_LOGIN}"; then
@@ -71,8 +77,5 @@ case "${GATE_MODE:-}" in
       admin | write) decide true "sender has ${permission} permission on ${REPOSITORY}" ;;
       *) decide false "sender has ${permission:-no} permission on ${REPOSITORY}" ;;
     esac
-    ;;
-  *)
-    decide false "GitHub App is half-configured or gate mode '${GATE_MODE:-}' is unknown"
     ;;
 esac

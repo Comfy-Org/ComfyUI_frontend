@@ -384,7 +384,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ]
       },
       'proj-studio',
-      true
+      false
     ],
     [
       'active viewer with can_cancel_runs absent',
@@ -415,7 +415,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ]
       },
       frozenProject.id,
-      true
+      false
     ],
     [
       'frozen viewer with can_cancel_runs absent',
@@ -447,10 +447,10 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ]
       },
       frozenProject.id,
-      true
+      false
     ]
   ])(
-    'falls back to BE-28887 bridge when can_cancel_runs is absent for %s',
+    'fails closed when can_cancel_runs is absent for %s',
     async ([, response, projectId, expected]) => {
       await loadAndSelect(response, projectId)
       const { canCancelQueue } = useProjectPermissions()
@@ -458,6 +458,51 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       expect(canCancelQueue()).toBe(expected)
     }
   )
+
+  it('prefers boolean Project.can_cancel_runs in both directions, fails closed when absent, and allows when projects are off', async () => {
+    const viewerWithTrue: ListProjectsResponse = {
+      ...listProjectsByRole.viewer,
+      projects: [
+        listProjectsByRole.viewer.projects[0],
+        {
+          ...listProjectsByRole.viewer.projects[1],
+          can_cancel_runs: true
+        }
+      ]
+    }
+    const editorWithFalse: ListProjectsResponse = {
+      ...listProjectsByRole.editor,
+      projects: [
+        listProjectsByRole.editor.projects[0],
+        {
+          ...listProjectsByRole.editor.projects[1],
+          can_cancel_runs: false
+        }
+      ]
+    }
+    const editorWithAbsent: ListProjectsResponse = {
+      ...listProjectsByRole.editor,
+      projects: [
+        listProjectsByRole.editor.projects[0],
+        {
+          ...listProjectsByRole.editor.projects[1],
+          can_cancel_runs: undefined as unknown as boolean
+        }
+      ]
+    }
+
+    const { canCancelQueue } = useProjectPermissions()
+    expect(canCancelQueue()).toBe(true)
+
+    await loadAndSelect(viewerWithTrue, 'proj-studio')
+    expect(canCancelQueue()).toBe(true)
+
+    await loadAndSelect(editorWithFalse, 'proj-studio')
+    expect(canCancelQueue()).toBe(false)
+
+    await loadAndSelect(editorWithAbsent, 'proj-studio')
+    expect(canCancelQueue()).toBe(false)
+  })
 
   it('checks existing workflows against their recorded project rather than the selected project', async () => {
     const writableStudio = {
@@ -775,6 +820,13 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       true
     ],
     [
+      'editor (write_own) on asset without can_modify fails closed',
+      listProjectsByRole.editor,
+      'proj-studio',
+      {},
+      false
+    ],
+    [
       'viewer (read_own) on asset without can_modify',
       listProjectsByRole.viewer,
       'proj-studio',
@@ -824,6 +876,20 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
     }
   )
 
+  it('prefers boolean Asset.can_modify in both directions, fails closed when absent, and allows when projects are off', async () => {
+    const { canModifyAsset } = useProjectPermissions()
+    expect(canModifyAsset({})).toBe(true)
+    expect(canModifyAsset({ can_modify: false })).toBe(false)
+
+    await loadAndSelect(listProjectsByRole.viewer, 'proj-studio')
+    expect(canModifyAsset({ can_modify: true })).toBe(true)
+    expect(canModifyAsset({})).toBe(false)
+
+    await loadAndSelect(listProjectsByRole.editor, 'proj-studio')
+    expect(canModifyAsset({ can_modify: false })).toBe(false)
+    expect(canModifyAsset({})).toBe(false)
+  })
+
   it('fails closed for per-item helpers when projects are available but permissions are missing', async () => {
     const response: ListProjectsResponse = {
       ...listProjectsByRole.owner,
@@ -856,7 +922,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       setProjectWorkflowMeta('wf-other-member', {
         id: 'remote-other',
         projectId: 'proj-studio',
-        createdBy: 'user-other',
+        delete_restorable: true,
         latestVersion: 1
       })
       const { canWriteWorkflow } = useProjectPermissions()

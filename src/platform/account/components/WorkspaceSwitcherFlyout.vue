@@ -64,6 +64,7 @@
           class="w-full justify-start gap-3 p-1 text-left font-normal"
           :disabled="isSelectionDisabled"
           :aria-current="workspace.ariaCurrent"
+          :data-testid="`workspace-option-${workspace.id}`"
           @click="handleSelectWorkspace(workspace.id)"
         >
           <WorkspaceProfilePic
@@ -94,7 +95,10 @@
       </template>
     </div>
 
-    <WorkspaceSwitcherFlyoutFooter @create="emit('create')" />
+    <WorkspaceSwitcherFlyoutFooter
+      :hidden="hideFooter"
+      @create="emit('create')"
+    />
   </div>
 </template>
 
@@ -111,9 +115,15 @@ import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspa
 import { isCloud } from '@/platform/distribution/types'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const SEARCH_THRESHOLD = 6
+
+const { hideFooter, selectWorkspace } = defineProps<{
+  hideFooter?: boolean
+  selectWorkspace?: (id: string) => Promise<boolean>
+}>()
 
 const emit = defineEmits<{
   select: []
@@ -129,10 +139,14 @@ const {
   workspaces,
   isFetchingWorkspaces,
   isSwitching,
-  initState
+  initState,
+  error
 } = storeToRefs(workspaceStore)
 
-const isSelectionDisabled = computed(() => !isCloud && isSwitching.value)
+const choosing = ref(false)
+const isSelectionDisabled = computed(
+  () => choosing.value || (!isCloud && isSwitching.value)
+)
 
 const visibleWorkspaces = computed(() =>
   isFetchingWorkspaces.value
@@ -162,7 +176,11 @@ const noMatchQuery = computed(() =>
   filteredWorkspaces.value.length === 0 ? searchQuery.value.trim() : ''
 )
 
-const hasLoadError = computed(() => initState.value === 'error')
+const hasLoadError = computed(
+  () =>
+    initState.value === 'error' &&
+    !(error.value instanceof OpenCloudSsoChoiceRequired)
+)
 
 function retryLoad() {
   workspaceStore.initialize().catch((error: unknown) =>
@@ -174,6 +192,12 @@ function retryLoad() {
 }
 
 async function handleSelectWorkspace(id: string) {
-  if (await switchWorkspace(id)) emit('select')
+  if (isSelectionDisabled.value) return
+  choosing.value = true
+  try {
+    if (await (selectWorkspace ?? switchWorkspace)(id)) emit('select')
+  } finally {
+    choosing.value = false
+  }
 }
 </script>

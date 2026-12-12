@@ -6,7 +6,6 @@ import type { LocationQueryRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { isSafeExtensionBootActive } from '@/platform/customNodes/safeExtensionBoot'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
@@ -136,10 +135,8 @@ export function useWorkspaceUrlLoader() {
     workspaceId: string,
     isCurrent?: () => boolean
   ): Promise<boolean> {
-    const keepSafeBoot = isSafeExtensionBootActive()
-    await stripParam(keepSafeBoot ? { ...query, safe: '' } : query, isCurrent)
+    await stripParam(query, isCurrent)
     if (await switchWorkspace(workspaceId, isCurrent)) return true
-    if (keepSafeBoot) await stripParam(query, isCurrent)
     if (isCurrent?.() !== false) notifyStayed()
     return false
   }
