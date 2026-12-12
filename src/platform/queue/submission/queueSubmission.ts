@@ -1,5 +1,6 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
-import type { PromptError } from '@comfyorg/api-client/types'
+import type { NodeError, PromptError } from '@comfyorg/api-client/types'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
@@ -81,7 +82,11 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
+import type {
+  ComfyApp,
+  FailedVirtualNode,
+  QueuePromptOptions
+} from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
@@ -90,6 +95,56 @@ import {
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+
+interface PromptBuild {
+  readonly graph: LGraph
+  readonly runErrorKey: string | null
+  readonly startTime: number
+  readonly intent: WorkflowExecutionIntent
+  failure?: { node: FailedVirtualNode; graphLoadGeneration: number }
+}
+
+function virtualNodeFailure(
+  node: FailedVirtualNode,
+  error?: unknown
+): Record<string, NodeError> {
+  const message = getErrorMessage(error) ?? ''
+  return {
+    [String(node.id)]: {
+      class_type: node.type,
+      dependent_outputs: [],
+      errors: [{ type: 'virtual_node_failed', message, details: message }]
+    }
+  }
+}
+
+function recordPromptBuildFailure(
+  build: PromptBuild,
+  error?: unknown
+): boolean {
+  useTelemetry()?.trackExecutionOutcome({
+    startTime: build.startTime,
+    endTime: performance.now(),
+    success: false,
+    failureReason: 'prompt_build_failed',
+    ...build.intent
+  })
+  return (
+    !!build.failure &&
+    !failedBeforeGraphReload(build) &&
+    useExecutionErrorStore().surfaceNodeErrors(
+      virtualNodeFailure(build.failure.node, error),
+      build.runErrorKey
+    )
+  )
+}
+
+function failedBeforeGraphReload({ graph, failure }: PromptBuild): boolean {
+  return (
+    !!failure &&
+    hasQueueingGraphReloadedInPlace(graph, failure.graphLoadGeneration)
+  )
+}
 
 function ordinaryRunWithoutChat(
   output: ComfyApiWorkflow,
@@ -499,31 +554,56 @@ export class QueueSubmission {
           const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
+          const promptBuild: PromptBuild = {
+            graph: queueingGraph,
+            runErrorKey: queuedRunErrorKey,
+            startTime,
+            intent: workflowExecutionIntent
+          }
+          let rejectionShownInOverlay: boolean | undefined
           const p = await this.app
-            .graphToPrompt(queueingGraph)
+            .graphToPrompt(queueingGraph, {
+              onVirtualNodeFailure(node) {
+                promptBuild.failure = {
+                  node,
+                  graphLoadGeneration: getGraphLoadGeneration(queueingGraph)
+                }
+              }
+            })
             .catch((error: unknown) => {
-              telemetry?.trackExecutionOutcome({
-                startTime,
-                endTime: performance.now(),
-                success: false,
-                failureReason: 'prompt_build_failed',
-                ...workflowExecutionIntent
-              })
+              rejectionShownInOverlay = recordPromptBuildFailure(
+                promptBuild,
+                error
+              )
               reportError(error, {
                 surface: 'graph',
                 errorType: 'error_building_prompt',
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false
               })
+              if (
+                rejectionShownInOverlay ||
+                failedBeforeGraphReload(promptBuild)
+              )
+                return undefined
               throw error
             })
           if (
+            !rejectionShownInOverlay &&
             hasQueueingGraphReloadedInPlace(
               queueingGraph,
               queueingGraphGeneration
             )
           ) {
             stoppedOnWorkflowChange = true
+            break
+          }
+          if (!p) {
+            const shownInOverlay =
+              rejectionShownInOverlay ?? recordPromptBuildFailure(promptBuild)
+            if (!shownInOverlay)
+              useToast().error(t('toastMessages.failedToQueue'))
+            queueResultOverride = false
             break
           }
           let workflowContext: WorkflowExecutionContext | undefined

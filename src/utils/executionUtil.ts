@@ -11,6 +11,7 @@ import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
+import type { GraphToPromptOptions } from '@/types/comfy'
 
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
@@ -52,23 +53,29 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
  * @note Node widgets are updated before serialization to prepare queueing.
  *
  * @param graph The graph to convert.
- * @param options The options for the conversion.
- *  - `sortNodes`: Whether to sort the nodes by execution order.
+ * @param options See {@link GraphToPromptOptions}; `sortNodes` sorts the
+ * workflow's nodes by id.
  * @returns The workflow and node links
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: { sortNodes?: boolean } = {}
+  options: GraphToPromptOptions & { sortNodes?: boolean } = {}
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
-  const { sortNodes = false } = options
+  const { sortNodes = false, onVirtualNodeFailure } = options
 
   for (const node of graph.computeExecutionOrder(false)) {
     const innerNodes = node.getInnerNodes
       ? node.getInnerNodes(new Map())
       : [node]
     for (const innerNode of innerNodes) {
-      if (innerNode.isVirtualNode) {
+      if (!innerNode.isVirtualNode) continue
+      let applied = false
+      try {
         innerNode.applyToGraph?.()
+        applied = true
+      } finally {
+        if (!applied)
+          onVirtualNodeFailure?.({ id: innerNode.id, type: innerNode.type })
       }
     }
   }

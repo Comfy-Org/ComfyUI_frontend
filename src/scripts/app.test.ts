@@ -67,7 +67,11 @@ import type { useWorkflowValidation } from '@/platform/workflow/validation/compo
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
+import {
+  beginGraphLoad,
+  endGraphLoad,
+  isGraphLoading
+} from '@/core/graph/graphLoadState'
 import {
   createTestCanvas,
   createMockCanvasRenderingContext2D,
@@ -105,6 +109,8 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { PrimitiveNode } from '@/extensions/core/widgetInputs'
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
@@ -3755,6 +3761,413 @@ describe('ComfyApp', () => {
       runImageOutput.recordCachedNodes(promptId, [])
       runImageOutput.observeExecutionCompleted(promptId)
       expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    describe('when a virtual node throws while the prompt is built', () => {
+      function queueThrough(graph: LGraph) {
+        prepareEmptyPromptQueue(app, graph)
+        vi.mocked(app.graphToPrompt).mockRestore()
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          false
+        return vi.spyOn(api, 'queuePrompt')
+      }
+
+      function virtualNodeFailure(classType: string, message: string) {
+        return {
+          class_type: classType,
+          dependent_outputs: [],
+          errors: [{ type: 'virtual_node_failed', message, details: message }]
+        }
+      }
+
+      function addPresetText(graph: LGraph, thrown: unknown) {
+        class PresetText extends LGraphNode {
+          override isVirtualNode = true
+          override applyToGraph() {
+            throw thrown
+          }
+        }
+        const node = new PresetText('Preset Text')
+        node.type = 'PresetText|pysssss'
+        graph.add(node)
+        return node
+      }
+
+      function failedToQueueToast() {
+        return expect.objectContaining({
+          kind: 'error',
+          title: t('toastMessages.failedToQueue')
+        })
+      }
+
+      function swallowBuildErrors() {
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          try {
+            return await Reflect.apply(original, app, args)
+          } catch {
+            return undefined
+          }
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+      }
+
+      it("marks a pack's node with the thrown message and reports it in the errors overlay instead of rejecting", async () => {
+        const graph = new LGraph()
+        const thrown = new Error(
+          "Preset text 'portrait' not found. Please fix this and queue again."
+        )
+        const node = addPresetText(graph, thrown)
+        const post = queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const trackExecutionOutcome = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackExecutionOutcome })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+        expect(post).not.toHaveBeenCalled()
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(node.id)]: virtualNodeFailure(
+            'PresetText|pysssss',
+            thrown.message
+          )
+        })
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+        expect(useToast().toasts).toEqual([])
+        expect(reportError).toHaveBeenCalledWith(
+          thrown,
+          expect.objectContaining({ errorType: 'error_building_prompt' })
+        )
+        expect(trackExecutionOutcome).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ failureReason: 'prompt_build_failed' })
+        )
+        await nextTick()
+        expect(node.has_errors).toBe(true)
+      })
+
+      it('reports a failure shown in the errors overlay once when its graph is reloaded in place during the build', async () => {
+        const graph = new LGraph()
+        addPresetText(graph, new Error('missing preset'))
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          beginGraphLoad(graph)
+          endGraphLoad(graph)
+          return await Reflect.apply(original, app, args)
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+        expect(useToast().toasts).toEqual([])
+      })
+
+      it('reports the workflow change instead of marking a node that failed before its graph was reloaded in place', async () => {
+        const graph = new LGraph()
+        const node = addPresetText(graph, new Error('missing preset'))
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          try {
+            return await Reflect.apply(original, app, args)
+          } catch (error) {
+            beginGraphLoad(graph)
+            graph.remove(node)
+            endGraphLoad(graph)
+            throw error
+          }
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(true)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(false)
+        expect(useToast().toasts).toEqual([
+          expect.objectContaining({
+            kind: 'warning',
+            title: t('toastMessages.batchStoppedOnWorkflowChange', {
+              queued: 0,
+              requested: 1
+            })
+          })
+        ])
+      })
+
+      it('marks a core primitive whose target widget throws and rejects with the same error', async () => {
+        const graph = new LGraph()
+        const target = new LGraphNode('Target')
+        graph.add(target)
+        target.addInput('seed', 'INT')
+        target.inputs[0].widget = {
+          name: 'seed',
+          [GET_CONFIG]: () => ['INT', {}]
+        }
+        const thrown = new Error('seed rejected')
+        let armed = false
+        target.addWidget('number', 'seed', 111, () => {
+          if (armed) throw thrown
+        })
+        const primitive = new PrimitiveNode('Primitive')
+        primitive.type = 'PrimitiveNode'
+        graph.add(primitive)
+        primitive.connect(0, target, 0)
+        armed = true
+        const post = queueThrough(graph)
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(post).not.toHaveBeenCalled()
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(primitive.id)]: virtualNodeFailure(
+            'PrimitiveNode',
+            thrown.message
+          )
+        })
+      })
+
+      it.for([
+        { errorsTab: true, reportedIn: 'the errors overlay', toasts: [] },
+        {
+          errorsTab: false,
+          reportedIn: 'a toast',
+          toasts: [failedToQueueToast()]
+        }
+      ])(
+        'marks the node without a message, stops the queue and reports it in $reportedIn when an extension wrapper swallows the error, as Use Everywhere does while queueing',
+        async ({ errorsTab, toasts }) => {
+          const graph = new LGraph()
+          const node = addPresetText(graph, new Error('swallowed'))
+          const post = queueThrough(graph)
+          useSettingStore().settingValues[
+            'Comfy.RightSidePanel.ShowErrorsTab'
+          ] = errorsTab
+          swallowBuildErrors()
+
+          await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+          expect(post).not.toHaveBeenCalled()
+          expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+            [String(node.id)]: virtualNodeFailure('PresetText|pysssss', '')
+          })
+          expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(errorsTab)
+          expect(useToast().toasts).toEqual(toasts)
+        }
+      )
+
+      it.for([
+        { kind: 'an object without a prototype', thrown: Object.create(null) },
+        { kind: 'a plain object', thrown: { code: 'E_PRESET' } },
+        {
+          kind: 'an object whose message getter throws',
+          thrown: {
+            get message(): string {
+              throw new Error('message unavailable')
+            }
+          }
+        }
+      ])(
+        'rejects with $kind thrown by a pack and marks the node without a message',
+        async ({ thrown }) => {
+          const graph = new LGraph()
+          const node = addPresetText(graph, thrown)
+          queueThrough(graph)
+
+          await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+          expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+            [String(node.id)]: virtualNodeFailure('PresetText|pysssss', '')
+          })
+        }
+      )
+
+      it('queues the prompt and marks nothing when every virtual node applies', async () => {
+        const graph = new LGraph()
+        class AppliedVirtualNode extends LGraphNode {
+          override isVirtualNode = true
+          override applyToGraph() {}
+        }
+        graph.add(new AppliedVirtualNode('Applied'))
+        const post = queueThrough(graph).mockResolvedValue({ prompt_id: 'job' })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(true)
+
+        expect(post).toHaveBeenCalledOnce()
+        expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+      })
+
+      it('rejects with the thrown error, for the Run command to show, when the errors tab is off', async () => {
+        const graph = new LGraph()
+        const thrown = new Error('missing preset')
+        const node = addPresetText(graph, thrown)
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          false
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(node.id)]: virtualNodeFailure(
+            'PresetText|pysssss',
+            thrown.message
+          )
+        })
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(false)
+      })
+
+      it('marks a virtual node inside a subgraph by its execution id', async () => {
+        const rootGraph = createTestRootGraph()
+        const subgraph = createTestSubgraph({ rootGraph })
+        const thrown = new Error('inner failed')
+        const inner = addPresetText(subgraph, thrown)
+        const host = createTestSubgraphNode(subgraph)
+        rootGraph.add(host)
+        queueThrough(rootGraph)
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [`${host.id}:${inner.id}`]: virtualNodeFailure(
+            'PresetText|pysssss',
+            thrown.message
+          )
+        })
+      })
+
+      it('marks the node of the last failed build when a wrapper retries', async () => {
+        const graph = new LGraph()
+        const first = addPresetText(graph, new Error('first'))
+        const thrown = new Error('second')
+        const second = addPresetText(graph, thrown)
+        queueThrough(graph)
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          try {
+            return await Reflect.apply(original, app, args)
+          } catch {
+            Object.assign(first, { applyToGraph() {} })
+          }
+          return await Reflect.apply(original, app, args)
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+          [String(second.id)]: virtualNodeFailure(
+            'PresetText|pysssss',
+            thrown.message
+          )
+        })
+      })
+
+      it('stops the queue and tracks the build failure when a wrapper resolves without a prompt and no node failed', async () => {
+        const post = queueThrough(new LGraph())
+        Reflect.set(app, 'graphToPrompt', async function () {
+          return undefined
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+        const trackExecutionOutcome = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackExecutionOutcome })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+        expect(post).not.toHaveBeenCalled()
+        expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+        expect(trackExecutionOutcome).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            success: false,
+            failureReason: 'prompt_build_failed'
+          })
+        )
+        expect(useToast().toasts).toEqual([failedToQueueToast()])
+      })
+
+      it.for([
+        { errorsTab: true, reportedIn: 'the errors overlay' },
+        { errorsTab: false, reportedIn: 'the rejection' }
+      ])(
+        'resolves the Run image attempt once when the failure is reported in $reportedIn',
+        async ({ errorsTab }) => {
+          const graph = new LGraph()
+          const save = new LGraphNode('SaveImage')
+          save.comfyClass = 'SaveImage'
+          graph.add(save)
+          addPresetText(graph, new Error('missing preset'))
+          queueThrough(graph)
+          const settings = useSettingStore().settingValues
+          settings['Comfy.RightSidePanel.ShowErrorsTab'] = errorsTab
+          settings['Comfy.VueNodes.Enabled'] = true
+          const trackRunImageOutput = vi.fn()
+          const registry = new TelemetryRegistry()
+          registry.registerProvider({ trackRunImageOutput })
+          setTelemetryRegistry(registry)
+          onTestFinished(() => setTelemetryRegistry(null))
+
+          await app
+            .queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+            .catch(() => undefined)
+
+          expect(
+            trackRunImageOutput.mock.calls.map(([event]) => event)
+          ).toEqual([
+            expect.objectContaining({ phase: 'started' }),
+            expect.objectContaining({
+              phase: 'resolved',
+              outcome: 'submission_failed'
+            })
+          ])
+        }
+      )
+
+      it('does not open the errors overlay over a workflow the user switched to during the build', async () => {
+        const graph = new LGraph()
+        const thrown = new Error('late failure')
+        addPresetText(graph, thrown)
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const store = useExecutionErrorStore()
+        const original = app.graphToPrompt
+        const otherWorkflowErrors = {
+          '9': virtualNodeFailure('Other', 'older error')
+        }
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          store.setActiveGraph('33333333-3333-4333-8333-333333333333')
+          store.recordNodeErrors(otherWorkflowErrors)
+          return await Reflect.apply(original, app, args)
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(store.isErrorOverlayOpen).toBe(false)
+        expect(store.lastNodeErrors).toEqual(otherWorkflowErrors)
+      })
     })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {

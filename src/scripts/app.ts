@@ -165,6 +165,7 @@ import type {
   ComfyExtension,
   ComfyWidgetConstructor,
   CustomComfyWidgetConstructor,
+  GraphToPromptOptions,
   LoadGraphDataOptions,
   NodeDefsFetch,
   QueuePromptOptions
@@ -1933,8 +1934,12 @@ export class ComfyApp implements IComfyApp {
     })
   }
 
-  async graphToPrompt(graph = this.rootGraph) {
+  async graphToPrompt(
+    graph = this.rootGraph,
+    options: GraphToPromptOptions = {}
+  ) {
     return graphToPrompt(graph, {
+      ...options,
       sortNodes: useSettingStore().get('Comfy.Workflow.SortNodeIdOnSave')
     })
   }

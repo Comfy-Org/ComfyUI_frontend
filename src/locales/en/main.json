@@ -6357,6 +6357,15 @@
         "toastTitle": "Invalid workflow",
         "toastMessage": "{nodeName} is part of a circular connection."
       },
+      "virtual_node_failed": {
+        "title": "Could not queue",
+        "message": "A node failed while the workflow was being prepared to run.",
+        "details": "{nodeName} failed while the workflow was being prepared.",
+        "detailsWithRawDetails": "{nodeName} failed while the workflow was being prepared: {rawDetails}",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Could not queue",
+        "toastMessage": "{nodeName} failed while the workflow was being prepared."
+      },
       "image_not_loaded": {
         "title": "Image not loaded",
         "message": "The system couldn't load this image.",

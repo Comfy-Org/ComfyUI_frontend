@@ -199,6 +199,30 @@ describe('graphToPrompt', () => {
     expect(output[String(node1.id)].class_type).toBe('KSampler')
     expect(output[String(node2.id)].class_type).toBe('SaveImage')
   })
+
+  it('reports the failed virtual node by id and type, and rejects with its error', async () => {
+    const thrown = new Error('preset missing')
+    const node = makeNode('Preset Text', 'PresetText', true)
+    node.type = 'PresetText|pysssss'
+    Object.assign(node, {
+      applyToGraph() {
+        throw thrown
+      }
+    })
+    const failures: unknown[] = []
+
+    await expect(
+      graphToPrompt(buildGraph(node), {
+        onVirtualNodeFailure(failed) {
+          failures.push(failed)
+        }
+      })
+    ).rejects.toBe(thrown)
+
+    expect(failures).toStrictEqual([
+      { id: node.id, type: 'PresetText|pysssss' }
+    ])
+  })
 })
 
 describe('graphToPrompt _meta pack identity', () => {
