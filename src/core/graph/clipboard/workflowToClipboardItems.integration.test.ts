@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import {
   LGraph,
@@ -20,8 +22,56 @@ import { createUuidv4 } from '@/utils/uuid'
 import { workflowToClipboardItems } from './workflowToClipboardItems'
 
 vi.mock(import('@/services/litegraphService'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 describe('workflow clipboard insertion', () => {
+  it.for(['root', 'interior'])(
+    'refuses a stale legacy type in the %s before inserting any clipboard item',
+    (location) => {
+      const nodeType = 'test/stale-legacy-paste'
+      LiteGraph.registerNodeType(nodeType, class extends LGraphNode {})
+      const graph = new LGraph()
+      const retained = new LGraphNode('Retained')
+      graph.add(retained)
+      const canvas = createCanvas(graph)
+      onTestFinished(() => canvas.unbindEvents())
+      canvas.selectItems([retained])
+      const before = graph.serialize()
+      const legacy = serialisedNode(2, 'workflow>Unavailable', [210, 20])
+      const items: ClipboardItems = {
+        nodes: [serialisedNode(1, nodeType, [10, 20])]
+      }
+      if (location === 'root') items.nodes?.push(legacy)
+      else
+        items.subgraphs = [
+          {
+            ...workflow(nodeType),
+            name: 'Legacy interior',
+            inputNode: { id: -10, bounding: [0, 0, 75, 100] },
+            outputNode: { id: -20, bounding: [700, 0, 75, 100] },
+            nodes: [legacy]
+          }
+        ]
+
+      const result = canvas._deserializeItems(items, {})
+
+      expect(result).toBeUndefined()
+      expect(graph.serialize()).toEqual(before)
+      expect([...canvas.selectedItems]).toEqual([retained])
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'failure_pasting_legacy_group'
+      })
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title:
+            'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.'
+        })
+      ])
+    }
+  )
+
   it('pastes reroutes at their source-relative position', () => {
     const nodeType = 'test/workflow-clipboard'
 
@@ -37,10 +87,9 @@ describe('workflow clipboard insertion', () => {
 
     const graph = new LGraph()
     const canvas = createCanvas(graph)
-    const result = canvas._deserializeItems(
-      workflowToClipboardItems(workflow(nodeType)),
-      { position: [100, 100] }
-    )
+    const items = workflowToClipboardItems(workflow(nodeType))
+    assert.isDefined(items)
+    const result = canvas._deserializeItems(items, { position: [100, 100] })
 
     expect(result?.reroutes.get(toRerouteId(1))?.pos).toEqual([200, 140])
   })
@@ -76,10 +125,9 @@ describe('workflow clipboard insertion', () => {
     const existingLink = origin.connect(0, target, 0)!
     resolvedLinks.length = 0
 
-    createCanvas(graph)._deserializeItems(
-      workflowToClipboardItems(workflow(nodeType)),
-      { position: [100, 100] }
-    )
+    const items = workflowToClipboardItems(workflow(nodeType))
+    assert.isDefined(items)
+    createCanvas(graph)._deserializeItems(items, { position: [100, 100] })
 
     expect(resolvedLinks).not.toContain(existingLink)
   })
@@ -118,7 +166,7 @@ describe('workflow clipboard insertion', () => {
 })
 
 function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
-  return workflowToClipboardItems({
+  const items = workflowToClipboardItems({
     id: createUuidv4(),
     revision: 0,
     version: 1,
@@ -157,6 +205,8 @@ function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
       }
     ]
   })
+  assert.isDefined(items)
+  return items
 }
 
 function workflow(nodeType: string): SerialisableGraph {
