@@ -1,11 +1,14 @@
 import { getActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import {
   getWorkspaceId,
+  setStorageAccountSubject,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
+
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAgentComposerStore } from './agentComposerStore'
@@ -1780,5 +1783,27 @@ describe('composer prompt origin (PM-1474 F11)', () => {
     expect(store.workflowReferences).toEqual([
       { id: 'wf-hero', name: 'Hero', textOffset: 4 }
     ])
+  })
+})
+
+describe('composer account switch', () => {
+  it("does not carry one account's draft into the next account's storage", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const store = useAgentComposerStore()
+    store.trackDraftThread('thread-a')
+    store.restorePrompt({ text: 'draft for account A', references: [] })
+    await nextTick()
+    const keyA = StorageKeys.agentComposerDraft('account-a:personal')
+    expect(localStorage.getItem(keyA)).toContain('draft for account A')
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+
+    expect(store.prompt.text).toBe('')
+    expect(
+      localStorage.getItem(StorageKeys.agentComposerDraft('account-b:personal'))
+    ).toBeNull()
+    expect(localStorage.getItem(keyA)).toContain('draft for account A')
   })
 })

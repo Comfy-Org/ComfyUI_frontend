@@ -34,6 +34,8 @@ export function getWorkspaceId(): string {
 
 const accountSubject = shallowRef<string | null | undefined>(undefined)
 
+const apiKeySubject = shallowRef<string | null>(null)
+
 /** Records the signed-in account that Cloud browser storage is scoped to. */
 export function setStorageAccountSubject(
   subject: string | null | undefined
@@ -41,11 +43,23 @@ export function setStorageAccountSubject(
   accountSubject.value = subject
 }
 
+/** Records the validated API-key account, used when no other identity is signed in. */
+export function setStorageApiKeySubject(subject: string | null): void {
+  apiKeySubject.value = subject
+}
+
+/** The signed-in account Cloud storage is scoped to; null when signed out, undefined before auth reports. */
+export function getAccountStorageSubject(): string | null | undefined {
+  if (!isCloud) return undefined
+  const identity = accountSubject.value
+  return identity === undefined ? undefined : (identity ?? apiKeySubject.value)
+}
+
 /** The workspace and, on Cloud, the signed-in account; reactive to account changes. */
 export function getAccountStorageScope(): string {
   const workspaceId = getWorkspaceId()
-  const subject = accountSubject.value
-  if (!isCloud || subject === undefined) return workspaceId
+  const subject = getAccountStorageSubject()
+  if (subject === undefined) return workspaceId
   return `${encodeURIComponent(subject ?? 'unauthenticated')}:${workspaceId}`
 }
 

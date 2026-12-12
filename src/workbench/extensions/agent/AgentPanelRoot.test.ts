@@ -24892,6 +24892,9 @@ describe('AgentPanelRoot proactive qualification', () => {
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'workspace-other'
     })
+    // Bindings are per account, so the new account owns this tab afresh.
+    await nextTick()
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
     releasePreparation!()
 
     await waitFor(() =>

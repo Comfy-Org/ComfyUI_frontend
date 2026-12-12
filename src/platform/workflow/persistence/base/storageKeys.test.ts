@@ -32,6 +32,22 @@ describe('storageKeys', () => {
       expect(getAccountStorageScope()).toBe('unauthenticated:personal')
     })
 
+    it('scopes API-key sessions by the validated key account', async () => {
+      const {
+        getAccountStorageScope,
+        setStorageAccountSubject,
+        setStorageApiKeySubject
+      } = await import('./storageKeys')
+
+      setStorageAccountSubject(null)
+      setStorageApiKeySubject('key-account-a')
+      const first = getAccountStorageScope()
+      setStorageApiKeySubject('key-account-b')
+
+      expect(first).toBe('key-account-a:personal')
+      expect(getAccountStorageScope()).toBe('key-account-b:personal')
+    })
+
     it('stays workspace-only off Cloud', async () => {
       mockDistributionTypes.isCloud = false
       const { getAccountStorageScope, setStorageAccountSubject } =

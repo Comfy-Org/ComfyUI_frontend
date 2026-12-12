@@ -1,6 +1,6 @@
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { shallowReactive, toRaw, watch } from 'vue'
+import { computed, shallowReactive, toRaw, watch } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -105,12 +105,12 @@ export const useAgentWorkflowTabBindingStore = defineStore(
   'agentWorkflowTabBinding',
   () => {
     clearLegacyAgentStorage()
-    const storageKey = StorageKeys.agentWorkflowTabBindings(
-      getAccountStorageScope()
+    const storageKeyRef = computed(() =>
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope())
     )
     const bindingsStorage = safeLocalStorage.asStorage()
     const tabByWorkflow = useSafeLocalStorage<PersistedBindings>(
-      storageKey,
+      storageKeyRef,
       {},
       {
         listenToStorageChanges: false
@@ -121,10 +121,19 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
     const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
 
+    watch(storageKeyRef, () => {
+      boundInstances.clear()
+      refusedInstances.clear()
+      tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
+      workflows.openWorkflows
+        .map((tab) => ({ tab, path: tab.path }))
+        .forEach((open) => adoptOpenTab(open, false))
+    })
+
     function isStorageEventForBindings(event: StorageEvent): boolean {
       return (
         event.storageArea === bindingsStorage &&
-        (event.key === null || event.key === storageKey)
+        (event.key === null || event.key === storageKeyRef.value)
       )
     }
 
@@ -167,7 +176,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
 
     function syncFromStorage(event: StorageEvent): void {
       if (!isStorageEventForBindings(event)) return
-      const serialized = readStoredBindings(bindingsStorage, storageKey)
+      const serialized = readStoredBindings(
+        bindingsStorage,
+        storageKeyRef.value
+      )
       if (serialized === JSON.stringify(tabByWorkflow.value)) return
       const stored = parseBindings(serialized)
       if (stored === undefined) return
@@ -266,10 +278,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       }
       boundInstances.set(workflowId, toRaw(tab))
       if (restamp)
-        tabByWorkflow.value[workflowId] = {
-          ...record,
-          confirmedAt: Date.now()
-        }
+        tabByWorkflow.value[workflowId] = { ...record, confirmedAt: Date.now() }
     }
 
     function followRenamedTabs(open: OpenTab[], previous: OpenTab[]): void {

@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import {
   getAccountStorageScope,
+  getAccountStorageSubject,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
@@ -983,12 +984,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   ): number {
     holdPendingSendDraft(clientMessageId, backup)
     const id = ++nextGateHoldId
-    gateHold.value = {
-      id,
-      clientMessageId,
-      revision: revision.value,
-      snapshot
-    }
+    gateHold.value = { id, clientMessageId, revision: revision.value, snapshot }
     return id
   }
 
@@ -1007,12 +1003,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     holdPendingSendDraft(clientMessageId, backup)
     clearDraft()
     const id = ++nextGateHoldId
-    gateHold.value = {
-      id,
-      clientMessageId,
-      revision: revision.value,
-      snapshot
-    }
+    gateHold.value = { id, clientMessageId, revision: revision.value, snapshot }
     return id
   }
 
@@ -1537,6 +1528,23 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   watch(draftState, () => persistDraft(currentDraftKey()))
+
+  // The page outlives an account switch, so what it holds in memory would
+  // otherwise be persisted under the next account's keys.
+  watch(
+    getAccountStorageSubject,
+    (next, previous) => {
+      if (typeof previous !== 'string' || next === previous) return
+      keptDrafts.clear()
+      draftOwners.clear()
+      restoredDraftChats.clear()
+      deferredReloadBackups.value = []
+      draftThreadId.value = undefined
+      draftTabPath.value = undefined
+      clearDraft()
+    },
+    { flush: 'sync' }
+  )
 
   function discardSavedDraftForThread(threadId: string): void {
     const drafts = readSavedDrafts()

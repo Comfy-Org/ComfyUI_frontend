@@ -166,7 +166,7 @@ export const useAuthStore = defineStore('auth', () => {
       : (sessionUser.value?.id ?? currentUser.value?.uid)
   )
   watch(
-    () => userId.value ?? useApiKeyAuthStore().currentUser?.id ?? null,
+    () => userId.value ?? null,
     (id) => setStorageAccountSubject(id),
     { immediate: true, flush: 'sync' }
   )
