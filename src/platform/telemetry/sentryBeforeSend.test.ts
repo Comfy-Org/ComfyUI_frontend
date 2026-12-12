@@ -261,6 +261,7 @@ describe('sentryBeforeSend', () => {
       eventWithFrames('x is undefined', frames),
       {}
     )
+    expect(result).not.toBeNull()
     expect(result?.tags?.error_origin).toBeUndefined()
   })
 
