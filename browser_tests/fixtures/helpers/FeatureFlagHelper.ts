@@ -21,7 +21,6 @@ async function settleAll(operations: Iterable<Promise<void>>): Promise<void> {
   if (failure) throw failure.reason
 }
 
-/** The returned removal waits for in-flight merges, so none outlives its test. */
 async function routeMergedFeatures(
   target: Page | BrowserContext,
   url: string | ((url: URL) => boolean),
