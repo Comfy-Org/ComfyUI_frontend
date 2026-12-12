@@ -4,6 +4,7 @@ import { isThirdPartyErrorNoise } from '@comfyorg/shared-frontend-utils/telemetr
 
 import { isAbortError } from '@/utils/typeGuardUtil'
 
+import type { TelemetryErrorOrigin } from './errorOrigin'
 import { classifyTelemetryErrorOrigin } from './errorOrigin'
 
 function messageFrom(value: unknown): string | undefined {
@@ -74,26 +75,36 @@ export function sentryThirdPartyErrorFilter(
   }
 }
 
+/**
+ * The translation-safe `insertBefore` patch only forwards the caller's insert,
+ * so it is skipped when attributing an error: a vendor tag script run by that
+ * insert belongs to the vendor that inserted it.
+ */
+const DOM_INSERT_PASS_THROUGH = /(?:^|\.)insertBefore$/
+
 export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
   try {
     const frames = event.exception?.values?.at(-1)?.stacktrace?.frames ?? []
-    let path: string | undefined
+    let origin: TelemetryErrorOrigin | undefined
     for (let index = frames.length - 1; index >= 0; index--) {
-      const candidate = frames[index]?.abs_path ?? frames[index]?.filename
-      const normalized = candidate?.trim()
+      const frame = frames[index]
+      const normalized = (frame.abs_path ?? frame.filename)?.trim()
       if (
-        normalized &&
-        normalized !== '<anonymous>' &&
-        normalized !== '[native code]' &&
-        normalized !== 'native'
-      ) {
-        path = normalized
+        !normalized ||
+        normalized === '<anonymous>' ||
+        normalized === '[native code]' ||
+        normalized === 'native'
+      )
+        continue
+      origin = classifyTelemetryErrorOrigin(normalized)
+      if (
+        origin.origin !== 'first_party' ||
+        !DOM_INSERT_PASS_THROUGH.test(frame.function ?? '')
+      )
         break
-      }
     }
-    if (!path) return event
+    if (!origin) return event
 
-    const origin = classifyTelemetryErrorOrigin(path)
     if (origin.origin === 'first_party') return event
 
     return {
