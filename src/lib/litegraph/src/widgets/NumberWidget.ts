@@ -2,6 +2,7 @@ import type { INumericWidget } from '@comfyorg/graph-model/widgets'
 import { formatNumericWidgetValue } from '@/lib/litegraph/src/utils/numericWidget'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { evaluateInput, getWidgetStep } from '@/lib/litegraph/src/utils/widget'
+import { addDecimalSteps } from '@/utils/decimalStep'
 
 import { BaseSteppedWidget } from './BaseSteppedWidget'
 import type { WidgetEventOptions, WidgetValueOptions } from './BaseWidget'
@@ -28,11 +29,17 @@ export class NumberWidget
   }
 
   override incrementValue(options: WidgetEventOptions): void {
-    this.setValue(this.value + getWidgetStep(this.options), options)
+    this.setValue(
+      addDecimalSteps(this.value, getWidgetStep(this.options), 1),
+      options
+    )
   }
 
   override decrementValue(options: WidgetEventOptions): void {
-    this.setValue(this.value - getWidgetStep(this.options), options)
+    this.setValue(
+      addDecimalSteps(Number(this.value), getWidgetStep(this.options), -1),
+      options
+    )
   }
 
   override setValue(value: number, options?: WidgetValueOptions) {
@@ -55,11 +62,10 @@ export class NumberWidget
 
     if (delta) {
       // Handle left/right arrow clicks
-      this.setValue(this.value + delta * getWidgetStep(this.options), {
-        e,
-        node,
-        canvas
-      })
+      this.setValue(
+        addDecimalSteps(this.value, getWidgetStep(this.options), delta),
+        { e, node, canvas }
+      )
       return
     }
 
@@ -85,10 +91,9 @@ export class NumberWidget
     const delta = x < 40 ? -1 : x > width - 40 ? 1 : 0
 
     if (delta && x > -3 && x < width + 3) return
-    this.setValue(this.value + e.deltaX * getWidgetStep(this.options), {
-      e,
-      node,
-      canvas
-    })
+    this.setValue(
+      addDecimalSteps(this.value, getWidgetStep(this.options), e.deltaX),
+      { e, node, canvas }
+    )
   }
 }

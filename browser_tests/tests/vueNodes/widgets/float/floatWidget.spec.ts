@@ -168,6 +168,63 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     await expect.poll(() => graphWidget.getValue()).toBe(0.1)
   })
 
+  test.describe('Decimal stepping', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.TrimFloatTrailingZeros': false
+      }
+    })
+
+    test('exports exact values after typing, stepping and scrubbing', async ({
+      comfyPage,
+      comfyMouse
+    }) => {
+      const floatNode = await comfyPage.nodeOps.addNode(
+        'PrimitiveFloat',
+        {},
+        { x: 400, y: 200 }
+      )
+      await floatNode.centerOnNode()
+      const row = comfyPage.vueNodes.getWidgetRowByLabel('Float', 'value').first()
+      const { input, incrementButton } =
+        comfyPage.vueNodes.getInputNumberControls(row)
+      const graphWidget = await floatNode.getWidgetByName('value')
+
+      async function expectStoredValue(value: number) {
+        await expect.poll(() => graphWidget.getValue()).toBe(value)
+        const workflow = await comfyPage.workflow.getExportedWorkflow()
+        const serialized = workflow.nodes.find(
+          (node) => String(node.id) === floatNode.id
+        )
+        expect(serialized?.widgets_values).toEqual([value])
+      }
+
+      await input.fill('0.2')
+      await input.blur()
+      await expectStoredValue(0.2)
+
+      await incrementButton.click()
+      await expect(input).toHaveValue('0.3')
+      await expectStoredValue(0.3)
+
+      await input.fill('0.1')
+      await input.blur()
+      await expectStoredValue(0.1)
+
+      const label = row.getByText('value', { exact: true })
+      const box = await label.boundingBox()
+      if (!box) throw new Error('Float widget label has no bounding box')
+      const start = {
+        x: Math.round(box.x + box.width / 2),
+        y: Math.round(box.y + box.height / 2)
+      }
+      await comfyMouse.dragAndDrop(start, { x: start.x + 6, y: start.y })
+
+      await expect(input).toHaveValue('0.7')
+      await expectStoredValue(0.7)
+    })
+  })
+
   test('evaluates expression input using the widget precision', async ({
     comfyPage
   }) => {

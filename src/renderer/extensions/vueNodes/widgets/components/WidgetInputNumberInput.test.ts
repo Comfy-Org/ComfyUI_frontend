@@ -382,6 +382,14 @@ describe('WidgetInputNumberInput Value Binding', () => {
       expected: 120
     },
     {
+      name: 'decimal arithmetic',
+      start: 0.1,
+      step: 0.05,
+      max: 5000,
+      moves: [24],
+      expected: 0.3
+    },
+    {
       name: 'fractional',
       start: -0.75,
       step: 0.05,
@@ -422,7 +430,48 @@ describe('WidgetInputNumberInput Value Binding', () => {
 
       expect(
         Number(screen.getByRole('spinbutton').getAttribute('aria-valuenow'))
-      ).toBeCloseTo(expected, 12)
+      ).toBe(expected)
+    }
+  )
+
+  it.for([
+    { button: 'increment', start: 0.2, expected: 0.3 },
+    { button: 'decrement', start: 0.3, expected: 0.2 }
+  ])(
+    'emits exact decimal values for $button',
+    async ({ button, start, expected }) => {
+      const { emitted } = renderComponent(
+        createNumberInputWidget(start, 'float', { step2: 0.1, precision: 6 }),
+        start
+      )
+      await userEvent.click(screen.getByTestId(button))
+      expect(emitted()['update:modelValue']).toEqual([[expected]])
+    }
+  )
+
+  it('uses clean decimal arithmetic for a legacy fractional step', async () => {
+    const { emitted } = renderComponent(
+      createNumberInputWidget(0, 'float', { step: 10.7, precision: 2 }),
+      0
+    )
+    await userEvent.click(screen.getByTestId('increment'))
+    expect(emitted()['update:modelValue']).toEqual([[1.07]])
+  })
+
+  it.for([
+    { key: 'ArrowUp', start: 0.2, step: 0.1, expected: 0.3 },
+    { key: 'ArrowDown', start: 0.3, step: 0.1, expected: 0.2 },
+    { key: 'PageUp', start: 0.2, step: 0.001, expected: 0.21 },
+    { key: 'PageDown', start: 0.21, step: 0.001, expected: 0.2 }
+  ])(
+    'emits exact decimal values for $key',
+    async ({ key, start, step, expected }) => {
+      const { emitted } = renderComponent(
+        createNumberInputWidget(start, 'float', { step2: step, precision: 6 }),
+        start
+      )
+      await fireEvent.keyDown(screen.getByRole('spinbutton'), { key })
+      expect(emitted()['update:modelValue']).toEqual([[expected]])
     }
   )
 
