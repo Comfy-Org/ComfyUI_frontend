@@ -79,7 +79,7 @@ test.describe(
     })
 
     test.describe('with the partner-node token flag off', () => {
-      test.use({ agentRemoteConfig: {} })
+      test.use({ agentRemoteConfig: { partner_node_token: false } })
 
       test('sends no partner-node token', async ({
         comfyPage,
