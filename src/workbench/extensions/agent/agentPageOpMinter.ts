@@ -23,9 +23,14 @@ export interface AgentPanelOpMinterInputs {
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
+  /** The bound workflow tab's own live root graph, on the canvas or not. */
+  boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
-  /** Whether an open workflow tab holds a live root graph or subgraph with this id. */
-  isOpenWorkflowGraph?(graphId: string): boolean
+  /** Open tabs whose live graph `graphId` (root or subgraph) holds `nodeId`. */
+  openWorkflowsHoldingNode?(
+    graphId: string,
+    nodeId: NodeId
+  ): readonly ComfyWorkflow[]
   /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
   tabPathForWorkflow?(workflowId: string): string | undefined
   showWaitingEdits?(tabPaths: readonly string[]): void
@@ -95,11 +100,21 @@ export function retainDocOpMinterForPage(
     },
     getGraph: () => owner.inputs.getGraph(),
     boundRootGraphId: () => owner.inputs.boundRootGraphId(),
-    isBackgroundWorkflowRoot: (graphId: string) => {
+    boundGraph: () => owner.inputs.boundGraph?.() ?? null,
+    isHeldByUnboundTab: (graphId: string, nodeId: NodeId) =>
+      (owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []).some(
+        (workflow) => !owner.inputs.isBoundWorkflow(workflow)
+      ),
+    isBackgroundWorkflowWrite: (graphId: string, nodeId: NodeId) => {
       const visible = owner.inputs.getGraph()?.rootGraph
       if (visible?.id === graphId || visible?.subgraphs.has(graphId))
         return false
-      return owner.inputs.isOpenWorkflowGraph?.(graphId) ?? false
+      const holders =
+        owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []
+      return (
+        holders.length > 0 &&
+        !holders.some((workflow) => owner.inputs.isBoundWorkflow(workflow))
+      )
     },
     docInputNames: (nodeId: NodeId) => session()?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>

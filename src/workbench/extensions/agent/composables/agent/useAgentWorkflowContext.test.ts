@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ComfyWorkflow,
   LoadedComfyWorkflow
@@ -321,19 +322,45 @@ describe('useAgentWorkflowContext', () => {
       expect(context.visibleWorkflowIdFor(fromPartial<LGraph>({}))).toBeNull()
     })
 
-    it('recognizes the live root graph and subgraphs of any open tab', () => {
+    it('finds the open tabs whose live root graph or subgraph holds the node', () => {
+      const node = fromPartial({})
+      const holding = (id: unknown) => (id === toNodeId(7) ? node : null)
       const loaded = workflow('workflows/a.json', 'tab-a', {
         graph: fromPartial<LGraph>({
           id: 'graph-a',
-          subgraphs: new Map([['subgraph-a', fromPartial({})]])
+          getNodeById: holding,
+          nodes: [],
+          subgraphs: new Map([
+            ['subgraph-a', fromPartial({ getNodeById: holding, nodes: [] })]
+          ])
+        })
+      })
+      const duplicate = workflow('workflows/a-copy.json', 'tab-a-copy', {
+        graph: fromPartial<LGraph>({
+          id: 'graph-a',
+          getNodeById: () => null,
+          nodes: [],
+          subgraphs: new Map()
         })
       })
       const unloaded = workflow('workflows/b.json', 'tab-b', { graph: null })
-      const context = setup({ open: [loaded, unloaded], selected: loaded })
+      const context = setup({
+        open: [loaded, duplicate, unloaded],
+        selected: loaded
+      })
 
-      expect(context.isOpenWorkflowGraph('graph-a')).toBe(true)
-      expect(context.isOpenWorkflowGraph('subgraph-a')).toBe(true)
-      expect(context.isOpenWorkflowGraph('graph-closed')).toBe(false)
+      expect(context.openWorkflowsHoldingNode('graph-a', toNodeId(7))).toEqual([
+        loaded
+      ])
+      expect(
+        context.openWorkflowsHoldingNode('subgraph-a', toNodeId(7))
+      ).toEqual([loaded])
+      expect(context.openWorkflowsHoldingNode('graph-a', toNodeId(8))).toEqual(
+        []
+      )
+      expect(
+        context.openWorkflowsHoldingNode('graph-closed', toNodeId(7))
+      ).toEqual([])
     })
   })
 

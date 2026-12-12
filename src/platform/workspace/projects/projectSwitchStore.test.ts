@@ -1038,4 +1038,50 @@ describe('useProjectSwitchStore', () => {
       }
     ])
   })
+
+  it('tracks projects:project_switched as failed when swapProjectTabs throws an AbortError', async () => {
+    vi.mocked(useWorkflowService().loadBlankWorkflow).mockRejectedValueOnce(
+      new DOMException('Switch aborted', 'AbortError')
+    )
+    const projectSwitch = await loadedSwitch()
+
+    await expect(projectSwitch.switchTo('proj-studio')).rejects.toThrow(
+      'Switch aborted'
+    )
+
+    expect(projectSwitch.isSwitching).toBe(false)
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:project_switched',
+      properties: {
+        to_default: false,
+        from_default: true,
+        had_unsaved: false,
+        outcome: 'failed'
+      }
+    })
+  })
+
+  it('tracks projects:project_switched as stayed when the unsaved-work prompt throws an AbortError', async () => {
+    scenario.state.modified.add('workflows/b.json')
+    scenario.showTabs()
+    vi.mocked(showUnsavedWorkDialog).mockRejectedValueOnce(
+      new DOMException('Prompt aborted', 'AbortError')
+    )
+    const projectSwitch = await loadedSwitch()
+
+    await expect(projectSwitch.switchTo('proj-studio')).rejects.toThrow(
+      'Prompt aborted'
+    )
+
+    expect(projectSwitch.isSwitching).toBe(false)
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:project_switched',
+      properties: {
+        to_default: false,
+        from_default: true,
+        had_unsaved: true,
+        outcome: 'stayed'
+      }
+    })
+  })
 })

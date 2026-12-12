@@ -832,7 +832,10 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_DIALOG_SHOWN
       readonly properties: {
         readonly source: 'cloud_button' | 'errors_panel'
+        /** One id per cloud button dialog. The same id is on its `check_started`, its close and its first Deploy on Platform click; `check_failed` does not carry it. */
+        readonly correlation_id?: string
       } & (
+        | { readonly state: 'consent' }
         | {
             readonly state: 'ready'
             readonly asks_to_sign_in: boolean
@@ -885,6 +888,18 @@ export type RunOnCloudTelemetryEvent =
           | 'missing_models'
         /** `done` when a card opened Cloud, Platform or an agent and closed itself; `dismissed` when the user pressed a card's close control; `closed` for any other close (Escape, a click outside, or the app closing it). */
         readonly outcome: 'done' | 'dismissed' | 'closed'
+        readonly correlation_id: string
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_STARTED
+      readonly properties: {
+        readonly source: 'cloud_button'
+        /** `button` when the user pressed Check compatibility; `remembered` when the check started on its own because they chose "Don't ask again" before. */
+        readonly trigger: 'button' | 'remembered'
+        /** Whether "Don't ask again" was ticked on this click. Always false for `remembered`. */
+        readonly dont_ask_again: boolean
+        readonly correlation_id: string
       }
     }
   | {
@@ -1028,6 +1043,12 @@ export type ProjectActionRefusedSurface =
   | 'workflow_copy'
   | 'deployments'
 
+export type ProjectRunTargetRepickSource = 'dialog' | 'menu' | 'auto'
+
+export type ProjectRunTargetRepickOutcome = 'picked' | 'not_now'
+
+export type ProjectRunTargetUnavailableReason = 'pick_gone' | 'nothing_allowed'
+
 export type ProjectsTelemetryEvent =
   | {
       readonly name: typeof TelemetryEvents.PROJECTS_SWITCHER_OPENED
@@ -1091,6 +1112,24 @@ export type ProjectsTelemetryEvent =
       readonly properties: {
         readonly code: ProjectActionRefusedCode
         readonly surface: ProjectActionRefusedSurface
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_REPICKED
+      readonly properties: {
+        readonly source: ProjectRunTargetRepickSource
+        readonly option_count_bucket: ProjectCountBucket
+        readonly outcome: ProjectRunTargetRepickOutcome
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_FALLBACK_APPLIED
+      readonly properties?: undefined
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN
+      readonly properties: {
+        readonly reason: ProjectRunTargetUnavailableReason
       }
     }
 
@@ -1647,7 +1686,11 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   canvas_live_node_count: number | null
   /** A recorded edit left the targeted tab empty since the previous send (agent projections excluded). */
   canvas_cleared_since_last_send: boolean
+  /** Source of the edit that emptied the targeted tab since the previous send; omitted when it did not empty. */
+  canvas_emptied_by?: AgentCanvasEmptiedBy
 }
+/** Edit source that left an Agent-bound tab empty. */
+export type AgentCanvasEmptiedBy = 'local' | 'undo_redo' | 'load' | 'agent'
 /** Stale causes reported by the Agent follower. */
 export type AgentSendCanvasStaleCause =
   | 'doc_reset'
@@ -2800,6 +2843,7 @@ export const TelemetryEvents = {
   RUN_ON_CLOUD_CHECK_FAILED: 'app:run_on_cloud_check_failed',
   RUN_ON_CLOUD_SAVE_FIRST_BLOCKED: 'app:run_on_cloud_save_first_blocked',
   RUN_ON_CLOUD_DIALOG_CLOSED: 'app:run_on_cloud_dialog_closed',
+  RUN_ON_CLOUD_CHECK_STARTED: 'app:run_on_cloud_check_started',
   RUN_ON_CLOUD_PLATFORM_TAB_BLOCKED: 'app:run_on_cloud_platform_tab_blocked',
 
   LOCAL_MCP_EXPOSED: 'app:local_mcp_exposed',
@@ -2825,6 +2869,10 @@ export const TelemetryEvents = {
   PROJECTS_WORKFLOW_DELETED: 'projects:workflow_deleted',
   PROJECTS_OWNER_NOTICE_VIEWED: 'projects:owner_notice_viewed',
   PROJECTS_ACTION_REFUSED: 'projects:action_refused',
+  PROJECTS_RUN_TARGET_REPICKED: 'projects:run_target_repicked',
+  PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
+  PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
+    'projects:run_target_unavailable_shown',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const
