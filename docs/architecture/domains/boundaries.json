@@ -1624,6 +1624,7 @@
           "src/composables/useRunButtonTelemetry.test.ts",
           "src/platform/telemetry/TelemetryRegistry.test.ts",
           "src/platform/telemetry/hostTelemetryEnabled.ts",
+          "src/platform/telemetry/hostTelemetryEnabled.test.ts",
           "src/platform/telemetry/hostUserIdSync.ts",
           "src/platform/telemetry/hostUserIdSync.test.ts",
           "src/platform/telemetry/initHostTelemetry.ts",
