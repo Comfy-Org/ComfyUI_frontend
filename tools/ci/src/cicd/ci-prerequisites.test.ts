@@ -414,31 +414,54 @@ describe('candidate prerequisites', () => {
   )
 })
 
-it('skips preview auth only for known low-risk changes', () => {
-  for (const [files, force, expected] of [
-    [
-      [
-        'README.md',
-        'docs/setup.md',
-        'src/platform/graphRepair/rerouteNodeRepair.ts'
-      ],
-      'false',
-      'false'
+it.for([
+  {
+    name: 'skips documentation and graph repair code',
+    files: [
+      'README.md',
+      'docs/setup.md',
+      'src/platform/graphRepair/rerouteNodeRepair.ts'
     ],
-    [['src/platform/graphRepair/chart.css'], 'false', 'false'],
-    [['docs/setup.md'], 'true', 'true'],
-    [['README.md', 'unknown.ts'], 'false', 'true'],
-    [['docs/Auth.md'], 'false', 'true'],
-    [['packages/shared/index.ts'], 'false', 'true'],
-    [['.github/scripts/preview-auth.mjs'], 'false', 'true'],
-    [[], 'false', 'true']
-  ] as const) {
-    const run = spawnSync('bash', ['.github/scripts/preview-auth-scope.sh'], {
-      input: files.map((file) => file + '\0').join(''),
-      encoding: 'utf8',
-      env: { PATH: process.env.PATH, FORCE_AUTH_E2E: force }
-    })
-    expect(run.status).toBe(0)
-    expect(run.stdout.trim()).toBe(expected)
-  }
+    expected: false
+  },
+  {
+    name: 'skips graph repair styles',
+    files: ['src/platform/graphRepair/chart.css'],
+    expected: false
+  },
+  {
+    name: 'runs for forced documentation checks',
+    files: ['docs/setup.md'],
+    force: true,
+    expected: true
+  },
+  {
+    name: 'runs for mixed changes',
+    files: ['README.md', 'unknown.ts'],
+    expected: true
+  },
+  {
+    name: 'runs for authentication documentation',
+    files: ['docs/Auth.md'],
+    expected: true
+  },
+  {
+    name: 'runs for shared code',
+    files: ['packages/shared/index.ts'],
+    expected: true
+  },
+  {
+    name: 'runs for the preview runner',
+    files: ['.github/scripts/preview-auth.mts'],
+    expected: true
+  },
+  { name: 'runs for an empty diff', files: [], expected: true }
+])('preview auth $name', ({ files, force = false, expected }) => {
+  const run = spawnSync('bash', ['.github/scripts/preview-auth-scope.sh'], {
+    input: files.map((file) => file + '\0').join(''),
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, FORCE_AUTH_E2E: String(force) }
+  })
+  expect(run.status).toBe(0)
+  expect(run.stdout.trim()).toBe(String(expected))
 })
