@@ -1,0 +1,106 @@
+---
+# Adds the static preview link to the unified PR report. Comfy-Org/cloud sets
+# the `preview/static` commit status on the PR head once the preview build is
+# uploaded; that status is the signal, and this workflow only reads GitHub
+# metadata. It runs the default branch's definition and never checks out PR
+# code. The link is rebuilt from the PR number and
+# vars.PR_STATIC_PREVIEW_DOMAIN, and is written only when it matches the
+# status's target URL exactly and the status came from
+# vars.PR_STATIC_PREVIEW_STATUS_SENDER.
+
+name: 'PR: Static Preview Report'
+
+on:
+  status:
+
+permissions: {}
+
+concurrency:
+  group: pr-static-preview-report-${{ github.event.sha }}
+  cancel-in-progress: true
+
+jobs:
+  comment:
+    if: >
+      github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      github.event.context == 'preview/static' &&
+      github.event.state == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Resolve the previewed PR
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.event.sha }}
+          TARGET_URL: ${{ github.event.target_url }}
+          SENDER: ${{ github.event.sender.login }}
+          EXPECTED_SENDER: ${{ vars.PR_STATIC_PREVIEW_STATUS_SENDER }}
+          PREVIEW_DOMAIN: ${{ vars.PR_STATIC_PREVIEW_DOMAIN || 'PREVIEW_DOMAIN_TBD.example' }}
+          REPORT_FILE: ${{ runner.temp }}/static-preview-report.md
+        run: |
+          set -euo pipefail
+          skip() {
+            echo "::notice title=No static preview report::$1"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          if [ "$PREVIEW_DOMAIN" = PREVIEW_DOMAIN_TBD.example ]; then
+            skip "vars.PR_STATIC_PREVIEW_DOMAIN is not set"
+          fi
+          if ! [[ "$PREVIEW_DOMAIN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+            echo "::error title=Invalid PREVIEW_DOMAIN::expected a lowercase host name"
+            exit 1
+          fi
+          if [ -z "$EXPECTED_SENDER" ] || [ "$SENDER" != "$EXPECTED_SENDER" ]; then
+            skip "the status was not sent by vars.PR_STATIC_PREVIEW_STATUS_SENDER"
+          fi
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            skip "the status names no full commit SHA"
+          fi
+
+          numbers=$(gh api "repos/${REPOSITORY}/commits/${SHA}/pulls" \
+            | jq -r --arg sha "$SHA" --arg repo "$REPOSITORY" \
+              '.[] | select(.state == "open" and .head.sha == $sha and .head.repo.full_name == $repo) | .number')
+
+          for number in $numbers; do
+            [[ "$number" =~ ^[1-9][0-9]*$ ]] || continue
+            url="https://pr-${number}.${PREVIEW_DOMAIN}"
+            if [ "${TARGET_URL%/}" = "$url" ]; then
+              {
+                echo "## 🔎 Static preview"
+                echo ""
+                echo "Preview: ${url} @ \`${SHA:0:7}\`"
+                echo ""
+                echo "<sub>A static cloud build of this commit against shared testcloud, behind Cloudflare Access. Removed when the PR closes or merges. [About static previews](https://github.com/${REPOSITORY}/blob/main/docs/pr-static-previews.md)</sub>"
+              } > "$REPORT_FILE"
+              {
+                echo "skip=false"
+                echo "number=${number}"
+                echo "report=${REPORT_FILE}"
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          skip "no open same-repo PR at ${SHA:0:7} matches the status's target URL"
+
+      - name: Checkout default branch
+        if: steps.preview.outputs.skip == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      - name: Upsert preview section into unified report
+        if: steps.preview.outputs.skip == 'false'
+        uses: ./.github/actions/upsert-comment-section
+        with:
+          pr-number: ${{ steps.preview.outputs.number }}
+          section-name: preview
+          section-content-file: ${{ steps.preview.outputs.report }}
+          comment-marker: '<!-- COMFYUI_FRONTEND_PR_REPORT -->'
+          token: ${{ github.token }}
