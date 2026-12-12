@@ -97,12 +97,11 @@ export const useLocalMcpStore = defineStore('localMcp', () => {
     if (connected.value || stopQueueWatch) return
     watchStartedAt = Date.now()
     const queueStore = useQueueStore()
-    // Only history jobs: a running or pending job's detail has no workflow,
-    // so its usage source cannot be read until it finishes.
     stopQueueWatch = watch(
-      () => queueStore.historyTasks,
+      () => queueStore.tasks,
       (tasks) => {
-        for (const { job } of tasks) {
+        for (const { job, isHistory } of tasks) {
+          if (!isHistory) continue
           if (job.create_time < watchStartedAt) continue
           if (inspectedJobIds.has(job.id) || inFlightJobIds.has(job.id))
             continue
