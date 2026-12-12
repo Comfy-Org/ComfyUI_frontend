@@ -36,7 +36,11 @@
         <span :title="project.label" class="min-w-0 truncate">{{
           project.label
         }}</span>
-        <Badge v-if="project.isDefault" variant="square" severity="secondary">
+        <Badge
+          v-if="project.isDefault"
+          variant="outline"
+          class="py-px text-muted-foreground"
+        >
           {{ $t('projects.switcher.defaultBadge') }}
         </Badge>
         <span
