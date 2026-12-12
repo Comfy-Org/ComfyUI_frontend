@@ -686,18 +686,24 @@ describe('ConversationView', () => {
       expect(scrollTo).not.toHaveBeenCalled()
     })
 
-    it('keeps following paused when an upward wheel fires before scrollTop moves during a toggle', async () => {
-      const { scroll, geometry, scrollTo, summary } =
-        await mountCompletedTurnAtEnd()
-      await clickSummary(summary)
-      scrollTo.mockClear()
+    it.for([
+      { label: 'an upward wheel', init: { deltaY: -100 } },
+      { label: 'a horizontal wheel', init: { deltaX: 50, deltaY: 0 } }
+    ])(
+      'keeps following paused when $label fires at the end during a toggle',
+      async ({ init }) => {
+        const { scroll, geometry, scrollTo, summary } =
+          await mountCompletedTurnAtEnd()
+        await clickSummary(summary)
+        scrollTo.mockClear()
 
-      scroll.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }))
-      geometry.trace = 200
-      dispatchResize()
+        scroll.dispatchEvent(new WheelEvent('wheel', init))
+        geometry.trace = 200
+        dispatchResize()
 
-      expect(scrollTo).not.toHaveBeenCalled()
-    })
+        expect(scrollTo).not.toHaveBeenCalled()
+      }
+    )
 
     it('hides Latest when a conversation read from the top is emptied', async () => {
       const { store, scroll } = await mountCompletedTurnAtEnd({ scrollTop: 0 })
@@ -721,7 +727,11 @@ describe('ConversationView', () => {
         await clickSummary(summary)
 
         scroll.scrollTop = 499.5
-        scroll.dispatchEvent(new Event(type))
+        scroll.dispatchEvent(
+          type === 'wheel'
+            ? new WheelEvent('wheel', { deltaY: 100 })
+            : new Event(type)
+        )
         geometry.trace = 200
         dispatchResize()
 
@@ -735,7 +745,7 @@ describe('ConversationView', () => {
       await clickSummary(summary)
 
       scroll.scrollTop = 490
-      scroll.dispatchEvent(new Event('wheel'))
+      scroll.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }))
       geometry.trace = 200
       dispatchResize()
 
@@ -749,7 +759,7 @@ describe('ConversationView', () => {
       geometry.trace = 200
       dispatchResize()
 
-      await fireEvent.wheel(scroll)
+      await fireEvent.wheel(scroll, { deltaY: -100 })
       geometry.content = 1_200
       dispatchResize()
 
@@ -762,7 +772,7 @@ describe('ConversationView', () => {
       await clickSummary(summary)
       geometry.trace = 200
       dispatchResize()
-      await fireEvent.wheel(scroll)
+      await fireEvent.wheel(scroll, { deltaY: 100 })
       geometry.content = 1_200
       dispatchResize()
 

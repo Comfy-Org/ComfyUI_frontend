@@ -7,16 +7,16 @@ export type ConversationFollowIntent =
 
 export type ConversationFollowEvent =
   | { type: 'trace_toggled'; traceId: string; open: boolean }
-  | { type: 'trace_settled'; traceId: string; atBottom: boolean }
-  | { type: 'user_input'; atBottom: boolean }
+  | { type: 'trace_settled'; traceId: string; atEnd: boolean }
+  | { type: 'user_input'; atEnd: boolean }
   | { type: 'scrolled'; atEnd: boolean }
   | { type: 'reset_to_latest' }
 
 export const LATEST_INTENT: ConversationFollowIntent = { kind: 'latest' }
 const READING_INTENT: ConversationFollowIntent = { kind: 'reading' }
 
-function intentForPosition(atBottom: boolean): ConversationFollowIntent {
-  return atBottom ? LATEST_INTENT : READING_INTENT
+function intentForPosition(atEnd: boolean): ConversationFollowIntent {
+  return atEnd ? LATEST_INTENT : READING_INTENT
 }
 
 function toggleTrace(
@@ -36,10 +36,10 @@ function toggleTrace(
 function settlePausedTrace(
   intent: ConversationFollowIntent,
   traceId: string,
-  atBottom: boolean
+  atEnd: boolean
 ): ConversationFollowIntent {
   if (intent.kind !== 'paused' || !intent.traceIds.has(traceId)) return intent
-  if (intent.traceIds.size === 1) return intentForPosition(atBottom)
+  if (intent.traceIds.size === 1) return intentForPosition(atEnd)
   const traceIds = new Set(intent.traceIds)
   traceIds.delete(traceId)
   return { kind: 'paused', traceIds }
@@ -53,11 +53,9 @@ export function reduceConversationFollow(
     case 'trace_toggled':
       return toggleTrace(intent, event.traceId, event.open)
     case 'trace_settled':
-      return settlePausedTrace(intent, event.traceId, event.atBottom)
+      return settlePausedTrace(intent, event.traceId, event.atEnd)
     case 'user_input':
-      return intent.kind === 'paused'
-        ? intentForPosition(event.atBottom)
-        : intent
+      return intent.kind === 'paused' ? intentForPosition(event.atEnd) : intent
     case 'scrolled':
       return intent.kind === 'paused' ? intent : intentForPosition(event.atEnd)
     case 'reset_to_latest':

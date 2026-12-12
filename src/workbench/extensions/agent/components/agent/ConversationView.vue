@@ -166,8 +166,11 @@ function isTranscriptInteraction(
   )
 }
 
-function isUpwardWheel(event: Event): boolean {
-  return event instanceof WheelEvent && event.deltaY < 0
+function isIgnoredWheel(event: Event, atEnd: boolean): boolean {
+  return (
+    event instanceof WheelEvent &&
+    (event.deltaY === 0 || (atEnd && event.deltaY < 0))
+  )
 }
 
 function handleUserScrollInput(event: Event): void {
@@ -175,11 +178,11 @@ function handleUserScrollInput(event: Event): void {
   const element = scrollContainer.value
   if (followIntent.value.kind !== 'paused' || !element) return
   if (isTranscriptInteraction(event, element)) return
-  const withinTolerance = isWithinBottom(element, followIntentTolerancePx)
-  if (withinTolerance && isUpwardWheel(event)) return
+  const atEnd = isWithinBottom(element, followIntentTolerancePx)
+  if (isIgnoredWheel(event, atEnd)) return
   dispatchFollow({
     type: 'user_input',
-    atBottom: withinTolerance
+    atEnd
   })
 }
 
@@ -200,11 +203,16 @@ function traceToggled(traceId: string, open: boolean): void {
 
 function traceSettled(traceId: string): void {
   const element = scrollContainer.value
-  if (!element) return
+  if (
+    followIntent.value.kind !== 'paused' ||
+    !followIntent.value.traceIds.has(traceId) ||
+    !element
+  )
+    return
   dispatchFollow({
     type: 'trace_settled',
     traceId,
-    atBottom: isWithinBottom(element, followIntentTolerancePx)
+    atEnd: isWithinBottom(element, followIntentTolerancePx)
   })
 }
 

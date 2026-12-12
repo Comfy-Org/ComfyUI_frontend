@@ -27,7 +27,7 @@ const pausedAB: ConversationFollowIntent = {
 describe('reduceConversationFollow', () => {
   it.for<Transition>([
     {
-      name: 'scrolled at bottom',
+      name: 'scrolled at end',
       intent: latest,
       event: { type: 'scrolled', atEnd: true },
       expected: latest
@@ -39,15 +39,15 @@ describe('reduceConversationFollow', () => {
       expected: latest
     },
     {
-      name: 'user_input away from bottom',
+      name: 'user_input away from end',
       intent: latest,
-      event: { type: 'user_input', atBottom: false },
+      event: { type: 'user_input', atEnd: false },
       expected: latest
     },
     {
       name: 'stray trace_settled',
       intent: latest,
-      event: { type: 'trace_settled', traceId: 'a', atBottom: false },
+      event: { type: 'trace_settled', traceId: 'a', atEnd: false },
       expected: latest
     },
     {
@@ -69,19 +69,19 @@ describe('reduceConversationFollow', () => {
       expected: reading
     },
     {
-      name: 'user_input at bottom',
+      name: 'user_input at end',
       intent: reading,
-      event: { type: 'user_input', atBottom: true },
+      event: { type: 'user_input', atEnd: true },
       expected: reading
     },
     {
       name: 'stray trace_settled',
       intent: reading,
-      event: { type: 'trace_settled', traceId: 'a', atBottom: true },
+      event: { type: 'trace_settled', traceId: 'a', atEnd: true },
       expected: reading
     },
     {
-      name: 'scrolled back to bottom',
+      name: 'scrolled back to end',
       intent: reading,
       event: { type: 'scrolled', atEnd: true },
       expected: latest
@@ -93,7 +93,7 @@ describe('reduceConversationFollow', () => {
       expected: latest
     },
     {
-      name: 'scrolled at bottom',
+      name: 'scrolled at end',
       intent: pausedA,
       event: { type: 'scrolled', atEnd: true },
       expected: pausedA
@@ -107,7 +107,7 @@ describe('reduceConversationFollow', () => {
     {
       name: 'different trace settled',
       intent: pausedA,
-      event: { type: 'trace_settled', traceId: 'b', atBottom: true },
+      event: { type: 'trace_settled', traceId: 'b', atEnd: true },
       expected: pausedA
     },
     {
@@ -117,27 +117,27 @@ describe('reduceConversationFollow', () => {
       expected: pausedA
     },
     {
-      name: 'active trace settled at bottom',
+      name: 'active trace settled at end',
       intent: pausedA,
-      event: { type: 'trace_settled', traceId: 'a', atBottom: true },
+      event: { type: 'trace_settled', traceId: 'a', atEnd: true },
       expected: latest
     },
     {
       name: 'active trace settled away',
       intent: pausedA,
-      event: { type: 'trace_settled', traceId: 'a', atBottom: false },
+      event: { type: 'trace_settled', traceId: 'a', atEnd: false },
       expected: reading
     },
     {
-      name: 'user_input at bottom',
+      name: 'user_input at end',
       intent: pausedA,
-      event: { type: 'user_input', atBottom: true },
+      event: { type: 'user_input', atEnd: true },
       expected: latest
     },
     {
-      name: 'user_input away from bottom',
+      name: 'user_input away from end',
       intent: pausedA,
-      event: { type: 'user_input', atBottom: false },
+      event: { type: 'user_input', atEnd: false },
       expected: reading
     },
     {
@@ -149,7 +149,7 @@ describe('reduceConversationFollow', () => {
     {
       name: 'unrelated trace settled',
       intent: pausedAB,
-      event: { type: 'trace_settled', traceId: 'c', atBottom: true },
+      event: { type: 'trace_settled', traceId: 'c', atEnd: true },
       expected: pausedAB
     }
   ])(
@@ -195,13 +195,13 @@ describe('reduceConversationFollow', () => {
     {
       name: 'second trace settles first',
       intent: pausedAB,
-      event: { type: 'trace_settled', traceId: 'b', atBottom: true },
+      event: { type: 'trace_settled', traceId: 'b', atEnd: true },
       expected: { kind: 'paused', traceIds: new Set(['a']) }
     },
     {
       name: 'first trace settles first',
       intent: pausedAB,
-      event: { type: 'trace_settled', traceId: 'a', atBottom: true },
+      event: { type: 'trace_settled', traceId: 'a', atEnd: true },
       expected: { kind: 'paused', traceIds: new Set(['b']) }
     }
   ])('$intent.kind -> $expected.kind: $name', ({ intent, event, expected }) => {
