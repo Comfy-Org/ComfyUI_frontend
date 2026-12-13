@@ -5,10 +5,11 @@ import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 
 import en from '@/locales/en/main.json'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetInputNumberInput from './WidgetInputNumberInput.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { registerTestWidget } from './widgetTestUtils'
 
 const i18n = createI18n({
   legacy: false,
@@ -19,28 +20,23 @@ const i18n = createI18n({
 function createNumberInputWidget(
   value: number = 0,
   type: 'int' | 'float' = 'int',
-  options: SimplifiedWidget['options'] = {},
-  callback?: (value: number) => void
-): SimplifiedWidget<number> {
-  return createMockWidget<number>({
+  options: IWidgetOptions = {}
+): WidgetId {
+  return registerTestWidget({
     value,
     name: 'test_input_number',
     type,
-    options,
-    callback
+    options
   })
 }
 
-function renderComponent(
-  widget: SimplifiedWidget<number>,
-  modelValue: number | undefined
-) {
+function renderComponent(widgetId: WidgetId, modelValue: number | undefined) {
   return render(WidgetInputNumberInput, {
     global: {
       plugins: [i18n]
     },
     props: {
-      widget,
+      widgetId,
       modelValue
     }
   })
@@ -75,6 +71,52 @@ describe('WidgetInputNumberInput Value Binding', () => {
     expect(input).toHaveValue('123,456,789')
     expect(emitted()['update:modelValue']).toEqual([[123456789]])
   })
+
+  it("accepts the browser locale's decimal comma when the UI is English", async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE'])
+    const user = userEvent.setup()
+    const { emitted } = renderComponent(
+      createNumberInputWidget(0, 'float', { precision: 2 }),
+      0
+    )
+    const input = screen.getByRole('spinbutton')
+
+    await user.clear(input)
+    await user.type(input, '1,25{Enter}')
+
+    expect(emitted()['update:modelValue']).toEqual([[1.25]])
+  })
+
+  it.for([
+    { typed: '1.000', emitted: [[1000]] },
+    { typed: '1.000.000', emitted: [[1000000]] },
+    { typed: '.', emitted: undefined }
+  ])(
+    'commits grouped "$typed" in a German UI as $emitted',
+    async ({ typed, emitted: expected }) => {
+      const user = userEvent.setup()
+      const { emitted } = render(WidgetInputNumberInput, {
+        global: {
+          plugins: [
+            createI18n({ legacy: false, locale: 'de', messages: { de: en } })
+          ]
+        },
+        props: {
+          widgetId: createNumberInputWidget(5, 'int', {
+            useGrouping: true,
+            max: 10_000_000
+          }),
+          modelValue: 5
+        }
+      })
+      const input = screen.getByRole('spinbutton')
+
+      await user.clear(input)
+      await user.type(input, `${typed}{Enter}`)
+
+      expect(emitted()['update:modelValue']).toEqual(expected)
+    }
+  )
 
   it.for([
     {
@@ -275,7 +317,7 @@ describe('WidgetInputNumberInput Value Binding', () => {
       const user = userEvent.setup()
       const seed = 1_000_000_000
       const { rerender } = renderComponent(
-        createMockWidget<number>({
+        registerTestWidget({
           name: 'seed',
           type: 'int',
           value: seed,

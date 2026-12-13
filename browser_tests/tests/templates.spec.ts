@@ -68,9 +68,23 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
   test.describe('first-time user', () => {
     test.use({ initialSettings: { 'Comfy.TutorialCompleted': false } })
 
+    test('first launch shows the start screen with Popular templates, not the dialog', async ({
+      comfyPage
+    }) => {
+      const { newTabStart } = comfyPage
+      await comfyPage.workflow.setupWorkflowsDirectory({})
+
+      await expect(newTabStart.root).toBeVisible()
+      await expect(newTabStart.listHeading('Popular templates')).toBeVisible()
+      await expect(comfyPage.templates.content).toBeHidden()
+    })
+
     test('dialog should open Popular for first-time users', async ({
       comfyPage
     }) => {
+      await comfyPage.newTabStart.chips
+        .getByRole('button', { name: 'Templates' })
+        .click()
       await expect(comfyPage.templates.content).toBeVisible()
       await expect(
         comfyPage.page.getByRole('heading', { name: 'Popular', exact: true })
@@ -81,6 +95,65 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
           .getByRole('combobox', { name: 'Sort by' })
           .filter({ visible: true })
       ).toHaveText('Popular')
+    })
+
+    test('only the first open lands on Popular, later opens and sessions land on All Templates sorted by Newest', async ({
+      comfyPage
+    }) => {
+      const dialog = comfyPage.templatesDialog
+
+      await test.step('first open lands on Popular', async () => {
+        await comfyPage.newTabStart.chips
+          .getByRole('button', { name: 'Templates' })
+          .click()
+        await expect(dialog.filterByHeading('Popular')).toBeVisible()
+        await expect
+          .poll(() =>
+            comfyPage.settings.getSetting('Comfy.Templates.HasOpenedLibrary')
+          )
+          .toBe(true)
+      })
+
+      await test.step('reopening in the same session lands on All Templates + Newest', async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(comfyPage.templates.content).toBeHidden()
+        await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
+        await expect(dialog.filterByHeading('All Templates')).toBeVisible()
+        await dialog.openFilters()
+        await expect(dialog.sortSelect).toHaveText('Newest')
+      })
+
+      await test.step('a later session where the user still counts as new lands on All Templates + Newest', async () => {
+        await comfyPage.settings.setSetting('Comfy.TutorialCompleted', false)
+        await comfyPage.page.evaluate(() => {
+          for (const key of Object.keys(localStorage)) {
+            if (key.startsWith('Comfy.Workflow.')) localStorage.removeItem(key)
+          }
+        })
+        await comfyPage.workflow.reloadAndWaitForApp()
+        await expect(comfyPage.newTabStart.root).toBeVisible()
+        await comfyPage.newTabStart.chips
+          .getByRole('button', { name: 'Templates' })
+          .click()
+        await expect(dialog.filterByHeading('All Templates')).toBeVisible()
+        await dialog.openFilters()
+        await expect(dialog.sortSelect).toHaveText('Newest')
+      })
+
+      await test.step('that session still counts the user as new, so only the opened-library flag keeps Popular away', async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(comfyPage.templates.content).toBeHidden()
+        await comfyPage.settings.setSetting(
+          'Comfy.Templates.HasOpenedLibrary',
+          false
+        )
+        await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
+        await expect(dialog.filterByHeading('Popular')).toBeVisible()
+      })
+
+      await expect
+        .poll(() => comfyPage.settings.getSetting('Comfy.Templates.SortBy'))
+        .toBe('newest')
     })
   })
 

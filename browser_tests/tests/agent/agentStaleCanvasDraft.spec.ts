@@ -20,7 +20,7 @@ import {
   catalog,
   emptySeed
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
@@ -142,7 +142,6 @@ test.describe(
 
         await test.step('Project two nodes from the first turn', async () => {
           await panel.open()
-          await panel.selectWorkflow()
           await panel.sendMessage('Add two Load Image nodes.')
           await hostSocket.waitForSubscribe()
 

@@ -1,7 +1,7 @@
 import { createSharedComposable } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   scanPartnerNodesInGraph,
   usePartnerNodesInGraph
@@ -10,19 +10,14 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { isCloud } from '@/platform/distribution/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import type { PartnerNodeInfo } from '@/composables/node/usePartnerNodesInGraph'
 
 type PartnerRunGate = 'sign-in' | 'none'
 type ApiKeyAuthStore = ReturnType<typeof useApiKeyAuthStore>
 
-/**
- * A gate block has no server backstop, so every one is reported. The gate only
- * blocks when isLoggedIn is false, so the tags read the raw sessions instead:
- * either being true means a signed-in user was blocked (Sentry alert #16504).
- */
 function reportGateBlocked(
   trigger: 'run-button' | 'auto-queue',
   partnerNodes: PartnerNodeInfo[],
@@ -34,7 +29,8 @@ function reportGateBlocked(
     surface: 'billing',
     errorType: 'partner_run_gate_blocked',
     level: 'warning',
-    sentryMode: hasFirebaseSession || hasStoredApiKey ? 'always' : 'never',
+    sentryMode:
+      hasFirebaseSession || hasStoredApiKey ? 'once_per_page' : 'never',
     tags: {
       trigger,
       hasFirebaseSession,

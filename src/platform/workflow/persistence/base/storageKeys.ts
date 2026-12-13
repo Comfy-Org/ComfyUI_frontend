@@ -1,5 +1,7 @@
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { isCloud } from '@/platform/distribution/types'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 
 import { hashPath } from './hashUtil'
 
@@ -15,7 +17,7 @@ export function getWorkspaceId(): string {
   if (!isCloud) return 'personal'
 
   try {
-    const json = sessionStorage.getItem(
+    const json = safeSessionStorage.getItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
     )
     if (!json) return 'personal'
@@ -26,6 +28,15 @@ export function getWorkspaceId(): string {
   } catch {
     return 'personal'
   }
+}
+
+/** Scopes workflow drafts and tab pointers to the workspace and, outside the default project, to the selected project. */
+export function getWorkflowPersistenceScope(): string {
+  const projectId = currentProjectId()
+  const workspaceId = getWorkspaceId()
+  return projectId
+    ? `${workspaceId}~${encodeURIComponent(projectId)}`
+    : workspaceId
 }
 
 /**

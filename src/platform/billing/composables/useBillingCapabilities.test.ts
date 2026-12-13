@@ -2,8 +2,8 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { WebSession } from '@comfyorg/account-core/webSession'
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
@@ -25,7 +25,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import { useBillingCapabilities } from './useBillingCapabilities'
 import { describeServerFactGate } from '@/utils/__tests__/serverFactGate'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -89,6 +89,8 @@ function capabilitiesResponse(
       can_manage_partner_node_access: false,
       can_view_pending_invites: false,
       can_view_team_usage: false,
+      can_view_workspace_usage: false,
+      can_view_unallocated_usage: false,
       can_edit_workspace: false,
       can_manage_auto_top_up: false,
       can_view_auto_top_up: false,
@@ -242,14 +244,14 @@ describe('useBillingCapabilities', () => {
     [
       'allowed',
       () => Promise.resolve(capabilitiesResponse(true)),
-      'succeeded',
-      'success'
+      undefined,
+      undefined
     ],
     [
       'policy denied',
       () => Promise.resolve(capabilitiesResponse(false)),
-      'succeeded',
-      'success'
+      undefined,
+      undefined
     ],
     [
       'access denied',
@@ -265,9 +267,15 @@ describe('useBillingCapabilities', () => {
       () => Promise.reject(new Error('network failed')),
       'failed',
       'failure'
+    ],
+    [
+      'resolved for another workspace',
+      () => Promise.resolve(capabilitiesResponse(true, 'workspace-2')),
+      'failed',
+      'failure'
     ]
   ] as const)(
-    'records capability reads when %s',
+    'records only failed capability reads, here %s',
     async ([, response, stage, outcome]) => {
       const record = vi.fn()
       const registry = new TelemetryRegistry()
@@ -308,6 +316,7 @@ describe('useBillingCapabilities', () => {
     expect(billingCapabilities.canManageMembers.value).toBe(false)
     expect(billingCapabilities.canDowngradeToPersonal.value).toBe(false)
     expect(billingCapabilities.snapshotAuthoritative.value).toBe(false)
+    expect(billingCapabilities.canViewWorkspaceUsage.value).toBe(false)
 
     const initialization = billingCapabilities.initialize()
     expect(billingCapabilities.hasResolvedCapabilities.value).toBe(false)
@@ -1932,6 +1941,8 @@ describe('useBillingCapabilities on the SDK rail', () => {
           can_top_up: true,
           can_view_pending_invites: true,
           can_view_team_usage: false,
+          can_view_workspace_usage: false,
+          can_view_unallocated_usage: false,
           can_edit_workspace: false,
           can_manage_auto_top_up: false,
           can_view_auto_top_up: false,
@@ -2167,6 +2178,27 @@ describe('useBillingCapabilities capability gates', () => {
 
       expect(billingCapabilities.canViewAutoTopUpMemberNotice.value).toBe(
         notice
+      )
+    }
+  )
+
+  it.for([
+    { served: true, expected: true },
+    { served: false, expected: false },
+    { served: undefined, expected: false }
+  ])(
+    'exposes canViewProjectsOwnerNotice as $expected when can_view_projects_owner_notice is $served',
+    async ({ served, expected }) => {
+      if (served === undefined) {
+        delete response.capabilities.can_view_projects_owner_notice
+      } else {
+        response.capabilities.can_view_projects_owner_notice = served
+      }
+
+      const billingCapabilities = await mount()
+
+      expect(billingCapabilities.canViewProjectsOwnerNotice.value).toBe(
+        expected
       )
     }
   )

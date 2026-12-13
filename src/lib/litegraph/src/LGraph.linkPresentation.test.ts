@@ -63,6 +63,29 @@ describe('graph link presentation serialization', () => {
     expect(graph.serialize()).toEqual(before)
   })
 
+  it('keeps live link presentation in a 0.4 save when an onSerialize hook drops the document links', () => {
+    const graph = new LGraph()
+    const link = makeLink()
+    graph._addLink(link)
+    useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
+      hidden: true,
+      label: 'Backbone'
+    })
+    graph.onSerialize = (data) => {
+      data.links = []
+    }
+
+    const restored = new LGraph()
+    restored.configure(structuredClone(graph.serialize()))
+
+    expect(
+      useLinkPresentationStore().getPresentation(
+        graphScopeOf(restored),
+        link.id
+      )
+    ).toEqual({ hidden: true, label: 'Backbone' })
+  })
+
   it('loads an old workflow without presentation fields', () => {
     const graph = new LGraph()
     const link = makeLink()

@@ -340,24 +340,33 @@ describe('useNodePointerInteractions', () => {
     expect(selectedTitles(canvas)).toEqual(['First', 'Second'])
   })
 
-  it('a node whose classic onMouseDown returns true neither selects nor drags', async () => {
-    const { canvas, first, second } = await setup()
-    first.onMouseDown = () => true
-    const node = mountNode(createNodeState({ id: first.id }))
-    node.scope.run(() => useNodeMouseCallbacks(first.id, node.element))
-    await nextTick()
-    canvas.select(second)
-    onTestFinished(() => {
-      window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }))
-    })
+  it.for([
+    { canvasAllowsInteraction: true },
+    { canvasAllowsInteraction: false }
+  ])(
+    'a node whose classic onMouseDown returns true neither selects nor drags when canvas allow_interaction is $canvasAllowsInteraction',
+    async ({ canvasAllowsInteraction }) => {
+      const { canvas, first, second } = await setup()
+      canvas.allow_interaction = canvasAllowsInteraction
+      first.onMouseDown = () => true
+      const node = mountNode(createNodeState({ id: first.id }))
+      node.scope.run(() => useNodeMouseCallbacks(first.id, node.element))
+      await nextTick()
+      canvas.select(second)
+      onTestFinished(() => {
+        window.dispatchEvent(
+          new PointerEvent('pointercancel', { pointerId: 1 })
+        )
+      })
 
-    node.press(10, 10)
-    node.move(10 + DRIFT + 1, 10)
-    node.release(40, 10)
+      node.press(10, 10)
+      node.move(10 + DRIFT + 1, 10)
+      node.release(40, 10)
 
-    expect(useNodeDrag().startDrag).not.toHaveBeenCalled()
-    expect(selectedTitles(canvas)).toEqual(['Second'])
-  })
+      expect(useNodeDrag().startDrag).not.toHaveBeenCalled()
+      expect(selectedTitles(canvas)).toEqual(['Second'])
+    }
+  )
 
   it('plain drag of a selected node keeps the multi-selection', async () => {
     const { canvas, first, second } = await setup()
@@ -662,6 +671,36 @@ describe('useNodePointerInteractions', () => {
     expect(forwardEventToCanvas).toHaveBeenCalledWith(down)
     expect(forwardEventToCanvas).toHaveBeenCalledWith(up)
     expect(selectedTitles(canvas)).toEqual([])
+  })
+
+  it('a non-interactive canvas passes the press to the canvas without selecting or dragging', async () => {
+    const { canvas, first } = await setup()
+    canvas.allow_interaction = false
+    const node = mountNode(createNodeState({ id: first.id }))
+
+    const down = node.press(10, 10)
+    node.move(40 + DRIFT, 10)
+    const up = node.release(40 + DRIFT, 10)
+
+    const { forwardEventToCanvas } = useCanvasInteractions()
+    expect(forwardEventToCanvas).toHaveBeenCalledWith(down)
+    expect(forwardEventToCanvas).toHaveBeenCalledWith(up)
+    expect(selectedTitles(canvas)).toEqual([])
+    expect(useNodeDrag().startDrag).not.toHaveBeenCalled()
+  })
+
+  it('a node that allows interaction still selects and drags on a non-interactive canvas', async () => {
+    const { canvas, first } = await setup()
+    canvas.allow_interaction = false
+    first.flags.allow_interaction = true
+    const node = mountNode(createNodeState({ id: first.id }))
+
+    node.press(10, 10)
+    node.move(40 + DRIFT, 10)
+    node.release(40 + DRIFT, 10)
+
+    expect(selectedTitles(canvas)).toEqual(['First'])
+    expect(useNodeDrag().startDrag).toHaveBeenCalledOnce()
   })
 
   it('a release after the canvas turns read-only ends a drag with snapping', async () => {

@@ -8,6 +8,12 @@ describe('readFrameMessage', () => {
     { type: 'ready', signedIn: true, userId: 'uid-ana' },
     { type: 'ready', signedIn: true, userId: null },
     { type: 'token-wanted', userId: 'uid-ana' },
+    { type: 'step-shown', step: 'models' },
+    { type: 'content-height', height: 304 },
+    { type: 'content-height', height: null },
+    { type: 'limit-shown', shown: true },
+    { type: 'limit-shown', shown: false },
+    { type: 'dismiss' },
     {
       type: 'build-started',
       kind: 'update',
@@ -37,6 +43,72 @@ describe('readFrameMessage', () => {
     expect(readFrameMessage(message)).toEqual(message)
   })
 
+  it('keeps the added model names Platform sends with build-started', () => {
+    expect(
+      readFrameMessage({
+        type: 'build-started',
+        kind: 'update',
+        buildId: 'b-1',
+        releaseId: 'r-2',
+        version: 2,
+        deploymentId: 'd-1',
+        deploymentName: 'portrait-upscale',
+        models: [' a.safetensors ', 'a.safetensors', 7, '', 'b.safetensors']
+      })
+    ).toMatchObject({ models: ['a.safetensors', 'b.safetensors'] })
+  })
+
+  it.for([[], 'a.safetensors', [3]])(
+    'leaves models out when Platform names none (%j)',
+    (models) => {
+      expect(
+        readFrameMessage({
+          type: 'build-started',
+          kind: 'update',
+          buildId: 'b-1',
+          releaseId: 'r-2',
+          version: 2,
+          deploymentId: 'd-1',
+          deploymentName: 'portrait-upscale',
+          models
+        })
+      ).not.toHaveProperty('models')
+    }
+  )
+
+  it('keeps the Build name Platform sends with build-started', () => {
+    expect(
+      readFrameMessage({
+        type: 'build-started',
+        kind: 'new',
+        buildId: 'b-1',
+        releaseId: 'r-1',
+        version: 1,
+        deploymentId: '',
+        deploymentName: 'test1',
+        buildName: ' Flux Studio '
+      })
+    ).toMatchObject({ deploymentName: 'test1', buildName: 'Flux Studio' })
+  })
+
+  it.for([
+    { label: 'blank', buildName: '  ' },
+    { label: 'not a string', buildName: 7 }
+  ])('drops a Build name that is $label', ({ buildName }) => {
+    expect(
+      readFrameMessage({
+        type: 'build-started',
+        kind: 'new',
+        buildId: 'b-1',
+        releaseId: 'r-1',
+        version: 1,
+        deploymentId: '',
+        deploymentName: 'test1',
+        buildName
+      })
+    ).not.toHaveProperty('buildName')
+  })
+
   it.for([
     { label: 'a string', data: 'ready' },
     { label: 'null', data: null },
@@ -48,6 +120,26 @@ describe('readFrameMessage', () => {
       data: { type: 'ready', signedIn: true, userId: 7 }
     },
     { label: 'token-wanted with no userId', data: { type: 'token-wanted' } },
+    {
+      label: 'step-shown with a step the editor does not size',
+      data: { type: 'step-shown', step: 'nodes' }
+    },
+    {
+      label: 'content-height as a string',
+      data: { type: 'content-height', height: '304px' }
+    },
+    {
+      label: 'content-height of no pixels',
+      data: { type: 'content-height', height: 0 }
+    },
+    {
+      label: 'limit-shown with no shown flag',
+      data: { type: 'limit-shown' }
+    },
+    {
+      label: 'limit-shown as a string',
+      data: { type: 'limit-shown', shown: 'true' }
+    },
     {
       label: 'build-started with an unknown kind',
       data: {

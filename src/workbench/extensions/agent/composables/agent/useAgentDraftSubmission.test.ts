@@ -150,7 +150,14 @@ function setup() {
           snapshot,
           expectedRevision
         )
-      }
+      },
+      submitDirect: (
+        text: string,
+        nodes: SelectedNode[],
+        inputMethod:
+          | 'selection_toolbox'
+          | 'selection_toolbox_suggestion' = 'selection_toolbox'
+      ) => submission.submitDirect({ text, nodes, inputMethod })
     }
   })
   if (!fixture) throw new Error('Draft submission scope did not run')
@@ -158,6 +165,35 @@ function setup() {
 }
 
 describe('Agent draft submission', () => {
+  it.for(['composer', 'toolbox'] as const)(
+    'keeps the instance address on pending and failed %s messages',
+    async (source) => {
+      const { selection, conversation, submit, submitDirect, send } = setup()
+      const nodes = [
+        { id: '12', title: 'KSampler', address: '71/12', hostPath: ['71'] }
+      ]
+      selection.replace(nodes)
+      send.mockImplementation(
+        async (_text, _attachments, _nodes, _refs, meta) => {
+          expect(conversation.entries).toMatchObject([
+            { tags: ['KSampler #71/12'], pending: { status: 'sending' } }
+          ])
+          conversation.failPendingSend(meta.clientMessageId, {
+            kind: 'network',
+            message: 'offline'
+          })
+          return 'failed'
+        }
+      )
+
+      await (source === 'composer' ? submit() : submitDirect('Explain', nodes))
+
+      expect(conversation.entries).toMatchObject([
+        { tags: ['KSampler #71/12'], pending: { status: 'failed' } }
+      ])
+    }
+  )
+
   it('restores an untouched skill draft with its references when a gate withdraws it', async () => {
     const { composer, conversation, submit, pending } = setup()
     composer.setSkillScope('workspace-a')
@@ -777,5 +813,133 @@ describe('Agent draft submission', () => {
       id: 'slot_3',
       clickId: 'click-2'
     })
+  })
+
+  it('preserves newer text entered before switching away when a send withdraws off screen', async () => {
+    const { composer, conversation, submit, pending } = setup()
+    conversation.setThreadId('th-a')
+    composer.activateDraft('thread:th-a')
+    composer.setText('submitted message')
+
+    const sending = submit()
+    composer.setText('newer draft in a')
+    conversation.setThreadId('th-b')
+    composer.activateDraft('thread:th-b')
+
+    pending.resolve('withdrawn')
+    await sending
+
+    conversation.setThreadId('th-a')
+    composer.activateDraft('thread:th-a')
+    expect(composer.draft).toBe('newer draft in a')
+  })
+
+  it('restores a withdrawn send off screen when the origin chat has no newer kept draft', async () => {
+    const { composer, conversation, submit, pending } = setup()
+    conversation.setThreadId('th-a')
+    composer.activateDraft('thread:th-a')
+    composer.setText('submitted message')
+
+    const sending = submit()
+    conversation.setThreadId('th-b')
+    composer.activateDraft('thread:th-b')
+
+    pending.resolve('withdrawn')
+    await sending
+
+    conversation.setThreadId('th-a')
+    composer.activateDraft('thread:th-a')
+    expect(composer.draft).toBe('submitted message')
+  })
+
+  it('settles a staged pending send into a non-sending state when pre-admission send throws', async () => {
+    const { composer, conversation, send, submit } = setup()
+    conversation.setThreadId('th-a')
+    composer.activateDraft('thread:th-a')
+    composer.setText('pre-admission throw')
+    send.mockRejectedValueOnce(new Error('consent helper crashed'))
+
+    await expect(submit()).rejects.toThrow('consent helper crashed')
+
+    expect(conversation.hasSendingPendingSend).toBe(false)
+    expect(composer.draft).toBe('pre-admission throw')
+  })
+
+  it('sends a direct submission without clobbering an existing panel draft or its origin', async () => {
+    const {
+      composer,
+      selection,
+      original,
+      target,
+      submitDirect,
+      send,
+      pending
+    } = setup()
+    composer.markSuggestedPrompt({ id: 'slot_1', clickId: 'click-9' })
+    const sending = submitDirect(
+      'What does this node do?',
+      [{ id: '99', title: 'SaveImage' }],
+      'selection_toolbox_suggestion'
+    )
+
+    expect(send).toHaveBeenCalledWith(
+      'What does this node do?',
+      [],
+      [{ id: '99', title: 'SaveImage' }],
+      [],
+      {
+        clientMessageId: expect.any(String),
+        inputMethod: 'selection_toolbox_suggestion',
+        starterPrompt: null,
+        skillCount: 0
+      },
+      expect.any(Function),
+      target.value
+    )
+    expect(composer.draft).toBe(original.draft)
+    expect(composer.attachments).toEqual(original.attachments)
+    expect(selection.staged.value).toEqual(original.nodes)
+    expect(composer.promptOrigin).toBe('suggestion')
+    expect(composer.starterPrompt).toEqual({ id: 'slot_1', clickId: 'click-9' })
+
+    pending.resolve('sent')
+    expect(await sending).toBe('sent')
+    expect(composer.draft).toBe(original.draft)
+    expect(composer.promptOrigin).toBe('suggestion')
+  })
+
+  it('recovers a withdrawn direct submission into an empty panel composer with its nodes and origin', async () => {
+    const { composer, selection, submitDirect, send } = setup()
+    composer.clearDraft()
+    selection.replace([])
+    send.mockResolvedValue('withdrawn')
+
+    const outcome = await submitDirect(
+      'Why is this failing?',
+      [{ id: '99', title: 'KSampler' }],
+      'selection_toolbox'
+    )
+
+    expect(outcome).toBe('withdrawn')
+    expect(composer.draft.trim()).toBe('Why is this failing?')
+    expect(selection.staged.value).toEqual([{ id: '99', title: 'KSampler' }])
+    expect(composer.promptOrigin).toBe('selection_toolbox')
+  })
+
+  it('keeps an existing panel draft intact when a direct submission withdraws', async () => {
+    const { composer, original, submitDirect, send } = setup()
+    composer.markSuggestedPrompt({ id: 'slot_2', clickId: 'click-4' })
+    send.mockResolvedValue('withdrawn')
+
+    const outcome = await submitDirect(
+      'Why is this failing?',
+      [{ id: '99', title: 'KSampler' }],
+      'selection_toolbox'
+    )
+
+    expect(outcome).toBe('withdrawn_unrestored')
+    expect(composer.draft).toBe(original.draft)
+    expect(composer.promptOrigin).toBe('suggestion')
+    expect(composer.starterPrompt).toEqual({ id: 'slot_2', clickId: 'click-4' })
   })
 })

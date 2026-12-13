@@ -60,22 +60,39 @@ describe('deriveCreditsFlyout', () => {
       case: 'a proven zero grant',
       over: { periodCreditGrant: { state: 'none' as const } }
     }
-  ])('shows the served top-up balance only for $case', ({ over }) => {
-    expect(deriveCreditsFlyout(facts(over))).toEqual({
-      kind: 'noPlan',
-      topUpCents: 970
-    })
-  })
+  ])(
+    'keeps the gross top-up balance and pending usage for $case',
+    ({ over }) => {
+      expect(
+        deriveCreditsFlyout(
+          facts({
+            ...over,
+            balance: {
+              amountMicros: 373.5,
+              effectiveBalanceMicros: 238,
+              prepaidBalanceMicros: 373.5,
+              pendingChargesCents: 135.5
+            }
+          })
+        )
+      ).toEqual({
+        kind: 'noPlan',
+        topUpCents: 373.5,
+        pendingChargesCents: 135.5
+      })
+    }
+  )
 
-  it('stops top-up at 0 with no plan and an overdrawn balance', () => {
+  it('shows zero top-up and omits pending usage when overdrawn without a plan', () => {
     expect(
       deriveCreditsFlyout(
         facts({
           planKind: 'noPlan',
           balance: {
-            amountMicros: -120,
+            amountMicros: 15.5,
             effectiveBalanceMicros: -120,
-            prepaidBalanceMicros: 0
+            prepaidBalanceMicros: 15.5,
+            pendingChargesCents: 135.5
           }
         })
       )

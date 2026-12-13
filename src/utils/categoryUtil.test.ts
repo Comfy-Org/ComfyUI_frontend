@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  generateCategoryId,
   getCategoryIcon,
   getProviderBorderStyle,
   getProviderIcon
@@ -69,21 +68,5 @@ describe('getProviderBorderStyle', () => {
       'linear-gradient(90deg, #9D39FF, #E80000)'
     )
     expect(getProviderBorderStyle('Moonvalley Marey')).toBe('#DAD9C5')
-  })
-})
-
-describe('generateCategoryId', () => {
-  it('generates category ID from group and title', () => {
-    expect(generateCategoryId('Generation', 'Image')).toBe('generation-image')
-  })
-
-  it('converts spaces to hyphens', () => {
-    expect(generateCategoryId('API Nodes', 'Open Source')).toBe(
-      'api-nodes-open-source'
-    )
-  })
-
-  it('converts to lowercase', () => {
-    expect(generateCategoryId('GENERATION', 'VIDEO')).toBe('generation-video')
   })
 })

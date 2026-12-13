@@ -16,11 +16,12 @@ import { localBillingWebEnabled } from '@/platform/billing/localBillingWebEnable
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { sessionEndedReporting } from '@/platform/billing/composables/sessionEndedReporting'
+import { isUnansweredRead } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { reportWorkspaceScopeMismatch } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 
@@ -89,14 +90,6 @@ function readCapabilitiesResponse(
   )
 }
 
-function isUnansweredRead(error: unknown): boolean {
-  return (
-    error instanceof WorkspaceApiError &&
-    error.status === undefined &&
-    (error.code === undefined || error.code === 'REQUEST_FAILED')
-  )
-}
-
 function useBillingCapabilitiesInternal() {
   const authStore = useAuthStore()
   const webSession = useCloudWebSessionStore()
@@ -139,6 +132,12 @@ function useBillingCapabilitiesInternal() {
   )
   const hasResolvedCapabilities = computed(() => capabilities.value !== null)
   const canTopUp = computed(() => capabilities.value?.can_top_up ?? false)
+  const canViewWorkspaceUsage = computed(() =>
+    receiveServerFact(
+      'can_view_workspace_usage',
+      capabilities.value?.can_view_workspace_usage ?? false
+    )
+  )
   const topUpDenial = computed(() =>
     parseBillingTopUpDenial(resolvedResponse.value?.denied_reasons?.can_top_up)
   )
@@ -239,6 +238,12 @@ function useBillingCapabilitiesInternal() {
       capabilities.value?.can_view_auto_top_up_member_notice ?? false
     )
   )
+  const canViewProjectsOwnerNotice = computed(() =>
+    receiveServerFact(
+      'can_view_projects_owner_notice',
+      capabilities.value?.can_view_projects_owner_notice === true
+    )
+  )
   const autoTopUpEnabled = computed(() =>
     receiveServerFact(
       'auto_top_up_enabled',
@@ -252,6 +257,12 @@ function useBillingCapabilitiesInternal() {
     receiveServerFact(
       'auto_top_up_member_view',
       resolvedResponse.value?.auto_top_up_member_view ?? null
+    )
+  )
+  const canSetBudgets = computed(() =>
+    receiveServerFact(
+      'can_set_budgets',
+      capabilities.value?.can_set_budgets ?? false
     )
   )
   const canRunWorkflows = computed(
@@ -311,12 +322,11 @@ function useBillingCapabilitiesInternal() {
     )
   })
 
-  function trackCapabilityRead(succeeded: boolean): void {
+  function trackCapabilityReadFailed(): void {
     useTelemetry()?.trackBillingEvent({
       operation: 'capability_read',
-      ...(succeeded
-        ? { stage: 'succeeded', outcome: 'success' }
-        : { stage: 'failed', outcome: 'failure' })
+      stage: 'failed',
+      outcome: 'failure'
     })
   }
 
@@ -498,7 +508,6 @@ function useBillingCapabilitiesInternal() {
 
         const resolvedForScope =
           response.resolved_for.workspace_id === workspaceId
-        trackCapabilityRead(resolvedForScope)
         if (resolvedForScope) {
           readFailures = 0
           readState.value = {
@@ -509,6 +518,7 @@ function useBillingCapabilitiesInternal() {
             refreshAt: nextRefreshAt(response)
           }
         } else {
+          trackCapabilityReadFailed()
           readFailures++
           readState.value = unavailableState(userId, workspaceId)
           reportWorkspaceScopeMismatch(
@@ -538,7 +548,7 @@ function useBillingCapabilitiesInternal() {
           (error instanceof Error && error.name === 'AuthStoreError')
         const sessionLapsed =
           error instanceof WorkspaceApiError && error.status === 401
-        if (!denied) trackCapabilityRead(false)
+        if (!denied) trackCapabilityReadFailed()
         // A transient failure keeps the last good snapshot - stale, not wrong -
         // and retries. A denial is the server answering about this actor, so it
         // replaces the snapshot even mid-revalidation.
@@ -650,6 +660,7 @@ function useBillingCapabilitiesInternal() {
 
   return {
     canTopUp,
+    canViewWorkspaceUsage,
     topUpDenial,
     canManageBilling,
     canSubscribeSelfServe,
@@ -671,9 +682,11 @@ function useBillingCapabilitiesInternal() {
     canManageAutoTopUp,
     canViewAutoTopUpCard,
     canViewAutoTopUpMemberNotice,
+    canViewProjectsOwnerNotice,
     autoTopUpEnabled,
     autoTopUpSetup,
     autoTopUpMemberView,
+    canSetBudgets,
     canRunWorkflows,
     planKind,
     paymentRecoveryAvailable,

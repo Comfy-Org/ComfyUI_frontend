@@ -10,17 +10,19 @@ import {
   agentTest as test,
   bootAgentApp,
   loadIntoBootWorkflow,
-  mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockAgentTurnApi
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import {
   DYNAMIC_COMBO_CLASS,
   dynamicComboNodeDef
 } from '@e2e/fixtures/data/agent/dynamicComboNode'
 import { pinCanvasTransform } from '@e2e/fixtures/utils/pinCanvasTransform'
+import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
 const WORKFLOW_ID = 'fe347000-0000-4000-8000-000000000001'
@@ -56,7 +58,7 @@ const catalog: WidgetCatalog = {
   types: {
     [SEED_CLASS]: { widget_order: ['seed', 'steps'] },
     [ADDED_CLASS]: {
-      widget_order: ['mode'],
+      widget_order: ['mode', 'seed'],
       dynamic_combos: {
         mode: {
           default: 'creative',
@@ -110,18 +112,20 @@ test.describe(
         'apply'
       )
       await hostSocket.install()
+      let saved!: Awaited<ReturnType<typeof mockSavedWorkflowPersistence>>
 
       await page.setViewportSize({ width: 1920, height: 1280 })
       await bootAgentApp(page, agentFlagEnabled, {
         settings: { 'Comfy.Graph.CanvasInfo': false },
         objectInfo: nodeDefs,
         beforeNavigate: async (page) => {
+          saved = await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
+          await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, saved)
           await mockAgentTurnApi(page, {
             message_id: MESSAGE_ID,
             thread_id: THREAD_ID,
             workflow_id: WORKFLOW_ID
           })
-          await mockWorkflowPersistence(page, WORKFLOW_ID)
         }
       })
       await loadIntoBootWorkflow(page, canvasSeed)
@@ -129,7 +133,6 @@ test.describe(
       const vueNodes = new VueNodeHelpers(page)
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
-      await agentPanel.selectWorkflow()
       await agentPanel.sendMessage('Have a look at this workflow')
       await hostSocket.waitForSubscribe()
       await expect(vueNodes.getNodeLocator(String(SEED_NODE_ID))).toBeVisible()
@@ -158,7 +161,7 @@ test.describe(
           await expect
             .poll(() => hostNode(nodeId))
             .toMatchObject({
-              widgets_values: ['creative']
+              widgets_values: ['creative', 0, 'randomize']
             })
           expect(rejectedHumanOps()).toEqual([])
           return nodeId
@@ -167,6 +170,8 @@ test.describe(
       const node = vueNodes.getNodeLocator(nodeId)
       const detailRow = vueNodes.getWidgetRowByLabel(node, 'detail')
       const detail = detailRow.getByRole('spinbutton')
+      const seedRow = vueNodes.getWidgetRowByLabel(node, 'seed')
+      const valueControl = seedRow.getByTestId('value-control')
 
       await test.step('the person switches to the option that shows a child', async () => {
         const applied = appliedHumanOps()
@@ -184,9 +189,57 @@ test.describe(
         await expect.poll(appliedHumanOps).toBeGreaterThan(applied)
         await expect
           .poll(() => hostNode(nodeId)?.widgets_values)
-          .toEqual(['faithful', 42])
+          .toEqual(['faithful', 42, 0, 'randomize'])
         expect(rejectedHumanOps()).toEqual([])
         await expect(detail).toHaveValue('42')
+      })
+
+      await test.step('the person fixes the extension-added seed control', async () => {
+        const applied = appliedHumanOps()
+        await valueControl.click()
+        await page.getByText('Fixed Value', { exact: true }).click()
+        await expect.poll(appliedHumanOps).toBeGreaterThan(applied)
+        await expect
+          .poll(() => hostNode(nodeId)?.widgets_values)
+          .toEqual(['faithful', 42, 0, 'fixed'])
+        expect(rejectedHumanOps()).toEqual([])
+        await expect(valueControl).toHaveAccessibleName('Fixed Value')
+      })
+
+      await test.step('saving and reloading preserves the dynamic form', async () => {
+        const savedName = 'Dynamic combo round trip'
+        await new Topbar(page).saveWorkflowAs(savedName)
+        const savedWorkflow = JSON.parse(
+          saved.savedContent() ?? '{}'
+        ) as ComfyWorkflowJSON
+        expect(
+          savedWorkflow.nodes.find(
+            (candidate) => String(candidate.id) === nodeId
+          )?.widgets_values
+        ).toEqual(['faithful', 42, 0, 'fixed'])
+
+        const restored = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            decodeURIComponent(new URL(response.url()).pathname) ===
+              `/api/userdata/workflows/${savedName}.json`,
+          { timeout: 60_000 }
+        )
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await expect(new AgentPanel(page).root).toBeVisible({ timeout: 30_000 })
+        const topbar = new Topbar(page)
+        await expect(topbar.getWorkflowTab(savedName)).toBeVisible({
+          timeout: 30_000
+        })
+        await topbar.getWorkflowTab(savedName).click()
+        expect((await restored).ok()).toBe(true)
+
+        await expect(
+          new WidgetSelectDefaultFixture(node, 'mode').trigger
+        ).toHaveText('faithful')
+        await expect(detail).toHaveValue('42')
+        await expect(valueControl).toHaveAccessibleName('Fixed Value')
+        expect(saved.servedContentGets()).toBeGreaterThan(0)
       })
     })
   }

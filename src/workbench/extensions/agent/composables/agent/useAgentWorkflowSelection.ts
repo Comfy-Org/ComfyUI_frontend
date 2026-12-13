@@ -2,9 +2,16 @@ import { until } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { z } from 'zod'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import {
+  validateComfyWorkflow,
+  zComfyNode,
+  zComfyWorkflow,
+  zComfyWorkflow1
+} from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentTargetUnavailableCause,
@@ -24,7 +31,7 @@ import type {
   WorkflowReferenceOption
 } from '@/workbench/extensions/agent/types/workflowReference'
 import type {
-  CloudWorkflowLifecycle,
+  CloudWorkflowRow,
   useAgentWorkflowResolver
 } from './useAgentWorkflowResolver'
 
@@ -34,7 +41,7 @@ type RebuildCause = Extract<
 >
 
 type RestorationOutcome =
-  | { outcome: 'open'; target: ComfyWorkflow | null }
+  | { outcome: 'open'; target: ComfyWorkflow | null; skipExactPath?: boolean }
   | {
       outcome: 'rebuild'
       row: CloudWorkflowRecord
@@ -71,38 +78,50 @@ const RESTORE_ABANDONED: WorkflowRestoration = {
 }
 
 function restorationOutcomeFor(
-  lifecycle: CloudWorkflowLifecycle,
+  row: CloudWorkflowRow,
   target: ComfyWorkflow | null,
   startupTabRestoreSettled: boolean
 ): RestorationOutcome {
-  switch (lifecycle) {
-    case 'gone':
-      return {
-        outcome: 'deleted',
-        cause: 'restore_gone',
-        startupTabRestoreSettled
-      }
-    case 'live':
-    case 'unknown':
-      return { outcome: 'open', target }
+  if (row === 'gone')
+    return {
+      outcome: 'deleted',
+      cause: 'restore_gone',
+      startupTabRestoreSettled
+    }
+  return {
+    outcome: 'open',
+    target,
+    skipExactPath:
+      target !== null && typeof row !== 'string' && row.latest_version < 1
   }
 }
 
 interface WorkflowSelectionOptions {
   resolver: ReturnType<typeof useAgentWorkflowResolver>
-  canSelectTarget: () => boolean
   warnWorkflowUnavailable: () => void
   warnRestoreFailed: () => void
   onTargetBound?: (
     workflowId: string,
     previousWorkflowId: string | null,
-    source: Extract<AgentWorkflowBindSource, 'selector_chip' | 'restored'>
+    source: Extract<AgentWorkflowBindSource, 'restored'>
   ) => void
 }
 
+const zSparseAgentNode = zComfyNode.extend({
+  flags: zComfyNode.shape.flags.default({}),
+  order: zComfyNode.shape.order.default(0),
+  mode: zComfyNode.shape.mode.default(0),
+  properties: zComfyNode.shape.properties.default({})
+})
+const zSparseAgentWorkflow = zComfyWorkflow.extend({
+  nodes: z.array(zSparseAgentNode)
+})
+const zSparseAgentWorkflow1 = zComfyWorkflow1.extend({
+  nodes: z.array(zSparseAgentNode)
+})
+
 export function useAgentWorkflowSelection({
   resolver,
-  canSelectTarget,
   warnWorkflowUnavailable,
   warnRestoreFailed,
   onTargetBound
@@ -128,7 +147,6 @@ export function useAgentWorkflowSelection({
     savedWorkflowAtPath,
     storedWorkflowByCloudPath,
     cloudListingOmits,
-    cloudWorkflowLifecycle,
     cloudWorkflowRow,
     serverWorkflowContent
   } = resolver
@@ -137,32 +155,13 @@ export function useAgentWorkflowSelection({
   )
   let composerContextGeneration = 0
 
-  const workflowSelection = ref<{
-    purpose: 'target' | 'reference'
-    workflow: ComfyWorkflow
-  } | null>(null)
-  const selectingTarget = computed(() =>
-    workflowSelection.value?.purpose === 'target'
-      ? workflowSelection.value.workflow
-      : null
-  )
-  const savingReference = computed(
-    () => workflowSelection.value?.purpose === 'reference'
-  )
-  let targetSelectionGeneration = 0
-  function onVisibleWorkflowChanged(): void {
-    if (!panelStore.followsVisibleWorkflow) return
-    if (
-      workflowSelection.value?.purpose === 'target' &&
-      workflowSelection.value.workflow !== workflowStore.activeWorkflow
-    )
-      ++targetSelectionGeneration
-  }
+  const savingReferenceDraftKey = ref<string | null>(null)
+  let restorationGeneration = 0
 
   function commitWorkflowTarget(
     workflow: ComfyWorkflow,
     workflowId: string,
-    source: Extract<AgentWorkflowBindSource, 'selector_chip' | 'restored'>,
+    source: Extract<AgentWorkflowBindSource, 'restored'>,
     previousWorkflowId: string | null = editableWorkflowId.value ?? null
   ): void {
     bindingStore.bind(workflowId, workflow.path)
@@ -215,41 +214,19 @@ export function useAgentWorkflowSelection({
     toast.warning(t('shareWorkflow.saveFailedTitle'), { description: detail })
   }
 
-  async function onSelectWorkflowTarget(path: string): Promise<boolean> {
-    const tab = workflowStore.getWorkflowByPath(path)
-    if (!tab || workflowSelection.value || !canSelectTarget()) return false
-    workflowSelection.value = { purpose: 'target', workflow: tab }
-    const generation = ++targetSelectionGeneration
-    const isCurrent = () =>
-      generation === targetSelectionGeneration &&
-      workflowStore.openWorkflows.includes(tab)
-    try {
-      const workflowId = await prepareWorkflowSelection(tab, isCurrent)
-      if (workflowId === undefined || !isCurrent()) return false
-      const previousWorkflowId = editableWorkflowId.value ?? null
-      if (!(await workflowService.openWorkflow(tab))) {
-        if (isCurrent())
-          warnWorkflowSelectionFailed(t('agent.targetNavigationUnavailable'))
-        return false
-      }
-      if (!isCurrent()) return false
-      commitWorkflowTarget(tab, workflowId, 'selector_chip', previousWorkflowId)
-      return true
-    } catch (error) {
-      if (isCurrent())
-        warnWorkflowSelectionFailed(
-          error instanceof Error ? error.message : undefined
-        )
-      return false
-    } finally {
-      workflowSelection.value = null
-    }
+  function savingReferenceFor(draftKey: string): boolean {
+    return savingReferenceDraftKey.value === draftKey
+  }
+
+  function rekeySavingReference(from: string, to: string): void {
+    if (savingReferenceDraftKey.value === from)
+      savingReferenceDraftKey.value = to
   }
 
   async function onSelectWorkflowReference(
-    option: WorkflowReferenceOption
+    option: WorkflowReferenceOption,
+    draftKey: string
   ): Promise<WorkflowReferenceMetadata | undefined> {
-    if (workflowSelection.value) return undefined
     if (option.id !== undefined) {
       if (
         option.id === editableWorkflowId.value ||
@@ -258,9 +235,10 @@ export function useAgentWorkflowSelection({
         return undefined
       return option
     }
+    if (savingReferenceDraftKey.value !== null) return undefined
     const tab = workflowStore.getWorkflowByPath(option.tabPath)
     if (!tab || !workflowStore.openWorkflows.includes(tab)) return undefined
-    workflowSelection.value = { purpose: 'reference', workflow: tab }
+    savingReferenceDraftKey.value = draftKey
     const generation = composerContextGeneration
     const isCurrent = () =>
       generation === composerContextGeneration &&
@@ -285,12 +263,12 @@ export function useAgentWorkflowSelection({
         )
       return undefined
     } finally {
-      workflowSelection.value = null
+      savingReferenceDraftKey.value = null
     }
   }
 
   function onRequestWorkflowReferences(): void {
-    if (!workflowSelection.value) void refreshCloudWorkflowIds()
+    if (savingReferenceDraftKey.value === null) void refreshCloudWorkflowIds()
   }
 
   async function resolveRestorationTarget(
@@ -314,10 +292,10 @@ export function useAgentWorkflowSelection({
         isCurrent,
         startupTabRestoreSettled
       )
-    const lifecycle = await cloudWorkflowLifecycle(workflowId)
+    const row = await cloudWorkflowRow(workflowId)
     if (!isCurrent()) return { outcome: 'superseded' }
     return restorationOutcomeFor(
-      lifecycle,
+      row,
       localOwnerFor(workflowId),
       startupTabRestoreSettled
     )
@@ -331,9 +309,8 @@ export function useAgentWorkflowSelection({
     const row = await cloudWorkflowRow(workflowId)
     if (!isCurrent()) return { outcome: 'superseded' }
     const owner = localOwnerFor(workflowId)
-    const lifecycle = typeof row === 'string' ? row : 'live'
-    if (owner !== null || lifecycle === 'gone')
-      return restorationOutcomeFor(lifecycle, owner, startupTabRestoreSettled)
+    if (owner !== null || row === 'gone')
+      return restorationOutcomeFor(row, owner, startupTabRestoreSettled)
     if (typeof row === 'string')
       return {
         outcome: 'deleted',
@@ -371,9 +348,9 @@ export function useAgentWorkflowSelection({
   ): Promise<WorkflowRestoration> {
     if (!isSessionCurrent()) return RESTORE_ABANDONED
     if (!canRestoreWorkflow.value) return NOT_RESTORED
-    const generation = ++targetSelectionGeneration
+    const generation = ++restorationGeneration
     const isCurrent = () =>
-      generation === targetSelectionGeneration &&
+      generation === restorationGeneration &&
       isSessionCurrent() &&
       canRestoreWorkflow.value
     if (workflowId === undefined) return NOT_RESTORED
@@ -402,7 +379,8 @@ export function useAgentWorkflowSelection({
       resolved.target,
       workflowId,
       isCurrent,
-      'resolved'
+      'resolved',
+      resolved.skipExactPath
     )
   }
 
@@ -410,10 +388,11 @@ export function useAgentWorkflowSelection({
     target: ComfyWorkflow | null,
     workflowId: string,
     isCurrent: () => boolean,
-    source: RestorationSource
+    source: RestorationSource,
+    skipExactPath = false
   ): Promise<WorkflowRestoration> {
     try {
-      if (!target?.isTemporary) {
+      if (!skipExactPath && !target?.isTemporary) {
         const exact = await exactPathRestoration(workflowId, isCurrent, source)
         if (exact.outcome === 'complete') return exact.restoration
         target = exact.target
@@ -520,8 +499,14 @@ export function useAgentWorkflowSelection({
     const server = await serverWorkflowContent(row)
     if (!isCurrent()) return RESTORE_ABANDONED
     const owner = localOwnerFor(row.id)
-    if (owner?.isTemporary)
-      return openRestoredWorkflow(owner, row.id, isCurrent, 'resolved')
+    if (owner !== null && (owner.isTemporary || row.latest_version < 1))
+      return openRestoredWorkflow(
+        owner,
+        row.id,
+        isCurrent,
+        'resolved',
+        row.latest_version < 1
+      )
     if (server.outcome === 'failed') {
       panelStore.setWorkflowTarget(null)
       warnRestoreFailed()
@@ -530,16 +515,7 @@ export function useAgentWorkflowSelection({
     const graph =
       server.outcome === 'none'
         ? null
-        : await validateComfyWorkflow(server.content, (validationError) => {
-            reportError(
-              new Error('The server copy of the chat workflow is invalid'),
-              {
-                surface: 'agent',
-                errorType: 'agent_workflow_rebuild_invalid',
-                context: { workflowId: row.id, validationError }
-              }
-            )
-          })
+        : await loadableServerWorkflow(server.content, row.id)
     if (!isCurrent()) return RESTORE_ABANDONED
     if (graph === null) {
       panelStore.markWorkflowTargetUnavailable({
@@ -565,6 +541,27 @@ export function useAgentWorkflowSelection({
     return restoration
   }
 
+  async function loadableServerWorkflow(
+    content: Record<string, unknown>,
+    workflowId: string
+  ): Promise<ComfyWorkflowJSON | null> {
+    let schemaMismatch = ''
+    const strict = await validateComfyWorkflow(content, (detail) => {
+      schemaMismatch = detail
+    })
+    if (strict) return strict
+    const sparse = (
+      content.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
+    ).safeParse(content)
+    if (sparse.success) return sparse.data
+    reportError(new Error('The server copy of the chat workflow is invalid'), {
+      surface: 'agent',
+      errorType: 'agent_workflow_rebuild_invalid',
+      context: { workflowId, validationError: schemaMismatch }
+    })
+    return null
+  }
+
   function failRestore(
     workflowId: string,
     cause: unknown,
@@ -588,16 +585,13 @@ export function useAgentWorkflowSelection({
 
   function cancelSelection(): void {
     ++composerContextGeneration
-    ++targetSelectionGeneration
+    ++restorationGeneration
   }
   onScopeDispose(cancelSelection)
 
   return {
-    isSelecting: computed(() => workflowSelection.value !== null),
-    selectingTarget,
-    savingReference,
-    onVisibleWorkflowChanged,
-    selectTarget: onSelectWorkflowTarget,
+    savingReferenceFor,
+    rekeySavingReference,
     selectReference: onSelectWorkflowReference,
     restoreTarget: onWorkflowRestored,
     adoptTarget,

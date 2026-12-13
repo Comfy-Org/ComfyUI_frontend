@@ -55,6 +55,18 @@
             }}
           </p>
           <p
+            v-else-if="pendingUsageCredits > 0"
+            class="m-0 text-sm text-muted-foreground"
+          >
+            {{
+              $t(
+                'workspacePanel.billingTab.credits.pendingUsage',
+                { count: pendingUsageCredits.toLocaleString(locale) },
+                pendingUsageCredits
+              )
+            }}
+          </p>
+          <p
             v-if="planCreditNote"
             class="m-0 text-sm text-muted-foreground"
             data-testid="billing-credits-plan-note"
@@ -182,5 +194,9 @@ function credits(cents: number) {
 
 const overdrawnCredits = computed(() =>
   state.kind === 'unavailable' ? 0 : centsToCredits(-state.availableCents)
+)
+
+const pendingUsageCredits = computed(() =>
+  state.kind === 'plan' ? centsToCredits(state.pendingChargesCents ?? 0) : 0
 )
 </script>

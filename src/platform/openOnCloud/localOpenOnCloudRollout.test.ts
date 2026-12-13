@@ -125,7 +125,7 @@ it('reports a malformed upload grant and withdraws the prior rollout', async () 
       ])
     }),
     expect.objectContaining({
-      errorType: 'error_loading_open_on_cloud_rollout'
+      errorType: 'error_loading_open_on_cloud_rollout_parse'
     })
   )
 })
@@ -438,5 +438,109 @@ it('revalidates a signed-out handoff using the anonymous Cloud rollout', async (
   expect(fetch).toHaveBeenLastCalledWith(
     new URL('/api/features', getBuildTimeComfyCloudBaseUrl()),
     expect.objectContaining({ credentials: 'omit', headers: undefined })
+  )
+})
+
+it.for([
+  {
+    name: 'a fetch that never reached Cloud',
+    cause: new TypeError('Failed to fetch')
+  },
+  {
+    name: 'a request timeout',
+    cause: new DOMException('signal timed out', 'TimeoutError')
+  }
+])(
+  'reports $name once per page, scoped to the network kind',
+  async ({ cause }) => {
+    vi.mocked(fetch).mockRejectedValue(cause)
+    start()
+
+    await vi.advanceTimersByTimeAsync(2_000)
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      cause,
+      expect.objectContaining({
+        errorType: 'error_loading_open_on_cloud_rollout_network',
+        sentryMode: 'once_per_page',
+        tags: { outcome: 'degraded', failureKind: 'network' }
+      })
+    )
+  }
+)
+
+it('sends a Cloud server failure to Sentry once per page, scoped to its status', async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 503 }))
+  start()
+
+  await vi.advanceTimersByTimeAsync(2_000)
+
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ message: 'Cloud features HTTP 503' }),
+    expect.objectContaining({
+      errorType: 'error_loading_open_on_cloud_rollout_http_503',
+      sentryMode: 'once_per_page',
+      tags: { outcome: 'degraded', failureKind: 'http', httpStatus: 503 }
+    })
+  )
+})
+
+it('reports a missing credential once per account however often the window regains focus', async () => {
+  const getToken = vi
+    .fn<() => Promise<string | undefined>>()
+    .mockResolvedValue(undefined)
+  const { userId } = start(getToken)
+  vi.mocked(fetch).mockResolvedValue(Response.json(denied))
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+  userId.value = 'stale-desktop-login'
+  await vi.advanceTimersByTimeAsync(2_000)
+
+  for (const event of ['focus', 'online', 'focus']) {
+    window.dispatchEvent(new Event(event))
+    await vi.advanceTimersByTimeAsync(2_000)
+  }
+
+  expect(getToken).toHaveBeenCalledTimes(12)
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      message: 'Cloud rollout credential unavailable'
+    }),
+    expect.objectContaining({
+      errorType: 'error_loading_open_on_cloud_rollout_credential',
+      tags: { outcome: 'degraded', failureKind: 'credential' }
+    })
+  )
+})
+
+it('reports a missing credential again for the next account', async () => {
+  const { userId } = start(async () => undefined)
+  vi.mocked(fetch).mockResolvedValue(Response.json(denied))
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+
+  userId.value = 'first-account'
+  await vi.advanceTimersByTimeAsync(2_000)
+  userId.value = 'second-account'
+  await vi.advanceTimersByTimeAsync(2_000)
+
+  expect(reportError).toHaveBeenCalledTimes(2)
+})
+
+it('still sends a credential failure to Sentry, in its own kind', async () => {
+  const cause = new TypeError('token provider broke')
+  const { userId } = start(() => Promise.reject(cause))
+  vi.mocked(fetch).mockResolvedValue(Response.json(denied))
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+  vi.mocked(reportError).mockClear()
+  userId.value = 'employee'
+
+  await vi.advanceTimersByTimeAsync(2_000)
+
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(
+    cause,
+    expect.objectContaining({
+      errorType: 'error_loading_open_on_cloud_rollout_unknown',
+      sentryMode: 'once_per_page',
+      tags: { outcome: 'degraded', failureKind: 'unknown' }
+    })
   )
 })

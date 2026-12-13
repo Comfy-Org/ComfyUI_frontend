@@ -24,6 +24,7 @@ const HAND_OVER_TIMEOUT = 5_000
 export class AgentPanel {
   public readonly activityRows: Locator
   public readonly attachmentChips: Locator
+  public readonly reportAttachmentChips: Locator
   public readonly closeButton: Locator
   public readonly chatControls: Locator
   public readonly composer: Locator
@@ -53,6 +54,7 @@ export class AgentPanel {
   public readonly inlinePaywallCard: Locator
   public readonly loadFailedMessage: Locator
   public readonly loadRetryButton: Locator
+  public readonly lowAllowanceNotice: Locator
   public readonly newChatButton: Locator
   public readonly nodeSelectionBanner: Locator
   public readonly openButton: Locator
@@ -71,9 +73,12 @@ export class AgentPanel {
   public readonly stopButton: Locator
   public readonly suggestedPrompts: Locator
   public readonly thinkingShortenedNotices: Locator
+  public readonly turnWaitBusyRow: Locator
+  public readonly turnWaitNotice: Locator
+  public readonly turnWaitNoticeDismissButton: Locator
+  public readonly turnWaitStartingRow: Locator
   public readonly userMessageBubbles: Locator
   private readonly toasts: ToastHelper
-  public readonly workflowPicker: Locator
   public readonly workflowSwitch: Locator
   public readonly workSummary: Locator
 
@@ -84,11 +89,15 @@ export class AgentPanel {
       .getByTestId(TestIds.agent.activityTrace)
       .getByRole('listitem')
     this.attachmentChips = this.root.getByTestId('agent-attachment-chip')
+    this.reportAttachmentChips = this.attachmentChips.and(
+      page.locator('[data-attachment-name$="-report.md"]')
+    )
     this.closeButton = this.root
-      .locator('header')
+      .locator('section > header')
+      .first()
       .getByRole('button', { name: enMessages.g.close, exact: true })
       .or(
-        this.root.locator('header').getByRole('button', {
+        this.root.locator('section > header').first().getByRole('button', {
           name: frMessages.g.close,
           exact: true
         })
@@ -153,6 +162,9 @@ export class AgentPanel {
     this.loadRetryButton = this.dockedPanelShell.getByRole('button', {
       name: enMessages.g.retry
     })
+    this.lowAllowanceNotice = this.composerStack.getByRole('status', {
+      name: enMessages.agent.lowAllowanceNoticeLabel
+    })
     this.newChatButton = this.root.locator('header').getByRole('button', {
       name: enMessages.agent.newChat,
       exact: true
@@ -194,10 +206,20 @@ export class AgentPanel {
     this.thinkingShortenedNotices = this.root.getByTestId(
       TestIds.agent.thinkingShortened
     )
-    this.userMessageBubbles = this.root.getByTestId('user-message-bubble')
-    this.workflowPicker = this.root.getByRole('button', {
-      name: enMessages.agent.switchWorkflow
+    this.turnWaitNotice = this.composerStack.getByRole('status')
+    this.turnWaitNoticeDismissButton = this.turnWaitNotice.getByRole('button', {
+      name: enMessages.agent.dismiss,
+      exact: true
     })
+    this.turnWaitStartingRow = this.conversation.getByText(
+      enMessages.agent.turnWaitStarting,
+      { exact: true }
+    )
+    this.turnWaitBusyRow = this.conversation.getByText(
+      enMessages.agent.turnWaitBusy,
+      { exact: true }
+    )
+    this.userMessageBubbles = this.root.getByTestId('user-message-bubble')
     this.workflowSwitch = this.root.getByRole('switch', {
       name: 'Workflow JSON'
     })
@@ -495,25 +517,6 @@ export class AgentPanel {
       .toEqual(expected)
   }
 
-  /**
-   * Picks the target without waiting for the picker label, which settles only
-   * once the target's save completes.
-   */
-  async chooseWorkflow(name: string = 'Unsaved Workflow'): Promise<void> {
-    await this.workflowPicker.click()
-    await this.page.getByRole('menuitemradio', { name, exact: true }).click()
-  }
-
-  async selectWorkflow(name: string = 'Unsaved Workflow'): Promise<void> {
-    await this.chooseWorkflow(name)
-    await expect(this.workflowPicker).toHaveText(name)
-    await this.page.mouse.move(0, 0)
-    await this.workflowPicker.blur()
-    await expect(
-      this.page.getByRole('tooltip').filter({ visible: true })
-    ).toHaveCount(0)
-  }
-
   /** Denies every turn POST with this admission denial for the rest of the test. */
   async rejectEveryTurn({
     status,
@@ -592,7 +595,6 @@ export class AgentPanel {
 
   async enterNodeSelectionMode(): Promise<void> {
     await this.open()
-    await this.selectWorkflow()
     await this.root
       .getByRole('button', { name: enMessages.agent.addToPrompt })
       .click()

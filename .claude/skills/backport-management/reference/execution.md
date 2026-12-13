@@ -2,7 +2,7 @@
 
 ## How backport PRs merge
 
-`pr-backport.yaml` opens a backport PR for each target label. `pr-assign-release-sheriff.yaml` assigns the release sheriff and requests their review. `backport-auto-merge.yaml` squash-merges the PR once it is approved and its required checks pass. Branch protection on `core/**` and `cloud/**` requires both and cannot be bypassed, so never try `gh pr merge --admin`. Manual cherry-pick PRs follow the same path when their title uses the `[backport TARGET] Title (#PR)` convention.
+`pr-backport.yaml` opens a backport PR for each target label. `pr-assign-release-sheriff.yaml` assigns the release sheriff and requests their review. `backport-auto-merge.yaml` squash-merges the PR once it is approved and its required checks pass. Branch protection on `core/**` requires both and cannot be bypassed, so never try `gh pr merge --admin`. Manual cherry-pick PRs follow the same path when their title uses the `[backport TARGET] Title (#PR)` convention.
 
 ## Per-Branch Execution Order
 
@@ -62,10 +62,13 @@ Use the result to:
 
 ## Step 1: Label-Driven Automation (Batch)
 
+Use this step only for fixes approved for every eligible core branch. Use
+Step 3 for fixes approved for a subset.
+
 ```bash
 for pr in $PR_LIST; do
   gh api repos/Comfy-Org/ComfyUI_frontend/issues/$pr/labels \
-    -f "labels[]=needs-backport" -f "labels[]=TARGET_BRANCH" --silent
+    -f "labels[]=needs-backport" --silent
   sleep 2
 done
 
@@ -126,7 +129,7 @@ When done with the branch: `cd - && git worktree remove /tmp/backport-TARGET --f
 
 ## Step 4: Wave Verification
 
-After a wave merges, confirm the target branch is still green before starting the next wave. CI runs on pushes to release branches, and `release-branch-ci-alert.yaml` posts lint, format or typecheck failures on `core/**` and `cloud/**` to the frontend releases Slack channel.
+After a wave merges, confirm the target branch is still green before starting the next wave. CI runs on pushes to release branches, and `release-branch-ci-alert.yaml` posts lint, format or typecheck failures on `core/**` to the frontend releases Slack channel.
 
 ```bash
 gh run list --branch TARGET_BRANCH --event push --limit 10
@@ -228,7 +231,7 @@ Wait for CI to rerun; the PR merges once approved and green.
 11. **App mode and Firebase auth are not cloud-only.** Only team workspaces, cloud queue and cloud-specific login are.
 12. **Accept-theirs regex breaks component rewrites.** Take the whole file from the merge commit.
 13. **Fix PRs are expected.** Plan for one per branch to resolve typecheck issues from conflict resolutions.
-14. **Cloud branches diverge more** than core branches, so automation creates far fewer clean PRs there. Plan for manual fallback.
+14. **Older core branches diverge more** than recent ones, so automation creates far fewer clean PRs there. Plan for manual fallback.
 15. **Public-API conflict resolutions need independent review** before pushing; custom-node packages depend on those contracts.
 16. **Cherry-picked tests can require unbackported test scaffolding.** Drop such files and document which PR introduced them.
 
