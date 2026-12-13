@@ -463,6 +463,21 @@ it.for([
     files: ['packages/api-client/src/webSessionFetch.ts'],
     expected: true
   },
+  {
+    name: 'covers API credential selection',
+    files: ['packages/api-client/src/ComfyApi.ts'],
+    expected: true
+  },
+  {
+    name: 'covers shared credential providers',
+    files: ['packages/api-client/src/apiAuthProvider.ts'],
+    expected: true
+  },
+  {
+    name: 'skips unrelated API types',
+    files: ['packages/api-client/src/executionTypes.ts'],
+    expected: false
+  },
   { name: 'covers Cloud routing', files: ['src/router.ts'], expected: true },
   {
     name: 'covers preview runner',
