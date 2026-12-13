@@ -126,5 +126,5 @@ synchronously whether recovery is certain.
 - An IndexedDB-only session that later falls back to localStorage (IndexedDB
   blocked) does not see the IndexedDB drafts until IndexedDB works again; it
   never deletes them.
-- Browser tests read drafts through `browser_tests/fixtures/helpers/draftStorage.ts`,
+- Browser tests read drafts through `browser_tests/fixtures/utils/draftStorage.ts`,
   which covers both stores.
