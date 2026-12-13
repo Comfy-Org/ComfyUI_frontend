@@ -270,15 +270,24 @@ describe('candidate prerequisites', () => {
     ).toBe(scope)
   })
 
-  it('dispatches cleanup when an automatic preview closes without a label', () => {
-    const cleanup = workflow('cloud-dispatch-cleanup.yaml').jobs.dispatch
-    expect(cleanup.if).toContain(
-      "github.event.pull_request.user.login != 'dependabot[bot]'"
-    )
-    expect(cleanup.if).toContain("github.event.action == 'closed' ||")
-    expect(cleanup.if).toContain(
+  it('keeps required previews on unlabel and cleans up manual and closed previews', () => {
+    const { dispatch, 'auth-scope': scope } = workflow(
+      'cloud-dispatch-cleanup.yaml'
+    ).jobs
+    expect(dispatch.if).not.toContain('dependabot')
+    expect(dispatch.if).toContain(
       'github.event.pull_request.head.repo.fork == false'
     )
+    expect(dispatch.if).toContain("github.event.action == 'closed' ||")
+    expect(dispatch.needs).toBe('auth-scope')
+    expect(dispatch.if).toContain(
+      "needs.auth-scope.result == 'skipped' || needs.auth-scope.outputs.required == 'false'"
+    )
+    expect(scope.if).toContain("github.event.action == 'unlabeled'")
+    expect(scope.if).toContain(
+      "github.event.pull_request.user.login != 'dependabot[bot]'"
+    )
+    expect(scope.steps).toEqual(pipeline.jobs['auth-scope'].steps)
   })
 
   it('forwards the configured asset cache value to the automatic build', () => {
@@ -530,7 +539,14 @@ it.for([
     files: ['packages/api-client/src/executionTypes.ts'],
     expected: false
   },
+  {
+    name: 'skips unrelated workspace changes',
+    files: ['src/platform/workspace/stores/deploymentPickStore.ts'],
+    expected: false
+  },
   ...[
+    'src/stores/bootstrapStore.ts',
+    'src/platform/workspace/stores/teamWorkspaceStore.ts',
     'src/platform/workspace/api/workspaceApiAuth.ts',
     'src/platform/workspace/api/workspaceApi.ts',
     'src/platform/remote/ingest/webSessionAdapter.ts',
