@@ -2,17 +2,13 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import { FREE_USE_VARIANTS } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import {
+  buildHistoryGroups,
+  EMPTY_HISTORY_GROUPS
+} from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 import '@/workbench/extensions/agent/agentPanel.css'
 
 import AgentPanel from './AgentPanel.vue'
-
-const emptyHistory: HistoryGroups = {
-  current: [],
-  today: [],
-  yesterday: [],
-  earlier: []
-}
 
 const meta: Meta<typeof AgentPanel> = {
   title: 'Agent/AgentPanel',
@@ -21,7 +17,7 @@ const meta: Meta<typeof AgentPanel> = {
   parameters: { layout: 'fullscreen' },
   args: {
     entries: [],
-    historyGroups: emptyHistory,
+    historyGroups: EMPTY_HISTORY_GROUPS,
     userName: 'Comfy user',
     activeTab: { path: 'workflows/portrait.json', name: 'portrait' }
   },
@@ -46,26 +42,31 @@ export const PanelSpacing: Story = {
 export const WithHistory: Story = {
   args: {
     sessionId: 'portrait',
-    historyGroups: {
-      current: [
+    historyGroups: buildHistoryGroups({
+      sessions: [
         {
           id: 'portrait',
           title: 'Portrait lighting',
-          updatedAt: 0,
-          titleSource: 'server'
-        }
-      ],
-      today: [
+          updatedAt: Date.now() - 4 * 60_000,
+          titleSource: 'server',
+          workflowId: 'wf-portrait'
+        },
         {
           id: 'upscale',
           title: 'Upscale a product photo',
-          updatedAt: 0,
-          titleSource: 'server'
+          updatedAt: Date.now() - 38 * 60_000,
+          titleSource: 'server',
+          workflowId: 'wf-product'
         }
       ],
-      yesterday: [],
-      earlier: []
-    }
+      activeSessionId: 'portrait',
+      currentWorkflowId: 'wf-portrait',
+      workflowsById: new Map([
+        ['wf-portrait', { name: 'Portrait retouch', isOpen: true }],
+        ['wf-product', { name: 'Product shots', isOpen: false }]
+      ]),
+      fallbackWorkflowName: 'Untitled workflow'
+    })
   }
 }
 
