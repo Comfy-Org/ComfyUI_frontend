@@ -350,7 +350,8 @@ watchEffect(() => {
 const coreCommands = useCoreCommands()
 useCommandStore().registerCommands(coreCommands)
 useMenuItemStore().registerCoreMenuCommands()
-useKeybindingService().registerCoreKeybindings()
+const keybindingService = useKeybindingService()
+keybindingService.registerCoreKeybindings()
 registerCoreSidebarTabs()
 registerSettingDialogComponent(SettingDialog)
 registerAssetBrowserModalComponent(AssetBrowserModal)
@@ -390,7 +391,10 @@ onBeforeUnmount(() => {
   executionStore.unbindExecutionEvents()
 })
 
-useEventListener(window, 'keydown', useKeybindingService().keybindHandler)
+useEventListener(window, 'keydown', keybindingService.captureKeydown, {
+  capture: true
+})
+useEventListener(window, 'keydown', keybindingService.keybindHandler)
 
 const { wrapWithErrorHandling, wrapWithErrorHandlingAsync } = useErrorHandling()
 
@@ -479,7 +483,7 @@ const onGraphReady = () => {
 
     // Setting values now available after comfyApp.setup.
     // Load keybindings.
-    wrapWithErrorHandling(useKeybindingService().registerUserKeybindings)()
+    wrapWithErrorHandling(keybindingService.registerUserKeybindings)()
 
     // Load server config
     wrapWithErrorHandling(useServerConfigStore().loadServerConfig)(

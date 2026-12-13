@@ -32,6 +32,7 @@ import type { Reactive } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { coreKeybindingTarget } from '@/platform/keybindings/defaults'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -57,7 +58,12 @@ async function handleSave() {
   const commandId = dialogState.commandId
   if (!combo || !commandId) return
 
-  const saved = saveBinding(new KeybindingImpl({ commandId, combo }))
+  const targetElementId = dialogState.existingBinding
+    ? dialogState.existingBinding.targetElementId
+    : coreKeybindingTarget(commandId)
+  const saved = saveBinding(
+    new KeybindingImpl({ commandId, combo, targetElementId })
+  )
   if (!saved.ok) return
 
   dialogStore.closeDialog({ key: EDIT_KEYBINDING_DIALOG_KEY })

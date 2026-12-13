@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
 import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
@@ -16,13 +16,17 @@ import type { EditKeybindingDialogState } from './editKeybindingDialogState'
 
 const ctrlK = { key: 'k', ctrl: true }
 
-function renderFooter(existingKeybindingOnCombo: KeybindingImpl | null) {
+function renderFooter(
+  existingKeybindingOnCombo: KeybindingImpl | null,
+  options: Partial<EditKeybindingDialogState> = {}
+) {
   const dialogState = reactive<EditKeybindingDialogState>({
     commandId: 'test.incoming',
     newCombo: new KeyComboImpl(ctrlK),
     currentCombo: null,
     mode: 'add',
-    existingBinding: null
+    existingBinding: null,
+    ...options
   })
   return render(EditKeybindingFooter, {
     props: { dialogState, existingKeybindingOnCombo },
@@ -31,9 +35,12 @@ function renderFooter(existingKeybindingOnCombo: KeybindingImpl | null) {
 }
 
 describe('EditKeybindingFooter', () => {
+  beforeEach(() => {
+    vi.mocked(useSettingStore().setMany).mockResolvedValue(undefined)
+  })
+
   it('replaces the holder and persists when Overwrite is confirmed', async () => {
     const settingStore = useSettingStore()
-    vi.mocked(settingStore.setMany).mockResolvedValue(undefined)
     const store = useKeybindingStore()
     const holder = new KeybindingImpl({
       commandId: 'test.holder',
@@ -49,6 +56,52 @@ describe('EditKeybindingFooter', () => {
     expect(settingStore.setMany).toHaveBeenCalledOnce()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
       key: EDIT_KEYBINDING_DIALOG_KEY
+    })
+  })
+
+  it('keeps the extension target when editing a shortcut', async () => {
+    const existingBinding = new KeybindingImpl({
+      commandId: 'Extension.Navigate',
+      combo: { key: 'F9' },
+      targetElementId: 'custom-panel'
+    })
+    useKeybindingStore().addDefaultKeybinding(existingBinding)
+    renderFooter(null, {
+      mode: 'edit',
+      commandId: existingBinding.commandId,
+      currentCombo: existingBinding.combo,
+      existingBinding
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(useSettingStore().setMany).toHaveBeenCalledWith({
+      'Comfy.Keybinding.NewBindings': [
+        new KeybindingImpl({
+          commandId: 'Extension.Navigate',
+          combo: ctrlK,
+          targetElementId: 'custom-panel'
+        })
+      ],
+      'Comfy.Keybinding.UnsetBindings': [existingBinding]
+    })
+  })
+
+  it('keeps additional shortcuts for Delete Selected Items scoped to the canvas', async () => {
+    const commandId = 'Comfy.Canvas.DeleteSelectedItems'
+    renderFooter(null, { commandId })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(useSettingStore().setMany).toHaveBeenCalledWith({
+      'Comfy.Keybinding.NewBindings': [
+        new KeybindingImpl({
+          commandId,
+          combo: ctrlK,
+          targetElementId: 'graph-canvas-container'
+        })
+      ],
+      'Comfy.Keybinding.UnsetBindings': []
     })
   })
 

@@ -262,3 +262,13 @@ export const CORE_KEYBINDINGS: Keybinding[] = [
     targetElementId: 'graph-canvas-container'
   }
 ]
+
+export function coreKeybindingTarget(commandId: string) {
+  const defaults = CORE_KEYBINDINGS.filter(
+    (binding) => binding.commandId === commandId
+  )
+  const target = defaults[0]?.targetElementId
+  return defaults.every((binding) => binding.targetElementId === target)
+    ? target
+    : undefined
+}

@@ -8,10 +8,27 @@ import { isModalOpen } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
 import { consultEscapeOverride } from './escapeOverride'
-import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
+import { createKeybindingResolver } from './keybindingResolver'
+import type { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { zKeybinding } from '@comfyorg/keybindings/types'
+
+const QUEUE_COMMANDS = new Set([
+  'Comfy.QueuePrompt',
+  'Comfy.QueuePromptFront',
+  'Comfy.QueueSelectedOutputNodes'
+])
+
+function closeLegacyModals() {
+  for (const modal of document.querySelectorAll<HTMLElement>('.comfy-modal')) {
+    if (window.getComputedStyle(modal).getPropertyValue('display') !== 'none') {
+      modal.style.display = 'none'
+      break
+    }
+  }
+  for (const dialog of document.querySelectorAll('dialog')) dialog.close()
+}
 
 function readSavedBindings(saved: unknown[]) {
   const valid = saved.flatMap((entry) => {
@@ -58,111 +75,44 @@ export function useKeybindingService() {
       : undefined
   }
 
+  const { captureKeydown, takeKeydown } = createKeybindingResolver(
+    getExecutableKeybinding,
+    () => isModalOpen(dialogStore.dialogStack.length)
+  )
+
   function executeCanvasKeybinding(event: KeyboardEvent): boolean {
-    if (event.type !== 'keydown' || event.repeat) return false
-    if (isModalOpen(dialogStore.dialogStack.length)) return false
+    const action = takeKeydown(event, 'canvas')
+    if (typeof action === 'string') return false
 
-    const keybinding = getExecutableKeybinding(KeyComboImpl.fromEvent(event))
-    if (keybinding?.targetElementId !== 'graph-canvas-container') return false
-
-    void commandStore.execute(keybinding.commandId)
+    void commandStore.execute(action.commandId)
     event.preventDefault()
     event.stopImmediatePropagation()
     return true
   }
 
   async function keybindHandler(event: KeyboardEvent) {
-    const keyCombo = KeyComboImpl.fromEvent(event)
-    if (keyCombo.isModifier) {
+    const action = takeKeydown(event, 'window')
+    if (action === 'pass') return
+    if (action === 'close-legacy-modal') {
+      closeLegacyModals()
       return
     }
-
-    const target = event.composedPath()[0] as HTMLElement
-    if (
-      event.key === 'Escape' &&
-      target instanceof Element &&
-      target.closest('[role="menu"], [role="menubar"], [role="dialog"]')
-    ) {
-      return
-    }
-
-    if (
-      keyCombo.isReservedByTextInput &&
-      (target.tagName === 'TEXTAREA' ||
-        target.tagName === 'INPUT' ||
-        target.contentEditable === 'true' ||
-        (target.tagName === 'SPAN' &&
-          target.classList.contains('property_value')))
-    ) {
-      return
-    }
-
-    const keybinding = getExecutableKeybinding(keyCombo)
-    if (keybinding) {
-      const targetElementId =
-        keybinding.targetElementId === 'graph-canvas'
-          ? 'graph-canvas-container'
-          : keybinding.targetElementId
-      if (targetElementId) {
-        const container = document.getElementById(targetElementId)
-        if (!container?.contains(target)) {
-          return
-        }
-      }
-      if (isModalOpen(dialogStore.dialogStack.length)) {
-        if (keyCombo.ctrl) {
-          event.preventDefault()
-        }
-        return
-      }
-
-      if (event.key === 'Escape' && consultEscapeOverride(event)) {
-        if (!event.defaultPrevented) event.preventDefault()
-        return
-      }
-
+    if (action === 'prevent') {
       event.preventDefault()
-      if (
-        event.repeat &&
-        keybinding.targetElementId === 'graph-canvas-container'
-      ) {
-        return
-      }
-      const runCommandIds = new Set([
-        'Comfy.QueuePrompt',
-        'Comfy.QueuePromptFront',
-        'Comfy.QueueSelectedOutputNodes'
-      ])
-      if (runCommandIds.has(keybinding.commandId)) {
-        await commandStore.execute(keybinding.commandId, {
-          metadata: {
-            trigger_source: 'keybinding'
-          }
-        })
-      } else {
-        await commandStore.execute(keybinding.commandId)
-      }
+      return
+    }
+    if (event.key === 'Escape' && consultEscapeOverride(event)) {
+      if (!event.defaultPrevented) event.preventDefault()
       return
     }
 
-    if (event.ctrlKey || event.altKey || event.metaKey) {
-      return
-    }
-
-    if (event.key === 'Escape') {
-      const modals = document.querySelectorAll<HTMLElement>('.comfy-modal')
-      for (const modal of modals) {
-        const modalDisplay = window
-          .getComputedStyle(modal)
-          .getPropertyValue('display')
-
-        if (modalDisplay !== 'none') {
-          modal.style.display = 'none'
-          break
-        }
-      }
-
-      for (const d of document.querySelectorAll('dialog')) d.close()
+    event.preventDefault()
+    if (QUEUE_COMMANDS.has(action.commandId)) {
+      await commandStore.execute(action.commandId, {
+        metadata: { trigger_source: 'keybinding' }
+      })
+    } else {
+      await commandStore.execute(action.commandId)
     }
   }
 
@@ -211,6 +161,7 @@ export function useKeybindingService() {
   }
 
   return {
+    captureKeydown,
     executeCanvasKeybinding,
     keybindHandler,
     registerCoreKeybindings,

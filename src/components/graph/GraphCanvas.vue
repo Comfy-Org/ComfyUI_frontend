@@ -249,6 +249,7 @@ import { storeToRefs } from 'pinia'
 
 import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { isCanvasKeyTarget } from '@/platform/keybindings/keybindingResolver'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -1306,15 +1307,7 @@ function forwardPointerUpPanEvent(e: PointerEvent) {
 }
 
 function forwardKeyDownToCanvas(e: KeyboardEvent) {
-  const target = e.target
-  if (
-    e.defaultPrevented ||
-    (target instanceof HTMLElement &&
-      (target.isContentEditable ||
-        target.closest('input, textarea, select, button, video, audio')))
-  )
-    return
-
+  if (e.defaultPrevented || !isCanvasKeyTarget(e.target)) return
   comfyApp.canvas?.processKey(e)
 }
 

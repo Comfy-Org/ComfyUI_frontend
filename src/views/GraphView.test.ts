@@ -178,6 +178,7 @@ vi.mock<unknown>(import('@/platform/keybindings/keybindingService'), () => ({
   useKeybindingService: () => ({
     registerCoreKeybindings: vi.fn(),
     registerUserKeybindings: vi.fn(),
+    captureKeydown: vi.fn(),
     keybindHandler: vi.fn()
   })
 }))
