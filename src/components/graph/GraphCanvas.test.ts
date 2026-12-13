@@ -1249,7 +1249,7 @@ describe('GraphCanvas project switcher placement', () => {
     WorkspaceHomeLink: false,
     Button: false,
     Primitive: false,
-    WithoutTooltip: false,
+    TextTooltip: { template: '<slot />' },
     LiteGraphCanvasSplitterOverlay: {
       template: '<div><slot name="workflow-tabs" /></div>'
     },
@@ -1337,6 +1337,9 @@ describe('GraphCanvas project switcher placement', () => {
       const row = screen.getByTestId('topbar-project-switcher')
       const link = screen.getByRole('link', { name: 'workspace.home' })
       expect(row).toContainElement(link)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+      expect(link).not.toHaveTextContent('workspace.home')
       expect(link).toHaveAttribute(
         'href',
         expect.stringMatching(/^https:\/\/testapp\.comfy\.org\//)
