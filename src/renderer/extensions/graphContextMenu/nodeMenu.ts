@@ -65,7 +65,15 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'advanced',
     'nodeInfo'
   ],
-  node: ['rename', 'fitHeight', 'collapse', 'pin', 'color', 'shape'],
+  node: [
+    'rename',
+    'fitHeight',
+    'collapse',
+    'compactSlots',
+    'pin',
+    'color',
+    'shape'
+  ],
   actions: [
     'runBranch',
     'replaceWithCoreEquivalent',
