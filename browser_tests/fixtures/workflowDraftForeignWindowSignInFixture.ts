@@ -8,6 +8,7 @@ import {
   cloudAppFixture,
   waitForCloudApp
 } from '@e2e/fixtures/cloudAppFixture'
+import type { PersistedDraftPayload } from '@e2e/fixtures/helpers/draftStorage'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/helpers/draftStorage'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import type { WorkspaceStore } from '@e2e/types/globals'
@@ -20,6 +21,10 @@ const BOOT_FEATURES = {} satisfies RemoteConfig
 const BOOT_SETTINGS = {
   'Comfy.TutorialCompleted': true,
   'Comfy.Workflow.Persist': true
+}
+
+function toDraftId({ id }: PersistedDraftPayload): string {
+  return id
 }
 
 class WorkflowDraftForeignWindowSignInHelper {
@@ -54,7 +59,7 @@ class WorkflowDraftForeignWindowSignInHelper {
 
   async getDraftKeys(): Promise<string[]> {
     const drafts = await readPersistedDraftPayloads(this.page)
-    return drafts.map(({ id }) => id).sort()
+    return drafts.map(toDraftId).sort()
   }
 
   async hasPersistedTouch(e2eTouch: string): Promise<boolean> {
