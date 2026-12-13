@@ -78,3 +78,43 @@ test.describe(
     )
   }
 )
+
+test.describe(
+  'Legacy canvas shortcuts',
+  { tag: ['@canvas', '@keyboard'] },
+  () => {
+    test.use({
+      initialSettings: {
+        'Comfy.Keybinding.NewBindings': [
+          {
+            commandId: 'Comfy.Canvas.DeleteSelectedItems',
+            combo: { key: '8', ctrl: true, alt: true }
+          }
+        ]
+      }
+    })
+
+    test('A Delete shortcut saved without a target stays out of Node Library search', async ({
+      comfyPage
+    }) => {
+      const { keyboard, menu, nodeOps } = comfyPage
+      const node = await nodeOps.getNodeRefByTitle('KSampler')
+      const library = menu.nodeLibraryTabV2
+      const shortcut = 'Control+Alt+Digit8'
+
+      await test.step('Press the old shortcut while searching with a node selected', async () => {
+        await node.click('title')
+        await library.open()
+        await library.searchInput.fill('latent')
+        await keyboard.press(shortcut, library.searchInput)
+        await expect(library.searchInput).toBeFocused()
+        await node.expectExists()
+      })
+
+      await test.step('Press the same shortcut on the canvas', async () => {
+        await keyboard.press(shortcut)
+        await node.expectExists(false)
+      })
+    })
+  }
+)

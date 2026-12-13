@@ -109,7 +109,7 @@
       <div class="pl-4" data-testid="keybinding-expansion-content">
         <div
           v-for="(binding, index) in command.keybindings"
-          :key="binding.combo.serialize()"
+          :key="`${binding.targetElementId ?? ''}:${binding.combo.serialize()}`"
           data-testid="keybinding-expansion-binding"
           class="flex items-center justify-between border-b border-border/50 py-1.5 last:border-b-0"
         >

@@ -60,6 +60,35 @@ it('keeps a core shortcut and registers the rest of a late extension without an 
   expect(run).toHaveBeenCalledOnce()
 })
 
+it('runs one extension before core and restores the next shortcut on disposal', async () => {
+  const shortcuts = useKeybindingService()
+  shortcuts.registerCoreKeybindings()
+  const ran: string[] = []
+  const command = (id: string) => ({ id, function: () => ran.push(id) })
+  const core = 'Comfy.RefreshNodeDefinitions'
+  useCommandStore().registerCommand(command(core))
+  function register(name: string) {
+    return useExtensionService().registerExtension({
+      name,
+      commands: [command(name)],
+      keybindings: [{ commandId: name, combo: { key: 'r' } }]
+    })
+  }
+  const press = () =>
+    shortcuts.keybindHandler(new KeyboardEvent('keydown', { key: 'r' }))
+  const stopFirst = register('Test.First')
+  const stopSecond = register('Test.Second')
+
+  await press()
+  stopFirst()
+  await press()
+  stopSecond()
+  await press()
+
+  expect(ran).toEqual(['Test.First', 'Test.Second', core])
+  expect(useToast().toasts).toEqual([])
+})
+
 describe('extension setting initialization', () => {
   type ValidationSetting = Parameters<
     typeof ComfySettingsDialog.prototype.addSetting<'Comfy.Validation.Workflows'>

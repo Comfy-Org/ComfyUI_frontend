@@ -29,6 +29,8 @@ export const RESERVED_BY_TEXT_INPUT = new Set([
   'Ctrl + v',
   'Ctrl + x',
   'Ctrl + z',
+  'Ctrl + Shift + z',
+  'Ctrl + Shift + v',
   'Ctrl + y',
   'Ctrl + p',
   'Enter',

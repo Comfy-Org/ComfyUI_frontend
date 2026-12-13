@@ -250,6 +250,154 @@ describe('one command per keydown across canvas and window', () => {
     )
   })
 
+  it('uses the closest matching default and returns to the surrounding one on focus change', () => {
+    const outer = document.createElement('div')
+    const inner = document.createElement('div')
+    const button = document.createElement('button')
+    outer.id = 'viewer'
+    inner.id = 'camera'
+    inner.append(button)
+    outer.append(inner)
+    root.append(outer)
+    const store = useKeybindingStore()
+    store.addDefaultKeybinding(
+      new KeybindingImpl({
+        commandId: 'Comfy.SaveWorkflow',
+        combo: { key: 'r' },
+        targetElementId: outer.id
+      }),
+      'extension'
+    )
+    store.addDefaultKeybinding(
+      new KeybindingImpl({
+        commandId: 'Comfy.Canvas.FitView',
+        combo: { key: 'r' },
+        targetElementId: inner.id
+      }),
+      'core'
+    )
+
+    press(button, 'r')
+    press(outer, 'r')
+    press(canvas, 'r')
+    expect(vi.mocked(useCommandStore().execute).mock.calls).toEqual([
+      ['Comfy.Canvas.FitView'],
+      ['Comfy.SaveWorkflow'],
+      ['Comfy.RefreshNodeDefinitions']
+    ])
+  })
+
+  it('prefers an explicit global choice to a local default, then the closer of two explicit choices', () => {
+    const panel = document.createElement('section')
+    panel.id = 'gallery'
+    root.append(panel)
+    const store = useKeybindingStore()
+    const combo = { key: 'Escape' }
+    const local = new KeybindingImpl({
+      commandId: 'Comfy.Canvas.FitView',
+      combo,
+      targetElementId: panel.id
+    })
+    const global = new KeybindingImpl({
+      commandId: 'Comfy.SaveWorkflow',
+      combo
+    })
+    store.addDefaultKeybinding(local)
+    store.addUserKeybinding(global, { replaceConflicts: true })
+    press(panel, 'Escape')
+    store.addUserKeybinding(local)
+    press(panel, 'Escape')
+    press(canvas, 'Escape')
+    store.resetKeybindingForCommand(local.commandId)
+    press(panel, 'Escape')
+
+    expect(vi.mocked(useCommandStore().execute).mock.calls).toEqual([
+      [global.commandId],
+      [local.commandId],
+      [global.commandId],
+      [global.commandId]
+    ])
+  })
+
+  it('keeps old unscoped canvas shortcuts out of search without changing the saved binding', () => {
+    const input = document.createElement('input')
+    root.append(input)
+    const saved = new KeybindingImpl({
+      combo: { key: '8', ctrl: true, alt: true },
+      commandId: 'Comfy.Canvas.DeleteSelectedItems'
+    })
+    const store = useKeybindingStore()
+    store.restoreSavedChoices({ newBindings: [saved], unsetBindings: [] })
+    const options = { ctrlKey: true, altKey: true }
+    expect(press(input, '8', options).defaultPrevented).toBe(false)
+    expect(press(canvas, '8', options).defaultPrevented).toBe(true)
+
+    expect(useCommandStore().execute).toHaveBeenCalledExactlyOnceWith(
+      saved.commandId
+    )
+    expect(store.getUserKeybindingValues()[0].targetElementId).toBeUndefined()
+  })
+
+  it('does not let a custom panel shortcut delete graph nodes while typing there', () => {
+    const panel = document.createElement('div')
+    panel.id = 'custom-panel'
+    const field = document.createElement('input')
+    panel.append(field)
+    root.append(panel)
+    const binding = new KeybindingImpl({
+      commandId: 'Comfy.Canvas.DeleteSelectedItems',
+      combo: { key: 'F9', ctrl: true },
+      targetElementId: panel.id
+    })
+    useKeybindingStore().addDefaultKeybinding(binding)
+    expect(press(field, 'F9', { ctrlKey: true }).defaultPrevented).toBe(false)
+    expect(useCommandStore().execute).not.toHaveBeenCalled()
+    press(panel, 'F9', { ctrlKey: true })
+    expect(useCommandStore().execute).toHaveBeenCalledExactlyOnceWith(
+      binding.commandId
+    )
+  })
+
+  it('leaves Enter and editing keys to a prompt and still queues with Ctrl+Enter', () => {
+    const input = document.createElement('textarea')
+    root.append(input)
+    const store = useKeybindingStore()
+    for (const combo of [
+      { key: 'Enter' },
+      { key: 'z', ctrl: true, shift: true },
+      { key: 'v', ctrl: true, shift: true }
+    ]) {
+      store.addUserKeybinding(
+        new KeybindingImpl({ commandId: 'Comfy.SaveWorkflow', combo })
+      )
+      expect(
+        press(input, combo.key, { ctrlKey: combo.ctrl, shiftKey: combo.shift })
+          .defaultPrevented
+      ).toBe(false)
+    }
+    press(input, 'Enter', { ctrlKey: true })
+    expect(useCommandStore().execute).toHaveBeenCalledExactlyOnceWith(
+      'Comfy.QueuePrompt',
+      {
+        metadata: { trigger_source: 'keybinding' }
+      }
+    )
+  })
+
+  it('keeps ordinary typing in a search field even when a user assigns a global letter', () => {
+    const input = document.createElement('input')
+    root.append(input)
+    useKeybindingStore().addUserKeybinding(
+      new KeybindingImpl({
+        commandId: 'Comfy.SaveWorkflow',
+        combo: { key: 'r' }
+      }),
+      { replaceConflicts: true }
+    )
+    expect(press(input, 'r').defaultPrevented).toBe(false)
+    expect(useCommandStore().execute).not.toHaveBeenCalled()
+  })
+
   it.for([{ isComposing: true }, { keyCode: 229 }])(
     'leaves an IME key alone at both execution points with %j',
     (options) => {

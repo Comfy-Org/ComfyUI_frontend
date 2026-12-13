@@ -328,40 +328,52 @@ describe('useKeybindingStore', () => {
     expect(store.keybindings).toEqual([])
   })
 
-  it.for([
-    {
-      name: 'another command',
-      commandId: 'test.other',
-      targetElementId: 'graph-canvas-container'
-    },
-    {
-      name: 'another target',
+  it('rejects a second extension default in the same scope', () => {
+    const store = useKeybindingStore()
+    const targetElementId = 'graph-canvas-container'
+    const combo = { key: 'F', shift: true }
+    const existing = new KeybindingImpl({
       commandId: 'test.command',
-      targetElementId: undefined
-    }
-  ])(
-    'reports a conflict and keeps the first default when $name claims its combo',
-    ({ commandId, targetElementId }) => {
-      const store = useKeybindingStore()
-      const combo = { key: 'F', shift: true }
-      const existing = new KeybindingImpl({
-        commandId: 'test.command',
-        combo,
-        targetElementId: 'graph-canvas-container'
-      })
-      const incoming = new KeybindingImpl({ commandId, combo, targetElementId })
-      store.addDefaultKeybinding(existing)
+      combo,
+      targetElementId
+    })
+    const incoming = new KeybindingImpl({
+      commandId: 'test.other',
+      combo,
+      targetElementId
+    })
+    store.addDefaultKeybinding(existing)
 
-      const result = store.addDefaultKeybinding(incoming)
+    expect(store.addDefaultKeybinding(incoming)).toEqual({
+      ok: false,
+      reason: 'conflict',
+      conflict: { existing, incoming }
+    })
+    expect(store.keybindings).toEqual([existing])
+  })
 
-      expect(result).toEqual({
-        ok: false,
-        reason: 'conflict',
-        conflict: { existing, incoming }
-      })
-      expect(store.keybindings).toEqual([existing])
-    }
-  )
+  it('keeps global and local defaults even for the same command and key', () => {
+    const store = useKeybindingStore()
+    const commandId = 'test.command'
+    const combo = { key: 'F', shift: true }
+    const local = new KeybindingImpl({
+      commandId,
+      combo,
+      targetElementId: 'graph-canvas-container'
+    })
+    const global = new KeybindingImpl({ commandId, combo })
+    store.addDefaultKeybinding(local)
+
+    expect(store.addDefaultKeybinding(global)).toEqual({
+      ok: true,
+      changed: true
+    })
+    expect(store.getKeybindingsByCommandId(commandId)).toEqual([local, global])
+    expect(store.getKeybindingInScope(global.combo)).toEqual(global)
+    expect(store.getKeybindingInScope(local.combo, 'graph-canvas')).toEqual(
+      local
+    )
+  })
 
   it.for([
     { first: 'original', second: 'chosen' },

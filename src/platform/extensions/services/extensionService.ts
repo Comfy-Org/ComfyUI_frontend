@@ -179,14 +179,16 @@ export const useExtensionService = () => {
     extensionStore.registerExtension(extension)
 
     const contributes = extensionStore.contributes(extension.name)
+    const removeKeybindings: (() => void)[] = []
     const addKeybinding = wrapWithErrorHandling(
-      keybindingStore.addDefaultKeybinding
+      keybindingStore.registerExtensionKeybinding
     )
     const addSetting = wrapWithErrorHandling(settingStore.addExtensionSetting)
 
     if (contributes) {
       extension.keybindings?.forEach((keybinding) => {
-        addKeybinding(new KeybindingImpl(keybinding))
+        const remove = addKeybinding(new KeybindingImpl(keybinding))
+        if (remove) removeKeybindings.push(remove)
       })
       useCommandStore().loadExtensionCommands(extension)
       useMenuItemStore().loadExtensionMenuCommands(extension)
@@ -271,6 +273,7 @@ export const useExtensionService = () => {
     }
 
     return once(() => {
+      removeKeybindings.forEach((remove) => remove())
       authHookHandles.forEach((stop) => stop())
       extensionStore.unregisterExtension(extension.name)
     })

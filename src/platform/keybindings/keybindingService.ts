@@ -9,7 +9,6 @@ import { isModalOpen } from '@/utils/modalUtil'
 import { CORE_KEYBINDINGS } from './defaults'
 import { consultEscapeOverride } from './escapeOverride'
 import { createKeybindingResolver } from './keybindingResolver'
-import type { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { zKeybinding } from '@comfyorg/keybindings/types'
@@ -68,15 +67,9 @@ export function useKeybindingService() {
   const settingStore = useSettingStore()
   const dialogStore = useDialogStore()
 
-  function getExecutableKeybinding(keyCombo: KeyComboImpl) {
-    const keybinding = keybindingStore.getKeybinding(keyCombo)
-    return keybinding && commandStore.isRegistered(keybinding.commandId)
-      ? keybinding
-      : undefined
-  }
-
   const { captureKeydown, takeKeydown } = createKeybindingResolver(
-    getExecutableKeybinding,
+    keybindingStore.getKeybindingCandidates,
+    commandStore.isRegistered,
     () => isModalOpen(dialogStore.dialogStack.length)
   )
 
@@ -119,7 +112,10 @@ export function useKeybindingService() {
   function registerCoreKeybindings() {
     for (const keybinding of CORE_KEYBINDINGS) {
       if (isExcludedFromDistribution(keybinding)) continue
-      keybindingStore.addDefaultKeybinding(new KeybindingImpl(keybinding))
+      keybindingStore.addDefaultKeybinding(
+        new KeybindingImpl(keybinding),
+        'core'
+      )
     }
   }
 

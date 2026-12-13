@@ -5,6 +5,7 @@ import { reactive } from 'vue'
 
 import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -90,6 +91,7 @@ describe('EditKeybindingFooter', () => {
   it.for(['add', 'edit'] as const)(
     'preserves the canvas target when saving a Delete shortcut in %s mode',
     async (mode) => {
+      useKeybindingService().registerCoreKeybindings()
       const commandId = 'Comfy.Canvas.DeleteSelectedItems'
       const existingBinding =
         mode === 'edit'

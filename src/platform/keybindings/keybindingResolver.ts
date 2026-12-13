@@ -1,5 +1,6 @@
 import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
-import type { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { keybindingScope } from '@comfyorg/keybindings/keybindingStore'
+import type { KeybindingCandidate } from '@comfyorg/keybindings/keybindingStore'
 
 type Resolution =
   | 'pass'
@@ -7,7 +8,7 @@ type Resolution =
   | 'close-legacy-modal'
   | { commandId: string; runOnCanvas: boolean }
 
-type Lookup = (combo: KeyComboImpl) => KeybindingImpl | undefined
+type Lookup = (combo: KeyComboImpl) => readonly KeybindingCandidate[]
 
 const resolutions = new WeakMap<KeyboardEvent, Resolution>()
 
@@ -35,42 +36,79 @@ function targetOwnsKey(target: EventTarget | null, combo: KeyComboImpl) {
   )
 }
 
-function matchesTarget(target: EventTarget | null, id?: string) {
-  if (!id) return true
-  const rootId = id === 'graph-canvas' ? 'graph-canvas-container' : id
-  if (rootId === 'graph-canvas-container' && !isCanvasKeyTarget(target)) {
-    return false
+function focusPath(event: KeyboardEvent): EventTarget[] {
+  const path = event.composedPath()
+  if (path.length > 1) return path
+  const target = path[0] ?? event.target
+  if (!(target instanceof Node)) return path
+
+  const ancestors: EventTarget[] = []
+  for (let node: Node | null = target; node; node = node.parentNode) {
+    ancestors.push(node)
   }
-  return (
-    target instanceof Node && document.getElementById(rootId)?.contains(target)
-  )
+  return ancestors
 }
 
-function resolveKeydown(event: KeyboardEvent, lookup: Lookup): Resolution {
+function focusedBinding(
+  candidates: readonly KeybindingCandidate[],
+  path: EventTarget[]
+) {
+  let nearestDefault: KeybindingCandidate | undefined
+  for (const element of path) {
+    if (!(element instanceof Element) || !element.id) continue
+    if (element.id === 'graph-canvas-container' && !isCanvasKeyTarget(path[0]))
+      continue
+
+    const match = candidates.find(
+      (candidate) => keybindingScope(candidate.targetElementId) === element.id
+    )
+    if (match?.source === 'user') return match
+    nearestDefault ??= match
+  }
+
+  const global = candidates.find((candidate) => !candidate.targetElementId)
+  if (global?.source === 'user') return global
+  return nearestDefault ?? global
+}
+
+function resolveKeydown(
+  event: KeyboardEvent,
+  lookup: Lookup,
+  isRegistered: (commandId: string) => boolean
+): Resolution {
   if (event.type !== 'keydown' || event.isComposing || event.keyCode === 229) {
     return 'pass'
   }
   const combo = KeyComboImpl.fromEvent(event)
   if (combo.isModifier) return 'pass'
 
-  const target = event.composedPath()[0] ?? event.target
-  if (targetOwnsKey(target, combo)) return 'pass'
+  const path = focusPath(event)
+  if (targetOwnsKey(path[0], combo)) return 'pass'
 
-  const binding = lookup(combo)
-  if (!binding) {
+  const candidates = lookup(combo)
+  const winner = candidates.length
+    ? focusedBinding(candidates, path)
+    : undefined
+  if (!winner) {
     return event.key === 'Escape' && !combo.ctrl && !combo.alt
       ? 'close-legacy-modal'
       : 'pass'
   }
 
-  if (!matchesTarget(target, binding.targetElementId)) return 'pass'
-  const runOnCanvas = binding.targetElementId === 'graph-canvas-container'
+  if (!isRegistered(winner.binding.commandId)) return 'pass'
+  if (
+    keybindingScope(winner.coreTarget) === 'graph-canvas-container' &&
+    !isCanvasKeyTarget(path[0])
+  )
+    return 'pass'
+  const runOnCanvas = winner.targetElementId === 'graph-canvas-container'
   if (runOnCanvas && event.repeat) return 'prevent'
-  return { commandId: binding.commandId, runOnCanvas }
+  return { commandId: winner.binding.commandId, runOnCanvas }
 }
 
 export function createKeybindingResolver(
   lookup: Lookup,
+  isRegistered: (commandId: string) => boolean,
   modalOpen: () => boolean
 ) {
   function guardModal(event: KeyboardEvent, action: Resolution): Resolution {
@@ -79,7 +117,10 @@ export function createKeybindingResolver(
   }
 
   function captureKeydown(event: KeyboardEvent) {
-    const action = guardModal(event, resolveKeydown(event, lookup))
+    const action = guardModal(
+      event,
+      resolveKeydown(event, lookup, isRegistered)
+    )
     resolutions.set(event, action)
     return action
   }

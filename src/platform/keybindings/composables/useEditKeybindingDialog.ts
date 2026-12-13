@@ -32,7 +32,11 @@ export function useEditKeybindingDialog() {
     const existingKeybindingOnCombo = computed(() => {
       if (!dialogState.newCombo) return null
       if (dialogState.currentCombo?.equals(dialogState.newCombo)) return null
-      return keybindingStore.getKeybinding(dialogState.newCombo)
+      return keybindingStore.getKeybindingInScope(
+        dialogState.newCombo,
+        dialogState.existingBinding?.targetElementId ??
+          keybindingStore.getDefaultTarget(dialogState.commandId)
+      )
     })
 
     function onUpdateCombo(combo: KeyComboImpl) {

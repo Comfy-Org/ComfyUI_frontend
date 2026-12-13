@@ -15,10 +15,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingService } from './keybindingService'
-import {
-  findSavedChoiceConflicts,
-  useKeybindingStore
-} from '@comfyorg/keybindings/keybindingStore'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import type {
   KeybindingConflict,
   KeymapChange
@@ -211,9 +208,11 @@ export function useKeybindingPresetService() {
     }
     const preset = result.data
 
-    const conflict = findSavedChoiceConflicts(
-      preset.newBindings.map((b) => new KeybindingImpl(b))
-    ).at(0)
+    const conflict = keybindingStore
+      .findSavedChoiceConflicts(
+        preset.newBindings.map((b) => new KeybindingImpl(b))
+      )
+      .at(0)
     if (conflict) {
       notifyPresetConflict(preset.name, conflict)
       return
