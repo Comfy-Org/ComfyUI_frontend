@@ -15,14 +15,24 @@ declare global {
   }
 }
 
+const SIGNED_IN: ComfyDesktop2AuthState = {
+  status: 'signed_in',
+  userId: 'test-user-e2e',
+  workspaceId: 'ws-personal'
+}
+
 class DesktopConsentSignIn {
   requests = 0
-  state: ComfyDesktop2AuthState = { status: 'signed_out' }
+  state: ComfyDesktop2AuthState
   readonly consentAuthorizationHeaders: string[] = []
   private resolve: (state: ComfyDesktop2AuthState) => void = () => {}
   private readonly result = new Promise<ComfyDesktop2AuthState>((resolve) => {
     this.resolve = resolve
   })
+
+  constructor(signedIn: boolean) {
+    this.state = signedIn ? SIGNED_IN : { status: 'signed_out' }
+  }
 
   request(): Promise<ComfyDesktop2AuthState> {
     this.requests++
@@ -30,11 +40,7 @@ class DesktopConsentSignIn {
   }
 
   finishInBrowser(): void {
-    this.state = {
-      status: 'signed_in',
-      userId: 'test-user-e2e',
-      workspaceId: 'ws-personal'
-    }
+    this.state = SIGNED_IN
   }
 
   complete(): void {
@@ -48,13 +54,25 @@ export const desktopAgentConsentTest = mergeTests(
   webSocketFixture
 ).extend<{
   desktopConsentSignIn: DesktopConsentSignIn
+  desktopSignedIn: boolean
   desktopWorkspaceToken: string | null
+  desktopPartnerNodeToken: string | null | undefined
 }>({
-  desktopConsentSignIn: async ({ browserName: _browserName }, use) => {
-    await use(new DesktopConsentSignIn())
+  desktopSignedIn: [false, { option: true }],
+  desktopConsentSignIn: async ({ desktopSignedIn }, use) => {
+    await use(new DesktopConsentSignIn(desktopSignedIn))
   },
   desktopWorkspaceToken: ['mock-workspace-token', { option: true }],
-  page: async ({ page, desktopConsentSignIn, desktopWorkspaceToken }, use) => {
+  desktopPartnerNodeToken: [undefined, { option: true }],
+  page: async (
+    {
+      page,
+      desktopConsentSignIn,
+      desktopWorkspaceToken,
+      desktopPartnerNodeToken
+    },
+    use
+  ) => {
     await mockWorkspace(page, workspace('personal', 'owner'), [])
     await page.exposeFunction('__desktopConsentSignIn', () =>
       desktopConsentSignIn.request()
@@ -63,43 +81,59 @@ export const desktopAgentConsentTest = mergeTests(
       '__desktopConsentAuthState',
       () => desktopConsentSignIn.state
     )
-    await page.addInitScript((workspaceToken) => {
-      let state: ComfyDesktop2AuthState | undefined
-      const listeners = new Set<(next: ComfyDesktop2AuthState) => void>()
-      const push = (next: ComfyDesktop2AuthState) => {
-        state = next
-        listeners.forEach((listener) => listener(next))
-        return next
+    await page.addInitScript(
+      ({ workspaceToken, partnerNodeToken }) => {
+        let state: ComfyDesktop2AuthState | undefined
+        const listeners = new Set<(next: ComfyDesktop2AuthState) => void>()
+        const push = (next: ComfyDesktop2AuthState) => {
+          state = next
+          listeners.forEach((listener) => listener(next))
+          return next
+        }
+        const electronAPI = {
+          getElectronVersion: async () => '1.0.0',
+          getComfyUIVersion: () => '0.0.0',
+          getPlatform: () => 'win32',
+          changeTheme: () => {}
+        } satisfies Partial<ElectronAPI>
+        const auth = {
+          getState: async () =>
+            (state ??= await window.__desktopConsentAuthState()),
+          getWorkspaceToken: async (workspaceId: string) =>
+            state?.status === 'signed_in' && state.workspaceId === workspaceId
+              ? workspaceToken
+              : null,
+          requestSignIn: async () =>
+            push(await window.__desktopConsentSignIn()),
+          signOut: async () => push({ status: 'signed_out' }),
+          onChanged: (listener: (next: ComfyDesktop2AuthState) => void) => {
+            listeners.add(listener)
+            return () => listeners.delete(listener)
+          },
+          ...(partnerNodeToken === undefined
+            ? {}
+            : {
+                getPartnerNodeToken: async (workspaceId: string) =>
+                  state?.status === 'signed_in' &&
+                  state.workspaceId === workspaceId
+                    ? partnerNodeToken
+                    : null
+              })
+        } satisfies DesktopHostAuthBridge
+        Object.assign(window, {
+          electronAPI,
+          __comfyDesktop2: {
+            isRemote: () => false,
+            shouldAutoOpenAgent: () => true,
+            Auth: auth
+          }
+        })
+      },
+      {
+        workspaceToken: desktopWorkspaceToken,
+        partnerNodeToken: desktopPartnerNodeToken
       }
-      const electronAPI = {
-        getElectronVersion: async () => '1.0.0',
-        getComfyUIVersion: () => '0.0.0',
-        getPlatform: () => 'win32',
-        changeTheme: () => {}
-      } satisfies Partial<ElectronAPI>
-      const auth = {
-        getState: async () =>
-          (state ??= await window.__desktopConsentAuthState()),
-        getWorkspaceToken: async (workspaceId: string) =>
-          state?.status === 'signed_in' && state.workspaceId === workspaceId
-            ? workspaceToken
-            : null,
-        requestSignIn: async () => push(await window.__desktopConsentSignIn()),
-        signOut: async () => push({ status: 'signed_out' }),
-        onChanged: (listener: (next: ComfyDesktop2AuthState) => void) => {
-          listeners.add(listener)
-          return () => listeners.delete(listener)
-        }
-      } satisfies DesktopHostAuthBridge
-      Object.assign(window, {
-        electronAPI,
-        __comfyDesktop2: {
-          isRemote: () => false,
-          shouldAutoOpenAgent: () => true,
-          Auth: auth
-        }
-      })
-    }, desktopWorkspaceToken)
+    )
     page.on('request', (request) => {
       if (
         request.method() === 'POST' &&

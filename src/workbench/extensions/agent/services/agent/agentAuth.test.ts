@@ -3,6 +3,10 @@ vi.mock(import('@/composables/auth/useAuthDialogs'))
 vi.mock(import('@/scripts/api'))
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
+vi.mock(import('./agentPartnerNodeToken'), () => ({
+  PARTNER_NODE_TOKEN_HEADER: 'X-Comfy-Partner-Node-Token' as const,
+  agentPartnerNodeToken: vi.fn()
+}))
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,6 +35,7 @@ import {
   peekLastAgentCredential,
   withAgentAuth
 } from './agentAuth'
+import { agentPartnerNodeToken } from './agentPartnerNodeToken'
 
 beforeEach(() => {
   distribution.isCloud = false
@@ -284,6 +289,68 @@ describe('withAgentAuth', () => {
     expect(new Headers(init.headers).has('Authorization')).toBe(false)
     expect(new Headers(init.headers).has('X-API-KEY')).toBe(false)
     expect(init.redirect).toBeUndefined()
+  })
+
+  it("adds Desktop's partner-node token beside the sign-in credential", async () => {
+    signInPersonal()
+    workspaceToken('workspace-token')
+    vi.mocked(agentPartnerNodeToken).mockResolvedValue(
+      'desktop-partner-node-token'
+    )
+
+    const init = await withAgentAuth({ method: 'POST' })
+
+    const headers = new Headers(init.headers)
+    expect(headers.get('Authorization')).toBe('Bearer workspace-token')
+    expect(headers.get('X-Comfy-Partner-Node-Token')).toBe(
+      'desktop-partner-node-token'
+    )
+    expect(peekLastAgentCredential()).toBe('workspace-token')
+  })
+
+  it('passes the request signal to the partner-node token lookup', async () => {
+    signInPersonal()
+    workspaceToken('workspace-token')
+    vi.mocked(agentPartnerNodeToken).mockResolvedValue(undefined)
+    const controller = new AbortController()
+
+    await withAgentAuth({ method: 'POST', signal: controller.signal })
+
+    expect(agentPartnerNodeToken).toHaveBeenCalledWith(controller.signal)
+  })
+
+  it('remembers the credential before waiting on the partner-node token', async () => {
+    signInPersonal()
+    workspaceToken('older-token')
+    let finishLookup: (token: string | undefined) => void = () => {}
+    vi.mocked(agentPartnerNodeToken).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishLookup = resolve
+      })
+    )
+    const slow = withAgentAuth({ method: 'POST' })
+    await vi.waitFor(() => expect(agentPartnerNodeToken).toHaveBeenCalled())
+
+    workspaceToken('newer-token')
+    vi.mocked(agentPartnerNodeToken).mockResolvedValueOnce(undefined)
+    await withAgentAuth({ method: 'POST' })
+    finishLookup(undefined)
+    await slow
+
+    expect(peekLastAgentCredential()).toBe('newer-token')
+  })
+
+  it('sends no partner-node token for a signed-out user', async () => {
+    workspaceToken(undefined)
+    vi.mocked(agentPartnerNodeToken).mockResolvedValue(
+      'desktop-partner-node-token'
+    )
+
+    const init = await withAgentAuth({ method: 'POST' })
+
+    expect(new Headers(init.headers).has('X-Comfy-Partner-Node-Token')).toBe(
+      false
+    )
   })
 
   it('remembers the attached credential for a later owner handoff (BE-25360)', async () => {
