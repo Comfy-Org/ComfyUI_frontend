@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
@@ -23,7 +23,7 @@ function press(target: Element, key: string, options: KeyboardEventInit = {}) {
 describe('one command per keydown across canvas and window', () => {
   let root: HTMLElement
   let canvas: HTMLCanvasElement
-  let listeners: AbortController
+  let signal: AbortSignal
 
   beforeEach(() => {
     vi.mocked(useSettingStore().get).mockImplementation(() => [])
@@ -33,13 +33,14 @@ describe('one command per keydown across canvas and window', () => {
     const service = useKeybindingService()
     service.registerCoreKeybindings()
 
-    root = document.createElement('div')
-    root.id = 'graph-canvas-container'
+    const container = document.createElement('div')
+    container.id = 'graph-canvas-container'
     canvas = document.createElement('canvas')
-    root.append(canvas)
-    document.body.append(root)
-    listeners = new AbortController()
-    const { signal } = listeners
+    container.append(canvas)
+    document.body.append(container)
+    const listeners = new AbortController()
+    root = container
+    signal = listeners.signal
     window.addEventListener('keydown', service.captureKeydown, {
       capture: true,
       signal
@@ -50,11 +51,11 @@ describe('one command per keydown across canvas and window', () => {
       { capture: true, signal }
     )
     window.addEventListener('keydown', service.keybindHandler, { signal })
-  })
 
-  afterEach(() => {
-    listeners.abort()
-    root.remove()
+    return () => {
+      listeners.abort()
+      container.remove()
+    }
   })
 
   it('keeps the original command when a node changes the binding mid-dispatch', () => {
@@ -162,7 +163,7 @@ describe('one command per keydown across canvas and window', () => {
   it('still deletes selected nodes when an extension handles its own selection and forwards Delete', () => {
     document.addEventListener('keydown', (event) => event.preventDefault(), {
       capture: true,
-      signal: listeners.signal
+      signal
     })
 
     press(canvas, 'Delete')
