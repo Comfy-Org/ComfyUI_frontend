@@ -7,6 +7,7 @@ import type {
   ensureSignedIn as realEnsureSignedIn,
   hasAgentCredential as realHasAgentCredential,
   peekLastAgentCredential as realPeekLastAgentCredential,
+  reportAgentSocketCredentialRefused as realReportAgentSocketCredentialRefused,
   withAgentAuth as realWithAgentAuth
 } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
@@ -35,3 +36,6 @@ export const hasAgentCredential = vi.fn<typeof realHasAgentCredential>(
 )
 
 export const ensureSignedIn = vi.fn<typeof realEnsureSignedIn>(async () => true)
+
+export const reportAgentSocketCredentialRefused =
+  vi.fn<typeof realReportAgentSocketCredentialRefused>()
