@@ -1,11 +1,4 @@
 ---
-# Dispatches a frontend-preview-cleanup event to the cloud repo when a
-# frontend PR with a preview label is closed or has its preview label
-# removed. The cloud repo handles the actual environment teardown.
-#
-# This is fire-and-forget — it does NOT wait for the cloud workflow to
-# complete. Status is visible in the cloud repo's Actions tab.
-
 name: Cloud Frontend Preview Cleanup Dispatch
 
 on:
@@ -16,16 +9,10 @@ permissions: {}
 
 jobs:
   dispatch:
-    # Only dispatch when:
-    # - PR closed AND had a preview label
-    # - Preview label specifically removed
     if: >
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
       github.event.pull_request.head.repo.fork == false &&
-      ((github.event.action == 'closed' &&
-        (contains(github.event.pull_request.labels.*.name, 'preview') ||
-         contains(github.event.pull_request.labels.*.name, 'preview-cpu') ||
-         contains(github.event.pull_request.labels.*.name, 'preview-gpu'))) ||
+      (github.event.action == 'closed' ||
        (github.event.action == 'unlabeled' &&
         contains(fromJSON('["preview","preview-cpu","preview-gpu"]'), github.event.label.name)))
     runs-on: ubuntu-latest

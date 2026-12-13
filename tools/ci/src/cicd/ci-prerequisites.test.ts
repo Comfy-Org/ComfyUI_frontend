@@ -255,6 +255,26 @@ function verdict(
 }
 
 describe('candidate prerequisites', () => {
+  it('limits selection and enforcement to the same eligible PRs', () => {
+    const scope = pipeline.jobs['auth-scope'].if
+    expect(scope).toContain(
+      'github.event.pull_request.head.repo.full_name == github.repository'
+    )
+    expect(
+      pipeline.jobs['e2e-status'].steps?.find(
+        (step) => step.id === 'auth-verdict'
+      )?.if
+    ).toBe(scope)
+  })
+
+  it('dispatches cleanup when an automatic preview closes without a label', () => {
+    const cleanup = workflow('cloud-dispatch-cleanup.yaml').jobs.dispatch
+    expect(cleanup.if).toContain("github.event.action == 'closed' ||")
+    expect(cleanup.if).toContain(
+      'github.event.pull_request.head.repo.fork == false'
+    )
+  })
+
   it('gates Cloud auth on trusted automatic provisioning and the exact PR head', () => {
     const preview = pipeline
     const condition = preview.jobs['wait-for-preview'].if
@@ -478,6 +498,15 @@ it.for([
     files: ['packages/api-client/src/executionTypes.ts'],
     expected: false
   },
+  ...[
+    'src/platform/workspace/api/workspaceApiAuth.ts',
+    'src/platform/workspace/api/workspaceApi.ts',
+    'src/platform/remote/ingest/webSessionAdapter.ts',
+    'src/platform/account/components/CurrentUserButton.vue',
+    'src/platform/account/components/CurrentUserPopoverLegacy.vue',
+    'src/platform/account/components/CurrentUserPopoverWorkspace.vue',
+    'src/platform/account/components/ProfileMenuWorkspace.vue'
+  ].map((file) => ({ name: `covers ${file}`, files: [file], expected: true })),
   { name: 'covers Cloud routing', files: ['src/router.ts'], expected: true },
   {
     name: 'covers preview runner',

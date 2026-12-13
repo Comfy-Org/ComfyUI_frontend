@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   auth-scope:
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -635,7 +635,7 @@ jobs:
     steps:
       - name: Require the selected live auth journey
         id: auth-verdict
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           SCOPE: ${{ needs.auth-scope.result }}
           REQUIRED: ${{ needs.auth-scope.outputs.required }}
