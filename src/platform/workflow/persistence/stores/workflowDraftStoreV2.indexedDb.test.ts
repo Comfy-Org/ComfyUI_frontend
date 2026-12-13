@@ -185,6 +185,38 @@ function legacyDraftKeys(): string[] {
   )
 }
 
+interface SerialLocks {
+  request(name: string, run: () => Promise<unknown>): Promise<unknown>
+}
+
+function installLocks(locks: SerialLocks | undefined): void {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: locks
+  })
+}
+
+function createLockManager(): SerialLocks {
+  const tails = new Map<string, Promise<unknown>>()
+  const request = (name: string, run: () => Promise<unknown>) => {
+    const result = (tails.get(name) ?? Promise.resolve()).then(run)
+    tails.set(
+      name,
+      result.catch(() => undefined)
+    )
+    return result
+  }
+  return { request }
+}
+
+beforeEach(() => {
+  installLocks(createLockManager())
+})
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'locks')
+})
+
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 function nextBroadcast(count = 1): Promise<void> {
@@ -1026,8 +1058,7 @@ describe('IndexedDB drafts under concurrent tabs', () => {
 
   it('never sends or stores a save whose index write failed', async () => {
     const path = 'workflows/refused.json'
-    const { data, backend, passNextWrite, failNextWrite } =
-      createMemoryBackend()
+    const { data, backend, failNextWrite } = createMemoryBackend()
     await hydrateWith(backend)
     const store = useWorkflowDraftStoreV2()
     const meta = { name: 'f', isTemporary: true }
@@ -1044,7 +1075,6 @@ describe('IndexedDB drafts under concurrent tabs', () => {
         realSetItem(key, value)
       }
     )
-    passNextWrite()
     failNextWrite()
 
     expect(
@@ -1055,7 +1085,16 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     await flushPromises()
     await flushPromises()
 
+    expect(reportErrorMock).toHaveBeenCalledWith(
+      expect.any(DOMException),
+      expect.objectContaining({
+        errorType: 'workflow_draft_indexeddb_write_failed'
+      })
+    )
     expect(data.get(payloadId(path))?.data).toBe('{"v":1}')
+    expect(
+      rescueKeysFor(payloadId(path)).map((key) => localStorage.getItem(key))
+    ).toContainEqual(expect.stringContaining('{\\"v\\":1}'))
     expect(JSON.stringify(sent)).not.toContain('v\\":2')
     expect(
       rescueKeysFor(payloadId(path)).map((key) => localStorage.getItem(key))
@@ -1165,5 +1204,61 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
     expect(store.getDraft('workflows/first.json')).toBeNull()
     expect(store.getDraft('workflows/second.json')?.data).toBe('{"second":2}')
+  })
+
+  it('keeps the first migration in localStorage when Web Locks are unavailable', async () => {
+    installLocks(undefined)
+    seedLegacyDraft({
+      path: 'workflows/a.json',
+      data: '{"a":1}',
+      updatedAt: 1000
+    })
+    const { data, backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(data.size).toBe(0)
+    expect(localStorage.getItem(V3_INDEX_KEY)).toBeNull()
+    expect(legacyDraftKeys()).toHaveLength(2)
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
+      '{"a":1}'
+    )
+  })
+
+  it("keeps another tab's newer rescue copy written while replaying its older one", async () => {
+    const id = payloadId('workflows/r.json')
+    vi.resetModules()
+    const otherTab =
+      await import('@/platform/workflow/persistence/base/draftPayloadStore')
+    otherTab.writeMirroredPayload(id, { data: '{"r":1}', updatedAt: 1000 })
+    otherTab.secureUnconfirmedPayloads()
+    const [olderCopy] = rescueKeysFor(id)
+    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const replay = holdNextWrite()
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(replay.started()).toBe(true))
+
+    let raced = false
+    const realGetItem = localStorage.getItem.bind(localStorage)
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key: string) => {
+      const value = realGetItem(key)
+      if (key === olderCopy && !raced) {
+        raced = true
+        otherTab.writeMirroredPayload(id, { data: '{"r":2}', updatedAt: 2000 })
+        otherTab.secureUnconfirmedPayloads()
+      }
+      return value
+    })
+    replay.release()
+    await hydrated
+
+    const copies = [
+      data.get(id)?.data,
+      ...rescueKeysFor(id).map((key) => realGetItem(key))
+    ]
+    expect(raced).toBe(true)
+    expect(copies).toContainEqual(expect.stringContaining('{\\"r\\":2}'))
   })
 })

@@ -56,6 +56,7 @@ const unconfirmed = new Map<string, DraftPayloadV2>()
 const remoteUnconfirmed = new Map<string, DraftPayloadV2>()
 const pendingWrites = new Map<string, DraftPayloadV2>()
 const deletedUpTo = new Map<string, number>()
+const ownRescues = new Map<string, number[]>()
 const bufferedMessages: DraftPayloadMessage[] = []
 let totalBytes = 0
 
@@ -192,8 +193,17 @@ function parseStored<T>(
   }
 }
 
-function ownRescueKey(id: string): string {
-  return `${StorageKeys.prefixes.draftPayloadRescue}${writerId}|${id}`
+function rescueKey(id: string, updatedAt: number): string {
+  return `${StorageKeys.prefixes.draftPayloadRescue}${writerId}.${updatedAt}|${id}`
+}
+
+function ownRescueVersions(id: string): number[] {
+  const versions = (ownRescues.get(id) ?? []).filter(
+    (updatedAt) => safeLocalStorage.getItem(rescueKey(id, updatedAt)) !== null
+  )
+  if (versions.length) ownRescues.set(id, versions)
+  else ownRescues.delete(id)
+  return versions
 }
 
 function rescueIdOf(key: string): string | null {
@@ -203,17 +213,27 @@ function rescueIdOf(key: string): string | null {
 }
 
 function writeRescueCopy(id: string, payload: DraftPayloadV2): boolean {
-  const key = ownRescueKey(id)
-  const current = parseStored(key, isPayload)
-  if (current && current.updatedAt > payload.updatedAt) return true
-  return safeLocalStorage.write(key, JSON.stringify(payload)).result === 'ok'
+  const versions = ownRescueVersions(id)
+  if (versions.some((updatedAt) => updatedAt > payload.updatedAt)) return true
+  const key = rescueKey(id, payload.updatedAt)
+  if (safeLocalStorage.write(key, JSON.stringify(payload)).result !== 'ok')
+    return false
+  ownRescues.set(id, [...new Set([...versions, payload.updatedAt])])
+  removeOwnRescues(id, (version) => version < payload.updatedAt)
+  return true
+}
+
+function removeOwnRescues(id: string, isStale: (version: number) => boolean) {
+  const versions = ownRescues.get(id) ?? []
+  for (const version of versions.filter(isStale))
+    safeLocalStorage.removeItem(rescueKey(id, version))
+  const kept = versions.filter((version) => !isStale(version))
+  if (kept.length) ownRescues.set(id, kept)
+  else ownRescues.delete(id)
 }
 
 function removeOwnRescueUpTo(id: string, updatedAt: number): void {
-  const key = ownRescueKey(id)
-  const current = parseStored(key, isPayload)
-  if (current && current.updatedAt <= updatedAt)
-    safeLocalStorage.removeItem(key)
+  removeOwnRescues(id, (version) => version <= updatedAt)
 }
 
 function settle(id: string, payload: DraftPayloadV2): void {
@@ -826,8 +846,12 @@ async function openIndexedDbDraftBackend(): Promise<DraftPayloadBackend> {
   }
 }
 
+function migrationLocks(): LockManager | undefined {
+  return typeof navigator === 'undefined' ? undefined : navigator.locks
+}
+
 function withMigrationLock<T>(run: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  const locks = migrationLocks()
   return locks ? locks.request(MIGRATION_LOCK, run) : run()
 }
 
@@ -863,6 +887,8 @@ async function hydrate(
     const hadIndex = safeLocalStorage
       .keys()
       .some((key) => key.startsWith(StorageKeys.prefixes.draftIndexV3))
+    if (!hadIndex && !migrationLocks())
+      return { migrated: false, hadIndexedDbIndex: false }
     const ok = await migrateLocalStorageDrafts(opened, !hadIndex).catch(
       (error: unknown) => {
         reportPersistFailure(error)
@@ -922,6 +948,7 @@ export function resetDraftPayloadStoreForTests({
   clearRequested = false
   clearedAt = -Infinity
   writerId = createWriterId()
+  ownRescues.clear()
   clearMirror()
   storage = next
 }

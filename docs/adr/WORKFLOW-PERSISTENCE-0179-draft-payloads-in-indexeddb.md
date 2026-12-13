@@ -60,8 +60,10 @@ synchronously whether recovery is certain.
   the same rules; a sign-out clear drops the ones buffered before it. A
   received clear drops only copies at or older than its time; newer ones are
   kept and written again (the sender's IndexedDB clear may have removed them).
-- Migrations run under a Web Lock (`comfy-workflow-drafts-migration`) where
-  the browser supports it, so two tabs never migrate and undo at once.
+- Migrations run under a Web Lock (`comfy-workflow-drafts-migration`), so two
+  tabs never migrate and undo at once. A browser without Web Locks keeps the
+  localStorage layout instead of starting a first migration (an unlocked
+  failed migration could undo a draft another tab had just adopted).
 - A payload write reaches IndexedDB and other tabs only at the end of the
   current task. A save whose index write fails (same task) rolls back before
   that, so the refused content is never stored, broadcast or rescued.
@@ -75,7 +77,9 @@ synchronously whether recovery is certain.
   obligation until its own write settles (another tab's broadcast does not
   prove durability). Another tab's put stays rescue-eligible here too until
   that tab broadcasts that its write settled. The newest of these is copied to a per-tab localStorage rescue key
-  (`Comfy.Workflow.Draft.v3:<tab>|<id>`, one writer per key) on page hide, at
+  (`Comfy.Workflow.Draft.v3:<tab>.<updatedAt>|<id>`: one writer per key and
+  one immutable copy per version, so a tab replaying an older copy can never
+  remove a newer one written in between) on page hide, at
   the unload checkpoint and on failure. The next hydration moves the newest
   copy back; if that write fails, the newest copy is served and kept. If a
   copy does not fit, the unload checkpoint reports recovery as uncertain.
