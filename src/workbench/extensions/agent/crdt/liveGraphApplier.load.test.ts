@@ -6,8 +6,8 @@ import type {
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
-import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
+import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { useApp } from '@/scripts/appInstance'

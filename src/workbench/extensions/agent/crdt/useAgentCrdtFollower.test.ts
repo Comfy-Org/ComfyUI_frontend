@@ -192,6 +192,7 @@ import {
   useAgentCrdtFollower
 } from './useAgentCrdtFollower'
 import type { AgentCrdtFollowerOptions } from './useAgentCrdtFollower'
+import { WAITING_EDIT_THRESHOLD_MS } from './waitingEditTracker'
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 
 const DOC_ID_KEY = 'Comfy.Agent.CrdtDocId'
@@ -554,8 +555,8 @@ describe('useAgentCrdtFollower', () => {
   })
 
   describe('terminal follower state', () => {
-    function refuse(): void {
-      dispatchFrame('doc_subscribed', { ok: false, workflow_id: 'wf-1' })
+    function refuse(code?: string): void {
+      dispatchFrame('doc_subscribed', { ok: false, workflow_id: 'wf-1', code })
     }
 
     function refuseForGood(): void {
@@ -566,16 +567,16 @@ describe('useAgentCrdtFollower', () => {
       })
     }
 
-    function spendRetryBudget(): void {
+    function spendRetryBudget(code?: string): void {
       for (const delay of [500, 1_000, 2_000, 4_000, 8_000, 16_000]) {
-        refuse()
+        refuse(code)
         vi.advanceTimersByTime(delay)
       }
     }
 
-    function exhaustRetryBudget(): void {
-      spendRetryBudget()
-      refuse()
+    function exhaustRetryBudget(code?: string): void {
+      spendRetryBudget(code)
+      refuse(code)
     }
 
     it('stays non-terminal while a refused subscribe still has a retry behind it', () => {
@@ -1169,7 +1170,10 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('reports a terminal timeout once the reopened socket is silent too', () => {
-      const { unmount, status } = mountFollower('wf-1')
+      const onSyncGaveUp = vi.fn()
+      const { unmount, status } = mountFollower('wf-1', true, () => null, {
+        onSyncGaveUp
+      })
       spendSilentBudget()
       agentSocket.drop()
       agentSocket.open()
@@ -1185,6 +1189,9 @@ describe('useAgentCrdtFollower', () => {
       expect(agentSocket.reconnect).toHaveBeenCalledOnce()
       expect(status().terminal).toBe('timeout')
       expect(status().workflowId).toBe('wf-1')
+      expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
+        reason: 'timeout'
+      })
       unmount()
     })
 
@@ -1235,6 +1242,25 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().terminal).toBeNull()
       expect(bridge().resubscribe).toHaveBeenCalledTimes(8)
+      unmount()
+    })
+
+    it('tells the consumer once when retries run out, with the last refusal code', () => {
+      const onSyncGaveUp = vi.fn()
+      const { unmount, retry } = mountFollower('wf-1', true, () => null, {
+        onSyncGaveUp
+      })
+      exhaustRetryBudget('too_large')
+
+      expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
+        reason: 'retry_exhausted',
+        refusalCode: 'too_large'
+      })
+
+      retry()
+      exhaustRetryBudget()
+
+      expect(onSyncGaveUp).toHaveBeenCalledOnce()
       unmount()
     })
 
@@ -3880,6 +3906,7 @@ describe('useAgentCrdtFollower', () => {
       holdsWorkflow: (workflowId: string) => boolean
       canResumeHeldWorkflow: (workflowId: string) => boolean
       noteUnboundLocalIntent: (target?: string) => void
+      waitingEditWorkflowIds: Readonly<Ref<ReadonlySet<string>>>
     } {
       const workflowId = ref<string | null>(initial)
       const isTargetActive = ref(true)
@@ -3887,6 +3914,7 @@ describe('useAgentCrdtFollower', () => {
       let holdsWorkflow!: (workflowId: string) => boolean
       let canResumeHeldWorkflow!: (workflowId: string) => boolean
       let noteUnboundLocalIntent!: (target?: string) => void
+      let waitingEditWorkflowIds!: Readonly<Ref<ReadonlySet<string>>>
       const host = defineComponent({
         setup() {
           const follower = useAgentCrdtFollower(workflowId, {
@@ -3897,6 +3925,7 @@ describe('useAgentCrdtFollower', () => {
           holdsWorkflow = follower.holdsWorkflow
           canResumeHeldWorkflow = follower.canResumeHeldWorkflow
           noteUnboundLocalIntent = follower.noteUnboundLocalIntent
+          waitingEditWorkflowIds = follower.waitingEditWorkflowIds
           return () => null
         }
       })
@@ -3917,7 +3946,10 @@ describe('useAgentCrdtFollower', () => {
         enqueue,
         holdsWorkflow,
         canResumeHeldWorkflow,
-        noteUnboundLocalIntent
+        noteUnboundLocalIntent,
+        get waitingEditWorkflowIds() {
+          return waitingEditWorkflowIds
+        }
       }
     }
 
@@ -4231,6 +4263,38 @@ describe('useAgentCrdtFollower', () => {
         expect(clientState.sendOps).toHaveBeenCalledTimes(2)
         expect(writer.holdsWorkflow('wf-hc-10')).toBe(false)
         writer.unmount()
+      })
+
+      it('HC-12: shows a held edit as waiting after the threshold and clears it once the batch is acknowledged', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = await startUnconfirmed('wf-hc-12')
+          await followToBlankTab(writer)
+          expect(writer.waitingEditWorkflowIds.value.has('wf-hc-12')).toBe(
+            false
+          )
+
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-12'])
+
+          ackSent(0)
+          await returnToTab(writer, 'wf-hc-12')
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-12' })
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS - 1)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(1)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-12'])
+          ackSent(1)
+          expect(await settledStates()).toEqual([
+            'acknowledged',
+            'acknowledged'
+          ])
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
       })
 
       it('HC-11: keeps the parked batch through a detach while its tab is inactive, and after another workflow is bound', async () => {

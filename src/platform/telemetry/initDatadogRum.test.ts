@@ -12,12 +12,10 @@ async function loadTelemetry() {
   const { rumBeforeSend } = await import('./datadogRumBeforeSend')
   const { initDatadogRum } = await import('./initDatadogRum')
   const { trackUserManualRefresh } = await import('./manualRefreshTracker')
-  const { getDatadogRum, getFrontendBucket } =
-    await import('@comfyorg/telemetry/rumContext')
+  const { getDatadogRum } = await import('@comfyorg/telemetry/rumContext')
   return {
     datadogRum,
     getDatadogRum,
-    getFrontendBucket,
     initDatadogRum,
     rumBeforeSend,
     trackUserManualRefresh
@@ -59,6 +57,7 @@ describe('initDatadogRum', () => {
         beforeSend: rumBeforeSend,
         sessionSampleRate: 100,
         sessionReplaySampleRate: 0,
+        sessionPersistence: ['cookie', 'local-storage', 'memory'],
         trackFeatureFlagsForEvents: [
           'action',
           'vital',
@@ -80,9 +79,8 @@ describe('initDatadogRum', () => {
     expect(getDatadogRum()).toBe(datadogRum)
   })
 
-  it('tags canary traffic with its bucket and frontend version', async () => {
-    const { datadogRum, getFrontendBucket, initDatadogRum } =
-      await loadTelemetry()
+  it('tags traffic with its frontend version and no bucket', async () => {
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
     let resolveProbe: (response: Response) => void
     vi.mocked(fetch).mockReturnValueOnce(
       new Promise((resolve) => {
@@ -91,7 +89,6 @@ describe('initDatadogRum', () => {
     )
     vi.mocked(datadogRum.init).mockImplementation(() => {
       expect(datadogRum.getGlobalContext()).toEqual({
-        bucket: 'canary',
         comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
         version: __COMFYUI_FRONTEND_COMMIT__
       })
@@ -111,12 +108,10 @@ describe('initDatadogRum', () => {
     await initialization
 
     expect(datadogRum.getGlobalContext()).toEqual({
-      bucket: 'canary',
       comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
       version: __COMFYUI_FRONTEND_COMMIT__
     })
     expect(datadogRum.init).toHaveBeenCalledOnce()
-    expect(getFrontendBucket()).toBe('canary')
   })
 
   it('initializes once across concurrent and repeated calls', async () => {
@@ -133,10 +128,7 @@ describe('initDatadogRum', () => {
 
     resolveProbe!(
       new Response(null, {
-        headers: {
-          'X-Frontend-Bucket': 'canary',
-          'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__
-        }
+        headers: { 'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__ }
       })
     )
     await Promise.all([firstInitialization, secondInitialization])
@@ -145,60 +137,14 @@ describe('initDatadogRum', () => {
     expect(fetch).toHaveBeenCalledOnce()
     expect(datadogRum.init).toHaveBeenCalledOnce()
     expect(datadogRum.getGlobalContext()).toEqual({
-      bucket: 'canary',
       comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
       version: __COMFYUI_FRONTEND_COMMIT__
     })
-  })
-
-  it('defaults the bucket to stable and tracks its frontend version', async () => {
-    const { datadogRum, getFrontendBucket, initDatadogRum } =
-      await loadTelemetry()
-    vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, {
-        headers: { 'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__ }
-      })
-    )
-
-    await initDatadogRum('cloud.comfy.org')
-
-    expect(datadogRum.getGlobalContext()).toEqual({
-      bucket: 'stable',
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-      version: __COMFYUI_FRONTEND_COMMIT__
-    })
-    expect(getFrontendBucket()).toBe('stable')
-  })
-
-  it('falls back to stable for an unrecognized bucket header value', async () => {
-    const { datadogRum, getFrontendBucket, initDatadogRum } =
-      await loadTelemetry()
-    vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, {
-        headers: {
-          'X-Frontend-Bucket': 'typo-bucket',
-          'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__
-        }
-      })
-    )
-
-    await initDatadogRum('cloud.comfy.org')
-
-    expect(datadogRum.getGlobalContext()).toEqual({
-      bucket: 'stable',
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-      version: __COMFYUI_FRONTEND_COMMIT__
-    })
-    expect(getFrontendBucket()).toBe('stable')
   })
 
   it('leaves traffic unclassified when the frontend version is absent', async () => {
     const { datadogRum, initDatadogRum } = await loadTelemetry()
-    vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, {
-        headers: { 'X-Frontend-Bucket': 'canary' }
-      })
-    )
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null))
 
     await initDatadogRum('cloud.comfy.org')
 
@@ -211,10 +157,7 @@ describe('initDatadogRum', () => {
     const { datadogRum, initDatadogRum } = await loadTelemetry()
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response(null, {
-        headers: {
-          'X-Frontend-Bucket': 'stable',
-          'X-Frontend-Version': 'another-frontend-commit'
-        }
+        headers: { 'X-Frontend-Version': 'another-frontend-commit' }
       })
     )
 

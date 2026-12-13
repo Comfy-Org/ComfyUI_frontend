@@ -1,13 +1,19 @@
 {
   "id": "extension-runtime",
   "capability": "Extension runtime",
-  "description": "Shared technical module for the extension-facing ComfyApp and ComfyApi runtime, HTTP and websocket transport, extension loading and lifecycle registration, global accessors, public extension types, legacy DOM UI, and compatibility utilities.",
+  "description": "Shared technical module for the extension-facing ComfyApp and ComfyApi runtime, HTTP and websocket transport, extension loading and lifecycle registration, serialized-node loading and synchronous configuring scopes, global accessors, public extension types, legacy DOM UI, and compatibility utilities.",
   "modules": [
     {
       "path": "src/composables/functional/**"
     },
     {
       "path": "src/composables/useReconnectingNotification.ts"
+    },
+    {
+      "path": "src/platform/extensions/services/loadSerialisedNode.ts"
+    },
+    {
+      "path": "src/platform/extensions/services/withGraphConfiguring.ts"
     },
     {
       "path": "src/extensions/core/index.ts"

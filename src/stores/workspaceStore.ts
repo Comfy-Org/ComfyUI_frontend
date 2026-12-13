@@ -15,10 +15,10 @@ import type {
 } from '@/types/extensionTypes'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
-import { useApiKeyAuthStore } from './apiKeyAuthStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionErrorStore } from './executionErrorStore'
-import { useAuthStore } from './authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useBottomPanelStore } from './workspace/bottomPanelStore'
 import { useSidebarTabStore } from './workspace/sidebarTabStore'

@@ -207,7 +207,13 @@ async function handlePublish(): Promise<void> {
 
   isPublishing.value = true
   try {
-    await submitToComfyHub(formData.value)
+    const outcome = await submitToComfyHub(formData.value)
+    if (!outcome.ok) {
+      toast.error(t('comfyHubPublish.publishFailedTitle'), {
+        description: outcome.message
+      })
+      return
+    }
     const path = workflowStore.activeWorkflow?.path
     if (path) {
       cachePublishPrefill(path, formData.value)

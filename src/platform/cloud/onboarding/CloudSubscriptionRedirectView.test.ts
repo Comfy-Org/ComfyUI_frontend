@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -32,7 +32,7 @@ vi.mock<unknown>(import('vue-router'), () => ({
 }))
 
 // Firebase / subscription mocks
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock(import('@/composables/useErrorHandling'))
 
@@ -359,12 +359,33 @@ describe('CloudSubscriptionRedirectView', () => {
       expect(useBillingContext().manageSubscription).not.toHaveBeenCalled()
     })
 
-    test('reads capabilities once more when the first read brings none', async () => {
+    test('routes on the second capabilities read when the first brings none', async () => {
+      const canOpenPlans = ref(false)
       useBillingCapabilities().hasResolvedCapabilities = computed(() => false)
+      useBillingCapabilities().canOpenPlans = computed(() =>
+        receiveServerFact('can_open_plans', canOpenPlans.value)
+      )
+      let settleSecondRead = () => {}
+      vi.mocked(useBillingCapabilities().refresh).mockReturnValue(
+        new Promise<void>((resolve) => {
+          settleSecondRead = () => {
+            canOpenPlans.value = true
+            resolve()
+          }
+        })
+      )
 
       await mountView({ tier: 'standard' })
 
-      expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
+      expect(mockRouterReplace).not.toHaveBeenCalled()
+
+      settleSecondRead()
+      await flushPromises()
+
+      expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'deep_link', sameTab: true })
+      )
+      expect(mockRouterReplace).not.toHaveBeenCalled()
     })
 
     test('does not read capabilities again once they are served', async () => {

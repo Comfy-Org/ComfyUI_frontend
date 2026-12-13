@@ -7,6 +7,8 @@ import type {
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
+import { liveSlotByName } from './graphTransfer'
+
 function topLeftPosition(
   nodes: readonly { pos?: Readonly<Vector2> }[],
   fallback: Readonly<Vector2>
@@ -28,12 +30,20 @@ export function deserialiseIntoGraph(
 ): LGraphNode[] {
   const deserialised = JSON.parse(data)
   const nodesBySourceIndex: (LGraphNode | null)[] = []
+  const savedInputNames: string[][] = []
+  const savedOutputNames: string[][] = []
   const topLeft = topLeftPosition(deserialised.nodes, position)
   for (const info of deserialised.nodes) {
     const node = LiteGraph.createNode(info.type, undefined, {
       targetGraph: graph
     })
     nodesBySourceIndex.push(node)
+    savedInputNames.push(
+      (info.inputs ?? []).map(({ name }: { name: string }) => name)
+    )
+    savedOutputNames.push(
+      (info.outputs ?? []).map(({ name }: { name: string }) => name)
+    )
     if (!node) continue
 
     node.configure(info)
@@ -47,12 +57,24 @@ export function deserialiseIntoGraph(
   }
 
   for (const info of deserialised.links) {
-    const relativeId = info[0]
-    const outNode =
-      relativeId != null ? nodesBySourceIndex[relativeId] : undefined
+    const [outIndex, outSlot, inIndex, inSlot] = info
+    const outNode = outIndex != null ? nodesBySourceIndex[outIndex] : undefined
 
-    const inNode = nodesBySourceIndex[info[2]]
-    if (outNode && inNode) outNode.connect(info[1], inNode, info[3])
+    const inNode = nodesBySourceIndex[inIndex]
+    if (outNode && inNode)
+      outNode.connect(
+        liveSlotByName(
+          outNode.outputs,
+          savedOutputNames[outIndex]?.[outSlot],
+          outSlot
+        ),
+        inNode,
+        liveSlotByName(
+          inNode.inputs,
+          savedInputNames[inIndex]?.[inSlot],
+          inSlot
+        )
+      )
     else console.warn('Warning, nodes missing on pasting')
   }
   const createdNodes = nodesBySourceIndex.filter(

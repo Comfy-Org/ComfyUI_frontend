@@ -41,11 +41,7 @@
         cn('text-sm text-muted-foreground', !showCreditsColumn && 'text-right')
       "
     >
-      {{
-        member.role === 'owner'
-          ? $t('workspaceSwitcher.roleOwner')
-          : $t('workspaceSwitcher.roleMember')
-      }}
+      {{ roleLabel }}
     </span>
     <div v-if="showCreditsColumn" class="text-sm tabular-nums">
       <div v-if="hasCreditLimit" class="flex flex-col gap-1">
@@ -118,6 +114,11 @@ const {
 }>()
 
 const { n, t } = useI18n()
+const roleLabel = computed(() => {
+  if (member.role === 'owner') return t('workspaceSwitcher.roleOwner')
+  if (member.workspaceAdmin) return t('workspaceSwitcher.roleWorkspaceAdmin')
+  return t('workspaceSwitcher.roleMember')
+})
 const hasCreditLimit = computed(
   () =>
     member.monthlyCreditLimit !== null &&

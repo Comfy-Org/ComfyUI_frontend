@@ -100,6 +100,21 @@ export function useWorkspaceDialogs() {
     })
   }
 
+  async function showWorkspaceAdminDialog(props: {
+    memberId: string
+    memberName: string
+    grant: boolean
+  }) {
+    const { default: component } =
+      await import('@/platform/workspace/components/dialogs/WorkspaceAdminDialogContent.vue')
+    return dialogStore.showDialog({
+      key: 'workspace-admin',
+      component,
+      props,
+      dialogComponentProps: { headless: true }
+    })
+  }
+
   async function showSetMemberCreditLimitDialog(props: {
     memberId: string
     memberName: string
@@ -187,6 +202,7 @@ export function useWorkspaceDialogs() {
     showEditWorkspaceDialog,
     showRemoveMemberDialog,
     showChangeMemberRoleDialog,
+    showWorkspaceAdminDialog,
     showSetMemberCreditLimitDialog,
     showRevokeInviteDialog,
     showInviteMemberDialog,

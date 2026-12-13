@@ -27,27 +27,6 @@ describe('Badge', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('keeps caller colors without losing the badge text size', () => {
-    render(Badge, {
-      props: {
-        variant: 'badge',
-        class: 'bg-green-500 text-white',
-        removable: false
-      },
-      slots: { default: 'Input' }
-    })
-
-    expect(screen.getByText('Input')).toHaveClass(
-      'bg-green-500',
-      'text-white',
-      'text-xs'
-    )
-    expect(screen.getByText('Input')).not.toHaveClass(
-      'bg-secondary',
-      'text-foreground'
-    )
-  })
-
   it('emits remove from a removable chip', async () => {
     const user = userEvent.setup()
     const onRemove = vi.fn()

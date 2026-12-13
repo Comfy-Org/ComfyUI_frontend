@@ -9,7 +9,8 @@ export class WorkspaceApiError extends Error {
     public readonly failureCategory?: BillingTelemetryFailure['failure_category'],
     public readonly operation?: string,
     public readonly retryAfterSeconds?: number,
-    public readonly details?: ErrorResponse['details']
+    public readonly details?: ErrorResponse['details'],
+    public readonly response?: unknown
   ) {
     super(message)
     this.name = 'WorkspaceApiError'

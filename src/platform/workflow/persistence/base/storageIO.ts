@@ -539,13 +539,21 @@ function isValidActivePathPointer(value: unknown): value is ActivePathPointer {
   return hasWorkspaceId(obj) && typeof obj.path === 'string'
 }
 
+function isValidDraftKeys(value: unknown): value is Record<string, string> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false
+  }
+  return Object.values(value).every((entry) => typeof entry === 'string')
+}
+
 function isValidOpenPathsPointer(value: unknown): value is OpenPathsPointer {
   if (typeof value !== 'object' || value === null) return false
   const obj = value as Record<string, unknown>
   return (
     hasWorkspaceId(obj) &&
     Array.isArray(obj.paths) &&
-    typeof obj.activeIndex === 'number'
+    typeof obj.activeIndex === 'number' &&
+    (obj.draftKeys === undefined || isValidDraftKeys(obj.draftKeys))
   )
 }
 
@@ -733,6 +741,22 @@ export function isIdentityTransition(): boolean {
   )
 }
 
+function isV1DraftKey(key: string): boolean {
+  return (
+    key === 'Comfy.Workflow.Drafts' ||
+    key === 'Comfy.Workflow.DraftOrder' ||
+    key.startsWith('Comfy.Workflow.Drafts:') ||
+    key.startsWith('Comfy.Workflow.DraftOrder:')
+  )
+}
+
+/** Removes V1 draft keys, which no code path reads since V2 drafts replaced them. */
+export function clearV1DraftStorage(): void {
+  for (const key of safeLocalStorage.keys()) {
+    if (isV1DraftKey(key)) safeLocalStorage.removeItem(key)
+  }
+}
+
 /** Removes V1 and pre-account-scope draft keys, which cloud never reads. */
 export function clearUnscopedDraftStorage(): void {
   const { draftIndex, draftPayload } = StorageKeys.prefixes
@@ -742,10 +766,7 @@ export function clearUnscopedDraftStorage(): void {
   ] as const
   for (const key of safeLocalStorage.keys()) {
     const unscoped =
-      key === 'Comfy.Workflow.Drafts' ||
-      key === 'Comfy.Workflow.DraftOrder' ||
-      key.startsWith('Comfy.Workflow.Drafts:') ||
-      key.startsWith('Comfy.Workflow.DraftOrder:') ||
+      isV1DraftKey(key) ||
       scopedSegments.some(
         ([prefix, segments]) =>
           key.startsWith(prefix) &&

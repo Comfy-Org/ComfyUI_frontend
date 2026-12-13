@@ -1,0 +1,47 @@
+# Description: Blocks removing or renaming a frozen telemetry event name until the
+# PR carries the 'posthog-event-change' label (TELEMETRY-EVENTS-0079).
+name: 'CI: Telemetry Event Names'
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - packages/telemetry/event-names.baseline.json
+      - scripts/check-telemetry-events.ts
+      - .github/workflows/ci-telemetry-event-names.yaml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Compare event names with the base branch
+        env:
+          POSTHOG_EVENT_CHANGE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'posthog-event-change') }}
+          SCRIPT: scripts/check-telemetry-events.ts
+        run: |
+          base=$(git rev-parse HEAD^1)
+          checker="$SCRIPT"
+          if git cat-file -e "$base:$SCRIPT" 2>/dev/null; then
+            checker="$RUNNER_TEMP/check-telemetry-events.ts"
+            git show "$base:$SCRIPT" > "$checker"
+          fi
+          node "$checker" --base "$base"

@@ -1,3 +1,4 @@
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -74,6 +75,56 @@ it('keeps clipboard indices stable when a target graph refuses a node', () => {
   expect(survivingLink.origin_slot).toBe(0)
   expect(survivingLink.target_id).toBe(sinkNode.id)
   expect(survivingLink.target_slot).toBe(0)
+})
+
+it('connects each link by slot name when its node definition reordered both ends', () => {
+  const type = 'test/vintage-definition-slots'
+  class DefinitionSlotsNode extends LGraphNode {
+    constructor() {
+      super('Definition Slots Node')
+      this.addInput('first', '*')
+      this.addInput('second', '*')
+      this.addOutput('first', '*')
+      this.addOutput('second', '*')
+    }
+
+    override configure(info: ISerialisedNode): void {
+      super.configure({ ...info, inputs: undefined, outputs: undefined })
+    }
+  }
+  LiteGraph.registerNodeType(type, DefinitionSlotsNode)
+  const savedNode = (x: number) => ({
+    type,
+    pos: [x, 0],
+    inputs: [
+      { name: 'second', type: '*', link: null },
+      { name: 'first', type: '*', link: null }
+    ],
+    outputs: [
+      { name: 'second', type: '*', links: null },
+      { name: 'first', type: '*', links: null }
+    ]
+  })
+  const graph = new LGraph()
+
+  const [, target] = deserialiseIntoGraph(
+    JSON.stringify({
+      nodes: [savedNode(0), savedNode(200)],
+      links: [[0, 0, 1, 0, '*']]
+    }),
+    graph,
+    [0, 0]
+  )
+
+  expect(
+    target.inputs.map(({ link }) => {
+      const pasted = link == null ? undefined : graph.links.get(link)
+      return (
+        pasted &&
+        graph.getNodeById(pasted.origin_id)?.outputs[pasted.origin_slot].name
+      )
+    })
+  ).toEqual([undefined, 'second'])
 })
 
 it('configures actual extension nodes before adding them and preserves relative placement', () => {

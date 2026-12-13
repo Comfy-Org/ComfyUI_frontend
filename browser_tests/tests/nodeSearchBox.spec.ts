@@ -5,6 +5,7 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import {
   expectRegionScreenshot,
@@ -84,6 +85,25 @@ test.describe('Node search box', { tag: '@node' }, () => {
     await comfyPage.page.mouse.dblclick(50, 50, { delay: 5 })
     await comfyPage.nextFrame()
     await expect(comfyPage.searchBox.input).toHaveCount(1)
+  })
+
+  test('A left click right after a canvas menu choice does not open search', async ({
+    comfyPage
+  }) => {
+    await test.step('Right-click the canvas, choose Paste, then click the same spot', async () => {
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+        button: 'right'
+      })
+      await comfyPage.contextMenu.clickMenuItemExact('Paste')
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace)
+      await comfyPage.nextFrame()
+      await expect(comfyPage.searchBox.input).toHaveCount(0)
+    })
+
+    await test.step('Double-click elsewhere on the canvas to open search', async () => {
+      await comfyPage.canvasOps.doubleClick()
+      await expect(comfyPage.searchBox.input).toHaveCount(1)
+    })
   })
 
   test('Can trigger on link release', async ({ comfyPage }) => {

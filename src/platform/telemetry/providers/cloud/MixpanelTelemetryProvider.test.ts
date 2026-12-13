@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 
 const mockMixpanel = vi.hoisted(() => ({
   init: vi.fn(),
@@ -14,7 +14,7 @@ vi.mock<unknown>(import('mixpanel-browser'), () => ({
   default: mockMixpanel
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const mockNormalizeSurveyResponses = vi.hoisted(() => vi.fn())
 vi.mock(import('@/platform/telemetry/utils/surveyNormalization'), () => ({

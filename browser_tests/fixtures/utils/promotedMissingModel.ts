@@ -227,7 +227,9 @@ export async function expectResolvedPromotedModelSuppressesStaleInteriorErrors(
   const promotedModelCombo = comfyPage.vueNodes
     .getNodeByTitle(workflow.hostNodeTitle)
     .getByRole('combobox', { name: PROMOTED_MODEL_WIDGET_NAME, exact: true })
-  await expect(promotedModelCombo).toContainText(resolvedModelName)
+  await expect(promotedModelCombo).toHaveText(
+    resolvedModelName.replace(/\.safetensors$/, '')
+  )
   await expectNoMissingModelUi(comfyPage)
 
   for (const step of expectedStaleInteriorWidgets) {
