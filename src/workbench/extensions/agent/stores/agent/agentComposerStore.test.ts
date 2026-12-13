@@ -1807,6 +1807,32 @@ describe('composer account switch', () => {
     expect(localStorage.getItem(keyA)).toContain('draft for account A')
   })
 
+  it("saves and restores the next account's draft in the chat left open across the switch", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const store = useAgentComposerStore()
+    store.trackDraftThread(null, 'workflows/Shared.json')
+    store.restorePrompt({ text: 'draft for account A', references: [] })
+    await nextTick()
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+    store.restorePrompt({ text: 'draft for account B', references: [] })
+    await nextTick()
+
+    const keyB = StorageKeys.agentComposerDraft('account-b:personal')
+    expect(localStorage.getItem(keyB)).toContain('draft for account B')
+    expect(
+      localStorage.getItem(StorageKeys.agentComposerDraft('account-a:personal'))
+    ).not.toContain('draft for account B')
+
+    store.$dispose()
+    delete getActivePinia()?.state.value[store.$id]
+    const reloaded = useAgentComposerStore()
+    reloaded.trackDraftThread(null, 'workflows/Shared.json')
+    expect(reloaded.prompt.text).toBe('draft for account B')
+  })
+
   it("does not restore the previous account's draft when the next account's stored drafts are unreadable", async () => {
     onTestFinished(() => setStorageAccountSubject(undefined))
     setStorageAccountSubject('account-a')

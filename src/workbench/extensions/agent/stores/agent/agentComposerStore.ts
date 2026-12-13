@@ -1532,10 +1532,20 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   watch(draftState, () => persistDraft(currentDraftKey()))
 
+  // The chat shown when the account changed; it is tracked again for the new
+  // account once the storage refs follow the new account's keys.
+  let chatAtAccountChange:
+    | { threadId: string | null; tabPath: string | null | undefined }
+    | undefined
+
   watch(
     getAccountStorageSubject,
     (next, previous) => {
       if (typeof previous !== 'string' || next === previous) return
+      chatAtAccountChange =
+        draftThreadId.value === undefined
+          ? undefined
+          : { threadId: draftThreadId.value, tabPath: draftTabPath.value }
       keptDrafts.clear()
       draftOwners.clear()
       restoredDraftChats.clear()
@@ -1545,6 +1555,17 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       clearDraft()
     },
     { flush: 'sync' }
+  )
+
+  watch(
+    getAccountStorageSubject,
+    () => {
+      const chat = chatAtAccountChange
+      chatAtAccountChange = undefined
+      if (chat === undefined || draftThreadId.value !== undefined) return
+      trackDraftThread(chat.threadId, chat.tabPath)
+    },
+    { flush: 'post' }
   )
 
   function discardSavedDraftForThread(threadId: string): void {

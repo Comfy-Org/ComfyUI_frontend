@@ -117,7 +117,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       {},
       {
         listenToStorageChanges: false,
-        serializer: lenientJsonSerializer<PersistedBindings>({})
+        serializer: lenientJsonSerializer<PersistedBindings>({}, isRecord)
       }
     )
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())

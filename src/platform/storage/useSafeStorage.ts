@@ -24,12 +24,19 @@ export function useSafeSessionStorage<T>(
   return useStorage(key, defaults, safeSessionStorage.asStorage(), options)
 }
 
-/** JSON serializer that reads an unparseable stored value as `fallback` instead of throwing. */
-export function lenientJsonSerializer<T>(fallback: T): Serializer<T> {
+/**
+ * JSON serializer that reads an unparseable stored value, or one `isValid`
+ * rejects, as `fallback` instead of throwing.
+ */
+export function lenientJsonSerializer<T>(
+  fallback: T,
+  isValid: (value: unknown) => boolean = () => true
+): Serializer<T> {
   return {
     read: (raw) => {
       try {
-        return JSON.parse(raw) as T
+        const parsed: unknown = JSON.parse(raw)
+        return isValid(parsed) ? (parsed as T) : fallback
       } catch {
         return fallback
       }

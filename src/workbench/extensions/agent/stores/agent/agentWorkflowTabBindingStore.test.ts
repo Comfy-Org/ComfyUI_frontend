@@ -175,6 +175,34 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(localStorage.getItem(keyB) ?? '').not.toContain('wf-account-a')
   })
 
+  it("adopts the next account's bindings when its stored value is JSON null", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const tab = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID
+    })
+    workflows.openWorkflowsInBackground({ right: [tab.path] })
+    await nextTick()
+    bindings.bind('wf-account-a', tab.path)
+    await nextTick()
+    const keyB = StorageKeys.agentWorkflowTabBindings('account-b:personal')
+    localStorage.setItem(keyB, 'null')
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    bindings.bind('wf-account-b', tab.path)
+    await nextTick()
+    expect(bindings.matchesWorkflow('wf-account-b', tab)).toBe(true)
+    expect(JSON.parse(localStorage.getItem(keyB) ?? 'null')).toMatchObject({
+      'wf-account-b': { tabPath: tab.path, graphId: DRAFT_GRAPH_ID }
+    })
+  })
+
   it('resolves a binding by document identity, not by path', async () => {
     seedBindings({
       'wf-without-graph': {
