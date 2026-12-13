@@ -3028,6 +3028,48 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         is_app_mode: false
       })
     })
+
+    it('defers execution_success attribution until storeJob attaches snapshot when WS finishes first', () => {
+      const workflow = createQueuedWorkflow('flux_inpaint.app')
+      workflow.searchId = 'search-early-1'
+      workflow.searchSessionId = 'session-early-1'
+
+      fire('execution_start', { prompt_id: 'job-early-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-early-1', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
+
+      store.storeJob({
+        nodes: ['a'],
+        id: 'job-early-1',
+        promptOutput: {
+          a: createPromptNode('Node A', 'NodeA')
+        },
+        workflow,
+        mode: 'app',
+        executionSnapshot: {
+          workflow_name: 'flux_inpaint.app',
+          is_template: true,
+          is_app: true,
+          is_app_mode: true,
+          search_id: 'search-early-1',
+          search_session_id: 'session-early-1'
+        }
+      })
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-early-1',
+        workflow_name: 'flux_inpaint.app',
+        is_template: true,
+        is_app: true,
+        is_app_mode: true,
+        search_id: 'search-early-1',
+        search_session_id: 'session-early-1'
+      })
+      expect(store.queuedJobs['job-early-1']).toBeUndefined()
+    })
   })
 
   describe('progress', () => {

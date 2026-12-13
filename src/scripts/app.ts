@@ -1807,15 +1807,17 @@ export class ComfyApp implements IComfyApp {
           searchId,
           searchSessionId
         })
-        const effectiveSearchId =
-          normalizedSearch.searchId ??
-          (workflow instanceof ComfyWorkflow ? workflow.searchId : undefined)
-        const effectiveSearchSessionId = effectiveSearchId
-          ? (normalizedSearch.searchSessionId ??
-            (workflow instanceof ComfyWorkflow
-              ? workflow.searchSessionId
-              : undefined))
-          : undefined
+        const existingWorkflow =
+          workflow instanceof ComfyWorkflow ? workflow : undefined
+        const hasFreshSearch = normalizedSearch.searchId !== undefined
+        const effectiveSearchId = hasFreshSearch
+          ? normalizedSearch.searchId
+          : existingWorkflow?.searchId
+        const effectiveSearchSessionId = hasFreshSearch
+          ? normalizedSearch.searchSessionId
+          : effectiveSearchId
+            ? existingWorkflow?.searchSessionId
+            : undefined
         const telemetryPayload = {
           missing_node_count: missingNodeTypes.length,
           missing_node_types: missingNodeTypes.map((node) =>

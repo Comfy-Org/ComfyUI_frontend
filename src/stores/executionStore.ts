@@ -915,6 +915,26 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
+  function emitExecutionSuccessTelemetry(
+    jobId: JobId,
+    queuedJob: QueuedJob | undefined
+  ) {
+    if (!queuedJob) return
+    const telemetry = useTelemetry()
+    telemetry?.trackExecutionSuccess({
+      jobId,
+      ...toExecutionSnapshotFields(queuedJob.executionSnapshot)
+    })
+    if (queuedJob.shareId) {
+      telemetry?.trackSharedWorkflowRun({
+        job_id: jobId,
+        share_id: queuedJob.shareId,
+        view_mode: queuedJob.viewMode ?? mode.value,
+        is_app_mode: queuedJob.isAppMode ?? isAppMode.value
+      })
+    }
+  }
+
   function handleExecutionSuccess(e: CustomEvent<ExecutionSuccessWsMessage>) {
     const jobId = e.detail.prompt_id
     pendingExecutionErrorsByJobId.delete(jobId)
@@ -923,20 +943,8 @@ export const useExecutionStore = defineStore('execution', () => {
       endTime: performance.now()
     })
     const queuedJob = queuedJobs.value[jobId]
-    const telemetry = useTelemetry()
-    if (jobId in queuedJobs.value) {
-      telemetry?.trackExecutionSuccess({
-        jobId,
-        ...toExecutionSnapshotFields(queuedJob.executionSnapshot)
-      })
-      if (queuedJob.shareId) {
-        telemetry?.trackSharedWorkflowRun({
-          job_id: jobId,
-          share_id: queuedJob.shareId,
-          view_mode: queuedJob.viewMode ?? mode.value,
-          is_app_mode: queuedJob.isAppMode ?? isAppMode.value
-        })
-      }
+    if (jobId in queuedJobs.value && !pendingWorkflowStatusByJobId.has(jobId)) {
+      emitExecutionSuccessTelemetry(jobId, queuedJob)
     }
     resetExecutionState(jobId)
   }
@@ -1498,6 +1506,9 @@ export const useExecutionStore = defineStore('execution', () => {
       applyWorkflowStatus(workflow, pending.status)
     }
     trackExecutionOutcome(jobId, pending)
+    if (pending.status === 'completed') {
+      emitExecutionSuccessTelemetry(jobId, queuedJobs.value[jobId])
+    }
     if (pending.status === 'running' || activeJobId.value === jobId) return
     delete queuedJobs.value[jobId]
     jobIdToWorkflow.delete(jobId)

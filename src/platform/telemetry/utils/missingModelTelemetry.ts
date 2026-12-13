@@ -58,6 +58,54 @@ export function trackMissingModelsImpression(options: {
   })
 }
 
+const KNOWN_MODEL_DIRECTORIES: ReadonlySet<string> = new Set([
+  'checkpoints',
+  'loras',
+  'vae',
+  'vae_approx',
+  'controlnet',
+  't2i_adapter',
+  'clip',
+  'clip_vision',
+  'text_encoders',
+  'diffusion_models',
+  'unet',
+  'upscale_models',
+  'latent_upscale_models',
+  'embeddings',
+  'hypernetworks',
+  'style_models',
+  'gligen',
+  'photomaker',
+  'model_patches',
+  'audio_encoders',
+  'background_removal',
+  'frame_interpolation',
+  'geometry_estimation',
+  'optical_flow',
+  'detection',
+  'sams',
+  'sam2',
+  'ipadapter',
+  'animatediff_models',
+  'animatediff_motion_lora',
+  'configs',
+  'diffusers',
+  'classifiers',
+  'ultralytics',
+  'insightface',
+  'facerestore_models',
+  'inpaint',
+  'onnx'
+])
+
+function sanitizeModelDirectory(
+  directory: string | null | undefined
+): string | undefined {
+  if (!directory) return undefined
+  return KNOWN_MODEL_DIRECTORIES.has(directory) ? directory : undefined
+}
+
 export function trackMissingModelsUserAction(options: {
   surface: MissingModelsSurface
   action: MissingModelsAction
@@ -68,14 +116,16 @@ export function trackMissingModelsUserAction(options: {
   const telemetry = useTelemetry()
   if (!telemetry) return
 
+  const safeModelDirectory = sanitizeModelDirectory(options.modelDirectory)
+
   telemetry.trackMissingModelsAction({
     surface: options.surface,
     action: options.action,
     ...(options.missingModelCount !== undefined && {
       missing_model_count: options.missingModelCount
     }),
-    ...(options.modelDirectory !== undefined && {
-      model_directory: options.modelDirectory
+    ...(safeModelDirectory !== undefined && {
+      model_directory: safeModelDirectory
     }),
     ...(options.isGated !== undefined && { is_gated: options.isGated }),
     ...activeWorkflowAttribution()

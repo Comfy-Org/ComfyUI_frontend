@@ -55,9 +55,6 @@ export function useTemplateUrlLoader() {
     return SUPPORTED_MODES.includes(mode as SupportedMode)
   }
 
-  /**
-   * Removes template, source, mode, and search attribution parameters from URL
-   */
   const clearTemplateUrlIntent = () => {
     const newQuery = { ...route.query }
     delete newQuery.template
@@ -98,6 +95,68 @@ export function useTemplateUrlLoader() {
     }
   }
 
+  const parseTemplateUrlParams = (): {
+    templateParam: string
+    sourceParam: string
+    modeParam: string | undefined
+  } | null => {
+    const templateParam = route.query.template
+    if (!templateParam || typeof templateParam !== 'string') return null
+
+    if (!isValidParameter(templateParam)) {
+      console.warn(
+        `[useTemplateUrlLoader] Invalid template parameter format: ${templateParam}`
+      )
+      return null
+    }
+
+    const sourceParam = (route.query.source as string | undefined) || 'default'
+    if (!isValidParameter(sourceParam)) {
+      console.warn(
+        `[useTemplateUrlLoader] Invalid source parameter format: ${sourceParam}`
+      )
+      return null
+    }
+
+    const modeParam = route.query.mode as string | undefined
+    if (
+      modeParam &&
+      (typeof modeParam !== 'string' || !isValidParameter(modeParam))
+    ) {
+      console.warn(
+        `[useTemplateUrlLoader] Invalid mode parameter format: ${modeParam}`
+      )
+      return null
+    }
+
+    if (modeParam && !isSupportedMode(modeParam)) {
+      console.warn(
+        `[useTemplateUrlLoader] Unsupported mode parameter: ${modeParam}. Supported modes: ${SUPPORTED_MODES.join(', ')}`
+      )
+    }
+
+    return { templateParam, sourceParam, modeParam }
+  }
+
+  const buildTemplateSearchOptions = (): Pick<
+    TemplateActivationOptions,
+    'openSource' | 'searchId' | 'searchSessionId'
+  > => {
+    const { searchId, searchSessionId } = normalizeSearchAttribution({
+      searchId: route.query.search_id,
+      searchSessionId: route.query.search_session_id
+    })
+    const openSource = parseTemplateUrlOpenSource({
+      rawOpenSource: route.query.open_source,
+      hasSearchAttribution: Boolean(searchId)
+    })
+    return {
+      ...(openSource && { openSource }),
+      ...(searchId && { searchId }),
+      ...(searchSessionId && { searchSessionId })
+    }
+  }
+
   /**
    * Loads template from URL query parameters if present
    * Handles errors internally and shows appropriate user feedback
@@ -107,62 +166,11 @@ export function useTemplateUrlLoader() {
     deferCleanup = false,
     activation?: TemplateActivationOptions
   ): Promise<{ id: string; source: string } | undefined> => {
-    const templateParam = route.query.template
+    const params = parseTemplateUrlParams()
+    if (!params) return
 
-    if (!templateParam || typeof templateParam !== 'string') {
-      return
-    }
-
-    if (!isValidParameter(templateParam)) {
-      console.warn(
-        `[useTemplateUrlLoader] Invalid template parameter format: ${templateParam}`
-      )
-      return
-    }
-
-    const sourceParam = (route.query.source as string | undefined) || 'default'
-
-    if (!isValidParameter(sourceParam)) {
-      console.warn(
-        `[useTemplateUrlLoader] Invalid source parameter format: ${sourceParam}`
-      )
-      return
-    }
-
-    const modeParam = route.query.mode as string | undefined
-
-    if (
-      modeParam &&
-      (typeof modeParam !== 'string' || !isValidParameter(modeParam))
-    ) {
-      console.warn(
-        `[useTemplateUrlLoader] Invalid mode parameter format: ${modeParam}`
-      )
-      return
-    }
-
-    if (modeParam && !isSupportedMode(modeParam)) {
-      console.warn(
-        `[useTemplateUrlLoader] Unsupported mode parameter: ${modeParam}. Supported modes: ${SUPPORTED_MODES.join(', ')}`
-      )
-    }
-
-    const { searchId, searchSessionId } = normalizeSearchAttribution({
-      searchId: route.query.search_id,
-      searchSessionId: route.query.search_session_id
-    })
-    const openSource = parseTemplateUrlOpenSource({
-      rawOpenSource: route.query.open_source,
-      hasSearchAttribution: Boolean(searchId)
-    })
-    const searchOptions: Pick<
-      TemplateActivationOptions,
-      'openSource' | 'searchId' | 'searchSessionId'
-    > = {
-      ...(openSource && { openSource }),
-      ...(searchId && { searchId }),
-      ...(searchSessionId && { searchSessionId })
-    }
+    const { templateParam, sourceParam, modeParam } = params
+    const searchOptions = buildTemplateSearchOptions()
 
     try {
       await templateWorkflows.loadTemplates()

@@ -105,6 +105,44 @@ function isWorkflowLinearApp(
   )
 }
 
+function buildSearchProps(
+  workflow: WorkflowAttributionInput | null | undefined
+): Pick<QueuedExecutionSnapshot, 'search_id' | 'search_session_id'> {
+  const { searchId, searchSessionId } = normalizeSearchAttribution({
+    searchId: workflow?.searchId,
+    searchSessionId: workflow?.searchSessionId
+  })
+  return {
+    ...(searchId && { search_id: searchId }),
+    ...(searchId && searchSessionId && { search_session_id: searchSessionId })
+  }
+}
+
+function extractRawFilename(
+  workflow: WorkflowAttributionInput | null | undefined
+): string | undefined {
+  if (!workflow) return undefined
+  if (workflow.fullFilename) return workflow.fullFilename
+  if (workflow.filename) return workflow.filename
+  return workflow.path ? workflow.path.split('/').pop() : undefined
+}
+
+function resolveTemplateCandidateName(
+  filenameStem: string,
+  workflow: WorkflowAttributionInput | null | undefined,
+  templatesStore: ReturnType<typeof useWorkflowTemplatesStore>
+): string {
+  if (templatesStore.isKnownTemplateName(filenameStem)) return filenameStem
+  if (
+    !workflow?.isPersisted &&
+    workflow?.templateName &&
+    templatesStore.isKnownTemplateName(workflow.templateName)
+  ) {
+    return workflow.templateName
+  }
+  return filenameStem
+}
+
 function resolveWorkflowIdentity(
   workflow: WorkflowAttributionInput | null | undefined,
   modeOverride?: AppMode
@@ -116,57 +154,37 @@ function resolveWorkflowIdentity(
     modeOverride ??
     getWorkflowMode(workflow as ComfyWorkflow | null | undefined)
   const isAppMode = isAppModeValue(resolvedMode)
-  const { searchId, searchSessionId } = normalizeSearchAttribution({
-    searchId: workflow?.searchId,
-    searchSessionId: workflow?.searchSessionId
-  })
-  const searchProps = {
-    ...(searchId && { search_id: searchId }),
-    ...(searchId && searchSessionId && { search_session_id: searchSessionId })
-  }
+  const searchProps = buildSearchProps(workflow)
+  const rawFullFilename = extractRawFilename(workflow)
 
-  const rawFullFilename =
-    workflow?.fullFilename ??
-    workflow?.filename ??
-    (workflow?.path ? workflow.path.split('/').pop() : undefined)
-
-  if (rawFullFilename) {
-    // Use fullFilename minus .json to reconstruct the template name, which
-    // preserves compound suffixes like ".app" (e.g. "foo.app.json" -> "foo.app").
-    // Using just `filename` strips ".app.json" entirely (e.g. "foo"), which
-    // won't match knownTemplateNames entries like "foo.app".
-    const filenameStem = rawFullFilename.replace(/\.json$/i, '')
-    const candidateTemplateName = templatesStore.isKnownTemplateName(
-      filenameStem
-    )
-      ? filenameStem
-      : !workflow?.isPersisted &&
-          workflow?.templateName &&
-          templatesStore.isKnownTemplateName(workflow.templateName)
-        ? workflow.templateName
-        : filenameStem
-    const isTemplate = templatesStore.isKnownTemplateName(candidateTemplateName)
-
-    if (isTemplate) {
-      const template = templatesStore.getTemplateByName(candidateTemplateName)
-      const isApp =
-        template?.isApp !== undefined
-          ? isAppTemplate(template)
-          : isWorkflowLinearApp(workflow)
-      return {
-        is_template: true,
-        workflow_name: candidateTemplateName,
-        resolvedTemplateName: candidateTemplateName,
-        is_app: isApp,
-        is_app_mode: isAppMode,
-        ...searchProps
-      }
-    }
-
+  if (!rawFullFilename) {
     return {
       is_template: false,
-      workflow_name: workflow?.filename ?? filenameStem,
+      workflow_name: undefined,
       is_app: isWorkflowLinearApp(workflow),
+      is_app_mode: isAppMode,
+      ...searchProps
+    }
+  }
+
+  const filenameStem = rawFullFilename.replace(/\.json$/i, '')
+  const candidateTemplateName = resolveTemplateCandidateName(
+    filenameStem,
+    workflow,
+    templatesStore
+  )
+
+  if (templatesStore.isKnownTemplateName(candidateTemplateName)) {
+    const template = templatesStore.getTemplateByName(candidateTemplateName)
+    const isApp =
+      template?.isApp !== undefined
+        ? isAppTemplate(template)
+        : isWorkflowLinearApp(workflow)
+    return {
+      is_template: true,
+      workflow_name: candidateTemplateName,
+      resolvedTemplateName: candidateTemplateName,
+      is_app: isApp,
       is_app_mode: isAppMode,
       ...searchProps
     }
@@ -174,10 +192,27 @@ function resolveWorkflowIdentity(
 
   return {
     is_template: false,
-    workflow_name: undefined,
+    workflow_name: workflow?.filename ?? filenameStem,
     is_app: isWorkflowLinearApp(workflow),
     is_app_mode: isAppMode,
     ...searchProps
+  }
+}
+
+function buildTemplateMetadata(
+  resolvedTemplateName: string,
+  templatesStore: ReturnType<typeof useWorkflowTemplatesStore>
+) {
+  const template = templatesStore.getTemplateByName(resolvedTemplateName)
+  const englishMetadata =
+    templatesStore.getEnglishMetadata(resolvedTemplateName)
+  return {
+    template_source: template?.sourceModule,
+    template_category: englishMetadata?.category ?? template?.category,
+    template_tags: englishMetadata?.tags ?? template?.tags,
+    template_models: englishMetadata?.models ?? template?.models,
+    template_use_case: englishMetadata?.useCase ?? template?.useCase,
+    template_license: englishMetadata?.license ?? template?.license
   }
 }
 
@@ -203,28 +238,20 @@ export function getExecutionContext(
   workflow?: ComfyWorkflow | null,
   graph?: LGraph | null
 ): ExecutionContext {
-  const workflowStore = useWorkflowStore()
-  const templatesStore = useWorkflowTemplatesStore()
   const targetWorkflow =
-    workflow === undefined ? workflowStore.activeWorkflow : workflow
+    workflow === undefined ? useWorkflowStore().activeWorkflow : workflow
   const targetGraph = graph ?? targetWorkflow?.graph ?? useApp().rootGraph
   const nodeCounts = collectNodeMetrics(targetGraph)
   const { resolvedTemplateName, ...snapshot } =
     resolveWorkflowIdentity(targetWorkflow)
 
   if (snapshot.is_template && resolvedTemplateName) {
-    const template = templatesStore.getTemplateByName(resolvedTemplateName)
-    const englishMetadata =
-      templatesStore.getEnglishMetadata(resolvedTemplateName)
-
     return {
       ...snapshot,
-      template_source: template?.sourceModule,
-      template_category: englishMetadata?.category ?? template?.category,
-      template_tags: englishMetadata?.tags ?? template?.tags,
-      template_models: englishMetadata?.models ?? template?.models,
-      template_use_case: englishMetadata?.useCase ?? template?.useCase,
-      template_license: englishMetadata?.license ?? template?.license,
+      ...buildTemplateMetadata(
+        resolvedTemplateName,
+        useWorkflowTemplatesStore()
+      ),
       ...nodeCounts
     }
   }

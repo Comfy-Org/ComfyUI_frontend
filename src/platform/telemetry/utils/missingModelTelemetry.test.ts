@@ -96,4 +96,24 @@ describe('missingModelTelemetry', () => {
       workflow_name: 'custom-graph'
     })
   })
+
+  it('omits arbitrary path-valued modelDirectory to prevent file-path PII leakage', () => {
+    useWorkflowStore().activeWorkflow = fromPartial({
+      filename: 'custom-graph',
+      fullFilename: 'custom-graph.json'
+    })
+
+    trackMissingModelsUserAction({
+      surface: 'error_panel',
+      action: 'copy_link',
+      modelDirectory: '/home/alice/models'
+    })
+
+    expect(useTelemetry()?.trackMissingModelsAction).toHaveBeenCalledWith({
+      surface: 'error_panel',
+      action: 'copy_link',
+      is_template: false,
+      workflow_name: 'custom-graph'
+    })
+  })
 })

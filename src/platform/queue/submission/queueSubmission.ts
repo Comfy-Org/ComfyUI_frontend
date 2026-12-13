@@ -358,7 +358,11 @@ export class QueueSubmission {
         getWorkflowMode(queueingWorkflow)
       )
     } catch (error) {
-      console.error('[Telemetry] Queued snapshot collection failed', error)
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'warning_queued_execution_snapshot_failed',
+        level: 'warning'
+      })
     }
     const requestId = this.nextQueueRequestId++
     this.queueItems.push({
