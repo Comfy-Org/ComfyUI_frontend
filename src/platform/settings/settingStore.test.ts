@@ -1111,6 +1111,25 @@ describe('useSettingStore', () => {
       expect(store.get('Comfy.Queue.History.Expanded')).toBe(true)
     })
 
+    it('reports only the first failed save on a page', async () => {
+      vi.mocked(api.storeSetting)
+        .mockRejectedValueOnce(
+          new DOMException('Fetch timeout', 'TimeoutError')
+        )
+        .mockRejectedValueOnce(
+          new DOMException('Fetch timeout', 'TimeoutError')
+        )
+
+      store.setInBackground('Comfy.Queue.History.Expanded', true)
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+      store.setInBackground('Comfy.Queue.History.Expanded', false)
+      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledTimes(2))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(reportError).toHaveBeenCalledTimes(1)
+      expect(store.get('Comfy.Queue.History.Expanded')).toBe(false)
+    })
+
     it('does not report a save the session ended for', async () => {
       vi.mocked(api.storeSetting).mockRejectedValueOnce(
         new UnauthorizedError('Session ended')
@@ -1118,7 +1137,7 @@ describe('useSettingStore', () => {
 
       store.setInBackground('Comfy.Queue.History.Expanded', true)
       await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalled())
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await vi.advanceTimersByTimeAsync(0)
 
       expect(reportError).not.toHaveBeenCalled()
     })
