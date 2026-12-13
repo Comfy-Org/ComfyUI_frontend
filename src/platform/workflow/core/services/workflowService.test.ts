@@ -298,6 +298,38 @@ describe('useWorkflowService', () => {
       })
     })
 
+    it('downloads the image and warns when some images had to be left out', async () => {
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: zComfyWorkflow.parse(app.rootGraph.serialize()),
+        output: {}
+      })
+      const image = await encodeRgbaAsPng({
+        width: 1,
+        height: 1,
+        data: new Uint8ClampedArray([17, 39, 81, 255])
+      })
+
+      await useWorkflowService().exportWorkflowImage('workflow', async () => ({
+        ok: true,
+        image,
+        omittedMedia: 1
+      }))
+
+      expect(downloadBlob).toHaveBeenCalledOnce()
+      expect(useToast().warning).toHaveBeenCalledWith(
+        t('toastMessages.workflowImageMissingMedia')
+      )
+      expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'workflow_image_omitted_media',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { omitted_media: 1 }
+      })
+      expect(useToast().error).not.toHaveBeenCalled()
+    })
+
     it('reports a refused image without downloading a partial workflow', async () => {
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
       vi.mocked(app.graphToPrompt).mockResolvedValue({
