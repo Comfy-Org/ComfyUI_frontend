@@ -26,8 +26,6 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-          sparse-checkout: .github/scripts/preview-auth-scope.sh
-          sparse-checkout-cone-mode: false
       - name: Detect preview auth changes
         id: auth
         shell: bash
