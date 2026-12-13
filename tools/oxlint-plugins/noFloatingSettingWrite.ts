@@ -29,6 +29,34 @@ function isSettingStoreSet(node: AnyNode | null | undefined): boolean {
   )
 }
 
+/** A set call, or a chain on one that still lets its rejection through. */
+function isUnhandledSettingStoreSet(node: AnyNode | null | undefined): boolean {
+  if (isSettingStoreSet(node)) return true
+  if (
+    node?.type !== 'CallExpression' ||
+    node.callee.type !== 'MemberExpression' ||
+    node.callee.computed ||
+    node.callee.property.type !== 'Identifier'
+  )
+    return false
+  const method = node.callee.property.name
+  const passesRejection =
+    method === 'finally' || (method === 'then' && node.arguments.length < 2)
+  return passesRejection && isUnhandledSettingStoreSet(node.callee.object)
+}
+
+function enclosingFunction(node: AnyNode): AnyNode | undefined {
+  for (let current = node.parent; current; current = current.parent) {
+    if (
+      current.type === 'ArrowFunctionExpression' ||
+      current.type === 'FunctionExpression' ||
+      current.type === 'FunctionDeclaration'
+    )
+      return current
+  }
+  return undefined
+}
+
 function isComputedSetter(node: AnyNode): boolean {
   const property = node.parent
   if (
@@ -65,16 +93,25 @@ export const noFloatingSettingWrite: Rule = {
   create(context) {
     return {
       UnaryExpression(node) {
-        if (node.operator === 'void' && isSettingStoreSet(node.argument))
+        if (
+          node.operator === 'void' &&
+          isUnhandledSettingStoreSet(node.argument)
+        )
           context.report({ node, messageId: 'floating' })
       },
       ArrowFunctionExpression(node) {
         if (
           node.expression &&
-          isSettingStoreSet(node.body) &&
+          isUnhandledSettingStoreSet(node.body) &&
           isComputedSetter(node)
         )
           context.report({ node: node.body, messageId: 'floating' })
+      },
+      ReturnStatement(node) {
+        if (!isUnhandledSettingStoreSet(node.argument)) return
+        const fn = enclosingFunction(node)
+        if (fn && isComputedSetter(fn))
+          context.report({ node: node.argument!, messageId: 'floating' })
       }
     }
   }

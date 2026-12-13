@@ -18,6 +18,14 @@ async function save() {
   await useSettingStore().set('A', 1)
 }
 void settingStore.set('A', 1).catch(() => {})
+void settingStore.set('A', 1).then(() => {}, () => {})
+void settingStore.set('A', 1).then(() => {}).catch(() => {})
+const f = computed({
+  get: () => 1,
+  set(v) {
+    return settingStore.setInBackground('A', v)
+  }
+})
 settingStore.setInBackground('A', 1)
 useSettingStore().setInBackground('A', 1)
 void map.set('A', 1)
@@ -57,6 +65,31 @@ const c = computed({
 })
 `,
       errors: [{ messageId: 'floating' }]
+    },
+    {
+      name: 'success-only chains and block-bodied computed setters',
+      code: `
+void settingStore.set('A', 1).then(() => {})
+void settingStore.set('A', 1).finally(() => {})
+const c = computed({
+  get: () => 1,
+  set: (v) => {
+    return settingStore.set('A', v)
+  }
+})
+const d = computed({
+  get: () => 1,
+  set(v) {
+    return useSettingStore().set('A', v)
+  }
+})
+`,
+      errors: [
+        { messageId: 'floating' },
+        { messageId: 'floating' },
+        { messageId: 'floating' },
+        { messageId: 'floating' }
+      ]
     }
   ]
 })
