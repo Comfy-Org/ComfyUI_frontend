@@ -56,7 +56,22 @@ export type FrameOutcome =
       nodes: DocNodeDelta
       createdNodeIds: NodeId[]
       failureCount: number
+      /** `failureCount` split by failure kind; omitted means not broken down. */
+      failureKinds?: Readonly<Record<string, number>>
     }
+
+type RetryOutcome = Pick<
+  Extract<FrameOutcome, { applied: true }>,
+  'applied' | 'createdNodeIds' | 'failureCount' | 'failureKinds'
+>
+
+function addFailureKinds(
+  total: Record<string, number>,
+  kinds: Readonly<Record<string, number>> | undefined
+): void {
+  for (const [kind, count] of Object.entries(kinds ?? {}))
+    total[kind] = (total[kind] ?? 0) + count
+}
 
 const EMPTY_DELTA: DocNodeDelta = { added: [], removed: [] }
 
@@ -236,18 +251,21 @@ export class AgentCrdtProjection {
     )
   }
 
-  /** Replays failed frames oldest first until one fails again. */
-  retryFailed(workflowId: string): {
-    applied: true
-    createdNodeIds: NodeId[]
-    failureCount: number
-  } | null {
+  /**
+   * Replays every failed frame, oldest first, against the current document.
+   * A frame that fails again stays queued; it does not hold back the frames
+   * after it, so one permanent failure (a widget the live node never has)
+   * cannot keep later, applicable frames off the canvas.
+   */
+  retryFailed(workflowId: string): RetryOutcome | null {
     const target = this.targets.get(workflowId)
     if (!target || target.failedProjections.length === 0 || !this.getGraph())
       return null
     const createdNodeIds: NodeId[] = []
-    while (target.failedProjections.length > 0) {
-      const failed = target.failedProjections[0]
+    const failureKinds: Record<string, number> = {}
+    let failureCount = 0
+    const stillFailing: FailedProjection[] = []
+    for (const failed of target.failedProjections.splice(0)) {
       const outcome = this.project(
         workflowId,
         target,
@@ -256,15 +274,13 @@ export class AgentCrdtProjection {
         failed.mode
       )
       createdNodeIds.push(...outcome.createdNodeIds)
-      if (outcome.failureCount > 0)
-        return {
-          applied: true,
-          createdNodeIds,
-          failureCount: outcome.failureCount
-        }
-      target.failedProjections.shift()
+      if (outcome.failureCount === 0) continue
+      failureCount += outcome.failureCount
+      addFailureKinds(failureKinds, outcome.failureKinds)
+      stillFailing.push(failed)
     }
-    return { applied: true, createdNodeIds, failureCount: 0 }
+    target.failedProjections.unshift(...stillFailing)
+    return { applied: true, createdNodeIds, failureCount, failureKinds }
   }
 
   hasPendingFailure(workflowId: string): boolean {
@@ -365,7 +381,7 @@ export class AgentCrdtProjection {
   ): Extract<FrameOutcome, { applied: true }> {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
-    const { createdNodeIds, failureCount } = (() => {
+    const { createdNodeIds, failureCount, failureKinds } = (() => {
       try {
         return this.applier.applyChanges(
           target.follower.doc,
@@ -388,7 +404,8 @@ export class AgentCrdtProjection {
       hadChanges: mode === 'replace' || hasFrameChanges(changes),
       nodes: docNodeDelta(changes),
       createdNodeIds,
-      failureCount
+      failureCount,
+      failureKinds
     }
   }
 }

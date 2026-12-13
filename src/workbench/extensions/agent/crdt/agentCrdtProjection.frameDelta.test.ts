@@ -97,7 +97,8 @@ describe('AgentCrdtProjection frame node delta', () => {
     const graph = fromPartial<NonNullable<ProjectionGraph>>({})
     vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockReturnValue({
       createdNodeIds: [],
-      failureCount: 0
+      failureCount: 0,
+      failureKinds: {}
     })
     const { host, follower, projection } = setup(graph)
     const node = new Y.Map<unknown>([['type', 'KSampler']])
@@ -127,9 +128,21 @@ describe('AgentCrdtProjection frame node delta', () => {
     const graph = fromPartial<NonNullable<ProjectionGraph>>({})
     const applyChanges = vi
       .spyOn(LiveGraphApplier.prototype, 'applyChanges')
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 1 })
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 1 })
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 0 })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 1,
+        failureKinds: { agent_graph_apply_failed: 1 }
+      })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 1,
+        failureKinds: { agent_graph_apply_failed: 1 }
+      })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {}
+      })
     const { host, follower, projection } = setup(graph)
     nodesMap(host).set('3', new Y.Map([['type', 'KSampler']]))
     const update = frame(1, host)
@@ -159,9 +172,21 @@ describe('AgentCrdtProjection frame node delta', () => {
     const graph = fromPartial<NonNullable<ProjectionGraph>>({})
     const applyChanges = vi
       .spyOn(LiveGraphApplier.prototype, 'applyChanges')
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 0 })
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 1 })
-      .mockReturnValue({ createdNodeIds: [], failureCount: 0 })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {}
+      })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 1,
+        failureKinds: { agent_graph_apply_failed: 1 }
+      })
+      .mockReturnValue({
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {}
+      })
     const { host, follower, projection } = setup(graph)
 
     nodesMap(host).set('3', new Y.Map([['type', 'KSampler']]))
@@ -194,8 +219,16 @@ describe('AgentCrdtProjection frame node delta', () => {
     const graph = fromPartial<NonNullable<ProjectionGraph>>({})
     const applyChanges = vi
       .spyOn(LiveGraphApplier.prototype, 'applyChanges')
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 1 })
-      .mockReturnValue({ createdNodeIds: [], failureCount: 0 })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 1,
+        failureKinds: { agent_graph_apply_failed: 1 }
+      })
+      .mockReturnValue({
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {}
+      })
     const { host, follower, projection } = setup(graph)
 
     nodesMap(host).set('3', new Y.Map([['type', 'KSampler']]))
@@ -220,10 +253,26 @@ describe('AgentCrdtProjection frame node delta', () => {
   it('keeps a later failed frame retained when an earlier one retries cleanly', () => {
     const graph = fromPartial<NonNullable<ProjectionGraph>>({})
     vi.spyOn(LiveGraphApplier.prototype, 'applyChanges')
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 1 })
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 1 })
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 0 })
-      .mockReturnValueOnce({ createdNodeIds: [], failureCount: 1 })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 1,
+        failureKinds: { agent_graph_apply_failed: 1 }
+      })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 1,
+        failureKinds: { agent_graph_apply_failed: 1 }
+      })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {}
+      })
+      .mockReturnValueOnce({
+        createdNodeIds: [],
+        failureCount: 1,
+        failureKinds: { agent_graph_apply_failed: 1 }
+      })
     const { host, follower, projection } = setup(graph)
 
     nodesMap(host).set('3', new Y.Map([['type', 'KSampler']]))

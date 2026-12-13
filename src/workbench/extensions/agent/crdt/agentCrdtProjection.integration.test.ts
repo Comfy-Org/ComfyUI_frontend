@@ -506,7 +506,8 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       hadChanges: true,
       nodes: { added: ['1'], removed: [] },
       createdNodeIds: [],
-      failureCount: 0
+      failureCount: 0,
+      failureKinds: {}
     })
     expect(graph._nodes).toEqual([source])
     expect(source.title).toBe('Reminted')
@@ -571,6 +572,33 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     })
     expect(graph.groups).toEqual([restored])
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
+  })
+
+  it('retries later failed frames past one that keeps failing', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    onTestFinished(destroy)
+    const remove = graph.remove.bind(graph)
+    let noteFailures = 1
+    vi.spyOn(graph, 'remove').mockImplementation((item) => {
+      if (item === source) throw new Error('stuck remove')
+      if (item === note && noteFailures-- > 0) throw new Error('flaky remove')
+      remove(item)
+    })
+
+    hostEdit(() => nodesMap(host).delete(String(source.id)))
+    hostEdit(() => nodesMap(host).delete(String(note.id)))
+    expect(graph._nodes).toEqual([source, note])
+
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 1,
+      failureKinds: { agent_graph_apply_failed: 1 }
+    })
+    expect(graph._nodes).toEqual([source])
+    expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
   })
 
   it('creates the groups an inserted workflow carries, placed with its nodes', () => {

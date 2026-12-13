@@ -103,6 +103,17 @@ function projectionAppliedCleanly(outcome: FrameOutcome): boolean {
   return outcome.applied && outcome.failureCount === 0
 }
 
+function formatFailureKinds(
+  kinds: Readonly<Record<string, number>> | undefined
+): string | undefined {
+  const entries = Object.entries(kinds ?? {}).filter(([, count]) => count > 0)
+  if (entries.length === 0) return undefined
+  return entries
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([kind, count]) => `${kind}:${count}`)
+    .join(',')
+}
+
 function reportAgentProjection(
   frame: ProjectionFrameId,
   stage: AgentGraphProjectionStage,
@@ -112,6 +123,9 @@ function reportAgentProjection(
   const addedCount = outcome.nodes.added.length
   const removedCount = outcome.nodes.removed.length
   const applyFailureCount = outcome.applied ? outcome.failureCount : 0
+  const failureKinds = outcome.applied
+    ? formatFailureKinds(outcome.failureKinds)
+    : undefined
   if (outcome.applied && !outcome.hadChanges && applyFailureCount === 0) {
     return
   }
@@ -122,7 +136,8 @@ function reportAgentProjection(
     stage,
     added_count: addedCount,
     removed_count: removedCount,
-    apply_failure_count: applyFailureCount
+    apply_failure_count: applyFailureCount,
+    ...(failureKinds === undefined ? {} : { apply_failure_kinds: failureKinds })
   })
 }
 

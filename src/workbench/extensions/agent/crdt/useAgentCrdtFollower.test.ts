@@ -2385,6 +2385,35 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
+    it('reports apply failures by kind', () => {
+      projectionState.applyFrame.mockReturnValueOnce({
+        ...projectionState.applied([], { added: [], removed: [] }, 3),
+        failureKinds: {
+          agent_graph_widget_missing: 2,
+          agent_graph_apply_failed: 1
+        }
+      })
+      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:private-thread:private-turn',
+        opIds: ['op-join']
+      })
+
+      expect(
+        useTelemetry()?.trackAgentGraphProjection
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          apply_failure_count: 3,
+          apply_failure_kinds:
+            'agent_graph_apply_failed:1,agent_graph_widget_missing:2'
+        })
+      )
+      unmount()
+    })
+
     it('counts a frame the projection had no binding for as skipped', () => {
       projectionState.applyFrame.mockReturnValueOnce(
         projectionState.notApplied()
