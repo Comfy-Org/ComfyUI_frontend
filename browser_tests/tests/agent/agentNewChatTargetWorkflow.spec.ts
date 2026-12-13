@@ -1,6 +1,7 @@
 import { expect, mergeTests } from '@playwright/test'
 import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import { z } from 'zod'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -11,6 +12,8 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { agentUserTranscript } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+
+const zDraftNodes = z.object({ nodes: z.array(z.unknown()) }).passthrough()
 
 type PostedAgentMessage = {
   url: string
@@ -209,6 +212,17 @@ test.describe(
       })
       expect(posted[1].body.workflow_id).toBeUndefined()
       expect(posted[1].body.current_tab).toBeUndefined()
+
+      await test.step('each turn carries the canvas of the tab it targets', async () => {
+        const firstDraftNodes = zDraftNodes.parse(posted[0].body.draft?.content)
+        expect(firstDraftNodes.nodes.length).toBeGreaterThan(0)
+        await expect
+          .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
+          .toBe(0)
+        expect(zDraftNodes.parse(posted[1].body.draft?.content)).toMatchObject({
+          nodes: []
+        })
+      })
     })
   }
 )

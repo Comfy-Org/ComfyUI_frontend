@@ -26,7 +26,7 @@ import UserMessage from './message/UserMessage.vue'
 import { userMessageClipboard } from './message/userMessageClipboard'
 
 setupInlinePromptEditorDom()
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })

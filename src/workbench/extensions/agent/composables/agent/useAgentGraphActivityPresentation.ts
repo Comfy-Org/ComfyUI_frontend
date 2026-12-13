@@ -64,7 +64,7 @@ export function useAgentGraphActivityPresentation({
       }))
     )
     if (state.phase === 'running' && !settings.get('Comfy.Minimap.Visible'))
-      void settings.set('Comfy.Minimap.Visible', true)
+      settings.setInBackground('Comfy.Minimap.Visible', true)
   }
 
   watch(() => activity.state, syncMinimapLayer, { immediate: true })

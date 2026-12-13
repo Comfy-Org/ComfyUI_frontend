@@ -58,10 +58,10 @@ deploymentRecheckTest.describe(
         const page = comfyPage.page
         const trigger = page.getByTestId('deployment-switcher-trigger')
         const compatible = page.getByRole('group', {
-          name: 'Compatible environments'
+          name: 'Compatible builds'
         })
         const incompatible = page.getByRole('group', {
-          name: 'Incompatible environments'
+          name: 'Incompatible builds'
         })
         const rowTestId = `deployment-row-${JUST_READY_DEPLOYMENT_ID}`
 
@@ -79,7 +79,7 @@ deploymentRecheckTest.describe(
         )
 
         await deploymentRecheckTest.step(
-          'The deployment is not under Incompatible environments',
+          'The deployment is not under Incompatible builds',
           async () => {
             await expect(incompatible.getByTestId(rowTestId)).toHaveCount(0)
           }

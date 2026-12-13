@@ -555,8 +555,8 @@ describe('useAgentCrdtFollower', () => {
   })
 
   describe('terminal follower state', () => {
-    function refuse(): void {
-      dispatchFrame('doc_subscribed', { ok: false, workflow_id: 'wf-1' })
+    function refuse(code?: string): void {
+      dispatchFrame('doc_subscribed', { ok: false, workflow_id: 'wf-1', code })
     }
 
     function refuseForGood(): void {
@@ -567,16 +567,16 @@ describe('useAgentCrdtFollower', () => {
       })
     }
 
-    function spendRetryBudget(): void {
+    function spendRetryBudget(code?: string): void {
       for (const delay of [500, 1_000, 2_000, 4_000, 8_000, 16_000]) {
-        refuse()
+        refuse(code)
         vi.advanceTimersByTime(delay)
       }
     }
 
-    function exhaustRetryBudget(): void {
-      spendRetryBudget()
-      refuse()
+    function exhaustRetryBudget(code?: string): void {
+      spendRetryBudget(code)
+      refuse(code)
     }
 
     it('stays non-terminal while a refused subscribe still has a retry behind it', () => {
@@ -1170,7 +1170,10 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('reports a terminal timeout once the reopened socket is silent too', () => {
-      const { unmount, status } = mountFollower('wf-1')
+      const onSyncGaveUp = vi.fn()
+      const { unmount, status } = mountFollower('wf-1', true, () => null, {
+        onSyncGaveUp
+      })
       spendSilentBudget()
       agentSocket.drop()
       agentSocket.open()
@@ -1186,6 +1189,9 @@ describe('useAgentCrdtFollower', () => {
       expect(agentSocket.reconnect).toHaveBeenCalledOnce()
       expect(status().terminal).toBe('timeout')
       expect(status().workflowId).toBe('wf-1')
+      expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
+        reason: 'timeout'
+      })
       unmount()
     })
 
@@ -1236,6 +1242,25 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().terminal).toBeNull()
       expect(bridge().resubscribe).toHaveBeenCalledTimes(8)
+      unmount()
+    })
+
+    it('tells the consumer once when retries run out, with the last refusal code', () => {
+      const onSyncGaveUp = vi.fn()
+      const { unmount, retry } = mountFollower('wf-1', true, () => null, {
+        onSyncGaveUp
+      })
+      exhaustRetryBudget('too_large')
+
+      expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
+        reason: 'retry_exhausted',
+        refusalCode: 'too_large'
+      })
+
+      retry()
+      exhaustRetryBudget()
+
+      expect(onSyncGaveUp).toHaveBeenCalledOnce()
       unmount()
     })
 

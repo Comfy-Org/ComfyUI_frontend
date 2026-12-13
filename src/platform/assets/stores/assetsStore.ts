@@ -51,7 +51,9 @@ import { WrappedList } from '@/utils/pagedList'
 import type { PagedList } from '@/utils/pagedList'
 
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 /**
  * Fetch input files from the internal API (OSS version)
@@ -107,7 +109,9 @@ export const useAssetsStore = defineStore('assets', () => {
     immediate: false,
     resetOnExecute: false,
     onError: (err) => {
-      console.error('Error fetching input assets:', err)
+      if (!isAbortError(err)) {
+        console.error('Error fetching input assets:', err)
+      }
     }
   })
 
@@ -380,7 +384,8 @@ export const useAssetsStore = defineStore('assets', () => {
     watch(
       [
         () => workspaceStore.workspaceId,
-        () => workspaceStore.identityGeneration
+        () => workspaceStore.identityGeneration,
+        () => currentProjectId()
       ],
       () => {
         for (const controller of abortByCategory.values()) controller.abort()

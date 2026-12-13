@@ -253,7 +253,7 @@ jobs:
                 echo ''
                 echo 'To fix this:'
                 echo '1. Gate sitekey selection on the __DISTRIBUTION__ build define, not the runtime isCloud const'
-                echo '2. See getTurnstileSiteKey() in src/config/turnstile.ts'
+                echo '2. See getTurnstileSiteKey() in src/platform/auth/config/turnstile.ts'
                 exit 1
               fi
               echo '✅ No Turnstile sitekey references found'

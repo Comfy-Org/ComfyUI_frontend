@@ -44,13 +44,13 @@
     >
       {{ pendingUsage }}
     </p>
-    <p
+    <PlanRequiredCallout
       v-if="planCreditNote"
-      :class="cn('m-0 text-sm text-muted-foreground', classes?.note)"
+      :note="planCreditNote"
+      :callout-class="classes?.note"
       data-testid="billing-credits-plan-note"
-    >
-      {{ planCreditNote }}
-    </p>
+      @choose-plan="emit('choosePlan')"
+    />
   </div>
 </template>
 
@@ -61,6 +61,8 @@ import type { CreditsCardState } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
+import PlanRequiredCallout from '#/billing/PlanRequiredCallout.vue'
+import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
 
 import {
   centsToCredits,
@@ -71,13 +73,13 @@ import type { CreditsCardCopy } from './creditsCardCopy'
 
 const { state, planCreditNote, copy, locale, classes } = defineProps<{
   state: CreditsCardState
-  planCreditNote: string | null
+  planCreditNote: PlanRequiredNote | null
   copy: CreditsCardCopy
   locale: string
   classes?: Partial<Record<'available' | 'note', string>>
 }>()
 
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; choosePlan: [] }>()
 
 const available = computed(() =>
   state.kind === 'unavailable'

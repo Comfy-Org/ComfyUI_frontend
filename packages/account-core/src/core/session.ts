@@ -5,7 +5,7 @@
  * The exchange contract, response schema, and error taxonomy are extracted
  * from the cloud app's production implementation of this same POST
  * /auth/token call (`requestToken` in
- * src/platform/workspace/stores/workspaceAuthStore.ts) — keep the two in
+ * src/platform/auth/workspace/workspaceAuthStore.ts) — keep the two in
  * step. Only the freshness strategy differs: valid-on-read (callers await
  * `ensureFresh` at the moment they need a token; it never resolves with
  * less than `freshMarginMs` of validity) rather than a proactive refresh

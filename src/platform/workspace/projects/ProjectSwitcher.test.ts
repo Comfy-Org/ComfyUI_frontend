@@ -1,0 +1,107 @@
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { i18n } from '@/i18n'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  isCloud: true
+}))
+
+describe('ProjectSwitcher', () => {
+  let listProjects: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    setSelectedProjectId(undefined)
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    useWorkflowStore().markTabsRestored()
+    listProjects = vi.spyOn(projectsApi, 'list')
+  })
+
+  it('stays hidden when projects are not available', async () => {
+    listProjects.mockRejectedValue(
+      new WorkspaceApiError('Projects off', 403, 'projects_not_available')
+    )
+
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    expect(screen.queryByTestId('project-switcher')).not.toBeInTheDocument()
+  })
+
+  it('shows the trigger without a Default badge when only the default project exists', async () => {
+    const defaultOnly = {
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0]],
+      projects_in_use: false
+    }
+    listProjects.mockResolvedValue(defaultOnly)
+
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    const trigger = await screen.findByTestId('project-switcher-trigger')
+    expect(trigger).toHaveTextContent('Project')
+    expect(trigger).not.toHaveTextContent('Default')
+  })
+
+  it('switches projects via projectSwitchStore and updates the trigger label', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await useProjectsStore().load()
+    const switchSpy = vi
+      .spyOn(useProjectSwitchStore(), 'switchTo')
+      .mockImplementation(async (projectId) => {
+        useProjectsStore().select(projectId)
+        return true
+      })
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    const trigger = await screen.findByTestId('project-switcher-trigger')
+
+    await user.click(trigger)
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: /^Studio/ })
+    )
+
+    expect(switchSpy).toHaveBeenCalledWith('proj-studio')
+    await waitFor(() => {
+      expect(trigger).toHaveTextContent('Studio')
+    })
+  })
+
+  it('catches switch errors and surfaces them through the error toast', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const toastError = vi.spyOn(useToast(), 'error')
+
+    await useProjectsStore().load()
+    vi.spyOn(useProjectSwitchStore(), 'switchTo').mockRejectedValueOnce(
+      new Error('Switch failed')
+    )
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    const trigger = await screen.findByTestId('project-switcher-trigger')
+    await user.click(trigger)
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: /^Studio/ })
+    )
+
+    await waitFor(() => {
+      expect(toastError).toHaveBeenCalledWith(expect.any(String), {
+        description: 'Switch failed'
+      })
+    })
+  })
+})

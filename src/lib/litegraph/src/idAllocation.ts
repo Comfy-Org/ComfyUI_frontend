@@ -40,10 +40,10 @@ export function createLGraphState(): LGraphState {
 
 export function collectReservedNodeIds(
   rootGraph: Pick<LGraph, 'nodes' | 'subgraphs'>,
-  rootNodes: ISerialisedNode[] = []
+  rootNodes?: ISerialisedNode[] | null
 ): Set<NodeId> {
   return new Set([
-    ...rootNodes.map((node) => toNodeId(node.id)),
+    ...(rootNodes ?? []).map((node) => toNodeId(node.id)),
     ...[rootGraph, ...rootGraph.subgraphs.values()].flatMap((owner) =>
       owner.nodes.map((node) => node.id)
     )
@@ -52,10 +52,10 @@ export function collectReservedNodeIds(
 
 export function collectReservedGroupIds(
   graph: Pick<LGraph, 'groups' | 'subgraphs'>,
-  serializedGroups: ISerialisedGroup[] = []
+  serializedGroups?: ISerialisedGroup[] | null
 ): Set<number> {
   return new Set<number>([
-    ...serializedGroups.map((group) => group.id),
+    ...(serializedGroups ?? []).map((group) => group.id),
     ...[graph, ...graph.subgraphs.values()].flatMap((owner) =>
       owner.groups.map((group) => group.id)
     )
@@ -64,10 +64,10 @@ export function collectReservedGroupIds(
 
 export function collectReservedLinkIds(
   graph: Pick<LGraph, 'links' | 'floatingLinks' | 'subgraphs'>,
-  serializedFloatingLinks: SerialisableLLink[] = []
+  serializedFloatingLinks?: SerialisableLLink[] | null
 ): Set<number> {
   return new Set([
-    ...serializedFloatingLinks.map((link) => link.id),
+    ...(serializedFloatingLinks ?? []).map((link) => link.id),
     ...[graph, ...graph.subgraphs.values()].flatMap((owner) => [
       ...owner.links.keys(),
       ...owner.floatingLinks.keys()
@@ -250,7 +250,8 @@ export function mintNodeId(
   reservedIds: ReservedIds
 ): NodeId {
   if (mode === 'crdt-disjoint') return mintCrdtDisjointNodeId(reservedIds)
-  const id = mintSequentialId(state.lastNodeId, reservedIds)
+  const next = mintSequentialId(state.lastNodeId, reservedIds)
+  const id = next < AGENT_RESERVED_BIT ? next : mintSequentialId(0, reservedIds)
   state.lastNodeId = id
   return toNodeId(id)
 }
@@ -289,6 +290,7 @@ export function observeNodeId(state: LGraphState, id: NodeId): void {
   if (
     Number.isSafeInteger(numericId) &&
     numericId >= 0 &&
+    numericId < AGENT_RESERVED_BIT &&
     numericId > state.lastNodeId
   ) {
     state.lastNodeId = numericId

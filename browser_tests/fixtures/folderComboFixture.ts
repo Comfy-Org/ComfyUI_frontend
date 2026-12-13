@@ -11,11 +11,11 @@ export const folderComboTest = comfyPageFixture.extend<{
   page: async ({ page }, use) => {
     await routeObjectInfoFromSetupApi(page, (objectInfo) =>
       setComboInputOptions(objectInfo, 'CheckpointLoaderSimple', 'ckpt_name', [
-        'v1-5-pruned-emaonly-fp16.safetensors',
-        'studio/models/portrait.safetensors',
+        'archive/portrait.safetensors',
         'studio/models/landscape.safetensors',
+        'studio/models/portrait.safetensors',
         'studio/models/sdxl/portrait.safetensors',
-        'archive/portrait.safetensors'
+        'v1-5-pruned-emaonly-fp16.safetensors'
       ])
     )
     await use(page)

@@ -11,7 +11,10 @@ import {
   SUBSCRIBE_ACK_TIMEOUT_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS
 } from './lifecycleTiming'
-import type { PermanentDocSubscribeRefusalCode } from './docFrameCodes'
+import type {
+  PermanentDocSubscribeRefusalCode,
+  RetryableDocSubscribeRefusalTelemetryCode
+} from './docFrameCodes'
 import {
   invalidatesConfirmedSubscribe,
   isPermanentSubscribeRefusalCode,
@@ -55,6 +58,11 @@ const SUBSCRIBE_RETRY_BASE_MS = 500
 const SUBSCRIBE_RETRY_MAX_ATTEMPTS = 6
 
 export type SubscribeGiveUpReason = 'refused' | 'retry_exhausted' | 'timeout'
+
+export interface RecoverableGiveUpReport {
+  /** The last retryable refusal code; absent when none was seen. */
+  refusalCode?: RetryableDocSubscribeRefusalTelemetryCode
+}
 
 const SILENT_PERMANENT_REFUSAL_CODES: ReadonlySet<PermanentDocSubscribeRefusalCode> =
   new Set(['unsupported'])
@@ -164,7 +172,8 @@ export class AgentCrdtDocLifecycle {
   // Diagnostics for a recoverable give-up: the last retryable refusal code
   // and when the document last confirmed, so a report can tell an idle
   // credential expiry from a refusal loop on a fresh subscribe.
-  private lastRetryableRefusalCode: string | null = null
+  private lastRetryableRefusalCode: RetryableDocSubscribeRefusalTelemetryCode | null =
+    null
   private lastConfirmedAt: number | null = null
   // PM-1405: caps the fast catch-up probe to one shot per gap episode. Set on
   // the first confirmed subscribe of an episode, cleared when real content
@@ -176,7 +185,10 @@ export class AgentCrdtDocLifecycle {
   constructor(
     private readonly workflowId: () => string | null,
     private readonly resubscribe: () => boolean | void,
-    private readonly onGaveUp: (reason: SubscribeGiveUpReason) => void,
+    private readonly onGaveUp: (
+      reason: SubscribeGiveUpReason,
+      report?: RecoverableGiveUpReport
+    ) => void,
     private readonly reconnectTransport?: () => void
   ) {}
 
@@ -478,8 +490,14 @@ export class AgentCrdtDocLifecycle {
       { attempt: this.subscribeRetryAttempt, workflowId, terminal: true },
       { level: 'warn' }
     )
+    let report: RecoverableGiveUpReport | undefined
     if (workflowId !== this.lastReportedRecoverableWorkflowId) {
       this.lastReportedRecoverableWorkflowId = workflowId
+      report = {
+        ...(this.lastRetryableRefusalCode !== null && {
+          refusalCode: this.lastRetryableRefusalCode
+        })
+      }
       reportError(
         new Error(
           reason === 'timeout'
@@ -509,7 +527,7 @@ export class AgentCrdtDocLifecycle {
         }
       )
     }
-    this.onGaveUp(reason)
+    this.onGaveUp(reason, report)
   }
 
   private clearSubscribeRetry(): void {

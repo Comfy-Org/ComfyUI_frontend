@@ -1,4 +1,5 @@
 import { TestRunner, assert, vi } from 'vitest'
+import { ref } from 'vue'
 
 import type { api as RealApi } from '@/scripts/api'
 
@@ -67,6 +68,7 @@ const actions = vi.mockObject<
     | 'deleteItem'
     | 'cancelJob'
     | 'getJobDetail'
+    | 'getJobStatus'
     | 'getJobAssets'
     | 'getModels'
     | 'getModelFolders'
@@ -127,6 +129,7 @@ const actions = vi.mockObject<
     deleteItem: async () => true,
     async cancelJob() {},
     getJobDetail: async () => undefined,
+    getJobStatus: async () => undefined,
     async getJobAssets() {
       assert.fail('Configure api.getJobAssets for this test')
     },
@@ -153,6 +156,7 @@ const actions = vi.mockObject<
 
 export const api = {
   ...actions,
+  serverFeatureFlagsSettled: ref(true),
   get socket() {
     return state().socket
   },

@@ -1,11 +1,20 @@
+import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  budgetCapRefusalMessage,
+  ownerBudgetRefusal,
+  servedRunRefusal
+} from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type {
+  DeploymentBudgetLine,
   DeploymentStartRefusal,
+  DeploymentStartRefused,
   DeploymentStartEvent,
   DeploymentStarts
 } from '@/platform/workspace/deploymentStartState'
@@ -30,17 +39,28 @@ function reasonFor(err: WorkspaceApiError): DeploymentStartRefusal {
   return 'failed'
 }
 
-function refusalOf(err: unknown): {
-  reason: DeploymentStartRefusal
-  message: string | null
-} {
+function budgetLineOf(
+  response: unknown,
+  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+): DeploymentBudgetLine | undefined {
+  const owner = readsBudgetCaps ? ownerBudgetRefusal(response) : undefined
+  return owner
+    ? { owner }
+    : budgetCapRefusalMessage(servedRunRefusal(response, { readsBudgetCaps }))
+}
+
+function refusalOf(
+  err: unknown,
+  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+): DeploymentStartRefused {
   if (!(err instanceof WorkspaceApiError)) {
     return { reason: 'failed', message: null }
   }
-  return {
-    reason: reasonFor(err),
-    message: err.code === undefined ? null : err.message || null
-  }
+  const message = err.code === undefined ? null : err.message || null
+  const budgetLine = budgetLineOf(err.response, { readsBudgetCaps })
+  return budgetLine
+    ? { reason: 'budget', message, budgetLine }
+    : { reason: reasonFor(err), message }
 }
 
 function isUnanswered(err: unknown): boolean {
@@ -58,8 +78,10 @@ function isUnanswered(err: unknown): boolean {
 export const useDeploymentStartStore = defineStore('deploymentStart', () => {
   const pickStore = useDeploymentPickStore()
   const workspaceStore = useTeamWorkspaceStore()
+  const { flags } = useFeatureFlags()
 
   const starts = shallowRef<DeploymentStarts>(new Map())
+  const budgetRefused = createEventHook<unknown>()
 
   function dispatch(event: DeploymentStartEvent) {
     starts.value = reduceDeploymentStarts(starts.value, event)
@@ -81,13 +103,31 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     else startAskedAt.set(deploymentId, askedBefore)
   }
 
+  function publishRefusal(deploymentId: string, err: unknown) {
+    const refused = refusalOf(err, {
+      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+    })
+    dispatch({ type: 'refused', deploymentId, ...refused })
+    if (
+      refused.reason === 'budget' &&
+      flags.billingNewUxEnabled &&
+      err instanceof WorkspaceApiError
+    ) {
+      void budgetRefused.trigger(err.response)
+    }
+  }
+
   async function start(deploymentId: string): Promise<void> {
     const workspaceId = workspaceStore.workspaceId
     if (!workspaceId) return
     if (starts.value.get(deploymentId)?.phase === 'requested') return
+    const askedAs = workspaceStore.identityGeneration
     const askedBefore = startAskedAt.get(deploymentId)
     startAskedAt.set(deploymentId, Date.now())
     dispatch({ type: 'requested', deploymentId })
+    const outlivedItsWorkspace = () =>
+      workspaceStore.identityGeneration !== askedAs ||
+      workspaceStore.workspaceId !== workspaceId
     let answered: string
     try {
       answered = (await workspaceApi.startDeployment(workspaceId, deploymentId))
@@ -101,7 +141,12 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
       } else {
         forgetStartAsk(deploymentId, askedBefore)
       }
-      dispatch({ type: 'refused', deploymentId, ...refusalOf(err) })
+      if (outlivedItsWorkspace()) dispatch({ type: 'abandoned', deploymentId })
+      else publishRefusal(deploymentId, err)
+      return
+    }
+    if (outlivedItsWorkspace()) {
+      dispatch({ type: 'abandoned', deploymentId })
       return
     }
     pickStore.followStart(deploymentId)
@@ -110,5 +155,10 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     dispatch({ type: 'taken', deploymentId })
   }
 
-  return { starts, start, lastStartAskedAt }
+  return {
+    starts,
+    start,
+    lastStartAskedAt,
+    onBudgetRefused: budgetRefused.on
+  }
 })

@@ -5,6 +5,7 @@
         <button
           v-if="hasRuntimeError && (card.nodeTitle || card.title)"
           type="button"
+          :title="card.nodeTitle || card.title"
           class="m-0 max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-sm border-0 bg-transparent p-0 text-left outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
           @click="handleLocateNode"
         >
@@ -13,6 +14,7 @@
         <span
           v-else-if="card.nodeTitle || card.title"
           class="max-w-full min-w-0 truncate"
+          :title="card.nodeTitle || card.title"
         >
           {{ card.nodeTitle || card.title }}
         </span>

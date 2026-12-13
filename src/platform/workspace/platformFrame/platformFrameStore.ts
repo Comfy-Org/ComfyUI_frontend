@@ -3,9 +3,12 @@ import { computed, getCurrentScope, ref, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
+import type {
+  CustomDeploymentEntry,
+  CustomDeploymentFailedStep
+} from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
@@ -19,6 +22,7 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import {
   trackDeploymentCreateClicked,
   trackDeploymentDialogOpened,
+  trackBuildFailed,
   trackDeploymentSwitchClicked
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
@@ -33,6 +37,7 @@ import {
   isOwnedBy,
   isReadyNewsFor,
   isStale,
+  isSupersededUpdate,
   keepBuild,
   keepForBrowser,
   keepResolvedForBrowser,
@@ -81,7 +86,7 @@ import { captureOpenWorkflow } from '@/platform/workspace/platformWorkflowHandof
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { createUuidv4 } from '@/utils/uuid'
@@ -134,6 +139,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const toldReleases = new Set<string>(readTold())
   const startedHere = new Set<string>(readStartedHere())
   const settledReleases = new Set<string>()
+  const trackedFailures = new Set<string>()
   const missingFromListing = new Map<string, readonly WorkspaceDeployment[]>()
   const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
@@ -449,6 +455,23 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     return listedWithTone(current, 'failed')
   }
 
+  function tellFailed(
+    failed: FollowedBuild,
+    id: ToastId,
+    failure: { failed: 'build-failed' | 'deploy-failed'; reason: string },
+    viewDetails: () => void,
+    step: CustomDeploymentFailedStep
+  ) {
+    const failureKey = `${failed.buildId}/${failed.releaseId}`
+    if (
+      !failed.adopted &&
+      !trackedFailures.has(failureKey) &&
+      trackBuildFailed(failed, step)
+    )
+      trackedFailures.add(failureKey)
+    noticeBuildFailed(failed, id, failure, viewDetails)
+  }
+
   function tellListedFailure(failed: FollowedBuild, id: ToastId) {
     markTold(failed)
     const message = {
@@ -459,11 +482,12 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     }
     reportFailure(failed, message)
     reflectInBuildModels(failed, message)
-    noticeBuildFailed(
+    tellFailed(
       failed,
       id,
       { failed: message.type, reason: message.reason },
-      viewDetails(failed, 'deployments')
+      viewDetails(failed, 'deployments'),
+      failed.stage === 'deploying' ? 'deploy' : 'unknown'
     )
   }
 
@@ -508,17 +532,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (followed.kind === 'update') return isSupersededUpdate(followed, listed)
     return (
       listed.status === 'stopped' || listed.release_id !== followed.releaseId
-    )
-  }
-
-  function isSupersededUpdate(
-    update: FollowedBuild,
-    listed: WorkspaceDeployment
-  ): boolean {
-    return (
-      listed.release_id !== update.releaseId &&
-      listed.release_version !== undefined &&
-      listed.release_version > update.version
     )
   }
 
@@ -996,14 +1009,15 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (message.type !== 'build-failed' && message.type !== 'deploy-failed')
       return
     if (current.stage !== 'failed') reportFailure(next, message)
-    noticeBuildFailed(
+    tellFailed(
       next,
       id,
       { failed: message.type, reason: message.reason },
       viewDetails(
         next,
         message.type === 'deploy-failed' ? 'deployments' : undefined
-      )
+      ),
+      message.type === 'build-failed' ? 'build' : 'deploy'
     )
     if (isHidden.value && parked.length > 0) closeThenFollowParked()
   }

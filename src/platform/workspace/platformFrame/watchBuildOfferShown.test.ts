@@ -1,38 +1,92 @@
 import { effectScope, nextTick, shallowRef } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { trackBuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 
 vi.mock(import('@/platform/workspace/platformFrame/customDeploymentTelemetry'))
 
-const CREATE_FROM_CHECK: BuildOfferShown = {
+const TOAST: BuildOfferShown = {
   surface: 'issues_toast',
   offer: 'create',
   basis: 'check'
 }
 
-describe(watchBuildOfferShown, () => {
-  it('tracks the offer on setup, again when its basis changes, and not again when it comes back unchanged after a gap', async () => {
-    const shown = shallowRef<BuildOfferShown | null>({
-      ...CREATE_FROM_CHECK,
-      basis: 'editor_missing_list'
-    })
-    const scope = effectScope()
-    scope.run(() => watchBuildOfferShown(() => shown.value))
+const DIALOG: BuildOfferShown = { ...TOAST, surface: 'dialog' }
 
-    shown.value = CREATE_FROM_CHECK
+function dropWorkflowMissing(nodeType: string) {
+  const store = useMissingNodesErrorStore()
+  store.setMissingNodeTypes([])
+  store.setMissingNodeTypes([nodeType])
+}
+
+function rescanStillMissing(...nodeTypes: string[]) {
+  useMissingNodesErrorStore().setMissingNodeTypes(nodeTypes)
+}
+
+function showOn(shown: () => BuildOfferShown | null) {
+  const scope = effectScope()
+  scope.run(() => watchBuildOfferShown(shown))
+  return scope
+}
+
+describe(watchBuildOfferShown, () => {
+  it('counts one drop once when both the toast and the dialog show its offer', () => {
+    dropWorkflowMissing('ImpactWildcard')
+
+    const toast = showOn(() => TOAST)
+    const dialog = showOn(() => DIALOG)
+    toast.stop()
+    dialog.stop()
+
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([[TOAST]])
+  })
+
+  it('waits for an offer, skips a new basis for the same offer, and counts a change to Switch', async () => {
+    dropWorkflowMissing('ImpactWildcard')
+    const shown = shallowRef<BuildOfferShown | null>(null)
+    const scope = showOn(() => shown.value)
+
+    shown.value = { ...DIALOG, basis: 'editor_missing_list' }
     await nextTick()
-    shown.value = null
+    shown.value = DIALOG
     await nextTick()
-    shown.value = { ...CREATE_FROM_CHECK }
+    shown.value = { ...DIALOG, offer: 'switch' }
+    await nextTick()
+    const toast = showOn(() => ({ ...TOAST, offer: 'switch' }))
+    toast.stop()
+    scope.stop()
+
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
+      [{ ...DIALOG, basis: 'editor_missing_list' }],
+      [{ ...DIALOG, offer: 'switch' }]
+    ])
+  })
+
+  it('counts a rescan that still finds missing nodes as the same drop', async () => {
+    dropWorkflowMissing('ImpactWildcard')
+    const scope = showOn(() => ({ ...TOAST }))
+
+    rescanStillMissing('ImpactWildcard', 'RgthreeSeed')
+    await nextTick()
+    scope.stop()
+
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([[TOAST]])
+  })
+
+  it('counts the next drop again, even from a surface that stayed open with the same offer', async () => {
+    dropWorkflowMissing('ImpactWildcard')
+    const scope = showOn(() => TOAST)
+
+    dropWorkflowMissing('ImpactWildcard')
     await nextTick()
     scope.stop()
 
     expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
-      [{ ...CREATE_FROM_CHECK, basis: 'editor_missing_list' }],
-      [CREATE_FROM_CHECK]
+      [TOAST],
+      [TOAST]
     ])
   })
 })

@@ -19,12 +19,18 @@ let defaultRankingStore: ReturnType<typeof useTemplateRankingStore>
 
 let mockSystemStatsStore: ReturnType<typeof useSystemStatsStore>
 
+import {
+  trackSearchQuery,
+  useSearchQueryTracking
+} from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(
   import('@/platform/telemetry/searchQuery/useSearchQueryTracking'),
   () => ({
-    useSearchQueryTracking: vi.fn()
+    useSearchQueryTracking: vi.fn(),
+    trackSearchQuery: vi.fn()
   })
 )
 
@@ -228,6 +234,110 @@ describe('useTemplateFiltering', () => {
     sortBy.value = 'newest'
     await nextTick()
     await vi.runOnlyPendingTimersAsync()
+
+    expect(useTelemetry()?.trackTemplateFilterChanged).not.toHaveBeenCalled()
+  })
+
+  it('sends a catalog answer with its own inputs and counts', () => {
+    const { reportCatalogAnswer } = useTemplateFiltering(
+      ref<TemplateInfo[]>([])
+    )
+    vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
+
+    reportCatalogAnswer({
+      q: 'flux',
+      models: ['Flux'],
+      tags: [],
+      runsOn: [],
+      sort: 'popular',
+      total: 12,
+      scopeTotal: 741,
+      searchChanged: true
+    })
+
+    expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith(
+      'templates',
+      'flux',
+      12
+    )
+    expect(
+      useTelemetry()?.trackTemplateFilterChanged
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        search_query: 'flux',
+        selected_models: ['Flux'],
+        filtered_count: 12,
+        total_count: 741
+      })
+    )
+  })
+
+  it('sends no search event for a catalog answer to a filter-only change', () => {
+    const { reportCatalogAnswer } = useTemplateFiltering(
+      ref<TemplateInfo[]>([])
+    )
+
+    reportCatalogAnswer({
+      q: 'flux',
+      models: ['Flux'],
+      tags: [],
+      runsOn: [],
+      sort: 'popular',
+      total: 12,
+      scopeTotal: 741,
+      searchChanged: false
+    })
+
+    expect(trackSearchQuery).not.toHaveBeenCalled()
+  })
+
+  it('holds local events while the list is loading, then sends them once with the loaded counts', async () => {
+    const mode = ref<'send' | 'skip' | 'hold'>('hold')
+    const templates = ref<TemplateInfo[]>([])
+    const { selectedModels, searchQuery, flushHeld } = useTemplateFiltering(
+      templates,
+      { telemetryMode: () => mode.value }
+    )
+    const enabled = vi.mocked(useSearchQueryTracking).mock.calls.at(-1)?.[3]
+    vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
+
+    selectedModels.value = ['Flux']
+    searchQuery.value = 'flux'
+    await nextTick()
+    await vi.runOnlyPendingTimersAsync()
+    expect(enabled?.()).toBe(false)
+    expect(useTelemetry()?.trackTemplateFilterChanged).not.toHaveBeenCalled()
+
+    mode.value = 'send'
+    flushHeld()
+    flushHeld()
+
+    expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith(
+      'templates',
+      'flux',
+      0
+    )
+    expect(
+      useTelemetry()?.trackTemplateFilterChanged
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        selected_models: ['Flux'],
+        search_query: 'flux'
+      })
+    )
+  })
+
+  it('sends no local event while the catalog answers', async () => {
+    const { selectedModels, flushHeld } = useTemplateFiltering(
+      ref<TemplateInfo[]>([]),
+      { telemetryMode: () => 'skip' }
+    )
+    vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
+
+    selectedModels.value = ['Flux']
+    await nextTick()
+    await vi.runOnlyPendingTimersAsync()
+    flushHeld()
 
     expect(useTelemetry()?.trackTemplateFilterChanged).not.toHaveBeenCalled()
   })

@@ -29,7 +29,7 @@ import { useBillingOperationStore } from '@/platform/billing/stores/billingOpera
 import { provideProjectPlans } from '@/platform/workspace/ports/projectPlans'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   clearPendingSubscriptionCheckout,
   clearPendingSubscriptionCheckoutIfTerminal,

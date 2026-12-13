@@ -120,7 +120,7 @@ describe('DeploymentBuildActions', () => {
       const user = renderActions({ missingPackGroups: [] })
 
       await user.click(
-        screen.getByRole('link', {
+        screen.getByRole('button', {
           name: 'Add the missing models to the build'
         })
       )
@@ -139,7 +139,7 @@ describe('DeploymentBuildActions', () => {
       const user = renderActions()
 
       await user.click(
-        screen.getByRole('link', { name: 'Add missing items to Build' })
+        screen.getByRole('button', { name: 'Add missing items to Build' })
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
@@ -153,7 +153,7 @@ describe('DeploymentBuildActions', () => {
       const user = renderActions({ missingPackGroups: [] })
 
       await user.click(
-        screen.getByRole('link', { name: 'Add missing items to Build' })
+        screen.getByRole('button', { name: 'Add missing items to Build' })
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
@@ -169,28 +169,31 @@ describe('DeploymentBuildActions', () => {
         screen.getByRole('link', { name: 'Edit build on Platform' })
       ).toHaveAttribute('target', '_blank')
       expect(
-        screen.queryByRole('link', { name: 'Add missing items to Build' })
+        screen.queryByRole('button', { name: 'Add missing items to Build' })
       ).toBeNull()
     })
 
-    it('shows no new-tab icon on the link that opens the frame', () => {
+    it('shows no new-tab icon on the button that opens the frame', () => {
       renderActions()
 
       expect(
-        screen.getByRole('link', { name: 'Add missing items to Build' })
+        screen.getByRole('button', { name: 'Add missing items to Build' })
       ).not.toContainHTML('square-arrow-out-up-right')
     })
 
-    it("keeps the Build's page as the link's new-tab fallback", () => {
-      renderActions()
+    it("opens the Build's page in a new tab when the frame can't open", async () => {
+      vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(false)
+      const open = vi.spyOn(window, 'open').mockReturnValue(null)
+      const user = renderActions()
 
-      const link = screen.getByRole('link', {
-        name: 'Add missing items to Build'
-      })
-      expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
-        '/profile/builds/build-7'
+      await user.click(
+        screen.getByRole('button', { name: 'Add missing items to Build' })
       )
-      expect(link).toHaveAttribute('target', '_blank')
+
+      expect(open).toHaveBeenCalledOnce()
+      const [url, target] = open.mock.calls[0]
+      expect(new URL(String(url)).pathname).toBe('/profile/builds/build-7')
+      expect(target).toBe('_blank')
     })
   })
 
@@ -227,7 +230,7 @@ describe('DeploymentBuildActions', () => {
       expect(link).toHaveAttribute('target', '_blank')
       expect(screen.getByTestId('deployment-row-progress')).toBeInTheDocument()
       expect(
-        screen.queryByRole('link', { name: 'Add missing items to Build' })
+        screen.queryByRole('button', { name: 'Add missing items to Build' })
       ).toBeNull()
 
       await user.click(link)
@@ -309,7 +312,7 @@ describe('DeploymentBuildActions', () => {
       renderActions()
 
       expect(
-        screen.getByRole('link', { name: 'Add missing items to Build' })
+        screen.getByRole('button', { name: 'Add missing items to Build' })
       ).toBeInTheDocument()
     })
 
@@ -318,7 +321,7 @@ describe('DeploymentBuildActions', () => {
       renderActions()
 
       expect(
-        screen.getByRole('link', { name: 'Add missing items to Build' })
+        screen.getByRole('button', { name: 'Add missing items to Build' })
       ).toBeInTheDocument()
     })
   })
