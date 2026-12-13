@@ -67,12 +67,16 @@ function packPageCapacity(
 
 function packPageContinues(
   page: ListPacksResult | null,
+  pageNumber: number,
   requestedCount: number,
   unresolvedBefore: number,
   unresolvedAfter: number
 ): boolean {
   if (!page) return false
   if (unresolvedAfter >= unresolvedBefore) return false
+  if (page.totalPages !== undefined && pageNumber >= page.totalPages) {
+    return false
+  }
   const nodeCount = page.nodes?.length ?? 0
   return nodeCount >= packPageCapacity(page.limit, requestedCount)
 }
@@ -156,6 +160,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       if (
         !packPageContinues(
           pageResult,
+          page,
           nodeIds.length,
           unresolvedBefore,
           pendingIds.size

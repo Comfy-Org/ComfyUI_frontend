@@ -114,6 +114,24 @@ function clampedPagesOfRequestedPacks(
   }
 }
 
+function registeredPagesOfRequestedPacks(registeredIds: ReadonlySet<string>) {
+  return (params: ListPacksQuery | undefined): ListPacksPage => {
+    const matchedIds = (params?.node_id ?? []).filter((id) =>
+      registeredIds.has(id)
+    )
+    const pageSize = Math.min(params?.limit ?? 10, REGISTRY_PAGE_MAX)
+    const page = params?.page ?? 1
+    const start = (page - 1) * pageSize
+    return {
+      nodes: nodePacks(matchedIds.slice(start, start + pageSize)),
+      total: matchedIds.length,
+      page,
+      limit: pageSize,
+      totalPages: Math.ceil(matchedIds.length / pageSize)
+    }
+  }
+}
+
 describe('useComfyRegistryStore', () => {
   let mockRegistryService: {
     isLoading: ReturnType<typeof ref<boolean>>
@@ -277,6 +295,46 @@ describe('useComfyRegistryStore', () => {
 
     expect(ids).toEqual(expect.arrayContaining(packsPastRegistryPageMax))
     expect(ids).toHaveLength(packsPastRegistryPageMax.length)
+  })
+
+  it('stops after one page when some requested packs are not registered', async () => {
+    const requestedIds = Array.from(
+      { length: 89 },
+      (_, index) => `mixed-pack-${index + 1}`
+    )
+    const registeredIds = requestedIds.slice(0, 79)
+    mockRegistryService.listAllPacks.mockImplementation(
+      (params?: ListPacksQuery) =>
+        Promise.resolve(
+          registeredPagesOfRequestedPacks(new Set(registeredIds))(params)
+        )
+    )
+    const store = useComfyRegistryStore()
+
+    const result = await store.getPacksByIds.call(requestedIds)
+
+    expect(mockRegistryService.listAllPacks).toHaveBeenCalledTimes(1)
+    expect(result.map((pack) => pack.id)).toEqual(registeredIds)
+  })
+
+  it('stops without an empty page when the last page is exactly full', async () => {
+    const requestedIds = Array.from(
+      { length: REGISTRY_PAGE_MAX + 50 },
+      (_, index) => `boundary-pack-${index + 1}`
+    )
+    const registeredIds = requestedIds.slice(0, REGISTRY_PAGE_MAX)
+    mockRegistryService.listAllPacks.mockImplementation(
+      (params?: ListPacksQuery) =>
+        Promise.resolve(
+          registeredPagesOfRequestedPacks(new Set(registeredIds))(params)
+        )
+    )
+    const store = useComfyRegistryStore()
+
+    const result = await store.getPacksByIds.call(requestedIds)
+
+    expect(mockRegistryService.listAllPacks).toHaveBeenCalledTimes(1)
+    expect(result.map((pack) => pack.id)).toEqual(registeredIds)
   })
 
   it('keeps packs from an earlier page when a later page is null', async () => {
