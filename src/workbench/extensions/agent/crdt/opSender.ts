@@ -114,17 +114,10 @@ interface AdmissionGroup {
 export interface OpSender {
   enqueue(operations: GraphOperation[]): void
   /**
-   * Mint and target-pin operations into the open admission group without
-   * starting transport delivery. Consecutive admissions for one workflow
-   * share the group until `flush()` seals it.
-   *
-   * Each op is serialized once here; a malformed op settles `undeliverable`
-   * at once and the rest of the admission is still admitted. Mint order is
-   * preserved per document, not across documents, including when a
-   * serializer or settlement listener re-enters `admit()` or `enqueue()`:
-   * the re-entrant admission lands behind the one in progress, and a flush
-   * requested meanwhile runs once every pending admission is committed.
-   * Returns the minted wire ops, `op_id` included.
+   * Mint operations into the open admission group without starting delivery;
+   * `flush()` seals the group. A malformed op settles `undeliverable` alone;
+   * mint order holds per document, re-entrant calls included. Returns the
+   * minted ops, `op_id` included.
    */
   admit(operations: GraphOperation[]): readonly Op[]
   /** Seal the open admission group into wire batches and start delivery. */
