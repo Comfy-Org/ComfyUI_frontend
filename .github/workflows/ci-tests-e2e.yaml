@@ -11,7 +11,6 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Metadata edits must not cancel the active run or replace its required check names.
   group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
   cancel-in-progress: true
 
