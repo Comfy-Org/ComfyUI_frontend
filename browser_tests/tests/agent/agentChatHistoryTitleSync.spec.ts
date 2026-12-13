@@ -110,11 +110,14 @@ test.describe(
       const showHistoryButton = panel.getByRole('button', {
         name: enMessages.agent.showChatHistory
       })
-      const staleRow = panel.getByRole('button', {
+      const recentHistory = panel.getByRole('region', {
+        name: enMessages.agent.historyRecent
+      })
+      const staleRow = recentHistory.getByRole('button', {
         name: STALE_PREVIEW,
         exact: true
       })
-      const realTitleRow = panel.getByRole('button', {
+      const realTitleRow = recentHistory.getByRole('button', {
         name: REAL_FIRST_MESSAGE,
         exact: true
       })

@@ -256,8 +256,12 @@ test(
         .getByRole('button', { name: enMessages.agent.showChatHistory })
         .click()
 
+    const recentHistory = panel.getByRole('region', {
+      name: enMessages.agent.historyRecent
+    })
+
     await openHistory()
-    await panel
+    await recentHistory
       .getByRole('button', { name: 'Other thread', exact: true })
       .click()
     await expect(
@@ -265,7 +269,7 @@ test(
     ).toBeVisible()
 
     await openHistory()
-    await panel
+    await recentHistory
       .getByRole('button', { name: 'Attachment thread', exact: true })
       .click()
 

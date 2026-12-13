@@ -1,4 +1,3 @@
-import { useTimestamp } from '@vueuse/core'
 import { orderBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive } from 'vue'
@@ -25,47 +24,10 @@ export interface ChatDeleteSnapshot {
   pending?: boolean
 }
 
-export interface HistoryGroups {
-  current: ChatSession[]
-  today: ChatSession[]
-  yesterday: ChatSession[]
-  earlier: ChatSession[]
-}
-
-function startOfLocalDay(now: number): number {
-  const date = new Date(now)
-  date.setHours(0, 0, 0, 0)
-  return date.getTime()
-}
-
-export function groupSessionsByRecency(
-  sessions: ChatSession[],
-  activeId: string | null,
-  now: number
-): HistoryGroups {
-  const startToday = startOfLocalDay(now)
-  const startYesterday = startOfLocalDay(startToday - 1)
-  const groups: HistoryGroups = {
-    current: [],
-    today: [],
-    yesterday: [],
-    earlier: []
-  }
-  const ordered = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)
-  for (const session of ordered) {
-    if (session.id === activeId) groups.current.push(session)
-    else if (session.updatedAt >= startToday) groups.today.push(session)
-    else if (session.updatedAt >= startYesterday) groups.yesterday.push(session)
-    else groups.earlier.push(session)
-  }
-  return groups
-}
-
 export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   const serverSessions = ref<ChatSession[]>([])
   const pendingServerSessions = ref<ChatSession[]>([])
   const activeId = ref<string | null>(null)
-  const now = useTimestamp({ interval: 60_000 })
   const workspaceId = getWorkspaceId()
 
   clearLegacyAgentStorage()
@@ -86,6 +48,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   const pendingDeletes = shallowReactive(new Map<string, string | undefined>())
   const committedDeletes = shallowReactive(new Set<string>())
   const deletedWorkflowIds = shallowReactive(new Set<string>())
+  const observedWorkflowNames = shallowReactive(new Map<string, string>())
 
   function isSessionExcluded(session: ChatSession): boolean {
     return (
@@ -101,15 +64,11 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     )
   )
 
-  const titled = computed(() =>
+  const titledSessions = computed(() =>
     sessions.value.map((session) => {
       const custom = customTitles.value[session.id]
       return custom === undefined ? session : { ...session, title: custom }
     })
-  )
-
-  const grouped = computed(() =>
-    groupSessionsByRecency(titled.value, activeId.value, now.value)
   )
 
   function titleFor(id: string | null): string | undefined {
@@ -118,7 +77,9 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   function sessionsFor(workflowId: string): ChatSession[] {
     return orderBy(
-      titled.value.filter((session) => session.workflowId === workflowId),
+      titledSessions.value.filter(
+        (session) => session.workflowId === workflowId
+      ),
       [({ lastActivityAt }) => lastActivityAt ?? Number.NEGATIVE_INFINITY],
       ['desc']
     )
@@ -213,6 +174,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
       (session) => session.workflowId === workflowId
     )
     deletedWorkflowIds.add(workflowId)
+    observedWorkflowNames.delete(workflowId)
     for (const [id, pendingWorkflowId] of pendingDeletes) {
       if (pendingWorkflowId !== workflowId) continue
       pendingDeletes.delete(id)
@@ -266,11 +228,23 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     pendingServerSessions.value = [session, ...pendingServerSessions.value]
   }
 
+  function workflowNameFor(workflowId: string): string | undefined {
+    return observedWorkflowNames.get(workflowId)
+  }
+
+  function rememberWorkflowName(workflowId: string, name: string): void {
+    const trimmed = name.trim()
+    if (trimmed === '' || deletedWorkflowIds.has(workflowId)) return
+    if (observedWorkflowNames.get(workflowId) !== trimmed)
+      observedWorkflowNames.set(workflowId, trimmed)
+  }
+
   return {
     sessions,
+    titledSessions,
     activeId,
-    grouped,
     titleFor,
+    workflowNameFor,
     sessionsFor,
     rename,
     remove,
@@ -281,6 +255,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     replaceAll,
     setActive,
     isDeleted,
-    rememberSession
+    rememberSession,
+    rememberWorkflowName
   }
 })
