@@ -118,10 +118,6 @@ export class ComfyNodeSearchBoxV2 {
     await this.waitForClosed()
   }
 
-  /**
-   * The dialog overlay fades out after the dialog itself is hidden and keeps
-   * intercepting pointer events until it is removed.
-   */
   private async waitForClosed(): Promise<void> {
     await expect(this.dialog).toBeHidden()
     await expect(this.comfyPage.page.getByTestId('dialog-overlay')).toHaveCount(

@@ -227,8 +227,6 @@ test.describe(
     }
 
     test.describe('reroute drag response', () => {
-      // Smart guides snap a dragged reroute to aligned slots by design;
-      // this case measures the raw pointer-to-graph transform.
       test.use({
         initialSettings: { 'Comfy.Canvas.SmartGuides.Enabled': false }
       })
@@ -428,7 +426,7 @@ test.describe(
     }
 
     for (const vueNodesEnabled of [false, true]) {
-      test(`reroute position and parent survive reload in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'}`, async ({
+      test(`reroute geometry and connected link survive reload in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'}`, async ({
         comfyPage
       }) => {
         test.slow()
@@ -445,6 +443,13 @@ test.describe(
             comfyPage.page.evaluate(() => window.app!.graph.reroutes.size)
           )
           .toBe(1)
+        const readConnectedLinkParent = () =>
+          comfyPage.page.evaluate(
+            (linkId) => window.app!.graph.links.get(linkId)?.parentId ?? null,
+            toLinkId(3)
+          )
+
+        await expect.poll(readConnectedLinkParent).toBe(1)
         const saved = await comfyPage.page.evaluate(() => {
           const reroute = window.app!.graph.reroutes.values().next().value
           if (!reroute) throw new Error('Reroute was not created')
@@ -467,6 +472,7 @@ test.describe(
             }, saved.id)
           )
           .toBe(saved.parentId ?? null)
+        await expect.poll(readConnectedLinkParent).toBe(1)
       })
 
       test(`deleting rerouted endpoints preserves then prunes the floating chain in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'}`, async ({
