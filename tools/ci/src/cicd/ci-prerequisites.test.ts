@@ -332,12 +332,30 @@ describe('candidate prerequisites', () => {
     expect(condition).not.toContain('labels')
     const steps = preview.jobs['wait-for-preview'].steps ?? []
     expect(steps[0].with?.ref).toBe('${{ github.event.pull_request.base.sha }}')
-    expect(steps[1].uses).toBe('./.github/actions/preview-gate')
-    const build = steps.find(
+    const buildIndex = steps.findIndex(
       (step) => step.with?.['event-type'] === 'frontend-asset-build'
     )
-    expect(build?.with?.repository).toBe('Comfy-Org/cloud')
-    expect(build?.if).toBeUndefined()
+    expect(buildIndex).toBeGreaterThan(0)
+    const build = steps[buildIndex]
+    const beforeBuild = steps.slice(0, buildIndex)
+    const rejection = beforeBuild.findIndex(
+      (step) =>
+        step.if ===
+        "steps.gate.outputs.allowed != 'true' || steps.author.outputs.allowed != 'true'"
+    )
+    expect(rejection).toBeGreaterThan(0)
+    expect(beforeBuild[rejection].run).toBe('exit 1')
+    const gates = beforeBuild
+      .slice(0, rejection)
+      .filter((step) => step.uses === './.github/actions/preview-gate')
+    expect(gates.map((step) => [step.id, step.with?.['sender-login']])).toEqual(
+      [
+        ['gate', '${{ github.event.sender.login }}'],
+        ['author', '${{ github.event.pull_request.user.login }}']
+      ]
+    )
+    expect(build.with?.repository).toBe('Comfy-Org/cloud')
+    expect(build.if).toBeUndefined()
     expect(preview.jobs['unified-auth'].steps?.[0].with?.ref).toBe(
       '${{ github.event.pull_request.base.sha }}'
     )
@@ -564,6 +582,8 @@ it.for([
     'src/platform/workspace/stores/teamWorkspaceStore.ts',
     'src/platform/workspace/api/workspaceApiAuth.ts',
     'src/platform/workspace/api/workspaceApi.ts',
+    'src/platform/remote/ingest/ingestApi.ts',
+    'src/platform/remote/ingest/ingestApiUrl.ts',
     'src/platform/remote/ingest/webSessionAdapter.ts',
     'src/platform/account/components/CurrentUserButton.vue',
     'src/platform/account/components/CurrentUserPopoverLegacy.vue',
