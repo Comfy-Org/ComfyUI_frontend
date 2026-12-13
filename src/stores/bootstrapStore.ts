@@ -1,6 +1,7 @@
 import { until, useAsyncState } from '@vueuse/core'
 import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
+import { watch } from 'vue'
 
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
 import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
@@ -142,7 +143,14 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
 
     if (!isCloud) {
       api.prefetchNodeDefs()
-      void loadUserStylesheet()
+      watch(
+        () => userStore.currentUserId,
+        () =>
+          void loadUserStylesheet({
+            multiUser: Boolean(userStore.isMultiUserServer)
+          }),
+        { immediate: true, flush: 'post' }
+      )
     }
     const storeLoads = loadAuthenticatedStores()
     void Promise.allSettled(storeLoads).then(() => {

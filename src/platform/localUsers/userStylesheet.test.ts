@@ -5,13 +5,24 @@ import { api } from '@/scripts/api'
 
 import { USER_STYLESHEET_ID, loadUserStylesheet } from './userStylesheet'
 
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
-}))
-
 function styleEl() {
   return document.getElementById(USER_STYLESHEET_ID)
 }
+
+function cssResponse(css: string) {
+  return new Response(css, { status: 200 })
+}
+
+function erroredBodyResponse() {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.error(new TypeError('connection reset'))
+    }
+  })
+  return new Response(body, { status: 200 })
+}
+
+const multiUser = { multiUser: true }
 
 describe('loadUserStylesheet', () => {
   beforeEach(() => {
@@ -19,77 +30,126 @@ describe('loadUserStylesheet', () => {
     document.head.querySelector('link[href="user.css"]')?.remove()
   })
 
-  it('requests user.css through the API so the selected user is sent', async () => {
-    const getUserData = vi
-      .spyOn(api, 'getUserData')
-      .mockResolvedValue(new Response('body { color: red; }', { status: 200 }))
+  describe('single-user server', () => {
+    it('links user.css so relative url() resolves against the userdata directory', async () => {
+      const getUserData = vi.spyOn(api, 'getUserData')
 
-    await loadUserStylesheet()
+      await loadUserStylesheet({ multiUser: false })
 
-    expect(getUserData).toHaveBeenCalledWith('user.css')
-    expect(styleEl()?.textContent).toBe('body { color: red; }')
-    expect(document.head.firstElementChild).toBe(styleEl())
+      const link = styleEl()
+      expect(link).toBeInstanceOf(HTMLLinkElement)
+      expect(link?.getAttribute('rel')).toBe('stylesheet')
+      expect(link?.getAttribute('href')).toBe(api.apiURL('/userdata/user.css'))
+      expect(getUserData).not.toHaveBeenCalled()
+    })
   })
 
-  it('places the stylesheet right after the legacy user.css link', async () => {
-    const legacy = document.createElement('link')
-    legacy.setAttribute('href', 'user.css')
-    document.head.prepend(legacy)
-    vi.spyOn(api, 'getUserData').mockResolvedValue(
-      new Response('a {}', { status: 200 })
-    )
+  describe('multi-user server', () => {
+    it('requests user.css through the API so the selected user is sent', async () => {
+      const getUserData = vi
+        .spyOn(api, 'getUserData')
+        .mockResolvedValue(cssResponse('body { color: red; }'))
 
-    await loadUserStylesheet()
+      await loadUserStylesheet(multiUser)
 
-    expect(legacy.nextElementSibling).toBe(styleEl())
-  })
+      expect(getUserData).toHaveBeenCalledWith('user.css')
+      expect(styleEl()?.textContent).toBe('body { color: red; }')
+      expect(document.head.firstElementChild).toBe(styleEl())
+    })
 
-  it('replaces a previously loaded stylesheet instead of stacking', async () => {
-    vi.spyOn(api, 'getUserData')
-      .mockResolvedValueOnce(new Response('a {}', { status: 200 }))
-      .mockResolvedValueOnce(new Response('b {}', { status: 200 }))
+    it('places the stylesheet right after the legacy user.css link', async () => {
+      const legacy = document.createElement('link')
+      legacy.setAttribute('href', 'user.css')
+      document.head.prepend(legacy)
+      vi.spyOn(api, 'getUserData').mockResolvedValue(cssResponse('a {}'))
 
-    await loadUserStylesheet()
-    await loadUserStylesheet()
+      await loadUserStylesheet(multiUser)
 
-    expect(document.querySelectorAll(`#${USER_STYLESHEET_ID}`)).toHaveLength(1)
-    expect(styleEl()?.textContent).toBe('b {}')
-  })
+      expect(legacy.nextElementSibling).toBe(styleEl())
+    })
 
-  it('treats a missing user.css as normal', async () => {
-    vi.spyOn(api, 'getUserData').mockResolvedValue(
-      new Response('', { status: 404 })
-    )
+    it('replaces a previously loaded stylesheet instead of stacking', async () => {
+      vi.spyOn(api, 'getUserData')
+        .mockResolvedValueOnce(cssResponse('a {}'))
+        .mockResolvedValueOnce(cssResponse('b {}'))
 
-    await loadUserStylesheet()
+      await loadUserStylesheet(multiUser)
+      await loadUserStylesheet(multiUser)
 
-    expect(styleEl()).toBeNull()
-    expect(reportError).not.toHaveBeenCalled()
-  })
+      expect(document.querySelectorAll(`#${USER_STYLESHEET_ID}`)).toHaveLength(
+        1
+      )
+      expect(styleEl()?.textContent).toBe('b {}')
+    })
 
-  it('reports an unexpected status and keeps the current stylesheet', async () => {
-    vi.spyOn(api, 'getUserData')
-      .mockResolvedValueOnce(new Response('a {}', { status: 200 }))
-      .mockResolvedValueOnce(new Response('', { status: 500 }))
+    it('removes the previous user stylesheet when the next user has none', async () => {
+      vi.spyOn(api, 'getUserData')
+        .mockResolvedValueOnce(cssResponse('a {}'))
+        .mockResolvedValueOnce(new Response('', { status: 404 }))
 
-    await loadUserStylesheet()
-    await loadUserStylesheet()
+      await loadUserStylesheet(multiUser)
+      await loadUserStylesheet(multiUser)
 
-    expect(styleEl()?.textContent).toBe('a {}')
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      expect.objectContaining({ errorType: 'failure_loading_user_stylesheet' })
-    )
-  })
+      expect(styleEl()).toBeNull()
+      expect(reportError).not.toHaveBeenCalled()
+    })
 
-  it('reports a failed request', async () => {
-    vi.spyOn(api, 'getUserData').mockRejectedValue(new TypeError('offline'))
+    it('ignores an earlier response that arrives after a newer load', async () => {
+      let resolveFirst: (res: Response) => void = () => {}
+      vi.spyOn(api, 'getUserData')
+        .mockReturnValueOnce(
+          new Promise<Response>((resolve) => {
+            resolveFirst = resolve
+          })
+        )
+        .mockResolvedValueOnce(cssResponse('b {}'))
 
-    await expect(loadUserStylesheet()).resolves.toBeUndefined()
-    expect(styleEl()).toBeNull()
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      expect.objectContaining({ errorType: 'failure_loading_user_stylesheet' })
-    )
+      const first = loadUserStylesheet(multiUser)
+      await loadUserStylesheet(multiUser)
+      resolveFirst(cssResponse('a {}'))
+      await first
+
+      expect(styleEl()?.textContent).toBe('b {}')
+    })
+
+    it('reports an unexpected status once without installing CSS', async () => {
+      vi.spyOn(api, 'getUserData').mockResolvedValue(
+        new Response('', { status: 500 })
+      )
+
+      await loadUserStylesheet(multiUser)
+
+      expect(styleEl()).toBeNull()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({
+          errorType: 'failure_loading_user_stylesheet',
+          tags: { status: 500 }
+        })
+      )
+    })
+
+    it.for([
+      {
+        name: 'a rejected request',
+        respond: () => Promise.reject(new TypeError('offline'))
+      },
+      {
+        name: 'a failed body read',
+        respond: () => Promise.resolve(erroredBodyResponse())
+      }
+    ])('reports $name once without installing CSS', async ({ respond }) => {
+      vi.spyOn(api, 'getUserData').mockImplementation(respond)
+
+      await expect(loadUserStylesheet(multiUser)).resolves.toBeUndefined()
+
+      expect(styleEl()).toBeNull()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({
+          errorType: 'failure_loading_user_stylesheet'
+        })
+      )
+    })
   })
 })

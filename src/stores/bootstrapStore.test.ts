@@ -7,6 +7,7 @@ import {
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
+import { USER_STYLESHEET_ID } from '@/platform/localUsers/userStylesheet'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
@@ -46,6 +47,7 @@ function requestFailure(status: number) {
 
 describe('bootstrapStore', () => {
   beforeEach(() => {
+    document.getElementById(USER_STYLESHEET_ID)?.remove()
     vi.spyOn(api, 'getCustomNodesI18n').mockResolvedValue({})
     vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
     vi.spyOn(api, 'getUserData').mockResolvedValue(
@@ -83,7 +85,68 @@ describe('bootstrapStore', () => {
       expect(store.isI18nReady).toBe(true)
     })
     expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
-    expect(api.getUserData).toHaveBeenCalledWith('user.css')
+    expect(document.getElementById(USER_STYLESHEET_ID)).toBeInstanceOf(
+      HTMLLinkElement
+    )
+  })
+
+  describe('user.css on a multi-user server', () => {
+    let requestedAs: string[]
+
+    beforeEach(() => {
+      localStorage.removeItem('Comfy.userId')
+      document.getElementById(USER_STYLESHEET_ID)?.remove()
+      api.user = ''
+      requestedAs = []
+      vi.spyOn(api, 'getUserConfig').mockResolvedValue({
+        storage: 'server',
+        users: { alice: 'Alice', bob: 'Bob' }
+      })
+      vi.mocked(useUserStore().initialize).mockReset()
+      Object.assign(useUserStore(), { needsLogin: undefined })
+      vi.mocked(api.getUserData).mockImplementation(async () => {
+        requestedAs.push(api.user)
+        return new Response(`/* ${api.user} */`, { status: 200 })
+      })
+    })
+
+    it('waits for user selection, then loads the selected user stylesheet', async () => {
+      const userStore = useUserStore()
+      void useBootstrapStore().startStoreBootstrap()
+      await vi.waitFor(() => expect(userStore.needsLogin).toBe(true))
+      await new Promise((resolve) => setTimeout(resolve))
+      expect(requestedAs).toEqual([])
+
+      await userStore.login({ userId: 'bob', username: 'Bob' })
+
+      await vi.waitFor(() =>
+        expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
+          '/* bob */'
+        )
+      )
+      expect(requestedAs).toEqual(['bob'])
+    })
+
+    it('swaps the stylesheet when a different user is selected later', async () => {
+      const userStore = useUserStore()
+      void useBootstrapStore().startStoreBootstrap()
+      await vi.waitFor(() => expect(userStore.needsLogin).toBe(true))
+
+      await userStore.login({ userId: 'alice', username: 'Alice' })
+      await vi.waitFor(() =>
+        expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
+          '/* alice */'
+        )
+      )
+
+      await userStore.login({ userId: 'bob', username: 'Bob' })
+      await vi.waitFor(() =>
+        expect(document.getElementById(USER_STYLESHEET_ID)?.textContent).toBe(
+          '/* bob */'
+        )
+      )
+      expect(requestedAs).toEqual(['alice', 'bob'])
+    })
   })
 
   it('records both store phases when their loads reject', async () => {
@@ -217,6 +280,7 @@ describe('bootstrapStore', () => {
       expect(useSettingStore().isReady).toBe(true)
       expect(api.prefetchNodeDefs).not.toHaveBeenCalled()
       expect(api.getUserData).not.toHaveBeenCalled()
+      expect(document.getElementById(USER_STYLESHEET_ID)).toBeNull()
     })
 
     it('traces the identity boot and the sign-in wait between Firebase init and the user store', async () => {

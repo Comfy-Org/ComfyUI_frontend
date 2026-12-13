@@ -602,8 +602,6 @@ export default defineConfig({
               },
               injectTo: 'head-prepend'
             }
-            // api/userdata/user.css is loaded at runtime by loadUserStylesheet,
-            // which sends the selected Comfy-User header in multi-user mode.
           ]
         }
       }

@@ -4,7 +4,14 @@ import { api } from '@/scripts/api'
 
 export const USER_STYLESHEET_ID = 'comfy-user-stylesheet'
 
-function reportLoadFailure(cause: unknown, status?: number): void {
+type UserStylesheetLoadFailure = {
+  cause: unknown
+  status?: number
+}
+
+let latestLoad = 0
+
+function reportLoadFailure({ cause, status }: UserStylesheetLoadFailure): void {
   reportError(cause, {
     errorType: 'failure_loading_user_stylesheet',
     surface: 'platform',
@@ -18,29 +25,55 @@ async function fetchUserStylesheet(): Promise<string | undefined> {
     const res = await api.getUserData('user.css')
     if (res.status === 404) return undefined
     if (res.status !== 200) {
-      reportLoadFailure(
-        `Unexpected user.css response: ${res.status}`,
-        res.status
-      )
+      reportLoadFailure({
+        cause: `Unexpected user.css response: ${res.status}`,
+        status: res.status
+      })
       return undefined
     }
     return await res.text()
   } catch (error) {
-    reportLoadFailure(error)
+    reportLoadFailure({ cause: error })
     return undefined
   }
 }
 
-/** Loads the selected user's `user.css` from their userdata directory. */
-export async function loadUserStylesheet(): Promise<void> {
-  const css = await fetchUserStylesheet()
-  if (css === undefined) return
-
+function installStylesheet(element: HTMLElement | undefined): void {
   document.getElementById(USER_STYLESHEET_ID)?.remove()
-  const style = document.createElement('style')
-  style.id = USER_STYLESHEET_ID
-  style.textContent = css
+  if (!element) return
+
+  element.id = USER_STYLESHEET_ID
   const legacyLink = document.head.querySelector('link[href="user.css"]')
-  if (legacyLink) legacyLink.after(style)
-  else document.head.prepend(style)
+  if (legacyLink) legacyLink.after(element)
+  else document.head.prepend(element)
+}
+
+function stylesheetLink(): HTMLLinkElement {
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = api.apiURL('/userdata/user.css')
+  return link
+}
+
+function inlineStylesheet(css: string): HTMLStyleElement {
+  const style = document.createElement('style')
+  style.textContent = css
+  return style
+}
+
+/** Loads the selected user's `user.css` from their userdata directory. */
+export async function loadUserStylesheet({
+  multiUser
+}: {
+  multiUser: boolean
+}): Promise<void> {
+  const load = ++latestLoad
+  if (!multiUser) {
+    installStylesheet(stylesheetLink())
+    return
+  }
+
+  const css = await fetchUserStylesheet()
+  if (load !== latestLoad) return
+  installStylesheet(css === undefined ? undefined : inlineStylesheet(css))
 }
