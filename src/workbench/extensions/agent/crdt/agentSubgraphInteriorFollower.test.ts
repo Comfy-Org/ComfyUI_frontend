@@ -385,6 +385,33 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.graph.getNodeById(toNodeId(1))).toBe(state.instance)
   })
 
+  it('removes an interior node this tab added after subscribe when the document deletes it', () => {
+    const state = startFollower()
+    const added = LiteGraph.createNode('source')!
+    added.id = toNodeId(50)
+    state.instance.subgraph.add(added)
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'source',
+        pos: [0, 0],
+        node: { id: 50, type: 'source', pos: [0, 0], inputs: [], outputs: [] }
+      },
+      1
+    )
+    deliver(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 50, removed_links: [] },
+      2
+    )
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
+    expect(state.instance.subgraph.nodes).toHaveLength(1)
+  })
+
   it('removes the remapped live interior node, not the root node sharing its id', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const rootNode = state.graph.getNodeById(toNodeId(7))

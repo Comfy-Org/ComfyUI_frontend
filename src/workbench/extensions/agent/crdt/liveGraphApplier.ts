@@ -1926,11 +1926,19 @@ export class LiveGraphApplier {
     definitionId: string,
     nodeId: string
   ): LGraphNode | null {
-    const mapping = this.interiorIds.get(definitionId)
-    const liveId = mapping ? mapping.get(nodeId) : toNodeId(nodeId)
-    mapping?.delete(nodeId)
+    const liveId = this.liveInteriorId(definitionId, nodeId)
+    this.interiorIds.get(definitionId)?.delete(nodeId)
     if (!subgraph || liveId === undefined) return null
     return subgraph.getNodeById(liveId) ?? null
+  }
+
+  private liveInteriorId(
+    definitionId: string,
+    nodeId: string
+  ): NodeId | undefined {
+    const mapping = this.interiorIds.get(definitionId)
+    if (!mapping) return toNodeId(nodeId)
+    return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
   }
 
   private applyInteriors(
@@ -1984,10 +1992,8 @@ export class LiveGraphApplier {
     for (const [nodeId, names] of nodes) {
       const widgets = docNodes.get(nodeId)
       if (widgets === undefined) continue
-      const mapped = this.interiorIds.get(definitionId)?.get(nodeId)
-      const live = mapped
-        ? subgraph.getNodeById(mapped)
-        : subgraph.getNodeById(toNodeId(nodeId))
+      const liveId = this.liveInteriorId(definitionId, nodeId)
+      const live = liveId === undefined ? null : subgraph.getNodeById(liveId)
       if (!live) continue
       const docType = docTypes?.get(nodeId)
       if (docType !== undefined && docType !== live.type) {
@@ -2908,6 +2914,16 @@ function pairInteriors(
     mapping.set(id, remaining[index].id)
   }
   return mapping
+}
+
+/** A document id added after the mapping was recorded keeps its own live id unless a mapped node holds it. */
+function unclaimedLiveId(
+  mapping: ReadonlyMap<string, NodeId>,
+  nodeId: string
+): NodeId | undefined {
+  const liveId = toNodeId(nodeId)
+  for (const claimed of mapping.values()) if (claimed === liveId) return
+  return liveId
 }
 
 type InteriorSyncTargets = Map<string, Map<string, ReadonlySet<string> | 'all'>>
