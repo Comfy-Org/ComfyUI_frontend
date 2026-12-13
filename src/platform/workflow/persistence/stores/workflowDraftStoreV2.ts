@@ -161,6 +161,10 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (cached) return cached
 
     const stored = readIndex(workspaceId)
+    if (stored && !isPayloadStoreAuthoritative()) {
+      indexCacheByWorkspace.value[workspaceId] = stored
+      return stored
+    }
     if (stored) {
       const payloadKeys = new Set(getPayloadKeys(workspaceId))
       const cleaned = removeOrphanedEntries(stored, payloadKeys)
@@ -175,6 +179,10 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const emptyIndex = createEmptyIndex()
     indexCacheByWorkspace.value[workspaceId] = emptyIndex
     return emptyIndex
+  }
+
+  function isPayloadStoreAuthoritative(): boolean {
+    return draftPayloadStorage() !== 'indexedDB'
   }
 
   function getCachedIndex(workspaceId: string): DraftIndexV2 | null {
@@ -284,7 +292,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     let baseIndex = index
     let evictedDrafts = 0
     let payloadWritten = writePayload(workspaceId, draftKey, payload)
-    if (!payloadWritten && evict && evictionPolicy) {
+    if (
+      !payloadWritten &&
+      evict &&
+      evictionPolicy &&
+      isPayloadStoreAuthoritative()
+    ) {
       const eviction = evictUntilWritten(
         workspaceId,
         index,
@@ -557,7 +570,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (!index.order.includes(draftKey)) return null
     const payload = readPayload(workspaceId, draftKey)
     if (!payload) {
-      if (!fresh) pruneCurrentScopeDraft(path)
+      if (!fresh && isPayloadStoreAuthoritative()) pruneCurrentScopeDraft(path)
       return null
     }
     if (payload.lineage)

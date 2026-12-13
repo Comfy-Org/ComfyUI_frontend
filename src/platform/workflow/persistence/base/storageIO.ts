@@ -1,11 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-/**
- * V2 Storage I/O with error handling.
- *
- * Handles quota management, orphan cleanup, and graceful degradation.
- */
-
 import type {
   SafeStorage,
   StorageWriteOutcome
@@ -21,6 +15,7 @@ import type {
   DraftPayloadV2,
   OpenPathsPointer
 } from './draftTypes'
+import { isDraftIndexV2 } from './draftTypes'
 import { KEPT_BUILD_KEY } from '@/platform/workspace/platformFrame/platformFrameBuild'
 
 import {
@@ -143,18 +138,6 @@ function isDraftWritten(outcome: StorageWriteOutcome): boolean {
   return outcome.result === 'ok'
 }
 
-function isValidIndex(value: unknown): value is DraftIndexV2 {
-  if (typeof value !== 'object' || value === null) return false
-  const obj = value as Record<string, unknown>
-  return (
-    obj.v === 2 &&
-    typeof obj.updatedAt === 'number' &&
-    Array.isArray(obj.order) &&
-    typeof obj.entries === 'object' &&
-    obj.entries !== null
-  )
-}
-
 /**
  * Reads and parses the draft index from localStorage.
  */
@@ -167,7 +150,7 @@ export function readIndex(workspaceId: string): DraftIndexV2 | null {
     if (!json) return null
 
     const parsed = JSON.parse(json)
-    if (!isValidIndex(parsed)) return null
+    if (!isDraftIndexV2(parsed)) return null
 
     return parsed
   } catch {
@@ -189,10 +172,6 @@ function payloadId(workspaceId: string, draftKey: string): string {
   return `${workspaceId}:${draftKey}`
 }
 
-/**
- * Reads a draft payload from the IndexedDB mirror, or from localStorage when
- * IndexedDB is unavailable.
- */
 export function readPayload(
   workspaceId: string,
   draftKey: string
@@ -214,9 +193,6 @@ export function readPayload(
   }
 }
 
-/**
- * Writes a draft payload. Returns false when storage refuses it (quota).
- */
 export function writePayload(
   workspaceId: string,
   draftKey: string,
@@ -232,9 +208,6 @@ export function writePayload(
   return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(payload)))
 }
 
-/**
- * Deletes a draft payload.
- */
 export function deletePayload(workspaceId: string, draftKey: string): void {
   const storage = draftPayloadStorage()
   if (storage === 'pending') return
@@ -255,9 +228,6 @@ export function deletePayloads(workspaceId: string, draftKeys: string[]): void {
   }
 }
 
-/**
- * Gets all draft payload keys for a workspace.
- */
 export function getPayloadKeys(workspaceId: string): string[] {
   if (!isStorageReadable()) return []
   const storage = draftPayloadStorage()

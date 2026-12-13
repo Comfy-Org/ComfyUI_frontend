@@ -35,21 +35,41 @@ synchronously whether recovery is certain.
   payloads and prunes entries whose payload is missing, so sharing the v2 key
   would let it delete moved drafts.
 - Every hydration moves localStorage drafts (v2 payloads and v2 index entries,
-  including ones an older tab wrote later) into IndexedDB and the v3 index,
-  newest `updatedAt` winning. localStorage keys are removed only after
-  IndexedDB committed the payload and the v3 index was written, so each draft
-  is always in at least one durable store; a key whose value changed while
-  migrating is kept for the next load. If the first migration fails (no v3
-  index yet), the session uses the v2 localStorage layout instead.
-- Cross-tab: writes and deletes are broadcast on a `BroadcastChannel`; a tab
-  applies a received payload unless its own copy is newer.
-- A write IndexedDB has not committed yet, or one it refused, is copied to a
-  localStorage rescue key (`Comfy.Workflow.Draft.v3:`) on page hide, at the
-  unload checkpoint and on failure; the next hydration moves it back. If that
+  including ones an older tab wrote later) into IndexedDB and the v3 index.
+  Each legacy entry takes the v3 slot that already holds its path, else a free
+  slot, so a slot another path kept through a rename is never overwritten. The
+  merged v3 index is written first, then each payload. localStorage keys are
+  removed only after IndexedDB committed the payload, so each draft is always
+  in at least one durable store; a key whose value changed while migrating
+  (an older tab wrote it) is kept for the next load. If the first migration
+  fails (no v3 index yet), nothing is removed and the session uses the v2
+  localStorage layout. A later failure keeps the legacy keys and serves their
+  content from the mirror.
+- IndexedDB writes are compare-and-set in one transaction: a put keeps the
+  stored record when it is newer (`updatedAt`), and a delete carries the
+  version it deletes and removes only that version or older. So a delayed
+  migration import or an old delete never replaces a newer recreation.
+- Cross-tab: puts, versioned deletes and clears are broadcast on a
+  `BroadcastChannel`. A tab applies a put unless it knows a newer copy or a
+  delete of that version, and a delete only to that version or older.
+  Messages that arrive while hydrating are replayed after the snapshot under
+  the same rules; a sign-out clear drops the ones buffered before it.
+- In IndexedDB mode the mirror is not an authoritative snapshot of other tabs'
+  writes, so reads never prune: an index entry whose payload has not arrived,
+  or a payload whose entry has not been written, is kept. Hydration removes
+  both kinds of orphan once they are older than one hour.
+- A write IndexedDB has not committed yet, or one it refused, stays this tab's
+  obligation until its own write settles (another tab's broadcast does not
+  prove durability). It is copied to a per-tab localStorage rescue key
+  (`Comfy.Workflow.Draft.v3:<tab>|<id>`, one writer per key) on page hide, at
+  the unload checkpoint and on failure. The next hydration moves the newest
+  copy back; if that write fails, the newest copy is served and kept. If a
   copy does not fit, the unload checkpoint reports recovery as uncertain.
 - The mirror is capped at 64 MiB of payload. Past it a write fails like a
-  full localStorage did, so the existing eviction policy and the
-  `storage_quota_exhausted` report (now tagged with `draftStorage`) still apply.
+  full localStorage did and is reported as `storage_quota_exhausted` (tagged
+  with `draftStorage`). Eviction of saved, closed drafts is off in IndexedDB
+  mode: its check reads the mirror, which can be behind another tab's unsaved
+  edit, and a wrong delete cannot be undone.
 - When IndexedDB is missing or fails to open, the v2 localStorage layout is used
   unchanged.
 
@@ -62,6 +82,10 @@ synchronously whether recovery is certain.
   the earlier fixes protected.
 - Make the draft store asynchronous end to end. Rejected for now: eviction,
   save compare-and-swap and the unload check rely on synchronous reads.
+- Keep eviction in IndexedDB mode with a mirror compare. Rejected: it can
+  delete another tab's newer unsaved draft.
+- Skip deletes buffered during hydration. Replaced by versioned deletes, which
+  are safe to replay and also cover deletes that arrive after a recreation.
 - Store only overflow drafts in IndexedDB under the v2 index. Rejected: older
   tabs would prune those entries (see above).
 
@@ -70,9 +94,12 @@ synchronously whether recovery is certain.
 - Each tab holds the mirrored payloads in memory. The cap bounds this tab's own
   writes; payloads from IndexedDB or other tabs are never dropped (that would
   orphan index entries), so concurrent tabs can overshoot it.
-- Cross-tab updates arrive asynchronously instead of through the shared
-  localStorage view, so eviction compare-and-swap can briefly see a stale
-  payload from another tab. Eviction in IndexedDB mode only runs past the cap.
+- Past the cap in IndexedDB mode new edits stop being saved until drafts are
+  closed or discarded. Eviction can return once its check and delete run in one
+  IndexedDB transaction.
+- A rename in another tab in the milliseconds between a migration choosing a
+  slot and writing it can still lose to a newer legacy copy; the window is
+  one hydration and needs an older-build tab editing the same draft.
 - An IndexedDB-only session that later falls back to localStorage (IndexedDB
   blocked) does not see the IndexedDB drafts until IndexedDB works again; it
   never deletes them.

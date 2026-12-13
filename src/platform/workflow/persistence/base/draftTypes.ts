@@ -1,13 +1,4 @@
 /**
- * V2 Workflow Persistence Type Definitions
- *
- * Two-layer state system:
- * - sessionStorage: Per-tab pointers (tiny, scoped by clientId)
- * - localStorage: draft index (per-workspace)
- * - IndexedDB: draft payloads (localStorage when unavailable)
- */
-
-/**
  * Metadata for a single draft entry stored in the index.
  * The actual workflow data is stored separately in a Draft payload key.
  */
@@ -40,6 +31,18 @@ export interface DraftIndexV2 {
   order: string[]
   /** Metadata keyed by draftKey (hash of path) */
   entries: Record<string, DraftEntryMeta>
+}
+
+export function isDraftIndexV2(value: unknown): value is DraftIndexV2 {
+  if (typeof value !== 'object' || value === null) return false
+  const obj = value as Record<string, unknown>
+  return (
+    obj.v === 2 &&
+    typeof obj.updatedAt === 'number' &&
+    Array.isArray(obj.order) &&
+    typeof obj.entries === 'object' &&
+    obj.entries !== null
+  )
 }
 
 /**

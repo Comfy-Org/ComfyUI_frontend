@@ -51,26 +51,101 @@ function payloadId(path: string): string {
   return `${WORKSPACE}:${hashPath(path)}`
 }
 
-function createMemoryBackend(seed: [string, DraftPayloadV2][] = []) {
+type WriteHook = (id: string) => Promise<void>
+
+interface MemoryBackendOptions {
+  seed?: [string, DraftPayloadV2][]
+}
+
+function createMemoryBackend({ seed = [] }: MemoryBackendOptions = {}) {
   const data = new Map<string, DraftPayloadV2>(seed)
-  const backend: DraftPayloadBackend = {
+  const hooks: WriteHook[] = []
+  const beforeWrite = async (id: string) => {
+    await hooks.shift()?.(id)
+  }
+  const backend = {
     loadAll: vi.fn(async () => new Map(data)),
     put: vi.fn(async (id: string, payload: DraftPayloadV2) => {
+      await beforeWrite(id)
       data.set(id, structuredClone(payload))
     }),
     delete: vi.fn(async (id: string) => {
+      await beforeWrite(id)
       data.delete(id)
     }),
+    update: vi.fn(
+      async (
+        id: string,
+        decide: (
+          stored: DraftPayloadV2 | undefined
+        ) => DraftPayloadV2 | null | undefined
+      ) => {
+        await beforeWrite(id)
+        const next = decide(data.get(id))
+        if (next === null) data.delete(id)
+        else if (next !== undefined) data.set(id, structuredClone(next))
+        return data.get(id)
+      }
+    ),
     clear: vi.fn(async () => {
       data.clear()
     })
+  } as unknown as DraftPayloadBackend
+  function holdNextWrite() {
+    let release = () => {}
+    let fail: (error: unknown) => void = () => {}
+    let started = false
+    const gate = new Promise<void>((resolve, reject) => {
+      release = resolve
+      fail = reject
+    })
+    hooks.push(async () => {
+      started = true
+      await gate
+    })
+    return { release, fail, started: () => started }
   }
-  return { data, backend }
+  function failNextWrite(
+    error: unknown = new DOMException('Quota exceeded', 'QuotaExceededError')
+  ) {
+    hooks.push(async () => {
+      throw error
+    })
+  }
+  function passNextWrite() {
+    hooks.push(async () => {})
+  }
+  return { data, backend, holdNextWrite, failNextWrite, passNextWrite }
+}
+
+function rescueKeysFor(id: string): string[] {
+  return Object.keys(localStorage).filter(
+    (key) =>
+      key.startsWith(StorageKeys.prefixes.draftPayloadRescue) &&
+      key.endsWith(`|${id}`)
+  )
+}
+
+function writeV3Index(entries: Record<string, string>, updatedAt = 1): void {
+  localStorage.setItem(
+    V3_INDEX_KEY,
+    JSON.stringify({
+      v: 2,
+      updatedAt,
+      order: Object.keys(entries),
+      entries: Object.fromEntries(
+        Object.entries(entries).map(([key, path]) => [
+          key,
+          { path, name: path, isTemporary: true, updatedAt }
+        ])
+      )
+    })
+  )
 }
 
 async function hydrateWith(backend: DraftPayloadBackend): Promise<void> {
-  resetDraftPayloadStoreForTests('pending')
-  await hydrateDraftPayloads(async () => backend)
+  resetDraftPayloadStoreForTests({ next: 'pending' })
+  await hydrateDraftPayloads({ open: async () => backend })
 }
 
 function failLocalStorageDraftPayloadWrites(): void {
@@ -84,7 +159,13 @@ function failLocalStorageDraftPayloadWrites(): void {
   )
 }
 
-function seedLegacyDraft(path: string, data: string, updatedAt: number): void {
+interface LegacyDraftSeed {
+  path: string
+  data: string
+  updatedAt: number
+}
+
+function seedLegacyDraft({ path, data, updatedAt }: LegacyDraftSeed): void {
   const draftKey = hashPath(path)
   const existing = localStorage.getItem(V2_INDEX_KEY)
   const index: DraftIndexV2 = existing
@@ -114,18 +195,27 @@ function legacyDraftKeys(): string[] {
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+function nextBroadcast(count = 1): Promise<void> {
+  return new Promise((resolve) => {
+    let seen = 0
+    const probe = new BroadcastChannel('comfy-workflow-drafts')
+    probe.onmessage = () => {
+      if (++seen < count) return
+      probe.close()
+      resolve()
+    }
+  })
+}
+
 describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   beforeEach(() => {
     api.clientId = 'test-client'
     api.initialClientId = 'test-client'
-    localStorage.clear()
-    sessionStorage.clear()
     resetStorageAvailable()
   })
 
   afterEach(() => {
     resetDraftPayloadStoreForTests()
-    localStorage.clear()
   })
 
   it('saves a draft while localStorage refuses draft payloads (quota full)', async () => {
@@ -158,7 +248,7 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     await flushPromises()
 
     useWorkflowDraftStoreV2().reset()
-    await hydrateWith(createMemoryBackend([...first.data]).backend)
+    await hydrateWith(createMemoryBackend({ seed: [...first.data] }).backend)
 
     expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
       '{"b":1}'
@@ -166,8 +256,16 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('moves localStorage drafts into IndexedDB and frees their keys', async () => {
-    seedLegacyDraft('workflows/old1.json', '{"old":1}', 1000)
-    seedLegacyDraft('workflows/old2.json', '{"old":2}', 2000)
+    seedLegacyDraft({
+      path: 'workflows/old1.json',
+      data: '{"old":1}',
+      updatedAt: 1000
+    })
+    seedLegacyDraft({
+      path: 'workflows/old2.json',
+      data: '{"old":2}',
+      updatedAt: 2000
+    })
     const { data, backend } = createMemoryBackend()
 
     await hydrateWith(backend)
@@ -181,13 +279,19 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('keeps a newer IndexedDB payload over an older localStorage copy', async () => {
-    seedLegacyDraft('workflows/c.json', '{"stale":true}', 1000)
-    const { data, backend } = createMemoryBackend([
-      [
-        payloadId('workflows/c.json'),
-        { data: '{"fresh":true}', updatedAt: 5000 }
+    seedLegacyDraft({
+      path: 'workflows/c.json',
+      data: '{"stale":true}',
+      updatedAt: 1000
+    })
+    const { data, backend } = createMemoryBackend({
+      seed: [
+        [
+          payloadId('workflows/c.json'),
+          { data: '{"fresh":true}', updatedAt: 5000 }
+        ]
       ]
-    ])
+    })
     localStorage.setItem(
       V3_INDEX_KEY,
       JSON.stringify({
@@ -214,7 +318,11 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('keeps localStorage drafts when the merged index cannot be written', async () => {
-    seedLegacyDraft('workflows/d.json', '{"d":1}', 1000)
+    seedLegacyDraft({
+      path: 'workflows/d.json',
+      data: '{"d":1}',
+      updatedAt: 1000
+    })
     const realSetItem = localStorage.setItem.bind(localStorage)
     vi.spyOn(localStorage, 'setItem').mockImplementation(
       (key: string, value: string) => {
@@ -239,9 +347,11 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('falls back to the localStorage layout when IndexedDB cannot open', async () => {
-    resetDraftPayloadStoreForTests('pending')
-    await hydrateDraftPayloads(async () => {
-      throw new DOMException('blocked', 'SecurityError')
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    await hydrateDraftPayloads({
+      open: async () => {
+        throw new DOMException('blocked', 'SecurityError')
+      }
     })
     const store = useWorkflowDraftStoreV2()
 
@@ -262,8 +372,12 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('refuses draft reads and writes until payloads are hydrated', async () => {
-    seedLegacyDraft('workflows/f.json', '{"f":1}', 1000)
-    resetDraftPayloadStoreForTests('pending')
+    seedLegacyDraft({
+      path: 'workflows/f.json',
+      data: '{"f":1}',
+      updatedAt: 1000
+    })
+    resetDraftPayloadStoreForTests({ next: 'pending' })
     const store = useWorkflowDraftStoreV2()
 
     expect(store.getMostRecentPath()).toBeNull()
@@ -274,17 +388,17 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
       })
     ).toBe(false)
 
-    await hydrateDraftPayloads(async () => createMemoryBackend().backend)
+    await hydrateDraftPayloads({
+      open: async () => createMemoryBackend().backend
+    })
 
     expect(store.getMostRecentPath()).toBe('workflows/f.json')
     expect(store.getDraft('workflows/f.json')?.data).toBe('{"f":1}')
   })
 
   it('keeps a localStorage copy when the IndexedDB write fails and recovers it', async () => {
-    const { data, backend } = createMemoryBackend()
-    vi.mocked(backend.put).mockRejectedValueOnce(
-      new DOMException('Quota exceeded', 'QuotaExceededError')
-    )
+    const { data, backend, failNextWrite } = createMemoryBackend()
+    failNextWrite()
     await hydrateWith(backend)
 
     useWorkflowDraftStoreV2().saveDraft('workflows/h.json', '{"h":1}', {
@@ -293,15 +407,17 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     })
     await flushPromises()
 
-    const rescueKey = `${StorageKeys.prefixes.draftPayloadRescue}${payloadId('workflows/h.json')}`
-    expect(data.has(payloadId('workflows/h.json'))).toBe(false)
-    expect(localStorage.getItem(rescueKey)).toContain('{\\"h\\":1}')
+    const id = payloadId('workflows/h.json')
+    expect(data.has(id)).toBe(false)
+    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
+      expect.stringContaining('{\\"h\\":1}')
+    ])
 
     useWorkflowDraftStoreV2().reset()
     await hydrateWith(backend)
 
     expect(data.get(payloadId('workflows/h.json'))?.data).toBe('{"h":1}')
-    expect(localStorage.getItem(rescueKey)).toBeNull()
+    expect(rescueKeysFor(id)).toEqual([])
     expect(useWorkflowDraftStoreV2().getDraft('workflows/h.json')?.data).toBe(
       '{"h":1}'
     )
@@ -363,18 +479,20 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('copies writes IndexedDB has not committed into localStorage for unload', async () => {
-    const { backend } = createMemoryBackend()
-    vi.mocked(backend.put).mockReturnValue(new Promise<void>(() => {}))
+    const { backend, holdNextWrite } = createMemoryBackend()
+    holdNextWrite()
     await hydrateWith(backend)
     useWorkflowDraftStoreV2().saveDraft('workflows/i.json', '{"i":1}', {
       name: 'i',
       isTemporary: true
     })
-    const rescueKey = `${StorageKeys.prefixes.draftPayloadRescue}${payloadId('workflows/i.json')}`
-    expect(localStorage.getItem(rescueKey)).toBeNull()
+    const id = payloadId('workflows/i.json')
+    expect(rescueKeysFor(id)).toEqual([])
 
     expect(secureUnconfirmedPayloads()).toBe(true)
-    expect(localStorage.getItem(rescueKey)).toContain('{\\"i\\":1}')
+    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
+      expect.stringContaining('{\\"i\\":1}')
+    ])
 
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('Quota exceeded', 'QuotaExceededError')
@@ -392,9 +510,11 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
           releaseLoad = () => resolve(new Map())
         })
     )
-    resetDraftPayloadStoreForTests('pending')
-    const hydrated = hydrateDraftPayloads(async () => backend)
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
 
+    await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
+    const received = nextBroadcast()
     const otherTab = new BroadcastChannel('comfy-workflow-drafts')
     onTestFinished(() => otherTab.close())
     otherTab.postMessage({
@@ -402,9 +522,7 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
       id: payloadId(path),
       payload: { data: '{"late":true}', updatedAt: Date.now() }
     })
-    await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
-    await flushPromises()
-    await flushPromises()
+    await received
     releaseLoad()
     await hydrated
 
@@ -412,23 +530,21 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('stays pending until migrated drafts are in the index', async () => {
-    seedLegacyDraft('workflows/j.json', '{"j":1}', 1000)
-    const { backend } = createMemoryBackend()
-    let releasePut = () => {}
-    vi.mocked(backend.put).mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          releasePut = resolve
-        })
-    )
-    resetDraftPayloadStoreForTests('pending')
-    const hydrated = hydrateDraftPayloads(async () => backend)
-    await vi.waitFor(() => expect(backend.put).toHaveBeenCalled())
+    seedLegacyDraft({
+      path: 'workflows/j.json',
+      data: '{"j":1}',
+      updatedAt: 1000
+    })
+    const { backend, holdNextWrite } = createMemoryBackend()
+    const write = holdNextWrite()
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(write.started()).toBe(true))
 
     expect(isDraftPayloadStoreReady()).toBe(false)
     expect(useWorkflowDraftStoreV2().getMostRecentPath()).toBeNull()
 
-    releasePut()
+    write.release()
     await hydrated
     expect(isDraftPayloadStoreReady()).toBe(true)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/j.json')?.data).toBe(
@@ -437,9 +553,9 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
   })
 
   it('applies a sign-out clear that lands while hydrating', async () => {
-    const { data, backend } = createMemoryBackend([
-      [payloadId('workflows/k.json'), { data: '{"k":1}', updatedAt: 1 }]
-    ])
+    const { data, backend } = createMemoryBackend({
+      seed: [[payloadId('workflows/k.json'), { data: '{"k":1}', updatedAt: 1 }]]
+    })
     let releaseLoad = () => {}
     vi.mocked(backend.loadAll).mockImplementationOnce(
       () =>
@@ -447,8 +563,8 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
           releaseLoad = () => resolve(new Map(data))
         })
     )
-    resetDraftPayloadStoreForTests('pending')
-    const hydrated = hydrateDraftPayloads(async () => backend)
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
     await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
 
     clearMirroredPayloads()
@@ -457,5 +573,359 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
 
     expect(readMirroredPayload(payloadId('workflows/k.json'))).toBeNull()
     expect(data.size).toBe(0)
+  })
+})
+
+describe('IndexedDB drafts under concurrent tabs', () => {
+  beforeEach(() => {
+    api.clientId = 'test-client'
+    api.initialClientId = 'test-client'
+    resetStorageAvailable()
+  })
+
+  afterEach(() => {
+    resetDraftPayloadStoreForTests()
+  })
+
+  function openOtherTab(): BroadcastChannel {
+    const otherTab = new BroadcastChannel('comfy-workflow-drafts')
+    onTestFinished(() => otherTab.close())
+    return otherTab
+  }
+
+  it('keeps a draft an older-build tab indexes while migration runs', async () => {
+    seedLegacyDraft({
+      path: 'workflows/a.json',
+      data: '{"a":1}',
+      updatedAt: 1000
+    })
+    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const write = holdNextWrite()
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(write.started()).toBe(true))
+
+    seedLegacyDraft({
+      path: 'workflows/b.json',
+      data: '{"b":1}',
+      updatedAt: 2000
+    })
+    write.release()
+    await hydrated
+
+    useWorkflowDraftStoreV2().reset()
+    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
+      '{"b":1}'
+    )
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
+      '{"a":1}'
+    )
+  })
+
+  it('does not overwrite a newer payload another tab commits during migration', async () => {
+    const path = 'workflows/x.json'
+    seedLegacyDraft({ path, data: '{"legacy":2}', updatedAt: 2000 })
+    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const write = holdNextWrite()
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(write.started()).toBe(true))
+
+    const committed = { data: '{"committed":3}', updatedAt: 3000 }
+    data.set(payloadId(path), committed)
+    openOtherTab().postMessage({
+      type: 'put',
+      id: payloadId(path),
+      payload: committed
+    })
+    await flushPromises()
+    write.release()
+    await hydrated
+
+    expect(data.get(payloadId(path))?.data).toBe('{"committed":3}')
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
+      '{"committed":3}'
+    )
+  })
+
+  it('keeps a renamed draft that still holds the slot an older tab reuses', async () => {
+    const slot = hashPath('workflows/a.json')
+    writeV3Index({ [slot]: 'workflows/b.json' }, 5000)
+    const { backend } = createMemoryBackend({
+      seed: [
+        [`${WORKSPACE}:${slot}`, { data: '{"renamed":"b"}', updatedAt: 5000 }]
+      ]
+    })
+    seedLegacyDraft({
+      path: 'workflows/a.json',
+      data: '{"older-tab":"a"}',
+      updatedAt: 9000
+    })
+
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+
+    expect(store.getDraft('workflows/b.json')?.data).toBe('{"renamed":"b"}')
+    expect(store.getDraft('workflows/a.json')?.data).toBe('{"older-tab":"a"}')
+  })
+
+  it('ignores an older delete that arrives after a recreation', async () => {
+    const path = 'workflows/recreated.json'
+    await hydrateWith(createMemoryBackend().backend)
+    const store = useWorkflowDraftStoreV2()
+    expect(store.getMostRecentPath()).toBeNull()
+    writeV3Index({ [hashPath(path)]: path }, 3000)
+    store.reset()
+
+    const otherTab = openOtherTab()
+    otherTab.postMessage({
+      type: 'put',
+      id: payloadId(path),
+      payload: { data: '{"v":3}', updatedAt: 3000 }
+    })
+    otherTab.postMessage({
+      type: 'delete',
+      id: payloadId(path),
+      updatedAt: 1000
+    })
+    otherTab.postMessage({
+      type: 'put',
+      id: payloadId('workflows/marker.json'),
+      payload: { data: '{}', updatedAt: 1 }
+    })
+    await vi.waitFor(() =>
+      expect(
+        readMirroredPayload(payloadId('workflows/marker.json'))
+      ).not.toBeNull()
+    )
+
+    expect(store.getDraft(path)?.data).toBe('{"v":3}')
+    expect(localStorage.getItem(V3_INDEX_KEY)).toContain(path)
+  })
+
+  it('keeps an index entry whose payload has not arrived yet', async () => {
+    const path = 'workflows/index-first.json'
+    await hydrateWith(createMemoryBackend().backend)
+    const store = useWorkflowDraftStoreV2()
+    writeV3Index({ [hashPath(path)]: path }, Date.now())
+
+    expect(store.getDraft(path)).toBeNull()
+    openOtherTab().postMessage({
+      type: 'put',
+      id: payloadId(path),
+      payload: { data: '{"late":1}', updatedAt: Date.now() }
+    })
+    await vi.waitFor(() =>
+      expect(readMirroredPayload(payloadId(path))).not.toBeNull()
+    )
+
+    expect(store.getDraft(path)?.data).toBe('{"late":1}')
+  })
+
+  it('keeps a payload whose index entry has not been written yet', async () => {
+    const path = 'workflows/payload-first.json'
+    writeV3Index({ [hashPath('workflows/other.json')]: 'workflows/other.json' })
+    const { data, backend } = createMemoryBackend({
+      seed: [[payloadId('workflows/other.json'), { data: '{}', updatedAt: 1 }]]
+    })
+    await hydrateWith(backend)
+    const payload = { data: '{"p":1}', updatedAt: Date.now() }
+    data.set(payloadId(path), payload)
+    openOtherTab().postMessage({ type: 'put', id: payloadId(path), payload })
+    await vi.waitFor(() =>
+      expect(readMirroredPayload(payloadId(path))).not.toBeNull()
+    )
+
+    expect(useWorkflowDraftStoreV2().getMostRecentPath()).toBe(
+      'workflows/other.json'
+    )
+    await flushPromises()
+
+    expect(readMirroredPayload(payloadId(path))).not.toBeNull()
+    expect(data.has(payloadId(path))).toBe(true)
+  })
+
+  it('keeps the unload obligation when another tab broadcasts a newer copy', async () => {
+    const path = 'workflows/obligation.json'
+    const { backend, holdNextWrite } = createMemoryBackend()
+    await hydrateWith(backend)
+    holdNextWrite()
+    useWorkflowDraftStoreV2().saveDraft(path, '{"mine":1}', {
+      name: 'o',
+      isTemporary: true
+    })
+
+    const otherTab = openOtherTab()
+    otherTab.postMessage({
+      type: 'put',
+      id: payloadId(path),
+      payload: { data: '{"theirs":2}', updatedAt: Date.now() + 1000 }
+    })
+    await vi.waitFor(() =>
+      expect(readMirroredPayload(payloadId(path))?.data).toBe('{"theirs":2}')
+    )
+
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    expect(
+      rescueKeysFor(payloadId(path)).map((key) => localStorage.getItem(key))
+    ).toEqual([expect.stringContaining('{\\"mine\\":1}')])
+  })
+
+  it('serves the newest rescue copy when replaying it into IndexedDB fails', async () => {
+    const path = 'workflows/rescued.json'
+    writeV3Index({ [hashPath(path)]: path }, 1000)
+    const { backend, failNextWrite } = createMemoryBackend({
+      seed: [[payloadId(path), { data: '{"old":1}', updatedAt: 1000 }]]
+    })
+    localStorage.setItem(
+      `${StorageKeys.prefixes.draftPayloadRescue}othertab|${payloadId(path)}`,
+      JSON.stringify({ data: '{"new":2}', updatedAt: 2000 })
+    )
+    failNextWrite()
+
+    await hydrateWith(backend)
+
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"new":2}')
+    expect(rescueKeysFor(payloadId(path))).toHaveLength(1)
+  })
+
+  it('does not evict drafts while payloads live in IndexedDB', async () => {
+    await hydrateWith(createMemoryBackend().backend)
+    const store = useWorkflowDraftStoreV2()
+    store.saveDraft('workflows/closed.json', '{"saved":true}', {
+      name: 'closed',
+      isTemporary: false
+    })
+    const big = 'x'.repeat(DRAFT_PAYLOAD_BUDGET_BYTES / 2 - 200)
+
+    const saved = store.saveDraft(
+      'workflows/big.json',
+      big,
+      { name: 'big', isTemporary: true },
+      {
+        evictionPolicy: {
+          matchesSaved: () => true,
+          isOpen: () => false
+        }
+      }
+    )
+
+    expect(saved).toBe(false)
+    expect(store.getDraft('workflows/closed.json')?.data).toBe('{"saved":true}')
+  })
+
+  it('discards broadcasts buffered before a clear during hydration', async () => {
+    const { backend } = createMemoryBackend()
+    let releaseLoad = () => {}
+    vi.mocked(backend.loadAll).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseLoad = () => resolve(new Map())
+        })
+    )
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
+    const received = nextBroadcast()
+    openOtherTab().postMessage({
+      type: 'put',
+      id: payloadId('workflows/private.json'),
+      payload: { data: '{"private":1}', updatedAt: Date.now() }
+    })
+    await received
+    await flushPromises()
+
+    clearMirroredPayloads()
+    releaseLoad()
+    await hydrated
+
+    expect(readMirroredPayload(payloadId('workflows/private.json'))).toBeNull()
+  })
+
+  it('replays a delete buffered during hydration only against older content', async () => {
+    const kept = 'workflows/recreated-before-snapshot.json'
+    const dropped = 'workflows/deleted-after-snapshot.json'
+    writeV3Index({ [hashPath(kept)]: kept, [hashPath(dropped)]: dropped }, 1)
+    const { backend } = createMemoryBackend({
+      seed: [
+        [payloadId(kept), { data: '{"recreated":3}', updatedAt: 3000 }],
+        [payloadId(dropped), { data: '{"doomed":1}', updatedAt: 1000 }]
+      ]
+    })
+    let releaseLoad = () => {}
+    const loadAll = backend.loadAll
+    vi.mocked(backend.loadAll).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseLoad = () => resolve(loadAll())
+        })
+    )
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(backend.loadAll).toHaveBeenCalled())
+    const otherTab = openOtherTab()
+    const received = nextBroadcast(2)
+    otherTab.postMessage({
+      type: 'delete',
+      id: payloadId(kept),
+      updatedAt: 1000
+    })
+    otherTab.postMessage({
+      type: 'delete',
+      id: payloadId(dropped),
+      updatedAt: 1000
+    })
+    await received
+    await flushPromises()
+    releaseLoad()
+    await hydrated
+    const store = useWorkflowDraftStoreV2()
+
+    expect(store.getDraft(kept)?.data).toBe('{"recreated":3}')
+    expect(store.getDraft(dropped)).toBeNull()
+  })
+
+  it('keeps legacy drafts readable when a later migration put fails', async () => {
+    writeV3Index({}, 1)
+    seedLegacyDraft({
+      path: 'workflows/legacy.json',
+      data: '{"legacy":1}',
+      updatedAt: 1000
+    })
+    const { backend, failNextWrite } = createMemoryBackend()
+    failNextWrite()
+
+    await hydrateWith(backend)
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(
+      useWorkflowDraftStoreV2().getDraft('workflows/legacy.json')?.data
+    ).toBe('{"legacy":1}')
+    expect(legacyDraftKeys()).toHaveLength(2)
+  })
+
+  it('falls back to localStorage when the first migration put fails', async () => {
+    seedLegacyDraft({
+      path: 'workflows/first.json',
+      data: '{"first":1}',
+      updatedAt: 1000
+    })
+    seedLegacyDraft({
+      path: 'workflows/second.json',
+      data: '{"second":2}',
+      updatedAt: 2000
+    })
+    const { backend, passNextWrite, failNextWrite } = createMemoryBackend()
+    passNextWrite()
+    failNextWrite()
+
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(store.getDraft('workflows/first.json')?.data).toBe('{"first":1}')
+    expect(store.getDraft('workflows/second.json')?.data).toBe('{"second":2}')
+    expect(legacyDraftKeys()).toHaveLength(3)
   })
 })

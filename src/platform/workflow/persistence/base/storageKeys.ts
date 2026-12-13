@@ -54,11 +54,6 @@ export const StorageKeys = {
     return `Comfy.Workflow.DraftIndex.v2:${workspaceId}`
   },
 
-  /**
-   * Draft index key for localStorage when payloads live in IndexedDB.
-   * A separate key keeps tabs still running an older build, which read the
-   * v2 index against localStorage payloads, from pruning these entries.
-   */
   draftIndexV3(workspaceId: string): string {
     return `Comfy.Workflow.DraftIndex.v3:${workspaceId}`
   },
@@ -143,7 +138,6 @@ export const StorageKeys = {
     draftIndex: 'Comfy.Workflow.DraftIndex.v2:',
     draftPayload: 'Comfy.Workflow.Draft.v2:',
     draftIndexV3: 'Comfy.Workflow.DraftIndex.v3:',
-    /** localStorage copy of a payload whose IndexedDB write failed. */
     draftPayloadRescue: 'Comfy.Workflow.Draft.v3:',
     activePath: 'Comfy.Workflow.ActivePath:',
     openPaths: 'Comfy.Workflow.OpenPaths:',
