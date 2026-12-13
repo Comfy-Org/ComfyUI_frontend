@@ -1,9 +1,5 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
@@ -15,6 +11,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 class TestSource extends LGraphNode {
   static override title = 'Test Source'
@@ -41,16 +38,6 @@ const WORKFLOW_ID = 'wf-a'
 const HUMAN_ACTOR = 'human:user:tab'
 const CATALOG: WidgetCatalog = {
   types: { TestSource: { widget_order: ['steps'] } }
-}
-
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({
-      ...node,
-      flags: { ...flags }
-    }))
-  }
 }
 
 function createRegisteredNode(type: string): LGraphNode {

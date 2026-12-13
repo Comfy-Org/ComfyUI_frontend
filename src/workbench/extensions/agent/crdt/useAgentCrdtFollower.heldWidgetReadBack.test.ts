@@ -1,26 +1,25 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
 import { render } from '@testing-library/vue'
+import { isPlainObject } from 'es-toolkit'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, ref, shallowRef } from 'vue'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { encodeBase64 } from './docFrameClient'
 import { mintWireOps } from './opEnvelope'
+import { RESULT_TIMEOUT_MS } from './opSender'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 const WORKFLOW_ID = 'wf-held-widget'
 const AGENT_ACTOR = 'agent:comfy'
@@ -36,16 +35,6 @@ class HeldSource extends LGraphNode {
   }
 }
 
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({
-      ...node,
-      flags: { ...flags }
-    }))
-  }
-}
-
 function buildGraph(steps: number) {
   const graph = new LGraph()
   const node = LiteGraph.createNode('HeldSource')
@@ -55,28 +44,30 @@ function buildGraph(steps: number) {
   return { graph, widget: node.widgets![0], nodeId: node.id }
 }
 
-function sentOps(raw: string): Op[] {
-  const frame = JSON.parse(raw) as { type: string; data: { ops?: unknown } }
-  if (frame.type !== 'doc_ops') return []
+function sentOps(raw: string): WireOpEnvelope[] {
+  const frame: unknown = JSON.parse(raw)
+  if (
+    !isPlainObject(frame) ||
+    frame.type !== 'doc_ops' ||
+    !isPlainObject(frame.data)
+  )
+    return []
   const parsed = parseWireOps(frame.data.ops)
-  return parsed.ok ? (parsed.ops as Op[]) : []
+  switch (parsed.ok) {
+    case true:
+      return parsed.ops
+    case false:
+      return []
+  }
 }
 
-/**
- * One tab's follower over a live graph, with a hand-driven host. The local
- * edit reaches the host, the host's echo of it is lost, and a later remote
- * write rides the same frame, so the hold turns that frame's value away.
- */
 function mountHeldEdit() {
   const { graph, widget, nodeId } = buildGraph(20)
   const liveGraph = shallowRef<LGraph | null>(graph)
   const isTargetActive = ref(true)
   const agentSocket = createFakeAgentSocket()
-  const sent: string[] = []
-  agentSocket.send.mockImplementation((frame) => {
-    sent.push(frame)
-    return true
-  })
+  const sentFrameOps = () =>
+    agentSocket.send.mock.calls.flatMap(([frame]) => sentOps(frame))
   const host = mint(toWorkflowJson(graph.serialize()), CATALOG)
   onTestFinished(() => host.destroy())
 
@@ -137,10 +128,10 @@ function mountHeldEdit() {
     follower.enqueueHumanOperations([
       { op: 'set_widget', node_id: nodeId, widget: 'steps', value: local }
     ])
-    await vi.waitFor(() => expect(sent.flatMap(sentOps)).toHaveLength(1))
-    const [localOp] = sent.flatMap(sentOps)
+    await vi.waitFor(() => expect(sentFrameOps()).toHaveLength(1))
+    const [localOp] = sentFrameOps()
     const before = Y.encodeStateVector(host)
-    expect(applyOps(host, [localOp], CATALOG).outcomes[0].outcome).toBe(
+    expect(applyOps(host, [localOp] as Op[], CATALOG).outcomes[0].outcome).toBe(
       'applied'
     )
     const remoteOps = mintWireOps(
@@ -229,8 +220,8 @@ describe('a held widget write whose ack lands after a turned-away remote value',
       mountHeldEdit()
 
     await editThenHostAppliesLaterRemote(25, 40)
-    vi.advanceTimersByTime(10_000)
-    vi.advanceTimersByTime(10_000)
+    vi.advanceTimersByTime(RESULT_TIMEOUT_MS)
+    vi.advanceTimersByTime(RESULT_TIMEOUT_MS)
     expect({
       live: widget.value,
       serialized: graph.serialize().nodes[0].widgets_values

@@ -158,7 +158,7 @@ export class AgentCrdtProjection {
     this.localWrites.set(workflowId, writes)
   }
 
-  /** The host has answered for these ops; `readBack` replays turned-away values. */
+  /** Releases the hold on these ops; `readBack` replays turned-away values. */
   settleLocalWrites({
     operations,
     workflowId,
