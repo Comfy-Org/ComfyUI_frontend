@@ -218,7 +218,7 @@ function writeRescueCopy(id: string, payload: DraftPayloadV2): boolean {
   const key = rescueKey(id, payload.updatedAt)
   if (
     safeLocalStorage.write(key, JSON.stringify(payload)).result !== 'ok' ||
-    !safeLocalStorage.isPersistent
+    safeLocalStorage.backend !== 'localStorage'
   )
     return false
   ownRescues.set(id, [...new Set([...versions, payload.updatedAt])])

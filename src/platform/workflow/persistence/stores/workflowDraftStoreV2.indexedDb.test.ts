@@ -1263,20 +1263,23 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     expect(copies).toContainEqual(expect.stringContaining('{\\"r\\":2}'))
   })
 
-  it('keeps the unload obligation when a rescue copy only reaches memory', async () => {
-    const { backend, holdNextWrite } = createMemoryBackend()
-    await hydrateWith(backend)
-    const write = holdNextWrite()
-    useWorkflowDraftStoreV2().saveDraft('workflows/m.json', '{"m":1}', {
-      name: 'm',
-      isTemporary: true
-    })
-    await vi.waitFor(() => expect(write.started()).toBe(true))
+  it.for(['sessionStorage', 'memory'] as const)(
+    'keeps the unload obligation when a rescue copy only reaches %s',
+    async (fallback) => {
+      const { backend, holdNextWrite } = createMemoryBackend()
+      await hydrateWith(backend)
+      const write = holdNextWrite()
+      useWorkflowDraftStoreV2().saveDraft('workflows/m.json', '{"m":1}', {
+        name: 'm',
+        isTemporary: true
+      })
+      await vi.waitFor(() => expect(write.started()).toBe(true))
 
-    vi.spyOn(safeLocalStorage, 'isPersistent', 'get').mockReturnValue(false)
-    write.fail(new DOMException('Quota exceeded', 'QuotaExceededError'))
-    await flushPromises()
+      vi.spyOn(safeLocalStorage, 'backend', 'get').mockReturnValue(fallback)
+      write.fail(new DOMException('Quota exceeded', 'QuotaExceededError'))
+      await flushPromises()
 
-    expect(secureUnconfirmedPayloads()).toBe(false)
-  })
+      expect(secureUnconfirmedPayloads()).toBe(false)
+    }
+  )
 })
