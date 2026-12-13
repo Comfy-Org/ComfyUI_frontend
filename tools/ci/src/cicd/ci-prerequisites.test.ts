@@ -530,3 +530,33 @@ it.for([
     expect(run.status).toBe(expected)
   }
 )
+
+for (const [name, file, patch, required] of [
+  [
+    'version bump',
+    'package.json',
+    '-  "version": "1"\n+  "version": "2"\n   "firebase": "catalog:"',
+    false
+  ],
+  ['Firebase catalog', 'pnpm-workspace.yaml', '+  firebase: ^11.6.1', true],
+  ['unrelated lock change', 'pnpm-lock.yaml', '+  prettier@4.0.0:', false],
+  [
+    'removed auth dependency',
+    'package.json',
+    '-  "@comfyorg/account-core": "1.0"',
+    true
+  ]
+] as const) {
+  it(`checks auth dependencies for ${name}`, () => {
+    const run = spawnSync(
+      'bash',
+      ['.github/scripts/preview-auth-scope.sh', '--api'],
+      {
+        input: file + '\0' + patch + '\0',
+        encoding: 'utf8'
+      }
+    )
+    expect(run.status).toBe(0)
+    expect(run.stdout.trim()).toBe(String(required))
+  })
+}
