@@ -66,20 +66,13 @@ function createMemoryBackend({ seed = [] }: MemoryBackendOptions = {}) {
   }
   const backend = {
     loadAll: vi.fn(async () => new Map(data)),
-    update: vi.fn(
-      async (
-        id: string,
-        decide: (
-          stored: DraftPayloadV2 | undefined
-        ) => DraftPayloadV2 | null | undefined
-      ) => {
-        await beforeWrite(id)
-        const next = decide(data.get(id))
-        if (next === null) data.delete(id)
-        else if (next !== undefined) data.set(id, structuredClone(next))
-        return data.get(id)
-      }
-    ),
+    update: vi.fn<DraftPayloadBackend['update']>(async (id, decide) => {
+      await beforeWrite(id)
+      const next = decide(data.get(id))
+      if (next === null) data.delete(id)
+      else if (next !== undefined) data.set(id, structuredClone(next))
+      return data.get(id)
+    }),
     clear: vi.fn(async () => {
       data.clear()
     })
@@ -224,6 +217,7 @@ function nextBroadcast(count = 1): Promise<void> {
   return new Promise((resolve) => {
     let seen = 0
     const probe = new BroadcastChannel('comfy-workflow-drafts')
+    onTestFinished(() => probe.close())
     probe.onmessage = () => {
       if (++seen < count) return
       probe.close()
@@ -786,7 +780,7 @@ describe('IndexedDB drafts under concurrent tabs', () => {
 
     const otherTab = openOtherTab()
     const theirs = { data: '{"theirs":2}', updatedAt: Date.now() + 1000 }
-    otherTab.postMessage({ type: 'put', id, payload: theirs })
+    otherTab.postMessage({ type: 'put', id, payload: theirs, writer: 'other' })
     await vi.waitFor(() =>
       expect(readMirroredPayload(id)?.data).toBe('{"theirs":2}')
     )
@@ -800,7 +794,8 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     otherTab.postMessage({
       type: 'settled',
       id,
-      updatedAt: theirs.updatedAt
+      updatedAt: theirs.updatedAt,
+      writer: 'other'
     })
     otherTab.postMessage({
       type: 'put',
@@ -831,20 +826,57 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     })
 
     await hydrateWith(backend)
-
     expect(localStorage.getItem(V3_INDEX_KEY)).toContain(path)
+
+    await hydrateWith(backend)
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
       '{"recovered":1}'
     )
   })
 
-  it('prunes an old index entry whose payload is in neither the mirror nor IndexedDB', async () => {
+  it('keeps an old index entry whose payload is in neither the mirror nor IndexedDB', async () => {
     const path = 'workflows/gone.json'
     writeV3Index({ [hashPath(path)]: path }, 1000)
 
     await hydrateWith(createMemoryBackend().backend)
 
-    expect(localStorage.getItem(V3_INDEX_KEY)).not.toContain(path)
+    expect(localStorage.getItem(V3_INDEX_KEY)).toContain(path)
+  })
+
+  it('keeps an unsettled put when another writer settles the same timestamp', async () => {
+    const id = payloadId('workflows/same-ms.json')
+    await hydrateWith(createMemoryBackend().backend)
+    const otherTab = openOtherTab()
+    const updatedAt = Date.now()
+    otherTab.postMessage({
+      type: 'put',
+      id,
+      payload: { data: '{"c":1}', updatedAt },
+      writer: 'tab-c'
+    })
+    otherTab.postMessage({
+      type: 'put',
+      id,
+      payload: { data: '{"b":1}', updatedAt },
+      writer: 'tab-b'
+    })
+    otherTab.postMessage({ type: 'settled', id, updatedAt, writer: 'tab-c' })
+    otherTab.postMessage({
+      type: 'put',
+      id: payloadId('workflows/marker.json'),
+      payload: { data: '{}', updatedAt: 1 },
+      durable: true
+    })
+    await vi.waitFor(() =>
+      expect(
+        readMirroredPayload(payloadId('workflows/marker.json'))
+      ).not.toBeNull()
+    )
+
+    expect(secureUnconfirmedPayloads()).toBe(true)
+    expect(rescueKeysFor(id).map((key) => localStorage.getItem(key))).toEqual([
+      expect.stringContaining('{\\"b\\":1}')
+    ])
   })
 
   it('keeps drafts newer than a clear another tab sends', async () => {

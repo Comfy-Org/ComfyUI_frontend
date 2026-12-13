@@ -2,7 +2,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 
-import { removeKeys, resolveDraftKey } from './draftCacheV2'
+import { resolveDraftKey } from './draftCacheV2'
 import type { DraftEntryMeta, DraftIndexV2, DraftPayloadV2 } from './draftTypes'
 import { isDraftIndexV2 } from './draftTypes'
 import { StorageKeys } from './storageKeys'
@@ -28,8 +28,14 @@ export interface DraftPayloadBackend {
 }
 
 type DraftPayloadMessage =
-  | { type: 'put'; id: string; payload: DraftPayloadV2; durable?: boolean }
-  | { type: 'settled'; id: string; updatedAt: number }
+  | {
+      type: 'put'
+      id: string
+      payload: DraftPayloadV2
+      writer?: string
+      durable?: boolean
+    }
+  | { type: 'settled'; id: string; updatedAt: number; writer: string }
   | { type: 'delete'; id: string; updatedAt: number }
   | { type: 'clear'; at: number }
 
@@ -54,6 +60,7 @@ let writerId = createWriterId()
 const mirror = new Map<string, DraftPayloadV2>()
 const unconfirmed = new Map<string, DraftPayloadV2>()
 const remoteUnconfirmed = new Map<string, DraftPayloadV2>()
+const remoteWriters = new Map<string, string>()
 const pendingWrites = new Map<string, DraftPayloadV2>()
 const deletedUpTo = new Map<string, number>()
 const ownRescues = new Map<string, number[]>()
@@ -99,6 +106,7 @@ function dropMirror(id: string): void {
 function clearMirror(): void {
   unconfirmed.clear()
   remoteUnconfirmed.clear()
+  remoteWriters.clear()
   pendingWrites.clear()
   deletedUpTo.clear()
   mirror.clear()
@@ -241,7 +249,7 @@ function removeOwnRescueUpTo(id: string, updatedAt: number): void {
 
 function settle(id: string, payload: DraftPayloadV2): void {
   unconfirmed.delete(id)
-  post({ type: 'settled', id, updatedAt: payload.updatedAt })
+  post({ type: 'settled', id, updatedAt: payload.updatedAt, writer: writerId })
 }
 
 function persist(id: string, payload: DraftPayloadV2): void {
@@ -315,7 +323,7 @@ function flushPendingWrites(): void {
   for (const [id, payload] of pendingWrites) {
     if (unconfirmed.get(id) !== payload) continue
     persist(id, payload)
-    post({ type: 'put', id, payload })
+    post({ type: 'put', id, payload, writer: writerId })
   }
   pendingWrites.clear()
 }
@@ -378,7 +386,7 @@ function applyMessage(message: DraftPayloadMessage): void {
       applyRemoteClear(message.at)
       return
     case 'settled':
-      dropIfUpTo(remoteUnconfirmed, message.id, message.updatedAt)
+      applyRemoteSettled(message.id, message.updatedAt, message.writer)
       return
     case 'delete':
       if (typeof message.updatedAt === 'number')
@@ -389,14 +397,30 @@ function applyMessage(message: DraftPayloadMessage): void {
         isPayload(message.payload) &&
         acceptPayload(message.id, message.payload) &&
         !message.durable
-      )
+      ) {
         remoteUnconfirmed.set(message.id, message.payload)
+        if (message.writer) remoteWriters.set(message.id, message.writer)
+        else remoteWriters.delete(message.id)
+      }
       return
     default: {
       const exhaustive: never = message
       return exhaustive
     }
   }
+}
+
+function applyRemoteSettled(
+  id: string,
+  updatedAt: number,
+  writer: string
+): void {
+  const current = remoteUnconfirmed.get(id)
+  if (!current) return
+  const isOlder = current.updatedAt < updatedAt
+  const isSameWrite =
+    current.updatedAt === updatedAt && remoteWriters.get(id) === writer
+  if (isOlder || isSameWrite) remoteUnconfirmed.delete(id)
 }
 
 function applyRemoteClear(at: number): void {
@@ -605,14 +629,16 @@ function removeCopiesUpTo(copies: LegacyMove[], updatedAt: number): void {
   }
 }
 
+function newestRescueCopy(a: LegacyMove, b: LegacyMove): LegacyMove {
+  return b.payload.updatedAt > a.payload.updatedAt ? b : a
+}
+
 async function replayRescueCopy(
   target: DraftPayloadBackend,
   id: string,
   copies: LegacyMove[]
 ): Promise<void> {
-  const newest = copies.reduce((a, b) =>
-    b.payload.updatedAt > a.payload.updatedAt ? b : a
-  )
+  const newest = copies.reduce(newestRescueCopy)
   try {
     const stored = await storeNewest(target, id, newest.payload)
     removeCopiesUpTo(copies, stored.updatedAt)
@@ -686,75 +712,13 @@ function indexedIds(): Set<string> {
   return ids
 }
 
-function staleIndexKeys(key: string, cutoff: number): string[] {
-  const index = parseStored(key, isDraftIndexV2)
-  if (!index) return []
-  const scope = key.slice(StorageKeys.prefixes.draftIndexV3.length)
-  const entries: Partial<Record<string, DraftEntryMeta>> = index.entries
-  return index.order.filter(
-    (draftKey) =>
-      !mirror.has(`${scope}:${draftKey}`) &&
-      (entries[draftKey]?.updatedAt ?? -Infinity) < cutoff
-  )
-}
-
-function hasRescueCopy(id: string): boolean {
-  return safeLocalStorage
-    .keys()
-    .some(
-      (key) =>
-        key.startsWith(StorageKeys.prefixes.draftPayloadRescue) &&
-        rescueIdOf(key) === id
-    )
-}
-
-async function isAbsentFromBackend(
-  target: DraftPayloadBackend,
-  id: string
-): Promise<boolean> {
-  if (hasRescueCopy(id)) return false
-  try {
-    const stored = await target.update(id, () => undefined)
-    if (!stored) return true
-    acceptPayload(id, stored)
-    return false
-  } catch (error) {
-    reportPersistFailure(error)
-    return false
-  }
-}
-
-async function pruneIndexEntries(
-  target: DraftPayloadBackend,
-  key: string,
-  cutoff: number
-): Promise<void> {
-  const scope = key.slice(StorageKeys.prefixes.draftIndexV3.length)
-  const absent = new Set<string>()
-  for (const draftKey of staleIndexKeys(key, cutoff)) {
-    if (await isAbsentFromBackend(target, `${scope}:${draftKey}`))
-      absent.add(draftKey)
-  }
-  const stale = staleIndexKeys(key, cutoff).filter((k) => absent.has(k))
-  const index = parseStored(key, isDraftIndexV2)
-  if (index && stale.length > 0)
-    safeLocalStorage.write(key, JSON.stringify(removeKeys(index, stale)))
-}
-
-async function collectGarbage(
-  target: DraftPayloadBackend,
-  now: number
-): Promise<void> {
+function collectGarbage(now: number): void {
   const cutoff = now - ORPHAN_GRACE_MS
   const referenced = indexedIds()
   for (const [id, payload] of mirror) {
     if (referenced.has(id) || unconfirmed.has(id)) continue
     if (payload.updatedAt < cutoff) deleteEverywhere(id, payload.updatedAt)
   }
-  const indexKeys = safeLocalStorage
-    .keys()
-    .filter((key) => key.startsWith(StorageKeys.prefixes.draftIndexV3))
-  for (const key of indexKeys) await pruneIndexEntries(target, key, cutoff)
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -917,7 +881,7 @@ async function hydrate(
     window.addEventListener('pagehide', () => {
       secureUnconfirmedPayloads()
     })
-  await collectGarbage(opened, Date.now())
+  collectGarbage(Date.now())
 }
 
 interface HydrateDraftPayloadOptions {

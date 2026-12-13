@@ -47,8 +47,10 @@ synchronously whether recovery is certain.
   legacy source is still in localStorage, so a copy another tab's migration
   adopted is never deleted), and the
   session uses the v2 localStorage layout, so a draft deleted in that session
-  does not come back on the next load. A later failure keeps the legacy keys and serves their
-  content from the mirror.
+  does not come back on the next load. A later payload-write failure keeps
+  the legacy keys and serves their content from the mirror after publishing
+  its v3 index. If that index publication fails, legacy-only drafts remain
+  unavailable in this session and are retried on the next load.
 - IndexedDB writes are compare-and-set in one transaction: a put keeps the
   stored record when it is newer (`updatedAt`), and a delete carries the
   version it deletes and removes only that version or older. So a delayed
@@ -70,13 +72,16 @@ synchronously whether recovery is certain.
 - In IndexedDB mode the mirror is not an authoritative snapshot of other tabs'
   writes, so reads never prune: an index entry whose payload has not arrived,
   or a payload whose entry has not been written, is kept. Hydration removes
-  both kinds of orphan once they are older than one hour; an index entry is removed only
-  after IndexedDB confirms its payload is absent and no rescue copy exists,
-  since another tab may have just recovered it.
+  payloads with no index entry once they are older than one hour. Index
+  entries are never pruned: another tab can recover a payload (rescue replay)
+  after this tab saw it absent, and nothing orders that recovery against an
+  index write. An orphan entry costs a few hundred bytes and reads as no
+  draft.
 - A write IndexedDB has not committed yet, or one it refused, stays this tab's
   obligation until its own write settles (another tab's broadcast does not
   prove durability). Another tab's put stays rescue-eligible here too until
-  that tab broadcasts that its write settled. The newest of these is copied to a per-tab localStorage rescue key
+  that tab broadcasts that its write settled (matched by writer, since two
+  tabs can save the same draft in the same millisecond). The newest of these is copied to a per-tab localStorage rescue key
   (`Comfy.Workflow.Draft.v3:<tab>.<updatedAt>|<id>`: one writer per key and
   one immutable copy per version, so a tab replaying an older copy can never
   remove a newer one written in between) on page hide, at
