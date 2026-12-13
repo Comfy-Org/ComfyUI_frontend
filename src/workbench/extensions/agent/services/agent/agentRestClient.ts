@@ -299,13 +299,7 @@ export class AgentOwnerHandoffFailedError extends Error {
 }
 
 export class AgentResponseUnreadableError extends Error {
-  /**
-   * The 2xx answer was an HTML page. Neither the agent service nor ingest
-   * answers an agent route with HTML (both send JSON, including their 401/404
-   * refusals), so the page came from something between the browser and Cloud,
-   * such as a network filter or proxy, and the request most likely never
-   * reached the agent.
-   */
+  /** True when the 2xx body was an HTML page, not Cloud's JSON. */
   readonly htmlBody: boolean
 
   constructor(

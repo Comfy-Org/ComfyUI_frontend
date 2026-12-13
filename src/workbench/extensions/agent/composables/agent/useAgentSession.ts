@@ -434,12 +434,6 @@ function isUnreadableAckFailure(error: unknown): boolean {
   )
 }
 
-/**
- * A 2xx HTML page in place of the turn acknowledgement. It is not from Cloud
- * (see `AgentResponseUnreadableError.htmlBody`), so the send is treated like a
- * network failure: retryable, and reconciled against the transcript in case
- * the turn did land.
- */
 function isHtmlInterceptedSend(error: unknown): boolean {
   return error instanceof AgentResponseUnreadableError && error.htmlBody
 }

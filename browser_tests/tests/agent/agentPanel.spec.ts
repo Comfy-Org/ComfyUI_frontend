@@ -659,6 +659,46 @@ test.describe('In-App Agent panel', { tag: '@cloud' }, () => {
     expect(postCount).toBe(1)
   })
 
+  test('offers Retry when an HTML page answers the send instead of Cloud', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    let postCount = 0
+    await comfyPage.page.route(
+      '**/api/agent/threads/*/messages',
+      async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        postCount += 1
+        if (postCount === 1) {
+          await route.fulfill({
+            status: 200,
+            contentType: 'text/html',
+            body: '<html><head><title>Blocked</title></head></html>'
+          })
+          return
+        }
+        await route.fulfill({
+          status: 202,
+          contentType: 'application/json',
+          body: JSON.stringify({ thread_id: 'th-html', message_id: 'm-html' })
+        })
+      }
+    )
+    await agentPanel.open()
+
+    await agentPanel.sendMessage('Build a product photo workflow')
+
+    await expect(agentPanel.pendingSendError).toHaveText(
+      enMessages.agent.sendFailedNetwork
+    )
+    await expect(agentPanel.retryPendingButton).toBeEnabled()
+
+    await agentPanel.retryPendingButton.click()
+
+    await expect.poll(() => postCount).toBe(2)
+    await expect(agentPanel.pendingSendError).toHaveCount(0)
+  })
+
   test.describe('diagnostic report', () => {
     test.use({
       permissions: ['clipboard-read', 'clipboard-write'],
