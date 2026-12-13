@@ -8,7 +8,8 @@ import type {
   ExportedSubgraphInstance,
   IContextMenuValue,
   ISerialisedGraph,
-  ISerialisedNode
+  ISerialisedNode,
+  LGraphCanvas
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode,
@@ -29,6 +30,12 @@ import { app } from '@/scripts/app'
 import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useSubgraphService } from '@/services/subgraphService'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { useWidgetStore } from '@/stores/widgetStore'
 import {
   createMockCanvasRenderingContext2D,
@@ -695,6 +702,88 @@ describe('useLitegraphService().addNodeOnGraph', () => {
     expect(node).not.toBeNull()
     expect(rootGraph.nodes).toContain(node)
     expect(announced).toEqual([nodeDef.display_name])
+  })
+})
+
+describe("useLitegraphService().addNodeOnGraph with another workflow's subgraph", () => {
+  it('adds an owned copy instead of silently refusing', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000160'
+    const definition = createTestSubgraphData({
+      id: subgraphId,
+      name: 'Background definition',
+      inputs: [
+        {
+          id: '00000000-0000-4000-8000-0000000001a0',
+          name: 'backgroundSlot',
+          type: 'INT'
+        }
+      ]
+    })
+    const backgroundSubgraph = createTestRootGraph().createSubgraph(definition)
+    const nodeDef = createNodeDefV1({
+      name: subgraphId,
+      display_name: 'Background subgraph',
+      category: 'subgraph'
+    })
+    useLitegraphService().registerSubgraphNodeDef(
+      nodeDef,
+      backgroundSubgraph,
+      subgraphInstanceData(subgraphId)
+    )
+
+    const activeGraph = createTestRootGraph()
+    Reflect.set(app, 'rootGraph', activeGraph)
+    app.canvas.graph = activeGraph
+    useCanvasStore().canvas = fromPartial<LGraphCanvas>(app.canvas)
+    activeGraph.events.addEventListener('subgraph-created', (e) =>
+      useSubgraphService().registerNewSubgraph(e.detail.subgraph, e.detail.data)
+    )
+    const workflowStore = useWorkflowStore()
+    Reflect.set(workflowStore, 'openWorkflows', [
+      fromPartial<LoadedComfyWorkflow>({
+        activeState: fromAny<ComfyWorkflowJSON, unknown>({
+          definitions: { subgraphs: [definition] }
+        })
+      })
+    ])
+
+    const node = useLitegraphService().addNodeOnGraph(nodeDef, {
+      pos: [10, 20]
+    })
+
+    assert.instanceOf(node, SubgraphNode)
+    expect(activeGraph.nodes).toContain(node)
+    expect(node.subgraph).not.toBe(backgroundSubgraph)
+    expect(node.subgraph.id).not.toBe(subgraphId)
+    expect(activeGraph.subgraphs.get(node.subgraph.id)).toBe(node.subgraph)
+    expect(node.subgraph.name).toBe('Background definition')
+    expect(node.inputs.map(({ name }) => name)).toEqual(['backgroundSlot'])
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('still refuses when no open workflow defines the subgraph', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000161'
+    const backgroundSubgraph = createTestRootGraph().createSubgraph(
+      createTestSubgraphData({ id: subgraphId })
+    )
+    const nodeDef = createNodeDefV1({ name: subgraphId, category: 'subgraph' })
+    useLitegraphService().registerSubgraphNodeDef(
+      nodeDef,
+      backgroundSubgraph,
+      subgraphInstanceData(subgraphId)
+    )
+    const activeGraph = createTestRootGraph()
+    Reflect.set(app, 'rootGraph', activeGraph)
+    Reflect.set(useWorkflowStore(), 'openWorkflows', [])
+
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(activeGraph.nodes).toEqual([])
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'failure_creating_subgraph_node_target_missing'
+      })
+    )
   })
 })
 

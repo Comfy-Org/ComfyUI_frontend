@@ -1,6 +1,8 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { subgraphDefinitionCopyItems } from '@/core/graph/clipboard/subgraphDefinitionCopy'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import type {
+  ClipboardItems,
   ExportedSubgraphInstance,
   ISerialisableNodeInput,
   ISerialisableNodeOutput,
@@ -1008,6 +1010,73 @@ export const useLitegraphService = () => {
     }
   }
 
+  /**
+   * Library entries for subgraphs are registered globally, so the library
+   * also lists subgraphs defined by other open workflows. Adding one copies
+   * its definition into the active workflow instead of borrowing it.
+   */
+  function foreignSubgraphCopyItems(type: string): ClipboardItems | undefined {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph || rootGraph.subgraphs.has(type)) return undefined
+    if (
+      !(
+        LiteGraph.registered_node_types[type]?.prototype instanceof SubgraphNode
+      )
+    )
+      return undefined
+    const workflowStore = useWorkflowStore()
+    const active = workflowStore.activeWorkflow
+    return subgraphDefinitionCopyItems(
+      workflowStore.openWorkflows
+        .filter((workflow) => workflow !== active)
+        .map((workflow) => workflow.activeState),
+      type
+    )
+  }
+
+  function insertSubgraphItems(
+    items: ClipboardItems,
+    options: CreateNodeOptions,
+    {
+      addOptions,
+      insertFailure,
+      resolveFailure
+    }: {
+      addOptions?: GraphAddOptions
+      insertFailure: [message: string, errorType: string]
+      resolveFailure: [message: string, errorType: string]
+    }
+  ): LGraphNode | null {
+    const canvas = canvasStore.getCanvas()
+    const results = insertItems(canvas, items, { position: options.pos })
+    if (!results) {
+      reportError(new Error(insertFailure[0]), {
+        errorType: insertFailure[1],
+        surface: 'graph'
+      })
+      return null
+    }
+    const node = results.nodes.values().next().value
+    if (!node) {
+      reportError(new Error(resolveFailure[0]), {
+        errorType: resolveFailure[1],
+        surface: 'graph'
+      })
+      return null
+    }
+    if (addOptions?.ghost) {
+      node.flags.ghost = true
+      canvas.graph?.trigger('node:property:changed', {
+        nodeId: node.id,
+        property: 'flags.ghost',
+        oldValue: false,
+        newValue: true
+      })
+      canvas.startGhostPlacement(node, addOptions.dragEvent)
+    }
+    return node
+  }
+
   function addNodeOnGraph(
     nodeDef: ComfyNodeDefV1 | ComfyNodeDefV2,
     options: CreateNodeOptions = {},
@@ -1017,46 +1086,34 @@ export const useLitegraphService = () => {
     options.pos ??= getCanvasCenter()
 
     if (isBlueprintType(nodeDef.name)) {
-      const canvas = canvasStore.getCanvas()
       const bp = useSubgraphStore().getBlueprint(nodeDef.name)
-      const { nodes, subgraphs } = workflowToClipboardItems(bp)
-      const results = insertItems(
-        canvas,
-        { nodes, subgraphs },
-        {
-          position: options.pos
-        }
-      )
-      if (!results) {
-        reportError(new Error('Failed to add subgraph blueprint'), {
-          errorType: 'failure_adding_subgraph_blueprint',
-          surface: 'graph'
-        })
-        return null
-      }
-      const node = results.nodes.values().next().value
-      if (!node) {
-        reportError(
-          new Error(
-            'Subgraph blueprint was added, but failed to resolve a subgraph Node'
-          ),
-          {
-            errorType: 'failure_resolving_added_subgraph_blueprint',
-            surface: 'graph'
-          }
-        )
-        return null
-      }
-      if (addOptions?.ghost) {
-        node.flags.ghost = true
-        canvas.graph?.trigger('node:property:changed', {
-          nodeId: node.id,
-          property: 'flags.ghost',
-          oldValue: false,
-          newValue: true
-        })
-        canvas.startGhostPlacement(node, addOptions.dragEvent)
-      }
+      return insertSubgraphItems(workflowToClipboardItems(bp), options, {
+        addOptions,
+        insertFailure: [
+          'Failed to add subgraph blueprint',
+          'failure_adding_subgraph_blueprint'
+        ],
+        resolveFailure: [
+          'Subgraph blueprint was added, but failed to resolve a subgraph Node',
+          'failure_resolving_added_subgraph_blueprint'
+        ]
+      })
+    }
+
+    const copyItems = foreignSubgraphCopyItems(nodeDef.name)
+    if (copyItems) {
+      const node = insertSubgraphItems(copyItems, options, {
+        addOptions,
+        insertFailure: [
+          'Failed to copy subgraph from another workflow',
+          'failure_copying_foreign_subgraph'
+        ],
+        resolveFailure: [
+          'Subgraph copy was added, but failed to resolve a subgraph Node',
+          'failure_resolving_copied_foreign_subgraph'
+        ]
+      })
+      if (node) setInitialSize(node)
       return node
     }
 
