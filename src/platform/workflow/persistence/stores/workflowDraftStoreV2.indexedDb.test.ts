@@ -1024,6 +1024,81 @@ describe('IndexedDB drafts under concurrent tabs', () => {
     expect(legacyDraftKeys()).toHaveLength(3)
   })
 
+  it('never sends or stores a save whose index write failed', async () => {
+    const path = 'workflows/refused.json'
+    const { data, backend, passNextWrite, failNextWrite } =
+      createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    const meta = { name: 'f', isTemporary: true }
+    store.saveDraft(path, '{"v":1}', meta)
+    await flushPromises()
+    const sent: unknown[] = []
+    const probe = openOtherTab()
+    probe.onmessage = (event: MessageEvent) => sent.push(event.data)
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation(
+      (key: string, value: string) => {
+        if (key === V3_INDEX_KEY)
+          throw new DOMException('Quota exceeded', 'QuotaExceededError')
+        realSetItem(key, value)
+      }
+    )
+    passNextWrite()
+    failNextWrite()
+
+    expect(
+      store.saveDraft(path, '{"v":2}', meta, {
+        minUpdatedAt: Date.now() + 1000
+      })
+    ).toBe(false)
+    await flushPromises()
+    await flushPromises()
+
+    expect(data.get(payloadId(path))?.data).toBe('{"v":1}')
+    expect(JSON.stringify(sent)).not.toContain('v\\":2')
+    expect(
+      rescueKeysFor(payloadId(path)).map((key) => localStorage.getItem(key))
+    ).not.toContainEqual(expect.stringContaining('{\\"v\\":2}'))
+  })
+
+  it('does not undo a migrated draft another tab adopted', async () => {
+    seedLegacyDraft({
+      path: 'workflows/a.json',
+      data: '{"a":1}',
+      updatedAt: 1000
+    })
+    seedLegacyDraft({
+      path: 'workflows/b.json',
+      data: '{"b":2}',
+      updatedAt: 2000
+    })
+    const { data, backend, holdNextWrite, failNextWrite } =
+      createMemoryBackend()
+    const write = holdNextWrite()
+    failNextWrite()
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    const hydrated = hydrateDraftPayloads({ open: async () => backend })
+    await vi.waitFor(() => expect(write.started()).toBe(true))
+
+    const adoptedIndex = localStorage.getItem(V3_INDEX_KEY)
+    data.set(payloadId('workflows/a.json'), {
+      data: '{"a":1}',
+      updatedAt: 1000
+    })
+    data.set(payloadId('workflows/b.json'), {
+      data: '{"b":2}',
+      updatedAt: 2000
+    })
+    for (const key of legacyDraftKeys()) localStorage.removeItem(key)
+    write.release()
+    await hydrated
+
+    expect(localStorage.getItem(V3_INDEX_KEY)).toBe(adoptedIndex)
+    expect(data.get(payloadId('workflows/a.json'))?.data).toBe('{"a":1}')
+    expect(data.get(payloadId('workflows/b.json'))?.data).toBe('{"b":2}')
+  })
+
   it('does not bring back a draft deleted after the first migration failed', async () => {
     seedLegacyDraft({
       path: 'workflows/first.json',

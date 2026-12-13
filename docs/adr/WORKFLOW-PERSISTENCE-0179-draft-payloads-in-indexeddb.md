@@ -43,7 +43,9 @@ synchronously whether recovery is certain.
   in at least one durable store; a key whose value changed while migrating
   (an older tab wrote it) is kept for the next load. If the first migration
   fails (no v3 index yet), nothing is removed, the v3 index and payloads it
-  staged are undone (only where no other tab changed them since), and the
+  staged are undone (only where no other tab changed them since and the
+  legacy source is still in localStorage, so a copy another tab's migration
+  adopted is never deleted), and the
   session uses the v2 localStorage layout, so a draft deleted in that session
   does not come back on the next load. A later failure keeps the legacy keys and serves their
   content from the mirror.
@@ -58,9 +60,11 @@ synchronously whether recovery is certain.
   the same rules; a sign-out clear drops the ones buffered before it. A
   received clear drops only copies at or older than its time; newer ones are
   kept and written again (the sender's IndexedDB clear may have removed them).
-- A save whose index write fails rolls its payload back in one compare-and-set:
-  the previous version is restored only while the failed version is still the
-  stored one, and the failed version is refused if it arrives later.
+- Migrations run under a Web Lock (`comfy-workflow-drafts-migration`) where
+  the browser supports it, so two tabs never migrate and undo at once.
+- A payload write reaches IndexedDB and other tabs only at the end of the
+  current task. A save whose index write fails (same task) rolls back before
+  that, so the refused content is never stored, broadcast or rescued.
 - In IndexedDB mode the mirror is not an authoritative snapshot of other tabs'
   writes, so reads never prune: an index entry whose payload has not arrived,
   or a payload whose entry has not been written, is kept. Hydration removes
