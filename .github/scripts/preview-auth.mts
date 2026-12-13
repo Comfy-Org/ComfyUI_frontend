@@ -183,7 +183,7 @@ async function password(field: Locator, identity: Identity) {
 }
 
 let releaseAfter = 0
-if (import.meta.main !== false) await main()
+if (import.meta.main) await main()
 
 async function main() {
   const identity = account()
