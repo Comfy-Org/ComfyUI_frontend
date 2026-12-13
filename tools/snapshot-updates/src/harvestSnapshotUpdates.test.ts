@@ -52,7 +52,12 @@ function harvest(jobs: Job[], artifacts: { name: string; expired: boolean }[]) {
   chmodSync(join(root, 'gh'), 0o755)
   writeFileSync(
     join(root, 'runs.json'),
-    JSON.stringify({ workflow_runs: [{ id: 900, conclusion: 'failure' }] })
+    JSON.stringify({
+      workflow_runs: [
+        { id: 901, display_title: 'E2E metadata for 17', conclusion: null },
+        { id: 900, display_title: 'E2E tests for 17', conclusion: 'failure' }
+      ]
+    })
   )
   writeFileSync(join(root, 'jobs.json'), JSON.stringify({ jobs }))
   writeFileSync(join(root, 'artifacts.json'), JSON.stringify({ artifacts }))

@@ -680,6 +680,7 @@ it.for([
     'src/platform/remoteConfig/refreshRemoteConfig.ts',
     'src/platform/remoteConfig/remoteConfigStore.ts',
     'src/stores/bootstrapStore.ts',
+    'src/platform/localUsers/userStore.ts',
     'src/platform/workspace/stores/teamWorkspaceStore.ts',
     'src/platform/workspace/api/workspaceApiAuth.ts',
     'src/platform/workspace/api/workspaceApi.ts',
