@@ -12,6 +12,10 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { app } from '@/scripts/app'
 
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import LinearPreview from './LinearPreview.vue'
 import type { OutputSelection } from './linearModeTypes'
 
@@ -156,6 +160,96 @@ describe('LinearPreview', () => {
 
     expect(spies.cancelActiveWorkflowJobs).toHaveBeenCalled()
   })
+
+  it('hides cancel, rerun, and delete actions for a viewer in a non-default project', async () => {
+    try {
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+        listProjectsByRole.viewer
+      )
+      const store = useProjectsStore()
+      await store.load()
+      store.select('proj-studio')
+
+      outputHistoryState.isWorkflowActive = true
+      const { unmount } = renderPreview()
+      expect(screen.queryByTestId('linear-cancel-run')).toBeNull()
+      unmount()
+
+      const asset = fromPartial<AssetItem>({
+        id: 'a1',
+        name: 'out.png',
+        tags: []
+      })
+      renderPreview({}, { asset, canShowPreview: true })
+      expect(await screen.findByText('Reuse Parameters')).toBeInTheDocument()
+      expect(screen.queryByText('Rerun')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'More Options' })).toBeNull()
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
+
+  it.for([
+    [
+      'projects on, default project with can_delete absent',
+      listProjectsByRole.editor,
+      'proj-default',
+      undefined,
+      false
+    ],
+    [
+      'projects on with can_delete true',
+      listProjectsByRole.editor,
+      'proj-studio',
+      true,
+      true
+    ],
+    [
+      'projects on with can_delete false',
+      listProjectsByRole.editor,
+      'proj-studio',
+      false,
+      false
+    ],
+    [
+      'projects on with project admin and can_delete false',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      false,
+      false
+    ],
+    ['projects off with can_delete absent', null, null, undefined, true],
+    ['projects off with can_delete false', null, null, false, true]
+  ] as const)(
+    'gates selected asset Delete menu by job can_delete for %s',
+    async ([, response, projectId, canDelete, expected]) => {
+      try {
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+
+        const asset = fromPartial<AssetItem>({
+          id: 'job-1',
+          name: 'out.png',
+          tags: ['output'],
+          user_metadata: {
+            jobId: 'job-1',
+            subfolder: '',
+            ...(typeof canDelete === 'boolean' && { can_delete: canDelete })
+          }
+        })
+        renderPreview({}, { asset, canShowPreview: true })
+        await screen.findByText('Reuse Parameters')
+        const more = screen.queryByRole('button', { name: 'More Options' })
+        expect(more !== null).toBe(expected)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
 
   it('shows the selected asset actions and latent image when a selection is made', async () => {
     const asset = fromPartial<AssetItem>({

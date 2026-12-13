@@ -27,6 +27,7 @@ export class DocChangeCollector {
     Map<string, Set<string> | 'all'>
   >()
   private readonly interiorDefinitions = new Set<string>()
+  private readonly interiorDeletes = new Map<string, Set<string>>()
   private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
@@ -60,6 +61,12 @@ export class DocChangeCollector {
         ])
       ),
       interiorDefinitions: new Set(this.interiorDefinitions),
+      interiorDeletes: new Map(
+        [...this.interiorDeletes].map(([definitionId, nodeIds]) => [
+          definitionId,
+          new Set(nodeIds)
+        ])
+      ),
       groups: new Set(this.groups)
     }
   }
@@ -78,6 +85,7 @@ export class DocChangeCollector {
     this.links.clear()
     this.interiors.clear()
     this.interiorDefinitions.clear()
+    this.interiorDeletes.clear()
     this.groups.clear()
   }
 
@@ -152,8 +160,23 @@ export class DocChangeCollector {
         ? path[subgraphsIndex + 1]
         : path[0]
     if (definitionId) this.interiorDefinitions.add(definitionId)
+    if (definitionId && path.at(-1) === 'nodes')
+      this.collectInteriorDeletes(event, definitionId)
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
       for (const id of event.keysChanged) this.interiorDefinitions.add(id)
+    }
+  }
+
+  private collectInteriorDeletes(
+    event: Y.YEvent<Y.AbstractType<unknown>>,
+    definitionId: string
+  ): void {
+    if (!(event instanceof Y.YMapEvent)) return
+    for (const [nodeId, change] of event.changes.keys) {
+      if (change.action !== 'delete') continue
+      const deleted = this.interiorDeletes.get(definitionId) ?? new Set()
+      deleted.add(nodeId)
+      this.interiorDeletes.set(definitionId, deleted)
     }
   }
 

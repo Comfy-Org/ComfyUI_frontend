@@ -395,12 +395,16 @@ function nodeReferenceView(
   dom.append(icon, label)
   const id = document.createElement('span')
   id.className = 'shrink-0 text-muted-foreground'
-  id.textContent = ` #${reference.node.id}`
+  id.textContent = ` #${reference.node.address ?? reference.node.id}`
   const remove = document.createElement('button')
   remove.type = 'button'
   remove.setAttribute(
     'aria-label',
-    t('agent.removeNodeLabel', { node: composerReferenceName(reference) })
+    t(
+      'agent.removeNodeLabel',
+      { node: composerReferenceName(reference) },
+      { escapeParameter: false }
+    )
   )
   const removeAnchor = document.createElement('span')
   removeAnchor.className = inlineReferenceRemoveAnchorClass

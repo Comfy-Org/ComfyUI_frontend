@@ -38,7 +38,9 @@ import { PERSIST_DEBOUNCE_MS } from '@/platform/workflow/persistence/base/draftT
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   clearAllWorkspaceStorage,
+  clearUnscopedAgentStorage,
   clearUnscopedDraftStorage,
+  clearV1DraftStorage,
   clearWorkflowRestoreState,
   fenceWorkflowStorageForAuthState,
   isWorkflowStorageTransitioning,
@@ -58,6 +60,7 @@ import {
 } from '@/platform/workflow/persistence/workflowRecovery'
 import { useWorkflowTabState } from './useWorkflowTabState'
 import { useSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
+import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
 import { api } from '@/scripts/api'
 import { useNewUserService } from '@/services/useNewUserService'
@@ -65,10 +68,10 @@ import { useApp } from '@/scripts/appInstance'
 
 const PERSIST_RETRY_BACKOFF_MS = 5_000
 
-async function clearUnscopedDraftsAfterNewUserCheck(): Promise<void> {
+async function clearAfterNewUserCheck(clear: () => void): Promise<void> {
   const newUserService = useNewUserService()
   await until(() => newUserService.isNewUser() !== null).toBe(true)
-  clearUnscopedDraftStorage()
+  clear()
 }
 
 export function useWorkflowPersistenceV2() {
@@ -253,6 +256,8 @@ export function useWorkflowPersistenceV2() {
     await until(isWorkspaceInitConcluded).toBe(true)
   }
 
+  if (!isCloud) void clearAfterNewUserCheck(clearV1DraftStorage)
+
   onUserLogout(() => {
     if (!isCloud) return
     authTransitionVersion++
@@ -264,7 +269,8 @@ export function useWorkflowPersistenceV2() {
   })
   onUserResolved((user) => {
     if (!isCloud) return
-    void clearUnscopedDraftsAfterNewUserCheck()
+    void clearAfterNewUserCheck(clearUnscopedDraftStorage)
+    clearUnscopedAgentStorage()
     stopPendingWorkspaceReadinessWatcher()
     const previousSubject = resolvedAuthSubject
     resolvedAuthSubject = user.id
@@ -433,12 +439,15 @@ export function useWorkflowPersistenceV2() {
     }
   }
 
-  const loadTemplateFromUrlIfPresent = async () => {
+  const loadTemplateFromUrlIfPresent = async (
+    deferCleanup = false,
+    activation?: TemplateActivationOptions
+  ) => {
     const query = await ensureTemplateQueryFromIntent()
     const hasTemplateUrl = query.template && typeof query.template === 'string'
 
     return hasTemplateUrl
-      ? await templateUrlLoader.loadTemplateFromUrl()
+      ? await templateUrlLoader.loadTemplateFromUrl(deferCleanup, activation)
       : undefined
   }
 
@@ -626,6 +635,7 @@ export function useWorkflowPersistenceV2() {
     initializeWorkflow,
     loadSharedWorkflowFromUrlIfPresent,
     loadTemplateFromUrlIfPresent,
+    clearTemplateUrlIntent: templateUrlLoader.clearTemplateUrlIntent,
     restoreWorkflowTabsState
   }
 }

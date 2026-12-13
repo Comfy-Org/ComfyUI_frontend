@@ -296,6 +296,13 @@
       }
     },
     {
+      "files": ["{src,apps,packages}/**/*.{ts,vue}"],
+      "excludeFiles": ["**/*.{test,spec,stories}.ts", "**/__mocks__/**"],
+      "rules": {
+        "comfy/no-floating-setting-write": "error"
+      }
+    },
+    {
       "files": ["src/**/*.{ts,vue}"],
       "excludeFiles": [
         "src/**/*.{test,spec,stories}.ts",

@@ -57,6 +57,7 @@ import {
   rememberSignedInSession
 } from '@/platform/auth/session/ssoReentryStorage'
 import { submitSurvey } from '@/platform/cloud/onboarding/auth'
+import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
@@ -1215,11 +1216,70 @@ describe('cloud API requests on the shared web session', () => {
     await bootOnSession()
     const workspaceAuth = useWorkspaceAuthStore()
 
-    await expect(workspaceAuth.switchWorkspace('ws-gone')).rejects.toThrow(
-      '403'
-    )
+    await expect(
+      workspaceAuth.switchWorkspace('ws-gone')
+    ).rejects.toMatchObject({
+      message: 'Workspace switch refused with 403',
+      code: 'ACCESS_DENIED'
+    })
     expect(workspaceAuth.currentWorkspace).toBeNull()
   })
+
+  it.for([
+    {
+      name: 'an origin refusal',
+      body: { code: 'origin_not_allowed', message: 'origin refused' },
+      expected: 'SESSION_REQUEST_REFUSED'
+    },
+    {
+      name: 'a cross-site refusal',
+      body: { code: 'cross_site_request', message: 'cross-site request' },
+      expected: 'SESSION_REQUEST_REFUSED'
+    },
+    {
+      name: 'an unclassified refusal',
+      body: {},
+      expected: 'SESSION_REQUEST_REFUSED'
+    },
+    {
+      name: 'an SSO requirement',
+      body: { code: 'sso_required', message: 'use SSO' },
+      expected: 'SSO_REQUIRED'
+    }
+  ])(
+    'keeps $name distinct from a workspace denial',
+    async ({ body, expected }) => {
+      const ingest = await bootOnSession()
+      ingest.currentWorkspaceDown = () => jsonResponse(body, 403)
+
+      await expect(
+        useWorkspaceAuthStore().switchWorkspace('ws-team')
+      ).rejects.toMatchObject({
+        code: expected
+      })
+    }
+  )
+
+  it.for([
+    { selection: 'requested workspace', suppressSsoPrompt: false, shown: true },
+    { selection: 'fallback workspace', suppressSsoPrompt: true, shown: false }
+  ])(
+    'handles SSO for a $selection on the web session',
+    async ({ suppressSsoPrompt, shown }) => {
+      const ingest = await bootOnSession({ sso_enabled: true })
+      ingest.currentWorkspaceDown = () =>
+        jsonResponse({ code: 'sso_required', message: 'use SSO' }, 403)
+
+      await expect(
+        useWorkspaceAuthStore().switchWorkspace('ws-team', {
+          suppressSsoPrompt
+        })
+      ).rejects.toMatchObject({ code: 'SSO_REQUIRED' })
+      await vi.dynamicImportSettled()
+
+      expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(shown)
+    }
+  )
 
   it.for([
     {
@@ -3333,6 +3393,97 @@ describe('booting the cloud identity from the session', () => {
       }
     )
 
+    it('keeps Workspace account choice available after the SSO deadline while Firebase initializes', async ({
+      router
+    }) => {
+      await install('network', { sso_enabled: true })
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(
+        workspaceSsoReturnTo(destination, 'user-b@example.com')
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
+      expect(router.currentRoute.value.query.previousFullPath).toBe(
+        encodeURIComponent(destination)
+      )
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('opens the Workspace SSO destination while Firebase is still initializing', async ({
+      router
+    }) => {
+      await install(
+        { userId: 'user-b', provider: 'saml.workos' },
+        { sso_enabled: true }
+      )
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(
+        workspaceSsoReturnTo(destination, 'user-b@example.com')
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      await navigation
+
+      expect(router.currentRoute.value.fullPath).toBe(destination)
+      expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-b')
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('restores an existing SSO session on a cold Cloud route while Firebase initializes', async ({
+      router
+    }) => {
+      await install(
+        { userId: 'user-b', provider: 'saml.workos' },
+        { sso_enabled: true }
+      )
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(destination)
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.fullPath).toBe(destination)
+      expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-b')
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('keeps the error and destination from a failed Workspace SSO return while Firebase initializes', async ({
+      router
+    }) => {
+      await install('none', { sso_enabled: true })
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const returned = new URL(
+        workspaceSsoReturnTo(destination, 'user-b@example.com'),
+        location.origin
+      )
+      returned.searchParams.set('sso_error', 'SSO_IDP_ERROR')
+      const navigation = router.push(
+        returned.pathname + returned.search + returned.hash
+      )
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.query).toMatchObject({
+        previousFullPath: encodeURIComponent(destination),
+        sso_error: 'SSO_IDP_ERROR'
+      })
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
     it('waits for a retrying SSO cookie even with a saved API key', async ({
       router
     }) => {
@@ -3438,6 +3589,33 @@ describe('booting the cloud identity from the session', () => {
       expect(methodsOfServer(server)).toContain('POST')
       expect(router.currentRoute.value.fullPath).toBe(destination)
     })
+
+    it.for([
+      { session: 'revoked' as const },
+      { session: { userId: 'user-b', provider: 'saml.workos' } }
+    ])(
+      'retries pending sign-in after Firebase restores on a reload with session=$session',
+      async ({ session }, { router }) => {
+        const { server } = await install(session, { sso_enabled: true })
+        vi.stubGlobal('opener', null)
+        globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+        captureSignInHandoff()
+        markInteractiveSignIn('user-a')
+
+        const destination = '/user-select?source=workspace#account'
+        const navigation = router.push({
+          path: '/cloud/workspace-account',
+          query: { previousFullPath: encodeURIComponent(destination) }
+        })
+        await vi.advanceTimersByTimeAsync(1_000)
+        identity.resolve(USER_A)
+        await vi.advanceTimersByTimeAsync(5_000)
+        await navigation
+
+        expect(methodsOfServer(server)).toContain('POST')
+        expect(router.currentRoute.value.fullPath).toBe(destination)
+      }
+    )
 
     it('lets a public route through while the session read never answers', async ({
       router
@@ -3996,6 +4174,40 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
       returnTo: '/user-select'
     })
     expect(landings).toEqual([])
+  })
+
+  it('preserves safe mode and the Open Cloud destination on automatic SSO re-entry', async ({
+    router
+  }) => {
+    const originalUrl = window.location.href
+    const destination = '/?workspace=workspace-a&workspace_open=1#graph'
+    window.history.replaceState(
+      null,
+      '',
+      '/?workspace=workspace-a&workspace_open=1&safe=1#graph'
+    )
+    captureSafeExtensionBoot()
+    onTestFinished(() => {
+      window.history.replaceState(null, '', '/')
+      captureSafeExtensionBoot()
+      window.history.replaceState(null, '', originalUrl)
+    })
+    rememberSignedInSession({
+      id: 'user-a',
+      email: 'ada@acme.com',
+      emailVerified: true,
+      signInProvider: 'saml.workos'
+    })
+
+    await loadPage(router, 'none')
+    await visit(router, destination)
+
+    expect(assign).toHaveBeenCalledOnce()
+    expect(startedAt(0)).toEqual({
+      path: '/api/auth/sso/start',
+      email: 'ada@acme.com',
+      returnTo: '/?workspace=workspace-a&workspace_open=1&safe=1#graph'
+    })
   })
 
   it('does not redirect when the re-entry attempt cannot be recorded', async ({

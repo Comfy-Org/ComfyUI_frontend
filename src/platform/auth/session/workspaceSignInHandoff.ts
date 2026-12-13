@@ -16,6 +16,7 @@ import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
 import { api } from '@/scripts/api'
 import { clearInteractiveSignIn } from '@/platform/auth/session/interactiveSignInMarker'
 import { isSsoSession } from '@/platform/auth/session/ssoReentryStorage'
+import { withSafeExtensionBootPath } from '@/platform/customNodes/safeExtensionBoot'
 
 const START_PARAM = 'workspace_sign_in'
 const ACCOUNT_CHOICE_KEY = 'Comfy.WorkspaceSignIn.AccountChoice'
@@ -53,14 +54,15 @@ export function isWorkspaceAccountPromotionStalled(): boolean {
 }
 
 export function workspaceSsoReturnTo(path: string, email?: string): string {
-  if (!needsWorkspaceAccountChoice()) return path
+  const returnPath = withSafeExtensionBootPath(path)
+  if (!needsWorkspaceAccountChoice()) return returnPath
   const nonce = globalThis.crypto.randomUUID()
   const result = safeSessionStorage.setItem(
     SSO_RETURN_KEY,
     JSON.stringify({ nonce, email: email?.trim().toLowerCase() })
   )
-  if (result !== 'ok') return path
-  const url = new URL(path, globalThis.location.origin)
+  if (result !== 'ok') return returnPath
+  const url = new URL(returnPath, globalThis.location.origin)
   url.searchParams.set(WORKSPACE_SSO_RETURN_PARAM, nonce)
   return `${url.pathname}${url.search}${url.hash}`
 }
@@ -140,6 +142,14 @@ export function resolveWorkspaceAccountChoice(): void {
   accountChoicePending.value = false
 }
 
+/** Keeps an explicit launch in account recovery until the user confirms an account. */
+export function requireWorkspaceAccountChoice(): void {
+  clearInteractiveSignIn()
+  safeSessionStorage.removeItem(SSO_RETURN_KEY)
+  accountChoicePending.value = true
+  safeSessionStorage.setItem(ACCOUNT_CHOICE_KEY, '1')
+}
+
 /** Takes the Comfy Workspace sign-in request off the URL before routing. */
 export function captureSignInHandoff(): void {
   const url = new URL(globalThis.location.href)
@@ -154,10 +164,7 @@ export function captureSignInHandoff(): void {
     return
   }
 
-  clearInteractiveSignIn()
-  safeSessionStorage.removeItem(SSO_RETURN_KEY)
-  accountChoicePending.value = true
-  safeSessionStorage.setItem(ACCOUNT_CHOICE_KEY, '1')
+  requireWorkspaceAccountChoice()
   requested = import.meta.env.VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF !== 'true'
 }
 

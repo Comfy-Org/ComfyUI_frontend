@@ -4,6 +4,7 @@
       <DialogOverlay />
       <DialogContent
         v-if="asset"
+        ref="content"
         maximized
         class="flex-col gap-2 border-0 bg-charcoal-950 p-2 text-white lg:flex-row"
         data-testid="asset-details-modal"
@@ -40,20 +41,24 @@
               :key="shownFile"
               :result
             />
+            <AssetFileTile
+              v-else
+              :name="asset.name"
+              class="aspect-square w-full max-w-80 rounded-2xl"
+            />
           </div>
 
-          <footer class="flex items-center gap-3">
-            <div class="shrink-0" :style="{ width: `${toolsWidth}px` }" />
-            <div class="flex min-w-0 flex-1 justify-center">
-              <AssetDetailsFilmstrip
-                :assets
-                :index
-                :more-status
-                @select="emit('select', $event)"
-                @load-more="emit('loadMore')"
-              />
-            </div>
-            <div ref="tools" class="flex shrink-0 justify-end gap-2">
+          <footer
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4"
+          >
+            <AssetDetailsFilmstrip
+              :assets
+              :index
+              :more-status
+              @select="emit('select', $event)"
+              @load-more="emit('loadMore')"
+            />
+            <div ref="tools" class="flex items-center justify-end gap-2">
               <AssetDetailsToolSlot :shown="hasControls">
                 <Button
                   variant="secondary"
@@ -95,13 +100,15 @@ import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
-import { useElementSize } from '@vueuse/core'
+import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import type { Component } from 'vue'
 import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
 
 import ResultAudio from '@/components/sidebar/tabs/queue/ResultAudio.vue'
 import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
+import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
 import AssetDetailsInfoPanel from '@/platform/assets/components/details/AssetDetailsInfoPanel.vue'
 import AssetDetailsImage from '@/platform/assets/components/details/AssetDetailsImage.vue'
@@ -114,6 +121,7 @@ import {
   assetToResultItem,
   resolveAssetViewer
 } from '@/platform/assets/utils/assetViewer'
+import { applyTheme } from '@/platform/theme/applyTheme'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 
 const AssetDetailsHdrPreview = defineAsyncComponent(
@@ -176,7 +184,18 @@ const zoomable = useTemplateRef<InstanceType<typeof AssetDetailsImage> | null>(
 const zoomShown = computed(() => zoomable.value?.zoomAvailable ?? false)
 
 const tools = useTemplateRef<HTMLElement>('tools')
-const { width: toolsWidth } = useElementSize(tools)
+
+const content = useTemplateRef<{ $el: unknown }>('content')
+
+// The viewer is always dark, so its subtree uses the dark theme's tokens.
+watch(
+  () => content.value?.$el,
+  (el) => {
+    if (el instanceof HTMLElement)
+      applyTheme(resolveTheme(DEFAULT_DARK_THEME_PRESET), { style: el.style })
+  },
+  { flush: 'post' }
+)
 
 const shownFile = computed(() =>
   asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined

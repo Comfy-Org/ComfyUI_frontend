@@ -1,32 +1,47 @@
 <template>
   <ul
     ref="strip"
-    class="m-0 flex scrollbar-hide max-w-full min-w-0 list-none gap-1.5 overflow-x-auto px-12 py-1"
-    :style="{ maskImage: EDGE_FADE }"
+    class="m-0 flex scrollbar-hide min-w-0 list-none gap-1.5 overflow-x-auto p-1"
+    :style="{ maskImage: edgeFade }"
     :aria-label="$t('assetDetails.filmstrip')"
+    @scroll.passive="measureEdges"
   >
-    <li v-for="item in assets" :key="item.id" class="shrink-0">
+    <li
+      v-for="{ item, thumbnail, videoId } in thumbnails"
+      :key="item.id"
+      :data-video-thumb="videoId"
+      class="shrink-0"
+    >
       <Button
         variant="secondary"
         size="unset"
         :aria-label="getAssetDisplayName(item)"
         :aria-current="item.id === currentId || undefined"
-        class="size-13 overflow-hidden rounded-lg p-0 text-muted-foreground opacity-55 hover:opacity-90 aria-[current]:opacity-100 aria-[current]:outline-2 aria-[current]:outline-offset-2 aria-[current]:outline-white"
+        class="size-13 overflow-hidden rounded-lg p-0 opacity-55 hover:opacity-90 aria-[current]:opacity-100 aria-[current]:outline-2 aria-[current]:outline-offset-2 aria-[current]:outline-ring"
         @click="emit('select', item)"
       >
         <img
-          v-if="thumbnailSrc(item)"
-          :src="thumbnailSrc(item)"
+          v-if="thumbnail.kind === 'image'"
+          :src="thumbnail.src"
           alt=""
           loading="lazy"
+          data-testid="asset-details-thumb-image"
           class="size-full object-cover"
           :draggable="false"
+          @error="markFailed(item)"
         />
-        <i
+        <AssetDetailsVideoThumb
+          v-else-if="thumbnail.kind === 'video'"
+          :key="thumbnail.src"
+          :src="thumbnail.src"
+          @failed="markFailed(item)"
+          @stalled="unloadVideo(item.id)"
+        />
+        <AssetFileTile
           v-else
-          :class="
-            cn(iconForMediaType(getMediaTypeFromFilename(item.name)), 'size-5')
-          "
+          :name="item.name"
+          size="sm"
+          class="absolute inset-0"
         />
       </Button>
     </li>
@@ -69,12 +84,26 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import Button from '@comfyorg/design-system/button/Button'
 import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
-import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
+import AssetDetailsVideoThumb from '@/platform/assets/components/details/AssetDetailsVideoThumb.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
-import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
-import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
+import {
+  getAssetInlineMediaUrl,
+  resolveMediaSrc
+} from '@/platform/assets/utils/assetUrlUtil'
+import { parseUrl } from '@/utils/urlSafety'
 
 const {
   assets,
@@ -100,25 +129,170 @@ const retryLabel = computed(() =>
   )
 )
 
-const EDGE_FADE =
-  'linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent)'
-
 const strip = useTemplateRef('strip')
 const currentId = computed(() => assets[index]?.id)
 
+const edges = ref({ start: false, end: false })
+// lint-allow design.color-semantic-only: a mask reads only alpha, so this is the opaque stop, not a visible color
+const OPAQUE = '#000'
+const edgeFade = computed(() => {
+  const start = edges.value.start ? 'transparent' : OPAQUE
+  const end = edges.value.end ? 'transparent' : OPAQUE
+  return `linear-gradient(to right, ${start}, ${OPAQUE} 48px, ${OPAQUE} calc(100% - 48px), ${end})`
+})
+
+function measureEdges() {
+  const el = strip.value
+  if (!el) return
+  edges.value = {
+    start: el.scrollLeft > 1,
+    end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+  }
+}
+
+useResizeObserver(strip, measureEdges)
+
 watch(
-  [currentId, () => index],
+  [currentId, () => index, () => assets.length],
   async () => {
     await nextTick()
     strip.value
       ?.querySelector('[aria-current="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    measureEdges()
   },
   { immediate: true }
 )
 
-function thumbnailSrc(asset: AssetItem): string {
-  if (getMediaTypeFromFilename(asset.name) !== 'image') return ''
-  return resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
+const VIDEO_POSTER_TIME = '#t=0.1'
+const NEAR_VIEW_MARGIN = '0px 120px'
+const MAX_LIVE_VIDEOS = 48
+
+const failedIds = ref(new Set<string>())
+const liveVideoIds = ref(new Set<string>())
+const inViewIds = new Set<string>()
+const watchedThumbs = new Set<HTMLElement>()
+
+function unloadVideo(id: string) {
+  liveVideoIds.value.delete(id)
 }
+
+function markFailed(asset: AssetItem) {
+  unloadVideo(asset.id)
+  failedIds.value.add(asset.id)
+}
+
+function unloadOldestHiddenVideos() {
+  const hidden = [...liveVideoIds.value].filter((id) => !inViewIds.has(id))
+  const excess = liveVideoIds.value.size - MAX_LIVE_VIDEOS
+  hidden.slice(0, Math.max(excess, 0)).forEach(unloadVideo)
+}
+
+function loadVideo(id: string) {
+  liveVideoIds.value.delete(id)
+  liveVideoIds.value.add(id)
+}
+
+function trackNearView(entries: IntersectionObserverEntry[]) {
+  for (const { target, isIntersecting } of entries) {
+    if (!(target instanceof HTMLElement) || !watchedThumbs.has(target)) continue
+    const id = target.dataset.videoThumb
+    if (!id || !target.isConnected) continue
+    if (!isIntersecting) {
+      inViewIds.delete(id)
+      continue
+    }
+    if (inViewIds.has(id)) continue
+    inViewIds.add(id)
+    loadVideo(id)
+  }
+  unloadOldestHiddenVideos()
+}
+
+let nearView: IntersectionObserver | undefined
+
+function watchVideoThumbs() {
+  const el = strip.value
+  if (!el) return
+  nearView ??= new IntersectionObserver(trackNearView, {
+    root: el,
+    rootMargin: NEAR_VIEW_MARGIN
+  })
+  for (const thumb of watchedThumbs) {
+    if (thumb.isConnected && thumb.dataset.videoThumb) continue
+    nearView.unobserve(thumb)
+    watchedThumbs.delete(thumb)
+  }
+  for (const thumb of el.querySelectorAll<HTMLElement>('[data-video-thumb]')) {
+    if (watchedThumbs.has(thumb)) continue
+    nearView.observe(thumb)
+    watchedThumbs.add(thumb)
+  }
+}
+
+type Thumbnail = { kind: 'image' | 'video'; src: string } | { kind: 'tile' }
+
+function isPictureUrl(url: string) {
+  const parsed = parseUrl(url, location.href)
+  if (!parsed) return false
+  const name = parsed.searchParams.get('filename') ?? parsed.pathname
+  return getMediaTypeFromFilename(name) === 'image'
+}
+
+function videoThumbnailOf(asset: AssetItem): Thumbnail {
+  const poster = resolveMediaSrc(asset.thumbnail_url)
+  if (poster && isPictureUrl(poster)) return { kind: 'image', src: poster }
+  if (!liveVideoIds.value.has(asset.id)) return { kind: 'tile' }
+  const src =
+    resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
+    getAssetInlineMediaUrl(asset)
+  const [videoSrc] = src.split('#')
+  return { kind: 'video', src: `${videoSrc}${VIDEO_POSTER_TIME}` }
+}
+
+function thumbnailOf(asset: AssetItem): Thumbnail {
+  if (failedIds.value.has(asset.id)) return { kind: 'tile' }
+  const mediaType = getMediaTypeFromFilename(asset.name)
+  if (mediaType === 'video') return videoThumbnailOf(asset)
+  const src = resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
+  return mediaType === 'image' && src
+    ? { kind: 'image', src }
+    : { kind: 'tile' }
+}
+
+const thumbnails = computed(() =>
+  assets.map((item) => {
+    const thumbnail = thumbnailOf(item)
+    const loadsInView =
+      getMediaTypeFromFilename(item.name) === 'video' &&
+      thumbnail.kind !== 'image' &&
+      !failedIds.value.has(item.id)
+    return { item, thumbnail, videoId: loadsInView ? item.id : undefined }
+  })
+)
+
+function forgetAssetsThatNoLongerLoadInView() {
+  const listedIds = new Set(assets.map((asset) => asset.id))
+  const videoIds = new Set(thumbnails.value.map(({ videoId }) => videoId))
+  for (const ids of [liveVideoIds.value, inViewIds]) {
+    ;[...ids].filter((id) => !videoIds.has(id)).forEach((id) => ids.delete(id))
+  }
+  ;[...failedIds.value]
+    .filter((id) => !listedIds.has(id))
+    .forEach((id) => failedIds.value.delete(id))
+}
+
+onMounted(watchVideoThumbs)
+watch(
+  () =>
+    JSON.stringify(
+      thumbnails.value.map(({ item, videoId }) => [item.id, !!videoId])
+    ),
+  () => {
+    forgetAssetsThatNoLongerLoadInView()
+    watchVideoThumbs()
+  },
+  { flush: 'post' }
+)
+onBeforeUnmount(() => nearView?.disconnect())
 </script>
