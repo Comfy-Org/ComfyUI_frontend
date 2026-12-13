@@ -3,8 +3,6 @@ import { expect, mergeTests } from '@playwright/test'
 import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 const test = mergeTests(agentTest, webSocketFixture, hostTelemetryFixture)
 
@@ -21,16 +19,22 @@ test.describe(
   () => {
     test.use({
       connectWebSocketToServer: false,
-      initialFeatureFlags: { enable_telemetry: true },
-      initialLocalStorage: {
-        [StorageKeys.agentWorkflowTabBindings(agentStorageScope())]: 'null'
-      }
+      initialFeatureFlags: { enable_telemetry: true }
     })
 
     test('shows a retryable error instead of a blank panel and reports the stall stage', async ({
       agentPanel,
-      hostTelemetryWithoutBuildStamp
+      hostTelemetryWithoutBuildStamp,
+      page
     }) => {
+      await page.route(
+        (url) => /\/AgentPanelRoot(-[\w-]+\.js|\.vue)$/.test(url.pathname),
+        (route) =>
+          route.fulfill({
+            contentType: 'text/javascript',
+            body: "export default { setup() { throw new Error('panel content failed to mount') } }"
+          })
+      )
       await agentPanel.openDock()
 
       await expect(agentPanel.openButton).toHaveAttribute(
